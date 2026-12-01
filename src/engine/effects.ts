@@ -1,5 +1,7 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { computeAttackDamage, remainingHp } from './damage';
+import { addEffect } from './lasting';
+import { attackEffectsPreventedReason, damagePreventedReason } from './passives';
 import {
   discardOptions,
   energyOptions,
@@ -84,6 +86,7 @@ interface DeckSearchOptions {
   destination: PendingSearch['destination'];
   reveal?: boolean;
   distinct?: PendingSearch['distinct'];
+  modes?: PendingSearch['modes'];
   rest?: PendingSearch['rest'];
   then?: PendingSearch['then'];
 }
@@ -105,6 +108,7 @@ export function deckSearch(
     rest: options.rest ?? 'shuffle',
     reveal: options.reveal,
     distinct: options.distinct,
+    modes: options.modes,
     then: options.then,
   };
 }
@@ -187,6 +191,28 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
           max: 3,
           destination: 'hand',
           reveal: true,
+        }),
+      ),
+  },
+
+  "Brock's Scouting": {
+    // "Up to 2 Basic Pokemon or 1 Evolution Pokemon": once one kind is chosen the other cannot be.
+    play: (state, player, source) =>
+      beginSearch(
+        state,
+        deckSearch(player, source, {
+          filter: { supertype: 'Pokemon' },
+          max: 2,
+          destination: 'hand',
+          reveal: true,
+          modes: [
+            { label: 'Basic Pokémon', filter: BASIC_POKEMON, max: 2 },
+            {
+              label: 'Evolution Pokémon',
+              filter: { supertype: 'Pokemon', evolution: true },
+              max: 1,
+            },
+          ],
         }),
       ),
   },
@@ -385,6 +411,25 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
       }),
   },
 
+  "Acerola's Mischief": {
+    unavailable: (state, player) =>
+      state.players[other(player)].prizes.length <= 2
+        ? null
+        : 'Only if your opponent has 2 or fewer Prize cards remaining',
+    // Chosen Pokemon: during the opponent's next turn, no damage or effects from their Pokemon ex. It is
+    // an effect of a Trainer card, so it stays if the Pokemon moves to the Bench or evolves.
+    play: (state, player, source) =>
+      startChoice(state, {
+        player,
+        source,
+        prompt: 'Choose 1 of your Pokémon in play to protect from the opponent’s Pokémon ex.',
+        options: pokemonOptions(state, player),
+        min: 1,
+        max: 1,
+        handler: 'acerolasMischief',
+      }),
+  },
+
   'Jumbo Ice Cream': {
     unavailable: (state, player) =>
       (state.players[player].active?.energyCards.length ?? 0) >= 3
@@ -409,13 +454,61 @@ export interface AttackContext {
   attacker: PokemonInPlay;
   defender: PokemonInPlay;
   attack: Attack;
+  /** The player took the attack's optional add-on (see AttackEffect.addon). */
+  addon?: boolean;
+}
+
+/** An optional add-on of an attack: "You may <cost> and have this attack do <more>". */
+export interface AttackAddon {
+  /** The attack text shown with the yes / no question. */
+  prompt: string;
+  /** Whether the player can take it (they have what it costs). When not, the attack just goes ahead. */
+  available: (ctx: AttackContext) => boolean;
+  /** Pay for it (before the damage is worked out). */
+  pay: (ctx: AttackContext) => void;
 }
 
 export interface AttackEffect {
+  /** Something the player may choose to add to the attack, asked before it is carried out. */
+  addon?: AttackAddon;
   /** The attack's damage when it is not simply the printed number (before Weakness / Resistance). */
   damage?: (ctx: AttackContext) => number;
   /** Everything else the attack does, after its damage (and before Knock Outs are resolved). */
   after?: (ctx: AttackContext) => void;
+}
+
+/** Positions (in `energyCards`) of the Energy cards that provide [M]. */
+const metalEnergyIndices = (pokemon: PokemonInPlay): number[] =>
+  pokemon.energyCards.flatMap((id, index) => (CARD_DB[id]?.provides === 'Metal' ? [index] : []));
+
+/**
+ * What the bot answers to an attack's add-on: take it only when it is what finishes the Defending Pokemon
+ * (it costs Energy, so it is not worth it for extra damage that isn't needed).
+ */
+export function botTakesAddon(state: GameState, player: PlayerId, attackIndex: number): boolean {
+  const attacker = state.players[player].active;
+  const defender = state.players[other(player)].active;
+  const attack = attacker?.card.attacks?.[attackIndex];
+  if (!attacker || !defender || !attack) return false;
+  const effect = ATTACK_EFFECTS[`${attacker.card.name}|${attack.name}`];
+  if (!effect?.damage) return false;
+  const context: AttackContext = {
+    state,
+    player,
+    opponent: other(player),
+    attacker,
+    defender,
+    attack,
+  };
+  const damageOf = (addon: boolean) =>
+    computeAttackDamage(
+      { ...attack, damage: effect.damage!({ ...context, addon }) },
+      attacker,
+      defender,
+      state,
+    );
+  const left = remainingHp(defender, state);
+  return damageOf(true) >= left && damageOf(false) < left;
 }
 
 /** Put the Active Pokemon and every card attached to it into its owner's hand (Tuck Tail). */
@@ -469,6 +562,23 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
     },
   },
 
+  'Metagross|Metallic Hammer': {
+    // "You may discard 3 [M] Energy from this Pokemon and have this attack do 150 more damage."
+    addon: {
+      prompt:
+        'You may discard 3 [M] Energy from this Pokémon and have this attack do 150 more damage.',
+      available: ({ attacker }) => metalEnergyIndices(attacker).length >= 3,
+      pay: ({ state, player, attacker }) => {
+        const owner = state.players[player];
+        const chosen = metalEnergyIndices(attacker).slice(0, 3);
+        owner.discard.push(...chosen.map((index) => attacker.energyCards[index]));
+        attacker.energyCards = attacker.energyCards.filter((_, index) => !chosen.includes(index));
+        log(state, `${player} discarded 3 Metal Energy from ${attacker.card.name}.`);
+      },
+    },
+    damage: ({ attack, addon }) => attack.damage + (addon ? 150 : 0),
+  },
+
   'Mega Excadrill ex|Maximum Drilling': {
     // "At least 2 extra Energy attached (in addition to this attack's cost)": +130.
     damage: ({ attacker, attack }) =>
@@ -520,6 +630,69 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
         `${player} shuffled ${returned.length} Energy from ${attacker.card.name} into their deck.`,
       );
       startChoice(state, attackTargetChoice(state, player, opponent, attack.name, 220));
+    },
+  },
+
+  // Effects that last until a later turn (see lasting.ts). They go away if the Pokemon moves to the Bench.
+  'Genesect ex|Protect Charge': {
+    // "During your opponent's next turn, this Pokemon takes 30 less damage from attacks."
+    after: ({ state, attacker, attack }) =>
+      addEffect(state, attacker, {
+        kind: 'damageReduction',
+        amount: 30,
+        source: attack.name,
+        inTurns: 1,
+      }),
+  },
+
+  'Empoleon ex|Iron Feathers': {
+    after: ({ state, attacker, attack }) =>
+      addEffect(state, attacker, {
+        kind: 'damageReduction',
+        amount: 60,
+        source: attack.name,
+        inTurns: 1,
+      }),
+  },
+
+  'Latias ex|Eon Blade': {
+    // "During your next turn, this Pokemon can't attack." (your next turn is 2 turns from now)
+    after: ({ state, attacker, attack }) =>
+      addEffect(state, attacker, { kind: 'cantAttack', source: attack.name, inTurns: 2 }),
+  },
+
+  'Fletchinder|Clutch': {
+    // "During your opponent's next turn, the Defending Pokemon can't retreat." An effect of the attack
+    // on the Defending Pokemon, so Emperor's Stance prevents it.
+    after: ({ state, player, opponent, attacker, defender, attack }) => {
+      if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) {
+        log(state, `${attack.name}: its effect on ${defender.card.name} was prevented.`);
+        return;
+      }
+      addEffect(state, defender, { kind: 'cantRetreat', source: attack.name, inTurns: 1 });
+    },
+  },
+
+  'Metagross|Bounce Back': {
+    // "Switch out your opponent's Active Pokemon to the Bench. (Your opponent chooses the new Active
+    // Pokemon.)" The chooser is the opponent, in the middle of this player's turn.
+    after: ({ state, player, opponent, attacker, defender, attack }) => {
+      // Nothing to switch with, or the damage already Knocked it Out (that is handled as a Knock Out).
+      const bench = state.players[opponent].bench;
+      if (bench.length === 0 || remainingHp(defender, state) <= 0) return;
+      if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) {
+        log(state, `${attack.name}: its effect on ${defender.card.name} was prevented.`);
+        return;
+      }
+      startChoice(state, {
+        player: opponent,
+        source: attack.name,
+        prompt: `${attack.name} switches out your Active Pokémon. Choose your new Active Pokémon.`,
+        options: pokemonOptions(state, opponent, (_, slot) => slot !== 'active'),
+        min: 1,
+        max: 1,
+        handler: 'bounceBack',
+      });
     },
   },
 
@@ -598,7 +771,7 @@ const slotOf = (option: ChoiceOption): 'active' | number =>
 /** Lowest remaining HP first: the Pokemon an attack or Boss's Orders is most likely to finish off. */
 function weakestFirst(state: GameState, choice: PendingChoice): number[] {
   const order = choice.options
-    .map((option, index) => ({ index, hp: remainingHp(optionPokemon(state, option)!) }))
+    .map((option, index) => ({ index, hp: remainingHp(optionPokemon(state, option)!, state) }))
     .sort((a, b) => a.hp - b.hp);
   return order.slice(0, choice.min).map((entry) => entry.index);
 }
@@ -656,7 +829,54 @@ const handValue = (cardId: string): number => {
   return 2;
 };
 
+/** How good a Benched Pokemon is as a new Active: can attack soon, has Energy and HP, is cheap to lose. */
+function newActiveScore(state: GameState, pokemon: PokemonInPlay): number {
+  const attacks = pokemon.card.attacks ?? [];
+  const energy = pokemon.energyCards.length;
+  const bestAffordable = attacks.reduce(
+    (best, attack) => (attack.cost.length <= energy ? Math.max(best, attack.damage) : best),
+    0,
+  );
+  return (
+    bestAffordable * 10 +
+    energy * 15 +
+    remainingHp(pokemon, state) / 10 -
+    (pokemon.card.prizeValue ?? 1) * 5
+  );
+}
+
 export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
+  bounceBack: {
+    // The chooser is the Defending Pokemon's owner: their pick becomes Active, the old Active moves to the Bench.
+    resolve: (state, choice, [pick]) => {
+      if (pick.kind === 'pokemon' && typeof pick.slot === 'number') {
+        swapWithActive(state, choice.player, pick.slot);
+      }
+    },
+    bot: (state, choice) => {
+      const scores = choice.options.map((option, index) => ({
+        index,
+        score: newActiveScore(state, optionPokemon(state, option)!),
+      }));
+      scores.sort((a, b) => b.score - a.score);
+      return [scores[0].index];
+    },
+  },
+
+  acerolasMischief: {
+    resolve: (state, choice, [pick]) => {
+      const pokemon = optionPokemon(state, pick);
+      if (!pokemon) return;
+      addEffect(state, pokemon, {
+        kind: 'preventFromEx',
+        source: "Acerola's Mischief",
+        inTurns: 1,
+        keeps: true,
+      });
+      log(state, `${choice.player} protected ${pokemon.card.name} from the opponent's Pokémon ex.`);
+    },
+  },
+
   energyRecycler: {
     resolve: (state, choice, picks) => {
       const owner = state.players[choice.player];
@@ -839,6 +1059,21 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       const target = optionPokemon(state, pick);
       const attacker = state.players[choice.player].active;
       if (!target || pick.kind !== 'pokemon') return;
+      const prevented = damagePreventedReason(
+        state,
+        choice.player,
+        pick.owner,
+        pick.slot,
+        target,
+        state.players[choice.player].active,
+      );
+      if (prevented) {
+        log(
+          state,
+          `${choice.source}: the damage to ${pick.owner}'s ${target.card.name} was prevented (${prevented}).`,
+        );
+        return;
+      }
       const base = Number(choice.data?.damage ?? 0);
       const attack: Attack = {
         name: String(choice.data?.attack ?? choice.source),

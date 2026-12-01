@@ -3,6 +3,8 @@ import { useGameStore } from '../store/gameStore';
 import { CARD_DB } from '../cards/data';
 import { cardImageUrl } from '../cards/images';
 import {
+  compatibleModes,
+  matchesFilter,
   searchChoices,
   searchLimits,
   sortChoices,
@@ -201,8 +203,16 @@ export function DeckSearchPopup() {
   }, [mine, info, canSkip, scrollBy, submit]);
 
   if (!search || !view || !mine) return null;
-  const { choices, limits } = view;
+  const { choices, limits: baseLimits } = view;
   const validCount = choices.filter((choice) => choice.valid).length;
+  // "Up to 2 Basic Pokémon or 1 Evolution Pokémon": what is selected decides which alternatives are
+  // still open, and so how many may be taken.
+  const selectedIds = picks.map((index) => state.players.player.deck[index]);
+  const openModes = search.modes ? compatibleModes(search, selectedIds) : null;
+  const limits =
+    openModes && picks.length > 0
+      ? { ...baseLimits, max: Math.max(0, ...openModes.map((mode) => mode.max)) }
+      : baseLimits;
   const over = picks.length > limits.max;
   const missing = picks.length < limits.min;
   const rest = describeRest(search);
@@ -214,12 +224,18 @@ export function DeckSearchPopup() {
     picks.map((index) => typeKey(CARD_DB[state.players.player.deck[index]])),
   );
   const blocked = (choice: SearchChoice) =>
-    search.distinct === 'type' &&
     choice.valid &&
     !picks.includes(choice.index) &&
-    takenTypes.has(typeKey(CARD_DB[choice.cardId]));
-  const instruction =
-    limits.max === 0
+    ((search.distinct === 'type' && takenTypes.has(typeKey(CARD_DB[choice.cardId]))) ||
+      // The other alternative: once a Basic Pokémon is selected, Evolution Pokémon are out, and vice versa.
+      (openModes !== null &&
+        picks.length > 0 &&
+        !openModes.some((mode) => matchesFilter(CARD_DB[choice.cardId], mode.filter))));
+  const instruction = search.modes
+    ? `Choose up to ${search.modes
+        .map((mode) => `${mode.max} ${mode.label}`)
+        .join(' or ')} (${validCount} you can take).`
+    : limits.max === 0
       ? 'Nothing here can be chosen.'
       : limits.min === 0
         ? `Choose up to ${limits.max} of the ${cards}.`

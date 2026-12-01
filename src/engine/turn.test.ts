@@ -14,6 +14,7 @@ import { chooseAction, runBotSetup, actingPlayer } from '../ai/bot';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { advanceTo } from './testUtils';
 import { TRAINER_EFFECTS } from './effects';
+import { isLegendaryStadium } from './legendary';
 import type { EnergyType, GameState, PlayerId } from './types';
 
 const other = (id: PlayerId): PlayerId => (id === 'player' ? 'bot' : 'player');
@@ -23,7 +24,10 @@ const apply = (state: GameState, action: Action) => applyAction(state, action);
 const ofKind = (kind: ReturnType<typeof trainerKind>) =>
   CARD_LIST.filter(
     (card) =>
-      card.supertype === 'Trainer' && trainerKind(card) === kind && !(card.name in TRAINER_EFFECTS),
+      card.supertype === 'Trainer' &&
+      trainerKind(card) === kind &&
+      !(card.name in TRAINER_EFFECTS) &&
+      !isLegendaryStadium(card), // two-half Stadiums have their own tests
   );
 const supporters = ofKind('Supporter');
 const stadiums = ofKind('Stadium');

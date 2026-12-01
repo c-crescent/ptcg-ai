@@ -13,6 +13,8 @@ import {
 import { CARD_DB } from '../cards/data';
 import { cardImageUrl } from '../cards/images';
 import { remainingHp } from '../engine/damage';
+import { effectiveHp, hpModifiers, retreatCostOf } from '../engine/passives';
+import { describeEffects } from '../engine/lasting';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 
 export interface PopupTarget {
@@ -107,7 +109,7 @@ function RetreatPanel({
   onRetreat: (action: Action) => void;
 }) {
   const bench = state.players.player.bench;
-  const cost = active.card.retreat ?? 0;
+  const cost = retreatCostOf(state, 'player', active).cost;
   const attached = active.energyCards;
   // A choice only exists when there is more Energy than the cost (otherwise all of it goes).
   const mustChoose = cost > 0 && attached.length > cost;
@@ -352,12 +354,15 @@ function cardKind(card: CardDef): string {
 export function CardPopup({
   cardId,
   note,
+  action,
   imageHeight,
   onClose,
 }: {
   cardId: string;
   /** Extra context shown under the name, e.g. "In your discard pile". */
   note?: string;
+  /** An effect the card can be used for from here (an activated Stadium): enabled, or muted with the reason. */
+  action?: { label: string; reason: string | null; onUse: () => void };
   imageHeight: number;
   onClose: () => void;
 }) {
@@ -442,6 +447,14 @@ export function CardPopup({
             <div className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-sm leading-snug text-slate-300">
               <EffectText text={card.text} />
             </div>
+          ) : null}
+          {action ? (
+            <ActionRow
+              label="Stadium"
+              title={action.label}
+              reason={action.reason}
+              onUse={action.onUse}
+            />
           ) : null}
           {isPokemon && (card.weakness || card.resistance) ? (
             <p className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
@@ -548,7 +561,23 @@ export function PokemonPopup({
             </h2>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
               <span>
-                HP {remainingHp(pokemon)}/{card.hp}
+                HP {remainingHp(pokemon, state)}/{effectiveHp(state, pokemon)}
+                {hpModifiers(state, pokemon).map((modifier) => (
+                  <span key={modifier.source} className="text-sky-300">
+                    {' '}
+                    ({modifier.source} {modifier.amount > 0 ? '+' : '−'}
+                    {Math.abs(modifier.amount)})
+                  </span>
+                ))}
+              </span>
+              <span>
+                Retreat {retreatCostOf(state, popup.owner, pokemon).cost}
+                {retreatCostOf(state, popup.owner, pokemon).source ? (
+                  <span className="text-sky-300">
+                    {' '}
+                    ({retreatCostOf(state, popup.owner, pokemon).source})
+                  </span>
+                ) : null}
               </span>
               {energy.length > 0 ? (
                 <span className="flex items-center gap-0.5">
@@ -565,6 +594,11 @@ export function PokemonPopup({
               {pokemon.status.length > 0 ? (
                 <span className="text-purple-300">{pokemon.status.join(', ')}</span>
               ) : null}
+              {describeEffects(state, popup.owner, pokemon).map((line) => (
+                <span key={line} className="basis-full text-sky-300">
+                  {line}
+                </span>
+              ))}
               {!mine ? <span className="text-slate-500">Opponent’s Pokémon</span> : null}
             </div>
           </div>

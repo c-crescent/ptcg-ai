@@ -1,3 +1,4 @@
+import { attackEffectsPreventedReason } from './passives';
 import type { GameState, PlayerId, PokemonInPlay, StatusCondition } from './types';
 
 /**
@@ -27,9 +28,23 @@ export function inflictStatus(
   state: GameState,
   player: PlayerId,
   status: StatusCondition,
+  /** Set when an attack by this player causes it: attack effects can be prevented (Emperor's Stance). */
+  attackerOwner?: PlayerId,
 ): boolean {
   const active = state.players[player].active;
   if (!active) return false;
+  if (
+    attackerOwner !== undefined &&
+    attackEffectsPreventedReason(
+      state,
+      attackerOwner,
+      player,
+      active,
+      state.players[attackerOwner].active,
+    ) !== null
+  ) {
+    return false;
+  }
   applyStatus(active, status);
   return true;
 }
@@ -45,8 +60,13 @@ export function clearBenchStatus(state: GameState): void {
   }
 }
 
+/**
+ * Moving to the Bench or evolving ends the Special Conditions and the lasting effects of attacks
+ * (rulebook p.11-12, p.15). Effects of Trainer cards (`keeps`) stay.
+ */
 export function clearStatus(pokemon: PokemonInPlay): void {
   pokemon.status = [];
+  pokemon.effects = (pokemon.effects ?? []).filter((effect) => effect.keeps);
 }
 
 export function removeStatus(pokemon: PokemonInPlay, status: StatusCondition): void {

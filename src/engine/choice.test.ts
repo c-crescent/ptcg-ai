@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, canPlayTrainer, trainerUnavailableReason } from './actions';
+import {
+  applyAction,
+  canPlayTrainer,
+  createInitialState,
+  trainerUnavailableReason,
+} from './actions';
 import { abilityUnavailableReason } from './abilities';
-import { runBotSearch } from '../ai/bot';
+import { chooseAction, runBotSearch } from '../ai/bot';
+import { searchChoices } from './search';
 import { CARD_LIST } from '../cards/data';
 import {
   advanceTo,
@@ -491,5 +497,323 @@ describe('Metal Maker (look at the top 4, attach any number of Basic Metal Energ
       picks: [0, 1],
     });
     expect(done(held)).toBe(held);
+  });
+});
+
+describe('Abilities that trigger when a Pokémon is played (yes / no)', () => {
+  const meowth = named('Meowth ex');
+  const rayquaza = named('Mega Rayquaza ex');
+  const bench = (state: GameState, cardId: string) =>
+    applyAction(state, { type: 'PlayBasicToBench', player: 'player', cardId });
+  const confirm = (state: GameState, yes: boolean, player: PlayerId = 'player') =>
+    applyAction(state, { type: 'ResolveConfirm', player, yes });
+  const supporter = named('Judge');
+
+  it('asks before using Last-Ditch Catch; "no" does nothing and keeps the use available', () => {
+    let state = withHand(turnState(), 'player', [meowth.id, meowth.id]);
+    state.players.player.deck = [supporter.id, fire.id];
+    state = bench(state, meowth.id);
+    expect(state.pendingConfirm).toMatchObject({ source: 'Last-Ditch Catch', player: 'player' });
+    expect(state.pendingConfirm!.prompt).toContain('Supporter');
+    expect(applyAction(state, { type: 'EndTurn', player: 'player' })).toBe(state); // must answer first
+    state = confirm(state, false);
+    expect(state.pendingConfirm).toBeNull();
+    expect(state.pendingSearch).toBeNull();
+    expect(state.log.at(-1)).toContain('chose not to use Last-Ditch Catch');
+    state = bench(state, meowth.id); // declining did not use it up: asked again
+    expect(state.pendingConfirm).not.toBeNull();
+  });
+
+  it('"yes" searches for a Supporter (which can be failed), and only one Last-Ditch per turn', () => {
+    let state = withHand(turnState(), 'player', [meowth.id, meowth.id]);
+    state.players.player.deck = [supporter.id, fire.id];
+    state = confirm(bench(state, meowth.id), true);
+    expect(state.log.join('\n')).toContain('used Last-Ditch Catch');
+    expect(state.pendingSearch!.filter.subtype).toBe('Supporter');
+    expect(state.pendingSearch!.min).toBe(0); // "Take nothing" is the done button
+    state = applyAction(state, { type: 'ResolveSearch', player: 'player', picks: [0] });
+    expect(state.players.player.hand).toContain(supporter.id);
+    state = bench(state, meowth.id); // a second Meowth the same turn: no question
+    expect(state.pendingConfirm).toBeNull();
+  });
+
+  it('does not ask while setting up the game', () => {
+    let state = createInitialState(11);
+    state = applyAction(state, {
+      type: 'ChooseFirst',
+      player: state.setup!.coinWinner,
+      first: state.setup!.coinWinner,
+    });
+    state = withHand(state, 'player', [meowth.id]);
+    state = bench(state, meowth.id);
+    expect(state.pendingConfirm).toBeNull();
+    expect(state.players.player.bench.map((p) => p.card.name)).toEqual(['Meowth ex']);
+  });
+
+  it("Ruler's Roar: look at the top 4, one click attaches a Basic Energy to it, the rest go to the bottom", () => {
+    let state = withHand(turnState(), 'player', [rayquaza.id]);
+    state.players.player.deck = [
+      named('Judge').id,
+      fire.id,
+      lightning.id,
+      named('Solrock').id,
+      metal.id,
+    ];
+    state = confirm(bench(state, rayquaza.id), true);
+    const held = state.pendingAttach!;
+    expect(held.cards).toHaveLength(4);
+    expect(held.fixedTarget).toBe(0); // the Mega Rayquaza ex just benched
+    expect(held.count).toBe('one');
+    const attach = (index: number) =>
+      applyAction(state, { type: 'ResolveAttach', player: 'player', card: index, target: 0 });
+    expect(attach(0)).toBe(state); // a Trainer
+    expect(attach(3)).toBe(state); // a Pokémon
+    state = attach(2); // the Lightning Energy
+    expect(state.players.player.bench[0].energyCards).toEqual([lightning.id]);
+    expect(state.pendingAttach).toBeNull(); // done after one
+    const deck = state.players.player.deck;
+    expect(deck).toHaveLength(4); // the Metal Energy + the 3 cards looked at and not taken
+    expect(deck[0]).toBe(metal.id);
+  });
+
+  it("Ruler's Roar can be failed with Done: nothing is attached and all 4 go to the bottom", () => {
+    let state = withHand(turnState(), 'player', [rayquaza.id]);
+    state.players.player.deck = [fire.id, fire.id, fire.id, fire.id, metal.id];
+    state = confirm(bench(state, rayquaza.id), true);
+    state = applyAction(state, { type: 'FinishAttach', player: 'player' });
+    expect(state.pendingAttach).toBeNull();
+    expect(state.players.player.bench[0].energyCards).toEqual([]);
+    expect(state.players.player.deck).toHaveLength(5);
+    expect(state.players.player.deck[0]).toBe(metal.id);
+  });
+
+  it('the bot says yes, takes a Supporter, and attaches the Energy found to Mega Rayquaza ex', () => {
+    let state = structuredClone(advanceTo(mainState('player'), 4)); // the bot's turn
+    state = withHand(state, 'bot', [rayquaza.id]);
+    state.players.bot.deck = [fire.id, supporter.id, supporter.id, supporter.id, supporter.id];
+    state = runBotSearch(
+      applyAction(state, { type: 'PlayBasicToBench', player: 'bot', cardId: rayquaza.id }),
+    );
+    expect(state.pendingConfirm).toBeNull();
+    expect(state.pendingAttach).toBeNull();
+    const placed = state.players.bot.bench.find((p) => p.card.name === 'Mega Rayquaza ex')!;
+    expect(placed.energyCards).toEqual([fire.id]);
+  });
+});
+
+describe("Brock's Scouting (up to 2 Basic Pokémon or 1 Evolution Pokémon)", () => {
+  const brock = named("Brock's Scouting");
+  const basics2 = [named('Beldum'), named('Solrock')];
+  const stage1 = named('Metang');
+  const stage2 = named('Metagross');
+  const deck = [basics2[0].id, stage1.id, basics2[1].id, stage2.id, fire.id];
+  const start = () => {
+    let state = withHand(turnState(), 'player', [brock.id]);
+    state.players.player.deck = [...deck];
+    state = play(state, brock.id);
+    return state;
+  };
+  const take = (state: GameState, picks: number[]) =>
+    applyAction(state, { type: 'ResolveSearch', player: 'player', picks });
+
+  it('shows Basic and Evolution Pokémon as valid and everything else as invalid', () => {
+    const state = start();
+    expect(state.pendingSearch!.modes).toHaveLength(2);
+    const search = state.pendingSearch!;
+    const valid = (cardId: string) =>
+      !!searchChoices(state, search).find((c) => c.cardId === cardId)?.valid;
+    expect(valid(basics2[0].id) && valid(stage1.id) && valid(stage2.id)).toBe(true);
+    expect(valid(fire.id)).toBe(false);
+  });
+
+  it('allows up to 2 Basic Pokémon, or 1 Evolution, but not a mix', () => {
+    const state = start();
+    expect(take(state, [0, 2])).not.toBe(state); // 2 Basic
+    expect(take(state, [1])).not.toBe(state); // 1 Evolution
+    expect(take(state, [3])).not.toBe(state); // 1 Stage 2 (an Evolution too)
+    expect(take(state, [0, 1])).toBe(state); // Basic + Evolution
+    expect(take(state, [1, 3])).toBe(state); // 2 Evolution
+    expect(take(state, [0, 2, 4])).toBe(state); // a non-Pokémon
+    const done = take(state, [0, 2]);
+    expect(done.players.player.hand).toEqual([basics2[0].id, basics2[1].id]);
+    expect(done.log.join('\n')).toContain('Beldum, Solrock');
+  });
+
+  it('the bot takes 2 Basic Pokémon, or whichever kind fits first', () => {
+    let state = structuredClone(advanceTo(mainState('player'), 4));
+    state = withHand(state, 'bot', [brock.id]);
+    state.players.bot.deck = [stage1.id, basics2[0].id, basics2[1].id];
+    state = runBotSearch(
+      applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: brock.id }),
+    );
+    expect(state.pendingSearch).toBeNull();
+    expect(state.players.bot.hand).toEqual([stage1.id]); // it saw the Evolution first: 1 only
+  });
+});
+
+describe('Bounce Back (the opponent chooses their new Active during your turn)', () => {
+  const attackCard = CARD_LIST.find(
+    (c) => c.name === 'Metagross' && (c.attacks ?? []).some((a) => a.name === 'Bounce Back'),
+  )!;
+  const bounce = (state: GameState, player: PlayerId) =>
+    applyAction(state, {
+      type: 'Attack',
+      player,
+      attackIndex: attackCard.attacks!.findIndex((a) => a.name === 'Bounce Back'),
+    });
+  const energy = [metal.id, metal.id, metal.id];
+  /** The player's Metagross (turn 4) attacks a bot with the given Active and Bench. */
+  const playerAttacks = (active: CardDef, bench: CardDef[], activeOverrides = {}) => {
+    let state = withActive(turnState(), 'player', makeMon(attackCard, { energyCards: energy }));
+    state = withActive(state, 'bot', makeMon(active, activeOverrides));
+    return bounce(
+      withBench(
+        state,
+        'bot',
+        bench.map((c) => makeMon(c)),
+      ),
+      'player',
+    );
+  };
+
+  it('asks the opponent to choose, mid-attack, and ends the turn only after they have', () => {
+    const asked = playerAttacks(tank, [named('Solrock'), named('Lunatone')]);
+    expect(asked.pendingChoice).toMatchObject({ player: 'bot', source: 'Bounce Back' });
+    expect(asked.pendingChoice!.options).toHaveLength(2); // their Bench, not the old Active
+    expect(asked.turn).toBe('player'); // the player's turn is not over yet
+    expect(applyAction(asked, { type: 'EndTurn', player: 'player' })).toBe(asked);
+    expect(applyAction(asked, { type: 'ResolveChoice', player: 'player', picks: [0] })).toBe(asked); // not theirs to answer
+    const done = applyAction(asked, { type: 'ResolveChoice', player: 'bot', picks: [1] });
+    expect(done.players.bot.active!.card.name).toBe('Lunatone');
+    expect(done.players.bot.bench.map((p) => p.card.name)).toEqual(['Solrock', tank.name]);
+    expect(done.turn).toBe('bot'); // now the turn passes
+  });
+
+  it('moves the old Active to the Bench without its status, and still does the damage', () => {
+    const asked = playerAttacks(tank, [named('Solrock'), named('Lunatone')], {
+      status: ['Poisoned'],
+    });
+    expect(asked.players.bot.active!.damageCounters).toBe(6);
+    const done = applyAction(asked, { type: 'ResolveChoice', player: 'bot', picks: [0] });
+    expect(done.players.bot.bench.find((p) => p.card.name === tank.name)!.status).toEqual([]);
+  });
+
+  it('the bot picks its new Active itself (the one with Energy), and with one choice it is automatic', () => {
+    const asked = playerAttacks(tank, [named('Solrock'), named('Lunatone')]);
+    asked.players.bot.bench[1].energyCards = [fire.id, fire.id];
+    const done = runBotSearch(asked);
+    expect(done.pendingChoice).toBeNull();
+    expect(done.players.bot.active!.card.name).toBe('Lunatone');
+
+    const forced = playerAttacks(tank, [named('Solrock')]);
+    expect(forced.pendingChoice).toBeNull();
+    expect(forced.players.bot.active!.card.name).toBe('Solrock');
+    expect(forced.turn).toBe('bot');
+  });
+
+  it('does nothing to a lone Active Pokémon, and a Knocked Out one is handled as a Knock Out', () => {
+    const lone = playerAttacks(tank, []);
+    expect(lone.pendingChoice).toBeNull();
+    expect(lone.players.bot.active!.card.name).toBe(tank.name);
+    const weak = { ...named('Charcadet'), hp: 50 };
+    const ko = playerAttacks(weak, [named('Solrock'), named('Lunatone')]);
+    expect(ko.pendingChoice).toBeNull(); // no switch: the normal replacement after a Knock Out instead
+    expect(ko.phase).toBe('promotion');
+    expect(ko.pendingPromotions).toEqual(['bot']);
+  });
+
+  it("Emperor's Stance prevents the switch", () => {
+    const asked = playerAttacks(named('Empoleon ex'), [named('Solrock'), named('Lunatone')]);
+    expect(asked.pendingChoice).toBeNull();
+    expect(asked.players.bot.active!.card.name).toBe('Empoleon ex');
+    expect(asked.log.join('\n')).toContain('was prevented');
+  });
+
+  it("when the bot attacks, the player is the one asked, in the middle of the bot's turn", () => {
+    let state = structuredClone(advanceTo(mainState('player'), 4)); // the bot's turn
+    state = withActive(state, 'bot', makeMon(attackCard, { energyCards: energy }));
+    state = withActive(state, 'player', makeMon(tank));
+    state = withBench(state, 'player', [makeMon(named('Solrock')), makeMon(named('Lunatone'))]);
+    const asked = bounce(state, 'bot');
+    expect(asked.pendingChoice).toMatchObject({ player: 'player' });
+    expect(asked.turn).toBe('bot');
+    expect(chooseAction(asked, 'bot').type).toBe('EndTurn'); // the bot has nothing to do but wait
+    const done = applyAction(asked, { type: 'ResolveChoice', player: 'player', picks: [0] });
+    expect(done.players.player.active!.card.name).toBe('Solrock');
+    expect(done.turn).toBe('player');
+  });
+});
+
+describe('Metallic Hammer (an optional attack add-on)', () => {
+  const hammer = CARD_LIST.find(
+    (c) => c.name === 'Metagross' && (c.attacks ?? []).some((a) => a.name === 'Metallic Hammer'),
+  )!;
+  const index = hammer.attacks!.findIndex((a) => a.name === 'Metallic Hammer');
+  const attackWith = (energy: string[], defenderHp = 700, player: 'player' | 'bot' = 'player') => {
+    let state =
+      player === 'player' ? turnState() : structuredClone(advanceTo(mainState('player'), 4));
+    state = withActive(state, player, makeMon(hammer, { energyCards: energy }));
+    const defenderSide = player === 'player' ? 'bot' : 'player';
+    state = withActive(
+      state,
+      defenderSide,
+      makeMon({ ...tank, hp: defenderHp, weakness: undefined }),
+    );
+    return applyAction(state, { type: 'Attack', player, attackIndex: index });
+  };
+  const answer = (state: GameState, yes: boolean, player: PlayerId = 'player') =>
+    applyAction(state, { type: 'ResolveConfirm', player, yes });
+  const fourMetal = [metal.id, metal.id, metal.id, metal.id];
+
+  it('asks first, before anything happens, and nothing else can be done meanwhile', () => {
+    const asked = attackWith(fourMetal);
+    expect(asked.pendingConfirm).toMatchObject({ source: 'Metallic Hammer', attack: { index } });
+    expect(asked.pendingConfirm!.prompt).toContain('150 more damage');
+    expect(asked.turnFlags.attacked).toBe(false); // the attack has not happened yet
+    expect(asked.turn).toBe('player');
+    expect(applyAction(asked, { type: 'EndTurn', player: 'player' })).toBe(asked);
+    expect(answer(asked, true, 'bot')).toBe(asked); // not theirs to answer
+  });
+
+  it('"yes": discards 3 Metal Energy and does 150 more damage (300), then the turn ends', () => {
+    const done = answer(attackWith([...fourMetal, fire.id]), true);
+    expect(done.pendingConfirm).toBeNull();
+    expect(done.players.bot.active!.damageCounters).toBe(30);
+    expect(done.players.player.active!.energyCards).toEqual([metal.id, fire.id]); // 3 of the Metal went
+    expect(done.players.player.discard.filter((id) => id === metal.id)).toHaveLength(3);
+    expect(done.log.join('\n')).toContain('discarded 3 Metal Energy');
+    expect(done.turn).toBe('bot');
+  });
+
+  it('"no": the printed 150 damage and nothing discarded', () => {
+    const done = answer(attackWith(fourMetal), false);
+    expect(done.players.bot.active!.damageCounters).toBe(15);
+    expect(done.players.player.active!.energyCards).toEqual(fourMetal);
+    expect(done.turn).toBe('bot');
+  });
+
+  it('needs 3 Metal Energy on the Pokémon: the attack cost already does, so it is offered whenever it is affordable', () => {
+    const asked = attackWith([metal.id, metal.id, metal.id, fire.id]);
+    expect(asked.pendingConfirm).not.toBeNull();
+    const done = answer(asked, true);
+    expect(done.players.player.active!.energyCards).toEqual([fire.id]);
+    expect(done.players.bot.active!.damageCounters).toBe(30);
+    // Not enough Energy for the attack at all: nothing happens, nothing is asked.
+    const cannot = attackWith([metal.id, metal.id, fire.id, fire.id]);
+    expect(cannot.pendingConfirm).toBeNull();
+    expect(cannot.turnFlags.attacked).toBe(false);
+  });
+
+  it('the bot takes it only when it is what Knocks the Defending Pokémon Out', () => {
+    // 200 HP: 150 is not enough, 300 is.
+    const needed = attackWith(fourMetal, 200, 'bot');
+    expect(needed.pendingConfirm?.player).toBe('bot');
+    const koed = runBotSearch(needed);
+    expect(koed.log.join('\n')).toContain('discarded 3 Metal Energy');
+    expect(koed.players.player.discard).toContain(tank.id); // the 300 damage Knocked it Out
+    // 700 HP: not worth discarding Energy for.
+    const wasteful = runBotSearch(attackWith(fourMetal, 700, 'bot'));
+    expect(wasteful.log.join('\n')).not.toContain('discarded 3 Metal Energy');
+    expect(wasteful.players.bot.active!.energyCards).toEqual(fourMetal);
   });
 });

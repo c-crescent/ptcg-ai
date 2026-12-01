@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { applyAction, createInitialState, type Action } from '../engine/actions';
 import { requestBotAction } from '../ai/botClient';
-import { runBotPromotions, runBotSearch, runBotSetup } from '../ai/bot';
+import { actingPlayer, runBotPromotions, runBotSearch, runBotSetup } from '../ai/bot';
 import { CARD_DB } from '../cards/data';
 import type { GameState } from '../engine/types';
 
@@ -124,7 +124,8 @@ function settle(state: GameState): GameState {
   if (
     state.pendingSearch?.player === 'bot' ||
     state.pendingChoice?.player === 'bot' ||
-    state.pendingAttach?.player === 'bot'
+    state.pendingAttach?.player === 'bot' ||
+    state.pendingConfirm?.player === 'bot'
   ) {
     return runBotSearch(state);
   }
@@ -154,7 +155,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       return;
     } else if (state.phase === 'promotion' && state.pendingPromotions.includes('bot')) {
       void get().resolveBotPromotions();
-    } else if (state.phase === 'main' && state.turn === 'bot') {
+    } else if (state.phase === 'main' && state.turn === 'bot' && actingPlayer(state) === 'bot') {
+      // (Not while the player owes an answer in the middle of the bot's turn, e.g. Bounce Back.)
       void get().runBotTurns();
     }
   };
@@ -278,7 +280,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         if (generation !== gameGeneration) return; // a new game started: it owns `busy` now
         const state = get().state;
         // The game may have moved on during the pause (a concession, ...).
-        if (state.turn !== 'bot' || state.phase !== 'main') break;
+        if (state.turn !== 'bot' || state.phase !== 'main' || actingPlayer(state) !== 'bot') break;
         const action = await requestBotAction(state, 'bot');
         if (generation !== gameGeneration) return;
         set((current) => ({ state: settle(applyAction(current.state, action)) }));

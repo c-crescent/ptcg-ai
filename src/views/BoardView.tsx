@@ -18,6 +18,7 @@ import { useCardImageSrc } from '../cards/useCardImageSrc';
 import { CardPopup, PokemonPopup, type PopupTarget } from './PokemonPopup';
 import { DeckSearchPopup } from './DeckSearchPopup';
 import { DamageBadge, StatusPills } from '../ui/PokemonBadges';
+import { BRACKET_TYPES } from '../ui/TypeBadge';
 import {
   DragContext,
   dropHighlight,
@@ -30,6 +31,12 @@ import {
   useDropTarget,
 } from './dragdrop';
 import { trainerUnavailableReason } from '../engine/actions';
+import {
+  handAbilityName,
+  handAbilityUnavailableReason,
+  stadiumEffectName,
+  stadiumEffectUnavailableReason,
+} from '../engine/abilities';
 import { heldAttachable } from '../engine/choice';
 import type {
   ChoiceOption,
@@ -115,6 +122,9 @@ const PopupContext = createContext<(target: PopupTarget) => void>(() => {});
 
 /** Opens the discard pile viewer for a player. */
 const DiscardContext = createContext<(owner: PlayerId) => void>(() => {});
+
+/** Opens the Stadium in play (its card, and its effect when it has one that can be used). */
+const StadiumContext = createContext<() => void>(() => {});
 
 /**
  * Click behaviour for Pokemon in play. With a hand card selected it attaches that Energy or Tool, or
@@ -589,11 +599,20 @@ function PokemonUnit({
  */
 function AttachBar() {
   const { held, selected, select, finish } = useContext(AttachContext);
+  const state = useGameStore((s) => s.state);
   const { setDragging } = useContext(DragContext);
   const { setHovered } = useContext(PreviewContext);
   if (!held) return null;
   const any = held.count === 'any';
   const anyLeft = held.cards.some((_, index) => heldAttachable(held, index));
+  const canStop = any || held.optional === true;
+  const targetName =
+    held.fixedTarget === undefined
+      ? null
+      : (held.fixedTarget === 'active'
+          ? state.players[held.player].active
+          : state.players[held.player].bench[held.fixedTarget]
+        )?.card.name;
   return (
     <div
       role="status"
@@ -604,11 +623,15 @@ function AttachBar() {
           {held.source}
         </div>
         <div className="text-xs leading-snug text-slate-200">
-          {any
+          {targetName
             ? anyLeft
-              ? 'Select an Energy you can attach, then the Pokémon to attach it to (or drag it onto a Pokémon), one at a time. Done ends the effect; the other cards are shuffled and put on the bottom of your deck.'
-              : 'There is nothing left to attach. Press Done: the other cards are shuffled and put on the bottom of your deck.'
-            : 'Select the Energy to attach, then the Pokémon to attach it to (or drag the Energy onto a Pokémon). The other Energy goes to your hand.'}
+              ? `Click an Energy you can attach to attach it to ${targetName} right away; the other cards are shuffled and put on the bottom of your deck. Done takes nothing.`
+              : 'No Energy to attach here. Press Done: the cards are shuffled and put on the bottom of your deck.'
+            : any
+              ? anyLeft
+                ? 'Select an Energy you can attach, then the Pokémon to attach it to (or drag it onto a Pokémon), one at a time. Done ends the effect; the other cards are shuffled and put on the bottom of your deck.'
+                : 'There is nothing left to attach. Press Done: the other cards are shuffled and put on the bottom of your deck.'
+              : 'Select the Energy to attach, then the Pokémon to attach it to (or drag the Energy onto a Pokémon). The other Energy goes to your hand.'}
         </div>
       </div>
       <div className="pointer-events-auto flex shrink-0 items-center gap-2">
@@ -643,11 +666,53 @@ function AttachBar() {
             </Slot>
           );
         })}
-        {any && (
+        {canStop && (
           <button type="button" onClick={finish} className={BUTTON}>
             Done
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * "You may use this Ability": a Pokemon with an Ability that triggers when it is played was just put
+ * on your Bench. Yes uses it, No leaves it (and it can still be used with the next such Pokemon).
+ */
+function ConfirmBar() {
+  const confirm = useGameStore((s) => s.state.pendingConfirm);
+  const dispatch = useGameStore((s) => s.dispatch);
+  if (!confirm || confirm.player !== 'player') return null;
+  return (
+    <div
+      role="alertdialog"
+      aria-label={`Use ${confirm.source}?`}
+      className="fixed left-1/2 top-2 z-30 flex max-w-[min(48rem,94vw)] -translate-x-1/2 items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/95 px-4 py-2 shadow-2xl"
+    >
+      <div className="min-w-0">
+        <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+          {confirm.attack ? `${confirm.source}: take the add-on?` : `Use ${confirm.source}?`}
+        </div>
+        <div className="text-xs leading-snug text-slate-200">
+          {confirm.prompt.replace(/\[([A-Z])\]/g, (_, code: string) => BRACKET_TYPES[code] ?? code)}
+        </div>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: true })}
+          className={BUTTON}
+        >
+          Yes
+        </button>
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: false })}
+          className="whitespace-nowrap rounded-lg bg-white/10 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-200 shadow transition-colors hover:bg-white/20"
+        >
+          No
+        </button>
       </div>
     </div>
   );
@@ -1143,8 +1208,93 @@ function FirstPlayerChoice() {
   );
 }
 
+/**
+ * A Legendary Stadium: the two halves are placed side by side (left half on the left) as one wide card,
+ * and that whole card is then turned 90 degrees counter-clockwise, so the left half ends up below and the
+ * right half above. The box around it has the turned size, so the zone (centred vertically between the
+ * Actives) keeps the pair centred. Shown at 0.8 scale so it fits; hovering a half previews it.
+ */
+function LegendaryStadium({
+  left,
+  right,
+  onClick,
+}: {
+  left: string;
+  right: string;
+  onClick?: () => void;
+}) {
+  const scale = 0.8;
+  const half = `calc(var(--cw) * ${scale})`;
+  // The turned pair is as wide as a card is tall and as tall as two cards are wide.
+  const box: CSSProperties = {
+    position: 'relative',
+    width: `calc(var(--cw) * ${scale} * 7 / 5)`,
+    height: `calc(var(--cw) * ${scale} * 2)`,
+  };
+  const pair: CSSProperties = {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+    display: 'flex',
+    width: `calc(var(--cw) * ${scale} * 2)`,
+    height: `calc(var(--cw) * ${scale} * 7 / 5)`,
+    transform: 'translate(-50%, -50%) rotate(-90deg)',
+  };
+  return (
+    <div style={box} role="group" aria-label="Legendary Stadium (both halves)">
+      <div style={pair}>
+        {[left, right].map((cardId) => (
+          <Slot
+            key={cardId}
+            cardId={cardId}
+            onClick={onClick}
+            size={{ width: half, aspectRatio: '5 / 7' }}
+          >
+            <CardFace cardId={cardId} />
+          </Slot>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The Stadium in play: its card and text, with a button for its effect when it has one (Community Center). */
+function StadiumPopup({ imageHeight, onClose }: { imageHeight: number; onClose: () => void }) {
+  const state = useGameStore((s) => s.state);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const name = stadiumEffectName(state);
+  // Close if the Stadium has gone (replaced or discarded).
+  useEffect(() => {
+    if (!state.stadium) onClose();
+  }, [state.stadium, onClose]);
+  if (!state.stadium) return null;
+  const owner = state.stadiumOwner === 'player' ? 'you' : 'your opponent';
+  return (
+    <CardPopup
+      cardId={state.stadium}
+      note={`Stadium in play (played by ${owner})`}
+      imageHeight={imageHeight}
+      onClose={onClose}
+      action={
+        name
+          ? {
+              label: `Use ${name}`,
+              reason: stadiumEffectUnavailableReason(state, 'player'),
+              onUse: () => {
+                dispatch({ type: 'UseStadium', player: 'player' });
+                onClose();
+              },
+            }
+          : undefined
+      }
+    />
+  );
+}
+
 function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
   const stadium = useGameStore((s) => s.state.stadium);
+  const stadiumPartner = useGameStore((s) => s.state.stadiumPartner);
+  const openStadium = useContext(StadiumContext);
   // Report this section's height: it is the size of the hover preview, which the popup art matches.
   const sectionRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -1169,9 +1319,13 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
 
       <div className="absolute top-1/2 -translate-y-1/2" style={{ left: inset }}>
         <Zone>
-          <Slot cardId={stadium ?? undefined}>
-            {stadium ? <CardFace cardId={stadium} /> : null}
-          </Slot>
+          {stadium && stadiumPartner ? (
+            <LegendaryStadium left={stadium} right={stadiumPartner} onClick={openStadium} />
+          ) : (
+            <Slot cardId={stadium ?? undefined} onClick={stadium ? openStadium : undefined}>
+              {stadium ? <CardFace cardId={stadium} /> : null}
+            </Slot>
+          )}
         </Zone>
       </div>
 
@@ -1191,6 +1345,7 @@ function Hand() {
   const phase = useGameStore((s) => s.state.phase);
   const turn = useGameStore((s) => s.state.turn);
   const dispatch = useGameStore((s) => s.dispatch);
+  const state = useGameStore((s) => s.state);
   const { selected, setSelected } = useContext(SelectionContext);
   const { setDragging } = useContext(DragContext);
   const { setHovered } = useContext(PreviewContext);
@@ -1216,6 +1371,15 @@ function Hand() {
 
   function play(cardId: string) {
     const card = CARD_DB[cardId];
+    // An Ability that works from the hand (Excited Dive) whose condition is met: use it right away.
+    if (
+      phase === 'main' &&
+      handAbilityName(cardId) &&
+      handAbilityUnavailableReason(state, 'player', cardId) === null
+    ) {
+      dispatch({ type: 'UseAbilityFromHand', player: 'player', cardId });
+      return;
+    }
     if (phase === 'setup') {
       // Setup: Basic Pokémon only. The first becomes the Active, the rest go to the Bench.
       if (card.supertype !== 'Pokemon' || !(card.subtypes ?? []).includes('Basic')) return;
@@ -1491,9 +1655,20 @@ export function BoardView() {
   const selectHeld = useCallback(
     (index: number) => {
       if (!held || !heldAttachable(held, index)) return;
+      if (held.fixedTarget !== undefined) {
+        // The Energy always goes to the same Pokemon (Ruler's Roar): one click attaches it.
+        setHeldSelected(null);
+        dispatchAction({
+          type: 'ResolveAttach',
+          player: 'player',
+          card: index,
+          target: held.fixedTarget,
+        });
+        return;
+      }
       setHeldSelected((current) => (current === index ? null : index));
     },
-    [held],
+    [held, dispatchAction],
   );
   const finishHeld = useCallback(() => {
     setHeldSelected(null);
@@ -1536,6 +1711,12 @@ export function BoardView() {
   }, []);
   const closePopup = useCallback(() => setPopup(null), []);
   // The discard pile viewer (a side panel) and the card detail popup opened from it.
+  const [stadiumOpen, setStadiumOpen] = useState(false);
+  const openStadium = useCallback(() => {
+    setHovered(null);
+    setStadiumOpen(true);
+  }, []);
+  const closeStadium = useCallback(() => setStadiumOpen(false), []);
   const [discardView, setDiscardView] = useState<PlayerId | null>(null);
   const [discardCard, setDiscardCard] = useState<string | null>(null);
   const openDiscard = useCallback((owner: PlayerId) => {
@@ -1550,6 +1731,7 @@ export function BoardView() {
   const visibleIds = useGameStore((s) => {
     const ids = new Set<string>(s.state.players.player.hand);
     if (s.state.stadium) ids.add(s.state.stadium);
+    if (s.state.stadiumPartner) ids.add(s.state.stadiumPartner);
     for (const id of ['player', 'bot'] as const) {
       const p = s.state.players[id];
       if (p.active) ids.add(p.active.card.id);
@@ -1575,58 +1757,68 @@ export function BoardView() {
           <AttachContext.Provider value={attachValue}>
             <PopupContext.Provider value={openPopup}>
               <DiscardContext.Provider value={openDiscard}>
-                <DragContext.Provider value={drag}>
-                  <div className="relative flex gap-3" style={{ height: 'calc(100vh - 1rem)' }}>
-                    <div
-                      style={
-                        {
-                          ...BOARD_STYLE,
-                          '--slots': slots,
-                          '--attach': attach,
-                        } as CSSProperties
-                      }
-                      className="flex min-w-0 flex-1 flex-col gap-1"
-                    >
-                      {/* The board's width is set by the bench; the hand below is independent of it. */}
-                      <div className="mx-auto flex min-h-0 w-fit max-w-full flex-1 flex-col gap-1">
-                        <BenchRow id="bot" mirrored />
-                        <MiddleSection onHeight={setPreviewHeight} />
-                        <BenchRow id="player" />
+                <StadiumContext.Provider value={openStadium}>
+                  <DragContext.Provider value={drag}>
+                    <div className="relative flex gap-3" style={{ height: 'calc(100vh - 1rem)' }}>
+                      <div
+                        style={
+                          {
+                            ...BOARD_STYLE,
+                            '--slots': slots,
+                            '--attach': attach,
+                          } as CSSProperties
+                        }
+                        className="flex min-w-0 flex-1 flex-col gap-1"
+                      >
+                        {/* The board's width is set by the bench; the hand below is independent of it. */}
+                        <div className="mx-auto flex min-h-0 w-fit max-w-full flex-1 flex-col gap-1">
+                          <BenchRow id="bot" mirrored />
+                          <MiddleSection onHeight={setPreviewHeight} />
+                          <BenchRow id="player" />
+                        </div>
+                        <Hand />
+                        <ChoiceBar />
+                        <AttachBar />
+                        <ConfirmBar />
+                        {(choiceDiscardOwner ?? discardView) ? (
+                          <DiscardPanel
+                            owner={(choiceDiscardOwner ?? discardView)!}
+                            onClose={closeDiscard}
+                            onCard={(cardId) => {
+                              setHovered(null);
+                              setDiscardCard(cardId);
+                            }}
+                            cardOpen={discardCard !== null}
+                          />
+                        ) : null}
                       </div>
-                      <Hand />
-                      <ChoiceBar />
-                      <AttachBar />
-                      {(choiceDiscardOwner ?? discardView) ? (
-                        <DiscardPanel
-                          owner={(choiceDiscardOwner ?? discardView)!}
-                          onClose={closeDiscard}
-                          onCard={(cardId) => {
-                            setHovered(null);
-                            setDiscardCard(cardId);
-                          }}
-                          cardOpen={discardCard !== null}
-                        />
-                      ) : null}
+                      <LogDock />
                     </div>
-                    <LogDock />
-                  </div>
-                  {popup ? (
-                    <PokemonPopup popup={popup} imageHeight={previewHeight} onClose={closePopup} />
-                  ) : null}
-                  <DeckSearchPopup />
-                  {discardCard ? (
-                    <CardPopup
-                      cardId={discardCard}
-                      note={
-                        discardView === 'bot'
-                          ? "In the opponent's discard pile"
-                          : 'In your discard pile'
-                      }
-                      imageHeight={previewHeight}
-                      onClose={closeDiscardCard}
-                    />
-                  ) : null}
-                </DragContext.Provider>
+                    {popup ? (
+                      <PokemonPopup
+                        popup={popup}
+                        imageHeight={previewHeight}
+                        onClose={closePopup}
+                      />
+                    ) : null}
+                    <DeckSearchPopup />
+                    {stadiumOpen ? (
+                      <StadiumPopup imageHeight={previewHeight} onClose={closeStadium} />
+                    ) : null}
+                    {discardCard ? (
+                      <CardPopup
+                        cardId={discardCard}
+                        note={
+                          discardView === 'bot'
+                            ? "In the opponent's discard pile"
+                            : 'In your discard pile'
+                        }
+                        imageHeight={previewHeight}
+                        onClose={closeDiscardCard}
+                      />
+                    ) : null}
+                  </DragContext.Provider>
+                </StadiumContext.Provider>
               </DiscardContext.Provider>
             </PopupContext.Provider>
           </AttachContext.Provider>

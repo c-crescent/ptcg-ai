@@ -29,10 +29,27 @@ export function searchWindow(deckLength: number, scope: SearchScope): number[] {
 /** Whether `card` may be taken by this search (a Bench destination also needs a Basic Pokemon). */
 export function isValidPick(card: CardDef | undefined, search: PendingSearch): boolean {
   if (!matchesFilter(card, search.filter)) return false;
+  if (search.modes && !search.modes.some((mode) => matchesFilter(card, mode.filter))) return false;
   if (search.destination === 'bench') {
     return card?.supertype === 'Pokemon' && (card.subtypes ?? []).includes('Basic');
   }
   return true;
+}
+
+/** The alternatives (modes) that every one of these cards still fits, with the count they would make. */
+export function compatibleModes(
+  search: PendingSearch,
+  cardIds: string[],
+): NonNullable<PendingSearch['modes']> {
+  return (search.modes ?? []).filter((mode) =>
+    cardIds.every((cardId) => matchesFilter(CARD_DB[cardId], mode.filter)),
+  );
+}
+
+/** Whether these cards fit one of the search's alternatives (always true when it has none). */
+export function picksFitModes(search: PendingSearch, cardIds: string[]): boolean {
+  if (!search.modes) return true;
+  return compatibleModes(search, cardIds).some((mode) => cardIds.length <= mode.max);
 }
 
 export interface SearchChoice {

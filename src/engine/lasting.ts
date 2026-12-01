@@ -1,0 +1,108 @@
+import type { GameState, PlayerId, PokemonEffect, PokemonInPlay } from './types';
+
+/**
+ * Attack effects that last until a later turn. They are stored on the Pokemon (`PokemonInPlay.effects`)
+ * with the turn numbers they are in force for, and read from here wherever the rules look at them:
+ * damage (reduction), attacking and retreating. They end by themselves when their last turn is over
+ * (`pruneEffects`, run whenever a turn starts) and early when the Pokemon moves to the Bench or
+ * evolves (`clearStatus` in status.ts).
+ */
+
+/** A PokemonEffect without its turns (Omit does not distribute over a union, so spell it out). */
+type EffectWithoutTurns = PokemonEffect extends infer E
+  ? E extends PokemonEffect
+    ? Omit<E, 'from' | 'until'>
+    : never
+  : never;
+
+/** Give a Pokemon an effect. `inTurns` is how many turns from now it starts, and `lastsTurns` how long it lasts. */
+export function addEffect(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  effect: EffectWithoutTurns & { inTurns: number; lastsTurns?: number; keeps?: boolean },
+): void {
+  const { inTurns, lastsTurns = 1, ...rest } = effect;
+  const from = state.turnNumber + inTurns;
+  const added = { ...rest, from, until: from + lastsTurns - 1 } as PokemonEffect;
+  pokemon.effects = [...(pokemon.effects ?? []), added];
+}
+
+/** The effects of this Pokemon that are in force right now. */
+export function activeEffects(state: GameState, pokemon: PokemonInPlay): PokemonEffect[] {
+  return (pokemon.effects ?? []).filter(
+    (effect) => effect.from <= state.turnNumber && state.turnNumber <= effect.until,
+  );
+}
+
+/**
+ * Why attacks by this Pokemon do no damage and have no effect on `target`: Acerola's Mischief protects
+ * it from the opponent's Pokemon ex. Null when nothing protects it.
+ */
+export function exAttackPrevention(
+  state: GameState,
+  target: PokemonInPlay,
+  attacker: PokemonInPlay | null | undefined,
+): string | null {
+  if (!attacker || !(attacker.card.tags ?? []).includes('ex')) return null;
+  const effect = activeEffects(state, target).find((entry) => entry.kind === 'preventFromEx');
+  return effect ? effect.source : null;
+}
+
+/** How much less damage attacks do to this Pokemon right now (after Weakness and Resistance). */
+export function damageReduction(state: GameState, pokemon: PokemonInPlay): number {
+  return activeEffects(state, pokemon).reduce(
+    (total, effect) => (effect.kind === 'damageReduction' ? total + effect.amount : total),
+    0,
+  );
+}
+
+/** Why this Pokemon can't attack because of an attack effect, or null. */
+export function attackBlock(state: GameState, pokemon: PokemonInPlay): string | null {
+  const effect = activeEffects(state, pokemon).find((entry) => entry.kind === 'cantAttack');
+  return effect ? `Can't attack (${effect.source})` : null;
+}
+
+/** Why this Pokemon can't retreat because of an attack effect, or null. */
+export function retreatBlock(state: GameState, pokemon: PokemonInPlay): string | null {
+  const effect = activeEffects(state, pokemon).find((entry) => entry.kind === 'cantRetreat');
+  return effect ? `Can't retreat (${effect.source})` : null;
+}
+
+/** Drop the effects whose last turn has passed (called when a new turn starts). */
+export function pruneEffects(state: GameState): void {
+  for (const side of Object.values(state.players)) {
+    for (const pokemon of side.active ? [side.active, ...side.bench] : side.bench) {
+      if (pokemon.effects?.some((effect) => effect.until < state.turnNumber)) {
+        pokemon.effects = pokemon.effects.filter((effect) => effect.until >= state.turnNumber);
+      }
+    }
+  }
+}
+
+/** Who takes turn number `n`: the first player takes the odd turns. */
+function turnOwner(state: GameState, n: number): PlayerId {
+  const first = state.firstPlayer ?? 'player';
+  return n % 2 === 1 ? first : first === 'player' ? 'bot' : 'player';
+}
+
+/** One line per effect for the Pokemon popup, e.g. "Takes 30 less damage from attacks until the end of your opponent's turn (Protect Charge)". */
+export function describeEffects(
+  state: GameState,
+  owner: PlayerId,
+  pokemon: PokemonInPlay,
+): string[] {
+  return (pokemon.effects ?? []).map((effect) => {
+    const whose = turnOwner(state, effect.until) === owner ? 'your' : "your opponent's";
+    const when = effect.from > state.turnNumber ? 'during' : 'until the end of';
+    const turn = effect.from > state.turnNumber ? `${whose} next turn` : `${whose} turn`;
+    const what =
+      effect.kind === 'damageReduction'
+        ? `Takes ${effect.amount} less damage from attacks`
+        : effect.kind === 'cantAttack'
+          ? "Can't attack"
+          : effect.kind === 'cantRetreat'
+            ? "Can't retreat"
+            : 'Damage and effects of attacks by Pokémon ex are prevented';
+    return `${what} ${when} ${turn} (${effect.source})`;
+  });
+}

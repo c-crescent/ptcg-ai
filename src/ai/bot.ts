@@ -1,4 +1,10 @@
-import { abilityUnavailableReason } from '../engine/abilities';
+import {
+  abilityUnavailableReason,
+  handAbilityName,
+  handAbilityUnavailableReason,
+  stadiumEffectName,
+  stadiumEffectUnavailableReason,
+} from '../engine/abilities';
 import {
   applyAction,
   attachedEnergy,
@@ -14,8 +20,8 @@ import {
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
 import { heldAttachable } from '../engine/choice';
-import { botChoicePicks, TRAINER_EFFECTS } from '../engine/effects';
-import { searchChoices, searchLimits, typeKey } from '../engine/search';
+import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
+import { picksFitModes, searchChoices, searchLimits, typeKey } from '../engine/search';
 import type { GameState, PlayerId } from '../engine/types';
 
 const BOT_HOLDS = new Set(['Switch', 'Energy Switch']);
@@ -25,6 +31,7 @@ export function actingPlayer(state: GameState): PlayerId {
   if (state.pendingSearch) return state.pendingSearch.player;
   if (state.pendingChoice) return state.pendingChoice.player;
   if (state.pendingAttach) return state.pendingAttach.player;
+  if (state.pendingConfirm) return state.pendingConfirm.player;
   if (state.phase === 'promotion' && state.pendingPromotions.length > 0) {
     return state.pendingPromotions[0];
   }
@@ -47,6 +54,9 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
     if (!choice.valid) continue;
     const type = typeKey(CARD_DB[choice.cardId]);
     if (search.distinct === 'type' && types.has(type)) continue;
+    // "Basic Pokemon or Evolution Pokemon": a card must fit an alternative together with the earlier picks.
+    const chosen = [...picks.map((i) => state.players[me].deck[i]), choice.cardId];
+    if (!picksFitModes(search, chosen)) continue;
     types.add(type);
     picks.push(choice.index);
   }
@@ -61,8 +71,21 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
   const held = state.pendingAttach;
   if (!held || held.player !== me) return null;
   const index = held.cards.findIndex((_, i) => heldAttachable(held, i));
-  if (index >= 0) return { type: 'ResolveAttach', player: me, card: index, target: 'active' };
+  if (index >= 0) {
+    return { type: 'ResolveAttach', player: me, card: index, target: held.fixedTarget ?? 'active' };
+  }
   return { type: 'FinishAttach', player: me };
+}
+
+/**
+ * The bot says yes to an optional Ability that triggers when it plays a Pokemon, and takes an attack's
+ * add-on only when it is what finishes the Defending Pokemon.
+ */
+export function chooseConfirmAction(state: GameState, me: PlayerId): Action | null {
+  const confirm = state.pendingConfirm;
+  if (!confirm || confirm.player !== me) return null;
+  const yes = confirm.attack ? botTakesAddon(state, me, confirm.attack.index) : true;
+  return { type: 'ResolveConfirm', player: me, yes };
 }
 
 /** The bot's answer to a choice (target, hand cards, Energy) it owes. */
@@ -80,6 +103,7 @@ export function runBotSearch(state: GameState, me: PlayerId = 'bot'): GameState 
   let current = state;
   for (let guard = 0; guard < 12; guard += 1) {
     const action =
+      chooseConfirmAction(current, me) ??
       chooseSearchAction(current, me) ??
       chooseChoiceAction(current, me) ??
       chooseAttachAction(current, me);
@@ -102,7 +126,7 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
   return (
     bestAttack * 10 +
     energy.length * 15 +
-    remainingHp(pokemon) / 10 -
+    remainingHp(pokemon, state) / 10 -
     (pokemon.card.prizeValue ?? 1) * 5
   );
 }
@@ -138,8 +162,9 @@ export function runBotPromotions(state: GameState, me: PlayerId = 'bot'): GameSt
  * Deterministic given the state, so it is easy to test and can later be swapped for a searching AI.
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
-  if (state.pendingSearch || state.pendingChoice || state.pendingAttach) {
+  if (state.pendingSearch || state.pendingChoice || state.pendingAttach || state.pendingConfirm) {
     return (
+      chooseConfirmAction(state, me) ??
       chooseSearchAction(state, me) ??
       chooseChoiceAction(state, me) ??
       chooseAttachAction(state, me) ?? { type: 'EndTurn', player: me }
@@ -152,6 +177,13 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   const player = state.players[me];
   const active = player.active;
   const opponentActive = state.players[other(me)].active;
+
+  // Abilities that work from the hand (they are free, like the ones in play).
+  for (const cardId of player.hand) {
+    if (handAbilityName(cardId) && handAbilityUnavailableReason(state, me, cardId) === null) {
+      return { type: 'UseAbilityFromHand', player: me, cardId };
+    }
+  }
 
   // Evolve anything that can evolve (Active first, then the Bench).
   const targets: ('active' | number)[] = ['active', ...player.bench.map((_, index) => index)];
@@ -171,6 +203,11 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
         return { type: 'UseAbility', player: me, target, abilityIndex: index };
       }
     }
+  }
+
+  // The Stadium's effect, when there is one the bot can use (Community Center after a Supporter).
+  if (stadiumEffectName(state) && stadiumEffectUnavailableReason(state, me) === null) {
+    return { type: 'UseStadium', player: me };
   }
 
   if (active && !state.turnFlags.energyAttached) {

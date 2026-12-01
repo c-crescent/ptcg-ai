@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, canPlayTrainer, trainerUnavailableReason } from './actions';
 import { abilityUnavailableReason } from './abilities';
 import { searchChoices } from './search';
+import { chooseAction } from '../ai/bot';
 import { TRAINER_EFFECTS } from './effects';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import {
@@ -383,5 +384,77 @@ describe('Abilities and Stadiums', () => {
     // A Basic Pokémon is unaffected.
     const kanga = withActive(withStadium, 'player', makeMon(card('Mega Kangaskhan ex')));
     expect(abilityUnavailableReason(kanga, 'player', 'active', 0)).toBeNull();
+  });
+});
+
+describe('Excited Dive (an Ability used from the hand)', () => {
+  const talonflame = card('Talonflame ex');
+  const kangaskhan = card('Mega Kangaskhan ex'); // a Colorless Mega Evolution Pokémon ex
+  const use = (state: GameState) =>
+    applyAction(state, { type: 'UseAbilityFromHand', player: 'player', cardId: talonflame.id });
+  const ready = () =>
+    withActive(withHand(turnState(), 'player', [talonflame.id]), 'player', makeMon(kangaskhan));
+
+  it('puts Talonflame ex from the hand onto the Bench when a Colorless Mega ex is in play', () => {
+    const state = use(ready());
+    expect(state.players.player.hand).toEqual([]);
+    expect(state.players.player.bench.map((p) => p.card.name)).toEqual(['Talonflame ex']);
+    expect(state.log.at(-1)).toContain('used Excited Dive');
+    expect(state.pendingChoice).toBeNull(); // no prompt
+  });
+
+  it('works with the Colorless Mega ex on the Bench too, and not for other Pokémon', () => {
+    const benched = withBench(
+      withActive(
+        withHand(turnState(), 'player', [talonflame.id]),
+        'player',
+        makeMon(card('Solrock')),
+      ),
+      'player',
+      [makeMon(kangaskhan)],
+    );
+    expect(use(benched).players.player.bench).toHaveLength(2);
+    const none = withActive(
+      withHand(turnState(), 'player', [talonflame.id]),
+      'player',
+      makeMon(card('Solrock')),
+    );
+    expect(use(none)).toBe(none);
+    // Not a Colorless Mega: a non-Mega Colorless ex does not count.
+    const plain = withActive(none, 'player', makeMon(card('Meowth ex')));
+    expect(use(plain)).toBe(plain);
+  });
+
+  it("is refused with a full Bench, on the other player's turn, or for a card not in hand", () => {
+    const full = withBench(
+      ready(),
+      'player',
+      Array.from({ length: 5 }, () => makeMon(card('Solrock'))),
+    );
+    expect(use(full)).toBe(full);
+    const empty = withHand(ready(), 'player', []);
+    expect(use(empty)).toBe(empty);
+    const botTurn = structuredClone(advanceTo(mainState('player'), 4)); // the bot's turn
+    const wrongTurn = withHand(withActive(botTurn, 'player', makeMon(kangaskhan)), 'player', [
+      talonflame.id,
+    ]);
+    expect(use(wrongTurn)).toBe(wrongTurn);
+  });
+
+  it('tells you it only works from the hand when Talonflame ex is already in play', () => {
+    const state = withActive(turnState(), 'player', makeMon(talonflame));
+    expect(abilityUnavailableReason(state, 'player', 'active', 0)).toBe(
+      'Can only be used from your hand',
+    );
+  });
+
+  it('the bot uses it before anything else, and it can be played by dropping the card on the Bench', () => {
+    let state = structuredClone(advanceTo(mainState('player'), 4));
+    state = withActive(withHand(state, 'bot', [talonflame.id]), 'bot', makeMon(kangaskhan));
+    expect(chooseAction(state, 'bot')).toEqual({
+      type: 'UseAbilityFromHand',
+      player: 'bot',
+      cardId: talonflame.id,
+    });
   });
 });

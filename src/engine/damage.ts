@@ -1,3 +1,5 @@
+import { damageReduction, exAttackPrevention } from './lasting';
+import { effectiveHp } from './passives';
 import { query } from './query';
 import type { Attack, GameState, PokemonInPlay } from './types';
 
@@ -8,12 +10,14 @@ export function damageOf(pokemon: PokemonInPlay): number {
   return pokemon.damageCounters * 10;
 }
 
-export function remainingHp(pokemon: PokemonInPlay): number {
-  return (pokemon.card.hp ?? 0) - damageOf(pokemon);
+/** HP left. Give the game state to count what is in play (Gravity Mountain's -30 HP, ...). */
+export function remainingHp(pokemon: PokemonInPlay, state?: GameState): number {
+  const hp = state ? effectiveHp(state, pokemon) : (pokemon.card.hp ?? 0);
+  return hp - damageOf(pokemon);
 }
 
-export function isKnockedOut(pokemon: PokemonInPlay): boolean {
-  return remainingHp(pokemon) <= 0;
+export function isKnockedOut(pokemon: PokemonInPlay, state?: GameState): boolean {
+  return remainingHp(pokemon, state) <= 0;
 }
 
 /**
@@ -28,6 +32,8 @@ export function computeAttackDamage(
   state: GameState,
 ): number {
   if (attack.damage <= 0) return 0;
+  // Acerola's Mischief: nothing an opposing Pokemon ex's attack does to this Pokemon.
+  if (exAttackPrevention(state, defender, attacker)) return 0;
 
   const ctx = { state, attacker, defender, attack };
   let dmg = query('attackDamageBeforeWeakness', attack.damage, ctx);
@@ -53,6 +59,8 @@ export function computeAttackDamage(
     if (query('canDamageBePrevented', true, ctx)) {
       dmg -= query('preventedDamages', 0, ctx);
     }
+    // "Takes 30 less damage from attacks (after applying Weakness and Resistance)": a lasting effect.
+    dmg -= damageReduction(state, defender);
   }
 
   return Math.max(0, dmg);

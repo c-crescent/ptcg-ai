@@ -106,6 +106,11 @@ export interface PendingSearch {
   reveal?: boolean;
   /** "... of different types": no two cards taken may be the same type (Energy: the type it provides). */
   distinct?: 'type';
+  /**
+   * "Up to 2 Basic Pokemon or 1 Evolution Pokemon": alternatives. Everything taken must fit one of them
+   * (the cards that match it, at most its `max`); `filter` still has to match every card.
+   */
+  modes?: { label: string; filter: CardFilter; max: number }[];
   /** What happens once this search is answered. */
   then?: SearchFollowUp;
 }
@@ -167,7 +172,32 @@ export interface PendingAttach {
   leftover: 'hand' | 'bottom';
   /** Indices (into `cards`) already attached. */
   used: number[];
+  /** Attach to this Pokemon of the player's (Active or Bench slot) without asking which. */
+  fixedTarget?: 'active' | number;
+  /** The player may stop without attaching anything (a search of a hidden zone can always fail). */
+  optional?: boolean;
   then?: SearchFollowUp;
+}
+
+/**
+ * An optional effect waiting for a yes / no (an Ability that triggers when a Pokemon is played: "you
+ * may use this Ability"). Blocks everything else until `ResolveConfirm` answers it.
+ */
+export interface PendingConfirm {
+  player: PlayerId;
+  /** The Ability's name. */
+  source: string;
+  /** The Ability's text, shown with the question. */
+  prompt: string;
+  /** Registry key of the Ability (see abilities.ts). */
+  key: string;
+  /** The Bench slot of the Pokemon that was played. */
+  slot: number;
+  /**
+   * Set when the question is an optional add-on of an attack ("you may discard 3 Energy ... do 150 more
+   * damage"): the attack waits for the answer, then is carried out with or without the add-on.
+   */
+  attack?: { index: number };
 }
 
 /** A Trainer card that has been played and is waiting for its effect to finish before it is discarded. */
@@ -175,6 +205,29 @@ export interface PlayZoneCard {
   player: PlayerId;
   cardId: string;
 }
+
+/**
+ * An effect of an attack that lasts until a later turn ("during your opponent's next turn, this
+ * Pokemon takes 30 less damage", "this Pokemon can't attack during your next turn"). It sits on the
+ * Pokemon, is in force from the start of turn `from` through the end of turn `until` (turn numbers
+ * count every player's turn), and ends early when the Pokemon moves to the Bench or evolves.
+ */
+export type PokemonEffect = (
+  | { kind: 'damageReduction'; amount: number }
+  | { kind: 'cantAttack' }
+  | { kind: 'cantRetreat' }
+  /** Acerola's Mischief: all damage and effects of attacks by the opponent's Pokemon ex are prevented. */
+  | { kind: 'preventFromEx' }
+) & {
+  source: string;
+  from: number;
+  until: number;
+  /**
+   * The effect stays when the Pokemon moves to the Bench or evolves. Effects of attacks go away then;
+   * effects of Trainer cards (Acerola's Mischief) do not.
+   */
+  keeps?: boolean;
+};
 
 export interface PokemonInPlay {
   instanceId: string;
@@ -192,6 +245,8 @@ export interface PokemonInPlay {
    * one; `toolLimit()` is the rule that a rare card effect could raise.
    */
   tools: string[];
+  /** Attack effects that last until a later turn (see PokemonEffect). */
+  effects?: PokemonEffect[];
 }
 
 export type PlayerId = 'player' | 'bot';
@@ -254,6 +309,11 @@ export interface GameState {
   turnFlags: TurnFlags;
   /** Card id of the single Stadium currently in play (shared by both players). */
   stadium: string | null;
+  /**
+   * The other half of a Legendary Stadium (`stadium` is then its left half, this its right half); null for
+   * an ordinary Stadium. The two cards are one Stadium: they arrive together and are discarded together.
+   */
+  stadiumPartner: string | null;
   /** Who played the Stadium in play; it goes to their discard pile when replaced. */
   stadiumOwner: PlayerId | null;
   /** Who takes the first turn; null until the coin-flip winner has chosen. */
@@ -269,13 +329,15 @@ export interface GameState {
   /** Players who must choose a new Active Pokemon from their Bench (phase 'promotion'). */
   pendingPromotions: PlayerId[];
   /** What to do once every pending promotion is done. */
-  promotionResume: { kind: 'checkup' | 'nextTurn'; player: PlayerId } | null;
+  promotionResume: { kind: 'checkup' | 'nextTurn' | 'continue'; player: PlayerId } | null;
   /** A deck search waiting for its player to choose (see PendingSearch). */
   pendingSearch: PendingSearch | null;
   /** A choice of Pokemon / cards waiting for its player (see PendingChoice). */
   pendingChoice: PendingChoice | null;
   /** Held Energy cards waiting to be attached (see PendingAttach). */
   pendingAttach: PendingAttach | null;
+  /** An optional effect waiting for yes / no (see PendingConfirm). */
+  pendingConfirm: PendingConfirm | null;
   /**
    * An Item or Supporter whose effect still needs choices (a search, a target, ...) stays here, in the
    * play zone beside the Active Pokemon, until the effect finishes; then it goes to the discard pile.

@@ -8,6 +8,7 @@ import {
   canSetActive,
   type Action,
 } from '../engine/actions';
+import { handAbilityName, handAbilityUnavailableReason } from '../engine/abilities';
 import { heldAttachable } from '../engine/choice';
 import type { GameState } from '../engine/types';
 
@@ -59,10 +60,16 @@ export const dropOnPokemon =
     return null;
   };
 
-export const dropOnBench: DropAction = (state, cardId) =>
-  canPlayBasicToBench(state, 'player', cardId)
-    ? { type: 'PlayBasicToBench', player: 'player', cardId }
-    : null;
+export const dropOnBench: DropAction = (state, cardId) => {
+  if (canPlayBasicToBench(state, 'player', cardId)) {
+    return { type: 'PlayBasicToBench', player: 'player', cardId };
+  }
+  // A card whose Ability puts it onto the Bench from the hand (Excited Dive), when its condition is met.
+  if (handAbilityName(cardId) && handAbilityUnavailableReason(state, 'player', cardId) === null) {
+    return { type: 'UseAbilityFromHand', player: 'player', cardId };
+  }
+  return null;
+};
 
 /**
  * The play zone: Trainer cards that attach to nothing on the field (Items, Supporters, Stadiums) are
