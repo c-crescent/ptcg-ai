@@ -1,0 +1,22 @@
+- Wants to review and approve the proposed tech stack before scaffolding or implementation begins, rather than after. Confidence: 0.75
+- Prefers mainstream, well-supported stacks (React + TypeScript) over lighter alternatives, explicitly because they are easier for AI agents to work in. Confidence: 0.55
+- Wants placeholder/mock data deleted once real data is available, and the app wired to the real dataset instead of scaffolding stubs. Confidence: 0.6
+- Prefers remote assets (card images, etc.) be fetched at runtime and persisted via browser caching, rather than bundled/embedded into the repo. Confidence: 0.45
+- Prefers compact, visually encoded UI labels (single-letter, colour-coded badges) over spelled-out categorical words, applied consistently across every view. Confidence: 0.5
+- Prefers invalid input to be allowed and flagged visually (e.g. count turns red, status message) rather than blocked by disabled buttons or hard caps. Confidence: 0.75
+- Wants interactive icon buttons to have solid background fills so they stand out against card art/imagery, not just subtle outlines or opacity changes. Confidence: 0.6
+- Wants interaction patterns to be reusable and reused across views — when a control exists in one place (e.g. hover-revealed ± controls on a count badge in card detail), the same pattern should be applied to equivalent elements elsewhere (deck tiles). Confidence: 0.55
+- Wants long ability/effect text broken into multiple lines rather than run inline — colons should render as line breaks in card/attack text. Confidence: 0.6
+- Wants ability names (text before the first colon) visually distinguished from the effect body — slightly larger and highlighted in a brighter accent colour. Confidence: 0.55
+- Wants card UI to mirror the layout/ordering of a physical card (e.g. ability text directly under the type line, above the attacks block) rather than an arbitrary section order. Confidence: 0.5
+- Prioritises readability of body/effect copy: wants it at least ~12px rather than tiny 11px, and size-consistent across attack effects and card abilities. Confidence: 0.45
+- Wants text overlaid on card art (e.g. card names in tiles) to get a semi-transparent background scrim, not just a text-shadow, so it stays readable against imagery. Confidence: 0.55
+- Wants user-entered text (e.g. deck names) displayed verbatim — no CSS casing transforms like uppercase; the exact spelling and capitalization the user typed should be preserved. Confidence: 0.7
+- Wants destructive actions (e.g. "Delete deck") visually flagged in red text so they read as dangerous, distinct from ordinary menu items. Confidence: 0.5
+- Dislikes redundant UI and duplicated signalling: information already visible (e.g. the selected deck's name and card count echoed in a footer) should not be repeated, and a state conveyed by one strong cue (amber highlight/border) should not also get a second indicator (checkmark) — call it out and strip it. Confidence: 0.6
+- Wants non-informational decorative container chrome stripped out (e.g. gradient backdrop panel, borders, rounding around the board) so content uses the full vertical space — decorative wrap makes layouts feel cramped and superfluous. Confidence: 0.6
+- Wants curated, hand-maintained content (e.g. a handpicked opponent deck list) stored as plain editable files in a dedicated repo folder — adding/removing a file should be all it takes, with no code changes. Confidence: 0.5
+- Prefers config/data files to identify entries with an explicit editable name field (e.g. an array of entries each carrying `deckName`) rather than using the object key as the hardcoded identity, so the name is easy to edit later. Confidence: 0.6
+- Prefers human-authored descriptive text pulled from a config file (e.g. a manually written `tagline` per bot deck) over auto-derived/computed info in the UI (e.g. a parsed card count) — user-facing copy should be something they can edit directly. Confidence: 0.55
+- Wants corresponding elements in parallel columns/panels to align vertically (e.g. matching header heights on side-by-side lists so their content starts at the same level) — calls out off-by-a-few-pixels misalignment. Confidence: 0.5
+- When specifying a multi-part feature (e.g. a two-column screen), expects it built incrementally — one section at a time, with explicit "implement this first" sequencing — rather than all parts delivered in one pass. Confidence: 0.55

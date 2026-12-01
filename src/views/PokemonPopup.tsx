@@ -1,0 +1,513 @@
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { useGameStore } from '../store/gameStore';
+import { useCardImageSrc } from '../cards/useCardImageSrc';
+import { TypeBadge, BRACKET_TYPES } from '../ui/TypeBadge';
+import { abilityUnavailableReason } from '../engine/abilities';
+import {
+  attachedEnergy,
+  attackUnavailableReason,
+  retreatUnavailableReason,
+  type Action,
+} from '../engine/actions';
+import { CARD_DB } from '../cards/data';
+import { cardImageUrl } from '../cards/images';
+import { remainingHp } from '../engine/damage';
+import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+
+export interface PopupTarget {
+  owner: PlayerId;
+  target: 'active' | number;
+  /** Set to show a card attached to that Pokemon (its Energy or Tool) instead of the Pokemon itself. */
+  attachment?: { kind: 'energy' | 'tool'; index: number };
+}
+
+/** Text with "[R]"-style energy symbols turned into badges and blank lines kept as paragraphs. */
+function EffectText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split('\n').map((line, lineIndex) => (
+        <span key={lineIndex} className="block">
+          {line.split(/(\[[A-Z]\])/g).map((part, index) => {
+            const type = BRACKET_TYPES[part.slice(1, -1)];
+            return /^\[[A-Z]\]$/.test(part) && type ? (
+              <TypeBadge key={index} type={type} compact />
+            ) : (
+              <Fragment key={index}>{part}</Fragment>
+            );
+          })}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/**
+ * One usable (or not) entry in the popup: enabled entries are buttons, disabled ones are muted and
+ * say why they can't be used right now.
+ */
+function ActionRow({
+  label,
+  title,
+  right,
+  children,
+  reason,
+  onUse,
+}: {
+  label: string;
+  title: ReactNode;
+  right?: ReactNode;
+  children?: ReactNode;
+  /** Why the action can't be used, or null when it can. undefined = not applicable (read-only). */
+  reason: string | null | undefined;
+  onUse?: () => void;
+}) {
+  const enabled = reason === null;
+  return (
+    <button
+      type="button"
+      disabled={!enabled}
+      onClick={onUse}
+      className={`w-full rounded-lg border px-3 py-2 text-left transition-colors ${
+        enabled
+          ? 'border-amber-400/60 bg-amber-400/10 hover:bg-amber-400/20'
+          : 'cursor-not-allowed border-white/10 bg-white/[0.02] opacity-60'
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          {label}
+        </span>
+        <span className={`text-sm font-semibold ${enabled ? 'text-amber-300' : 'text-slate-300'}`}>
+          {title}
+        </span>
+        {right ? <span className="ml-auto text-sm font-bold text-slate-100">{right}</span> : null}
+      </div>
+      {children ? <div className="mt-1 text-xs leading-snug text-slate-400">{children}</div> : null}
+      {reason ? <div className="mt-1 text-[11px] text-slate-500">{reason}</div> : null}
+    </button>
+  );
+}
+
+const BUTTON =
+  'rounded-lg bg-amber-400 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-950 shadow transition-colors enabled:hover:bg-amber-300 disabled:bg-white/10 disabled:text-slate-500';
+
+/**
+ * Retreat the Active Pokemon (rulebook p.12): pick which Benched Pokemon takes its place and, when
+ * more Energy is attached than the retreat cost, which Energy cards to discard to pay for it. Invalid
+ * picks are allowed but flagged (e.g. too many Energy chosen turns red) and Retreat stays disabled.
+ */
+function RetreatPanel({
+  state,
+  active,
+  onRetreat,
+}: {
+  state: GameState;
+  active: PokemonInPlay;
+  onRetreat: (action: Action) => void;
+}) {
+  const bench = state.players.player.bench;
+  const cost = active.card.retreat ?? 0;
+  const attached = active.energyCards;
+  // A choice only exists when there is more Energy than the cost (otherwise all of it goes).
+  const mustChoose = cost > 0 && attached.length > cost;
+  const [benchChoice, setBenchChoice] = useState<number | null>(bench.length === 1 ? 0 : null);
+  const [energyChoice, setEnergyChoice] = useState<number[]>([]);
+
+  const blocked = retreatUnavailableReason(state, 'player', benchChoice ?? 0);
+  const energyReady = !mustChoose || energyChoice.length === cost;
+  const ready = blocked === null && benchChoice !== null && energyReady;
+  const toggleEnergy = (index: number) =>
+    setEnergyChoice((current) =>
+      current.includes(index) ? current.filter((i) => i !== index) : [...current, index],
+    );
+
+  let hint: string | null = blocked;
+  if (!hint && benchChoice === null) hint = 'Choose the Pokémon to switch in';
+  else if (!hint && !energyReady) hint = `Choose ${cost} Energy to discard`;
+
+  return (
+    <div className="shrink-0 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          Retreat
+        </span>
+        {cost > 0 ? (
+          <span className="flex items-center gap-0.5">
+            {Array.from({ length: cost }).map((_, index) => (
+              <TypeBadge key={index} type="Colorless" compact />
+            ))}
+          </span>
+        ) : (
+          <span className="text-xs text-slate-400">Free</span>
+        )}
+        <span className="text-xs text-slate-500">
+          {cost > 0 && !mustChoose ? `Discards ${cost} attached Energy` : null}
+        </span>
+      </div>
+
+      {bench.length > 0 ? (
+        <div className="mt-2 flex items-center gap-2">
+          <span className="text-xs text-slate-400">Switch to</span>
+          <div className="flex gap-1.5">
+            {bench.map((pokemon, index) => {
+              const src = cardImageUrl(pokemon.card.imageUrl, 'SM');
+              return (
+                <button
+                  key={pokemon.instanceId}
+                  type="button"
+                  title={pokemon.card.name}
+                  aria-label={`Switch to ${pokemon.card.name}`}
+                  aria-pressed={benchChoice === index}
+                  onClick={() => setBenchChoice(index)}
+                  style={{ width: 40, aspectRatio: '5 / 7' }}
+                  className={`overflow-hidden rounded ${
+                    benchChoice === index ? 'ring-2 ring-amber-400' : 'opacity-70 hover:opacity-100'
+                  }`}
+                >
+                  {src ? (
+                    <img
+                      src={src}
+                      alt={pokemon.card.name}
+                      draggable={false}
+                      className="h-full w-full"
+                    />
+                  ) : (
+                    pokemon.card.name
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {mustChoose ? (
+        <div className="mt-2">
+          <div className="mb-1 flex items-center gap-2 text-xs">
+            <span className="text-slate-400">Discard {cost} Energy</span>
+            <span
+              className={
+                energyChoice.length > cost ? 'font-semibold text-red-400' : 'text-slate-500'
+              }
+            >
+              {energyChoice.length}/{cost} chosen
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {attached.map((cardId, index) => {
+              const chosen = energyChoice.includes(index);
+              return (
+                <button
+                  key={`${cardId}-${index}`}
+                  type="button"
+                  aria-pressed={chosen}
+                  onClick={() => toggleEnergy(index)}
+                  className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${
+                    chosen
+                      ? 'border-amber-400 bg-amber-400/15 text-amber-200'
+                      : 'border-white/15 text-slate-300 hover:border-white/30'
+                  }`}
+                >
+                  <TypeBadge type={CARD_DB[cardId]?.provides ?? 'Colorless'} compact />
+                  {CARD_DB[cardId]?.name ?? cardId}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-3 flex items-center justify-end gap-3">
+        {hint ? <span className="text-[11px] text-slate-500">{hint}</span> : null}
+        <button
+          type="button"
+          className={BUTTON}
+          disabled={!ready}
+          onClick={() =>
+            benchChoice !== null &&
+            onRetreat({
+              type: 'Retreat',
+              player: 'player',
+              benchIndex: benchChoice,
+              discardEnergy: mustChoose ? energyChoice : undefined,
+            })
+          }
+        >
+          Retreat
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The modal frame: dimmed backdrop, card art on the left (same size as the hover preview), content on the right. */
+function PopupShell({
+  label,
+  src,
+  alt,
+  imageHeight,
+  onClose,
+  children,
+}: {
+  label: string;
+  src: string | undefined;
+  alt: string;
+  imageHeight: number;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-label={label}
+    >
+      <div
+        className="flex max-w-full gap-5 rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {src ? (
+          <img
+            src={src}
+            alt={alt}
+            draggable={false}
+            style={{ height: imageHeight, aspectRatio: '5 / 7' }}
+            className="max-w-none shrink-0 rounded-xl shadow-lg shadow-black/60"
+          />
+        ) : null}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Details of an attached Energy or Pokemon Tool: just its card, no attacks or retreat. */
+function AttachmentDetails({
+  card,
+  kind,
+  attachedTo,
+  mine,
+  imageHeight,
+  onClose,
+}: {
+  card: CardDef;
+  kind: 'energy' | 'tool';
+  attachedTo: string;
+  mine: boolean;
+  imageHeight: number;
+  onClose: () => void;
+}) {
+  const subtype = (card.subtypes ?? []).includes('Special') ? 'Special Energy' : 'Basic Energy';
+  const label = kind === 'tool' ? 'Pokémon Tool' : subtype;
+  return (
+    <div className="flex w-[min(28rem,60vw)] flex-col gap-2" style={{ height: imageHeight }}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0">
+          <h2 className="truncate text-lg font-bold text-slate-100">{card.name}</h2>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+            <span>{label}</span>
+            <span>
+              Attached to {attachedTo}
+              {mine ? '' : ' (opponent)'}
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/15 text-slate-300 hover:bg-white/10"
+        >
+          ×
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-sm leading-snug text-slate-300">
+        {kind === 'energy' && card.provides ? (
+          <p className="mb-2 flex items-center gap-1.5">
+            Provides <TypeBadge type={card.provides} compact /> {card.provides} Energy.
+          </p>
+        ) : null}
+        {card.text ? <EffectText text={card.text} /> : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Click a Pokemon in play to open this: its card art (as large as the hover preview) on the left and,
+ * on the right, its Abilities and attacks and, for your Active Pokemon, the Retreat panel at the bottom
+ * right. Whatever can be used right now is a button; everything else is muted with the reason. The
+ * opponent's Pokemon are read-only.
+ */
+export function PokemonPopup({
+  popup,
+  imageHeight,
+  onClose,
+}: {
+  popup: PopupTarget;
+  imageHeight: number;
+  onClose: () => void;
+}) {
+  const state = useGameStore((s) => s.state);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const owner = state.players[popup.owner];
+  const pokemon = popup.target === 'active' ? owner.active : owner.bench[popup.target];
+  const attachedId = popup.attachment
+    ? (popup.attachment.kind === 'energy' ? pokemon?.energyCards : pokemon?.tools)?.[
+        popup.attachment.index
+      ]
+    : undefined;
+  const attachedCard = attachedId ? CARD_DB[attachedId] : undefined;
+  const src = useCardImageSrc(attachedId ?? pokemon?.card.id);
+
+  // Close if what we are showing has gone (Pokemon Knocked Out or retreated, card discarded).
+  const gone = !pokemon || (popup.attachment !== undefined && !attachedCard);
+  useEffect(() => {
+    if (gone) onClose();
+  }, [gone, onClose]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  if (!pokemon || gone) return null;
+  const mine = popup.owner === 'player';
+  if (attachedCard && popup.attachment) {
+    return (
+      <PopupShell
+        label={`${attachedCard.name} details`}
+        src={src}
+        alt={attachedCard.name}
+        imageHeight={imageHeight}
+        onClose={onClose}
+      >
+        <AttachmentDetails
+          card={attachedCard}
+          kind={popup.attachment.kind}
+          attachedTo={pokemon.card.name}
+          mine={mine}
+          imageHeight={imageHeight}
+          onClose={onClose}
+        />
+      </PopupShell>
+    );
+  }
+  const card = pokemon.card;
+  const energy = attachedEnergy(pokemon);
+  const use = (action: Parameters<typeof dispatch>[0]) => () => {
+    dispatch(action);
+    onClose();
+  };
+
+  return (
+    <PopupShell
+      label={`${card.name} details`}
+      src={src}
+      alt={card.name}
+      imageHeight={imageHeight}
+      onClose={onClose}
+    >
+      <div className="flex w-[min(28rem,60vw)] flex-col gap-2" style={{ height: imageHeight }}>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-bold text-slate-100">{card.name}</h2>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+              <span>
+                HP {remainingHp(pokemon)}/{card.hp}
+              </span>
+              {energy.length > 0 ? (
+                <span className="flex items-center gap-0.5">
+                  {energy.map((type, index) => (
+                    <TypeBadge key={index} type={type} compact />
+                  ))}
+                </span>
+              ) : (
+                <span>No Energy</span>
+              )}
+              {pokemon.tools.length > 0 ? (
+                <span>Tool: {pokemon.tools.map((id) => CARD_DB[id]?.name ?? id).join(', ')}</span>
+              ) : null}
+              {pokemon.status.length > 0 ? (
+                <span className="text-purple-300">{pokemon.status.join(', ')}</span>
+              ) : null}
+              {!mine ? <span className="text-slate-500">Opponent’s Pokémon</span> : null}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/15 text-slate-300 hover:bg-white/10"
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
+          {(card.abilities ?? []).map((ability, index) => (
+            <ActionRow
+              key={`ability-${ability.name}`}
+              label="Ability"
+              title={ability.name}
+              reason={
+                mine ? abilityUnavailableReason(state, 'player', popup.target, index) : undefined
+              }
+              onUse={use({
+                type: 'UseAbility',
+                player: 'player',
+                target: popup.target,
+                abilityIndex: index,
+              })}
+            >
+              <EffectText text={ability.effect} />
+            </ActionRow>
+          ))}
+
+          {(card.attacks ?? []).map((attack, index) => (
+            <ActionRow
+              key={`attack-${attack.name}`}
+              label="Attack"
+              title={
+                <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-0.5">
+                    {attack.cost.map((type, costIndex) => (
+                      <TypeBadge key={costIndex} type={type} compact />
+                    ))}
+                  </span>
+                  {attack.name}
+                </span>
+              }
+              right={attack.damage > 0 ? attack.damage : undefined}
+              reason={
+                !mine
+                  ? undefined
+                  : popup.target !== 'active'
+                    ? 'Only the Active Pokémon can attack'
+                    : attackUnavailableReason(state, 'player', index)
+              }
+              onUse={use({ type: 'Attack', player: 'player', attackIndex: index })}
+            >
+              {attack.text ? <EffectText text={attack.text} /> : null}
+            </ActionRow>
+          ))}
+        </div>
+
+        {mine && popup.target === 'active' ? (
+          <RetreatPanel
+            key={`${pokemon.instanceId}-${pokemon.energyCards.length}-${owner.bench.length}`}
+            state={state}
+            active={pokemon}
+            onRetreat={(action) => {
+              dispatch(action);
+              onClose();
+            }}
+          />
+        ) : null}
+      </div>
+    </PopupShell>
+  );
+}

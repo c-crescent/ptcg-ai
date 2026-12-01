@@ -1,0 +1,59 @@
+import type { GameState, PlayerId, PokemonInPlay, StatusCondition } from './types';
+
+/**
+ * Asleep, Confused and Paralyzed all rotate the card, so only the most recent of the three can be
+ * in effect (rulebook p.16). Burned and Poisoned use markers and stack with them.
+ */
+const ROTATING: StatusCondition[] = ['Asleep', 'Confused', 'Paralyzed'];
+
+/**
+ * Give a Pokemon a Special Condition. Only the Active Pokemon can have them: callers apply this
+ * to an Active Pokemon, and moving to the Bench or evolving clears them (see clearStatus).
+ */
+export function applyStatus(pokemon: PokemonInPlay, status: StatusCondition): void {
+  if (ROTATING.includes(status)) {
+    pokemon.status = pokemon.status.filter((current) => !ROTATING.includes(current));
+  }
+  // A second Burn or Poison marker just replaces the first.
+  if (!pokemon.status.includes(status)) pokemon.status.push(status);
+}
+
+/**
+ * The way a card effect gives a player's Pokemon a Special Condition: it only ever lands on their
+ * ACTIVE Pokemon (rulebook p.15: a Benched Pokemon can never have one). Returns false if there is
+ * no Active Pokemon to affect.
+ */
+export function inflictStatus(
+  state: GameState,
+  player: PlayerId,
+  status: StatusCondition,
+): boolean {
+  const active = state.players[player].active;
+  if (!active) return false;
+  applyStatus(active, status);
+  return true;
+}
+
+/**
+ * Invariant, enforced after every action: Benched Pokemon never have Special Conditions. Moving to
+ * the Bench (retreat, a switch effect, ...) and evolving end them already; this guarantees it
+ * whatever path got a Pokemon there.
+ */
+export function clearBenchStatus(state: GameState): void {
+  for (const player of Object.values(state.players)) {
+    for (const pokemon of player.bench) clearStatus(pokemon);
+  }
+}
+
+export function clearStatus(pokemon: PokemonInPlay): void {
+  pokemon.status = [];
+}
+
+export function removeStatus(pokemon: PokemonInPlay, status: StatusCondition): void {
+  pokemon.status = pokemon.status.filter((current) => current !== status);
+}
+
+/** Asleep and Paralyzed Pokemon can neither attack nor retreat (rulebook p.15-16). */
+export function isImmobilized(pokemon: PokemonInPlay): boolean {
+  return pokemon.status.includes('Asleep') || pokemon.status.includes('Paralyzed');
+}

@@ -1,0 +1,951 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode,
+} from 'react';
+import { useGameStore } from '../store/gameStore';
+import { CARD_DB } from '../cards/data';
+import { cardImageUrl, preloadCardImage } from '../cards/images';
+import { useCardImageSrc } from '../cards/useCardImageSrc';
+import { PokemonPopup, type PopupTarget } from './PokemonPopup';
+import { DamageBadge, StatusPills } from '../ui/PokemonBadges';
+import {
+  DragContext,
+  dropHighlight,
+  dropOnActiveSpot,
+  dropOnBench,
+  dropOnPlayZone,
+  dropOnPokemon,
+  isDraggable,
+  isPlayZoneCard,
+  useDropTarget,
+} from './dragdrop';
+import { trainerUnavailableReason } from '../engine/actions';
+import type { PlayerId, PokemonInPlay } from '../engine/types';
+
+/** Every card is 17vh tall (width = 17vh * 5/7). */
+const BOARD_STYLE = {
+  '--cw': 'calc(17vh * 5 / 7)',
+  '--side': 'calc(var(--cw) + 0.75rem)',
+} as CSSProperties;
+
+/** Hovering any card shows it at full size in the dead space left of the stadium. */
+interface PreviewContextValue {
+  hovered: string | null;
+  setHovered: (cardId: string | null | ((current: string | null) => string | null)) => void;
+}
+const PreviewContext = createContext<PreviewContextValue>({ hovered: null, setHovered: () => {} });
+
+/** A hand card (Energy, Pokemon Tool or Evolution) picked up and waiting for a Pokemon to use it on. */
+interface SelectionContextValue {
+  selected: string | null;
+  setSelected: (cardId: string | null) => void;
+}
+const SelectionContext = createContext<SelectionContextValue>({
+  selected: null,
+  setSelected: () => {},
+});
+
+/** Opens the details popup for a Pokemon in play (see PokemonPopup). */
+const PopupContext = createContext<(target: PopupTarget) => void>(() => {});
+
+/**
+ * Click behaviour for Pokemon in play. With a hand card selected it attaches that Energy or Tool, or
+ * evolves into that Evolution card; during setup it takes the Pokemon back to the hand; after a
+ * Knock Out a Benched Pokemon becomes the new Active; otherwise it opens the details popup.
+ */
+function usePokemonClick(): (
+  target: 'active' | number,
+  owner?: PlayerId,
+) => (() => void) | undefined {
+  const { selected, setSelected } = useContext(SelectionContext);
+  const phase = useGameStore((s) => s.state.phase);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const openPopup = useContext(PopupContext);
+  return (target, owner = 'player') => {
+    if (owner === 'bot') {
+      // The opponent's Pokemon can be inspected (its setup placements stay hidden until the game starts).
+      return phase === 'setup' ? undefined : () => openPopup({ owner, target });
+    }
+    if (phase === 'setup') {
+      return () => dispatch({ type: 'ReturnToHand', player: 'player', target });
+    }
+    if (phase === 'promotion') {
+      // After a Knock Out: click a Benched Pokemon to make it the new Active.
+      return typeof target === 'number'
+        ? () => dispatch({ type: 'Promote', player: 'player', benchIndex: target })
+        : undefined;
+    }
+    if (selected !== null) {
+      return () => {
+        const supertype = CARD_DB[selected]?.supertype;
+        dispatch(
+          supertype === 'Energy'
+            ? { type: 'AttachEnergy', player: 'player', cardId: selected, target }
+            : supertype === 'Pokemon'
+              ? { type: 'Evolve', player: 'player', cardId: selected, target }
+              : { type: 'AttachTool', player: 'player', cardId: selected, target },
+        );
+        setSelected(null);
+      };
+    }
+    // Otherwise open the details popup, where attacks, Abilities and Retreat live.
+    return () => openPopup({ owner: 'player', target });
+  };
+}
+const CARD_SIZE: CSSProperties = {
+  width: 'var(--cw)',
+  aspectRatio: '5 / 7',
+  flexShrink: 1,
+  minWidth: 0,
+};
+const PILE_SIZE: CSSProperties = { width: 'calc(var(--cw) * 0.48)', aspectRatio: '5 / 7' };
+
+function CardBack() {
+  return (
+    <div className="flex h-full w-full items-center justify-center rounded-md border border-white/15 bg-gradient-to-br from-slate-700 to-slate-900">
+      <div className="h-1/4 w-1/3 rounded-full border border-amber-400/60" />
+    </div>
+  );
+}
+
+function CardFace({ cardId }: { cardId: string }) {
+  const card = CARD_DB[cardId];
+  const src = cardImageUrl(card?.imageUrl, 'MD');
+  if (!src) {
+    return (
+      <div className="flex h-full w-full items-center justify-center rounded-md bg-slate-800 p-1 text-center text-[10px] text-slate-300">
+        {card?.name ?? cardId}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={card.name}
+      title={card.name}
+      draggable={false}
+      className="h-full w-full rounded-md"
+    />
+  );
+}
+
+function Slot({
+  children,
+  onClick,
+  size = CARD_SIZE,
+  cardId,
+  selected = false,
+  draggable = false,
+  onDragStart,
+  onDragEnd,
+}: {
+  children?: ReactNode;
+  onClick?: () => void;
+  size?: CSSProperties;
+  /** When set, hovering this slot previews the card at full size. */
+  cardId?: string;
+  /** Highlights a hand card that is waiting for an attach target. */
+  selected?: boolean;
+  /** Hand cards can be dragged onto the board (see dragdrop.tsx). */
+  draggable?: boolean;
+  onDragStart?: (event: DragEvent) => void;
+  onDragEnd?: () => void;
+}) {
+  const { setHovered } = useContext(PreviewContext);
+  useEffect(() => {
+    if (!cardId) return;
+    // A slot that unmounts while hovered (card played) must not leave a stale preview.
+    return () => setHovered((current) => (current === cardId ? null : current));
+  }, [cardId, setHovered]);
+  const interactive = onClick ? 'cursor-pointer transition hover:brightness-110' : '';
+  return (
+    <div
+      style={size}
+      onClick={onClick}
+      draggable={draggable || undefined}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onMouseEnter={cardId ? () => setHovered(cardId) : undefined}
+      onMouseLeave={
+        cardId ? () => setHovered((current) => (current === cardId ? null : current)) : undefined
+      }
+      className={`relative rounded-md ${interactive} ${selected ? 'ring-2 ring-amber-400' : ''}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Count({ n }: { n: number }) {
+  return (
+    <span className="absolute bottom-0 right-0 rounded-tl-md rounded-br-md bg-amber-400 px-1 text-xs font-bold leading-tight text-slate-950">
+      {n}
+    </span>
+  );
+}
+
+/**
+ * Prizes: face-down cards at the real 5:7 ratio, laid out as 2 rows of 3 that fill the side box.
+ * Each card is half the box height, so it is wider than a third of the box; the grid's start /
+ * centre / end alignment makes the columns overlap (stack on top of each other) instead of
+ * growing the block. Cards fill row by row, so the block keeps its size as prizes are taken.
+ */
+function Prizes({ count }: { count: number }) {
+  const align = ['start', 'center', 'end'] as const;
+  return (
+    <div className="relative grid h-full w-full grid-cols-3 grid-rows-2 gap-0.5">
+      {Array.from({ length: Math.min(count, 6) }).map((_, i) => (
+        <div
+          key={i}
+          style={{ height: '100%', aspectRatio: '5 / 7', justifySelf: align[i % 3] }}
+          className="min-w-0"
+        >
+          <CardBack />
+        </div>
+      ))}
+      <Count n={count} />
+    </div>
+  );
+}
+
+function Deck({ count }: { count: number }) {
+  return (
+    <Slot size={PILE_SIZE}>
+      <CardBack />
+      <Count n={count} />
+    </Slot>
+  );
+}
+
+function Discard({ cards }: { cards: string[] }) {
+  const top = cards[cards.length - 1];
+  return (
+    <Slot size={PILE_SIZE} cardId={top}>
+      {top ? <CardFace cardId={top} /> : null}
+      <Count n={cards.length} />
+    </Slot>
+  );
+}
+
+function SideStack({ children }: { children: ReactNode }) {
+  return (
+    <div
+      style={{ width: 'var(--side)' }}
+      className="flex shrink-0 items-center justify-center gap-1 rounded-lg border border-white/15 bg-black/30 p-1"
+    >
+      {children}
+    </div>
+  );
+}
+
+function HandCount({ n }: { n: number }) {
+  return (
+    <div
+      className="flex flex-col items-center text-xs font-semibold text-slate-300"
+      title="Cards in hand"
+    >
+      <span aria-hidden>✋</span>
+      {n}
+    </div>
+  );
+}
+
+/** How far an attached card pokes out from under its Pokemon (a strip that is easy to hover and click). */
+const POKE = 'calc(var(--cw) * 0.2)';
+const CARD_HEIGHT = 'calc(var(--cw) * 1.4)';
+
+/**
+ * A Pokemon with its attached cards tucked underneath it: Energy poke out to the left, Pokemon Tools
+ * to the right, one strip per card, the first attached closest to the Pokemon. Hovering a strip
+ * previews that card and clicking it opens its details (clicking the Pokemon opens the Pokemon's).
+ * The unit is as wide as the Pokemon plus its strips, so a Benched Pokemon makes its bench grow;
+ * `balanced` (the Active spot) reserves the same room on both sides to keep the card centred.
+ */
+function PokemonUnit({
+  pokemon,
+  owner,
+  target,
+  hidden = false,
+  balanced = false,
+}: {
+  pokemon: PokemonInPlay;
+  owner: PlayerId;
+  target: 'active' | number;
+  hidden?: boolean;
+  balanced?: boolean;
+}) {
+  const { selected } = useContext(SelectionContext);
+  const phase = useGameStore((s) => s.state.phase);
+  const openPopup = useContext(PopupContext);
+  const onPokemon = usePokemonClick();
+  // Your own Pokemon accept dragged Energy, Tools and Evolution cards.
+  const drop = useDropTarget((state, cardId) =>
+    owner === 'player' ? dropOnPokemon(target)(state, cardId) : null,
+  );
+
+  const energy = pokemon.energyCards;
+  const tools = pokemon.tools;
+  const reserve = Math.max(energy.length, tools.length);
+  const left = balanced ? reserve : energy.length;
+  const right = balanced ? reserve : tools.length;
+
+  // While placing a card from the hand, or choosing a replacement Active, a click anywhere on the unit
+  // acts on the Pokemon; otherwise a strip opens the details of the attached card.
+  const stripClick = (kind: 'energy' | 'tool', index: number) => () => {
+    const direct = onPokemon(target, owner);
+    if (owner === 'player' && direct && (selected !== null || phase === 'promotion')) {
+      direct();
+    } else {
+      openPopup({ owner, target, attachment: { kind, index } });
+    }
+  };
+  const strip = (
+    cardId: string,
+    offset: string,
+    z: number,
+    kind: 'energy' | 'tool',
+    index: number,
+  ) => (
+    <div
+      key={`${kind}-${index}-${cardId}`}
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: offset,
+        width: 'var(--cw)',
+        height: CARD_HEIGHT,
+        zIndex: z,
+      }}
+    >
+      <Slot
+        cardId={cardId}
+        onClick={stripClick(kind, index)}
+        size={{ width: '100%', height: '100%' }}
+      >
+        <CardFace cardId={cardId} />
+      </Slot>
+    </div>
+  );
+
+  return (
+    <div
+      {...drop.handlers}
+      style={{
+        position: 'relative',
+        flexShrink: 0,
+        width: `calc(var(--cw) + ${left + right} * ${POKE})`,
+        height: CARD_HEIGHT,
+        ...dropHighlight(drop.valid, drop.over),
+      }}
+    >
+      {energy.map((cardId, i) =>
+        strip(cardId, `calc(${left - 1 - i} * ${POKE})`, 10 - i, 'energy', i),
+      )}
+      {tools.map((cardId, j) =>
+        strip(cardId, `calc(${left + j + 1} * ${POKE})`, 10 - j, 'tool', j),
+      )}
+      <div style={{ position: 'absolute', top: 0, left: `calc(${left} * ${POKE})`, zIndex: 20 }}>
+        <Slot
+          cardId={hidden ? undefined : pokemon.card.id}
+          onClick={onPokemon(target, owner)}
+          size={{ width: 'var(--cw)', aspectRatio: '5 / 7' }}
+        >
+          {hidden ? (
+            <CardBack />
+          ) : (
+            <>
+              <CardFace cardId={pokemon.card.id} />
+              <DamageBadge damage={pokemon.damageCounters * 10} />
+              {/* Only the Active Pokemon can have Special Conditions. */}
+              {target === 'active' ? <StatusPills status={pokemon.status} /> : null}
+            </>
+          )}
+        </Slot>
+      </div>
+    </div>
+  );
+}
+
+/** One player's bench row: prizes | bench | deck + discard (+ hand count for the opponent). */
+function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
+  const player = useGameStore((s) => s.state.players[id]);
+  const inSetup = useGameStore((s) => s.state.phase === 'setup');
+  const isMe = id === 'player';
+  // Your Bench accepts dragged Basic Pokemon.
+  const benchDrop = useDropTarget((state, cardId) => (isMe ? dropOnBench(state, cardId) : null));
+  // The opponent's setup placements stay face down until the game begins.
+  const hidden = inSetup && !isMe;
+  return (
+    <div className="flex items-stretch gap-3">
+      <SideStack>
+        <Prizes count={player.prizes.length} />
+      </SideStack>
+      <div
+        {...benchDrop.handlers}
+        style={{
+          ...dropHighlight(benchDrop.valid, benchDrop.over),
+          minHeight: 'calc(var(--cw) * 1.4 + 0.75rem)',
+          // Room for --slots cards (+ gaps, padding, border) plus the strips of every attached card
+          // (--attach, the larger of the two benches' totals, so both rows stay aligned).
+          width: `calc(var(--slots) * var(--cw) + (var(--slots) - 1) * 0.5rem + 0.5rem + 2px + var(--attach) * ${POKE})`,
+          flexShrink: 1,
+        }}
+        className="flex min-w-0 items-start gap-2 overflow-hidden rounded-lg border border-white/15 bg-black/30 p-1"
+      >
+        {player.bench.map((pokemon, i) => (
+          <PokemonUnit
+            key={pokemon.instanceId}
+            pokemon={pokemon}
+            owner={id}
+            target={i}
+            hidden={hidden}
+          />
+        ))}
+      </div>
+      <SideStack>
+        {mirrored ? (
+          <>
+            <div className="flex flex-col gap-1">
+              <Discard cards={player.discard} />
+              <Deck count={player.deck.length} />
+            </div>
+            <HandCount n={player.hand.length} />
+          </>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <Deck count={player.deck.length} />
+            <Discard cards={player.discard} />
+          </div>
+        )}
+      </SideStack>
+    </div>
+  );
+}
+
+/** Outlined zone around a single card slot (empty or not). */
+function Zone({ children }: { children?: ReactNode }) {
+  return <div className="rounded-lg border border-white/15 bg-black/30 p-0.5">{children}</div>;
+}
+
+function ActiveRow({ id }: { id: PlayerId }) {
+  const active = useGameStore((s) => s.state.players[id].active);
+  const inSetup = useGameStore((s) => s.state.phase === 'setup');
+  const hidden = inSetup && id === 'bot';
+  // During setup your Active spot accepts a dragged Basic Pokemon (replacing the current Active).
+  const drop = useDropTarget((state, cardId) =>
+    id === 'player' ? dropOnActiveSpot(state, cardId) : null,
+  );
+  return (
+    <div className="flex justify-center">
+      <div {...drop.handlers} data-active-spot={id} style={dropHighlight(drop.valid, drop.over)}>
+        {active ? (
+          <PokemonUnit pokemon={active} owner={id} target="active" hidden={hidden} balanced />
+        ) : (
+          <Slot />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Full-size preview of the hovered card. Anchored to the stadium's left edge, it fills the
+ * dead space to the left, as tall as the gap between the two benches (narrower windows shrink it).
+ */
+function CardPreview({ inset }: { inset: string }) {
+  const { hovered } = useContext(PreviewContext);
+  const card = hovered ? CARD_DB[hovered] : undefined;
+  const imgRef = useRef<HTMLImageElement>(null);
+  // Room to the left of the stadium, measured from the real layout (1rem gap + 0.5rem window margin).
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!hovered) return;
+    const measure = () => {
+      const section = imgRef.current?.parentElement;
+      if (!section) return;
+      // The stadium's left edge is the section's left padding (the bench inset).
+      const stadiumLeft =
+        section.getBoundingClientRect().left + parseFloat(getComputedStyle(section).paddingLeft);
+      setRoom(Math.max(0, stadiumLeft - 24));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [hovered]);
+
+  // The original art is fetched only once a card is hovered; until then the preloaded LG art shows.
+  const src = useCardImageSrc(hovered);
+  if (!card || !src) return null;
+  return (
+    <img
+      ref={imgRef}
+      src={src}
+      alt={card.name}
+      draggable={false}
+      style={{
+        // Right edge 1rem left of the stadium; as tall as the gap between the two benches.
+        right: `calc(100% - ${inset} + 1rem)`,
+        top: 0,
+        height: '100%',
+        aspectRatio: '5 / 7',
+        // On narrow windows the art shrinks to the room available instead of covering the board.
+        maxWidth: room === null ? undefined : `${room}px`,
+        objectFit: 'contain',
+        objectPosition: 'right center',
+      }}
+      // max-w-none: Tailwind's preflight caps images at 100% of the (stadium-sized) container.
+      className="pointer-events-none absolute z-20 rounded-xl shadow-2xl shadow-black/60"
+    />
+  );
+}
+
+/**
+ * The play zone: a generous area between your Active Pokemon and the End Turn button. While you are
+ * carrying an Item, Supporter or Stadium (cards that attach to nothing) it appears, and dropping the
+ * card there plays it. If the card can't be played right now it says why and accepts nothing.
+ */
+function PlayZone() {
+  const { dragging } = useContext(DragContext);
+  const state = useGameStore((s) => s.state);
+  const drop = useDropTarget(dropOnPlayZone);
+  // The zone fills the gap between the right edge of your Active Pokemon (including the attached
+  // cards poking out of it) and the left edge of the End Turn controls, measured from the real layout.
+  const [gap, setGap] = useState<{ left: number; right: number } | null>(null);
+  useLayoutEffect(() => {
+    if (dragging === null) return;
+    const measure = () => {
+      const spot = document.querySelector('[data-active-spot="player"]');
+      const controls = document.querySelector('[data-turn-controls]');
+      const section = (controls as HTMLElement | null)?.offsetParent;
+      if (!spot || !controls || !section) return;
+      const spotBox = spot.getBoundingClientRect();
+      const controlsBox = controls.getBoundingClientRect();
+      const sectionBox = section.getBoundingClientRect();
+      setGap({
+        left: spotBox.right - sectionBox.left + 8,
+        right: sectionBox.right - controlsBox.left + 8,
+      });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [dragging, state.players.player.active]);
+
+  if (dragging === null || !isPlayZoneCard(dragging) || !gap) return null;
+  const reason = trainerUnavailableReason(state, 'player', dragging);
+  const tone = reason
+    ? 'border-white/20 bg-white/[0.03] text-slate-500'
+    : drop.over
+      ? 'border-amber-400 bg-amber-400/15 text-amber-200'
+      : 'border-amber-400/50 bg-amber-400/5 text-amber-300/80';
+  return (
+    <div
+      {...drop.handlers}
+      role="region"
+      aria-label="Play zone"
+      className={`absolute z-10 flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-3 text-center transition-colors ${tone}`}
+      style={{ left: gap.left, right: gap.right, top: '36%', bottom: 0 }}
+    >
+      <span className="text-sm font-bold uppercase tracking-wide">
+        {reason ? "Can't play it now" : 'Drop to play'}
+      </span>
+      <span className="text-xs">{reason ?? CARD_DB[dragging].name}</span>
+    </div>
+  );
+}
+
+/**
+ * The two actives with the shared Stadium to their left (vertically centred between them,
+ * aligned with the bench's left edge) and End Turn to their right (aligned with the pile
+ * column). The gap between the actives takes whatever height is left after the 17vh cards.
+ */
+const BUTTON =
+  'whitespace-nowrap rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-950 shadow transition-colors enabled:hover:bg-amber-300 disabled:bg-white/10 disabled:text-slate-500';
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * Right-hand control: End Turn during the game; during setup the first-player choice, then Ready
+ * (and the mulligan bonus draw), with a short caption saying what to do.
+ */
+function TurnControls() {
+  const phase = useGameStore((s) => s.state.phase);
+  const turn = useGameStore((s) => s.state.turn);
+  const setup = useGameStore((s) => s.state.setup);
+  const firstPlayer = useGameStore((s) => s.state.firstPlayer);
+  const hasActive = useGameStore((s) => s.state.players.player.active !== null);
+  const tiebreaker = useGameStore((s) => s.state.tiebreaker);
+  const mustPromote = useGameStore((s) => s.state.pendingPromotions.includes('player'));
+  const busy = useGameStore((s) => s.busy);
+  const endTurn = useGameStore((s) => s.endTurn);
+  const dispatch = useGameStore((s) => s.dispatch);
+
+  let captions: string[] = [];
+  let buttons: ReactNode;
+
+  if (phase === 'setup' && setup) {
+    if (firstPlayer === null) {
+      captions = tiebreaker ? ['Tiebreaker game: the first Prize taken wins.'] : [];
+      captions.push(
+        setup.coinWinner === 'player' ? 'You won the coin flip.' : 'Opponent won the coin flip.',
+      );
+      if (setup.coinWinner === 'player') {
+        buttons = (
+          <>
+            <button
+              className={BUTTON}
+              onClick={() => dispatch({ type: 'ChooseFirst', player: 'player', first: 'player' })}
+            >
+              Go first
+            </button>
+            <button
+              className={BUTTON}
+              onClick={() => dispatch({ type: 'ChooseFirst', player: 'player', first: 'bot' })}
+            >
+              Go second
+            </button>
+          </>
+        );
+      }
+    } else if (setup.stage.player === 'bonus') {
+      const extra = setup.bonusDraws.player;
+      captions =
+        extra > 0
+          ? [`Opponent took ${plural(extra, 'more mulligan')}.`, `You may draw up to ${extra}.`]
+          : ['Bench any Basic Pokémon you drew.'];
+      buttons = (
+        <>
+          {extra > 0 && (
+            <button
+              className={BUTTON}
+              onClick={() =>
+                dispatch({ type: 'DrawMulliganBonus', player: 'player', count: extra })
+              }
+            >
+              Draw {extra}
+            </button>
+          )}
+          <button
+            className={BUTTON}
+            onClick={() => dispatch({ type: 'ConfirmSetup', player: 'player' })}
+          >
+            Ready
+          </button>
+        </>
+      );
+    } else {
+      captions = tiebreaker ? ['Tiebreaker game: the first Prize taken wins.'] : [];
+      captions.push(firstPlayer === 'player' ? 'You go first.' : 'Opponent goes first.');
+      if (setup.mulligans.player > 0)
+        captions.push(`You took ${plural(setup.mulligans.player, 'mulligan')}.`);
+      if (setup.mulligans.bot > 0)
+        captions.push(`Opponent took ${plural(setup.mulligans.bot, 'mulligan')}.`);
+      captions.push('Choose your Active Pokémon, then bench up to 5.');
+      buttons = (
+        <button
+          className={BUTTON}
+          disabled={!hasActive}
+          onClick={() => dispatch({ type: 'ConfirmSetup', player: 'player' })}
+        >
+          Ready
+        </button>
+      );
+    }
+  } else {
+    if (phase === 'promotion') {
+      captions = [mustPromote ? 'Choose your new Active Pokémon.' : 'Opponent is choosing…'];
+    }
+    buttons = (
+      <button
+        className={BUTTON}
+        onClick={() => void endTurn()}
+        disabled={turn !== 'player' || phase !== 'main' || busy}
+      >
+        End Turn
+      </button>
+    );
+  }
+
+  return (
+    <div
+      data-turn-controls
+      className="absolute right-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2"
+      style={{ width: 'var(--side)' }}
+    >
+      {captions.length > 0 && (
+        <div className="text-center text-[11px] leading-snug text-slate-400">
+          {captions.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
+      {buttons}
+    </div>
+  );
+}
+
+function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
+  const stadium = useGameStore((s) => s.state.stadium);
+  // Report this section's height: it is the size of the hover preview, which the popup art matches.
+  const sectionRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const report = () => onHeight(section.getBoundingClientRect().height);
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [onHeight]);
+  // Same horizontal inset as the bench rows: side column + the row gap (0.75rem).
+  const inset = 'calc(var(--side) + 0.75rem)';
+  return (
+    <div
+      ref={sectionRef}
+      className="relative flex min-h-0 flex-1 flex-col justify-between"
+      style={{ paddingLeft: inset, paddingRight: inset }}
+    >
+      <ActiveRow id="bot" />
+      <ActiveRow id="player" />
+
+      <div className="absolute top-1/2 -translate-y-1/2" style={{ left: inset }}>
+        <Zone>
+          <Slot cardId={stadium ?? undefined}>
+            {stadium ? <CardFace cardId={stadium} /> : null}
+          </Slot>
+        </Zone>
+      </div>
+
+      <CardPreview inset={inset} />
+      <PlayZone />
+
+      <TurnControls />
+    </div>
+  );
+}
+
+function Hand() {
+  const hand = useGameStore((s) => s.state.players.player.hand);
+  const active = useGameStore((s) => s.state.players.player.active);
+  const phase = useGameStore((s) => s.state.phase);
+  const turn = useGameStore((s) => s.state.turn);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const { selected, setSelected } = useContext(SelectionContext);
+  const { setDragging } = useContext(DragContext);
+  const { setHovered } = useContext(PreviewContext);
+
+  // Drop the selection if the card left the hand, the turn changed hands, or Escape is pressed.
+  useEffect(() => {
+    if (selected !== null && (!hand.includes(selected) || phase !== 'main' || turn !== 'player')) {
+      setSelected(null);
+    }
+  }, [selected, hand, phase, turn, setSelected]);
+  useEffect(() => {
+    if (selected === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelected(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selected, setSelected]);
+
+  function play(cardId: string) {
+    const card = CARD_DB[cardId];
+    if (phase === 'setup') {
+      // Setup: Basic Pokémon only. The first becomes the Active, the rest go to the Bench.
+      if (card.supertype !== 'Pokemon' || !(card.subtypes ?? []).includes('Basic')) return;
+      dispatch(
+        active
+          ? { type: 'PlayBasicToBench', player: 'player', cardId }
+          : { type: 'SetActive', player: 'player', cardId },
+      );
+      return;
+    }
+    // Energy, Pokemon Tools and Evolution cards need a target: pick the card up, then click the
+    // Pokemon to attach it to or evolve.
+    const isEvolution = card.supertype === 'Pokemon' && !(card.subtypes ?? []).includes('Basic');
+    if (card.supertype === 'Energy' || (card.subtypes ?? []).includes('Tool') || isEvolution) {
+      setSelected(selected === cardId ? null : cardId);
+      return;
+    }
+    setSelected(null);
+    if (card.supertype === 'Trainer') {
+      dispatch({ type: 'UseTrainer', player: 'player', cardId });
+    } else if (card.supertype === 'Pokemon' && (card.subtypes ?? []).includes('Basic')) {
+      dispatch({ type: 'PlayBasicToBench', player: 'player', cardId });
+    }
+  }
+
+  // Identical cards stack into one slot with a count badge; first-seen order is kept.
+  const stacks: { cardId: string; count: number }[] = [];
+  for (const cardId of hand) {
+    const stack = stacks.find((entry) => entry.cardId === cardId);
+    if (stack) stack.count += 1;
+    else stacks.push({ cardId, count: 1 });
+  }
+
+  // The hand spans the full window width, independent of the board. Cards always keep their
+  // full size; when they do not fit side by side they overlap instead of shrinking.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [overlap, setOverlap] = useState(0);
+  const stackCount = stacks.length;
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const measure = () => {
+      const first = row.firstElementChild as HTMLElement | null;
+      if (!first || stackCount < 2) {
+        setOverlap(0);
+        return;
+      }
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const needed = stackCount * first.offsetWidth + (stackCount - 1) * gap;
+      setOverlap(Math.max(0, (needed - row.clientWidth) / (stackCount - 1)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [stackCount]);
+
+  return (
+    <div
+      ref={rowRef}
+      style={{ height: 'calc(var(--cw) * 1.4)' }}
+      className="flex w-full shrink-0 items-start justify-center gap-1.5"
+    >
+      {stacks.map(({ cardId, count }, i) => (
+        <Slot
+          key={cardId}
+          cardId={cardId}
+          selected={selected === cardId}
+          onClick={() => play(cardId)}
+          draggable={isDraggable(cardId)}
+          onDragStart={(event) => {
+            event.dataTransfer.setData('text/plain', cardId);
+            event.dataTransfer.effectAllowed = 'move';
+            setSelected(null);
+            setHovered(null); // no hover preview while carrying a card
+            setDragging(cardId);
+          }}
+          onDragEnd={() => setDragging(null)}
+          size={{ ...CARD_SIZE, flexShrink: 0, marginLeft: i > 0 ? -overlap : 0 }}
+        >
+          <CardFace cardId={cardId} />
+          {count > 1 && (
+            <span className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-1.5 text-xs font-bold leading-tight text-slate-950 shadow">
+              {count}
+            </span>
+          )}
+        </Slot>
+      ))}
+    </div>
+  );
+}
+
+const DEFAULT_BENCH_SLOTS = 5;
+const MAX_BENCH_SLOTS = 8;
+
+export function BoardView() {
+  // Room for 5 bench cards by default; grows (up to 8) only when a card effect raises either
+  // player's bench limit, so both bench rows stay aligned and the board stays centred.
+  const slots = useGameStore((s) =>
+    Math.min(
+      MAX_BENCH_SLOTS,
+      Math.max(
+        DEFAULT_BENCH_SLOTS,
+        s.state.players.player.benchLimit,
+        s.state.players.bot.benchLimit,
+      ),
+    ),
+  );
+  // Cards attached to Benched Pokemon widen the benches (the larger of the two sets the width).
+  const attach = useGameStore((s) =>
+    Math.max(
+      ...(['player', 'bot'] as const).map((id) =>
+        s.state.players[id].bench.reduce(
+          (total, pokemon) => total + pokemon.energyCards.length + pokemon.tools.length,
+          0,
+        ),
+      ),
+    ),
+  );
+  const [hovered, setHovered] = useState<string | null>(null);
+  const preview = useMemo(() => ({ hovered, setHovered }), [hovered]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const selection = useMemo(() => ({ selected, setSelected }), [selected]);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const drag = useMemo(() => ({ dragging, setDragging }), [dragging]);
+  const [popup, setPopup] = useState<PopupTarget | null>(null);
+  const [previewHeight, setPreviewHeight] = useState(340);
+  const openPopup = useCallback((target: PopupTarget) => {
+    setHovered(null); // the popup shows the card itself, so drop the hover preview
+    setPopup(target);
+  }, []);
+  const closePopup = useCallback(() => setPopup(null), []);
+
+  // Warm the cache with large (460x640) art for every card on the board and in hand, so a hover
+  // shows something sharp immediately; the original is fetched on hover only.
+  const visibleIds = useGameStore((s) => {
+    const ids = new Set<string>(s.state.players.player.hand);
+    if (s.state.stadium) ids.add(s.state.stadium);
+    for (const id of ['player', 'bot'] as const) {
+      const p = s.state.players[id];
+      if (p.active) ids.add(p.active.card.id);
+      for (const mon of [...(p.active ? [p.active] : []), ...p.bench]) {
+        ids.add(mon.card.id);
+        for (const attached of [...mon.energyCards, ...mon.tools]) ids.add(attached);
+      }
+      const top = p.discard[p.discard.length - 1];
+      if (top) ids.add(top);
+    }
+    return [...ids].sort().join('|');
+  });
+  useEffect(() => {
+    for (const id of visibleIds.split('|')) {
+      if (id) preloadCardImage(cardImageUrl(CARD_DB[id]?.imageUrl, 'LG'));
+    }
+  }, [visibleIds]);
+
+  return (
+    <PreviewContext.Provider value={preview}>
+      <SelectionContext.Provider value={selection}>
+        <PopupContext.Provider value={openPopup}>
+          <DragContext.Provider value={drag}>
+            <div
+              style={
+                {
+                  ...BOARD_STYLE,
+                  '--slots': slots,
+                  '--attach': attach,
+                  height: 'calc(100vh - 1rem)',
+                } as CSSProperties
+              }
+              className="flex flex-col gap-1"
+            >
+              {/* The board's width is set by the bench; the hand below is independent of it. */}
+              <div className="mx-auto flex min-h-0 w-fit max-w-full flex-1 flex-col gap-1">
+                <BenchRow id="bot" mirrored />
+                <MiddleSection onHeight={setPreviewHeight} />
+                <BenchRow id="player" />
+              </div>
+              <Hand />
+            </div>
+            {popup ? (
+              <PokemonPopup popup={popup} imageHeight={previewHeight} onClose={closePopup} />
+            ) : null}
+          </DragContext.Provider>
+        </PopupContext.Provider>
+      </SelectionContext.Provider>
+    </PreviewContext.Provider>
+  );
+}

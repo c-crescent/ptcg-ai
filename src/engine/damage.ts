@@ -1,0 +1,59 @@
+import { query } from './query';
+import type { Attack, GameState, PokemonInPlay } from './types';
+
+export const WEAKNESS_FACTOR = 2;
+export const RESISTANCE_AMOUNT = -30;
+
+export function damageOf(pokemon: PokemonInPlay): number {
+  return pokemon.damageCounters * 10;
+}
+
+export function remainingHp(pokemon: PokemonInPlay): number {
+  return (pokemon.card.hp ?? 0) - damageOf(pokemon);
+}
+
+export function isKnockedOut(pokemon: PokemonInPlay): boolean {
+  return remainingHp(pokemon) <= 0;
+}
+
+/**
+ * Effective attack damage, following the rules order:
+ *   base -> before-weakness hooks -> weakness -> resistance -> after-weakness hooks
+ *   -> prevention.
+ */
+export function computeAttackDamage(
+  attack: Attack,
+  attacker: PokemonInPlay,
+  defender: PokemonInPlay,
+  state: GameState,
+): number {
+  if (attack.damage <= 0) return 0;
+
+  const ctx = { state, attacker, defender, attack };
+  let dmg = query('attackDamageBeforeWeakness', attack.damage, ctx);
+
+  if (
+    !attack.ignoreWeakness &&
+    defender.card.weakness &&
+    attacker.card.type === defender.card.weakness
+  ) {
+    dmg *= query('weaknessFactor', WEAKNESS_FACTOR, ctx);
+  }
+
+  if (
+    !attack.ignoreResistance &&
+    defender.card.resistance &&
+    attacker.card.type === defender.card.resistance
+  ) {
+    dmg += query('resistanceFactor', RESISTANCE_AMOUNT, ctx);
+  }
+
+  if (dmg > 0) {
+    dmg = query('attackDamageAfterWeakness', dmg, ctx);
+    if (query('canDamageBePrevented', true, ctx)) {
+      dmg -= query('preventedDamages', 0, ctx);
+    }
+  }
+
+  return Math.max(0, dmg);
+}

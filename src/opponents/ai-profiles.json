@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "decks": [
+    {
+      "deckName": "Mega Rayquaza",
+      "tagline": "Aggressive Fire & Lightning tempo",
+      "profile": "standard",
+      "instructions": [],
+      "params": {}
+    },
+    {
+      "deckName": "Mega Excadrill",
+      "tagline": "25th Place LAIC 2026–27, São Paulo - Shinnosuke Sato",
+      "profile": "standard",
+      "instructions": [],
+      "params": {}
+    }
+  ]
+}

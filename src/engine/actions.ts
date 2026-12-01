@@ -1,0 +1,886 @@
+import { computeAttackDamage, isKnockedOut } from './damage';
+import { mulberry32Step, shuffle } from './rng';
+import { CARD_DB, buildDeck } from '../cards/data';
+import { abilityUnavailableReason, activateAbility } from './abilities';
+import { clearBenchStatus, clearStatus, isImmobilized, removeStatus } from './status';
+import type {
+  CardDef,
+  EnergyType,
+  GameState,
+  PlayerId,
+  PlayerState,
+  PokemonInPlay,
+  SetupState,
+  TurnFlags,
+} from './types';
+
+const HAND_SIZE = 7;
+const PRIZE_COUNT = 6;
+const BENCH_LIMIT = 5;
+
+export type Action =
+  | { type: 'PlayBasicToBench'; player: PlayerId; cardId: string }
+  | { type: 'AttachEnergy'; player: PlayerId; cardId: string; target: 'active' | number }
+  | { type: 'UseTrainer'; player: PlayerId; cardId: string }
+  | { type: 'AttachTool'; player: PlayerId; cardId: string; target: 'active' | number }
+  | { type: 'UseAbility'; player: PlayerId; target: 'active' | number; abilityIndex: number }
+  | { type: 'Evolve'; player: PlayerId; cardId: string; target: 'active' | number }
+  // After a Knock Out (rulebook p.14): the owner chooses a new Active Pokemon from the Bench
+  | { type: 'Promote'; player: PlayerId; benchIndex: number }
+  | { type: 'Attack'; player: PlayerId; attackIndex: number }
+  | {
+      type: 'Retreat';
+      player: PlayerId;
+      benchIndex: number;
+      /**
+       * Which attached Energy cards pay the retreat cost, as indices into the Active Pokemon's
+       * `energyCards`. Exactly as many as the retreat cost. Omitted: the first ones attached.
+       */
+      discardEnergy?: number[];
+    }
+  | { type: 'EndTurn'; player: PlayerId }
+  | { type: 'Concede'; player: PlayerId }
+  // Setup (rulebook p.8, p.18)
+  | { type: 'ChooseFirst'; player: PlayerId; first: PlayerId }
+  | { type: 'SetActive'; player: PlayerId; cardId: string }
+  | { type: 'ReturnToHand'; player: PlayerId; target: 'active' | number }
+  | { type: 'DrawMulliganBonus'; player: PlayerId; count: number }
+  | { type: 'ConfirmSetup'; player: PlayerId };
+
+export function other(id: PlayerId): PlayerId {
+  return id === 'player' ? 'bot' : 'player';
+}
+
+function emptyPlayer(id: PlayerId): PlayerState {
+  return {
+    id,
+    deck: [],
+    hand: [],
+    discard: [],
+    prizes: [],
+    active: null,
+    bench: [],
+    benchLimit: BENCH_LIMIT,
+  };
+}
+
+function log(state: GameState, message: string): void {
+  state.log.push(message);
+}
+
+function freshTurnFlags(): TurnFlags {
+  return {
+    energyAttached: false,
+    attacked: false,
+    retreated: false,
+    supporterPlayed: false,
+    stadiumPlayed: false,
+    abilitiesUsed: [],
+  };
+}
+
+export function isBasicPokemon(card: CardDef): boolean {
+  return card.supertype === 'Pokemon' && (card.subtypes ?? []).includes('Basic');
+}
+
+function makePokemon(card: CardDef, state: GameState): PokemonInPlay {
+  const pokemon: PokemonInPlay = {
+    instanceId: `mon-${state.instanceCounter}`,
+    card,
+    damageCounters: 0,
+    energyCards: [],
+    evolvedFrom: [],
+    status: [],
+    turnPlayed: state.turnNumber,
+    tools: [],
+  };
+  state.instanceCounter += 1;
+  return pokemon;
+}
+
+export interface NewGameOptions {
+  playerDeck?: string[];
+  botDeck?: string[];
+  /** A tiebreaker game after both players won at once: the first Prize taken wins. */
+  tiebreaker?: boolean;
+}
+
+const DECK_SIZE = 60;
+
+/** Use the supplied deck if it is a legal 60-card deck, otherwise fall back to the starter. */
+function resolveDeck(candidate?: string[]): string[] {
+  const cleaned = (candidate ?? []).filter((id) => id in CARD_DB);
+  const hasBasic = cleaned.some((id) => isBasicPokemon(CARD_DB[id]));
+  if (cleaned.length !== DECK_SIZE || !hasBasic) return buildDeck();
+  return cleaned;
+}
+
+export function createInitialState(seed: number, options: NewGameOptions = {}): GameState {
+  const state: GameState = {
+    players: { player: emptyPlayer('player'), bot: emptyPlayer('bot') },
+    turn: 'player',
+    turnNumber: 1,
+    phase: 'setup',
+    winner: null,
+    log: [],
+    instanceCounter: 0,
+    rngState: seed >>> 0,
+    turnFlags: freshTurnFlags(),
+    stadium: null,
+    stadiumOwner: null,
+    firstPlayer: null,
+    setup: null,
+    knockedOutTurn: { player: null, bot: null },
+    tie: false,
+    tiebreaker: options.tiebreaker ?? false,
+    pendingPromotions: [],
+    promotionResume: null,
+  };
+
+  // 1) Coin flip: the winner chooses who goes first (see ChooseFirst).
+  const [flip, nextRng] = mulberry32Step(state.rngState);
+  state.rngState = nextRng;
+  const coinWinner: PlayerId = flip < 0.5 ? 'player' : 'bot';
+  log(state, `${coinWinner} won the coin flip.`);
+
+  // 2) Shuffle and draw 7; players without a Basic Pokemon take mulligans.
+  const decks: Record<PlayerId, string[]> = {
+    player: resolveDeck(options.playerDeck),
+    bot: resolveDeck(options.botDeck),
+  };
+  const mulligans = dealOpeningHands(state, decks);
+
+  // The player with fewer mulligans may draw one extra card per mulligan the opponent took more.
+  state.setup = {
+    coinWinner,
+    mulligans,
+    stage: { player: 'place', bot: 'place' },
+    bonusDraws: {
+      player: Math.max(0, mulligans.bot - mulligans.player),
+      bot: Math.max(0, mulligans.player - mulligans.bot),
+    },
+  };
+  return state;
+}
+
+function hasBasicInHand(player: PlayerState): boolean {
+  return player.hand.some((id) => isBasicPokemon(CARD_DB[id]));
+}
+
+/**
+ * Deal 7 cards to each player and resolve mulligans (rulebook p.18): a player with no Basic
+ * Pokemon reveals their hand, shuffles it into the deck and draws 7 again until they have one.
+ * When both players need a mulligan they simply both start over, so only the difference between
+ * their counts matters for the bonus draw.
+ */
+function dealOpeningHands(
+  state: GameState,
+  decks: Record<PlayerId, string[]>,
+): Record<PlayerId, number> {
+  const ids: PlayerId[] = ['player', 'bot'];
+  const mulligans: Record<PlayerId, number> = { player: 0, bot: 0 };
+  for (const id of ids) {
+    const player = state.players[id];
+    player.deck = shuffle(decks[id], state);
+    player.hand = player.deck.splice(0, HAND_SIZE);
+  }
+  // resolveDeck guarantees a Basic Pokemon, so this ends; the cap only guards against bad data.
+  for (let round = 0; round < 500; round += 1) {
+    const needing = ids.filter((id) => !hasBasicInHand(state.players[id]));
+    if (needing.length === 0) break;
+    for (const id of needing) {
+      const player = state.players[id];
+      log(state, `${id} has no Basic Pokémon and takes a mulligan.`);
+      player.deck = shuffle([...player.deck, ...player.hand], state);
+      player.hand = player.deck.splice(0, HAND_SIZE);
+      mulligans[id] += 1;
+    }
+  }
+  return mulligans;
+}
+
+/** The Energy types a Pokemon's attached Energy cards provide. */
+export function attachedEnergy(pokemon: PokemonInPlay): EnergyType[] {
+  return pokemon.energyCards.map((id) => CARD_DB[id]?.provides ?? 'Colorless');
+}
+
+export function canPayCost(energy: EnergyType[], cost: EnergyType[]): boolean {
+  const pool = energy.slice();
+  const typed = cost.filter((type) => type !== 'Colorless');
+  const colorlessNeeded = cost.length - typed.length;
+  for (const type of typed) {
+    const index = pool.indexOf(type);
+    if (index === -1) return false;
+    pool.splice(index, 1);
+  }
+  return pool.length >= colorlessNeeded;
+}
+
+/**
+ * Draw cards. Only the draw at the start of a turn loses the game when the deck is empty
+ * (rulebook p.21); a card effect that asks for more cards than are left just draws what is there.
+ */
+function drawCards(
+  state: GameState,
+  player: PlayerState,
+  count: number,
+  options: { loseIfEmpty?: boolean } = {},
+): void {
+  for (let i = 0; i < count; i += 1) {
+    const card = player.deck.shift();
+    if (card === undefined) {
+      if (options.loseIfEmpty) {
+        state.winner = other(player.id);
+        state.phase = 'game-over';
+        log(state, `${player.id} has no cards left to draw and loses.`);
+      }
+      return;
+    }
+    player.hand.push(card);
+  }
+}
+
+/** Take up to `count` Prize cards into the hand (all that remain if there are fewer). */
+function takePrizes(state: GameState, playerId: PlayerId, count: number): void {
+  const player = state.players[playerId];
+  let taken = 0;
+  while (taken < count && player.prizes.length > 0) {
+    const prize = player.prizes.pop();
+    if (prize) player.hand.push(prize);
+    taken += 1;
+  }
+  if (taken > 0) log(state, `${playerId} took ${taken} prize card${taken === 1 ? '' : 's'}.`);
+}
+
+/**
+ * Knock Out the Active Pokemon if it has no HP left (rulebook p.14): it and everything attached go
+ * to the discard pile and the opponent takes Prize cards (its `prizeValue`: Mega ex 3, ex 2, else 1).
+ * If the owner still has Benched Pokemon they must choose a new Active; that choice is queued in
+ * `pendingPromotions`. Win conditions are checked afterwards by `resolveWinners`.
+ */
+function resolveKnockOut(state: GameState, victimId: PlayerId, attackerId: PlayerId): void {
+  const victim = state.players[victimId];
+  if (!victim.active || !isKnockedOut(victim.active)) return;
+
+  const knockedOut = victim.active;
+  log(state, `${knockedOut.card.name} was knocked out!`);
+  victim.discard.push(...knockedOut.evolvedFrom, knockedOut.card.id);
+  // Everything attached goes to the discard pile with it.
+  victim.discard.push(...knockedOut.energyCards);
+  victim.discard.push(...knockedOut.tools);
+  victim.active = null;
+  state.knockedOutTurn[victimId] = state.turnNumber;
+
+  takePrizes(state, attackerId, knockedOut.card.prizeValue ?? 1);
+  if (victim.bench.length > 0 && !state.pendingPromotions.includes(victimId)) {
+    state.pendingPromotions.push(victimId);
+  }
+}
+
+/** How many of the rulebook's win conditions this player currently satisfies (p.8, p.21). */
+function winConditions(state: GameState, id: PlayerId): number {
+  const me = state.players[id];
+  const opponent = state.players[other(id)];
+  let count = 0;
+  if (me.prizes.length === 0) count += 1; // took the last Prize card
+  if (!opponent.active && opponent.bench.length === 0) count += 1; // opponent has no Pokemon left
+  // Tiebreaker game: the first player with fewer Prize cards remaining than the other wins.
+  if (state.tiebreaker && me.prizes.length < opponent.prizes.length) count += 1;
+  return count;
+}
+
+/**
+ * Decide the game if anyone has won. A player who wins in more ways than the opponent wins
+ * outright; if both win the same number of ways the game is a tie (winner null) and a tiebreaker
+ * game is played (rulebook p.21). Returns true when the game is over.
+ */
+function resolveWinners(state: GameState): boolean {
+  if (state.phase === 'game-over') return true;
+  const player = winConditions(state, 'player');
+  const bot = winConditions(state, 'bot');
+  if (player === 0 && bot === 0) return false;
+  state.phase = 'game-over';
+  state.pendingPromotions = [];
+  state.promotionResume = null;
+  if (player === bot) {
+    state.tie = true;
+    state.winner = null;
+    log(state, 'Both players won at the same time: tiebreaker game.');
+  } else {
+    state.winner = player > bot ? 'player' : 'bot';
+    log(state, `${state.winner} wins!`);
+  }
+  return true;
+}
+
+/**
+ * Pokemon Checkup (rulebook p.15), run after every turn for BOTH players' Active Pokemon, in this
+ * order: Poisoned, Burned, Asleep, Paralyzed. Knock Outs are resolved afterwards. `endingPlayer`
+ * just finished their turn: their Pokemon are checked first, and only their Paralyzed Pokemon
+ * recover (a Pokemon recovers after its owner's next turn).
+ */
+function pokemonCheckup(state: GameState, endingPlayer: PlayerId): void {
+  const order: PlayerId[] = [endingPlayer, other(endingPlayer)];
+  const actives = () =>
+    order.flatMap((id) => {
+      const pokemon = state.players[id].active;
+      return pokemon ? [{ id, pokemon }] : [];
+    });
+
+  for (const { pokemon } of actives()) {
+    if (pokemon.status.includes('Poisoned')) {
+      pokemon.damageCounters += 1;
+      log(state, `${pokemon.card.name} is hurt by poison.`);
+    }
+  }
+  for (const { pokemon } of actives()) {
+    if (pokemon.status.includes('Burned')) {
+      pokemon.damageCounters += 2;
+      log(state, `${pokemon.card.name} is hurt by its burn.`);
+      if (flipCoin(state) === 'heads') {
+        removeStatus(pokemon, 'Burned');
+        log(state, `${pokemon.card.name} recovered from its burn.`);
+      }
+    }
+  }
+  for (const { pokemon } of actives()) {
+    if (pokemon.status.includes('Asleep') && flipCoin(state) === 'heads') {
+      removeStatus(pokemon, 'Asleep');
+      log(state, `${pokemon.card.name} woke up.`);
+    }
+  }
+  for (const { id, pokemon } of actives()) {
+    if (id === endingPlayer && pokemon.status.includes('Paralyzed')) {
+      removeStatus(pokemon, 'Paralyzed');
+      log(state, `${pokemon.card.name} is no longer paralyzed.`);
+    }
+  }
+
+  for (const id of order) resolveKnockOut(state, id, other(id));
+}
+
+/** The opponent's turn begins: it passes to them, flags reset, and they draw a card. */
+function startNextTurn(state: GameState, endedPlayer: PlayerId): void {
+  const opponentId = other(endedPlayer);
+  state.turn = opponentId;
+  state.turnNumber += 1;
+  state.turnFlags = freshTurnFlags();
+  log(state, `${opponentId}'s turn.`);
+  drawCards(state, state.players[opponentId], 1, { loseIfEmpty: true });
+}
+
+/** Wait for the players in `pendingPromotions` to choose, then carry on with `resume`. */
+function pauseForPromotion(
+  state: GameState,
+  resume: { kind: 'checkup' | 'nextTurn'; player: PlayerId },
+): void {
+  state.phase = 'promotion';
+  state.promotionResume = resume;
+}
+
+/**
+ * After an attack's Knock Outs (or a Confused Pokemon hurting itself): decide the game, let the
+ * owner choose a new Active, then go on to Pokemon Checkup (rulebook p.14).
+ */
+function afterAttack(state: GameState, attackerId: PlayerId): void {
+  if (resolveWinners(state)) return;
+  if (state.pendingPromotions.length > 0) {
+    pauseForPromotion(state, { kind: 'checkup', player: attackerId });
+    return;
+  }
+  finishTurn(state, attackerId);
+}
+
+/**
+ * End `player`'s turn: Pokemon Checkup (and its Knock Outs), then the opponent's turn begins.
+ * If a Knock Out at the checkup needs a replacement Active, pause until it is chosen.
+ */
+function finishTurn(state: GameState, player: PlayerId): void {
+  pokemonCheckup(state, player);
+  if (resolveWinners(state)) return;
+  if (state.pendingPromotions.length > 0) {
+    pauseForPromotion(state, { kind: 'nextTurn', player });
+    return;
+  }
+  startNextTurn(state, player);
+}
+
+export type TrainerKind = 'Item' | 'Supporter' | 'Stadium' | 'Tool';
+
+export function trainerKind(card: CardDef): TrainerKind {
+  const subtypes = card.subtypes ?? [];
+  if (subtypes.includes('Supporter')) return 'Supporter';
+  if (subtypes.includes('Stadium')) return 'Stadium';
+  if (subtypes.includes('Tool')) return 'Tool';
+  return 'Item';
+}
+
+/**
+ * Whether this player can attack right now (rulebook p.9, p.13). The player who goes first skips
+ * the attack step of their first turn, which is always turn number 1.
+ */
+export function canAttack(state: GameState, player: PlayerId): boolean {
+  const active = state.players[player].active;
+  return (
+    state.phase === 'main' &&
+    state.turn === player &&
+    !state.turnFlags.attacked &&
+    state.turnNumber !== 1 &&
+    active !== null &&
+    !isImmobilized(active) // Asleep and Paralyzed Pokemon cannot attack
+  );
+}
+
+/** Why this player cannot use that attack right now, or null if they can (rulebook p.9, p.13, p.15). */
+export function attackUnavailableReason(
+  state: GameState,
+  player: PlayerId,
+  attackIndex: number,
+): string | null {
+  if (state.phase !== 'main' || state.turn !== player) return 'Not your turn';
+  if (state.turnNumber === 1) return "The first player can't attack on their first turn";
+  const active = state.players[player].active;
+  if (!active) return 'No Active Pokémon';
+  if (isImmobilized(active)) {
+    return `${active.status.includes('Asleep') ? 'Asleep' : 'Paralyzed'} Pokémon can't attack`;
+  }
+  if (state.turnFlags.attacked) return 'Already attacked this turn';
+  const attack = active.card.attacks?.[attackIndex];
+  if (!attack) return 'No such attack';
+  if (!canPayCost(attachedEnergy(active), attack.cost)) return 'Not enough Energy';
+  return null;
+}
+
+/** Why this player cannot retreat to that Benched Pokemon right now, or null if they can (p.12). */
+export function retreatUnavailableReason(
+  state: GameState,
+  player: PlayerId,
+  benchIndex: number,
+): string | null {
+  if (state.phase !== 'main' || state.turn !== player) return 'Not your turn';
+  if (state.turnFlags.retreated) return 'Already retreated this turn';
+  const owner = state.players[player];
+  const active = owner.active;
+  if (!active || !owner.bench[benchIndex]) return 'Nothing to switch with';
+  if (isImmobilized(active)) {
+    return `${active.status.includes('Asleep') ? 'Asleep' : 'Paralyzed'} Pokémon can't retreat`;
+  }
+  const cost = active.card.retreat ?? 0;
+  if (active.energyCards.length < cost) return `Needs ${cost} Energy to retreat`;
+  return null;
+}
+
+/** Flip a coin with the game's seeded generator. */
+function flipCoin(state: GameState): 'heads' | 'tails' {
+  const [value, next] = mulberry32Step(state.rngState);
+  state.rngState = next;
+  return value < 0.5 ? 'heads' : 'tails';
+}
+
+/**
+ * Whether this hand card can evolve that Pokemon right now (rulebook p.11):
+ *  - it is an Evolution card whose "Evolves from" name exactly matches the target's current card;
+ *  - the target has been in play since the start of this turn (not newly played or just evolved);
+ *  - neither player may evolve on that player's first turn (turn 1 and turn 2).
+ */
+export function canEvolve(
+  state: GameState,
+  player: PlayerId,
+  cardId: string,
+  target: 'active' | number,
+): boolean {
+  if (state.phase !== 'main' || state.turn !== player || state.turnNumber <= 2) return false;
+  const owner = state.players[player];
+  if (!owner.hand.includes(cardId)) return false;
+  const card = CARD_DB[cardId];
+  if (!card || card.supertype !== 'Pokemon' || !card.evolvesFrom) return false;
+  const pokemon = target === 'active' ? owner.active : owner.bench[target];
+  if (!pokemon) return false;
+  return pokemon.card.name === card.evolvesFrom && pokemon.turnPlayed < state.turnNumber;
+}
+
+/**
+ * Why this player cannot play this Trainer card from hand with UseTrainer right now, or null if they
+ * can (rulebook p.12): Items any number of times; one Supporter per turn, never by the first player on
+ * their first turn; one Stadium per turn, not one with the same name as the Stadium in play. Pokemon
+ * Tools are attached with AttachTool instead.
+ */
+export function trainerUnavailableReason(
+  state: GameState,
+  player: PlayerId,
+  cardId: string,
+): string | null {
+  if (state.phase !== 'main' || state.turn !== player) return 'Not your turn';
+  if (!state.players[player].hand.includes(cardId)) return 'Not in your hand';
+  const card = CARD_DB[cardId];
+  if (!card || card.supertype !== 'Trainer') return 'Not a Trainer card';
+  switch (trainerKind(card)) {
+    case 'Item':
+      return null;
+    case 'Supporter':
+      if (state.turnNumber === 1)
+        return "The first player can't play a Supporter on their first turn";
+      return state.turnFlags.supporterPlayed ? 'Already played a Supporter this turn' : null;
+    case 'Stadium':
+      if (state.turnFlags.stadiumPlayed) return 'Already played a Stadium this turn';
+      return state.stadium !== null && CARD_DB[state.stadium]?.name === card.name
+        ? 'A Stadium with the same name is already in play'
+        : null;
+    case 'Tool':
+      return 'Attach a Tool to a Pokémon instead';
+  }
+}
+
+/** Whether this player can play this Trainer card from hand with UseTrainer right now. */
+export function canPlayTrainer(state: GameState, player: PlayerId, cardId: string): boolean {
+  return trainerUnavailableReason(state, player, cardId) === null;
+}
+
+/**
+ * How many Pokemon Tools a Pokemon can have attached (rulebook p.12: one). A rare card effect can
+ * allow a second, which is why attached Tools are a list; none of the cards implemented raise it yet.
+ */
+export function toolLimit(pokemon: PokemonInPlay): number {
+  void pokemon; // card effects that grant extra Tool slots will look at the Pokemon here
+  return 1;
+}
+
+/** Whether this player can attach this Pokemon Tool to that Pokemon right now. */
+export function canAttachTool(
+  state: GameState,
+  player: PlayerId,
+  cardId: string,
+  target: 'active' | number,
+): boolean {
+  if (state.phase !== 'main' || state.turn !== player) return false;
+  const owner = state.players[player];
+  if (!owner.hand.includes(cardId)) return false;
+  const card = CARD_DB[cardId];
+  if (!card || card.supertype !== 'Trainer' || trainerKind(card) !== 'Tool') return false;
+  const pokemon = target === 'active' ? owner.active : owner.bench[target];
+  return Boolean(pokemon) && pokemon!.tools.length < toolLimit(pokemon!);
+}
+
+/** Whether this player can attach this Energy card from hand to that Pokemon right now (once per turn). */
+export function canAttachEnergy(
+  state: GameState,
+  player: PlayerId,
+  cardId: string,
+  target: 'active' | number,
+): boolean {
+  if (state.phase !== 'main' || state.turn !== player || state.turnFlags.energyAttached)
+    return false;
+  const owner = state.players[player];
+  if (!owner.hand.includes(cardId) || CARD_DB[cardId]?.supertype !== 'Energy') return false;
+  return Boolean(target === 'active' ? owner.active : owner.bench[target]);
+}
+
+/**
+ * Whether this player can put this Basic Pokemon from hand onto their Bench right now: during their
+ * turn, or while they are placing their Bench during setup; and only while there is room.
+ */
+export function canPlayBasicToBench(state: GameState, player: PlayerId, cardId: string): boolean {
+  const inMain = state.phase === 'main' && state.turn === player;
+  if (!inMain && !activeSetup(state, player)) return false;
+  const owner = state.players[player];
+  const card = CARD_DB[cardId];
+  return (
+    owner.hand.includes(cardId) &&
+    Boolean(card) &&
+    isBasicPokemon(card) &&
+    owner.bench.length < owner.benchLimit
+  );
+}
+
+/** Whether this player can make this Basic Pokemon their Active during setup (before Prizes are set). */
+export function canSetActive(state: GameState, player: PlayerId, cardId: string): boolean {
+  if (activeSetup(state, player)?.stage[player] !== 'place') return false;
+  const card = CARD_DB[cardId];
+  return state.players[player].hand.includes(cardId) && Boolean(card) && isBasicPokemon(card);
+}
+
+/** The setup state, if this player may place cards right now (after the first-player choice). */
+function activeSetup(state: GameState, player: PlayerId): SetupState | null {
+  if (state.phase !== 'setup' || state.firstPlayer === null || !state.setup) return null;
+  return state.setup.stage[player] === 'ready' ? null : state.setup;
+}
+
+/** Both players are ready: the game begins and the first player takes their first turn. */
+function beginGame(state: GameState): void {
+  const first = state.firstPlayer ?? 'player';
+  state.phase = 'main';
+  state.turn = first;
+  state.turnNumber = 1;
+  state.turnFlags = freshTurnFlags();
+  state.setup = null;
+  log(state, `${first} goes first.`);
+  drawCards(state, state.players[first], 1, { loseIfEmpty: true });
+}
+
+export function applyAction(state: GameState, action: Action): GameState {
+  const next = structuredClone(state);
+
+  switch (action.type) {
+    case 'PlayBasicToBench': {
+      if (!canPlayBasicToBench(next, action.player, action.cardId)) return state;
+      const player = next.players[action.player];
+      const card = CARD_DB[action.cardId];
+      player.hand.splice(player.hand.indexOf(action.cardId), 1);
+      player.bench.push(makePokemon(card, next));
+      log(next, `${action.player} benched ${card.name}.`);
+      break;
+    }
+
+    case 'AttachEnergy': {
+      if (!canAttachEnergy(next, action.player, action.cardId, action.target)) return state;
+      const player = next.players[action.player];
+      const card = CARD_DB[action.cardId];
+      const target = action.target === 'active' ? player.active : player.bench[action.target];
+      if (!target) return state;
+      player.hand.splice(player.hand.indexOf(action.cardId), 1);
+      target.energyCards.push(card.id);
+      next.turnFlags.energyAttached = true;
+      log(next, `${action.player} attached ${card.name} to ${target.card.name}.`);
+      break;
+    }
+
+    case 'UseTrainer': {
+      if (!canPlayTrainer(next, action.player, action.cardId)) return state;
+      const player = next.players[action.player];
+      const card = CARD_DB[action.cardId];
+      player.hand.splice(player.hand.indexOf(action.cardId), 1);
+
+      if (trainerKind(card) === 'Stadium') {
+        // A Stadium stays in play; the one it replaces goes to its owner's discard pile.
+        if (next.stadium !== null && next.stadiumOwner !== null) {
+          next.players[next.stadiumOwner].discard.push(next.stadium);
+        }
+        next.stadium = card.id;
+        next.stadiumOwner = action.player;
+        next.turnFlags.stadiumPlayed = true;
+        log(next, `${action.player} played the Stadium ${card.name}.`);
+        break;
+      }
+
+      if (trainerKind(card) === 'Supporter') next.turnFlags.supporterPlayed = true;
+      player.discard.push(card.id);
+      if (card.effect === 'heal30' && player.active) {
+        player.active.damageCounters = Math.max(0, player.active.damageCounters - 3);
+        log(next, `${action.player} used ${card.name}.`);
+      } else if (card.effect === 'draw2') {
+        drawCards(next, player, 2);
+        log(next, `${action.player} used ${card.name}.`);
+      }
+      break;
+    }
+
+    case 'AttachTool': {
+      if (!canAttachTool(next, action.player, action.cardId, action.target)) return state;
+      const player = next.players[action.player];
+      const target = action.target === 'active' ? player.active : player.bench[action.target];
+      if (!target) return state;
+      player.hand.splice(player.hand.indexOf(action.cardId), 1);
+      target.tools.push(action.cardId);
+      log(next, `${action.player} attached ${CARD_DB[action.cardId].name} to ${target.card.name}.`);
+      break;
+    }
+
+    case 'Retreat': {
+      if (retreatUnavailableReason(next, action.player, action.benchIndex) !== null) return state;
+      const player = next.players[action.player];
+      const active = player.active;
+      const incoming = player.bench[action.benchIndex];
+      if (!active || !incoming) return state;
+      const cost = active.card.retreat ?? 0;
+      // The retreat cost is paid by discarding attached Energy cards: the ones the player chose, or
+      // (when no choice was given) the first ones attached.
+      const chosen = action.discardEnergy ?? Array.from({ length: cost }, (_, index) => index);
+      const valid =
+        chosen.length === cost &&
+        new Set(chosen).size === cost &&
+        chosen.every(
+          (index) => Number.isInteger(index) && index >= 0 && index < active.energyCards.length,
+        );
+      if (!valid) return state;
+      player.discard.push(...chosen.map((index) => active.energyCards[index]));
+      active.energyCards = active.energyCards.filter((_, index) => !chosen.includes(index));
+      clearStatus(active); // moving to the Bench ends Special Conditions
+      player.bench.splice(action.benchIndex, 1);
+      player.active = incoming;
+      player.bench.push(active);
+      next.turnFlags.retreated = true;
+      log(next, `${action.player} retreated to ${incoming.card.name}.`);
+      break;
+    }
+
+    case 'Attack': {
+      if (attackUnavailableReason(next, action.player, action.attackIndex) !== null) return state;
+      const player = next.players[action.player];
+      const opponentId = other(action.player);
+      const attacker = player.active;
+      const defender = next.players[opponentId].active;
+      if (!attacker || !defender) return state;
+      const attack = attacker.card.attacks?.[action.attackIndex];
+      if (!attack) return state;
+
+      next.turnFlags.attacked = true;
+
+      // A Confused Pokemon must flip first: tails and the attack doesn't happen, and it puts
+      // 3 damage counters on itself (rulebook p.16, p.20).
+      if (attacker.status.includes('Confused') && flipCoin(next) === 'tails') {
+        attacker.damageCounters += 3;
+        log(next, `${attacker.card.name} is confused and hurt itself.`);
+        resolveKnockOut(next, action.player, opponentId);
+        afterAttack(next, action.player);
+        break;
+      }
+
+      const damage = computeAttackDamage(attack, attacker, defender, next);
+      if (damage > 0) {
+        defender.damageCounters += Math.round(damage / 10);
+        log(next, `${attacker.card.name} used ${attack.name} for ${damage} damage.`);
+      } else {
+        log(next, `${attacker.card.name} used ${attack.name}.`);
+      }
+      resolveKnockOut(next, opponentId, action.player);
+      // Attacking ends the turn (rulebook p.13).
+      afterAttack(next, action.player);
+      break;
+    }
+
+    case 'EndTurn': {
+      if (next.phase !== 'main' || next.turn !== action.player) return state;
+      finishTurn(next, action.player);
+      break;
+    }
+
+    case 'Concede': {
+      if (next.phase === 'game-over') return state;
+      next.winner = other(action.player);
+      next.phase = 'game-over';
+      log(next, `${action.player} conceded.`);
+      break;
+    }
+
+    case 'UseAbility': {
+      if (
+        abilityUnavailableReason(next, action.player, action.target, action.abilityIndex) !== null
+      ) {
+        return state;
+      }
+      activateAbility(next, action.player, action.target, action.abilityIndex);
+      break;
+    }
+
+    case 'Evolve': {
+      if (!canEvolve(next, action.player, action.cardId, action.target)) return state;
+      const player = next.players[action.player];
+      const pokemon = action.target === 'active' ? player.active : player.bench[action.target];
+      if (!pokemon) return state;
+      const card = CARD_DB[action.cardId];
+      player.hand.splice(player.hand.indexOf(action.cardId), 1);
+      // The evolution goes on top; the old card stays underneath. Energy, Tool and damage stay;
+      // Special Conditions end. It counts as newly in play, so it can't evolve again this turn.
+      pokemon.evolvedFrom.push(pokemon.card.id);
+      log(next, `${action.player} evolved ${pokemon.card.name} into ${card.name}.`);
+      pokemon.card = card;
+      pokemon.turnPlayed = next.turnNumber;
+      clearStatus(pokemon);
+      break;
+    }
+
+    case 'Promote': {
+      if (next.phase !== 'promotion' || !next.pendingPromotions.includes(action.player))
+        return state;
+      const player = next.players[action.player];
+      const [chosen] = player.bench.splice(action.benchIndex, 1);
+      if (!chosen) return state;
+      player.active = chosen;
+      next.pendingPromotions = next.pendingPromotions.filter((id) => id !== action.player);
+      log(next, `${action.player} chose ${chosen.card.name} as the new Active Pokémon.`);
+      if (next.pendingPromotions.length === 0 && next.promotionResume) {
+        const resume = next.promotionResume;
+        next.promotionResume = null;
+        next.phase = 'main';
+        if (resume.kind === 'checkup') finishTurn(next, resume.player);
+        else startNextTurn(next, resume.player);
+      }
+      break;
+    }
+
+    case 'ChooseFirst': {
+      if (next.phase !== 'setup' || next.firstPlayer !== null || !next.setup) return state;
+      if (next.setup.coinWinner !== action.player) return state;
+      next.firstPlayer = action.first;
+      log(
+        next,
+        `${action.player} chose to go ${action.first === action.player ? 'first' : 'second'}.`,
+      );
+      break;
+    }
+
+    case 'SetActive': {
+      if (!canSetActive(next, action.player, action.cardId)) return state;
+      const player = next.players[action.player];
+      const card = CARD_DB[action.cardId];
+      player.hand.splice(player.hand.indexOf(action.cardId), 1);
+      // Swapping the Active: the previous one goes back to the hand.
+      if (player.active) player.hand.push(player.active.card.id);
+      player.active = makePokemon(card, next);
+      break;
+    }
+
+    case 'ReturnToHand': {
+      const setup = activeSetup(next, action.player);
+      if (!setup) return state;
+      const player = next.players[action.player];
+      if (action.target === 'active') {
+        // The Active is locked in once prizes have been set aside.
+        if (setup.stage[action.player] !== 'place' || !player.active) return state;
+        player.hand.push(player.active.card.id);
+        player.active = null;
+      } else {
+        const benched = player.bench[action.target];
+        if (!benched) return state;
+        player.hand.push(benched.card.id);
+        player.bench.splice(action.target, 1);
+      }
+      break;
+    }
+
+    case 'DrawMulliganBonus': {
+      const setup = activeSetup(next, action.player);
+      if (!setup || setup.stage[action.player] !== 'bonus') return state;
+      const allowed = setup.bonusDraws[action.player];
+      const count = Math.min(action.count, allowed, next.players[action.player].deck.length);
+      if (count < 1) return state;
+      const player = next.players[action.player];
+      player.hand.push(...player.deck.splice(0, count));
+      setup.bonusDraws[action.player] = 0;
+      log(
+        next,
+        `${action.player} drew ${count} extra card${count === 1 ? '' : 's'} for the opponent's mulligans.`,
+      );
+      break;
+    }
+
+    case 'ConfirmSetup': {
+      const setup = activeSetup(next, action.player);
+      if (!setup) return state;
+      const player = next.players[action.player];
+      if (setup.stage[action.player] === 'place') {
+        if (!player.active) return state;
+        player.prizes = player.deck.splice(0, PRIZE_COUNT);
+        setup.stage[action.player] = setup.bonusDraws[action.player] > 0 ? 'bonus' : 'ready';
+      } else {
+        setup.bonusDraws[action.player] = 0;
+        setup.stage[action.player] = 'ready';
+      }
+      if (setup.stage.player === 'ready' && setup.stage.bot === 'ready') beginGame(next);
+      break;
+    }
+  }
+
+  clearBenchStatus(next); // Benched Pokemon never keep Special Conditions
+  return next;
+}

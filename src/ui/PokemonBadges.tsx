@@ -1,0 +1,50 @@
+import type { StatusCondition } from '../engine/types';
+
+/** Standard short names, colour-coded like the energy badges so conditions read at a glance. */
+const STATUS_STYLE: Record<StatusCondition, { abbr: string; className: string }> = {
+  Asleep: { abbr: 'SLP', className: 'bg-indigo-500 text-white' },
+  Burned: { abbr: 'BRN', className: 'bg-orange-600 text-white' },
+  Confused: { abbr: 'CNF', className: 'bg-fuchsia-600 text-white' },
+  Paralyzed: { abbr: 'PAR', className: 'bg-yellow-400 text-slate-900' },
+  Poisoned: { abbr: 'PSN', className: 'bg-green-600 text-white' },
+};
+
+/**
+ * Damage taken, in HP (10 per damage counter), as a small red circle. Positioned by the caller
+ * (top left of the card); renders nothing for an undamaged Pokemon.
+ */
+export function DamageBadge({ damage }: { damage: number }) {
+  if (damage <= 0) return null;
+  return (
+    <span
+      role="img"
+      aria-label={`${damage} damage`}
+      title={`${damage} damage`}
+      className="pointer-events-none absolute -left-1 -top-1 z-10 flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold leading-none text-white shadow-md ring-1 ring-black/50"
+    >
+      {damage}
+    </span>
+  );
+}
+
+/**
+ * Special Conditions along the bottom of the card art, in one row, left to right in the order they
+ * were applied (at most three can apply at once: one of Asleep/Confused/Paralyzed, plus Burned and
+ * Poisoned).
+ */
+export function StatusPills({ status }: { status: StatusCondition[] }) {
+  if (status.length === 0) return null;
+  return (
+    <div className="pointer-events-none absolute inset-x-1 bottom-1 z-10 flex flex-nowrap gap-0.5">
+      {status.map((condition) => (
+        <span
+          key={condition}
+          title={condition}
+          className={`rounded-sm px-[3px] py-px text-[8px] font-bold leading-tight shadow ring-1 ring-black/40 ${STATUS_STYLE[condition].className}`}
+        >
+          {STATUS_STYLE[condition].abbr}
+        </span>
+      ))}
+    </div>
+  );
+}

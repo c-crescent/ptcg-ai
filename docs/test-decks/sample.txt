@@ -1,0 +1,27 @@
+Pokémon: 15
+4 Charcadet SSP 32
+3 Ceruledge ex SSP 36
+2 Solrock MEG 75
+2 Lunatone MEG 74
+1 Meowth ex POR 62
+1 Fezandipiti ex ASC 142
+1 Drilbur TEF 85
+1 Shaymin DRI 10
+
+Trainer: 25
+4 Carmine TWM 145
+2 Boss's Orders MEG 114
+2 Lillie's Determination MEG 119
+1 Briar SCR 132
+4 Ultra Ball MEG 131
+4 Fighting Gong MEG 116
+2 Night Stretcher ASC 196
+2 Poké Pad POR 81
+1 Brilliant Blender SSP 164
+1 Tool Scrapper ASC 212
+2 Prism Tower CRI 80
+
+Energy: 20
+12 Fighting Energy MEE 14
+6 Fire Energy MEE 10
+2 Mist Energy TEF 161

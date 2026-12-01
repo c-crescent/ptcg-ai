@@ -1,0 +1,369 @@
+import { create } from 'zustand';
+import { applyAction, createInitialState, type Action } from '../engine/actions';
+import { requestBotAction } from '../ai/botClient';
+import { runBotPromotions, runBotSetup } from '../ai/bot';
+import { CARD_DB } from '../cards/data';
+import type { GameState } from '../engine/types';
+
+export type View = 'play' | 'decks' | 'board';
+
+export const MAX_DECK_SIZE = 60;
+export const MAX_COPIES = 4;
+
+const STORAGE_KEY = 'ptcg.savedDecks.v1';
+const HISTORY_LIMIT = 100;
+
+export interface SavedDeck {
+  id: string;
+  name: string;
+  cards: string[];
+}
+
+interface DeckSnapshot {
+  name: string;
+  cards: string[];
+}
+
+interface GameStore {
+  state: GameState;
+  busy: boolean;
+  view: View;
+  deck: string[];
+  deckName: string;
+  deckBaseline: DeckSnapshot;
+  deckHistory: string[][];
+  savedDecks: SavedDeck[];
+  /** The decks of the current battle, kept so a tiebreaker game can use the same ones. */
+  battleDecks: { player: string[]; bot: string[] } | null;
+  currentDeckId: string | null;
+  setView: (view: View) => void;
+  setDeckName: (name: string) => void;
+  dispatch: (action: Action) => void;
+  endTurn: () => Promise<void>;
+  /** Plays the bot's turn(s) until it is the player's turn again. */
+  runBotTurns: () => Promise<void>;
+  startGame: () => void;
+  startBattle: (playerCards: string[], botCards: string[]) => void;
+  /** Both players won at once: play a new game where the first Prize taken wins (rulebook p.21). */
+  startTiebreaker: () => void;
+  addCard: (cardId: string) => void;
+  removeCard: (cardId: string) => void;
+  clearDeck: () => void;
+  importDeckCards: (cards: string[]) => void;
+  createDeck: (name: string, cards: string[]) => string | null;
+  undoDeck: () => void;
+  saveDeck: () => void;
+  loadDeck: (id: string) => void;
+  deleteDeck: (id: string) => void;
+  newDeck: () => void;
+}
+
+function newSeed(): number {
+  return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+}
+
+function newDeckId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `deck-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function loadSavedDecks(): SavedDeck[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is SavedDeck =>
+        Boolean(item) &&
+        typeof item.id === 'string' &&
+        typeof item.name === 'string' &&
+        Array.isArray(item.cards),
+    );
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedDecks(decks: SavedDeck[]): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(decks));
+    }
+  } catch {
+    // Ignore storage errors (quota, private mode, etc.).
+  }
+}
+
+function isDeckDirty(name: string, cards: string[], baseline: DeckSnapshot): boolean {
+  return (
+    name !== baseline.name ||
+    cards.length !== baseline.cards.length ||
+    cards.some((id, index) => id !== baseline.cards[index])
+  );
+}
+
+function pushHistory(history: string[][], deck: string[]): string[][] {
+  return [...history.slice(-(HISTORY_LIMIT - 1)), deck];
+}
+
+/** Let the bot make any choice it owes (its setup, its replacement Active) after a state change. */
+function settle(state: GameState): GameState {
+  let next = state;
+  if (next.phase === 'setup') next = runBotSetup(next);
+  if (next.phase === 'promotion') next = runBotPromotions(next);
+  return next;
+}
+
+export const useGameStore = create<GameStore>((set, get) => ({
+  state: createInitialState(newSeed()),
+  busy: false,
+  view: 'play',
+  deck: [],
+  deckName: 'New Deck',
+  deckBaseline: { name: 'New Deck', cards: [] },
+  deckHistory: [],
+  savedDecks: loadSavedDecks(),
+  battleDecks: null,
+  currentDeckId: null,
+
+  setView: (view) => {
+    const current = get();
+    if (current.view === view) return;
+    if (
+      current.view === 'decks' &&
+      view !== 'decks' &&
+      isDeckDirty(current.deckName, current.deck, current.deckBaseline)
+    ) {
+      const confirmed =
+        typeof window === 'undefined' ||
+        window.confirm('Discard unsaved deck changes and leave the deck builder?');
+      if (!confirmed) return;
+    }
+    if (view === 'decks') {
+      const first = [...current.savedDecks].sort((a, b) => a.name.localeCompare(b.name))[0];
+      if (first) {
+        set({
+          view,
+          deck: [...first.cards],
+          deckName: first.name,
+          currentDeckId: first.id,
+          deckBaseline: { name: first.name, cards: [...first.cards] },
+          deckHistory: [],
+        });
+      } else {
+        set({
+          view,
+          deck: [],
+          deckName: 'New Deck',
+          currentDeckId: null,
+          deckBaseline: { name: 'New Deck', cards: [] },
+          deckHistory: [],
+        });
+      }
+      return;
+    }
+    set({ view });
+  },
+
+  setDeckName: (name) => set({ deckName: name }),
+
+  dispatch: (action) => {
+    // The bot makes any choice it owes right away (its setup, its replacement Active), so only
+    // the human's choices are ever pending.
+    set((current) => ({ state: settle(applyAction(current.state, action)) }));
+    const { state, busy } = get();
+    if (state.tie && state.phase === 'game-over') {
+      get().startTiebreaker();
+    } else if (state.phase === 'main' && state.turn === 'bot' && !busy) {
+      // The game just began with the bot going first, or the bot's turn follows a promotion.
+      void get().runBotTurns();
+    }
+  },
+
+  startGame: () =>
+    set((current) => ({
+      state: runBotSetup(createInitialState(newSeed(), { playerDeck: current.deck })),
+      battleDecks: null,
+      view: 'play',
+      busy: false,
+    })),
+
+  startBattle: (playerCards, botCards) =>
+    set({
+      state: runBotSetup(
+        createInitialState(newSeed(), { playerDeck: playerCards, botDeck: botCards }),
+      ),
+      battleDecks: { player: playerCards, bot: botCards },
+      view: 'board',
+      busy: false,
+    }),
+
+  startTiebreaker: () => {
+    const decks = get().battleDecks;
+    if (!decks) return;
+    set({
+      state: runBotSetup(
+        createInitialState(newSeed(), {
+          playerDeck: decks.player,
+          botDeck: decks.bot,
+          tiebreaker: true,
+        }),
+      ),
+      busy: false,
+    });
+  },
+
+  endTurn: async () => {
+    const current = get().state;
+    if (current.turn !== 'player' || current.phase !== 'main') return;
+    set({ state: settle(applyAction(current, { type: 'EndTurn', player: 'player' })) });
+    await get().runBotTurns();
+  },
+
+  runBotTurns: async () => {
+    if (get().busy) return;
+    let guard = 0;
+    while (get().state.turn === 'bot' && get().state.phase === 'main' && guard < 60) {
+      guard += 1;
+      set({ busy: true });
+      const action = await requestBotAction(get().state, 'bot');
+      set((current) => ({ state: settle(applyAction(current.state, action)) }));
+      if (action.type === 'EndTurn') break;
+    }
+    set({ busy: false });
+    const { state } = get();
+    if (state.tie && state.phase === 'game-over') get().startTiebreaker();
+    // The player's promotion or checkup may have handed the turn straight back to the bot.
+    else if (state.phase === 'main' && state.turn === 'bot') void get().runBotTurns();
+  },
+
+  addCard: (cardId) =>
+    set((current) => {
+      const card = CARD_DB[cardId];
+      if (!card) return current;
+      const isBasicEnergy = card.supertype === 'Energy' && (card.subtypes ?? []).includes('Basic');
+      const copies = current.deck.filter((id) => CARD_DB[id]?.name === card.name).length;
+      if (!isBasicEnergy && copies >= MAX_COPIES) return current;
+      return {
+        deck: [...current.deck, cardId],
+        deckHistory: pushHistory(current.deckHistory, current.deck),
+      };
+    }),
+
+  removeCard: (cardId) =>
+    set((current) => {
+      const index = current.deck.lastIndexOf(cardId);
+      if (index === -1) return current;
+      const deck = current.deck.slice();
+      deck.splice(index, 1);
+      return { deck, deckHistory: pushHistory(current.deckHistory, current.deck) };
+    }),
+
+  clearDeck: () =>
+    set((current) => {
+      if (current.deck.length === 0) return current;
+      return { deck: [], deckHistory: pushHistory(current.deckHistory, current.deck) };
+    }),
+
+  importDeckCards: (cards) =>
+    set((current) => {
+      const valid = cards.filter((id) => id in CARD_DB);
+      if (valid.length === 0) return current;
+      return { deck: valid, deckHistory: pushHistory(current.deckHistory, current.deck) };
+    }),
+
+  createDeck: (name, cards) => {
+    const valid = cards.filter((id) => id in CARD_DB);
+    if (valid.length === 0) return null;
+    const saved: SavedDeck = {
+      id: newDeckId(),
+      name: name.trim() || 'Imported Deck',
+      cards: valid,
+    };
+    const savedDecks = [...get().savedDecks, saved];
+    persistSavedDecks(savedDecks);
+    set({ savedDecks });
+    return saved.id;
+  },
+
+  undoDeck: () =>
+    set((current) => {
+      if (current.deckHistory.length === 0) return current;
+      const deckHistory = current.deckHistory.slice();
+      const deck = deckHistory.pop();
+      if (!deck) return current;
+      return { deck, deckHistory };
+    }),
+
+  saveDeck: () =>
+    set((current) => {
+      const id = current.currentDeckId ?? newDeckId();
+      const name = current.deckName.trim() || 'New Deck';
+      const saved: SavedDeck = { id, name, cards: [...current.deck] };
+      const existing = current.savedDecks.findIndex((deck) => deck.id === id);
+      const savedDecks =
+        existing === -1
+          ? [...current.savedDecks, saved]
+          : current.savedDecks.map((deck) => (deck.id === id ? saved : deck));
+      persistSavedDecks(savedDecks);
+      return {
+        savedDecks,
+        currentDeckId: id,
+        deckName: name,
+        deckBaseline: { name, cards: saved.cards },
+        deckHistory: [],
+      };
+    }),
+
+  loadDeck: (id) =>
+    set((current) => {
+      const saved = current.savedDecks.find((deck) => deck.id === id);
+      if (!saved) return current;
+      return {
+        deck: [...saved.cards],
+        deckName: saved.name,
+        currentDeckId: saved.id,
+        deckBaseline: { name: saved.name, cards: [...saved.cards] },
+        deckHistory: [],
+      };
+    }),
+
+  deleteDeck: (id) =>
+    set((current) => {
+      const savedDecks = current.savedDecks.filter((deck) => deck.id !== id);
+      persistSavedDecks(savedDecks);
+      if (current.currentDeckId !== id) return { savedDecks };
+      const first = [...savedDecks].sort((a, b) => a.name.localeCompare(b.name))[0];
+      if (first) {
+        return {
+          savedDecks,
+          deck: [...first.cards],
+          deckName: first.name,
+          currentDeckId: first.id,
+          deckBaseline: { name: first.name, cards: [...first.cards] },
+          deckHistory: [],
+        };
+      }
+      return {
+        savedDecks,
+        deck: [],
+        deckName: 'New Deck',
+        currentDeckId: null,
+        deckBaseline: { name: 'New Deck', cards: [] },
+        deckHistory: [],
+      };
+    }),
+
+  newDeck: () =>
+    set(() => ({
+      deck: [],
+      deckName: 'New Deck',
+      currentDeckId: null,
+      deckBaseline: { name: 'New Deck', cards: [] },
+      deckHistory: [],
+    })),
+}));

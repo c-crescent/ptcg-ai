@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+*.local
+.DS_Store
+*.tsbuildinfo
+asc_rulebook_en.pdf
+asc_rulebook_en.pdf:Zone.Identifier

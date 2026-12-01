@@ -1,0 +1,28 @@
+Pokémon: 20
+4 Beldum TEF 113
+4 Metang TEF 114
+2 Metagross CRI 61
+2 Drilbur PBL 46
+1 Mega Excadrill ex PBL 65
+2 Genesect ex BLK 67
+1 Piplup PFL 27
+1 Empoleon ex PFL 70
+1 Shaymin DRI 10
+1 Fezandipiti ex ASC 142
+1 Mega Skarmory ex POR 55
+
+Trainer: 23
+4 Team Rocket's Petrel DRI 176
+4 Brock's Scouting JTG 146
+4 Buddy-Buddy Poffin TEF 144
+4 Team Rocket's Transceiver DRI 178
+1 Precious Trolley SSP 185
+1 Jumbo Ice Cream PFL 91
+1 Energy Recycler DRI 164
+1 Rare Candy MEG 125
+1 Jamming Tower TWM 153
+1 Gravity Mountain SSP 177
+1 Community Center TWM 146
+
+Energy: 17
+17 Metal Energy MEE 16
