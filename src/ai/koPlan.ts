@@ -318,7 +318,9 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     const sameButEasier =
       line.prizes >= 2 &&
       line.prizes === plain &&
-      aside &&
+      // (Past an Active that is off the route, or past one that isn't the opponent's critical Pokemon when the
+      // target is.)
+      (aside || (line.ease < 0 && ease('active') >= 0)) &&
       line.ease < OFF_ROUTE &&
       line.source !== 'meowth';
     const worth = line.wins || (line.prizes >= 2 && line.prizes > plain) || sameButEasier;

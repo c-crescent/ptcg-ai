@@ -360,11 +360,15 @@ function takePrizes(state: GameState, playerId: PlayerId, count: number): void {
 
 /** The Prize cards taken for a Knocked Out Pokemon: its value, less what Lillie's Pearl takes off for an attack. */
 function prizesFor(state: GameState, pokemon: PokemonInPlay, byAttack: boolean): number {
-  const value = pokemon.card.prizeValue ?? 1;
-  if (!byAttack) return value;
-  const fewer = prizeReduction(state, pokemon);
+  const fewer = byAttack ? prizeReduction(state, pokemon) : 0;
   if (fewer > 0) log(state, `${pokemon.card.name}'s Lillie's Pearl: ${fewer} fewer Prize card.`);
-  return Math.max(0, value - fewer);
+  return knockOutPrizes(state, pokemon, byAttack);
+}
+
+/** The Prize cards a Knock Out of this Pokemon would give as things stand (reads only; the bot plans with it). */
+export function knockOutPrizes(state: GameState, pokemon: PokemonInPlay, byAttack = true): number {
+  const value = pokemon.card.prizeValue ?? 1;
+  return byAttack ? Math.max(0, value - prizeReduction(state, pokemon)) : value;
 }
 
 /**

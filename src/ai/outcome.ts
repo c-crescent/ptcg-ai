@@ -1,5 +1,5 @@
 import { CARD_DB } from '../cards/data';
-import { other } from '../engine/actions';
+import { knockOutPrizes, other } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
 import { ATTACK_EFFECTS, estimateAttackDamage, gustedView, rankTargets } from '../engine/effects';
 import { hasRuleBox } from '../engine/passives';
@@ -59,7 +59,7 @@ function directOutcome(state: GameState, me: PlayerId, cardName: string, attack:
   for (const [pokemon, amount] of dealt) {
     const left = remainingHp(pokemon, state);
     damage += Math.min(amount, left);
-    if (amount > 0 && amount >= left) prizes += pokemon.card.prizeValue ?? 1;
+    if (amount > 0 && amount >= left) prizes += knockOutPrizes(state, pokemon);
   }
   return { prizes, damage };
 }

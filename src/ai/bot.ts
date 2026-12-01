@@ -322,7 +322,9 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
   const taken = prizesAsActive(state, me, index);
   const most = Math.max(...state.players[me].bench.map((_, i) => prizesAsActive(state, me, i)));
   const sparing =
-    rank !== null && taken > 0 && taken === most ? 2000000 - prizeValue(pokemon) * 300000 : 0;
+    rank !== null && taken > 0 && taken === most
+      ? 2000000 - prizeValue(state, pokemon) * 300000
+      : 0;
   return score + bonus - risk + sparing;
 }
 

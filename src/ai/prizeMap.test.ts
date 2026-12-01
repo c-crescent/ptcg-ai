@@ -12,7 +12,7 @@ import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { choosePromotion } from './bot';
 import { bestLine } from './koPlan';
 import { abilityNeeded, mayBench } from './needs';
-import { isExposed, prizeRoute } from './prizeMap';
+import { criticalSlots, gustWait, isExposed, prizeRoute } from './prizeMap';
 import { megaLucario } from './strategy/megaLucario';
 
 const LUCARIO = 'MEG-77';
@@ -152,6 +152,59 @@ describe('prize map', () => {
       };
       expect(exposed(striker(300))).toBe(true);
       expect(exposed(dummy(990))).toBe(false);
+    });
+  });
+
+  describe('prize modifiers, disruption and gust odds', () => {
+    const striker = (hp: number, damage: number, prizeValue = 1) =>
+      dummy(hp, prizeValue, {
+        attacks: [{ name: 'Big', cost: [], damage, text: '' }] as CardDef['attacks'],
+      });
+
+    it("reads the Prizes a Knock Out really gives (Lillie's Pearl takes one off)", () => {
+      const lillie = CARD_LIST.find((c) => c.name.startsWith("Lillie's ") && c.prizeValue === 2)!;
+      const pearl = CARD_LIST.find((c) => c.name === "Lillie's Pearl")!;
+      const state = game(mon(LUCARIO, 2), [], makeMon(lillie, { tools: [pearl.id] }), []);
+      expect(prizeRoute(state, 'bot').targets[0].prizes).toBe(1);
+    });
+
+    it('goes for their critical attacker over an equal target when they are winning the race', () => {
+      // Both are 2-Prize and a Mega Brave (270) takes either; the bot needs 3 Prizes (two Knock Outs), they
+      // need 2 and one hit from the striker takes the Mega Lucario ex.
+      const race = (state: GameState) => {
+        state.players.player.prizes = state.players.player.prizes.slice(0, 2);
+        return state;
+      };
+      const state = race(
+        game(mon(LUCARIO, 2), [], striker(200, 400, 2), [dummy(100, 2)], [BOSS], 3),
+      );
+      expect(criticalSlots(state, 'bot')).toContain('active');
+      expect(bestLine(state, 'bot')?.gust ?? null).toBeNull();
+      // With the striker on the bench instead, it is the one the Boss goes for.
+      const swapped = race(
+        game(mon(LUCARIO, 2), [], dummy(100, 2), [striker(200, 400, 2)], [BOSS], 3),
+      );
+      expect(criticalSlots(swapped, 'bot')).toContain(0);
+      expect(bestLine(swapped, 'bot')).toMatchObject({ gust: 0, source: 'boss' });
+    });
+
+    it('does not chase their critical Pokemon when the bot is ahead', () => {
+      const state = game(mon(LUCARIO, 2), [], dummy(100, 2), [striker(200, 10, 2)], [BOSS], 2);
+      expect(criticalSlots(state, 'bot')).toEqual([]);
+    });
+
+    it('counts a bench target as costing more without a gust in hand', () => {
+      const bench = (hand: string[]) => {
+        const state = game(mon(LUCARIO, 2), [], dummy(990, 2), [dummy(100, 2)], hand);
+        state.players.bot.deck = [BOSS, ...state.players.bot.deck];
+        return prizeRoute(state, 'bot').targets[1];
+      };
+      expect(bench([BOSS]).hits).toBe(1);
+      expect(bench([]).hits).toBeGreaterThan(1);
+      // No gust anywhere: out of reach.
+      const none = game(mon(LUCARIO, 2), [], dummy(990, 2), [dummy(100, 2)], []);
+      none.players.bot.deck = none.players.bot.deck.filter((c) => c !== BOSS);
+      expect(gustWait(none, 'bot')).toBeNull();
     });
   });
 });
