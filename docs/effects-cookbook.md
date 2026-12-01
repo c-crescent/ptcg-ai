@@ -53,7 +53,7 @@ in `damageBonus` (passives.ts). Attacks that damage the Active Pokemon outside `
 **"Choose 1:"**: a choice with `{ kind: 'mode', label }` options; the choice bar shows them as buttons.
 
 **"During your opponent's next turn ..." / "can't attack next turn"**: `addEffect(state, pokemon, { kind, source, inTurns, keeps? })`. Kinds: `damageReduction`,
-`cantAttack`, `cantRetreat`, `preventFromEx`. They end with their turn and when the Pokémon moves to the Bench or evolves, unless `keeps` (Trainer effects).
+`cantAttack`, `cantUseAttack`, `weakened`, `cantRetreat`, `preventFromEx`, `preventAll`. They end with their turn and when the Pokémon moves to the Bench or evolves, unless `keeps` (Trainer effects).
 
 **An attack that uses another attack**: set it from a choice (`copyAttackChoice`, handler `copyAttack`); the reducer
 then runs the chosen attack with the copier as "this Pokemon", add-on question included. An Ability that lends attacks
@@ -61,7 +61,7 @@ then runs the chosen attack with the copier as "this Pokemon", add-on question i
 and `ctx.attack`, never the printed card's name, so a copy behaves.
 
 **A passive ("... has no Retreat Cost", "-30 HP", "prevent all damage ...")**: add a function to `passives.ts` and call it where the rule is applied. Existing hooks:
-`effectiveHp`, `retreatCostOf`, `damagePreventedReason`, `attackEffectsPreventedReason`, `abilitiesActive`. A rule with no hook yet needs a new one.
+`effectiveHp`, `retreatCostOf`, `damagePreventedReason`, `attackEffectsPreventedReason`, `abilitiesOffReason` (anything that switches all of a Pokémon's Abilities off goes there; one Ability only: `abilityOffReason`). A rule with no hook yet needs a new one.
 
 **An Ability the player uses**: `IMPLEMENTATIONS['Pokémon|Ability']` (`unavailable`, `use`); from the hand: `HAND_ABILITIES`; when played: `ON_PLAY_ABILITIES`.
 

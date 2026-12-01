@@ -1,6 +1,6 @@
 # Unimplemented effects in the opponent decks
 
-Scanned 2026-12-01 against the 10 decks in `src/opponents/decks/`: 78 effects had no engine code; 16 are left.
+Scanned 2026-12-01 against the 10 decks in `src/opponents/decks/`: 78 effects had no engine code; all are built.
 Matching is by card, Ability and attack name; attacks with no rules text are not listed.
 
 ## Decisions (2026-12-01)
@@ -70,47 +70,20 @@ These 10 decks will later be used to build the AI heuristics.
 - Turn-long boosts: Premium Power Pro, Black Belt's Training, Kieran, Briar (`turnFlags`), Binding Mochi
   (`damageBonus` in passives.ts, added before Weakness). Copies of a boost add up.
 
-## Order for the rest (hardest first, stop after each)
+- Turn and board rules: Gale Thrust (`movedActiveTurn`; the opponent's turn and Checkup don't count, nor a move made
+  before evolving: https://compendium.pokegym.net/ruling/2265/), Forest of Vitality (evolving twice in a turn is
+  allowed: https://compendium.pokegym.net/ruling/2229/), N's Castle, Academy at Night (the bot doesn't use it) and
+  Powerglass (asked as the turn ends, before the Checkup; no ruling found, so by its text).
 
-The simpler groups.
+- Lasting effects: Growl (`weakened`, also lowers damage to the Bench), Prism Edge (`cantAttack`), Mega Brave and
+  Accelerating Stab (`cantUseAttack`). All end when the Pokémon leaves the Active Spot or evolves.
 
-## Switching off Abilities (extend abilitiesActive) (2)
+- On-play Abilities: Snow Sink, Heave-Ho Catcher, Rapid Vernier. The bot declines Rapid Vernier and never discards its
+  own Stadium with Snow Sink.
 
-| Card or effect                 | Text                                                                                                                                                                                                         | Decks (copies)                  |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| Iron Thorns ex: Initialization | As long as this Pokémon is in the Active Spot, Pokémon with a Rule Box in play (both yours and your opponent's) have no Abilities, except for Future Pokémon. (Pokémon ex, Pokémon V, etc. have Rule Boxes.) | Mega Rayquaza x1                |
-| Team Rocket's Watchtower       | [C] Pokémon in play (both yours and your opponent's) have no Abilities.                                                                                                                                      | Mega Excadrill x3, N Zoroark x2 |
+- Switching off Abilities: Initialization and Team Rocket's Watchtower (`abilitiesOffReason` in passives.ts). Every
+  Pokémon named "Iron ..." counts as Future; Miraidon never does (decided 2026-12-01; the card data has no marker).
 
-## Changes to turn and board rules (new hooks) (5)
-
-| Card or effect               | Text                                                                                                                                                                         | Decks (copies)  |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Mega Lopunny ex: Gale Thrust | If this Pokémon moved from your Bench to the Active Spot this turn, this attack does 170 more damage.                                                                        | Mega Lopunny x2 |
-| Academy at Night             | Once during each player's turn, that player may put a card from their hand on top of their deck.                                                                             | Slowking x4     |
-| Forest of Vitality           | Each player's [G] Pokémon can evolve into [G] Pokémon during the turn they play those Pokémon, except during their first turn.                                               | Hydrapple x3    |
-| N's Castle                   | N's Pokémon in play (both yours and your opponent's) have no Retreat Cost.                                                                                                   | N Zoroark x1    |
-| Powerglass                   | At the end of your turn (after your attack), if the Pokémon this card is attached to is in the Active Spot, you may attach a Basic Energy card from your discard pile to it. | Slowking x1     |
-
-## Triggers when played or evolved (existing prompt) (3)
-
-| Card or effect                | Text                                                                                                                                                                                                          | Decks (copies)                |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Chien-Pao: Snow Sink          | When you play this Pokémon from your hand onto your Bench during your turn, you may discard a Stadium in play.                                                                                                | Basic Box x1, Mega Lopunny x1 |
-| Hariyama: Heave-Ho Catcher    | Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may use this Ability. Switch in 1 of your opponent's Benched Pokémon to the Active Spot.                    | Mega Lucario x2               |
-| Iron Leaves ex: Rapid Vernier | When you play this Pokémon from your hand onto your Bench during your turn, you may switch it with your Active Pokémon. If you do, you may move any amount of Energy from your other Pokémon to this Pokémon. | Basic Box x1                  |
-
-## Effects lasting into a later turn (engine/lasting.ts) (4)
-
-| Card or effect              | Text                                                                                                                                 | Decks (copies)  |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| Chikorita: Growl            | During your opponent's next turn, attacks used by the Defending Pokémon do 20 less damage (before applying Weakness and Resistance). | Hydrapple x2    |
-| Iron Leaves ex: Prism Edge  | During your next turn, this Pokémon can't attack.                                                                                    | Basic Box x1    |
-| Mega Lucario ex: Mega Brave | During your next turn, this Pokémon can't use Mega Brave.                                                                            | Mega Lucario x3 |
-| Riolu: Accelerating Stab    | During your next turn, this Pokémon can't use Accelerating Stab.                                                                     | Mega Lucario x3 |
-
-## Cannot trigger between these 10 decks (2)
-
-| Card or effect      | Text                                                                                                                                    | Decks (copies)  |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Kyurem: Plasma Bane | If your opponent has any cards in their discard pile that have "Colress" in the name, this Pokémon can use the Trifrost attack for [C]. | Slowking x2     |
-| Psyduck: Damp       | Pokémon in play (both yours and your opponent's) lose any Ability that requires the Pokémon using it to Knock Out itself.               | Mega Lopunny x1 |
+- Plasma Bane (`attackCostOf`) and Damp (`abilityOffReason`), which can't trigger between these 10 decks. Mew ex
+  borrowing Trifrost doesn't get Plasma Bane. No Ability that Knocks Out its user (Cursed Blast, Overvolt Discharge)
+  is built yet, so for now Damp only changes the reason shown for it.

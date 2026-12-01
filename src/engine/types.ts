@@ -128,6 +128,8 @@ export interface PendingSearch {
 export type SearchFollowUp =
   /** The turn was about to go on after an attack when a Bench had to be cut down first (Area Zero). */
   | { kind: 'afterTrim'; player: PlayerId }
+  /** The turn was ending when a card asked something (Powerglass): carry on ending it. */
+  | { kind: 'endTurn'; player: PlayerId }
   /** An attack's effect was waiting on the search: the attack's turn can now end. */
   | { kind: 'afterAttack'; player: PlayerId }
   /** Another search follows (e.g. "a Basic R Energy and a Basic L Energy": one search each). */
@@ -256,6 +258,10 @@ export interface PlayZoneCard {
 export type PokemonEffect = (
   | { kind: 'damageReduction'; amount: number }
   | { kind: 'cantAttack' }
+  /** "This Pokemon can't use <attack> during your next turn." */
+  | { kind: 'cantUseAttack'; attack: string }
+  /** Growl: attacks used by this Pokemon do less damage (before Weakness and Resistance). */
+  | { kind: 'weakened'; amount: number }
   | { kind: 'cantRetreat' }
   /** Acerola's Mischief: all damage and effects of attacks by the opponent's Pokemon ex are prevented. */
   | { kind: 'preventFromEx' }
@@ -290,6 +296,8 @@ export interface PokemonInPlay {
   tools: string[];
   /** Attack effects that last until a later turn (see PokemonEffect). */
   effects?: PokemonEffect[];
+  /** The turn in which it moved from the Bench to the Active Spot during its owner's turn (Gale Thrust). */
+  movedActiveTurn?: number;
   /** An effect Knocked it Out (Destined Fight): it is not "Knocked Out by damage from an attack". */
   knockedOutByEffect?: boolean;
 }
@@ -358,6 +366,8 @@ export interface TurnFlags {
   briar?: boolean;
   /** The Pokemon a Tera Pokemon's attack has just damaged in the Active Spot (Briar). */
   teraHit?: string;
+  /** Powerglass has had its say at the end of this turn. */
+  powerglassAsked?: boolean;
 }
 
 export interface GameState {

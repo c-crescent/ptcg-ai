@@ -7,6 +7,7 @@ import {
 } from '../engine/abilities';
 import {
   applyAction,
+  attackUnavailableReason,
   canAttack,
   canEvolve,
   canPayCost,
@@ -80,15 +81,26 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
 }
 
 /**
+ * Not Rapid Vernier (like Switch, it needs a plan), and Snow Sink only on a Stadium that isn't the bot's own.
+ */
+function botUsesAbility(state: GameState, me: PlayerId, key: string): boolean {
+  if (key === 'Iron Leaves ex|Rapid Vernier') return false;
+  if (key === 'Chien-Pao|Snow Sink') return state.stadiumOwner !== me;
+  return true;
+}
+
+/**
  * The bot says yes to an optional Ability that triggers when it plays a Pokemon, and takes an attack's
  * add-on only when it is what finishes the Defending Pokemon.
  */
 export function chooseConfirmAction(state: GameState, me: PlayerId): Action | null {
   const confirm = state.pendingConfirm;
   if (!confirm || confirm.player !== me) return null;
-  // A second attack (Festival Lead) is always taken.
+  // A second attack (Festival Lead) is always taken; an on-play Ability unless it would work against the bot.
   const yes =
-    confirm.attack && !confirm.attack.again ? botTakesAddon(state, me, confirm.attack) : true;
+    confirm.attack && !confirm.attack.again
+      ? botTakesAddon(state, me, confirm.attack)
+      : botUsesAbility(state, me, confirm.key);
   return { type: 'ResolveConfirm', player: me, yes };
 }
 
@@ -216,7 +228,12 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   }
 
   // The Stadium's effect, when there is one the bot can use (Community Center after a Supporter).
-  if (stadiumEffectName(state) && stadiumEffectUnavailableReason(state, me) === null) {
+  // (Not Academy at Night: putting a card back is only worth it with a plan for the top of the deck.)
+  if (
+    stadiumEffectName(state) &&
+    stadiumEffectName(state) !== 'Academy at Night' &&
+    stadiumEffectUnavailableReason(state, me) === null
+  ) {
     return { type: 'UseStadium', player: me };
   }
 
@@ -253,8 +270,9 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
         return own ? [own] : [];
       }),
       ...borrowedAttacks(state, active),
-    ].filter((entry) =>
-      canPayCost(energyOn(state, active), attackCostOf(state, active, entry.attack)),
+    ].filter(
+      // Affordable, and not one it can't use this turn (Mega Brave two turns running).
+      (entry) => attackUnavailableReason(state, me, entry.index, entry.benchSource) === null,
     );
     const best = attacks.reduce<(typeof attacks)[number] | null>(
       (found, entry) => (!found || entry.attack.damage > found.attack.damage ? entry : found),

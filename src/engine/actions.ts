@@ -9,7 +9,7 @@ import {
   stadiumName,
   inPlay,
 } from './helpers';
-import { attackBlock, pruneEffects, retreatBlock } from './lasting';
+import { attackBlock, pruneEffects, retreatBlock, namedAttackBlock } from './lasting';
 import { prizeReduction } from './tools';
 import { halvesOf, isLegendaryStadium } from './legendary';
 import {
@@ -57,6 +57,7 @@ import {
 import {
   applyChoice,
   askBenchTrim,
+  askPowerglass,
   ATTACK_EFFECTS,
   type AttackContext,
   type AttackEffect,
@@ -552,6 +553,7 @@ function continueAfter(state: GameState, then: PendingChoice['then']): void {
   }
   if (then?.kind === 'afterAttack') finishAttackStep(state, then.player);
   else if (then?.kind === 'afterTrim') afterAttack(state, then.player);
+  else if (then?.kind === 'endTurn') finishTurn(state, then.player);
 }
 
 const attackKey = (cardName: string, attack: Attack): string => `${cardName}|${attack.name}`;
@@ -858,6 +860,18 @@ function offerSecondAttack(state: GameState, player: PlayerId): boolean {
   return true;
 }
 
+/**
+ * Mark a Pokemon that this action moved from the Bench to the Active Spot during its owner's own turn
+ * (retreating, a switch, a promotion). The opponent's turn and the Pokemon Checkup don't count.
+ */
+function noteMoveToActive(before: GameState, after: GameState): void {
+  if (before.turn !== after.turn || before.promotionResume?.kind === 'nextTurn') return;
+  const now = after.players[after.turn].active;
+  if (now && before.players[after.turn].bench.some((p) => p.instanceId === now.instanceId)) {
+    now.movedActiveTurn = after.turnNumber;
+  }
+}
+
 /** Set each player's Bench capacity from what is in play. */
 function updateBenchLimits(state: GameState): void {
   for (const id of ['player', 'bot'] as const)
@@ -886,6 +900,15 @@ function trimBenches(state: GameState, first: PlayerId): boolean {
  * If a Knock Out at the checkup needs a replacement Active, pause until it is chosen.
  */
 function finishTurn(state: GameState, player: PlayerId): void {
+  // "At the end of your turn" comes before the Pokemon Checkup.
+  if (!state.turnFlags.powerglassAsked) {
+    state.turnFlags.powerglassAsked = true;
+    askPowerglass(state, player);
+    if (state.pendingChoice) {
+      state.pendingChoice.then = { kind: 'endTurn', player };
+      return;
+    }
+  }
   pokemonCheckup(state, player);
   if (resolveWinners(state)) return;
   if (state.pendingPromotions.length > 0) {
@@ -949,6 +972,8 @@ export function attackUnavailableReason(
   if (state.turnFlags.attacked) return 'Already attacked this turn';
   const attack = declaredAttack(state, active, attackIndex, benchSource)?.attack;
   if (!attack) return 'No such attack';
+  const named = namedAttackBlock(state, active, attack.name);
+  if (named) return named;
   if (!canPayCost(energyOn(state, active), attackCostOf(state, active, attack))) {
     return 'Not enough Energy';
   }
@@ -995,7 +1020,14 @@ export function canEvolve(
   if (!card || card.supertype !== 'Pokemon' || !card.evolvesFrom) return false;
   const pokemon = target === 'active' ? owner.active : owner.bench[target];
   if (!pokemon) return false;
-  return pokemon.card.name === card.evolvesFrom && pokemon.turnPlayed < state.turnNumber;
+  if (pokemon.card.name !== card.evolvesFrom) return false;
+  // Forest of Vitality: a [G] Pokemon may evolve into a [G] Pokemon the turn it was played (or evolved), after
+  // each player's first turn, which is ruled out above.
+  const forest =
+    stadiumName(state) === 'Forest of Vitality' &&
+    pokemon.card.type === 'Grass' &&
+    card.type === 'Grass';
+  return forest || pokemon.turnPlayed < state.turnNumber;
 }
 
 /**
@@ -1471,6 +1503,8 @@ export function applyAction(state: GameState, action: Action): GameState {
       log(next, `${action.player} evolved ${pokemon.card.name} into ${card.name}.`);
       pokemon.card = card;
       pokemon.turnPlayed = next.turnNumber;
+      // The new card didn't move to the Active Spot, even if the one under it did.
+      pokemon.movedActiveTurn = undefined;
       clearStatus(pokemon);
       offerOnPlayAbility(next, action.player, action.target, 'evolve');
       break;
@@ -1635,6 +1669,7 @@ export function applyAction(state: GameState, action: Action): GameState {
   // together afterwards (Prize cards included).
   const idle = () =>
     !next.pendingChoice && !next.pendingSearch && !next.pendingAttach && !next.pendingConfirm;
+  noteMoveToActive(state, next);
   updateBenchLimits(next);
   // When Area Zero Underdepths leaves play, the player who played it discards first.
   const leaving = stadiumName(state) === 'Area Zero Underdepths' && next.stadium !== state.stadium;

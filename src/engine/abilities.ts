@@ -10,9 +10,11 @@ import {
   log,
   pokemonAt,
   stadiumName,
+  discardStadium,
+  other,
 } from './helpers';
-import { abilitiesActive, onPutOnBench, hasEnergyType } from './passives';
-import { adrenaTargets, deckSearch, setEvolveHook, startChoice } from './effects';
+import { abilitiesActive, abilityOffReason, onPutOnBench, hasEnergyType } from './passives';
+import { adrenaTargets, deckSearch, setEvolveHook, startChoice, rapidVernier } from './effects';
 import { shuffle } from './rng';
 import { beginSearch } from './search';
 import type { GameState, PendingConfirm, PlayerId, PokemonInPlay } from './types';
@@ -368,10 +370,8 @@ export function abilityUnavailableReason(
   const ability = pokemon?.card.abilities?.[abilityIndex];
   if (!pokemon || !ability) return 'No such Ability';
 
-  // Legendary Pyroduct: Evolution Pokemon (both players') have no Abilities.
-  if (!abilitiesActive(state, pokemon)) {
-    return 'Evolution Pokémon have no Abilities (Legendary Pyroduct)';
-  }
+  const off = abilityOffReason(state, pokemon, ability);
+  if (off) return off;
   const implementation = IMPLEMENTATIONS[implementationKey(pokemon, ability.name)];
   if (!implementation) return describeUnimplemented(ability.effect);
   if (state.phase !== 'main' || state.turn !== player) return 'Not your turn';
@@ -522,6 +522,43 @@ interface OnPlayAbilityImplementation {
 }
 
 const ON_PLAY_ABILITIES: Record<string, OnPlayAbilityImplementation> = {
+  // Chien-Pao: "When you play this Pokemon from your hand onto your Bench ..., you may discard a Stadium."
+  'Chien-Pao|Snow Sink': {
+    unavailable: (state) => (state.stadium ? null : 'No Stadium in play'),
+    use: (state, player) => {
+      const name = stadiumName(state);
+      discardStadium(state);
+      log(state, `${player} discarded the Stadium ${name}.`);
+    },
+  },
+
+  // Hariyama: "... when you play this Pokemon from your hand to evolve ... Switch in 1 of your opponent's
+  // Benched Pokemon to the Active Spot."
+  'Hariyama|Heave-Ho Catcher': {
+    trigger: 'evolve',
+    unavailable: (state, player) =>
+      state.players[other(player)].bench.length > 0 ? null : 'Your opponent has no Benched Pokémon',
+    use: (state, player) =>
+      startChoice(state, {
+        player,
+        source: 'Heave-Ho Catcher',
+        prompt: "Choose 1 of your opponent's Benched Pokémon to switch into the Active Spot.",
+        options: pokemonOptions(state, other(player), (_, slot) => slot !== 'active'),
+        min: 1,
+        max: 1,
+        handler: 'bossOrders',
+      }),
+  },
+
+  // Iron Leaves ex: "... onto your Bench, you may switch it with your Active Pokemon. If you do, you may move
+  // any amount of Energy from your other Pokemon to this Pokemon."
+  'Iron Leaves ex|Rapid Vernier': {
+    unavailable: () => null,
+    use: (state, player, slot) => {
+      if (slot !== 'active') rapidVernier(state, player, slot);
+    },
+  },
+
   // Kadabra / Alakazam: "Once during your turn, when you play this Pokemon from your hand to evolve 1 of
   // your Pokemon, you may use this Ability. Draw 2 (3) cards." Each Pokemon may use its own, and one
   // Pokemon only evolves once a turn, so there is no shared limit.
@@ -616,7 +653,6 @@ export function offerOnPlayAbility(
   if (!pokemon || !ability) return;
   const implementation = ON_PLAY_ABILITIES[ability.key];
   if ((implementation.trigger ?? 'bench') !== how) return;
-  // Legendary Pyroduct: Evolution Pokemon have no Abilities.
   if (!abilitiesActive(state, pokemon)) return;
   if (implementation.unavailable(state, player) !== null) return;
   state.pendingConfirm = {
@@ -667,6 +703,23 @@ interface StadiumEffectImplementation {
 }
 
 const STADIUM_EFFECTS: Record<string, StadiumEffectImplementation> = {
+  // Academy at Night: "Once during each player's turn, that player may put a card from their hand on top of
+  // their deck."
+  'Academy at Night': {
+    unavailable: (state, player) =>
+      state.players[player].hand.length > 0 ? null : 'Your hand is empty',
+    use: (state, player) =>
+      startChoice(state, {
+        player,
+        source: 'Academy at Night',
+        prompt: 'Choose a card from your hand to put on top of your deck.',
+        options: handOptions(state, player),
+        min: 1,
+        max: 1,
+        handler: 'academyAtNight',
+      }),
+  },
+
   // Community Center: "Once during each player's turn, if they played a Supporter card from their hand
   // this turn, they may heal 10 damage from each of their Pokemon."
   'Community Center': {

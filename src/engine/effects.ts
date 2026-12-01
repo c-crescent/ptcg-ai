@@ -1,6 +1,6 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { computeAttackDamage, remainingHp } from './damage';
-import { addEffect } from './lasting';
+import { addEffect, attackPenalty } from './lasting';
 import { toolsActive, workingTools } from './tools';
 import {
   abilitiesActive,
@@ -1238,23 +1238,34 @@ function copyAttackChoice(
 }
 
 /**
- * "During your opponent's next turn, the Defending Pokemon can't retreat." An effect of the attack on the
- * Defending Pokemon, so effect prevention (Emperor's Stance, Mist Energy) stops it.
+ * An attack's effect on the Defending Pokemon that lasts into their next turn. Effect prevention (Emperor's
+ * Stance, Mist Energy) stops it.
  */
-function cantRetreatNextTurn({
-  state,
-  player,
-  opponent,
-  attacker,
-  defender,
-  attack,
-}: AttackContext) {
+function onDefenderNextTurn(
+  { state, player, opponent, attacker, defender, attack }: AttackContext,
+  effect: { kind: 'cantRetreat' } | { kind: 'weakened'; amount: number },
+): void {
   if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) {
     log(state, `${attack.name}: its effect on ${defender.card.name} was prevented.`);
     return;
   }
-  addEffect(state, defender, { kind: 'cantRetreat', source: attack.name, inTurns: 1 });
+  addEffect(state, defender, { ...effect, source: attack.name, inTurns: 1 });
 }
+const cantRetreatNextTurn = (context: AttackContext): void =>
+  onDefenderNextTurn(context, { kind: 'cantRetreat' });
+
+/** "During your next turn, this Pokemon can't use <this attack>." */
+const notAgainNextTurn = ({ state, attacker, attack }: AttackContext): void =>
+  addEffect(state, attacker, {
+    kind: 'cantUseAttack',
+    attack: attack.name,
+    source: attack.name,
+    inTurns: 2,
+  });
+
+/** "During your next turn, this Pokemon can't attack." */
+const cantAttackNextTurn = ({ state, attacker, attack }: AttackContext): void =>
+  addEffect(state, attacker, { kind: 'cantAttack', source: attack.name, inTurns: 2 });
 
 /** "Discard all Energy from this Pokemon." */
 function discardAllEnergy(state: GameState, player: PlayerId, pokemon: PokemonInPlay): void {
@@ -1265,6 +1276,12 @@ function discardAllEnergy(state: GameState, player: PlayerId, pokemon: PokemonIn
 }
 
 export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
+  'Mega Lopunny ex|Gale Thrust': {
+    // "If this Pokemon moved from your Bench to the Active Spot this turn, ... 170 more damage."
+    damage: ({ state, attacker, attack }) =>
+      attack.damage + (attacker.movedActiveTurn === state.turnNumber ? 170 : 0),
+  },
+
   'Cacturne|Linear Attack': {
     after: ({ state, player, opponent, attack }) =>
       startChoice(state, attackTargetChoice(state, player, opponent, attack.name, 30)),
@@ -1325,10 +1342,14 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
     },
   },
 
-  "N's Zekrom|Rampaging Thunder": {
-    // "During your next turn, this Pokemon can't use attacks." A copier is "this Pokemon", so it gets it too.
-    after: ({ state, attacker, attack }) =>
-      addEffect(state, attacker, { kind: 'cantAttack', source: attack.name, inTurns: 2 }),
+  // "During your next turn, this Pokemon can't use attacks." A copier is "this Pokemon", so it gets it too.
+  "N's Zekrom|Rampaging Thunder": { after: cantAttackNextTurn },
+  'Iron Leaves ex|Prism Edge': { after: cantAttackNextTurn },
+  'Mega Lucario ex|Mega Brave': { after: notAgainNextTurn },
+  'Riolu|Accelerating Stab': { after: notAgainNextTurn },
+  'Chikorita|Growl': {
+    // "Attacks used by the Defending Pokemon do 20 less damage (before applying Weakness and Resistance)."
+    after: (context) => onDefenderNextTurn(context, { kind: 'weakened', amount: 20 }),
   },
 
   "N's Zoroark ex|Night Joker": {
@@ -1885,6 +1906,51 @@ export function askBenchTrim(state: GameState, player: PlayerId, count: number):
   });
 }
 
+/** Powerglass: at the end of your turn its holder, if Active, may take a Basic Energy from your discard pile. */
+export function askPowerglass(state: GameState, player: PlayerId): void {
+  const active = state.players[player].active;
+  if (!active || !workingTools(state, active).includes('Powerglass')) return;
+  startChoice(state, {
+    player,
+    source: 'Powerglass',
+    prompt: `You may choose a Basic Energy card in your discard pile to attach to ${active.card.name}.`,
+    options: discardOptions(state, player, isBasicEnergy),
+    min: 0,
+    max: 1,
+    handler: 'powerglass',
+  });
+}
+
+/**
+ * Rapid Vernier: the Pokemon just benched in this slot switches with the Active Pokemon, then Energy may be
+ * moved to it from the others.
+ */
+export function rapidVernier(state: GameState, player: PlayerId, slot: number): void {
+  swapWithActive(state, player, slot);
+  vernierEnergyChoice(state, player);
+}
+
+/** One click for each Energy to move to the new Active Pokemon, until Done. */
+function vernierEnergyChoice(
+  state: GameState,
+  player: PlayerId,
+  then?: PendingChoice['then'],
+): void {
+  const active = state.players[player].active;
+  if (!active) return;
+  startChoice(state, {
+    player,
+    source: 'Rapid Vernier',
+    prompt: `Click Energy on your other Pokémon to move to ${active.card.name}, one at a time.`,
+    options: energyOptions(state, player, (_, holder) => holder !== active),
+    min: 0,
+    max: 1,
+    handler: 'vernierEnergy',
+    doneLabel: 'Done',
+    then,
+  });
+}
+
 /** Run the effect step for these picks (indices into `choice.options`). */
 export function applyChoice(state: GameState, choice: PendingChoice, picks: number[]): void {
   CHOICE_HANDLERS[choice.handler]?.resolve(
@@ -2007,6 +2073,48 @@ function newActiveScore(state: GameState, pokemon: PokemonInPlay): number {
 }
 
 export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
+  vernierEnergy: {
+    resolve: (state, choice, [pick]) => {
+      if (pick?.kind !== 'energy') return; // Done
+      const from = optionPokemon(state, pick);
+      const to = state.players[choice.player].active;
+      if (!from || !to) return;
+      const [cardId] = from.energyCards.splice(pick.index, 1);
+      if (!cardId) return;
+      to.energyCards.push(cardId);
+      log(
+        state,
+        `${choice.player} moved ${CARD_DB[cardId].name} from ${from.card.name} to ${to.card.name}.`,
+      );
+      vernierEnergyChoice(state, choice.player, choice.then);
+    },
+  },
+
+  powerglass: {
+    resolve: (state, choice, [pick]) => {
+      if (pick?.kind !== 'discard') return;
+      const owner = state.players[choice.player];
+      const [cardId] = owner.discard.splice(pick.index, 1);
+      if (!cardId || !owner.active) return;
+      owner.active.energyCards.push(cardId);
+      log(
+        state,
+        `${choice.player}'s Powerglass attached ${CARD_DB[cardId].name} to ${owner.active.card.name}.`,
+      );
+    },
+    // Free Energy: always taken.
+    bot: () => [0],
+  },
+
+  academyAtNight: {
+    resolve: (state, choice, [pick]) => {
+      if (pick.kind !== 'hand') return;
+      const owner = state.players[choice.player];
+      owner.deck.unshift(...owner.hand.splice(pick.index, 1));
+      log(state, `${choice.player} put a card from their hand on top of their deck.`);
+    },
+  },
+
   kieran: {
     resolve: (state, choice, [pick]) => {
       if (pick.kind !== 'mode') return;
@@ -2789,6 +2897,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       );
       pokemon.card = card;
       pokemon.turnPlayed = state.turnNumber;
+      pokemon.movedActiveTurn = undefined;
       clearStatus(pokemon);
       evolveHook?.(state, choice.player, (choice.data?.slot ?? 'active') as 'active' | number);
     },
@@ -2860,11 +2969,11 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
         cost: [],
         damage: base,
       };
-      // Weakness and Resistance apply only to the Active Pokemon.
+      // Weakness and Resistance apply only to the Active Pokemon; Growl on the attacker counts anywhere.
       const damage =
         pick.slot === 'active' && attacker
           ? computeAttackDamage(attack, attacker, target, state)
-          : base;
+          : Math.max(0, base - (attacker ? attackPenalty(state, attacker) : 0));
       target.damageCounters += Math.round(damage / 10);
       // Tools that act on damage to the Active Pokemon wait until the attack is done.
       if (damage > 0 && pick.slot === 'active' && attacker) {

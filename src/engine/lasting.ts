@@ -69,6 +69,26 @@ export function attackBlock(state: GameState, pokemon: PokemonInPlay): string | 
   return effect ? `Can't attack (${effect.source})` : null;
 }
 
+/** Why this Pokemon can't use the attack of this name right now, or null. */
+export function namedAttackBlock(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  attack: string,
+): string | null {
+  const blocked = activeEffects(state, pokemon).some(
+    (entry) => entry.kind === 'cantUseAttack' && entry.attack === attack,
+  );
+  return blocked ? `Can't use ${attack} this turn` : null;
+}
+
+/** How much less damage attacks used by this Pokemon do right now (Growl). */
+export function attackPenalty(state: GameState, pokemon: PokemonInPlay): number {
+  return activeEffects(state, pokemon).reduce(
+    (total, effect) => (effect.kind === 'weakened' ? total + effect.amount : total),
+    0,
+  );
+}
+
 /** Why this Pokemon can't retreat because of an attack effect, or null. */
 export function retreatBlock(state: GameState, pokemon: PokemonInPlay): string | null {
   const effect = activeEffects(state, pokemon).find((entry) => entry.kind === 'cantRetreat');
@@ -109,7 +129,13 @@ export function describeEffects(
           ? "Can't attack"
           : effect.kind === 'cantRetreat'
             ? "Can't retreat"
-            : 'Damage and effects of attacks by Pokémon ex are prevented';
+            : effect.kind === 'cantUseAttack'
+              ? `Can't use ${effect.attack}`
+              : effect.kind === 'weakened'
+                ? `Attacks do ${effect.amount} less damage`
+                : effect.kind === 'preventAll'
+                  ? 'Damage and effects of attacks are prevented'
+                  : 'Damage and effects of attacks by Pokémon ex are prevented';
     return `${what} ${when} ${turn} (${effect.source})`;
   });
 }

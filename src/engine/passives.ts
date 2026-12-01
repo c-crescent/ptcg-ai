@@ -32,16 +32,69 @@ import type {
  *  - Emperor's Stance (Empoleon ex): the effects of the opponent's attacks on it are prevented.
  *  - Tera rule (rulebook p.27): attack damage to a Tera Pokemon on the Bench is prevented.
  *  - Wild Growth (Meganium): your Basic [G] Energy each provide [G][G]; it doesn't stack.
- *  - Legendary Pyroduct: Evolution Pokemon have no Abilities, so their passive Abilities stop too.
+ *  - Abilities switched off (abilitiesOffReason): passive Abilities stop too.
  */
 
 export const isStage2 = (card: CardDef): boolean => (card.subtypes ?? []).includes('Stage 2');
 export { hasRuleBox };
 export const isTera = (card: CardDef): boolean => hasTag(card, 'Tera');
 
-/** Whether this Pokemon's Abilities work: Legendary Pyroduct switches off those of Evolution Pokemon. */
-export function abilitiesActive(state: GameState, pokemon: PokemonInPlay): boolean {
-  return !(pokemon.card.evolvesFrom && stadiumName(state) === 'Legendary Pyroduct');
+/** Future Pokemon: the "Iron ..." ones (the card data doesn't mark them; Future Miraidon aren't told apart). */
+const isFuture = (card: CardDef): boolean => card.name.startsWith('Iron ');
+
+/** Initialization (Iron Thorns ex) works while it is in either Active Spot. */
+const initializing = (state: GameState): boolean =>
+  Object.values(state.players).some(({ active }) =>
+    (active?.card.abilities ?? []).some((ability) => ability.name === 'Initialization'),
+  );
+
+/**
+ * Why this Pokemon in play has no Abilities right now, or null when they work.
+ *  - Legendary Pyroduct: Evolution Pokemon.
+ *  - Team Rocket's Watchtower: [C] Pokemon.
+ *  - Initialization: Pokemon with a Rule Box, except Future Pokemon (Iron Thorns ex is one itself).
+ */
+export function abilitiesOffReason(state: GameState, pokemon: PokemonInPlay): string | null {
+  const stadium = stadiumName(state);
+  if (pokemon.card.evolvesFrom && stadium === 'Legendary Pyroduct') {
+    return 'Evolution Pokémon have no Abilities (Legendary Pyroduct)';
+  }
+  if (pokemon.card.type === 'Colorless' && stadium === "Team Rocket's Watchtower") {
+    return "Colorless Pokémon have no Abilities (Team Rocket's Watchtower)";
+  }
+  if (hasRuleBox(pokemon.card) && !isFuture(pokemon.card) && initializing(state)) {
+    return 'Pokémon with a Rule Box have no Abilities (Initialization)';
+  }
+  return null;
+}
+
+export const abilitiesActive = (state: GameState, pokemon: PokemonInPlay): boolean =>
+  abilitiesOffReason(state, pokemon) === null;
+
+type Ability = NonNullable<CardDef['abilities']>[number];
+
+/** An Ability whose user Knocks itself Out (Cursed Blast, Overvolt Discharge). */
+const knocksOutItsUser = (ability: Ability): boolean =>
+  /If you use this Ability, this Pokémon is Knocked Out/.test(ability.effect);
+
+/**
+ * Why this one Ability of a Pokemon in play is gone, or null: all of its Abilities are off, or Damp
+ * (Psyduck, anywhere in play on either side) takes away those that Knock Out their user.
+ */
+export function abilityOffReason(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  ability: Ability,
+): string | null {
+  const off = abilitiesOffReason(state, pokemon);
+  if (off) return off;
+  if (
+    knocksOutItsUser(ability) &&
+    (['player', 'bot'] as const).some((id) => hasPassive(state, id, 'Damp'))
+  ) {
+    return 'No Pokémon has an Ability that Knocks itself Out (Damp)';
+  }
+  return null;
 }
 
 const hasAbility = (pokemon: PokemonInPlay, name: string): boolean =>
@@ -265,6 +318,10 @@ export function retreatCostOf(
   pokemon: PokemonInPlay,
 ): { cost: number; source: string | null } {
   const printed = pokemon.card.retreat ?? 0;
+  // N's Castle: N's Pokemon (both players') have no Retreat Cost.
+  if (stadiumName(state) === "N's Castle" && pokemon.card.name.startsWith("N's ")) {
+    return { cost: 0, source: printed > 0 ? "N's Castle" : null };
+  }
   if (isBasicPokemon(pokemon.card) && hasPassive(state, owner, 'Skyliner')) {
     return { cost: 0, source: printed > 0 ? 'Skyliner' : null };
   }
@@ -387,19 +444,30 @@ export function weaknessOf(state: GameState, pokemon: PokemonInPlay): EnergyType
   return pokemon.card.weakness;
 }
 
+/** Plasma Bane (Kyurem): its Trifrost costs [C] while a "Colress" card is in the opponent's discard pile. */
+function plasmaBane(state: GameState, pokemon: PokemonInPlay, attack: Attack): boolean {
+  if (attack.name !== 'Trifrost' || !hasAbility(pokemon, 'Plasma Bane')) return false;
+  const owner = ownerOf(state, pokemon);
+  if (!owner || !abilitiesActive(state, pokemon)) return false;
+  return state.players[owner === 'player' ? 'bot' : 'player'].discard.some((id) =>
+    CARD_DB[id]?.name.includes('Colress'),
+  );
+}
+
 /**
- * The Energy an attack costs right now. Nighttime Mine: attacks used by each Tera Pokemon (both sides)
- * cost [C] more.
+ * The Energy an attack costs right now. Plasma Bane replaces Trifrost's cost; then Nighttime Mine: attacks
+ * used by each Tera Pokemon (both sides) cost [C] more.
  */
 export function attackCostOf(
   state: GameState,
   pokemon: PokemonInPlay,
   attack: Attack,
 ): EnergyType[] {
+  const cost: EnergyType[] = plasmaBane(state, pokemon, attack) ? ['Colorless'] : attack.cost;
   if (stadiumName(state) === 'Nighttime Mine' && isTera(pokemon.card)) {
-    return [...attack.cost, 'Colorless'];
+    return [...cost, 'Colorless'];
   }
-  return attack.cost;
+  return cost;
 }
 
 /**

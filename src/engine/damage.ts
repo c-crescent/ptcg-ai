@@ -1,4 +1,4 @@
-import { allAttackPrevention, damageReduction, exAttackPrevention } from './lasting';
+import { allAttackPrevention, attackPenalty, damageReduction, exAttackPrevention } from './lasting';
 import { damageBonus, effectiveHp, weaknessOf } from './passives';
 import { query } from './query';
 import type { Attack, GameState, PokemonInPlay } from './types';
@@ -41,6 +41,9 @@ export function computeAttackDamage(
   const ctx = { state, attacker, defender, attack };
   let dmg = query('attackDamageBeforeWeakness', attack.damage, ctx);
   dmg += damageBonus(state, attacker, defender);
+  // Growl on the attacker. An attack can't do less than nothing, and then there is no Weakness to apply.
+  dmg = Math.max(0, dmg - attackPenalty(state, attacker));
+  if (dmg === 0) return 0;
 
   if (
     !attack.ignoreWeakness &&
