@@ -1197,7 +1197,50 @@ function cantRetreatNextTurn({
   addEffect(state, defender, { kind: 'cantRetreat', source: attack.name, inTurns: 1 });
 }
 
+/** "Discard all Energy from this Pokemon." */
+function discardAllEnergy(state: GameState, player: PlayerId, pokemon: PokemonInPlay): void {
+  const gone = pokemon.energyCards.splice(0);
+  state.players[player].discard.push(...gone);
+  log(state, `${player} discarded ${gone.length} Energy from ${pokemon.card.name}.`);
+}
+
 export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
+  'Cacturne|Linear Attack': {
+    after: ({ state, player, opponent, attack }) =>
+      startChoice(state, attackTargetChoice(state, player, opponent, attack.name, 30)),
+  },
+
+  'Kyurem|Trifrost': {
+    // 110 to 3 different Pokemon of theirs (all of them when there are no more than 3).
+    after: ({ state, player, opponent, attacker, attack }) => {
+      discardAllEnergy(state, player, attacker);
+      const choice = attackTargetChoice(state, player, opponent, attack.name, 110);
+      const count = Math.min(3, choice.options.length);
+      startChoice(state, {
+        ...choice,
+        prompt: `Choose ${count} of your opponent's Pokémon to take 110 damage each. (No Weakness or Resistance for Benched Pokémon.)`,
+        min: count,
+        max: count,
+        handler: 'trifrost',
+      });
+    },
+  },
+
+  'Zeraora|Thunder Raid': {
+    after: ({ state, player, opponent, attacker, attack }) => {
+      discardAllEnergy(state, player, attacker);
+      startChoice(state, {
+        ...attackTargetChoice(state, player, opponent, attack.name, 210),
+        prompt: "Choose 1 of your opponent's Benched Pokémon ex to take 210 damage.",
+        options: pokemonOptions(
+          state,
+          opponent,
+          (pokemon, slot) => slot !== 'active' && hasTag(pokemon.card, 'ex'),
+        ),
+      });
+    },
+  },
+
   'Wellspring Mask Ogerpon ex|Sob': { after: cantRetreatNextTurn },
 
   'Wellspring Mask Ogerpon ex|Torrential Pump': {
@@ -1901,6 +1944,13 @@ function newActiveScore(state: GameState, pokemon: PokemonInPlay): number {
 }
 
 export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
+  trifrost: {
+    resolve: (state, choice, picks) => {
+      for (const pick of picks) CHOICE_HANDLERS.attackTarget.resolve(state, choice, [pick]);
+    },
+    bot: (state, choice) => weakestFirst(state, choice),
+  },
+
   benchTrim: {
     // Not a Knock Out: the Pokemon and everything on it are just discarded, and no Prizes are taken.
     resolve: (state, choice, picks) => {
@@ -2731,8 +2781,9 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
           ? computeAttackDamage(attack, attacker, target, state)
           : base;
       target.damageCounters += Math.round(damage / 10);
+      // Tools that act on damage to the Active Pokemon wait until the attack is done.
       if (damage > 0 && pick.slot === 'active' && attacker) {
-        onActivePokemonDamaged(state, choice.player, attacker, target);
+        state.damagedByAttack = { attacker: attacker.instanceId, defender: target.instanceId };
       }
       log(state, `${choice.source} did ${damage} damage to ${pick.owner}'s ${target.card.name}.`);
     },

@@ -159,6 +159,14 @@ describe('Seek Inspiration (Slowking)', () => {
     expect(chooseAction(asked, 'player')).toMatchObject({ type: 'ResolveConfirm', yes: true });
   });
 
+  it("a copied Trifrost discards Slowking's own Energy", () => {
+    const done = seek(cardNamed('Kyurem', 'Trifrost')); // its only attack: not asked
+    expect(done.players.player.active!.energyCards).toEqual([]);
+    expect(dealt(done)).toBe(110); // two opposing Pokémon: both are hit without asking
+    expect(done.players.bot.bench[0].damageCounters).toBe(11);
+    expect(done.turn).toBe('bot');
+  });
+
   it('another Seek Inspiration discards another card', () => {
     const state = game(slowking());
     const king = cardNamed('Slowking', 'Seek Inspiration');

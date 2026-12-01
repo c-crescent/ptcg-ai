@@ -1,6 +1,6 @@
 # Unimplemented effects in the opponent decks
 
-Scanned 2026-12-01 against the 10 decks in `src/opponents/decks/`: 78 effects had no engine code; 27 are left.
+Scanned 2026-12-01 against the 10 decks in `src/opponents/decks/`: 78 effects had no engine code; 24 are left.
 Matching is by card, Ability and attack name; attacks with no rules text are not listed.
 
 ## Decisions (2026-12-01)
@@ -59,9 +59,12 @@ These 10 decks will later be used to build the AI heuristics.
   down, then the new Active is chosen; a Stadium change cuts the Bench before Knock Outs are checked. Crowded Bench
   cards are drawn smaller so all 8 fit.
 
+- Damage to chosen Pokémon: Linear Attack, Trifrost, Thunder Raid. Tools triggered by damage to a chosen Active wait
+  until the attack is done. The bot never picks Linear Attack or Thunder Raid over an attack with printed damage.
+
 ## Order for the rest (hardest first, stop after each)
 
-damage to chosen Pokémon, the Energy cards, then the simpler groups.
+The Energy cards, then the simpler groups.
 
 ## Turn-long damage and Prize modifiers (new mechanism) (5)
 
@@ -97,14 +100,6 @@ damage to chosen Pokémon, the Energy cards, then the simpler groups.
 | Forest of Vitality           | Each player's [G] Pokémon can evolve into [G] Pokémon during the turn they play those Pokémon, except during their first turn.                                               | Hydrapple x3    |
 | N's Castle                   | N's Pokémon in play (both yours and your opponent's) have no Retreat Cost.                                                                                                   | N Zoroark x1    |
 | Powerglass                   | At the end of your turn (after your attack), if the Pokémon this card is attached to is in the Active Spot, you may attach a Basic Energy card from your discard pile to it. | Slowking x1     |
-
-## Damage to chosen Pokemon, including the Bench (3)
-
-| Card or effect          | Text                                                                                                                                                                         | Decks (copies)  |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Cacturne: Linear Attack | This attack does 30 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)                                                       | Mega Lopunny x2 |
-| Kyurem: Trifrost        | Discard all Energy from this Pokémon. This attack does 110 damage to 3 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)                | Slowking x2     |
-| Zeraora: Thunder Raid   | Discard all Energy from this Pokémon, and this attack does 210 damage to 1 of your opponent's Benched Pokémon ex. (Don't apply Weakness and Resistance for Benched Pokémon.) | Slowking x1     |
 
 ## Triggers when played or evolved (existing prompt) (3)
 
