@@ -141,7 +141,15 @@ export type ChoiceOption =
   /** A Pokemon Tool attached to a Pokemon. */
   | { kind: 'tool'; owner: PlayerId; slot: 'active' | number; index: number; cardId: string }
   /** The Stadium in play (both halves of a Legendary Stadium are the one option). */
-  | { kind: 'stadium'; cardId: string };
+  | { kind: 'stadium'; cardId: string }
+  /** An attack printed on a card, for a copying attack (Night Joker) to use. */
+  | { kind: 'attack'; cardId: string; attackIndex: number };
+
+/** An attack printed on a card. */
+export interface AttackRef {
+  cardId: string;
+  attackIndex: number;
+}
 
 /**
  * A card effect that is waiting for a player to pick Pokemon, hand cards or attached Energy (see
@@ -159,6 +167,11 @@ export interface PendingChoice {
   max: number;
   handler: string;
   data?: Record<string, string | number>;
+  /**
+   * The options are one Pokemon's attached Energy and either none are picked, or ones that pay this much Energy
+   * (see paysEnergyCost).
+   */
+  energyCost?: number;
   /** The label of the button that finishes an "up to" choice early (default: Skip when nothing is picked). */
   doneLabel?: string;
   /** What happens once the effect is finished (an attack's turn ends after its choices). */
@@ -209,7 +222,16 @@ export interface PendingConfirm {
    * Set when the question is an optional add-on of an attack ("you may discard 3 Energy ... do 150 more
    * damage"): the attack waits for the answer, then is carried out with or without the add-on.
    */
-  attack?: { index: number };
+  attack?: {
+    /** The declared attack: its position on the card it is printed on... */
+    index: number;
+    /** ...which is a Benched Pokemon's when it is borrowed (Memory Helix). */
+    benchSource?: number;
+    /** Set instead for an attack that a copying attack chose; it is already under way. */
+    copied?: AttackRef;
+    /** The question is whether to use that attack a second time (Festival Lead). */
+    again?: boolean;
+  };
 }
 
 /** A Trainer card that has been played and is waiting for its effect to finish before it is discarded. */
@@ -310,6 +332,10 @@ export interface TurnFlags {
   stadiumPlayed: boolean;
   /** Per-turn limit keys of the Abilities already used this turn (see engine/abilities.ts). */
   abilitiesUsed: string[];
+  /** The attack declared this turn, by the Pokemon that used it. */
+  attackUsed?: { instanceId: string; index: number; benchSource?: number };
+  /** The second attack (Festival Lead) is the one being made. */
+  secondAttack?: boolean;
 }
 
 export interface GameState {
@@ -368,6 +394,8 @@ export interface GameState {
   promotionResume: { kind: 'checkup' | 'nextTurn' | 'continue'; player: PlayerId } | null;
   /** The attack in progress damaged this Pokemon: Tools that act on that wait until the attack is done. */
   damagedByAttack?: { attacker: string; defender: string } | null;
+  /** The attack a copying attack chose, about to be carried out. */
+  copiedAttack?: AttackRef | null;
   /** A deck search waiting for its player to choose (see PendingSearch). */
   pendingSearch: PendingSearch | null;
   /** A choice of Pokemon / cards waiting for its player (see PendingChoice). */

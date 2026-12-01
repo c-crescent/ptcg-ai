@@ -41,7 +41,7 @@ import {
   stadiumEffectName,
   stadiumEffectUnavailableReason,
 } from '../engine/abilities';
-import { heldAttachable } from '../engine/choice';
+import { heldAttachable, paysChoiceCost } from '../engine/choice';
 import { energyFrom } from '../engine/passives';
 import type {
   ChoiceOption,
@@ -1700,16 +1700,21 @@ function ConfirmBar() {
   const dispatch = useGameStore((s) => s.dispatch);
   const animating = useAnimationsBusy();
   if (!confirm || confirm.player !== 'player' || animating) return <Presence>{null}</Presence>;
+  const title = confirm.attack?.again
+    ? `Use ${confirm.source} again?`
+    : confirm.attack
+      ? `${confirm.source}: take the add-on?`
+      : `Use ${confirm.source}?`;
   return (
     <Presence>
       <div
         role="alertdialog"
-        aria-label={`Use ${confirm.source}?`}
+        aria-label={title}
         className="pointer-events-auto flex w-full items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/95 px-4 py-2 shadow-2xl"
       >
         <div className="min-w-0">
           <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
-            {confirm.attack ? `${confirm.source}: take the add-on?` : `Use ${confirm.source}?`}
+            {title}
           </div>
           <div className="text-xs leading-snug text-slate-200">
             {confirm.prompt.replace(
@@ -1744,10 +1749,43 @@ function ConfirmBar() {
  * discard pile: what to pick, how many are chosen, and Done for "up to N" effects. Picks that fill
  * the effect resolve it on their own, so there is nothing to confirm in that case.
  */
+/** The attacks a copying attack can choose from, as buttons in the choice bar. */
+function AttackOptions() {
+  const { choice, toggle } = useContext(ChoiceContext);
+  if (!choice?.options.some((option) => option.kind === 'attack')) return null;
+  return (
+    <div className="flex min-w-0 flex-wrap gap-2">
+      {choice.options.map((option, index) => {
+        if (option.kind !== 'attack') return null;
+        const card = CARD_DB[option.cardId];
+        const attack = card.attacks![option.attackIndex];
+        return (
+          <button
+            key={`${option.cardId}-${option.attackIndex}`}
+            type="button"
+            title={attack.text}
+            onClick={() => toggle(index)}
+            className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-400/10 px-3 py-1.5 text-xs hover:bg-amber-400/20"
+          >
+            <span className="font-semibold text-amber-300">{attack.name}</span>
+            {attack.damage > 0 ? (
+              <span className="font-bold text-slate-100">{attack.damage}</span>
+            ) : null}
+            <span className="text-slate-400">{card.name}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function ChoiceBar() {
   const { choice, picks, done, cancel } = useContext(ChoiceContext);
   if (!choice) return <Presence>{null}</Presence>;
-  const showDone = picks.length >= choice.min && (choice.max > 1 || choice.min === 0);
+  // With an Energy cost the only button is Skip: picking enough resolves it.
+  const showDone = choice.energyCost
+    ? picks.length === 0
+    : picks.length >= choice.min && (choice.max > 1 || choice.min === 0);
   const count =
     choice.min === choice.max
       ? `${picks.length} / ${choice.max}`
@@ -1764,7 +1802,10 @@ function ChoiceBar() {
           </div>
           <div className="text-xs leading-snug text-slate-200">{choice.prompt}</div>
         </div>
-        {choice.max > 1 && <span className="shrink-0 text-xs text-slate-400">{count}</span>}
+        {choice.max > 1 && !choice.energyCost && (
+          <span className="shrink-0 text-xs text-slate-400">{count}</span>
+        )}
+        <AttackOptions />
         {cancel && (
           <button type="button" onClick={cancel} className={`pointer-events-auto ${BUTTON}`}>
             Cancel
@@ -2999,7 +3040,11 @@ export function BoardView() {
         return;
       }
       const next = [...base, index];
-      if (next.length >= choice.max) {
+      // An Energy cost resolves as soon as the picked cards pay it.
+      const done = choice.energyCost
+        ? paysChoiceCost(useGameStore.getState().state, choice, next)
+        : next.length >= choice.max;
+      if (done) {
         // As many as the effect takes: it resolves now.
         setChoiceSelection({ key: '', picks: [] });
         if (choice.handler === 'retreat' && !pendingChoice) {

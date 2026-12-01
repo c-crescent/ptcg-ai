@@ -8,6 +8,7 @@ import type {
 } from './types';
 import { CARD_DB } from '../cards/data';
 import { pokemonAt } from './helpers';
+import { paysEnergyCost } from './passives';
 import { matchesFilter } from './search';
 
 export { pokemonAt } from './helpers';
@@ -107,6 +108,25 @@ export function validPicks(choice: PendingChoice, picks: number[]): boolean {
     picks.length >= choice.min &&
     picks.length <= choice.max &&
     picks.every((i) => Number.isInteger(i) && i >= 0 && i < choice.options.length)
+  );
+}
+
+/** For a choice with an `energyCost`: whether these picks pay it. */
+export function paysChoiceCost(state: GameState, choice: PendingChoice, picks: number[]): boolean {
+  const chosen = picks.flatMap((i) => {
+    const option = choice.options[i];
+    return option?.kind === 'energy' ? [option] : [];
+  });
+  const pokemon = chosen[0] && pokemonAt(state, chosen[0].owner, chosen[0].slot);
+  return Boolean(
+    pokemon &&
+    chosen.length === picks.length &&
+    paysEnergyCost(
+      state,
+      pokemon,
+      chosen.map((option) => option.index),
+      choice.energyCost ?? 0,
+    ),
   );
 }
 

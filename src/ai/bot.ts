@@ -18,7 +18,7 @@ import {
 } from '../engine/actions';
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
-import { attackCostOf, energyOn } from '../engine/passives';
+import { attackCostOf, borrowedAttacks, declaredAttack, energyOn } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
 import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
 import { picksFitModes, searchChoices, searchLimits, typeKey } from '../engine/search';
@@ -86,7 +86,9 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
 export function chooseConfirmAction(state: GameState, me: PlayerId): Action | null {
   const confirm = state.pendingConfirm;
   if (!confirm || confirm.player !== me) return null;
-  const yes = confirm.attack ? botTakesAddon(state, me, confirm.attack.index) : true;
+  // A second attack (Festival Lead) is always taken.
+  const yes =
+    confirm.attack && !confirm.attack.again ? botTakesAddon(state, me, confirm.attack) : true;
   return { type: 'ResolveConfirm', player: me, yes };
 }
 
@@ -244,20 +246,27 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   }
 
   if (active && opponentActive && canAttack(state, me)) {
-    const attacks = active.card.attacks ?? [];
-    let bestIndex = -1;
-    let bestDamage = -1;
-    attacks.forEach((attack, index) => {
-      if (
-        canPayCost(energyOn(state, active), attackCostOf(state, active, attack)) &&
-        attack.damage > bestDamage
-      ) {
-        bestDamage = attack.damage;
-        bestIndex = index;
-      }
-    });
-    if (bestIndex >= 0) {
-      return { type: 'Attack', player: me, attackIndex: bestIndex };
+    // Its own attacks, then any it can borrow (Memory Helix); the highest printed damage wins.
+    const attacks = [
+      ...(active.card.attacks ?? []).flatMap((_, index) => {
+        const own = declaredAttack(state, active, index);
+        return own ? [own] : [];
+      }),
+      ...borrowedAttacks(state, active),
+    ].filter((entry) =>
+      canPayCost(energyOn(state, active), attackCostOf(state, active, entry.attack)),
+    );
+    const best = attacks.reduce<(typeof attacks)[number] | null>(
+      (found, entry) => (!found || entry.attack.damage > found.attack.damage ? entry : found),
+      null,
+    );
+    if (best) {
+      return {
+        type: 'Attack',
+        player: me,
+        attackIndex: best.index,
+        benchSource: best.benchSource,
+      };
     }
   }
 

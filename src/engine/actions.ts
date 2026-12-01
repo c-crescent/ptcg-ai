@@ -15,10 +15,12 @@ import { halvesOf, isLegendaryStadium } from './legendary';
 import {
   aceSpecLocked,
   attackCostOf,
-  defaultRetreatPayment,
+  canAttackTwice,
+  declaredAttack,
+  defaultEnergyPayment,
   energyOn,
   onPutOnBench,
-  paysRetreat,
+  paysEnergyCost,
   retreatCostOf,
 } from './passives';
 import { hasTag } from './helpers';
@@ -34,7 +36,13 @@ import {
   handAbilityUnavailableReason,
   activateHandAbility,
 } from './abilities';
-import { clearBenchStatus, clearStatus, isImmobilized, removeStatus } from './status';
+import {
+  clearBenchStatus,
+  clearStatus,
+  isImmobilized,
+  removeStatus,
+  recoverUnderFestival,
+} from './status';
 import {
   beginSearch,
   isValidPick,
@@ -46,12 +54,14 @@ import {
 import {
   applyChoice,
   ATTACK_EFFECTS,
+  type AttackContext,
+  type AttackEffect,
   onActivePokemonDamaged,
   popQueuedChoice,
   TRAINER_EFFECTS,
   onEnergyAttachedFromHand,
 } from './effects';
-import { heldAttachable, validPicks } from './choice';
+import { heldAttachable, validPicks, paysChoiceCost } from './choice';
 
 export { beginSearch, isBasicPokemon, other };
 import type {
@@ -65,6 +75,9 @@ import type {
   PokemonInPlay,
   SetupState,
   TurnFlags,
+  Attack,
+  AttackRef,
+  PendingConfirm,
 } from './types';
 
 const HAND_SIZE = 7;
@@ -88,6 +101,8 @@ export type Action =
       type: 'Attack';
       player: PlayerId;
       attackIndex: number;
+      /** The attack is this one of the Benched Pokemon in that slot (Memory Helix). */
+      benchSource?: number;
       /** The answer to the attack's optional add-on (asked first when the attack has one). */
       addon?: boolean;
     }
@@ -510,6 +525,7 @@ function stopAttach(state: GameState, player: PlayerId): boolean {
 function resolveChoice(state: GameState, player: PlayerId, picks: number[]): boolean {
   const choice = state.pendingChoice;
   if (!choice || choice.player !== player || !validPicks(choice, picks)) return false;
+  if (choice.energyCost && picks.length > 0 && !paysChoiceCost(state, choice, picks)) return false;
   state.pendingChoice = null;
   applyChoice(state, choice, picks);
   continueAfter(state, choice.then);
@@ -527,7 +543,109 @@ function continueAfter(state: GameState, then: PendingChoice['then']): void {
     next.then ??= then;
     return;
   }
-  if (then?.kind === 'afterAttack') concludeAttack(state, then.player);
+  if (then?.kind === 'afterAttack') finishAttackStep(state, then.player);
+}
+
+const attackKey = (cardName: string, attack: Attack): string => `${cardName}|${attack.name}`;
+
+/** What an attack effect is told, or null when there is no Active Pokemon on both sides. */
+function attackContext(
+  state: GameState,
+  player: PlayerId,
+  attack: Attack,
+  addon: boolean,
+): AttackContext | null {
+  const opponent = other(player);
+  const attacker = state.players[player].active;
+  const defender = state.players[opponent].active;
+  return attacker && defender
+    ? { state, player, opponent, attacker, defender, attack, addon }
+    : null;
+}
+
+function askAddon(
+  state: GameState,
+  player: PlayerId,
+  attack: Attack,
+  prompt: string,
+  ref: NonNullable<PendingConfirm['attack']>,
+): void {
+  state.pendingConfirm = { player, source: attack.name, prompt, key: '', slot: 0, attack: ref };
+}
+
+/** Carry an attack out: its damage, then its effects. Its add-on has been decided and paid for. */
+function performAttack(
+  state: GameState,
+  player: PlayerId,
+  attack: Attack,
+  effect: AttackEffect | undefined,
+  addon: boolean,
+): void {
+  const context = attackContext(state, player, attack, addon);
+  if (context) {
+    const { attacker, defender } = context;
+    // Some attacks do not simply deal their printed damage (coin flips, bonuses for Energy, ...).
+    const base = {
+      ...attack,
+      ...(effect?.damage ? { damage: effect.damage(context) } : {}),
+      ...(effect?.ignoreDefenderEffects ? { ignoreDefenderEffects: true } : {}),
+      ...(effect?.ignoreWeaknessAndResistance
+        ? { ignoreWeakness: true, ignoreResistance: true }
+        : {}),
+    };
+    const damage = computeAttackDamage(base, attacker, defender, state);
+    if (damage > 0) {
+      defender.damageCounters += Math.round(damage / 10);
+      log(state, `${attacker.card.name} used ${attack.name} for ${damage} damage.`);
+      // Tools that act on this damage (Handheld Fan, Lucky Helmet) wait for the rest of the attack.
+      state.damagedByAttack = { attacker: attacker.instanceId, defender: defender.instanceId };
+    } else {
+      log(state, `${attacker.card.name} used ${attack.name}.`);
+    }
+    effect?.after?.(context);
+  }
+  finishAttackStep(state, player);
+}
+
+/** Use the attack a copying attack chose, as this attack: "this Pokemon" is the one copying. */
+function performCopiedAttack(
+  state: GameState,
+  player: PlayerId,
+  ref: AttackRef,
+  addon?: boolean,
+): void {
+  const card = CARD_DB[ref.cardId];
+  const attack = card.attacks![ref.attackIndex];
+  const effect = ATTACK_EFFECTS[attackKey(card.name, attack)];
+  const context = attackContext(state, player, attack, addon === true);
+  if (context && effect?.addon) {
+    if (addon === undefined && effect.addon.available(context)) {
+      askAddon(state, player, attack, effect.addon.prompt, { index: 0, copied: ref });
+      return;
+    }
+    if (addon && effect.addon.available(context)) effect.addon.pay(context);
+  }
+  performAttack(state, player, attack, effect, addon === true);
+}
+
+/**
+ * One step of an attack is done. It may still be asking something (the turn waits), or have chosen
+ * another attack to use; otherwise the attack is over. Attacking ends the turn (rulebook p.13).
+ */
+function finishAttackStep(state: GameState, player: PlayerId): void {
+  const waiting = state.pendingChoice ?? state.pendingSearch;
+  if (waiting) {
+    // Knock Outs wait too: they are all resolved together once the attack has fully resolved.
+    waiting.then ??= { kind: 'afterAttack', player };
+    return;
+  }
+  const copied = state.copiedAttack;
+  if (copied) {
+    state.copiedAttack = null;
+    performCopiedAttack(state, player, copied);
+    return;
+  }
+  concludeAttack(state, player);
 }
 
 /**
@@ -596,6 +714,7 @@ function resolveWinners(state: GameState): boolean {
  * recover (a Pokemon recovers after its owner's next turn).
  */
 function pokemonCheckup(state: GameState, endingPlayer: PlayerId): void {
+  recoverUnderFestival(state); // an attack may just have given Energy to a Pokemon with a condition
   const order: PlayerId[] = [endingPlayer, other(endingPlayer)];
   const actives = () =>
     order.flatMap((id) => {
@@ -674,7 +793,37 @@ function afterAttack(state: GameState, attackerId: PlayerId): void {
     pauseForPromotion(state, { kind: 'checkup', player: attackerId });
     return;
   }
-  finishTurn(state, attackerId);
+  endAfterAttack(state, attackerId);
+}
+
+/** The attack is settled: ask about a second one (Festival Lead), otherwise the turn ends. */
+function endAfterAttack(state: GameState, attackerId: PlayerId): void {
+  if (!offerSecondAttack(state, attackerId)) finishTurn(state, attackerId);
+}
+
+/**
+ * Festival Lead: ask at once whether to use the same attack again. Nothing else can be done in between, and
+ * only if the Pokemon that attacked is still the Active one and could use it.
+ */
+function offerSecondAttack(state: GameState, player: PlayerId): boolean {
+  const { attackUsed: used, secondAttack, attacked } = state.turnFlags;
+  const active = state.players[player].active;
+  if (!used || secondAttack || !active || active.instanceId !== used.instanceId) return false;
+  if (!canAttackTwice(state, active) || !state.players[other(player)].active) return false;
+  state.turnFlags.attacked = false;
+  const unavailable = attackUnavailableReason(state, player, used.index, used.benchSource);
+  state.turnFlags.attacked = attacked;
+  const attack = declaredAttack(state, active, used.index, used.benchSource)?.attack;
+  if (unavailable !== null || !attack) return false;
+  state.pendingConfirm = {
+    player,
+    source: attack.name,
+    prompt: 'Festival Lead: this Pokémon may use the attack a second time. If not, your turn ends.',
+    key: '',
+    slot: 'active',
+    attack: { index: used.index, benchSource: used.benchSource, again: true },
+  };
+  return true;
 }
 
 /**
@@ -731,6 +880,7 @@ export function attackUnavailableReason(
   state: GameState,
   player: PlayerId,
   attackIndex: number,
+  benchSource?: number,
 ): string | null {
   if (state.phase !== 'main' || state.turn !== player) return 'Not your turn';
   if (state.turnNumber === 1) return "The first player can't attack on their first turn";
@@ -742,7 +892,7 @@ export function attackUnavailableReason(
   const blocked = attackBlock(state, active);
   if (blocked) return blocked;
   if (state.turnFlags.attacked) return 'Already attacked this turn';
-  const attack = active.card.attacks?.[attackIndex];
+  const attack = declaredAttack(state, active, attackIndex, benchSource)?.attack;
   if (!attack) return 'No such attack';
   if (!canPayCost(energyOn(state, active), attackCostOf(state, active, attack))) {
     return 'Not enough Energy';
@@ -1022,7 +1172,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   // Held cards carry the follow-up with them until they are placed.
   if (state.pendingAttach) return true;
   if (search.then?.kind === 'search') beginSearch(state, search.then.search);
-  else if (search.then?.kind === 'afterAttack') concludeAttack(state, search.then.player);
+  else if (search.then?.kind === 'afterAttack') finishAttackStep(state, search.then.player);
   return true;
 }
 
@@ -1139,8 +1289,8 @@ export function applyAction(state: GameState, action: Action): GameState {
       const cost = retreatCostOf(next, action.player, active).cost;
       // The retreat cost is paid by discarding attached Energy cards: the ones the player chose, or
       // (when no choice was given) the first ones attached.
-      const chosen = action.discardEnergy ?? defaultRetreatPayment(next, active, cost);
-      if (!paysRetreat(next, active, chosen, cost)) return state;
+      const chosen = action.discardEnergy ?? defaultEnergyPayment(next, active, cost);
+      if (!paysEnergyCost(next, active, chosen, cost)) return state;
       player.discard.push(...chosen.map((index) => active.energyCards[index]));
       active.energyCards = active.energyCards.filter((_, index) => !chosen.includes(index));
       clearStatus(active); // moving to the Bench ends Special Conditions
@@ -1153,35 +1303,26 @@ export function applyAction(state: GameState, action: Action): GameState {
     }
 
     case 'Attack': {
-      if (attackUnavailableReason(next, action.player, action.attackIndex) !== null) return state;
+      const { attackIndex, benchSource } = action;
+      if (attackUnavailableReason(next, action.player, attackIndex, benchSource) !== null) {
+        return state;
+      }
       const player = next.players[action.player];
       const opponentId = other(action.player);
       const attacker = player.active;
-      const defender = next.players[opponentId].active;
-      if (!attacker || !defender) return state;
-      const attack = attacker.card.attacks?.[action.attackIndex];
-      if (!attack) return state;
+      if (!attacker || !next.players[opponentId].active) return state;
+      const declared = declaredAttack(next, attacker, attackIndex, benchSource);
+      if (!declared) return state;
+      const { attack } = declared;
 
-      const effect = ATTACK_EFFECTS[`${attacker.card.name}|${attack.name}`];
-      const context = {
-        state: next,
-        player: action.player,
-        opponent: opponentId,
-        attacker,
-        defender,
-        attack,
-        addon: action.addon === true,
-      };
+      const effect = ATTACK_EFFECTS[attackKey(declared.source.card.name, attack)];
+      const context = attackContext(next, action.player, attack, action.addon === true)!;
       // An optional add-on ("you may discard 3 Energy and do 150 more damage"): ask before anything happens.
       if (effect?.addon && action.addon === undefined && effect.addon.available(context)) {
-        next.pendingConfirm = {
-          player: action.player,
-          source: attack.name,
-          prompt: effect.addon.prompt,
-          key: '',
-          slot: 0,
-          attack: { index: action.attackIndex },
-        };
+        askAddon(next, action.player, attack, effect.addon.prompt, {
+          index: attackIndex,
+          benchSource,
+        });
         return next;
       }
       if (effect?.addon && action.addon === true && !effect.addon.available(context)) return state;
@@ -1201,39 +1342,18 @@ export function applyAction(state: GameState, action: Action): GameState {
       // The attack goes ahead, so the add-on is paid now (a failed Confusion flip costs nothing).
       if (effect?.addon && action.addon === true) effect.addon.pay(context);
 
+      next.turnFlags.attackUsed = {
+        instanceId: attacker.instanceId,
+        index: attackIndex,
+        benchSource,
+      };
       next.lastAttack = {
         seq: (state.lastAttack?.seq ?? 0) + 1,
         player: action.player,
         name: attack.name,
       };
 
-      // Some attacks do not simply deal their printed damage (coin flips, bonuses for Energy, ...).
-      const base = {
-        ...attack,
-        ...(effect?.damage ? { damage: effect.damage(context) } : {}),
-        ...(effect?.ignoreDefenderEffects ? { ignoreDefenderEffects: true } : {}),
-        ...(effect?.ignoreWeaknessAndResistance
-          ? { ignoreWeakness: true, ignoreResistance: true }
-          : {}),
-      };
-      const damage = computeAttackDamage(base, attacker, defender, next);
-      if (damage > 0) {
-        defender.damageCounters += Math.round(damage / 10);
-        log(next, `${attacker.card.name} used ${attack.name} for ${damage} damage.`);
-        // Tools that act on this damage (Handheld Fan, Lucky Helmet) wait for the rest of the attack.
-        next.damagedByAttack = { attacker: attacker.instanceId, defender: defender.instanceId };
-      } else {
-        log(next, `${attacker.card.name} used ${attack.name}.`);
-      }
-      effect?.after?.(context);
-      // Attacking ends the turn (rulebook p.13), once any search or choice the attack started is answered.
-      const waiting = next.pendingChoice ?? next.pendingSearch;
-      if (waiting) {
-        // Knock Outs wait too: they are all resolved together once the attack has fully resolved.
-        waiting.then ??= { kind: 'afterAttack', player: action.player };
-      } else {
-        concludeAttack(next, action.player);
-      }
+      performAttack(next, action.player, attack, effect, action.addon === true);
       break;
     }
 
@@ -1303,6 +1423,28 @@ export function applyAction(state: GameState, action: Action): GameState {
     case 'ResolveConfirm': {
       const confirm = next.pendingConfirm;
       if (!confirm || confirm.player !== action.player) return state;
+      if (confirm.attack?.again) {
+        next.pendingConfirm = null;
+        if (action.yes) {
+          next.turnFlags.attacked = false;
+          next.turnFlags.secondAttack = true;
+          log(next, `${action.player} attacks again (Festival Lead).`);
+          const again = applyAction(next, {
+            type: 'Attack',
+            player: action.player,
+            attackIndex: confirm.attack.index,
+            benchSource: confirm.attack.benchSource,
+          });
+          if (again !== next) return again;
+        }
+        finishTurn(next, action.player);
+        break;
+      }
+      if (confirm.attack?.copied) {
+        next.pendingConfirm = null;
+        performCopiedAttack(next, action.player, confirm.attack.copied, action.yes);
+        break;
+      }
       if (confirm.attack) {
         // The answer to an attack's add-on: carry the attack out now, with or without it.
         next.pendingConfirm = null;
@@ -1310,6 +1452,7 @@ export function applyAction(state: GameState, action: Action): GameState {
           type: 'Attack',
           player: action.player,
           attackIndex: confirm.attack.index,
+          benchSource: confirm.attack.benchSource,
           addon: action.yes,
         });
       }
@@ -1350,7 +1493,7 @@ export function applyAction(state: GameState, action: Action): GameState {
         const resume = next.promotionResume;
         next.promotionResume = null;
         next.phase = 'main';
-        if (resume.kind === 'checkup') finishTurn(next, resume.player);
+        if (resume.kind === 'checkup') endAfterAttack(next, resume.player);
         else if (resume.kind === 'nextTurn') startNextTurn(next, resume.player);
         // 'continue': a Knock Out in the middle of a turn; the turn simply goes on.
       }
@@ -1439,5 +1582,6 @@ export function applyAction(state: GameState, action: Action): GameState {
   }
   settlePlayZone(next);
   clearBenchStatus(next); // Benched Pokemon never keep Special Conditions
+  recoverUnderFestival(next);
   return next;
 }

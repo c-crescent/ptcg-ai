@@ -62,10 +62,11 @@ export function energyOn(state: GameState, pokemon: PokemonInPlay): EnergyType[]
 }
 
 /**
- * Whether discarding these attached Energy cards (positions in `energyCards`) pays a Retreat Cost: they
- * provide at least that much, and every one of them is needed (a card providing two may overpay).
+ * Whether giving up these attached Energy cards (positions in `energyCards`) pays an Energy cost (retreating,
+ * Torrential Pump): they provide at least that much, and every one of them is needed (a card providing two may
+ * overpay).
  */
-export function paysRetreat(
+export function paysEnergyCost(
   state: GameState,
   pokemon: PokemonInPlay,
   cards: number[],
@@ -78,8 +79,8 @@ export function paysRetreat(
   return total >= cost && sizes.every((size) => total - size < cost);
 }
 
-/** The cards a retreat discards when none were chosen: the first ones attached, without any not needed. */
-export function defaultRetreatPayment(
+/** The cards that pay an Energy cost when none were chosen: the first ones attached, without any not needed. */
+export function defaultEnergyPayment(
   state: GameState,
   pokemon: PokemonInPlay,
   cost: number,
@@ -96,6 +97,64 @@ export function defaultRetreatPayment(
     total -= size(index);
     return false;
   });
+}
+
+/** An attack the Active Pokemon can declare: where it is printed and how its effect is looked up. */
+export interface DeclaredAttack {
+  attack: Attack;
+  source: PokemonInPlay;
+  /** The Bench slot of the Pokemon it is borrowed from; undefined for its own attacks. */
+  benchSource?: number;
+  index: number;
+}
+
+/**
+ * Memory Helix (Mew ex): it can use the attacks of its owner's Benched Pokemon. Two identical Benched
+ * Pokemon offer their attacks once.
+ */
+export function borrowedAttacks(state: GameState, pokemon: PokemonInPlay): DeclaredAttack[] {
+  const owner = ownerOf(state, pokemon);
+  if (!owner || !hasAbility(pokemon, 'Memory Helix') || !abilitiesActive(state, pokemon)) return [];
+  const seen = new Set<string>();
+  return state.players[owner].bench.flatMap((source, benchSource) => {
+    if (source.instanceId === pokemon.instanceId) return [];
+    return (source.card.attacks ?? []).flatMap((attack, index) => {
+      const key = `${source.card.id}|${index}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [{ attack, source, benchSource, index }];
+    });
+  });
+}
+
+/** The attack named by a position, and for a borrowed one the Bench slot it comes from; or null. */
+export function declaredAttack(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  index: number,
+  benchSource?: number,
+): DeclaredAttack | null {
+  if (benchSource === undefined) {
+    const attack = pokemon.card.attacks?.[index];
+    return attack ? { attack, source: pokemon, index } : null;
+  }
+  const owner = ownerOf(state, pokemon);
+  const source = owner ? state.players[owner].bench[benchSource] : undefined;
+  if (!source) return null;
+  // The same card may sit in another slot: the list offers it once.
+  const borrowed = borrowedAttacks(state, pokemon).find(
+    (entry) => entry.source.card.id === source.card.id && entry.index === index,
+  );
+  return borrowed ? { ...borrowed, source, benchSource } : null;
+}
+
+/** Festival Lead (Dipplin): with Festival Grounds in play, this Pokemon may use an attack it has twice. */
+export function canAttackTwice(state: GameState, pokemon: PokemonInPlay): boolean {
+  return (
+    stadiumName(state) === 'Festival Grounds' &&
+    hasAbility(pokemon, 'Festival Lead') &&
+    abilitiesActive(state, pokemon)
+  );
 }
 
 export interface Modifier {

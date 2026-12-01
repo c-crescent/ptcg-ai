@@ -201,9 +201,12 @@ Summit and Trench play and display correctly but do nothing yet.
 An attack can carry an optional add-on (`AttackEffect.addon`: its text, whether the player can afford it, and how it is paid).
 Using the attack asks first, before anything happens (`pendingConfirm` with `attack`; nothing else can be done meanwhile): the
 prompt bar reads "Metallic Hammer: take the add-on?" with Yes and No. Yes pays (discards 3 Metal Energy from the Pokémon), then
-the attack is carried out with its bonus (150 + 150 = 300); No does the printed 150 and discards nothing. The question is only
-asked when the Pokémon has the Energy for it. The bot takes the add-on only when it is what Knocks the Defending Pokémon Out
-(it costs Energy).
+the attack is carried out with its bonus (150 + 150 = 300); No does the printed 150 and discards nothing.
+
+Metallic Hammer's two halves are one choice, not a condition (ruling, 2026-12-01): a Pokémon without 3 Metal Energy (Slowking
+copying it) may still say Yes, gets the 150 more, and discards what Metal Energy it has, up to 3. An add-on that does need its
+cost says so in `available`. Source: https://compendium.pokegym.net/category/3-attacks/metallic-hammer/ (TPCi Rules Team, 2026-05-21). The bot takes an add-on when it is what Knocks the Defending Pokémon Out, or when it costs
+nothing (`free`).
 
 ## Evolve triggers (Psychic Draw)
 

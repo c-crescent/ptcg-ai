@@ -9,6 +9,8 @@ import {
   energyOn,
   countersPreventedReason,
   damagePreventedReason,
+  declaredAttack,
+  defaultEnergyPayment,
 } from './passives';
 import {
   discardOptions,
@@ -37,7 +39,7 @@ import {
 } from './helpers';
 import { shuffle } from './rng';
 import { beginSearch } from './search';
-import { applyStatus, clearStatus, inflictStatus } from './status';
+import { clearStatus, inflictStatus } from './status';
 import type {
   Attack,
   CardFilter,
@@ -45,6 +47,7 @@ import type {
   EnergyType,
   GameState,
   PendingChoice,
+  PendingConfirm,
   PendingSearch,
   PlayerId,
   PokemonInPlay,
@@ -932,6 +935,8 @@ export interface AttackAddon {
   available: (ctx: AttackContext) => boolean;
   /** Pay for it (before the damage is worked out). */
   pay: (ctx: AttackContext) => void;
+  /** Taking it would cost nothing right now. */
+  free?: (ctx: AttackContext) => boolean;
 }
 
 export interface AttackEffect {
@@ -955,12 +960,21 @@ const metalEnergyIndices = (pokemon: PokemonInPlay): number[] =>
  * What the bot answers to an attack's add-on: take it only when it is what finishes the Defending Pokemon
  * (it costs Energy, so it is not worth it for extra damage that isn't needed).
  */
-export function botTakesAddon(state: GameState, player: PlayerId, attackIndex: number): boolean {
+export function botTakesAddon(
+  state: GameState,
+  player: PlayerId,
+  ref: NonNullable<PendingConfirm['attack']>,
+): boolean {
   const attacker = state.players[player].active;
   const defender = state.players[other(player)].active;
-  const attack = attacker?.card.attacks?.[attackIndex];
-  if (!attacker || !defender || !attack) return false;
-  const effect = ATTACK_EFFECTS[`${attacker.card.name}|${attack.name}`];
+  if (!attacker || !defender) return false;
+  const declared = ref.copied ? null : declaredAttack(state, attacker, ref.index, ref.benchSource);
+  const cardName = ref.copied ? CARD_DB[ref.copied.cardId].name : declared?.source.card.name;
+  const attack = ref.copied
+    ? CARD_DB[ref.copied.cardId].attacks![ref.copied.attackIndex]
+    : declared?.attack;
+  if (!attack) return false;
+  const effect = ATTACK_EFFECTS[`${cardName}|${attack.name}`];
   if (!effect?.damage) return false;
   const context: AttackContext = {
     state,
@@ -977,6 +991,8 @@ export function botTakesAddon(state: GameState, player: PlayerId, attackIndex: n
       defender,
       state,
     );
+  // Extra damage that costs nothing is always worth taking.
+  if (effect.addon?.free?.(context)) return true;
   const left = remainingHp(defender, state);
   return damageOf(true) >= left && damageOf(false) < left;
 }
@@ -1133,7 +1149,116 @@ function auraJabChoice(
   });
 }
 
+/** Every attack of these cards, once each, as options for a copying attack. */
+function attackOptions(cardIds: string[]): ChoiceOption[] {
+  return [...new Set(cardIds)].flatMap((cardId) =>
+    (CARD_DB[cardId].attacks ?? []).map((_, attackIndex) => ({
+      kind: 'attack' as const,
+      cardId,
+      attackIndex,
+    })),
+  );
+}
+
+/** Ask which of these attacks to use as this one (nothing happens when there are none). */
+function copyAttackChoice(
+  state: GameState,
+  player: PlayerId,
+  source: string,
+  options: ChoiceOption[],
+): void {
+  startChoice(state, {
+    player,
+    source,
+    prompt: 'Choose an attack to use as this attack.',
+    options,
+    min: 1,
+    max: 1,
+    handler: 'copyAttack',
+  });
+}
+
+/**
+ * "During your opponent's next turn, the Defending Pokemon can't retreat." An effect of the attack on the
+ * Defending Pokemon, so effect prevention (Emperor's Stance, Mist Energy) stops it.
+ */
+function cantRetreatNextTurn({
+  state,
+  player,
+  opponent,
+  attacker,
+  defender,
+  attack,
+}: AttackContext) {
+  if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) {
+    log(state, `${attack.name}: its effect on ${defender.card.name} was prevented.`);
+    return;
+  }
+  addEffect(state, defender, { kind: 'cantRetreat', source: attack.name, inTurns: 1 });
+}
+
 export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
+  'Wellspring Mask Ogerpon ex|Sob': { after: cantRetreatNextTurn },
+
+  'Wellspring Mask Ogerpon ex|Torrential Pump': {
+    // "You may shuffle 3 Energy attached to this Pokemon into your deck. If you do, ... 120 damage to 1 of your
+    // opponent's Benched Pokemon." Done after the damage, as much as it can: with less than 3 attached, all of it,
+    // but at least some.
+    after: ({ state, player, attacker, attack }) => {
+      const cost = Math.min(3, energyOn(state, attacker).length);
+      if (cost === 0) return;
+      const options = ownEnergyOptions(state, player, attacker);
+      startChoice(state, {
+        player,
+        source: attack.name,
+        prompt: `You may click Energy on this Pokémon worth ${cost} to shuffle into your deck, and do 120 damage to 1 of your opponent's Benched Pokémon.`,
+        options,
+        min: 0,
+        max: options.length,
+        energyCost: cost,
+        handler: 'torrentialPump',
+        doneLabel: 'Skip',
+      });
+    },
+  },
+
+  "N's Zekrom|Rampaging Thunder": {
+    // "During your next turn, this Pokemon can't use attacks." A copier is "this Pokemon", so it gets it too.
+    after: ({ state, attacker, attack }) =>
+      addEffect(state, attacker, { kind: 'cantAttack', source: attack.name, inTurns: 2 }),
+  },
+
+  "N's Zoroark ex|Night Joker": {
+    // "Choose 1 of your Benched N's Pokemon's attacks and use it as this attack." Not another Night Joker,
+    // which would only ask the same question again.
+    after: ({ state, player, attack }) => {
+      const benched = state.players[player].bench
+        .filter((pokemon) => pokemon.card.name.startsWith("N's "))
+        .map((pokemon) => pokemon.card.id);
+      const options = attackOptions(benched).filter(
+        (option) =>
+          option.kind === 'attack' &&
+          CARD_DB[option.cardId].attacks![option.attackIndex].name !== attack.name,
+      );
+      copyAttackChoice(state, player, attack.name, options);
+    },
+  },
+
+  'Slowking|Seek Inspiration': {
+    // "Discard the top card of your deck, and if that card is a Pokemon that doesn't have a Rule Box,
+    // choose 1 of its attacks and use it as this attack."
+    after: ({ state, player, attack }) => {
+      const owner = state.players[player];
+      const cardId = owner.deck.shift();
+      if (!cardId) return;
+      owner.discard.push(cardId);
+      const card = CARD_DB[cardId];
+      log(state, `${attack.name}: ${player} discarded ${card.name} from the top of their deck.`);
+      if (card.supertype !== 'Pokemon' || hasRuleBox(card)) return;
+      copyAttackChoice(state, player, attack.name, attackOptions([cardId]));
+    },
+  },
+
   'Annihilape|Destined Fight': {
     // "Both Active Pokemon are Knocked Out." Not damage, so Lillie's Pearl has nothing to say.
     after: ({ state, player, opponent, attacker, defender, attack }) => {
@@ -1438,17 +1563,20 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   },
 
   'Metagross|Metallic Hammer': {
-    // "You may discard 3 [M] Energy from this Pokemon and have this attack do 150 more damage."
+    // "You may discard 3 [M] Energy from this Pokemon and have this attack do 150 more damage." Both halves
+    // are one choice, not a condition: a copier without 3 may still say yes, discarding what it has.
     addon: {
       prompt:
         'You may discard 3 [M] Energy from this Pokémon and have this attack do 150 more damage.',
-      available: ({ attacker }) => metalEnergyIndices(attacker).length >= 3,
+      available: () => true,
+      free: ({ attacker }) => metalEnergyIndices(attacker).length === 0,
       pay: ({ state, player, attacker }) => {
         const owner = state.players[player];
         const chosen = metalEnergyIndices(attacker).slice(0, 3);
+        if (chosen.length === 0) return;
         owner.discard.push(...chosen.map((index) => attacker.energyCards[index]));
         attacker.energyCards = attacker.energyCards.filter((_, index) => !chosen.includes(index));
-        log(state, `${player} discarded 3 Metal Energy from ${attacker.card.name}.`);
+        log(state, `${player} discarded ${chosen.length} Metal Energy from ${attacker.card.name}.`);
       },
     },
     damage: ({ attack, addon }) => attack.damage + (addon ? 150 : 0),
@@ -1536,17 +1664,7 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
       addEffect(state, attacker, { kind: 'cantAttack', source: attack.name, inTurns: 2 }),
   },
 
-  'Fletchinder|Clutch': {
-    // "During your opponent's next turn, the Defending Pokemon can't retreat." An effect of the attack
-    // on the Defending Pokemon, so Emperor's Stance prevents it.
-    after: ({ state, player, opponent, attacker, defender, attack }) => {
-      if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) {
-        log(state, `${attack.name}: its effect on ${defender.card.name} was prevented.`);
-        return;
-      }
-      addEffect(state, defender, { kind: 'cantRetreat', source: attack.name, inTurns: 1 });
-    },
-  },
+  'Fletchinder|Clutch': { after: cantRetreatNextTurn },
 
   'Metagross|Bounce Back': { after: switchOutDefender },
 
@@ -1690,6 +1808,16 @@ function weakestFirst(state: GameState, choice: PendingChoice): number[] {
   return order.slice(0, choice.min).map((entry) => entry.index);
 }
 
+/** The opposing Benched Pokemon that attack damage can reach (not a Tera on the Bench, Flower Curtain, ...). */
+function pumpTargets(state: GameState, player: PlayerId): PokemonInPlay[] {
+  const opponent = other(player);
+  const attacker = state.players[player].active;
+  return state.players[opponent].bench.filter(
+    (pokemon, slot) =>
+      damagePreventedReason(state, player, opponent, slot, pokemon, attacker) === null,
+  );
+}
+
 /** Choice that deals `damage` from an attack to 1 of the opponent's Pokemon (Weakness only on the Active). */
 function attackTargetChoice(
   state: GameState,
@@ -1760,6 +1888,81 @@ function newActiveScore(state: GameState, pokemon: PokemonInPlay): number {
 }
 
 export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
+  torrentialPump: {
+    resolve: (state, choice, picks) => {
+      const energy = picks.flatMap((pick) => (pick.kind === 'energy' ? [pick] : []));
+      const pokemon = energy[0] && optionPokemon(state, energy[0]);
+      if (!pokemon) return;
+      const indices = new Set(energy.map((pick) => pick.index));
+      const owner = state.players[choice.player];
+      owner.deck = shuffle([...owner.deck, ...energy.map((pick) => pick.cardId)], state);
+      pokemon.energyCards = pokemon.energyCards.filter((_, index) => !indices.has(index));
+      log(
+        state,
+        `${choice.player} shuffled ${indices.size} Energy from ${pokemon.card.name} into their deck.`,
+      );
+      startChoice(state, {
+        player: choice.player,
+        source: choice.source,
+        prompt: "Choose 1 of your opponent's Benched Pokémon to take 120 damage.",
+        options: pokemonOptions(state, other(choice.player), (_, slot) => slot !== 'active'),
+        min: 1,
+        max: 1,
+        handler: 'pumpTarget',
+        data: { damage: 120, attack: choice.source },
+        then: choice.then,
+      });
+    },
+    // The bot pays only when the 120 Knocks something Out.
+    bot: (state, choice) => {
+      const knockOut = pumpTargets(state, choice.player).some(
+        (pokemon) => remainingHp(pokemon, state) <= 120,
+      );
+      const first = choice.options[0];
+      const attacker = first?.kind === 'energy' ? optionPokemon(state, first) : null;
+      // The options are its Energy cards in order, so a card's position is its option.
+      return knockOut && attacker
+        ? defaultEnergyPayment(state, attacker, choice.energyCost ?? 0)
+        : [];
+    },
+  },
+
+  pumpTarget: {
+    resolve: (state, choice, picks) => CHOICE_HANDLERS.attackTarget.resolve(state, choice, picks),
+    // The weakest of those the damage can reach.
+    bot: (state, choice) => {
+      const reachable = pumpTargets(state, choice.player);
+      const hp = (index: number) => {
+        const pokemon = optionPokemon(state, choice.options[index])!;
+        return reachable.includes(pokemon) ? remainingHp(pokemon, state) : Infinity;
+      };
+      let best = 0;
+      choice.options.forEach((_, index) => {
+        if (hp(index) < hp(best)) best = index;
+      });
+      return [best];
+    },
+  },
+
+  copyAttack: {
+    // The reducer carries the chosen attack out once this answer is dealt with.
+    resolve: (state, _choice, [pick]) => {
+      if (pick.kind !== 'attack') return;
+      const { cardId, attackIndex } = pick;
+      state.copiedAttack = { cardId, attackIndex };
+    },
+    // The one with the highest printed damage.
+    bot: (_state, choice) => {
+      const damage = (option: ChoiceOption) =>
+        option.kind === 'attack' ? CARD_DB[option.cardId].attacks![option.attackIndex].damage : 0;
+      let best = 0;
+      choice.options.forEach((option, index) => {
+        if (damage(option) > damage(choice.options[best])) best = index;
+      });
+      return [best];
+    },
+  },
+
   energyToHand: {
     resolve: (state, choice, [pick]) => {
       if (pick.kind !== 'energy') return;
@@ -1833,8 +2036,9 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       if (pick.kind !== 'pokemon' || typeof pick.slot !== 'number') return;
       swapWithActive(state, choice.player, pick.slot);
       const active = state.players[choice.player].active!;
-      applyStatus(active, 'Poisoned');
-      log(state, `${active.card.name} is now Poisoned.`);
+      if (inflictStatus(state, choice.player, 'Poisoned')) {
+        log(state, `${active.card.name} is now Poisoned.`);
+      }
     },
   },
 

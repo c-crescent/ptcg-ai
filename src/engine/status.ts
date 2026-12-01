@@ -1,3 +1,4 @@
+import { log, stadiumName } from './helpers';
 import { attackEffectsPreventedReason } from './passives';
 import type { GameState, PlayerId, PokemonInPlay, StatusCondition } from './types';
 
@@ -20,6 +21,22 @@ export function applyStatus(pokemon: PokemonInPlay, status: StatusCondition): vo
 }
 
 /**
+ * Festival Grounds: a Pokemon with any Energy attached (either side's) recovers from all Special Conditions
+ * and can't be affected by any.
+ */
+const protectedByFestival = (state: GameState, pokemon: PokemonInPlay): boolean =>
+  stadiumName(state) === 'Festival Grounds' && pokemon.energyCards.length > 0;
+
+/** Remove the Special Conditions Festival Grounds doesn't allow (checked after every action). */
+export function recoverUnderFestival(state: GameState): void {
+  for (const { active } of Object.values(state.players)) {
+    if (!active?.status.length || !protectedByFestival(state, active)) continue;
+    active.status = [];
+    log(state, `${active.card.name} recovered from its Special Conditions (Festival Grounds).`);
+  }
+}
+
+/**
  * The way a card effect gives a player's Pokemon a Special Condition: it only ever lands on their
  * ACTIVE Pokemon (rulebook p.15: a Benched Pokemon can never have one). Returns false if there is
  * no Active Pokemon to affect.
@@ -32,7 +49,7 @@ export function inflictStatus(
   attackerOwner?: PlayerId,
 ): boolean {
   const active = state.players[player].active;
-  if (!active) return false;
+  if (!active || protectedByFestival(state, active)) return false;
   if (
     attackerOwner !== undefined &&
     attackEffectsPreventedReason(

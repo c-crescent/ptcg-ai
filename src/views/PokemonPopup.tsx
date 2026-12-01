@@ -8,11 +8,12 @@ import { attackUnavailableReason, retreatUnavailableReason } from '../engine/act
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
 import {
+  borrowedAttacks,
   effectiveHp,
   energyFrom,
   energyOn,
   hpModifiers,
-  paysRetreat,
+  paysEnergyCost,
   retreatCostOf,
 } from '../engine/passives';
 import { describeEffects } from '../engine/lasting';
@@ -120,11 +121,11 @@ function RetreatPanel({
   const mustChoose =
     cost > 0 &&
     energyOn(state, active).length >= cost &&
-    !paysRetreat(state, active, everything, cost);
+    !paysEnergyCost(state, active, everything, cost);
   const [energyChoice, setEnergyChoice] = useState<number[]>([]);
 
   const blocked = retreatUnavailableReason(state, 'player', 0);
-  const energyReady = !mustChoose || paysRetreat(state, active, energyChoice, cost);
+  const energyReady = !mustChoose || paysEnergyCost(state, active, energyChoice, cost);
   const chosenEnergy = energyChoice.reduce((total, index) => total + sizeOf(index), 0);
   // Paid for, but with a card that isn't needed.
   const tooMuch = chosenEnergy >= cost && !energyReady;
@@ -624,6 +625,37 @@ export function PokemonPopup({
                     : attackUnavailableReason(state, 'player', index)
               }
               onUse={use({ type: 'Attack', player: 'player', attackIndex: index })}
+            >
+              {attack.text ? <EffectText text={attack.text} /> : null}
+            </ActionRow>
+          ))}
+
+          {borrowedAttacks(state, pokemon).map(({ attack, source, benchSource, index }) => (
+            <ActionRow
+              key={`borrowed-${source.card.id}-${attack.name}`}
+              label="Memory Helix"
+              title={
+                <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-0.5">
+                    {attackCostOf(state, pokemon, attack).map((type, costIndex) => (
+                      <TypeBadge key={costIndex} type={type} compact />
+                    ))}
+                  </span>
+                  {attack.name}
+                  <span className="text-xs font-normal text-slate-500">
+                    <CardName name={source.card.name} />
+                  </span>
+                </span>
+              }
+              right={attack.damage > 0 ? attack.damage : undefined}
+              reason={
+                !mine
+                  ? undefined
+                  : popup.target !== 'active'
+                    ? 'Only the Active Pokémon can attack'
+                    : attackUnavailableReason(state, 'player', index, benchSource)
+              }
+              onUse={use({ type: 'Attack', player: 'player', attackIndex: index, benchSource })}
             >
               {attack.text ? <EffectText text={attack.text} /> : null}
             </ActionRow>

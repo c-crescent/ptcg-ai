@@ -50,12 +50,20 @@ Weakness / Resistance); `after` runs once the damage is done. For a search or ch
 **"During your opponent's next turn ..." / "can't attack next turn"**: `addEffect(state, pokemon, { kind, source, inTurns, keeps? })`. Kinds: `damageReduction`,
 `cantAttack`, `cantRetreat`, `preventFromEx`. They end with their turn and when the Pokémon moves to the Bench or evolves, unless `keeps` (Trainer effects).
 
+**An attack that uses another attack**: set it from a choice (`copyAttackChoice`, handler `copyAttack`); the reducer
+then runs the chosen attack with the copier as "this Pokemon", add-on question included. An Ability that lends attacks
+(Memory Helix) goes through `borrowedAttacks` / `declaredAttack` (passives.ts). In attack effects, use `ctx.attacker`
+and `ctx.attack`, never the printed card's name, so a copy behaves.
+
 **A passive ("... has no Retreat Cost", "-30 HP", "prevent all damage ...")**: add a function to `passives.ts` and call it where the rule is applied. Existing hooks:
 `effectiveHp`, `retreatCostOf`, `damagePreventedReason`, `attackEffectsPreventedReason`, `abilitiesActive`. A rule with no hook yet needs a new one.
 
 **An Ability the player uses**: `IMPLEMENTATIONS['Pokémon|Ability']` (`unavailable`, `use`); from the hand: `HAND_ABILITIES`; when played: `ON_PLAY_ABILITIES`.
 
 **A Stadium**: passive: `passives.ts` (it reads `stadiumName(state)`). Used by the player: `STADIUM_EFFECTS`. Two halves (Legendary): automatic by name.
+
+**"Discard / shuffle N Energy from this Pokemon" with the player choosing**: a choice over its Energy with `energyCost: N`
+(Torrential Pump): the picks must pay it as a Retreat Cost does, so a doubled Energy counts as two.
 
 **Counting attached Energy**: use `energyOn(state, pokemon)` (passives.ts), never `energyCards.length`: one card can
 provide two (Wild Growth). `energyCards` is for moving or discarding cards.
