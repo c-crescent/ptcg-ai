@@ -8,6 +8,11 @@ export function matchesFilter(card: CardDef | undefined, filter: CardFilter): bo
   if (filter.subtype && !(card.subtypes ?? []).includes(filter.subtype)) return false;
   if (filter.name && card.name !== filter.name) return false;
   if (filter.type && card.type !== filter.type && card.provides !== filter.type) return false;
+  if (filter.maxHp !== undefined && (card.hp === undefined || card.hp > filter.maxHp)) return false;
+  if (filter.nameIncludes && !card.name.includes(filter.nameIncludes)) return false;
+  if (filter.tag && !(card.tags ?? []).includes(filter.tag)) return false;
+  if (filter.evolution !== undefined && Boolean(card.evolvesFrom) !== filter.evolution)
+    return false;
   return true;
 }
 
@@ -81,4 +86,34 @@ export function sortChoices(choices: SearchChoice[], search: PendingSearch): Sea
       a.index - b.index
     );
   });
+}
+
+/**
+ * Start a deck search: the game waits until the player answers with `ResolveSearch`. Card effects
+ * call this after paying for the card or attack.
+ */
+export function beginSearch(state: GameState, search: PendingSearch): void {
+  state.pendingSearch = search;
+  const where =
+    search.scope.kind === 'all'
+      ? 'their deck'
+      : `the ${search.scope.kind} ${search.scope.count} cards of their deck`;
+  state.log.push(`${search.player} searches ${where} (${search.source}).`);
+}
+
+/** The type a card counts as for "of different types": a Pokemon's type or the type an Energy provides. */
+export function typeKey(card: CardDef | undefined): string {
+  return card?.provides ?? card?.type ?? card?.name ?? '';
+}
+
+/** Whether these cards (as deck positions) satisfy the search's "different types" rule. */
+export function picksAreDistinct(
+  state: GameState,
+  search: PendingSearch,
+  picks: number[],
+): boolean {
+  if (search.distinct !== 'type') return true;
+  const deck = state.players[search.player].deck;
+  const keys = picks.map((index) => typeKey(CARD_DB[deck[index]]));
+  return new Set(keys).size === keys.length;
 }

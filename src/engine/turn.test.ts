@@ -13,13 +13,18 @@ import {
 import { chooseAction, runBotSetup, actingPlayer } from '../ai/bot';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { advanceTo } from './testUtils';
+import { TRAINER_EFFECTS } from './effects';
 import type { EnergyType, GameState, PlayerId } from './types';
 
 const other = (id: PlayerId): PlayerId => (id === 'player' ? 'bot' : 'player');
 const apply = (state: GameState, action: Action) => applyAction(state, action);
 
+// These tests are about the turn rules, so they use cards that have no effect of their own.
 const ofKind = (kind: ReturnType<typeof trainerKind>) =>
-  CARD_LIST.filter((card) => card.supertype === 'Trainer' && trainerKind(card) === kind);
+  CARD_LIST.filter(
+    (card) =>
+      card.supertype === 'Trainer' && trainerKind(card) === kind && !(card.name in TRAINER_EFFECTS),
+  );
 const supporters = ofKind('Supporter');
 const stadiums = ofKind('Stadium');
 const items = ofKind('Item');

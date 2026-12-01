@@ -1,4 +1,7 @@
 import { CARD_DB } from '../cards/data';
+import { handOptions, isBasicEnergy } from './choice';
+import { deckSearch, startChoice } from './effects';
+import { beginSearch } from './search';
 import type { GameState, PlayerId, PokemonInPlay } from './types';
 
 /**
@@ -91,6 +94,68 @@ const IMPLEMENTATIONS: Record<string, AbilityImplementation> = {
   },
 };
 
+const isBasicFireEnergy = (cardId: string): boolean =>
+  isBasicEnergy(cardId) && CARD_DB[cardId].provides === 'Fire';
+const benchedEthans = (state: GameState, player: PlayerId) =>
+  state.players[player].bench.some((pokemon) => pokemon.card.name.startsWith("Ethan's "));
+
+IMPLEMENTATIONS["Ethan's Ho-Oh ex|Golden Flame"] = {
+  // "Attach up to 2 Basic [R] Energy cards from your hand to 1 of your Benched Ethan's Pokemon."
+  unavailable: (state, ctx) => {
+    if (!benchedEthans(state, ctx.player)) return "You have no Benched Ethan's Pokémon";
+    return state.players[ctx.player].hand.some(isBasicFireEnergy)
+      ? null
+      : 'Needs a Basic Fire Energy in your hand';
+  },
+  use: (state, ctx) =>
+    startChoice(state, {
+      player: ctx.player,
+      source: 'Golden Flame',
+      prompt: 'Choose up to 2 Basic Fire Energy cards from your hand.',
+      options: handOptions(state, ctx.player, isBasicFireEnergy),
+      min: 1,
+      max: 2,
+      handler: 'goldenFlameCards',
+    }),
+};
+
+IMPLEMENTATIONS['Metang|Metal Maker'] = {
+  // "Look at the top 4 cards of your deck and attach any number of Basic [M] Energy cards you find
+  // there to your Pokemon in any way you like. Shuffle the other cards and put them on the bottom."
+  unavailable: (state, ctx) =>
+    state.players[ctx.player].deck.length > 0 ? null : 'Your deck is empty',
+  use: (state, ctx) => {
+    const owner = state.players[ctx.player];
+    const looked = owner.deck.splice(0, 4);
+    state.log.push(
+      `${ctx.player} used Metal Maker and looked at the top ${looked.length} cards of their deck.`,
+    );
+    state.pendingAttach = {
+      player: ctx.player,
+      source: 'Metal Maker',
+      cards: looked,
+      filter: { supertype: 'Energy', subtype: 'Basic', type: 'Metal' },
+      count: 'any',
+      leftover: 'bottom',
+      used: [],
+    };
+  },
+};
+
+IMPLEMENTATIONS['Genesect ex|Metallic Signal'] = {
+  // "Search your deck for up to 2 Evolution [M] Pokemon, reveal them, and put them into your hand."
+  use: (state, ctx) =>
+    beginSearch(
+      state,
+      deckSearch(ctx.player, 'Metallic Signal', {
+        filter: { supertype: 'Pokemon', evolution: true, type: 'Metal' },
+        max: 2,
+        destination: 'hand',
+        reveal: true,
+      }),
+    ),
+};
+
 const implementationKey = (pokemon: PokemonInPlay, abilityName: string): string =>
   `${pokemon.card.name}|${abilityName}`;
 
@@ -138,6 +203,14 @@ export function abilityUnavailableReason(
   const ability = pokemon?.card.abilities?.[abilityIndex];
   if (!pokemon || !ability) return 'No such Ability';
 
+  // Legendary Pyroduct: Evolution Pokemon (both players') have no Abilities.
+  if (
+    pokemon.card.evolvesFrom &&
+    state.stadium !== null &&
+    CARD_DB[state.stadium]?.name === 'Legendary Pyroduct'
+  ) {
+    return 'Evolution Pokémon have no Abilities (Legendary Pyroduct)';
+  }
   const implementation = IMPLEMENTATIONS[implementationKey(pokemon, ability.name)];
   if (!implementation) return describeUnimplemented(ability.effect);
   if (state.phase !== 'main' || state.turn !== player) return 'Not your turn';

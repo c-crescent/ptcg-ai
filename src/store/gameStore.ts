@@ -120,8 +120,15 @@ function pushHistory(history: string[][], deck: string[]): string[][] {
  */
 function settle(state: GameState): GameState {
   if (state.phase === 'setup') return runBotSetup(state);
-  // A deck search of the bot's own is answered at once: it is hidden information anyway.
-  return state.pendingSearch?.player === 'bot' ? runBotSearch(state) : state;
+  // A deck search or choice of the bot's own is answered at once (the pacing is between its actions).
+  if (
+    state.pendingSearch?.player === 'bot' ||
+    state.pendingChoice?.player === 'bot' ||
+    state.pendingAttach?.player === 'bot'
+  ) {
+    return runBotSearch(state);
+  }
+  return state;
 }
 
 /**

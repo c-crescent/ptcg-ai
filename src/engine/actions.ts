@@ -3,12 +3,17 @@ import { mulberry32Step, shuffle } from './rng';
 import { CARD_DB, buildDeck } from '../cards/data';
 import { abilityUnavailableReason, activateAbility } from './abilities';
 import { clearBenchStatus, clearStatus, isImmobilized, removeStatus } from './status';
-import { isValidPick, searchLimits, searchWindow } from './search';
+import { beginSearch, isValidPick, picksAreDistinct, searchLimits, searchWindow } from './search';
+import { applyChoice, ATTACK_EFFECTS, TRAINER_EFFECTS } from './effects';
+import { heldAttachable, validPicks } from './choice';
+
+export { beginSearch };
 import type {
   CardDef,
   EnergyType,
-  PendingSearch,
   GameState,
+  PendingAttach,
+  PendingChoice,
   PlayerId,
   PlayerState,
   PokemonInPlay,
@@ -49,6 +54,12 @@ export type Action =
   | { type: 'DrawMulliganBonus'; player: PlayerId; count: number }
   // Answers a deck search (see beginSearch): positions in the deck of the cards to take
   | { type: 'ResolveSearch'; player: PlayerId; picks: number[] }
+  // Answers a pending choice of Pokemon / cards (see engine/choice.ts): indices into its options
+  | { type: 'ResolveChoice'; player: PlayerId; picks: number[] }
+  // Attaches one of the Energy cards a search held (Crispin); the others go to the hand
+  | { type: 'ResolveAttach'; player: PlayerId; card: number; target: 'active' | number }
+  // Ends an attach-any-number effect (Metal Maker) early; the cards not attached go where it says
+  | { type: 'FinishAttach'; player: PlayerId }
   | { type: 'ConfirmSetup'; player: PlayerId };
 
 export function other(id: PlayerId): PlayerId {
@@ -140,6 +151,9 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
     pendingPromotions: [],
     promotionResume: null,
     pendingSearch: null,
+    pendingChoice: null,
+    pendingAttach: null,
+    playZone: null,
   };
 
   // 1) Coin flip: the winner chooses who goes first (see ChooseFirst).
@@ -279,6 +293,123 @@ function resolveKnockOut(state: GameState, victimId: PlayerId, attackerId: Playe
   takePrizes(state, attackerId, knockedOut.card.prizeValue ?? 1);
   if (victim.bench.length > 0 && !state.pendingPromotions.includes(victimId)) {
     state.pendingPromotions.push(victimId);
+  }
+}
+
+/**
+ * Knock Out Benched Pokemon that have no HP left (an attack that hits the Bench): each goes to the
+ * discard pile with everything attached and the opponent takes its Prize cards.
+ */
+function resolveBenchKnockOuts(state: GameState, victimId: PlayerId, attackerId: PlayerId): void {
+  const victim = state.players[victimId];
+  for (let index = victim.bench.length - 1; index >= 0; index -= 1) {
+    const pokemon = victim.bench[index];
+    if (!isKnockedOut(pokemon)) continue;
+    log(state, `${pokemon.card.name} was knocked out!`);
+    victim.discard.push(
+      ...pokemon.evolvedFrom,
+      pokemon.card.id,
+      ...pokemon.energyCards,
+      ...pokemon.tools,
+    );
+    victim.bench.splice(index, 1);
+    state.knockedOutTurn[victimId] = state.turnNumber;
+    takePrizes(state, attackerId, pokemon.card.prizeValue ?? 1);
+  }
+}
+
+/** Knock Outs after an attack's effects: Active and Benched Pokemon of both players. */
+function resolveAttackKnockOuts(state: GameState, attackerId: PlayerId): void {
+  const opponentId = other(attackerId);
+  resolveKnockOut(state, opponentId, attackerId);
+  resolveKnockOut(state, attackerId, opponentId); // an attack can hurt its own user
+  resolveBenchKnockOuts(state, opponentId, attackerId);
+  resolveBenchKnockOuts(state, attackerId, opponentId);
+}
+
+/**
+ * An Item or Supporter that is still waiting for choices stays in the play zone; once nothing is
+ * pending any more it goes to its owner's discard pile.
+ */
+function settlePlayZone(state: GameState): void {
+  if (!state.playZone || state.pendingSearch || state.pendingChoice || state.pendingAttach) return;
+  state.players[state.playZone.player].discard.push(state.playZone.cardId);
+  state.playZone = null;
+}
+
+/** End a held-cards effect: the cards that were not attached go to the hand or the bottom of the deck. */
+function finishAttach(state: GameState, held: PendingAttach): void {
+  const owner = state.players[held.player];
+  const others = held.cards.filter((_, index) => !held.used.includes(index));
+  if (held.leftover === 'hand') {
+    owner.hand.push(...others);
+    if (others.length > 0) {
+      log(
+        state,
+        `${held.player} put ${others.map((id) => CARD_DB[id].name).join(', ')} into their hand.`,
+      );
+    }
+  } else {
+    // "Shuffle the other cards and put them on the bottom of your deck."
+    owner.deck.push(...shuffle(others, state));
+    log(state, `${held.player} put ${others.length} cards on the bottom of their deck.`);
+  }
+  state.pendingAttach = null;
+  continueAfter(state, held.then);
+}
+
+/** Attach one held Energy card to one of the player's Pokemon (and end the effect when it is done). */
+function resolveAttach(
+  state: GameState,
+  player: PlayerId,
+  cardIndex: number,
+  target: 'active' | number,
+): boolean {
+  const held = state.pendingAttach;
+  if (!held || held.player !== player || !heldAttachable(held, cardIndex)) return false;
+  const owner = state.players[player];
+  const pokemon = target === 'active' ? owner.active : owner.bench[target];
+  if (!pokemon) return false;
+  const cardId = held.cards[cardIndex];
+  pokemon.energyCards.push(cardId);
+  held.used.push(cardIndex);
+  log(state, `${player} attached ${CARD_DB[cardId].name} to ${pokemon.card.name}.`);
+  const more = held.cards.some((_, index) => heldAttachable(held, index));
+  if (held.count === 'one' || !more) finishAttach(state, held);
+  return true;
+}
+
+/** Stop attaching early (only for "any number" effects). */
+function stopAttach(state: GameState, player: PlayerId): boolean {
+  const held = state.pendingAttach;
+  if (!held || held.player !== player || held.count !== 'any') return false;
+  finishAttach(state, held);
+  return true;
+}
+
+/** Apply a player's answer to the pending choice. Returns false (changing nothing) if it is illegal. */
+function resolveChoice(state: GameState, player: PlayerId, picks: number[]): boolean {
+  const choice = state.pendingChoice;
+  if (!choice || choice.player !== player || !validPicks(choice, picks)) return false;
+  state.pendingChoice = null;
+  applyChoice(state, choice, picks);
+  continueAfter(state, choice.then);
+  return true;
+}
+
+/**
+ * The effect that was waiting on this answer may have asked its next question (it inherits the
+ * attack continuation); once nothing is pending the attack's turn can end.
+ */
+function continueAfter(state: GameState, then: PendingChoice['then']): void {
+  const next = state.pendingChoice ?? state.pendingSearch;
+  if (next) {
+    next.then ??= then;
+    return;
+  }
+  if (then?.kind === 'afterAttack') {
+    resolveAttackKnockOuts(state, then.player);
+    afterAttack(state, then.player);
   }
 }
 
@@ -535,21 +666,32 @@ export function trainerUnavailableReason(
   if (!state.players[player].hand.includes(cardId)) return 'Not in your hand';
   const card = CARD_DB[cardId];
   if (!card || card.supertype !== 'Trainer') return 'Not a Trainer card';
+  let reason: string | null;
   switch (trainerKind(card)) {
     case 'Item':
-      return null;
+      reason = null;
+      break;
     case 'Supporter':
-      if (state.turnNumber === 1)
-        return "The first player can't play a Supporter on their first turn";
-      return state.turnFlags.supporterPlayed ? 'Already played a Supporter this turn' : null;
+      if (state.turnNumber === 1) {
+        reason = "The first player can't play a Supporter on their first turn";
+      } else {
+        reason = state.turnFlags.supporterPlayed ? 'Already played a Supporter this turn' : null;
+      }
+      break;
     case 'Stadium':
-      if (state.turnFlags.stadiumPlayed) return 'Already played a Stadium this turn';
-      return state.stadium !== null && CARD_DB[state.stadium]?.name === card.name
-        ? 'A Stadium with the same name is already in play'
-        : null;
+      if (state.turnFlags.stadiumPlayed) reason = 'Already played a Stadium this turn';
+      else {
+        reason =
+          state.stadium !== null && CARD_DB[state.stadium]?.name === card.name
+            ? 'A Stadium with the same name is already in play'
+            : null;
+      }
+      break;
     case 'Tool':
       return 'Attach a Tool to a Pokémon instead';
   }
+  // "You can use this card only if ...": the card's own conditions.
+  return reason ?? TRAINER_EFFECTS[card.name]?.unavailable?.(state, player) ?? null;
 }
 
 /** Whether this player can play this Trainer card from hand with UseTrainer right now. */
@@ -638,24 +780,12 @@ function beginGame(state: GameState): void {
   drawCards(state, state.players[first], 1, { loseIfEmpty: true });
 }
 
-/**
- * Start a deck search: the game waits until the player answers with `ResolveSearch`. Card effects
- * call this from inside the reducer, after paying for the card.
- */
-export function beginSearch(state: GameState, search: PendingSearch): void {
-  state.pendingSearch = search;
-  const where =
-    search.scope.kind === 'all'
-      ? 'their deck'
-      : `the ${search.scope.kind} ${search.scope.count} cards of their deck`;
-  log(state, `${search.player} searches ${where} (${search.source}).`);
-}
-
 const SEARCH_DESTINATION_TEXT = {
   hand: 'to their hand',
   bench: 'to the Bench',
   discard: 'to the discard pile',
   top: 'on top of their deck',
+  hold: 'from their deck',
 } as const;
 
 /** Apply a player's answer to the pending search. Returns false (changing nothing) if it is illegal. */
@@ -667,6 +797,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   const { min, max } = searchLimits(state, search);
   const unique = new Set(picks);
   if (unique.size !== picks.length || picks.length < min || picks.length > max) return false;
+  if (!picksAreDistinct(state, search, picks)) return false;
   if (!picks.every((i) => window.includes(i) && isValidPick(CARD_DB[owner.deck[i]], search))) {
     return false;
   }
@@ -678,7 +809,23 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   if (search.destination === 'hand') owner.hand.push(...taken);
   else if (search.destination === 'discard') owner.discard.push(...taken);
   else if (search.destination === 'top') owner.deck.unshift(...taken);
-  else {
+  else if (search.destination === 'hold') {
+    // Two cards are held for the effect to place; one card just goes to the hand.
+    if (taken.length >= 2) {
+      state.pendingAttach = {
+        player,
+        source: search.source,
+        cards: taken,
+        filter: {},
+        count: 'one',
+        leftover: 'hand',
+        used: [],
+        then: search.then,
+      };
+    } else {
+      owner.hand.push(...taken);
+    }
+  } else {
     for (const cardId of taken) owner.bench.push(makePokemon(CARD_DB[cardId], state));
   }
 
@@ -694,18 +841,29 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   const count = taken.length;
   let message = `${player} took ${count === 0 ? 'no cards' : `${count} card${count === 1 ? '' : 's'}`}`;
   if (count > 0) message += ` ${SEARCH_DESTINATION_TEXT[search.destination]}`;
-  if (count > 0 && (search.destination === 'bench' || search.destination === 'discard')) {
+  if (
+    count > 0 &&
+    (search.reveal || search.destination === 'bench' || search.destination === 'discard')
+  ) {
     message += `: ${taken.map((id) => CARD_DB[id].name).join(', ')}`;
   }
   log(state, `${message}.`);
   if (search.rest === 'shuffle') log(state, `${player} shuffled their deck.`);
   state.pendingSearch = null;
+  // Held cards carry the follow-up with them until they are placed.
+  if (state.pendingAttach) return true;
+  if (search.then?.kind === 'search') beginSearch(state, search.then.search);
+  else if (search.then?.kind === 'afterAttack') afterAttack(state, search.then.player);
   return true;
 }
 
 export function applyAction(state: GameState, action: Action): GameState {
-  // A pending deck search blocks everything except its answer.
+  // A pending deck search or choice blocks everything except its answer.
   if (state.pendingSearch && action.type !== 'ResolveSearch') return state;
+  if (state.pendingChoice && action.type !== 'ResolveChoice') return state;
+  if (state.pendingAttach && action.type !== 'ResolveAttach' && action.type !== 'FinishAttach') {
+    return state;
+  }
   const next = structuredClone(state);
 
   switch (action.type) {
@@ -751,13 +909,20 @@ export function applyAction(state: GameState, action: Action): GameState {
       }
 
       if (trainerKind(card) === 'Supporter') next.turnFlags.supporterPlayed = true;
-      player.discard.push(card.id);
-      if (card.effect === 'heal30' && player.active) {
+      // The card waits in the play zone until its effect (and every choice it needs) is finished.
+      next.playZone = { player: action.player, cardId: card.id };
+      const effect = TRAINER_EFFECTS[card.name];
+      if (effect) {
+        log(next, `${action.player} played ${card.name}.`);
+        effect.play(next, action.player, card.name);
+      } else if (card.effect === 'heal30' && player.active) {
         player.active.damageCounters = Math.max(0, player.active.damageCounters - 3);
         log(next, `${action.player} used ${card.name}.`);
       } else if (card.effect === 'draw2') {
         drawCards(next, player, 2);
         log(next, `${action.player} used ${card.name}.`);
+      } else {
+        log(next, `${action.player} played ${card.name} (its effect is not implemented yet).`);
       }
       break;
     }
@@ -823,16 +988,34 @@ export function applyAction(state: GameState, action: Action): GameState {
         break;
       }
 
-      const damage = computeAttackDamage(attack, attacker, defender, next);
+      const effect = ATTACK_EFFECTS[`${attacker.card.name}|${attack.name}`];
+      const context = {
+        state: next,
+        player: action.player,
+        opponent: opponentId,
+        attacker,
+        defender,
+        attack,
+      };
+      // Some attacks do not simply deal their printed damage (coin flips, bonuses for Energy, ...).
+      const base = effect?.damage ? { ...attack, damage: effect.damage(context) } : attack;
+      const damage = computeAttackDamage(base, attacker, defender, next);
       if (damage > 0) {
         defender.damageCounters += Math.round(damage / 10);
         log(next, `${attacker.card.name} used ${attack.name} for ${damage} damage.`);
       } else {
         log(next, `${attacker.card.name} used ${attack.name}.`);
       }
-      resolveKnockOut(next, opponentId, action.player);
-      // Attacking ends the turn (rulebook p.13).
-      afterAttack(next, action.player);
+      effect?.after?.(context);
+      // Attacking ends the turn (rulebook p.13), once any search or choice the attack started is answered.
+      const waiting = next.pendingChoice ?? next.pendingSearch;
+      if (waiting) {
+        waiting.then ??= { kind: 'afterAttack', player: action.player };
+        resolveAttackKnockOuts(next, action.player);
+      } else {
+        resolveAttackKnockOuts(next, action.player);
+        afterAttack(next, action.player);
+      }
       break;
     }
 
@@ -874,6 +1057,21 @@ export function applyAction(state: GameState, action: Action): GameState {
       pokemon.card = card;
       pokemon.turnPlayed = next.turnNumber;
       clearStatus(pokemon);
+      break;
+    }
+
+    case 'FinishAttach': {
+      if (!stopAttach(next, action.player)) return state;
+      break;
+    }
+
+    case 'ResolveAttach': {
+      if (!resolveAttach(next, action.player, action.card, action.target)) return state;
+      break;
+    }
+
+    case 'ResolveChoice': {
+      if (!resolveChoice(next, action.player, action.picks)) return state;
       break;
     }
 
@@ -974,6 +1172,7 @@ export function applyAction(state: GameState, action: Action): GameState {
     }
   }
 
+  settlePlayZone(next);
   clearBenchStatus(next); // Benched Pokemon never keep Special Conditions
   return next;
 }

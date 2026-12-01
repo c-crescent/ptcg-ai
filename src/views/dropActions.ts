@@ -8,6 +8,7 @@ import {
   canSetActive,
   type Action,
 } from '../engine/actions';
+import { heldAttachable } from '../engine/choice';
 import type { GameState } from '../engine/types';
 
 /**
@@ -38,6 +39,14 @@ export type DropAction = (state: GameState, cardId: string) => Action | null;
 export const dropOnPokemon =
   (target: 'active' | number): DropAction =>
   (state, cardId) => {
+    // An Energy card held by a card effect (Crispin) is dragged as "held:<index>".
+    if (cardId.startsWith('held:')) {
+      const index = Number(cardId.slice('held:'.length));
+      const held = state.pendingAttach;
+      return held?.player === 'player' && heldAttachable(held, index)
+        ? { type: 'ResolveAttach', player: 'player', card: index, target }
+        : null;
+    }
     if (canAttachEnergy(state, 'player', cardId, target)) {
       return { type: 'AttachEnergy', player: 'player', cardId, target };
     }

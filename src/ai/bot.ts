@@ -6,18 +6,25 @@ import {
   canEvolve,
   canPayCost,
   canPlayTrainer,
+  trainerKind,
   isBasicPokemon,
   other,
   type Action,
 } from '../engine/actions';
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
-import { searchChoices, searchLimits } from '../engine/search';
+import { heldAttachable } from '../engine/choice';
+import { botChoicePicks, TRAINER_EFFECTS } from '../engine/effects';
+import { searchChoices, searchLimits, typeKey } from '../engine/search';
 import type { GameState, PlayerId } from '../engine/types';
+
+const BOT_HOLDS = new Set(['Switch', 'Energy Switch']);
 
 /** Who must act next: a player who has to choose a new Active Pokemon, otherwise whoever's turn it is. */
 export function actingPlayer(state: GameState): PlayerId {
   if (state.pendingSearch) return state.pendingSearch.player;
+  if (state.pendingChoice) return state.pendingChoice.player;
+  if (state.pendingAttach) return state.pendingAttach.player;
   if (state.phase === 'promotion' && state.pendingPromotions.length > 0) {
     return state.pendingPromotions[0];
   }
@@ -32,17 +39,56 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   const search = state.pendingSearch;
   if (!search || search.player !== me) return null;
   const { max } = searchLimits(state, search);
-  const picks = searchChoices(state, search)
-    .filter((choice) => choice.valid)
-    .slice(0, max)
-    .map((choice) => choice.index);
+  // Valid cards in deck order; with a "different types" rule a card whose type is already taken is skipped.
+  const picks: number[] = [];
+  const types = new Set<string>();
+  for (const choice of searchChoices(state, search)) {
+    if (picks.length >= max) break;
+    if (!choice.valid) continue;
+    const type = typeKey(CARD_DB[choice.cardId]);
+    if (search.distinct === 'type' && types.has(type)) continue;
+    types.add(type);
+    picks.push(choice.index);
+  }
   return { type: 'ResolveSearch', player: me, picks };
 }
 
-/** Let the bot answer a pending deck search of its own (used by the store, like its setup). */
+/**
+ * The bot attaches held Energy cards to its Active Pokemon, one by one, and finishes when none are
+ * left to attach.
+ */
+export function chooseAttachAction(state: GameState, me: PlayerId): Action | null {
+  const held = state.pendingAttach;
+  if (!held || held.player !== me) return null;
+  const index = held.cards.findIndex((_, i) => heldAttachable(held, i));
+  if (index >= 0) return { type: 'ResolveAttach', player: me, card: index, target: 'active' };
+  return { type: 'FinishAttach', player: me };
+}
+
+/** The bot's answer to a choice (target, hand cards, Energy) it owes. */
+export function chooseChoiceAction(state: GameState, me: PlayerId): Action | null {
+  const choice = state.pendingChoice;
+  if (!choice || choice.player !== me) return null;
+  return { type: 'ResolveChoice', player: me, picks: botChoicePicks(state, choice) };
+}
+
+/**
+ * Let the bot answer every deck search and choice it owes (used by the store, like its setup). An
+ * effect can ask several questions in a row, so this repeats until nothing is pending for the bot.
+ */
 export function runBotSearch(state: GameState, me: PlayerId = 'bot'): GameState {
-  const action = chooseSearchAction(state, me);
-  return action ? applyAction(state, action) : state;
+  let current = state;
+  for (let guard = 0; guard < 12; guard += 1) {
+    const action =
+      chooseSearchAction(current, me) ??
+      chooseChoiceAction(current, me) ??
+      chooseAttachAction(current, me);
+    if (!action) break;
+    const next = applyAction(current, action);
+    if (next === current) break;
+    current = next;
+  }
+  return current;
 }
 
 /** Pick the Benched Pokemon to promote: one that can attack, then more Energy and HP. */
@@ -92,8 +138,12 @@ export function runBotPromotions(state: GameState, me: PlayerId = 'bot'): GameSt
  * Deterministic given the state, so it is easy to test and can later be swapped for a searching AI.
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
-  if (state.pendingSearch) {
-    return chooseSearchAction(state, me) ?? { type: 'EndTurn', player: me };
+  if (state.pendingSearch || state.pendingChoice || state.pendingAttach) {
+    return (
+      chooseSearchAction(state, me) ??
+      chooseChoiceAction(state, me) ??
+      chooseAttachAction(state, me) ?? { type: 'EndTurn', player: me }
+    );
   }
   if (state.phase === 'promotion') {
     // Only the players with a pending choice can act; anyone else just waits (a rejected no-op).
@@ -138,7 +188,12 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   }
 
   // Only Trainers the rules currently allow (Supporter/Stadium limits, first-turn Supporter ban).
-  const trainer = player.hand.find((id) => canPlayTrainer(state, me, id));
+  // Items and Supporters whose effect isn't implemented yet would just be thrown away.
+  // (Switch and Energy Switch need a plan the bot doesn't have yet, so it keeps them.)
+  const worthPlaying = (id: string) =>
+    trainerKind(CARD_DB[id]) === 'Stadium' ||
+    (CARD_DB[id].name in TRAINER_EFFECTS && !BOT_HOLDS.has(CARD_DB[id].name));
+  const trainer = player.hand.find((id) => worthPlaying(id) && canPlayTrainer(state, me, id));
   if (trainer) {
     return { type: 'UseTrainer', player: me, cardId: trainer };
   }

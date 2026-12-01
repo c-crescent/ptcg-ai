@@ -381,6 +381,8 @@ full speed.
   details, arrows / keyboard scroll, and Escape or "Take nothing" is only offered when the effect allows taking nothing.
 - In dev, `__ptcg.search({...})` in the console opens a search (see `src/main.tsx`) since no card effect uses it yet.
 
+**Card effects:** see `docs/card-effects.md` for what is implemented per deck and what blocks the rest.
+
 **Still not implemented:** most Abilities (see above: only three are usable); Stadium *effects* (a Stadium can be played but does nothing); Tool *effects*;
 anything that *inflicts* a Special Condition or applies other attack effects (attack text is not interpreted);
 choosing which Prize card to

@@ -2,7 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { useGameStore } from '../store/gameStore';
 import { CARD_DB } from '../cards/data';
 import { cardImageUrl } from '../cards/images';
-import { searchChoices, searchLimits, sortChoices, type SearchChoice } from '../engine/search';
+import {
+  searchChoices,
+  searchLimits,
+  sortChoices,
+  typeKey,
+  type SearchChoice,
+} from '../engine/search';
 import type { PendingSearch } from '../engine/types';
 import { CardPopup } from './PokemonPopup';
 
@@ -15,6 +21,9 @@ function describeScope(search: PendingSearch): string {
 }
 
 function describeRest(search: PendingSearch): string | null {
+  if (search.destination === 'hold') {
+    return 'Then you attach one to a Pokémon and put the other into your hand. Your deck is shuffled.';
+  }
   if (search.rest === 'shuffle') return 'Your deck is shuffled afterwards.';
   if (search.rest === 'bottom') return 'The cards you don’t take go to the bottom of your deck.';
   return null;
@@ -197,7 +206,18 @@ export function DeckSearchPopup() {
   const over = picks.length > limits.max;
   const missing = picks.length < limits.min;
   const rest = describeRest(search);
-  const cards = `${validCount} card${validCount === 1 ? '' : 's'} you can take`;
+  const cards = `${validCount} card${validCount === 1 ? '' : 's'} you can take${
+    search.distinct === 'type' ? ', each of a different type' : ''
+  }`;
+  // "Of different types": once a card is selected, the other cards of its type cannot be chosen.
+  const takenTypes = new Set(
+    picks.map((index) => typeKey(CARD_DB[state.players.player.deck[index]])),
+  );
+  const blocked = (choice: SearchChoice) =>
+    search.distinct === 'type' &&
+    choice.valid &&
+    !picks.includes(choice.index) &&
+    takenTypes.has(typeKey(CARD_DB[choice.cardId]));
   const instruction =
     limits.max === 0
       ? 'Nothing here can be chosen.'
@@ -292,7 +312,7 @@ export function DeckSearchPopup() {
                     </div>
                   )}
                   <CarouselCard
-                    choice={choice}
+                    choice={blocked(choice) ? { ...choice, valid: false } : choice}
                     position={positionLabel(choice)}
                     selected={picks.includes(choice.index)}
                     onToggle={() => toggle(choice.index)}

@@ -68,10 +68,22 @@ export interface CardFilter {
   name?: string;
   /** A Pokemon's type, or the type an Energy card provides. */
   type?: EnergyType;
+  /** A Pokemon with at most this much HP. */
+  maxHp?: number;
+  /** The card name contains this text, e.g. "Team Rocket". */
+  nameIncludes?: string;
+  /** A rule-box marker from `CardDef.tags`: 'ex', 'Mega', 'Tera', 'ACE SPEC'. */
+  tag?: string;
+  /** true: only Evolution Pokemon (they evolve from something). */
+  evolution?: boolean;
 }
 
 /** Where the cards a search takes go. */
-export type SearchDestination = 'hand' | 'bench' | 'discard' | 'top';
+/**
+ * Where the cards a search takes go. 'hold': the cards are kept aside for the effect to place (see
+ * PendingAttach); with fewer than 2 cards found they just go to the hand.
+ */
+export type SearchDestination = 'hand' | 'bench' | 'discard' | 'top' | 'hold';
 
 /**
  * A card effect that is waiting for a player to choose cards from their own deck (see
@@ -90,6 +102,78 @@ export interface PendingSearch {
   destination: SearchDestination;
   /** What happens to the cards that were looked at and not taken. */
   rest: 'shuffle' | 'bottom' | 'keep';
+  /** "Reveal them": the cards taken are named in the log (the opponent sees them). */
+  reveal?: boolean;
+  /** "... of different types": no two cards taken may be the same type (Energy: the type it provides). */
+  distinct?: 'type';
+  /** What happens once this search is answered. */
+  then?: SearchFollowUp;
+}
+
+/** Something that continues after a deck search is answered. */
+export type SearchFollowUp =
+  /** An attack's effect was waiting on the search: the attack's turn can now end. */
+  | { kind: 'afterAttack'; player: PlayerId }
+  /** Another search follows (e.g. "a Basic R Energy and a Basic L Energy": one search each). */
+  | { kind: 'search'; search: PendingSearch };
+
+/** One thing a player may pick in a PendingChoice. */
+export type ChoiceOption =
+  /** A Pokemon in play (either side's Active or a Benched one). */
+  | { kind: 'pokemon'; owner: PlayerId; slot: 'active' | number }
+  /** A card in the chooser's hand. */
+  | { kind: 'hand'; cardId: string; index: number }
+  /** A card in a discard pile (the pile is opened for the choice). */
+  | { kind: 'discard'; owner: PlayerId; cardId: string; index: number }
+  /** An Energy card attached to a Pokemon. */
+  | { kind: 'energy'; owner: PlayerId; slot: 'active' | number; index: number; cardId: string };
+
+/**
+ * A card effect that is waiting for a player to pick Pokemon, hand cards or attached Energy (see
+ * engine/choice.ts). Like a deck search it blocks everything else until `ResolveChoice` answers it.
+ * `handler` names the function (effects.ts) that carries the effect out, and `data` carries what
+ * earlier steps of the same effect already decided.
+ */
+export interface PendingChoice {
+  player: PlayerId;
+  /** The card or Ability that asks, for the panel title. */
+  source: string;
+  prompt: string;
+  options: ChoiceOption[];
+  min: number;
+  max: number;
+  handler: string;
+  data?: Record<string, string | number>;
+  /** What happens once the effect is finished (an attack's turn ends after its choices). */
+  then?: SearchFollowUp;
+}
+
+/**
+ * Cards a card effect took from the deck and holds while the player attaches Energy from among them to
+ * their Pokemon (Crispin: attach one, the other goes to the hand; Metal Maker: attach any number of the
+ * Basic Metal Energy found, the rest are shuffled to the bottom of the deck). Like a search or a choice
+ * it blocks everything else until it is answered (`ResolveAttach`, and `FinishAttach` to stop early).
+ */
+export interface PendingAttach {
+  player: PlayerId;
+  source: string;
+  /** Every card held, in the order they are shown. */
+  cards: string[];
+  /** Which of them may be attached; the others are shown but cannot be picked. */
+  filter: CardFilter;
+  /** 'one': exactly one is attached and the effect ends; 'any': one by one until done or none are left. */
+  count: 'one' | 'any';
+  /** Where the cards that are not attached go when the effect ends. */
+  leftover: 'hand' | 'bottom';
+  /** Indices (into `cards`) already attached. */
+  used: number[];
+  then?: SearchFollowUp;
+}
+
+/** A Trainer card that has been played and is waiting for its effect to finish before it is discarded. */
+export interface PlayZoneCard {
+  player: PlayerId;
+  cardId: string;
 }
 
 export interface PokemonInPlay {
@@ -188,4 +272,13 @@ export interface GameState {
   promotionResume: { kind: 'checkup' | 'nextTurn'; player: PlayerId } | null;
   /** A deck search waiting for its player to choose (see PendingSearch). */
   pendingSearch: PendingSearch | null;
+  /** A choice of Pokemon / cards waiting for its player (see PendingChoice). */
+  pendingChoice: PendingChoice | null;
+  /** Held Energy cards waiting to be attached (see PendingAttach). */
+  pendingAttach: PendingAttach | null;
+  /**
+   * An Item or Supporter whose effect still needs choices (a search, a target, ...) stays here, in the
+   * play zone beside the Active Pokemon, until the effect finishes; then it goes to the discard pile.
+   */
+  playZone: PlayZoneCard | null;
 }
