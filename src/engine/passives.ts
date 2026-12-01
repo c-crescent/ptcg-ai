@@ -1,5 +1,6 @@
-import { CARD_DB } from '../cards/data';
+import { hasTag, inPlay, isBasicPokemon, stadiumName } from './helpers';
 import { exAttackPrevention } from './lasting';
+import { hpToolBonus, retreatToolReduction } from './tools';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from './types';
 
 /**
@@ -17,22 +18,12 @@ import type { CardDef, GameState, PlayerId, PokemonInPlay } from './types';
  *  - Legendary Pyroduct: Evolution Pokemon have no Abilities, so their passive Abilities stop too.
  */
 
-const stadiumName = (state: GameState): string | null =>
-  state.stadium ? (CARD_DB[state.stadium]?.name ?? null) : null;
-
-const inPlay = (state: GameState, owner: PlayerId): PokemonInPlay[] => {
-  const side = state.players[owner];
-  return side.active ? [side.active, ...side.bench] : [...side.bench];
-};
-
 export const isStage2 = (card: CardDef): boolean => (card.subtypes ?? []).includes('Stage 2');
-export const isBasic = (card: CardDef): boolean => (card.subtypes ?? []).includes('Basic');
-export const isTera = (card: CardDef): boolean => (card.tags ?? []).includes('Tera');
+export const isTera = (card: CardDef): boolean => hasTag(card, 'Tera');
 
 /** Pokemon ex, Mega Evolution Pokemon ex, V, VSTAR, VMAX, GX and EX have a Rule Box. */
 export function hasRuleBox(card: CardDef): boolean {
-  const tags = card.tags ?? [];
-  if (tags.includes('ex') || tags.includes('Mega') || tags.includes('Tera')) return true;
+  if (hasTag(card, 'ex') || hasTag(card, 'Mega') || hasTag(card, 'Tera')) return true;
   return /( V| VMAX| VSTAR| V-UNION| GX| EX|-GX|-EX)$/.test(card.name);
 }
 
@@ -61,6 +52,8 @@ export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[
   if (stadiumName(state) === 'Gravity Mountain' && isStage2(pokemon.card)) {
     modifiers.push({ amount: -30, source: 'Gravity Mountain' });
   }
+  const cape = hpToolBonus(state, pokemon);
+  if (cape > 0) modifiers.push({ amount: cape, source: "Hero's Cape" });
   return modifiers;
 }
 
@@ -77,8 +70,12 @@ export function retreatCostOf(
   pokemon: PokemonInPlay,
 ): { cost: number; source: string | null } {
   const printed = pokemon.card.retreat ?? 0;
-  if (isBasic(pokemon.card) && hasPassive(state, owner, 'Skyliner')) {
+  if (isBasicPokemon(pokemon.card) && hasPassive(state, owner, 'Skyliner')) {
     return { cost: 0, source: printed > 0 ? 'Skyliner' : null };
+  }
+  const balloon = retreatToolReduction(state, pokemon);
+  if (balloon > 0 && printed > 0) {
+    return { cost: Math.max(0, printed - balloon), source: 'Air Balloon' };
   }
   return { cost: printed, source: null };
 }

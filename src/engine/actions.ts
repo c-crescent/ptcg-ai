@@ -1,5 +1,7 @@
 import { computeAttackDamage, isKnockedOut } from './damage';
+import { flipCoinLogged, healDamage, isBasicPokemon, log, other, stadiumName } from './helpers';
 import { attackBlock, pruneEffects, retreatBlock } from './lasting';
+import { prizeReduction } from './tools';
 import { halvesOf, isLegendaryStadium } from './legendary';
 import { retreatCostOf } from './passives';
 import { mulberry32Step, shuffle } from './rng';
@@ -23,10 +25,16 @@ import {
   searchLimits,
   searchWindow,
 } from './search';
-import { applyChoice, ATTACK_EFFECTS, TRAINER_EFFECTS } from './effects';
+import {
+  applyChoice,
+  ATTACK_EFFECTS,
+  onActivePokemonDamaged,
+  popQueuedChoice,
+  TRAINER_EFFECTS,
+} from './effects';
 import { heldAttachable, validPicks } from './choice';
 
-export { beginSearch };
+export { beginSearch, isBasicPokemon, other };
 import type {
   CardDef,
   EnergyType,
@@ -93,10 +101,6 @@ export type Action =
   | { type: 'ResolveConfirm'; player: PlayerId; yes: boolean }
   | { type: 'ConfirmSetup'; player: PlayerId };
 
-export function other(id: PlayerId): PlayerId {
-  return id === 'player' ? 'bot' : 'player';
-}
-
 function emptyPlayer(id: PlayerId): PlayerState {
   return {
     id,
@@ -110,10 +114,6 @@ function emptyPlayer(id: PlayerId): PlayerState {
   };
 }
 
-function log(state: GameState, message: string): void {
-  state.log.push(message);
-}
-
 function freshTurnFlags(): TurnFlags {
   return {
     energyAttached: false,
@@ -123,10 +123,6 @@ function freshTurnFlags(): TurnFlags {
     stadiumPlayed: false,
     abilitiesUsed: [],
   };
-}
-
-export function isBasicPokemon(card: CardDef): boolean {
-  return card.supertype === 'Pokemon' && (card.subtypes ?? []).includes('Basic');
 }
 
 function makePokemon(card: CardDef, state: GameState): PokemonInPlay {
@@ -305,13 +301,28 @@ function takePrizes(state: GameState, playerId: PlayerId, count: number): void {
   if (taken > 0) log(state, `${playerId} took ${taken} prize card${taken === 1 ? '' : 's'}.`);
 }
 
+/** The Prize cards taken for a Knocked Out Pokemon: its value, less what Lillie's Pearl takes off for an attack. */
+function prizesFor(state: GameState, pokemon: PokemonInPlay, byAttack: boolean): number {
+  const value = pokemon.card.prizeValue ?? 1;
+  if (!byAttack) return value;
+  const fewer = prizeReduction(state, pokemon);
+  if (fewer > 0) log(state, `${pokemon.card.name}'s Lillie's Pearl: ${fewer} fewer Prize card.`);
+  return Math.max(0, value - fewer);
+}
+
 /**
  * Knock Out the Active Pokemon if it has no HP left (rulebook p.14): it and everything attached go
  * to the discard pile and the opponent takes Prize cards (its `prizeValue`: Mega ex 3, ex 2, else 1).
  * If the owner still has Benched Pokemon they must choose a new Active; that choice is queued in
  * `pendingPromotions`. Win conditions are checked afterwards by `resolveWinners`.
  */
-function resolveKnockOut(state: GameState, victimId: PlayerId, attackerId: PlayerId): boolean {
+function resolveKnockOut(
+  state: GameState,
+  victimId: PlayerId,
+  attackerId: PlayerId,
+  /** Knocked Out by damage from an attack of the opponent's Pokemon (Lillie's Pearl cares). */
+  byAttack = false,
+): boolean {
   const victim = state.players[victimId];
   if (!victim.active || !isKnockedOut(victim.active, state)) return false;
 
@@ -324,7 +335,7 @@ function resolveKnockOut(state: GameState, victimId: PlayerId, attackerId: Playe
   victim.active = null;
   state.knockedOutTurn[victimId] = state.turnNumber;
 
-  takePrizes(state, attackerId, knockedOut.card.prizeValue ?? 1);
+  takePrizes(state, attackerId, prizesFor(state, knockedOut, byAttack));
   if (victim.bench.length > 0 && !state.pendingPromotions.includes(victimId)) {
     state.pendingPromotions.push(victimId);
   }
@@ -339,6 +350,7 @@ function resolveBenchKnockOuts(
   state: GameState,
   victimId: PlayerId,
   attackerId: PlayerId,
+  byAttack = false,
 ): boolean {
   const victim = state.players[victimId];
   let knockedOut = false;
@@ -355,7 +367,7 @@ function resolveBenchKnockOuts(
     );
     victim.bench.splice(index, 1);
     state.knockedOutTurn[victimId] = state.turnNumber;
-    takePrizes(state, attackerId, pokemon.card.prizeValue ?? 1);
+    takePrizes(state, attackerId, prizesFor(state, pokemon, byAttack));
   }
   return knockedOut;
 }
@@ -363,9 +375,9 @@ function resolveBenchKnockOuts(
 /** Knock Outs after an attack's effects: Active and Benched Pokemon of both players. */
 function resolveAttackKnockOuts(state: GameState, attackerId: PlayerId): void {
   const opponentId = other(attackerId);
-  resolveKnockOut(state, opponentId, attackerId);
+  resolveKnockOut(state, opponentId, attackerId, true);
   resolveKnockOut(state, attackerId, opponentId); // an attack can hurt its own user
-  resolveBenchKnockOuts(state, opponentId, attackerId);
+  resolveBenchKnockOuts(state, opponentId, attackerId, true);
   resolveBenchKnockOuts(state, attackerId, opponentId);
 }
 
@@ -473,6 +485,7 @@ function resolveChoice(state: GameState, player: PlayerId, picks: number[]): boo
  * attack continuation); once nothing is pending the attack's turn can end.
  */
 function continueAfter(state: GameState, then: PendingChoice['then']): void {
+  popQueuedChoice(state); // a choice that was started while another was pending comes next
   const next = state.pendingChoice ?? state.pendingSearch;
   if (next) {
     next.then ??= then;
@@ -700,20 +713,6 @@ export function retreatUnavailableReason(
   return null;
 }
 
-/** Flip a coin and put the result in the log. */
-function flipCoinLogged(state: GameState): 'heads' | 'tails' {
-  const result = flipCoin(state);
-  log(state, `Coin flip: ${result}.`);
-  return result;
-}
-
-/** Flip a coin with the game's seeded generator. */
-function flipCoin(state: GameState): 'heads' | 'tails' {
-  const [value, next] = mulberry32Step(state.rngState);
-  state.rngState = next;
-  return value < 0.5 ? 'heads' : 'tails';
-}
-
 /**
  * Whether this hand card can evolve that Pokemon right now (rulebook p.11):
  *  - it is an Evolution card whose "Evolves from" name exactly matches the target's current card;
@@ -765,7 +764,7 @@ export function trainerUnavailableReason(
       break;
     case 'Stadium':
       if (state.turnFlags.stadiumPlayed) reason = 'Already played a Stadium this turn';
-      else if (state.stadium !== null && CARD_DB[state.stadium]?.name === card.name) {
+      else if (stadiumName(state) === card.name) {
         reason = 'A Stadium with the same name is already in play';
       } else if (isLegendaryStadium(card) && !legendaryPairInHand(state, player, cardId)) {
         // Legendary Stadiums are played as a pair: both halves, from the hand, at once.
@@ -1030,7 +1029,7 @@ export function applyAction(state: GameState, action: Action): GameState {
         log(next, `${action.player} played ${card.name}.`);
         effect.play(next, action.player, card.name);
       } else if (card.effect === 'heal30' && player.active) {
-        player.active.damageCounters = Math.max(0, player.active.damageCounters - 3);
+        healDamage(player.active, 30);
         log(next, `${action.player} used ${card.name}.`);
       } else if (card.effect === 'draw2') {
         drawCards(next, player, 2);
@@ -1135,6 +1134,8 @@ export function applyAction(state: GameState, action: Action): GameState {
       if (damage > 0) {
         defender.damageCounters += Math.round(damage / 10);
         log(next, `${attacker.card.name} used ${attack.name} for ${damage} damage.`);
+        // Tools that act when the Active Pokemon is damaged by an attack (Handheld Fan, Lucky Helmet).
+        onActivePokemonDamaged(next, action.player, attacker, defender);
       } else {
         log(next, `${attacker.card.name} used ${attack.name}.`);
       }

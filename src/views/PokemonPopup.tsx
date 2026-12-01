@@ -15,6 +15,7 @@ import { cardImageUrl } from '../cards/images';
 import { remainingHp } from '../engine/damage';
 import { effectiveHp, hpModifiers, retreatCostOf } from '../engine/passives';
 import { describeEffects } from '../engine/lasting';
+import { toolsActive } from '../engine/tools';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 
 export interface PopupTarget {
@@ -589,7 +590,10 @@ export function PokemonPopup({
                 <span>No Energy</span>
               )}
               {pokemon.tools.length > 0 ? (
-                <span>Tool: {pokemon.tools.map((id) => CARD_DB[id]?.name ?? id).join(', ')}</span>
+                <span>
+                  Tool: {pokemon.tools.map((id) => CARD_DB[id]?.name ?? id).join(', ')}
+                  {toolsActive(state) ? '' : ' (no effect: Jamming Tower)'}
+                </span>
               ) : null}
               {pokemon.status.length > 0 ? (
                 <span className="text-purple-300">{pokemon.status.join(', ')}</span>

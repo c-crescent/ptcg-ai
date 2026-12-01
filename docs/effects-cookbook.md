@@ -1,0 +1,68 @@
+# Card effects cookbook
+
+How to add a card effect with the pieces that already exist. If a card needs something that is not listed under a recipe, it
+needs a new mechanism: say so in `docs/card-effects.md` (the "missing features" table) rather than bending an old one.
+
+## Where things live
+
+| What                                                                                                                                                                                                                   | File                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Small shared functions (`other`, `log`, `inPlay`, `drawUpTo`, `flipCoinLogged`, `healDamage`, `shuffleHandIntoDeck`, `energyTypesOf`, `isBasicPokemon`, `isBasicEnergy(OfType)`, `pokemonAt`, `stadiumName`, `hasTag`) | `engine/helpers.ts` (imports nothing from the engine, so anything may use it) |
+| Trainer cards, attack effects, choice handlers (`TRAINER_EFFECTS`, `ATTACK_EFFECTS`, `CHOICE_HANDLERS`)                                                                                                                | `engine/effects.ts`                                                           |
+| Activated / hand / on-play Abilities and activated Stadium effects (`IMPLEMENTATIONS`, `HAND_ABILITIES`, `ON_PLAY_ABILITIES`, `STADIUM_EFFECTS`)                                                                       | `engine/abilities.ts`                                                         |
+| Deck search (filters, scopes, modes)                                                                                                                                                                                   | `engine/search.ts` (+ `DeckSearchPopup.tsx`)                                  |
+| Picking Pokémon / hand cards / Energy / discard cards                                                                                                                                                                  | `engine/choice.ts`                                                            |
+| Passive modifiers (HP, retreat cost, damage / effect prevention, Abilities off)                                                                                                                                        | `engine/passives.ts`                                                          |
+| Effects that last until a later turn                                                                                                                                                                                   | `engine/lasting.ts`                                                           |
+| Pokémon Tool queries (HP, retreat, Prize reduction, Jamming Tower switch-off); damage triggers (Lucky Helmet, Handheld Fan) are `onActivePokemonDamaged` in `effects.ts`                                               | `engine/tools.ts`                                                             |
+| Legendary (two-half) Stadiums                                                                                                                                                                                          | `engine/legendary.ts`                                                         |
+| The rules and the `applyAction` reducer                                                                                                                                                                                | `engine/actions.ts`                                                           |
+| Test helpers (`cardNamed`, `mainState`, `makeMon`, `withActive`, `withBench`, `withHand`, `advanceTo`, `nextTurn`, ...)                                                                                                | `engine/testUtils.ts`                                                         |
+
+Effects are keyed by card **name** (`'Cyrano'`, `'Genesect ex|Protect Charge'`), so every printing shares them.
+
+## Recipes
+
+**"Search your deck for ..."**: `beginSearch(state, deckSearch(player, source, { filter, max, destination, reveal }))`. `filter` takes
+`supertype`, `subtype`, `name`, `nameIncludes`, `type`, `tag`, `maxHp`, `evolution`. Options: `min` (0 lets the player fail to find),
+`destination` (`hand`, `bench`, `discard`, `top`, `hold`), `rest` (`shuffle`, `bottom`, `keep`), `distinct: 'type'`, `modes` ("2 Basic or 1
+Evolution"), `then` (a second search after this one). "Look at the top N": `scope: { kind: 'top', count: N }` (build the `PendingSearch`
+by hand). Examples: Cyrano, Poffin, Brock's Scouting, Adventure Lantern.
+
+**"Draw / shuffle / heal"**: `drawUpTo`, `shuffleHandIntoDeck`, `healDamage(pokemon, 30)` from `helpers.ts`; `flipCoinLogged(state)` for a
+logged coin flip.
+
+**"Choose a Pokémon / a card from your hand / an attached Energy / a card in the discard pile"**: `startChoice(state, { player, source, prompt,
+options, min, max, handler })` with options from `pokemonOptions`, `handOptions`, `energyOptions`, `discardOptions`, and a function in
+`CHOICE_HANDLERS[handler]` that carries the effect out (it may start the next question, and may give `data` forward). A choice with exactly as
+many options as must be picked is made for you. The chooser can be either player (Bounce Back asks the defender). The UI needs no change.
+
+**"Look at the top N and attach / take cards"**: `state.pendingAttach = { cards, filter, count: 'one' | 'any', leftover: 'hand' | 'bottom', fixedTarget?,
+optional? }` (see Metal Maker, Ruler's Roar, Crispin).
+
+**"You may ..." (yes / no)**: when a Pokémon is played from the hand, add it to `ON_PLAY_ABILITIES`; for an attack's option use
+`AttackEffect.addon` (`prompt`, `available`, `pay`) and read `ctx.addon` in `damage`.
+
+**An attack's damage or side effect**: `ATTACK_EFFECTS['Name|Attack'] = { damage?, after?, addon? }`. `damage` returns the base number (before
+Weakness / Resistance); `after` runs once the damage is done. For a search or choice started in `after`, the turn ends only after it is answered.
+
+**"During your opponent's next turn ..." / "can't attack next turn"**: `addEffect(state, pokemon, { kind, source, inTurns, keeps? })`. Kinds: `damageReduction`,
+`cantAttack`, `cantRetreat`, `preventFromEx`. They end with their turn and when the Pokémon moves to the Bench or evolves, unless `keeps` (Trainer effects).
+
+**A passive ("... has no Retreat Cost", "-30 HP", "prevent all damage ...")**: add a function to `passives.ts` and call it where the rule is applied. Existing hooks:
+`effectiveHp`, `retreatCostOf`, `damagePreventedReason`, `attackEffectsPreventedReason`, `abilitiesActive`. A rule with no hook yet needs a new one.
+
+**An Ability the player uses**: `IMPLEMENTATIONS['Pokémon|Ability']` (`unavailable`, `use`); from the hand: `HAND_ABILITIES`; when played: `ON_PLAY_ABILITIES`.
+
+**A Stadium**: passive: `passives.ts` (it reads `stadiumName(state)`). Used by the player: `STADIUM_EFFECTS`. Two halves (Legendary): automatic by name.
+
+**A Trainer**: `TRAINER_EFFECTS['Name'] = { unavailable?, play }`. `unavailable` is for "you can use this card only if ..."; `play` runs after the
+card is paid for. The card waits in the play zone until its searches / choices are answered.
+
+## Adding a card, step by step
+
+1. Add the entry in the right registry (above). Reuse a recipe; do not copy rule logic into the reducer.
+2. Write a test next to the others (`effects.test.ts`, `choice.test.ts`, ...): the normal case, the "can't use it now" case, and what the bot does.
+   Use `cardNamed('Name', 'Attack')` to get the card (a printing that has that attack).
+3. If it adds UI (a prompt, a popup line), check it in the browser once; the generic bars and popups usually already cover it.
+4. Update the card's row in `docs/card-effects.md`.

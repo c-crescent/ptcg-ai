@@ -1,3 +1,4 @@
+import { hasTag } from './helpers';
 import type { GameState, PlayerId, PokemonEffect, PokemonInPlay } from './types';
 
 /**
@@ -43,7 +44,7 @@ export function exAttackPrevention(
   target: PokemonInPlay,
   attacker: PokemonInPlay | null | undefined,
 ): string | null {
-  if (!attacker || !(attacker.card.tags ?? []).includes('ex')) return null;
+  if (!attacker || !hasTag(attacker.card, 'ex')) return null;
   const effect = activeEffects(state, target).find((entry) => entry.kind === 'preventFromEx');
   return effect ? effect.source : null;
 }

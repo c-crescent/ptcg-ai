@@ -1,17 +1,28 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { computeAttackDamage, remainingHp } from './damage';
 import { addEffect } from './lasting';
+import { toolsActive, workingTools } from './tools';
 import { attackEffectsPreventedReason, damagePreventedReason } from './passives';
 import {
   discardOptions,
   energyOptions,
   handOptions,
-  isBasicEnergy,
   optionPokemon,
   pokemonAt,
   pokemonOptions,
 } from './choice';
-import { mulberry32Step, shuffle } from './rng';
+import {
+  drawUpTo,
+  energyTypesOf,
+  flipCoinLogged,
+  healDamage,
+  inPlay,
+  isBasicEnergy,
+  log,
+  other,
+  shuffleHandIntoDeck,
+} from './helpers';
+import { shuffle } from './rng';
 import { beginSearch } from './search';
 import { clearStatus } from './status';
 import type {
@@ -34,49 +45,6 @@ import type {
  * Effects mutate the game state they are given (the reducer hands them a clone) and never import
  * the reducer, so this file has no dependency on actions.ts.
  */
-
-const other = (id: PlayerId): PlayerId => (id === 'player' ? 'bot' : 'player');
-
-function log(state: GameState, message: string): void {
-  state.log.push(message);
-}
-
-/** Draw up to `count` cards; a card effect that asks for more than the deck holds never loses. */
-function draw(state: GameState, player: PlayerId, count: number): void {
-  const owner = state.players[player];
-  owner.hand.push(...owner.deck.splice(0, count));
-}
-
-function flip(state: GameState): 'heads' | 'tails' {
-  const [value, next] = mulberry32Step(state.rngState);
-  state.rngState = next;
-  const result = value < 0.5 ? 'heads' : 'tails';
-  log(state, `Coin flip: ${result}.`);
-  return result;
-}
-
-function shuffleHandIntoDeck(state: GameState, player: PlayerId): void {
-  const owner = state.players[player];
-  owner.deck = shuffle([...owner.deck, ...owner.hand], state);
-  owner.hand = [];
-}
-
-function heal(pokemon: PokemonInPlay, amount: number): number {
-  const healed = Math.min(pokemon.damageCounters * 10, amount);
-  pokemon.damageCounters -= healed / 10;
-  return healed;
-}
-
-const energyTypes = (pokemon: PokemonInPlay): EnergyType[] =>
-  pokemon.energyCards.flatMap((id) => {
-    const provides = CARD_DB[id]?.provides;
-    return provides ? [provides] : [];
-  });
-
-const inPlay = (state: GameState, player: PlayerId): PokemonInPlay[] => {
-  const owner = state.players[player];
-  return owner.active ? [owner.active, ...owner.bench] : [...owner.bench];
-};
 
 interface DeckSearchOptions {
   filter: CardFilter;
@@ -263,7 +231,7 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
       log(state, `${player} shuffled their hand into their deck.`);
       // With exactly 6 Prize cards left (none taken yet) the card draws 8 instead of 6.
       const count = state.players[player].prizes.length === 6 ? 8 : 6;
-      draw(state, player, count);
+      drawUpTo(state, player, count);
       log(state, `${player} drew ${count} cards.`);
     },
   },
@@ -272,7 +240,7 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
     play: (state, player) => {
       for (const id of [player, other(player)]) {
         shuffleHandIntoDeck(state, id);
-        draw(state, id, 4);
+        drawUpTo(state, id, 4);
       }
       log(state, 'Each player shuffled their hand into their deck and drew 4 cards.');
     },
@@ -286,8 +254,8 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
     play: (state, player) => {
       shuffleHandIntoDeck(state, player);
       shuffleHandIntoDeck(state, other(player));
-      draw(state, player, 5);
-      draw(state, other(player), 2);
+      drawUpTo(state, player, 5);
+      drawUpTo(state, other(player), 2);
       log(state, `Each player shuffled their hand into their deck. ${player} drew 5, the other 2.`);
     },
   },
@@ -304,7 +272,7 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
       opponent.deck.push(...hand);
       log(state, `${other(player)} put their hand on the bottom of their deck.`);
       if (hand.length > 0) {
-        draw(state, other(player), 3);
+        drawUpTo(state, other(player), 3);
         log(state, `${other(player)} drew 3 cards.`);
       }
     },
@@ -438,7 +406,7 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
     play: (state, player) => {
       const active = state.players[player].active;
       if (active)
-        log(state, `${player} healed ${heal(active, 80)} damage from ${active.card.name}.`);
+        log(state, `${player} healed ${healDamage(active, 80)} damage from ${active.card.name}.`);
     },
   },
 };
@@ -589,7 +557,7 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
     // Flip until tails: +50 for each heads.
     damage: ({ state, attack }) => {
       let heads = 0;
-      while (flip(state) === 'heads') heads += 1;
+      while (flipCoinLogged(state) === 'heads') heads += 1;
       return attack.damage + 50 * heads;
     },
   },
@@ -605,7 +573,7 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
 
   "Ethan's Ho-Oh ex|Shining Feathers": {
     after: ({ state, player }) => {
-      for (const pokemon of inPlay(state, player)) heal(pokemon, 50);
+      for (const pokemon of inPlay(state, player)) healDamage(pokemon, 50);
       log(state, `${player} healed 50 damage from each of their Pokémon.`);
     },
   },
@@ -701,7 +669,7 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
     damage: ({ state, player }) =>
       50 *
       inPlay(state, player)
-        .flatMap(energyTypes)
+        .flatMap(energyTypesOf)
         .filter((type) => type === 'Fire' || type === 'Lightning').length,
   },
 };
@@ -709,6 +677,45 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
 // ---------------------------------------------------------------------------------------------
 // Choices (pick a Pokemon, a hand card, an attached Energy)
 // ---------------------------------------------------------------------------------------------
+
+/**
+ * Tools that act when the Active Pokemon is damaged by an attack (even if it is then Knocked Out):
+ *  - Lucky Helmet: its player draws 2 cards.
+ *  - Handheld Fan: its player moves an Energy from the Attacking Pokemon to 1 of the attacker's Benched
+ *    Pokemon (they choose which Energy and which Pokemon).
+ * Nothing happens while Jamming Tower is in play. Called after the damage has been dealt.
+ */
+export function onActivePokemonDamaged(
+  state: GameState,
+  attackerOwner: PlayerId,
+  attacker: PokemonInPlay,
+  defender: PokemonInPlay,
+): void {
+  if (!toolsActive(state)) return;
+  const defenderOwner = other(attackerOwner);
+  const tools = workingTools(state, defender);
+  if (tools.includes('Lucky Helmet')) {
+    drawUpTo(state, defenderOwner, 2);
+    log(
+      state,
+      `${defenderOwner}'s ${defender.card.name} Lucky Helmet: ${defenderOwner} drew 2 cards.`,
+    );
+  }
+  if (tools.includes('Handheld Fan')) {
+    const hasBench = state.players[attackerOwner].bench.length > 0;
+    if (!hasBench || attacker.energyCards.length === 0) return;
+    startChoice(state, {
+      player: defenderOwner,
+      source: 'Handheld Fan',
+      prompt:
+        'Choose an Energy attached to the Attacking Pokémon to move to one of its Benched Pokémon.',
+      options: energyOptions(state, attackerOwner, (_, pokemon) => pokemon === attacker),
+      min: 1,
+      max: 1,
+      handler: 'handheldFanEnergy',
+    });
+  }
+}
 
 export interface ChoiceHandler {
   /** Carry the effect out with the options the player picked (may ask the next question). */
@@ -723,6 +730,12 @@ export interface ChoiceHandler {
  */
 export function startChoice(state: GameState, choice: PendingChoice): void {
   if (choice.options.length === 0) return;
+  // Another choice is already waiting for its player (e.g. a Tool's choice before an attack's own): this one
+  // is asked after it, in order.
+  if (state.pendingChoice) {
+    (state.choiceQueue ??= []).push(choice);
+    return;
+  }
   if (choice.min === choice.max && choice.options.length === choice.min) {
     applyChoice(
       state,
@@ -732,6 +745,19 @@ export function startChoice(state: GameState, choice: PendingChoice): void {
     return;
   }
   state.pendingChoice = choice;
+}
+
+/** Ask the next queued choice, if nothing is pending (forced ones are answered at once). */
+export function popQueuedChoice(state: GameState): void {
+  while (
+    state.choiceQueue?.length &&
+    !state.pendingChoice &&
+    !state.pendingSearch &&
+    !state.pendingAttach &&
+    !state.pendingConfirm
+  ) {
+    startChoice(state, state.choiceQueue.shift()!);
+  }
 }
 
 /** Run the effect step for these picks (indices into `choice.options`). */
@@ -846,6 +872,41 @@ function newActiveScore(state: GameState, pokemon: PokemonInPlay): number {
 }
 
 export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
+  handheldFanEnergy: {
+    // The Fan's player picked which Energy; now which of the attacker's Benched Pokemon gets it.
+    resolve: (state, choice, [pick]) => {
+      if (pick.kind !== 'energy') return;
+      startChoice(state, {
+        player: choice.player,
+        source: choice.source,
+        prompt: "Choose which of the opponent's Benched Pokémon gets that Energy.",
+        options: pokemonOptions(state, pick.owner, (_, slot) => slot !== 'active'),
+        min: 1,
+        max: 1,
+        handler: 'handheldFanTarget',
+        data: { owner: pick.owner, slot: pick.slot, index: pick.index },
+        then: choice.then,
+      });
+    },
+  },
+
+  handheldFanTarget: {
+    resolve: (state, choice, [pick]) => {
+      const data = choice.data ?? {};
+      const owner = data.owner as PlayerId;
+      const from = pokemonAt(state, owner, data.slot as 'active' | number);
+      const to = optionPokemon(state, pick);
+      if (!from || !to) return;
+      const [cardId] = from.energyCards.splice(Number(data.index), 1);
+      if (!cardId) return;
+      to.energyCards.push(cardId);
+      log(
+        state,
+        `${choice.player}'s Handheld Fan moved ${CARD_DB[cardId].name} from ${from.card.name} to ${to.card.name}.`,
+      );
+    },
+  },
+
   bounceBack: {
     // The chooser is the Defending Pokemon's owner: their pick becomes Active, the old Active moves to the Bench.
     resolve: (state, choice, [pick]) => {
@@ -1086,6 +1147,9 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
           ? computeAttackDamage(attack, attacker, target, state)
           : base;
       target.damageCounters += Math.round(damage / 10);
+      if (damage > 0 && pick.slot === 'active' && attacker) {
+        onActivePokemonDamaged(state, choice.player, attacker, target);
+      }
       log(state, `${choice.source} did ${damage} damage to ${pick.owner}'s ${target.card.name}.`);
     },
     bot: weakestFirst,

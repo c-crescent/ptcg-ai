@@ -334,6 +334,8 @@ export interface GameState {
   pendingSearch: PendingSearch | null;
   /** A choice of Pokemon / cards waiting for its player (see PendingChoice). */
   pendingChoice: PendingChoice | null;
+  /** Further choices started while one is pending; they are asked one after another. */
+  choiceQueue?: PendingChoice[];
   /** Held Energy cards waiting to be attached (see PendingAttach). */
   pendingAttach: PendingAttach | null;
   /** An optional effect waiting for yes / no (see PendingConfirm). */

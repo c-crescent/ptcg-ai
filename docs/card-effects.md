@@ -4,22 +4,24 @@ Effects live in `src/engine/effects.ts` (Trainers and attacks, keyed by card nam
 `src/engine/abilities.ts` (activated Abilities). Searches use the deck search framework
 (`src/engine/search.ts`, `src/views/DeckSearchPopup.tsx`). Tests: `src/engine/effects.test.ts`.
 
+How to add an effect with what exists: `docs/effects-cookbook.md`.
+
 Legend: ✅ done · ⛔ blocked by a feature that isn't built (named below) · ❓ rule or intent unclear.
 
 ## Missing features that block cards
 
-| #   | Feature                                                                                                                                                                                                                                                                              | Blocks                                        |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| A   | **Choose-a-target / choose-a-card prompt** (a Pokémon in play, a hand card, an attached Energy). **Built** (`engine/choice.ts`): Ultra Ball, Boss's Orders, Switch, Energy Switch, Rare Candy, Golden Flame, Sonic Ripper, Cruel Arrow, Crispin, Metal Maker and Ruler's Roar use it | none left                                     |
-| B   | **Search with alternative limits** ("up to 2 Basic Pokémon or 1 Evolution Pokémon"). **Built**: `PendingSearch.modes`; Brock's Scouting uses it                                                                                                                                      | none left                                     |
-| C   | **Search of other zones.** The discard pile is built as a _choice_ (opens the pile, click cards; Energy Recycler uses it). Searching other zones (Lost Zone, Prizes) is not                                                                                                          | none in these decks                           |
-| D   | **On-play triggers and Abilities used from hand.** Built: `UseAbilityFromHand` (Excited Dive) and the yes / no prompt for on-play Abilities (`pendingConfirm`: Last-Ditch Catch, Ruler's Roar)                                                                                       | none left                                     |
-| E   | **Effects that last until a later turn** ("during your opponent's next turn ...", "can't attack next turn"). **Built** (`engine/lasting.ts`)                                                                                                                                         | none left                                     |
-| F   | **Passive modifiers** (HP, retreat cost, damage and effect prevention). **Built** (`engine/passives.ts`)                                                                                                                                                                             | none left                                     |
-| G   | **Pokémon Tool effects** (none exist yet)                                                                                                                                                                                                                                            | Jamming Tower (has nothing to switch off yet) |
-| H   | **Activated Stadium effects.** **Built** (`UseStadium`, `STADIUM_EFFECTS` in `abilities.ts`); Community Center uses it                                                                                                                                                               | none left                                     |
-| I   | **The opponent chooses (their new Active) in the middle of an attack.** **Built**: a choice can belong to either player (`PendingChoice.player`), and the turn passes only after it is answered                                                                                      | none left                                     |
-| J   | **Optional attack add-on (yes / no prompt).** **Built**: `AttackEffect.addon`; Metallic Hammer uses it                                                                                                                                                                               | none left                                     |
+| #   | Feature                                                                                                                                                                                                                                                                              | Blocks              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| A   | **Choose-a-target / choose-a-card prompt** (a Pokémon in play, a hand card, an attached Energy). **Built** (`engine/choice.ts`): Ultra Ball, Boss's Orders, Switch, Energy Switch, Rare Candy, Golden Flame, Sonic Ripper, Cruel Arrow, Crispin, Metal Maker and Ruler's Roar use it | none left           |
+| B   | **Search with alternative limits** ("up to 2 Basic Pokémon or 1 Evolution Pokémon"). **Built**: `PendingSearch.modes`; Brock's Scouting uses it                                                                                                                                      | none left           |
+| C   | **Search of other zones.** The discard pile is built as a _choice_ (opens the pile, click cards; Energy Recycler uses it). Searching other zones (Lost Zone, Prizes) is not                                                                                                          | none in these decks |
+| D   | **On-play triggers and Abilities used from hand.** Built: `UseAbilityFromHand` (Excited Dive) and the yes / no prompt for on-play Abilities (`pendingConfirm`: Last-Ditch Catch, Ruler's Roar)                                                                                       | none left           |
+| E   | **Effects that last until a later turn** ("during your opponent's next turn ...", "can't attack next turn"). **Built** (`engine/lasting.ts`)                                                                                                                                         | none left           |
+| F   | **Passive modifiers** (HP, retreat cost, damage and effect prevention). **Built** (`engine/passives.ts`)                                                                                                                                                                             | none left           |
+| G   | **Pokémon Tool effects.** **Built** (`engine/tools.ts`): Hero's Cape, Air Balloon, Lillie's Pearl, Handheld Fan, Lucky Helmet; Jamming Tower switches them off                                                                                                                       | none left           |
+| H   | **Activated Stadium effects.** **Built** (`UseStadium`, `STADIUM_EFFECTS` in `abilities.ts`); Community Center uses it                                                                                                                                                               | none left           |
+| I   | **The opponent chooses (their new Active) in the middle of an attack.** **Built**: a choice can belong to either player (`PendingChoice.player`), and the turn passes only after it is answered                                                                                      | none left           |
+| J   | **Optional attack add-on (yes / no prompt).** **Built**: `AttackEffect.addon`; Metallic Hammer uses it                                                                                                                                                                               | none left           |
 
 ## Mega Excadrill
 
@@ -28,7 +30,7 @@ Legend: ✅ done · ⛔ blocked by a feature that isn't built (named below) · �
 | Team Rocket's Petrel, Team Rocket's Transceiver     | ✅                                                                                |
 | Buddy-Buddy Poffin, Precious Trolley                | ✅                                                                                |
 | Jumbo Ice Cream                                     | ✅ (❓ playable only with an Active Pokémon holding 3+ Energy)                    |
-| Jamming Tower / Gravity Mountain / Community Center | Gravity Mountain ✅, Community Center ✅; Jamming Tower ⛔ G                      |
+| Jamming Tower / Gravity Mountain / Community Center | Gravity Mountain ✅, Community Center ✅; Jamming Tower ✅                        |
 | Brock's Scouting                                    | ✅                                                                                |
 | Energy Recycler                                     | ✅                                                                                |
 | Rare Candy                                          | ✅                                                                                |
@@ -172,6 +174,16 @@ reason when it can't be used), and using it does not end the turn (`UseStadium`;
 `abilities.ts`). Either player may use the Stadium in play, whoever played it, once during each of their own turns (tracked in
 the turn's `abilitiesUsed`). Community Center: after you played a Supporter from your hand this turn, heal 10 damage from each of
 your Pokémon; it is only offered while at least one of your Pokémon is damaged. The bot uses it right after playing a Supporter.
+
+## Pokémon Tool effects
+
+`engine/tools.ts` holds pure queries (`toolsActive`, `workingTools`, `hpToolBonus`, `retreatToolReduction`, `prizeReduction`), so
+they are computed on demand like passives. Hero's Cape (+100 HP) feeds `hpModifiers`; Air Balloon (-2 Retreat Cost) feeds
+`retreatCostOf`; Lillie's Pearl takes one fewer Prize when a Lillie's Pokémon is Knocked Out by an attack (`byAttack` flag on
+`resolveKnockOut`). Lucky Helmet (draw 2) and Handheld Fan (move an Energy from the attacker to its Bench, chosen by the
+defender's owner) fire from `onActivePokemonDamaged` in `effects.ts` after attack damage to the Active Pokémon. When a choice
+is already pending, `startChoice` queues the new one (`choiceQueue`), e.g. Handheld Fan then Bounce Back. Jamming Tower makes
+`toolsActive` false, so every Tool has no effect (the Pokémon popup says so); Hero's Cape's HP bonus vanishing can Knock Out at once.
 
 ## Decisions made (please confirm or correct)
 

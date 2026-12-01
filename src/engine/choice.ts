@@ -7,17 +7,10 @@ import type {
   PokemonInPlay,
 } from './types';
 import { CARD_DB } from '../cards/data';
+import { pokemonAt } from './helpers';
 import { matchesFilter } from './search';
 
-/** The Pokemon in a slot of a player's side, or null. */
-export function pokemonAt(
-  state: GameState,
-  owner: PlayerId,
-  slot: 'active' | number,
-): PokemonInPlay | null {
-  const side = state.players[owner];
-  return (slot === 'active' ? side.active : side.bench[slot]) ?? null;
-}
+export { pokemonAt } from './helpers';
 
 /** Options for every Pokemon of `owner` that passes `test` (Active first, then the Bench in order). */
 export function pokemonOptions(
@@ -75,10 +68,7 @@ export function energyOptions(
   });
 }
 
-export const isBasicEnergy = (cardId: string): boolean => {
-  const card = CARD_DB[cardId];
-  return card?.supertype === 'Energy' && (card.subtypes ?? []).includes('Basic');
-};
+export { isBasicEnergy } from './helpers';
 
 /** The Pokemon an option points at (Pokemon and Energy options), or null. */
 export function optionPokemon(state: GameState, option: ChoiceOption): PokemonInPlay | null {

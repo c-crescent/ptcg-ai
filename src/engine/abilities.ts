@@ -1,5 +1,16 @@
 import { CARD_DB } from '../cards/data';
-import { handOptions, isBasicEnergy } from './choice';
+import { handOptions } from './choice';
+import {
+  drawUpTo,
+  hasTag,
+  healDamage,
+  inPlay,
+  isBasicEnergy,
+  isBasicEnergyOfType,
+  log,
+  pokemonAt,
+  stadiumName,
+} from './helpers';
 import { abilitiesActive } from './passives';
 import { deckSearch, startChoice } from './effects';
 import { beginSearch } from './search';
@@ -27,37 +38,13 @@ interface AbilityImplementation {
   use: (state: GameState, ctx: AbilityContext) => void;
 }
 
-function log(state: GameState, message: string): void {
-  state.log.push(message);
-}
-
-/** Draw up to `count` cards. A card effect that asks for more than the deck holds never loses. */
-function draw(state: GameState, player: PlayerId, count: number): void {
-  const owner = state.players[player];
-  owner.hand.push(...owner.deck.splice(0, count));
-}
-
-const isBasicFightingEnergy = (cardId: string): boolean => {
-  const card = CARD_DB[cardId];
-  return (
-    card?.supertype === 'Energy' &&
-    (card.subtypes ?? []).includes('Basic') &&
-    card.provides === 'Fighting'
-  );
-};
-
-const inPlay = (state: GameState, player: PlayerId): PokemonInPlay[] => {
-  const owner = state.players[player];
-  return owner.active ? [owner.active, ...owner.bench] : [...owner.bench];
-};
-
 const IMPLEMENTATIONS: Record<string, AbilityImplementation> = {
   // Mega Kangaskhan ex: "Once during your turn, if this Pokemon is in the Active Spot, ... Draw 2 cards."
   'Mega Kangaskhan ex|Run Errand': {
     unavailable: (_state, ctx) =>
       ctx.target === 'active' ? null : 'Only while this Pokémon is in the Active Spot',
     use: (state, ctx) => {
-      draw(state, ctx.player, 2);
+      drawUpTo(state, ctx.player, 2);
       log(state, `${ctx.player} used Run Errand and drew 2 cards.`);
     },
   },
@@ -69,7 +56,7 @@ const IMPLEMENTATIONS: Record<string, AbilityImplementation> = {
         ? null
         : "None of your Pokémon were Knocked Out during your opponent's last turn",
     use: (state, ctx) => {
-      draw(state, ctx.player, 3);
+      drawUpTo(state, ctx.player, 3);
       log(state, `${ctx.player} used Flip the Script and drew 3 cards.`);
     },
   },
@@ -80,16 +67,16 @@ const IMPLEMENTATIONS: Record<string, AbilityImplementation> = {
       if (!inPlay(state, ctx.player).some((pokemon) => pokemon.card.name === 'Solrock')) {
         return 'Needs Solrock in play';
       }
-      if (!state.players[ctx.player].hand.some(isBasicFightingEnergy)) {
+      if (!state.players[ctx.player].hand.some((id) => isBasicEnergyOfType(id, 'Fighting'))) {
         return 'Needs a Basic Fighting Energy in your hand';
       }
       return null;
     },
     use: (state, ctx) => {
       const owner = state.players[ctx.player];
-      const index = owner.hand.findIndex(isBasicFightingEnergy);
+      const index = owner.hand.findIndex((id) => isBasicEnergyOfType(id, 'Fighting'));
       owner.discard.push(...owner.hand.splice(index, 1));
-      draw(state, ctx.player, 3);
+      drawUpTo(state, ctx.player, 3);
       log(state, `${ctx.player} used Lunar Cycle: discarded a Fighting Energy and drew 3 cards.`);
     },
   },
@@ -181,15 +168,6 @@ function describeUnimplemented(effect: string): string {
   return 'Passive: always in effect';
 }
 
-function pokemonAt(
-  state: GameState,
-  player: PlayerId,
-  target: AbilityTarget,
-): PokemonInPlay | null {
-  const owner = state.players[player];
-  return (target === 'active' ? owner.active : owner.bench[target]) ?? null;
-}
-
 /**
  * Why this player cannot use this Pokemon's Ability right now, or null if they can. Generic rules:
  * it must be their turn in the main phase, the Ability must be an implemented activated one, and
@@ -248,9 +226,7 @@ interface HandAbilityImplementation {
 }
 
 const isColorlessMegaEx = (pokemon: PokemonInPlay): boolean =>
-  (pokemon.card.tags ?? []).includes('Mega') &&
-  (pokemon.card.tags ?? []).includes('ex') &&
-  pokemon.card.type === 'Colorless';
+  hasTag(pokemon.card, 'Mega') && hasTag(pokemon.card, 'ex') && pokemon.card.type === 'Colorless';
 
 const HAND_ABILITIES: Record<string, HandAbilityImplementation> = {
   // Talonflame ex: "...if this Pokemon is in your hand, and if you have any [C] Mega Evolution
@@ -438,11 +414,6 @@ interface StadiumEffectImplementation {
   use: (state: GameState, player: PlayerId) => void;
 }
 
-const inPlayOf = (state: GameState, player: PlayerId): PokemonInPlay[] => {
-  const side = state.players[player];
-  return side.active ? [side.active, ...side.bench] : [...side.bench];
-};
-
 const STADIUM_EFFECTS: Record<string, StadiumEffectImplementation> = {
   // Community Center: "Once during each player's turn, if they played a Supporter card from their hand
   // this turn, they may heal 10 damage from each of their Pokemon."
@@ -450,17 +421,14 @@ const STADIUM_EFFECTS: Record<string, StadiumEffectImplementation> = {
     unavailable: (state, player) => {
       if (!state.turnFlags.supporterPlayed)
         return 'Play a Supporter from your hand this turn first';
-      return inPlayOf(state, player).some((pokemon) => pokemon.damageCounters > 0)
+      return inPlay(state, player).some((pokemon) => pokemon.damageCounters > 0)
         ? null
         : 'None of your Pokémon are damaged';
     },
     use: (state, player) => {
       let healed = 0;
-      for (const pokemon of inPlayOf(state, player)) {
-        if (pokemon.damageCounters > 0) {
-          pokemon.damageCounters -= 1;
-          healed += 1;
-        }
+      for (const pokemon of inPlay(state, player)) {
+        if (healDamage(pokemon, 10) > 0) healed += 1;
       }
       log(
         state,
@@ -470,12 +438,9 @@ const STADIUM_EFFECTS: Record<string, StadiumEffectImplementation> = {
   },
 };
 
-const stadiumKey = (state: GameState): string | null =>
-  state.stadium ? `${CARD_DB[state.stadium]?.name}` : null;
-
 /** The name of the Stadium in play when it has an effect that can be used, else null. */
 export function stadiumEffectName(state: GameState): string | null {
-  const name = stadiumKey(state);
+  const name = stadiumName(state);
   return name && name in STADIUM_EFFECTS ? name : null;
 }
 

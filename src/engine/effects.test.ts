@@ -15,23 +15,11 @@ import {
   withActive,
   withBench,
   withHand,
+  cardNamed,
+  cardNamed as card,
 } from './testUtils';
 import type { CardDef, GameState, PlayerId } from './types';
 
-const card = (name: string): CardDef => {
-  const found = CARD_LIST.find((candidate) => candidate.name === name);
-  if (!found) throw new Error(`card not found: ${name}`);
-  return found;
-};
-/** The printing of a Pokémon that has this attack (names are shared between printings). */
-const cardWithAttack = (name: string, attackName: string): CardDef => {
-  const found = CARD_LIST.find(
-    (candidate) =>
-      candidate.name === name && (candidate.attacks ?? []).some((a) => a.name === attackName),
-  );
-  if (!found) throw new Error(`${name} with ${attackName} not found`);
-  return found;
-};
 const fire = basicEnergyOf('Fire')!;
 const lightning = basicEnergyOf('Lightning')!;
 const metal = basicEnergyOf('Metal')!;
@@ -231,7 +219,7 @@ describe('attacks', () => {
     energy: string[],
     defender: CardDef = big,
   ) {
-    const attacker = cardWithAttack(attackerName, attackName);
+    const attacker = cardNamed(attackerName, attackName);
     let state = turnState([fire.id, fire.id]);
     state = withActive(state, 'player', makeMon(attacker, { energyCards: energy }));
     state = withActive(state, 'bot', makeMon({ ...defender, weakness: undefined }));

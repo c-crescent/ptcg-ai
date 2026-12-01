@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { applyAction } from './actions';
 import { stadiumEffectName, stadiumEffectUnavailableReason } from './abilities';
 import { chooseAction } from '../ai/bot';
-import { CARD_LIST } from '../cards/data';
 import {
   advanceTo,
   mainState,
@@ -11,14 +10,10 @@ import {
   withActive,
   withBench,
   withHand,
+  cardNamed as named,
 } from './testUtils';
-import type { CardDef, GameState } from './types';
+import type { GameState } from './types';
 
-const named = (name: string): CardDef => {
-  const found = CARD_LIST.find((c) => c.name === name);
-  if (!found) throw new Error(`card not found: ${name}`);
-  return found;
-};
 const community = named('Community Center');
 const judge = named('Judge');
 const use = (state: GameState, player: 'player' | 'bot' = 'player') =>

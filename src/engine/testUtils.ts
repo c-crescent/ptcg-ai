@@ -4,7 +4,7 @@ import { CARD_LIST } from '../cards/data';
 import { mulberry32Step } from './rng';
 import type { CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } from './types';
 
-export const other = (id: PlayerId): PlayerId => (id === 'player' ? 'bot' : 'player');
+export { other } from './helpers';
 export const apply = (state: GameState, action: Action): GameState => applyAction(state, action);
 
 /** A game in the main phase; `first` is the player who takes turn 1. */
@@ -98,3 +98,17 @@ export function damagingAttack(card: CardDef): number {
 }
 
 export { isBasicPokemon };
+
+/**
+ * A card from the card data by name. Names are shared between printings, so give an attack name to get a
+ * printing that has that attack. Throws when there is none, so a typo fails the test loudly.
+ */
+export function cardNamed(name: string, attackName?: string): CardDef {
+  const found = CARD_LIST.find(
+    (card) =>
+      card.name === name &&
+      (!attackName || (card.attacks ?? []).some((a) => a.name === attackName)),
+  );
+  if (!found) throw new Error(`card not found: ${name}${attackName ? ` with ${attackName}` : ''}`);
+  return found;
+}

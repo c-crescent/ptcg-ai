@@ -19,16 +19,10 @@ import {
   withActive,
   withBench,
   withHand,
+  cardNamed as named,
 } from './testUtils';
-import type { CardDef, GameState } from './types';
+import type { GameState } from './types';
 
-const named = (name: string, attackName?: string): CardDef => {
-  const found = CARD_LIST.find(
-    (c) => c.name === name && (!attackName || (c.attacks ?? []).some((a) => a.name === attackName)),
-  );
-  if (!found) throw new Error(`card not found: ${name}`);
-  return found;
-};
 const fire = basicEnergyOf('Fire')!;
 const metal = basicEnergyOf('Metal')!;
 const psychic = basicEnergyOf('Psychic')!;

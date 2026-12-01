@@ -1,0 +1,104 @@
+import { CARD_DB } from '../cards/data';
+import { mulberry32Step, shuffle } from './rng';
+import type { CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } from './types';
+
+/**
+ * Small functions every part of the engine needs, in one place so card effects, Abilities, the reducer and
+ * the bot all do these things the same way. This file imports nothing from the rest of the engine (only
+ * the card data and the random numbers), so anything can import it without creating a cycle.
+ */
+
+/** The other player. */
+export const other = (id: PlayerId): PlayerId => (id === 'player' ? 'bot' : 'player');
+
+/** Add a line to the game log. */
+export function log(state: GameState, message: string): void {
+  state.log.push(message);
+}
+
+/** The Pokemon `player` has in play: the Active Pokemon first, then the Bench. */
+export function inPlay(state: GameState, player: PlayerId): PokemonInPlay[] {
+  const side = state.players[player];
+  return side.active ? [side.active, ...side.bench] : [...side.bench];
+}
+
+/**
+ * Draw up to `count` cards. A card effect that asks for more than the deck holds draws what is there and
+ * never loses (only the draw at the start of a turn can; see drawCards in actions.ts).
+ */
+export function drawUpTo(state: GameState, player: PlayerId, count: number): void {
+  const side = state.players[player];
+  side.hand.push(...side.deck.splice(0, count));
+}
+
+/** Flip a coin with the game's seeded generator (silently). */
+export function flipCoin(state: GameState): 'heads' | 'tails' {
+  const [value, next] = mulberry32Step(state.rngState);
+  state.rngState = next;
+  return value < 0.5 ? 'heads' : 'tails';
+}
+
+/** Flip a coin and say what came up in the log. */
+export function flipCoinLogged(state: GameState): 'heads' | 'tails' {
+  const result = flipCoin(state);
+  log(state, `Coin flip: ${result}.`);
+  return result;
+}
+
+/** Shuffle a player's hand into their deck (their hand is then empty). */
+export function shuffleHandIntoDeck(state: GameState, player: PlayerId): void {
+  const side = state.players[player];
+  side.deck = shuffle([...side.deck, ...side.hand], state);
+  side.hand = [];
+}
+
+/** Heal up to `amount` damage (in HP) from a Pokemon. Returns how much was actually healed. */
+export function healDamage(pokemon: PokemonInPlay, amount: number): number {
+  const healed = Math.min(pokemon.damageCounters * 10, amount);
+  pokemon.damageCounters -= healed / 10;
+  return healed;
+}
+
+/** The types of Energy attached to a Pokemon, one per Energy card that provides a type. */
+export function energyTypesOf(pokemon: PokemonInPlay): EnergyType[] {
+  return pokemon.energyCards.flatMap((id) => {
+    const provides = CARD_DB[id]?.provides;
+    return provides ? [provides] : [];
+  });
+}
+
+/** A Basic Pokemon card. */
+export function isBasicPokemon(card: CardDef): boolean {
+  return card.supertype === 'Pokemon' && (card.subtypes ?? []).includes('Basic');
+}
+
+/** A Basic Energy card (by id). */
+export function isBasicEnergy(cardId: string): boolean {
+  const card = CARD_DB[cardId];
+  return card?.supertype === 'Energy' && (card.subtypes ?? []).includes('Basic');
+}
+
+/** A Basic Energy card (by id) that provides this type. */
+export function isBasicEnergyOfType(cardId: string, type: EnergyType): boolean {
+  return isBasicEnergy(cardId) && CARD_DB[cardId].provides === type;
+}
+
+/** The Pokemon in a slot of a player's side ('active' or a Bench index), or null if there is none. */
+export function pokemonAt(
+  state: GameState,
+  owner: PlayerId,
+  slot: 'active' | number,
+): PokemonInPlay | null {
+  const side = state.players[owner];
+  return (slot === 'active' ? side.active : side.bench[slot]) ?? null;
+}
+
+/** The name of the Stadium in play, or null. */
+export function stadiumName(state: GameState): string | null {
+  return state.stadium ? (CARD_DB[state.stadium]?.name ?? null) : null;
+}
+
+/** Whether a card has this rule-box / deck marker in `CardDef.tags` ('ex', 'Mega', 'Tera', 'ACE SPEC'). */
+export function hasTag(card: CardDef, tag: string): boolean {
+  return (card.tags ?? []).includes(tag);
+}
