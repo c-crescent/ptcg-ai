@@ -81,6 +81,7 @@ import type {
   Attack,
   AttackRef,
   PendingConfirm,
+  ProvidedEnergy,
 } from './types';
 
 const HAND_SIZE = 7;
@@ -302,12 +303,14 @@ function dealOpeningHands(
   return mulligans;
 }
 
-export function canPayCost(energy: EnergyType[], cost: EnergyType[]): boolean {
+export function canPayCost(energy: ProvidedEnergy[], cost: EnergyType[]): boolean {
   const pool = energy.slice();
   const typed = cost.filter((type) => type !== 'Colorless');
   const colorlessNeeded = cost.length - typed.length;
   for (const type of typed) {
-    const index = pool.indexOf(type);
+    // Its own type first, so an Energy of every type is kept for what nothing else can pay.
+    const exact = pool.indexOf(type);
+    const index = exact >= 0 ? exact : pool.indexOf('Any');
     if (index === -1) return false;
     pool.splice(index, 1);
   }
@@ -651,11 +654,29 @@ function finishAttackStep(state: GameState, player: PlayerId): void {
   concludeAttack(state, player);
 }
 
+/** Put back the Energy an attack discarded from a Pokemon that is still in play (Boomerang Energy). */
+function returnEnergy(state: GameState): void {
+  for (const { instanceId, cardId } of state.returningEnergy ?? []) {
+    for (const owner of Object.values(state.players)) {
+      const pokemon = inPlay(state, owner.id).find((p) => p.instanceId === instanceId);
+      const index = owner.discard.lastIndexOf(cardId);
+      if (!pokemon || index < 0) continue;
+      owner.discard.splice(index, 1);
+      pokemon.energyCards.push(cardId);
+      log(state, `${CARD_DB[cardId].name} returned to ${pokemon.card.name}.`);
+    }
+  }
+  state.returningEnergy = [];
+}
+
 /**
  * An attack and its own effects are done. Now the Tools that act on its damage, then (once they have been
  * answered) the Knock Outs and the end of the turn.
  */
 function concludeAttack(state: GameState, attackerId: PlayerId): void {
+  // Boomerang Energy comes back after the attack's effects and before Tools look at the damage, so Handheld
+  // Fan can move it.
+  returnEnergy(state);
   const hit = state.damagedByAttack;
   state.damagedByAttack = null;
   if (hit) {

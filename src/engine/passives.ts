@@ -9,7 +9,15 @@ import {
 } from './helpers';
 import { allAttackPrevention, exAttackPrevention } from './lasting';
 import { hpToolBonus, retreatToolReduction } from './tools';
-import type { Attack, CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } from './types';
+import type {
+  Attack,
+  CardDef,
+  EnergyType,
+  GameState,
+  PlayerId,
+  PokemonInPlay,
+  ProvidedEnergy,
+} from './types';
 
 /**
  * Passive modifiers: effects that are simply "in effect" while a card is in play (a Stadium, a
@@ -46,8 +54,14 @@ const hasPassive = (state: GameState, owner: PlayerId, name: string): boolean =>
   );
 
 /** What one Energy card attached to this Pokemon provides right now: one entry for each Energy. */
-export function energyFrom(state: GameState, pokemon: PokemonInPlay, cardId: string): EnergyType[] {
+export function energyFrom(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  cardId: string,
+): ProvidedEnergy[] {
   const type = CARD_DB[cardId]?.provides ?? 'Colorless';
+  // Prism Energy: every type, one at a time, but only while on a Basic Pokemon.
+  if (CARD_DB[cardId]?.name === 'Prism Energy' && isBasicPokemon(pokemon.card)) return ['Any'];
   if (!isBasicEnergyOfType(cardId, 'Grass')) return [type];
   const owner = ownerOf(state, pokemon);
   return owner && hasPassive(state, owner, 'Wild Growth') ? [type, type] : [type];
@@ -57,7 +71,18 @@ export function energyFrom(state: GameState, pokemon: PokemonInPlay, cardId: str
  * The Energy attached to a Pokemon, which is what costs and "for each Energy" count. It can be more than the
  * number of Energy cards.
  */
-export function energyOn(state: GameState, pokemon: PokemonInPlay): EnergyType[] {
+/** Whether one provided Energy counts as this type. */
+export const isEnergyType = (energy: ProvidedEnergy, type: EnergyType): boolean =>
+  energy === type || energy === 'Any';
+
+/** Whether one of the Energy attached to this Pokemon counts as this type. */
+export const hasEnergyType = (
+  state: GameState,
+  pokemon: PokemonInPlay,
+  type: EnergyType,
+): boolean => energyOn(state, pokemon).some((energy) => isEnergyType(energy, type));
+
+export function energyOn(state: GameState, pokemon: PokemonInPlay): ProvidedEnergy[] {
   return pokemon.energyCards.flatMap((cardId) => energyFrom(state, pokemon, cardId));
 }
 
@@ -179,6 +204,13 @@ export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[
   const modifiers: Modifier[] = [];
   if (stadiumName(state) === 'Gravity Mountain' && isStage2(pokemon.card)) {
     modifiers.push({ amount: -30, source: 'Gravity Mountain' });
+  }
+  // Growing Grass Energy: the [G] Pokemon it is attached to gets +20 HP (each one attached).
+  const growing = pokemon.energyCards.filter(
+    (id) => CARD_DB[id]?.name === 'Growing Grass Energy',
+  ).length;
+  if (growing > 0 && pokemon.card.type === 'Grass') {
+    modifiers.push({ amount: 20 * growing, source: 'Growing Grass Energy' });
   }
   const cape = hpToolBonus(state, pokemon);
   if (cape > 0) modifiers.push({ amount: cape, source: "Hero's Cape" });

@@ -11,6 +11,8 @@ import {
   damagePreventedReason,
   declaredAttack,
   defaultEnergyPayment,
+  energyFrom,
+  isEnergyType,
 } from './passives';
 import {
   discardOptions,
@@ -953,8 +955,18 @@ export interface AttackEffect {
 }
 
 /** Positions (in `energyCards`) of the Energy cards that provide [M]. */
-const metalEnergyIndices = (pokemon: PokemonInPlay): number[] =>
-  pokemon.energyCards.flatMap((id, index) => (CARD_DB[id]?.provides === 'Metal' ? [index] : []));
+const metalEnergyIndices = (state: GameState, pokemon: PokemonInPlay): number[] =>
+  pokemon.energyCards.flatMap((id, index) =>
+    energyFrom(state, pokemon, id).some((energy) => isEnergyType(energy, 'Metal')) ? [index] : [],
+  );
+
+/** Energy cards an attack of this Pokemon discarded from it: Boomerang Energy will come back. */
+function noteAttackDiscard(state: GameState, pokemon: PokemonInPlay, cardIds: string[]): void {
+  for (const cardId of cardIds) {
+    if (CARD_DB[cardId]?.name !== 'Boomerang Energy') continue;
+    (state.returningEnergy ??= []).push({ instanceId: pokemon.instanceId, cardId });
+  }
+}
 
 /**
  * What the bot answers to an attack's add-on: take it only when it is what finishes the Defending Pokemon
@@ -1201,6 +1213,7 @@ function cantRetreatNextTurn({
 function discardAllEnergy(state: GameState, player: PlayerId, pokemon: PokemonInPlay): void {
   const gone = pokemon.energyCards.splice(0);
   state.players[player].discard.push(...gone);
+  noteAttackDiscard(state, pokemon, gone);
   log(state, `${player} discarded ${gone.length} Energy from ${pokemon.card.name}.`);
 }
 
@@ -1419,7 +1432,7 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
       30 *
         inPlay(state, player)
           .flatMap((pokemon) => energyOn(state, pokemon))
-          .filter((type) => type === 'Grass').length,
+          .filter((energy) => isEnergyType(energy, 'Grass')).length,
   },
 
   'Teal Mask Ogerpon ex|Myriad Leaf Shower': {
@@ -1612,12 +1625,14 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
       prompt:
         'You may discard 3 [M] Energy from this Pokémon and have this attack do 150 more damage.',
       available: () => true,
-      free: ({ attacker }) => metalEnergyIndices(attacker).length === 0,
+      free: ({ state, attacker }) => metalEnergyIndices(state, attacker).length === 0,
       pay: ({ state, player, attacker }) => {
         const owner = state.players[player];
-        const chosen = metalEnergyIndices(attacker).slice(0, 3);
+        const chosen = metalEnergyIndices(state, attacker).slice(0, 3);
         if (chosen.length === 0) return;
-        owner.discard.push(...chosen.map((index) => attacker.energyCards[index]));
+        const gone = chosen.map((index) => attacker.energyCards[index]);
+        owner.discard.push(...gone);
+        noteAttackDiscard(state, attacker, gone);
         attacker.energyCards = attacker.energyCards.filter((_, index) => !chosen.includes(index));
         log(state, `${player} discarded ${chosen.length} Metal Energy from ${attacker.card.name}.`);
       },
@@ -1717,7 +1732,8 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
       50 *
       inPlay(state, player)
         .flatMap((pokemon) => energyOn(state, pokemon))
-        .filter((type) => type === 'Fire' || type === 'Lightning').length,
+        .filter((energy) => isEnergyType(energy, 'Fire') || isEnergyType(energy, 'Lightning'))
+        .length,
   },
 };
 

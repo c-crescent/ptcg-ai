@@ -1,6 +1,6 @@
 # Unimplemented effects in the opponent decks
 
-Scanned 2026-12-01 against the 10 decks in `src/opponents/decks/`: 78 effects had no engine code; 24 are left.
+Scanned 2026-12-01 against the 10 decks in `src/opponents/decks/`: 78 effects had no engine code; 21 are left.
 Matching is by card, Ability and attack name; attacks with no rules text are not listed.
 
 ## Decisions (2026-12-01)
@@ -62,9 +62,14 @@ These 10 decks will later be used to build the AI heuristics.
 - Damage to chosen Pokémon: Linear Attack, Trifrost, Thunder Raid. Tools triggered by damage to a chosen Active wait
   until the attack is done. The bot never picks Linear Attack or Thunder Raid over an attack with printed damage.
 
+- Energy: Prism (`'Any'` from `energyFrom`; only on a Basic, so it drops to Colorless on evolving, confirmed
+  2026-12-01), Growing Grass (+20 HP, each one attached) and Boomerang. Boomerang returns after the attack's effects and
+  before Handheld Fan is checked: https://compendium.pokegym.net/category/6-energy/boomerang-energy/ (TPCi Rules Team,
+  2025-03-27). An attack effect that discards its user's Energy must call `noteAttackDiscard`.
+
 ## Order for the rest (hardest first, stop after each)
 
-The Energy cards, then the simpler groups.
+The simpler groups.
 
 ## Turn-long damage and Prize modifiers (new mechanism) (5)
 
@@ -75,14 +80,6 @@ The Energy cards, then the simpler groups.
 | Briar                 | You can use this card only if your opponent has exactly 2 Prize cards remaining. During this turn, if your opponent's Active Pokémon is Knocked Out by damage from an attack used by your Tera Pokémon, take 1 more Prize card.                | Hydrapple x1      |
 | Kieran                | Choose 1: • Switch your Active Pokémon with 1 of your Benched Pokémon. • During this turn, attacks used by your Pokémon do 30 more damage to your opponent's Active Pokémon ex and Active Pokémon V (before applying Weakness and Resistance). | Mega Excadrill x1 |
 | Binding Mochi         | Attacks used by the Poisoned Pokémon this card is attached to do 40 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).                                                                                   | N Zoroark x2      |
-
-## Energy that provides more than one fixed type (new mechanism) (3)
-
-| Card or effect       | Text                                                                                                                                                                                                                                              | Decks (copies)  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Boomerang Energy     | As long as this card is attached to a Pokémon, it provides [C] Energy. If this card is discarded by an effect of an attack used by the Pokémon this card is attached to, attach this card from your discard pile to that Pokémon after attacking. | Slowking x2     |
-| Growing Grass Energy | As long as this card is attached to a Pokémon, it provides [G] Energy. The [G] Pokémon this card is attached to gets +20 HP.                                                                                                                      | Mega Lopunny x2 |
-| Prism Energy         | This card provides [C] Energy. If the Pokémon this card is attached to is a Basic Pokémon, this card provides every type of Energy but provides only 1 Energy at a time.                                                                          | Basic Box x3    |
 
 ## Switching off Abilities (extend abilitiesActive) (2)
 

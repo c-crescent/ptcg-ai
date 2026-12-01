@@ -66,7 +66,8 @@ and `ctx.attack`, never the printed card's name, so a copy behaves.
 (Torrential Pump): the picks must pay it as a Retreat Cost does, so a doubled Energy counts as two.
 
 **Counting attached Energy**: use `energyOn(state, pokemon)` (passives.ts), never `energyCards.length`: one card can
-provide two (Wild Growth). `energyCards` is for moving or discarding cards.
+provide two (Wild Growth). `energyCards` is for moving or discarding cards. Test for a type with
+`hasEnergyType` / `isEnergyType`, never `provides` or `===`: Prism Energy is `'Any'`.
 
 **A Trainer**: `TRAINER_EFFECTS['Name'] = { unavailable?, play }`. `unavailable` is for "you can use this card only if ..." and for a card that could do nothing (`needsDeck`,
 `needsBenchRoom`); `play` runs after the

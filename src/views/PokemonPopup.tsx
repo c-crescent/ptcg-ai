@@ -182,7 +182,7 @@ function RetreatPanel({
                       : 'border-white/15 text-slate-300 hover:border-white/30'
                   }`}
                 >
-                  <TypeBadge type={CARD_DB[cardId]?.provides ?? 'Colorless'} compact />
+                  <TypeBadge type={energyFrom(state, active, cardId)[0]} compact />
                   {CARD_DB[cardId]?.name ?? cardId}
                   {sizeOf(index) > 1 ? <span className="font-bold">×{sizeOf(index)}</span> : null}
                 </button>

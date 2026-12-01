@@ -1,3 +1,4 @@
+import { RAINBOW } from './TypeBadge';
 import type { StatusCondition } from '../engine/types';
 
 /** Standard short names, colour-coded like the energy badges so conditions read at a glance. */
@@ -75,5 +76,18 @@ export function EnergyAmountBadge({ amount }: { amount: number }) {
     >
       {amount}
     </span>
+  );
+}
+
+/** On an attached Energy card that counts as every type right now (bottom left of the card). */
+export function RainbowEnergyBadge() {
+  return (
+    <span
+      role="img"
+      aria-label="Provides every type of Energy"
+      title="Provides every type of Energy"
+      className="pointer-events-none absolute bottom-1 left-px z-10 h-4 w-4 rounded-full shadow-md ring-1 ring-white/70"
+      style={{ background: RAINBOW }}
+    />
   );
 }

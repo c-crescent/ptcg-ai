@@ -1,4 +1,4 @@
-import type { EnergyType } from '../engine/types';
+import type { EnergyType, ProvidedEnergy } from '../engine/types';
 import { ENERGY_GLYPH } from './Glyph';
 
 const TYPE_STYLE: Record<EnergyType, { className: string }> = {
@@ -28,10 +28,25 @@ export const BRACKET_TYPES: Record<string, EnergyType> = {
   N: 'Dragon',
 };
 
+/** Every type at once (Prism Energy on a Basic Pokemon): the type colours around a disc. */
+export const RAINBOW =
+  'conic-gradient(#ea580c, #facc15, #059669, #0284c7, #c026d3, #92400e, #ea580c)';
+
 /** Colour-coded energy type marker: the TCG's own symbol on a coloured disc. */
-export function TypeBadge({ type, compact = false }: { type: EnergyType; compact?: boolean }) {
-  const style = TYPE_STYLE[type];
+export function TypeBadge({ type, compact = false }: { type: ProvidedEnergy; compact?: boolean }) {
   const size = compact ? 'h-4 w-4 text-[11px]' : 'h-[1.15rem] w-[1.15rem] text-[13px]';
+  if (type === 'Any') {
+    return (
+      <span
+        title="Every type"
+        role="img"
+        aria-label="Every type"
+        className={`inline-block shrink-0 rounded-full align-middle ring-1 ring-white/40 ${size}`}
+        style={{ background: RAINBOW }}
+      />
+    );
+  }
+  const style = TYPE_STYLE[type];
   return (
     <span
       title={type}

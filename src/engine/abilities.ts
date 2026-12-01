@@ -11,7 +11,7 @@ import {
   pokemonAt,
   stadiumName,
 } from './helpers';
-import { abilitiesActive, onPutOnBench } from './passives';
+import { abilitiesActive, onPutOnBench, hasEnergyType } from './passives';
 import { adrenaTargets, deckSearch, setEvolveHook, startChoice } from './effects';
 import { shuffle } from './rng';
 import { beginSearch } from './search';
@@ -149,7 +149,7 @@ IMPLEMENTATIONS['Munkidori|Adrena-Brain'] = {
   // Pokemon to 1 of your opponent's Pokemon."
   unavailable: (state, ctx) => {
     const munkidori = pokemonAt(state, ctx.player, ctx.target);
-    if (!munkidori?.energyCards.some((id) => CARD_DB[id]?.provides === 'Darkness')) {
+    if (!munkidori || !hasEnergyType(state, munkidori, 'Darkness')) {
       return 'Needs a [D] Energy attached to this Pokémon';
     }
     if (!inPlay(state, ctx.player).some((pokemon) => pokemon.damageCounters > 0)) {

@@ -10,6 +10,9 @@ export type EnergyType =
   | 'Metal'
   | 'Dragon';
 
+/** What one Energy provides: a type, or 'Any' for one that counts as every type (Prism Energy on a Basic). */
+export type ProvidedEnergy = EnergyType | 'Any';
+
 export type Supertype = 'Pokemon' | 'Trainer' | 'Energy';
 
 export type StatusCondition = 'Asleep' | 'Burned' | 'Confused' | 'Paralyzed' | 'Poisoned';
@@ -398,6 +401,8 @@ export interface GameState {
   damagedByAttack?: { attacker: string; defender: string } | null;
   /** The attack a copying attack chose, about to be carried out. */
   copiedAttack?: AttackRef | null;
+  /** Energy an attack discarded that comes back after it (Boomerang Energy), by the Pokemon it was on. */
+  returningEnergy?: { instanceId: string; cardId: string }[];
   /** A deck search waiting for its player to choose (see PendingSearch). */
   pendingSearch: PendingSearch | null;
   /** A choice of Pokemon / cards waiting for its player (see PendingChoice). */

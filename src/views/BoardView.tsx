@@ -17,7 +17,13 @@ import { cardImageUrl, preloadCardImage } from '../cards/images';
 import { useCardImageSrc } from '../cards/useCardImageSrc';
 import { CardPopup, PokemonPopup, type PopupTarget } from './PokemonPopup';
 import { DeckSearchPopup } from './DeckSearchPopup';
-import { AbilityUsedBadge, DamageBadge, EnergyAmountBadge, StatusPills } from '../ui/PokemonBadges';
+import {
+  AbilityUsedBadge,
+  DamageBadge,
+  EnergyAmountBadge,
+  StatusPills,
+  RainbowEnergyBadge,
+} from '../ui/PokemonBadges';
 import type { StatusCondition } from '../engine/types';
 import { ORDER, playAnimation, useAnimationsBusy } from '../ui/animationQueue';
 import { Presence } from '../ui/Presence';
@@ -923,9 +929,15 @@ function PokemonUnit({
 
   const energy = pokemon.energyCards;
   const tools = pokemon.tools;
-  // How much each Energy card provides right now, one digit each (Wild Growth makes a Grass Energy "2").
+  // What each Energy card provides right now, one character each: how many (Wild Growth makes a Grass Energy
+  // "2"), or "A" for every type (Prism Energy on a Basic).
   const provided = useGameStore((s) =>
-    energy.map((cardId) => energyFrom(s.state, pokemon, cardId).length).join(''),
+    energy
+      .map((cardId) => {
+        const gives = energyFrom(s.state, pokemon, cardId);
+        return gives.includes('Any') ? 'A' : String(gives.length);
+      })
+      .join(''),
   );
   const reserve = Math.max(energy.length, tools.length);
   const left = balanced ? reserve : energy.length;
@@ -999,6 +1011,7 @@ function PokemonUnit({
             // In the part of the strip that stays visible beside the Pokemon.
             <EnergyAmountBadge amount={Number(provided[index])} />
           ) : null}
+          {kind === 'energy' && !hidden && provided[index] === 'A' ? <RainbowEnergyBadge /> : null}
         </Slot>
       </StripFrame>
     );
