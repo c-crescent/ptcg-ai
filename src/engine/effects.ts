@@ -13,6 +13,7 @@ import {
   defaultEnergyPayment,
   energyFrom,
   isEnergyType,
+  noteActiveHit,
 } from './passives';
 import {
   discardOptions,
@@ -53,6 +54,7 @@ import type {
   PendingSearch,
   PlayerId,
   PokemonInPlay,
+  DamageBoost,
 } from './types';
 
 /**
@@ -233,7 +235,52 @@ const needsBenchRoom = (state: GameState, player: PlayerId): string | null => {
   return side.bench.length >= side.benchLimit ? 'Your Bench is full' : needsDeck(state, player);
 };
 
+/** "During this turn, attacks used by your Pokemon do more damage": remember it until the turn ends. */
+function addDamageBoost(state: GameState, boost: DamageBoost): void {
+  (state.turnFlags.damageBoosts ??= []).push(boost);
+  log(state, `${boost.source}: ${boost.amount} more damage this turn.`);
+}
+
+const KIERAN_SWITCH = 'Switch your Active Pokémon';
+const KIERAN_BOOST = '+30 damage to Pokémon ex and V';
+
 export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
+  'Premium Power Pro': {
+    play: (state, _player, source) =>
+      addDamageBoost(state, { source, amount: 30, fromType: 'Fighting' }),
+  },
+
+  "Black Belt's Training": {
+    play: (state, _player, source) => addDamageBoost(state, { source, amount: 40, against: 'ex' }),
+  },
+
+  Briar: {
+    unavailable: (state, player) =>
+      state.players[other(player)].prizes.length === 2
+        ? null
+        : 'Only while your opponent has exactly 2 Prize cards remaining',
+    play: (state) => {
+      state.turnFlags.briar = true;
+    },
+  },
+
+  Kieran: {
+    // "Choose 1": switching needs a Benched Pokemon, so without one only the damage is on offer.
+    play: (state, player, source) =>
+      startChoice(state, {
+        player,
+        source,
+        prompt: 'Choose 1.',
+        options: [
+          ...(state.players[player].bench.length > 0 ? [KIERAN_SWITCH] : []),
+          KIERAN_BOOST,
+        ].map((label) => ({ kind: 'mode' as const, label })),
+        min: 1,
+        max: 1,
+        handler: 'kieran',
+      }),
+  },
+
   "Team Rocket's Petrel": {
     unavailable: needsDeck,
     play: (state, player, source) =>
@@ -1960,6 +2007,28 @@ function newActiveScore(state: GameState, pokemon: PokemonInPlay): number {
 }
 
 export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
+  kieran: {
+    resolve: (state, choice, [pick]) => {
+      if (pick.kind !== 'mode') return;
+      if (pick.label === KIERAN_BOOST) {
+        addDamageBoost(state, { source: choice.source, amount: 30, against: 'exOrV' });
+        return;
+      }
+      startChoice(state, {
+        player: choice.player,
+        source: choice.source,
+        prompt: 'Choose a Benched Pokémon to switch with your Active Pokémon.',
+        options: pokemonOptions(state, choice.player, (_, slot) => slot !== 'active'),
+        min: 1,
+        max: 1,
+        handler: 'switchOwn',
+        then: choice.then,
+      });
+    },
+    // The damage: the bot keeps its switches until it has a plan for them.
+    bot: (_state, choice) => [choice.options.length - 1],
+  },
+
   trifrost: {
     resolve: (state, choice, picks) => {
       for (const pick of picks) CHOICE_HANDLERS.attackTarget.resolve(state, choice, [pick]);
@@ -2800,6 +2869,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       // Tools that act on damage to the Active Pokemon wait until the attack is done.
       if (damage > 0 && pick.slot === 'active' && attacker) {
         state.damagedByAttack = { attacker: attacker.instanceId, defender: target.instanceId };
+        noteActiveHit(state, attacker, target);
       }
       log(state, `${choice.source} did ${damage} damage to ${pick.owner}'s ${target.card.name}.`);
     },

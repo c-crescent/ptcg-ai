@@ -1765,13 +1765,27 @@ function ConfirmBar() {
  * discard pile: what to pick, how many are chosen, and Done for "up to N" effects. Picks that fill
  * the effect resolve it on their own, so there is nothing to confirm in that case.
  */
-/** The attacks a copying attack can choose from, as buttons in the choice bar. */
-function AttackOptions() {
+/** Choices made in the bar itself: the attacks a copying attack can use, or a card's "choose 1". */
+function BarOptions() {
   const { choice, toggle } = useContext(ChoiceContext);
-  if (!choice?.options.some((option) => option.kind === 'attack')) return null;
+  if (!choice?.options.some((option) => option.kind === 'attack' || option.kind === 'mode')) {
+    return null;
+  }
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
       {choice.options.map((option, index) => {
+        if (option.kind === 'mode') {
+          return (
+            <button
+              key={option.label}
+              type="button"
+              onClick={() => toggle(index)}
+              className="pointer-events-auto rounded-lg border border-amber-400/60 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-400/20"
+            >
+              {option.label}
+            </button>
+          );
+        }
         if (option.kind !== 'attack') return null;
         const card = CARD_DB[option.cardId];
         const attack = card.attacks![option.attackIndex];
@@ -1821,7 +1835,7 @@ function ChoiceBar() {
         {choice.max > 1 && !choice.energyCost && (
           <span className="shrink-0 text-xs text-slate-400">{count}</span>
         )}
-        <AttackOptions />
+        <BarOptions />
         {cancel && (
           <button type="button" onClick={cancel} className={`pointer-events-auto ${BUTTON}`}>
             Cancel

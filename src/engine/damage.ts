@@ -1,5 +1,5 @@
 import { allAttackPrevention, damageReduction, exAttackPrevention } from './lasting';
-import { effectiveHp, weaknessOf } from './passives';
+import { damageBonus, effectiveHp, weaknessOf } from './passives';
 import { query } from './query';
 import type { Attack, GameState, PokemonInPlay } from './types';
 
@@ -40,6 +40,7 @@ export function computeAttackDamage(
 
   const ctx = { state, attacker, defender, attack };
   let dmg = query('attackDamageBeforeWeakness', attack.damage, ctx);
+  dmg += damageBonus(state, attacker, defender);
 
   if (
     !attack.ignoreWeakness &&

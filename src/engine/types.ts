@@ -148,7 +148,9 @@ export type ChoiceOption =
   /** The Stadium in play (both halves of a Legendary Stadium are the one option). */
   | { kind: 'stadium'; cardId: string }
   /** An attack printed on a card, for a copying attack (Night Joker) to use. */
-  | { kind: 'attack'; cardId: string; attackIndex: number };
+  | { kind: 'attack'; cardId: string; attackIndex: number }
+  /** One of the things a card lets you "choose 1" of. */
+  | { kind: 'mode'; label: string };
 
 /** An attack printed on a card. */
 export interface AttackRef {
@@ -327,6 +329,15 @@ export interface SetupState {
   bonusDraws: Record<PlayerId, number>;
 }
 
+export interface DamageBoost {
+  source: string;
+  amount: number;
+  /** Only for your Pokemon of this type. */
+  fromType?: EnergyType;
+  /** Only against an Active Pokemon ex, or an ex or V. */
+  against?: 'ex' | 'exOrV';
+}
+
 export interface TurnFlags {
   energyAttached: boolean;
   attacked: boolean;
@@ -341,6 +352,12 @@ export interface TurnFlags {
   attackUsed?: { instanceId: string; index: number; benchSource?: number };
   /** The second attack (Festival Lead) is the one being made. */
   secondAttack?: boolean;
+  /** "During this turn, attacks used by your Pokemon do more damage": one for each card played. */
+  damageBoosts?: DamageBoost[];
+  /** Briar was played. */
+  briar?: boolean;
+  /** The Pokemon a Tera Pokemon's attack has just damaged in the Active Spot (Briar). */
+  teraHit?: string;
 }
 
 export interface GameState {

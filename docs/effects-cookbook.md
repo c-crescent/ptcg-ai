@@ -47,6 +47,11 @@ optional? }` (see Metal Maker, Ruler's Roar, Crispin).
 **An attack's damage or side effect**: `ATTACK_EFFECTS['Name|Attack'] = { damage?, after?, addon? }`. `damage` returns the base number (before
 Weakness / Resistance); `after` runs once the damage is done. For a search or choice started in `after`, the turn ends only after it is answered.
 
+**"During this turn, attacks ... do N more damage"**: `addDamageBoost` (effects.ts); a standing bonus (Binding Mochi) goes
+in `damageBonus` (passives.ts). Attacks that damage the Active Pokemon outside `performAttack` call `noteActiveHit`.
+
+**"Choose 1:"**: a choice with `{ kind: 'mode', label }` options; the choice bar shows them as buttons.
+
 **"During your opponent's next turn ..." / "can't attack next turn"**: `addEffect(state, pokemon, { kind, source, inTurns, keeps? })`. Kinds: `damageReduction`,
 `cantAttack`, `cantRetreat`, `preventFromEx`. They end with their turn and when the Pokémon moves to the Bench or evolves, unless `keeps` (Trainer effects).
 

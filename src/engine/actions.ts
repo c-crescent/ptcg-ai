@@ -24,6 +24,7 @@ import {
   onPutOnBench,
   paysEnergyCost,
   retreatCostOf,
+  noteActiveHit,
 } from './passives';
 import { hasTag } from './helpers';
 import { mulberry32Step, shuffle } from './rng';
@@ -387,11 +388,12 @@ function resolveKnockOut(
   victim.active = null;
   state.knockedOutTurn[victimId] = state.turnNumber;
 
-  takePrizes(
-    state,
-    attackerId,
-    prizesFor(state, knockedOut, byAttack && !knockedOut.knockedOutByEffect),
-  );
+  const byDamage = byAttack && !knockedOut.knockedOutByEffect;
+  // Briar: 1 more Prize card when a Tera Pokemon's attack damage did this.
+  const briar =
+    byDamage && state.turnFlags.briar && state.turnFlags.teraHit === knockedOut.instanceId ? 1 : 0;
+  if (briar) log(state, `Briar: ${attackerId} takes 1 more Prize card.`);
+  takePrizes(state, attackerId, prizesFor(state, knockedOut, byDamage) + briar);
   if (victim.bench.length > 0 && !state.pendingPromotions.includes(victimId)) {
     state.pendingPromotions.push(victimId);
   }
@@ -605,6 +607,7 @@ function performAttack(
       log(state, `${attacker.card.name} used ${attack.name} for ${damage} damage.`);
       // Tools that act on this damage (Handheld Fan, Lucky Helmet) wait for the rest of the attack.
       state.damagedByAttack = { attacker: attacker.instanceId, defender: defender.instanceId };
+      noteActiveHit(state, attacker, defender);
     } else {
       log(state, `${attacker.card.name} used ${attack.name}.`);
     }
@@ -1380,6 +1383,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       if (effect?.addon && action.addon === true && !effect.addon.available(context)) return state;
 
       next.turnFlags.attacked = true;
+      next.turnFlags.teraHit = undefined;
 
       // A Confused Pokemon must flip first: tails and the attack doesn't happen, and it puts
       // 3 damage counters on itself (rulebook p.16, p.20).

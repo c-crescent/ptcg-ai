@@ -1,6 +1,6 @@
 # Unimplemented effects in the opponent decks
 
-Scanned 2026-12-01 against the 10 decks in `src/opponents/decks/`: 78 effects had no engine code; 21 are left.
+Scanned 2026-12-01 against the 10 decks in `src/opponents/decks/`: 78 effects had no engine code; 16 are left.
 Matching is by card, Ability and attack name; attacks with no rules text are not listed.
 
 ## Decisions (2026-12-01)
@@ -67,19 +67,12 @@ These 10 decks will later be used to build the AI heuristics.
   before Handheld Fan is checked: https://compendium.pokegym.net/category/6-energy/boomerang-energy/ (TPCi Rules Team,
   2025-03-27). An attack effect that discards its user's Energy must call `noteAttackDiscard`.
 
+- Turn-long boosts: Premium Power Pro, Black Belt's Training, Kieran, Briar (`turnFlags`), Binding Mochi
+  (`damageBonus` in passives.ts, added before Weakness). Copies of a boost add up.
+
 ## Order for the rest (hardest first, stop after each)
 
 The simpler groups.
-
-## Turn-long damage and Prize modifiers (new mechanism) (5)
-
-| Card or effect        | Text                                                                                                                                                                                                                                           | Decks (copies)    |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Premium Power Pro     | During this turn, attacks used by your [F] Pokémon do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).                                                                                              | Mega Lucario x4   |
-| Black Belt's Training | During this turn, attacks used by your Pokémon do 40 more damage to your opponent's Active Pokémon ex (before applying Weakness and Resistance).                                                                                               | N Zoroark x1      |
-| Briar                 | You can use this card only if your opponent has exactly 2 Prize cards remaining. During this turn, if your opponent's Active Pokémon is Knocked Out by damage from an attack used by your Tera Pokémon, take 1 more Prize card.                | Hydrapple x1      |
-| Kieran                | Choose 1: • Switch your Active Pokémon with 1 of your Benched Pokémon. • During this turn, attacks used by your Pokémon do 30 more damage to your opponent's Active Pokémon ex and Active Pokémon V (before applying Weakness and Resistance). | Mega Excadrill x1 |
-| Binding Mochi         | Attacks used by the Poisoned Pokémon this card is attached to do 40 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).                                                                                   | N Zoroark x2      |
 
 ## Switching off Abilities (extend abilitiesActive) (2)
 

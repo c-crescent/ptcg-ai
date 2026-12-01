@@ -8,7 +8,7 @@ import {
   stadiumName,
 } from './helpers';
 import { allAttackPrevention, exAttackPrevention } from './lasting';
-import { hpToolBonus, retreatToolReduction } from './tools';
+import { hpToolBonus, retreatToolReduction, workingTools } from './tools';
 import type {
   Attack,
   CardDef,
@@ -192,6 +192,41 @@ export function benchLimitOf(state: GameState, player: PlayerId): number {
     stadiumName(state) === 'Area Zero Underdepths' &&
     inPlay(state, player).some((pokemon) => isTera(pokemon.card));
   return bigger ? 8 : BENCH_LIMIT;
+}
+
+const isPokemonV = (card: CardDef): boolean => / (V|VMAX|VSTAR|V-UNION)$/.test(card.name);
+
+/**
+ * Extra damage an attack by `attacker` does to the opponent's Active Pokemon `defender`, added before
+ * Weakness and Resistance: the cards played this turn, and Binding Mochi on a Poisoned attacker.
+ */
+export function damageBonus(
+  state: GameState,
+  attacker: PokemonInPlay,
+  defender: PokemonInPlay,
+): number {
+  const mochi = attacker.status.includes('Poisoned')
+    ? 40 * workingTools(state, attacker).filter((tool) => tool === 'Binding Mochi').length
+    : 0;
+  // (A bare state, as the damage calculation's own tests use, has no turn to take boosts from.)
+  if (!state.turnFlags?.damageBoosts || ownerOf(state, attacker) !== state.turn) return mochi;
+  const ex = hasTag(defender.card, 'ex');
+  return state.turnFlags.damageBoosts.reduce((total, boost) => {
+    const applies =
+      (!boost.fromType || attacker.card.type === boost.fromType) &&
+      (boost.against !== 'ex' || ex) &&
+      (boost.against !== 'exOrV' || ex || isPokemonV(defender.card));
+    return applies ? total + boost.amount : total;
+  }, mochi);
+}
+
+/** An attack of `attacker` damaged the opponent's Active Pokemon (Briar asks whether a Tera one did). */
+export function noteActiveHit(
+  state: GameState,
+  attacker: PokemonInPlay,
+  defender: PokemonInPlay,
+): void {
+  if (isTera(attacker.card)) state.turnFlags.teraHit = defender.instanceId;
 }
 
 export interface Modifier {
