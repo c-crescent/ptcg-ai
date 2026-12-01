@@ -1,5 +1,6 @@
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -13,6 +14,8 @@ import {
 } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { CARD_DB, damageLabel } from '../cards/data';
+import { ImpactBurst } from '../ui/ImpactBurst';
+import { burstMs } from '../ui/burstLevel';
 import { cardImageUrl, preloadCardImage } from '../cards/images';
 import { useCardImageSrc } from '../cards/useCardImageSrc';
 import { CardPopup, PokemonPopup, type PopupTarget } from './PokemonPopup';
@@ -760,13 +763,19 @@ function StripFrame({
   );
 }
 
+/** How long a hit holds up the next step: its burst, then a moment to read the number before anyone falls. */
+const hitStepMs = (struck: number) => (struck > 0 ? burstMs(struck) + 450 : 650);
+
+/** When the number appears: after the burst of an attack hit, otherwise almost at once. */
+const amountDelay = (struck: number) => (struck > 0 ? burstMs(struck) : 120);
+
 /** The number that rises off a Pokemon: damage taken (positive) or healed (negative). */
 function FloatingAmount({ amount, delay }: { amount: number; delay: number }) {
   return (
     <span
       aria-hidden
-      style={{ animationDelay: `${delay + 120}ms` }}
-      className={`anim-float pointer-events-none absolute left-1/2 top-1/3 z-50 text-2xl font-black [text-shadow:0_2px_6px_rgba(0,0,0,0.9)] ${
+      style={{ animationDelay: `${delay}ms` }}
+      className={`anim-float pointer-events-none absolute left-1/2 top-1/3 z-50 text-2xl font-black [-webkit-text-stroke:5px_#1c0a0a] [paint-order:stroke_fill] [text-shadow:0_2px_6px_rgba(0,0,0,0.9)] ${
         amount > 0 ? 'text-red-400' : 'text-emerald-300'
       }`}
     >
@@ -839,21 +848,41 @@ function PokemonUnit({
     });
   }, [lastAttack, target, owner, animations]);
   const lastDamage = useRef(pokemon.damageCounters);
-  const [change, setChange] = useState<{ id: number; amount: number; delay: number } | null>(null);
+  // `struck` is the part an attack dealt: that bursts, other damage (Poison, recoil, counters) doesn't.
+  const [change, setChange] = useState<{
+    id: number;
+    amount: number;
+    struck: number;
+    delay: number;
+  } | null>(null);
+  const hitCount = useGameStore((s) => s.state.attackHits?.length ?? 0);
+  const seenHits = useRef(hitCount);
+  const changeId = useRef(0);
   useLayoutEffect(() => {
     const amount = (pokemon.damageCounters - lastDamage.current) * 10;
     lastDamage.current = pokemon.damageCounters;
+    const struck = (useGameStore.getState().state.attackHits ?? [])
+      .slice(seenHits.current)
+      .filter((hit) => hit.instanceId === pokemon.instanceId)
+      .reduce((total, hit) => total + hit.damage, 0);
+    seenHits.current = hitCount;
     if (amount === 0 || !animations) return;
     playAnimation({
       order: ORDER.hit,
       group: 'hit',
-      duration: 650,
+      duration: hitStepMs(struck),
       start: (delay) => {
-        setChange((current) => ({ id: (current?.id ?? 0) + 1, amount, delay }));
-        setTimeout(() => setChange(null), delay + 1500);
+        changeId.current += 1;
+        const id = changeId.current;
+        setChange({ id, amount, struck, delay });
+        // (Only this hit's: a second attack's may be showing by then.)
+        setTimeout(
+          () => setChange((current) => (current?.id === id ? null : current)),
+          delay + amountDelay(struck) + 1300,
+        );
       },
     });
-  }, [pokemon.damageCounters, animations]);
+  }, [pokemon.damageCounters, pokemon.instanceId, hitCount, animations]);
 
   // Using an Ability: the Pokemon glows and its name rises above it.
   const lastAbility = useGameStore((s) => s.state.lastAbility);
@@ -1154,7 +1183,15 @@ function PokemonUnit({
             </>
           ) : null}
           {change && !hidden ? (
-            <FloatingAmount key={change.id} amount={change.amount} delay={change.delay} />
+            <Fragment key={change.id}>
+              {change.struck > 0 ? (
+                <ImpactBurst damage={change.struck} delay={change.delay} />
+              ) : null}
+              <FloatingAmount
+                amount={change.amount}
+                delay={change.delay + amountDelay(change.struck)}
+              />
+            </Fragment>
           ) : null}
         </div>
       </div>
@@ -1624,18 +1661,19 @@ function PokemonGhosts() {
       }
       if (struck.length > 0) {
         const keys = new Set(struck.map((impact) => impact.key));
+        const strongest = Math.max(...struck.map((impact) => impact.amount));
         setImpacts((existing) => [...existing, ...struck]);
         playAnimation({
           order: ORDER.hit,
           group: 'hit', // with the hits on the Pokemon that stay
-          duration: 650,
+          duration: hitStepMs(strongest),
           start: (delay) => {
             setImpacts((existing) =>
               existing.map((impact) => (keys.has(impact.key) ? { ...impact, delay } : impact)),
             );
             setTimeout(
               () => setImpacts((existing) => existing.filter((impact) => !keys.has(impact.key))),
-              delay + 1500,
+              delay + amountDelay(strongest) + 1300,
             );
           },
         });
@@ -1693,7 +1731,11 @@ function PokemonGhosts() {
       {impacts.map((impact) =>
         impact.delay === null ? null : (
           <div key={impact.key} className="pointer-events-none fixed z-[91]" style={impact.style}>
-            <FloatingAmount amount={impact.amount} delay={impact.delay} />
+            <ImpactBurst damage={impact.amount} delay={impact.delay} />
+            <FloatingAmount
+              amount={impact.amount}
+              delay={impact.delay + amountDelay(impact.amount)}
+            />
           </div>
         ),
       )}

@@ -131,6 +131,37 @@ body {
     transform: translate(-50%, -3.5rem) scale(1);
   }
 }
+@keyframes burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-12deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  55% {
+    opacity: 0.85;
+    transform: scale(1) rotate(5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2) rotate(9deg);
+  }
+}
+@keyframes shock {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
 @keyframes ko-out {
   0% {
     opacity: 1;
@@ -295,6 +326,12 @@ body {
 }
 .anim-float {
   animation: float-up 1s ease-out both;
+}
+.anim-burst {
+  animation: burst 0.5s ease-out both;
+}
+.anim-shock {
+  animation: shock 0.5s ease-out both;
 }
 .anim-ko {
   animation: ko-out 1s ease-in forwards;
