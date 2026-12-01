@@ -21,6 +21,8 @@ export interface Attack {
   name: string;
   cost: EnergyType[];
   damage: number;
+  /** The printed mark after the damage when it isn't fixed (for display only). */
+  damageSuffix?: '+' | '×' | '-';
   text?: string;
   ignoreWeakness?: boolean;
   ignoreResistance?: boolean;
@@ -373,6 +375,11 @@ export interface TurnFlags {
 export interface GameState {
   /** The latest attack that was used (for the board's animations); `seq` counts attacks so a repeat is noticed. */
   lastAttack?: { seq: number; player: PlayerId; name: string };
+  /**
+   * Every time an attack damaged a Pokemon, in order: the board shows the number on it, even when it is Knocked Out in
+   * the same step. (Not damage counters an effect places, nor what an attacker does to itself.)
+   */
+  attackHits?: { instanceId: string; damage: number }[];
   /** The seed the game was created with: it tells the board a new game started (for the setup animations). */
   seed?: number;
   /** Every logged coin flip of the game, in order (for the board's coin animation). */

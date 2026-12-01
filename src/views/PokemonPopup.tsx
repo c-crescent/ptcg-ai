@@ -5,7 +5,7 @@ import { TypeBadge, BRACKET_TYPES } from '../ui/TypeBadge';
 import { CardName } from '../ui/Glyph';
 import { abilityUnavailableReason } from '../engine/abilities';
 import { attackUnavailableReason, retreatUnavailableReason } from '../engine/actions';
-import { CARD_DB } from '../cards/data';
+import { CARD_DB, damageLabel } from '../cards/data';
 import { remainingHp } from '../engine/damage';
 import {
   borrowedAttacks,
@@ -396,7 +396,7 @@ export function CardPopup({
                   {attack.name}
                 </span>
               }
-              right={attack.damage > 0 ? attack.damage : undefined}
+              right={damageLabel(attack)}
               reason={undefined}
             >
               {attack.text ? <EffectText text={attack.text} /> : null}
@@ -616,7 +616,7 @@ export function PokemonPopup({
                   {attack.name}
                 </span>
               }
-              right={attack.damage > 0 ? attack.damage : undefined}
+              right={damageLabel(attack)}
               reason={
                 !mine
                   ? undefined
@@ -647,7 +647,7 @@ export function PokemonPopup({
                   </span>
                 </span>
               }
-              right={attack.damage > 0 ? attack.damage : undefined}
+              right={damageLabel(attack)}
               reason={
                 !mine
                   ? undefined

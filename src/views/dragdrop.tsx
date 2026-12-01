@@ -13,8 +13,10 @@ export {
   dropOnBench,
   dropOnPlayZone,
   dropOnPokemon,
+  dropOnStadium,
   isDraggable,
   isPlayZoneCard,
+  isStadiumCard,
   type DropAction,
 } from './dropActions';
 

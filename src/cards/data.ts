@@ -1,5 +1,5 @@
 import cardData from './cards.json';
-import type { CardDef } from '../engine/types';
+import type { Attack, CardDef } from '../engine/types';
 
 // Generated from Limitless data by scripts/build-card-data.mjs. Do not edit by hand.
 export const CARD_LIST: CardDef[] = cardData as unknown as CardDef[];
@@ -38,3 +38,7 @@ export function buildDeck(): string[] {
   }
   return deck.slice(0, 60);
 }
+
+/** An attack's damage as printed ("200+", "50×"), or undefined when it has none. */
+export const damageLabel = (attack: Attack): string | undefined =>
+  attack.damage > 0 ? `${attack.damage}${attack.damageSuffix ?? ''}` : undefined;

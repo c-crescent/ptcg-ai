@@ -123,3 +123,19 @@ describe('Thunder Raid (Zeraora)', () => {
     expect(done.turn).toBe('bot');
   });
 });
+
+describe('what the board is told was hit', () => {
+  it('records attack damage on the receiver, even one that is Knocked Out at once', () => {
+    const frail = makeMon({ ...ex, hp: 10 }); // Thunder Raid reaches Pokémon ex only
+    const { done } = use('Zeraora', 'Thunder Raid', { defender: makeMon(plain), bench: [frail] });
+    // Only one Benched Pokémon, so it is hit without asking.
+    expect(done.players.bot.bench).toHaveLength(0);
+    expect(done.attackHits).toEqual([{ instanceId: frail.instanceId, damage: 210 }]);
+  });
+
+  it('records the full damage dealt to a Knocked Out Active', () => {
+    const frail = makeMon({ ...plain, hp: 10 });
+    const { done } = use('Mega Excadrill ex', 'Undermine', { defender: frail });
+    expect(done.attackHits).toEqual([{ instanceId: frail.instanceId, damage: 90 }]);
+  });
+});

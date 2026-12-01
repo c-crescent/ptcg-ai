@@ -2975,6 +2975,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
           ? computeAttackDamage(attack, attacker, target, state)
           : Math.max(0, base - (attacker ? attackPenalty(state, attacker) : 0));
       target.damageCounters += Math.round(damage / 10);
+      if (damage > 0) (state.attackHits ??= []).push({ instanceId: target.instanceId, damage });
       // Tools that act on damage to the Active Pokemon wait until the attack is done.
       if (damage > 0 && pick.slot === 'active' && attacker) {
         state.damagedByAttack = { attacker: attacker.instanceId, defender: target.instanceId };

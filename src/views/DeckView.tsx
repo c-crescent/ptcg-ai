@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_COPIES, MAX_DECK_SIZE, useGameStore } from '../store/gameStore';
 import { checkDeckRules } from '../cards/deckRules';
-import { CARD_LIST, CARD_DB } from '../cards/data';
+import { CARD_LIST, CARD_DB, damageLabel } from '../cards/data';
 import { cardImageUrl } from '../cards/images';
 import { deckListText, parseDeckList } from '../cards/decklist';
 import { BRACKET_TYPES, TypeBadge } from '../ui/TypeBadge';
@@ -410,7 +410,7 @@ function CardFace({
               <div key={attack.name} className="rounded-lg bg-white/5 p-2">
                 <div className="flex justify-between text-sm">
                   <span className="font-semibold">{attack.name}</span>
-                  <span className="font-bold">{attack.damage}</span>
+                  <span className="font-bold">{damageLabel(attack) ?? 0}</span>
                 </div>
                 <div className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400">
                   <span>Cost</span>

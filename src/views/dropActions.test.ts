@@ -4,8 +4,10 @@ import {
   dropOnBench,
   dropOnPlayZone,
   dropOnPokemon,
+  dropOnStadium,
   isDraggable,
   isPlayZoneCard,
+  isStadiumCard,
 } from './dropActions';
 import { createInitialState, isBasicPokemon } from '../engine/actions';
 import { CARD_LIST } from '../cards/data';
@@ -52,7 +54,7 @@ describe('what can be picked up', () => {
     expect(isDraggable(charcadet.id)).toBe(true);
     expect(isDraggable(ceruledge.id)).toBe(true);
     expect(isDraggable(tools[0].id)).toBe(true);
-    // Every card in hand can be picked up; Items, Supporters and Stadiums go to the play zone.
+    // Every card in hand can be picked up; Items and Supporters go to the play zone, Stadiums to theirs.
     expect(isDraggable(item.id)).toBe(true);
     expect(isDraggable('NOT-A-CARD')).toBe(false);
   });
@@ -219,7 +221,7 @@ describe('dropping a Basic Pokemon', () => {
   });
 });
 
-describe('the play zone (Items, Supporters, Stadiums)', () => {
+describe('the play zone (Items, Supporters) and the Stadium zone', () => {
   const supporter = CARD_LIST.find(
     (c) => c.supertype === 'Trainer' && c.subtypes?.includes('Supporter'),
   )!;
@@ -234,7 +236,9 @@ describe('the play zone (Items, Supporters, Stadiums)', () => {
   it('knows which cards belong there', () => {
     expect(isPlayZoneCard(item.id)).toBe(true);
     expect(isPlayZoneCard(supporter.id)).toBe(true);
-    expect(isPlayZoneCard(stadium.id)).toBe(true);
+    expect(isPlayZoneCard(stadium.id)).toBe(false);
+    expect(isStadiumCard(stadium.id)).toBe(true);
+    expect(isStadiumCard(item.id)).toBe(false);
     expect(isPlayZoneCard(tools[0].id)).toBe(false); // Tools attach to a Pokemon
     expect(isPlayZoneCard(fire.id)).toBe(false);
     expect(isPlayZoneCard(charcadet.id)).toBe(false);
@@ -264,11 +268,17 @@ describe('the play zone (Items, Supporters, Stadiums)', () => {
 
   it('plays a Stadium, but not one with the name of the Stadium already in play', () => {
     let state = turn3([stadium.id]);
-    expect(dropOnPlayZone(state, stadium.id)).toEqual(playAction(stadium.id));
-    state = apply(state, dropOnPlayZone(state, stadium.id)!);
+    expect(dropOnStadium(state, stadium.id)).toEqual(playAction(stadium.id));
+    state = apply(state, dropOnStadium(state, stadium.id)!);
     expect(state.stadium).toBe(stadium.id);
     state = withHand(advanceTo(state, 5), 'player', [stadium.id]);
+    expect(dropOnStadium(state, stadium.id)).toBeNull();
+  });
+
+  it("each zone refuses the other one's cards", () => {
+    const state = turn3([stadium.id, item.id]);
     expect(dropOnPlayZone(state, stadium.id)).toBeNull();
+    expect(dropOnStadium(state, item.id)).toBeNull();
   });
 
   it('does not accept Energy, Pokemon or Tools, and only works on your own turn', () => {

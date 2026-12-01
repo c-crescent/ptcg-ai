@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_LIST } from './data';
+import { CARD_LIST, damageLabel } from './data';
 import type { CardDef } from '../engine/types';
 
 const byName = (name: string): CardDef => {
@@ -58,5 +58,21 @@ describe('card data', () => {
         expect(ability.effect, card.id).not.toMatch(/<[a-z/]|\{[A-Z]\}/i);
       }
     }
+  });
+});
+
+describe('attack damage as printed', () => {
+  const label = (card: string, attack: string) =>
+    damageLabel(byName(card).attacks!.find((a) => a.name === attack)!);
+
+  it('keeps the mark of damage that is not fixed, and the number the engine uses', () => {
+    expect(label('Mega Excadrill ex', 'Maximum Drilling')).toBe('200+');
+    expect(label('Mega Excadrill ex', 'Undermine')).toBe('90');
+    expect(label('Aggron', 'Angry Slam')).toBe('50×');
+    expect(byName('Aggron').attacks!.find((a) => a.name === 'Angry Slam')!.damage).toBe(50);
+  });
+
+  it('shows nothing for an attack with no damage', () => {
+    expect(label('Kyurem', 'Trifrost')).toBeUndefined();
   });
 });

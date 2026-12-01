@@ -325,22 +325,23 @@ zone outline (the stadium zone keeps its outline).
 **Drag and drop (`src/views/dragdrop.tsx`, rules in `src/views/dropActions.ts`)**: hand cards can be dragged (HTML5 drag and
 drop): Energy and Tools onto one of your Pokemon (attach), an Evolution card onto a Pokemon it can evolve (evolve; only the
 exact pre-evolution lights up), a Basic Pokemon onto your Bench (bench it; also when dropped on a benched Pokemon), and
-during setup a Basic Pokemon onto the Active spot (make it the Active, replacing the current one), and **Items,
-Supporters and Stadiums (cards that attach to nothing) onto the play zone** to play them. Valid targets get a faint
+during setup a Basic Pokemon onto the Active spot (make it the Active, replacing the current one), **Items and
+Supporters onto the play zone**, and **Stadiums onto the Stadium zone** to play them. Valid targets get a faint
 amber outline while dragging and a bright one under the pointer. What a drop does is decided by the same engine predicates
 as the reducer (`canAttachEnergy`, `canAttachTool`, `canEvolve`, `canPlayBasicToBench`, `canSetActive`), so illegal drops
 do nothing. Dragging is an alternative to the click flows, which all still work (click a Basic to bench it; click
 Energy/Tool/Evolution then the Pokemon; click a Pokemon for its popup). Retreat is still done in the popup, not by
 dragging. Tested in `src/views/dropActions.test.ts`.
 
-**Play zone (`PlayZone` in `BoardView.tsx`)**: while you carry an Item, Supporter or Stadium, a dashed amber zone appears
+**Play zone (`PlayZone` in `BoardView.tsx`)**: while you carry an Item or Supporter, a dashed amber zone appears
 between your Active Pokemon (including the attached cards poking out of it) and the End Turn controls, sized from the measured
 layout (about 134x218px at 1280x800, narrower as the Active collects attached cards, since it fills the gap). Dropping the card
 there plays it (`UseTrainer`). If it can't be played right now (e.g. a second Supporter, a Supporter on the first player's
-first turn, a Stadium with the name of the one in play) the zone says why and accepts nothing; this uses
+first turn) the zone says why and accepts nothing; this uses
 `trainerUnavailableReason`, which `canPlayTrainer` is now derived from. The zone only exists during such a drag (dragging
-Energy, Tools or Pokemon never shows it). Clicking an Item/Supporter/Stadium in the hand still plays it as before. Tools are
-not play-zone cards (they attach to a Pokemon); a Stadium can be dropped on the zone but not on the Stadium slot itself.
+Energy, Tools, Pokemon or Stadiums never shows it). Clicking an Item/Supporter/Stadium in the hand still plays it as before.
+Tools are not play-zone cards (they attach to a Pokemon). While you carry a Stadium, the Stadium zone (`StadiumDropZone`)
+shows the same dashed target over itself, with the reason when it can't be played (e.g. the same name as the one in play).
 
 **Bot pacing (`src/store/gameStore.ts`)**: the bot waits `BOT_ACTION_DELAY_MS` (1000 ms) before **each** of its actions,
 including ending its turn, and before choosing its replacement Active after a Knock Out (`resolveBotPromotions`), so its

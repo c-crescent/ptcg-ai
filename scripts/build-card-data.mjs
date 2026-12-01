@@ -73,6 +73,9 @@ function parseDamage(value) {
   return match ? Number.parseInt(match[0], 10) : 0;
 }
 
+/** The mark printed after the number when the damage isn't fixed: "200+", "50×", "290-". */
+const damageSuffix = (value) => String(value ?? '').match(/\d([+×-])$/)?.[1];
+
 function inferProvides(card) {
   const name = card.name ?? '';
   const prefix = name.replace(/ Energy$/, '').toLowerCase();
@@ -200,6 +203,7 @@ const cards = raw.map((card) => {
       name: attack.name,
       cost: parseCost(attack.cost),
       damage: parseDamage(attack.damage),
+      damageSuffix: damageSuffix(attack.damage),
       text: attack.effect ?? undefined,
     }));
   }

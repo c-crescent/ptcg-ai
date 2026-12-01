@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useGameStore } from '../store/gameStore';
-import { CARD_DB } from '../cards/data';
+import { CARD_DB, damageLabel } from '../cards/data';
 import { cardImageUrl, preloadCardImage } from '../cards/images';
 import { useCardImageSrc } from '../cards/useCardImageSrc';
 import { CardPopup, PokemonPopup, type PopupTarget } from './PokemonPopup';
@@ -34,9 +34,11 @@ import {
   dropOnActiveSpot,
   dropOnBench,
   dropOnPlayZone,
+  dropOnStadium,
   dropOnPokemon,
   isDraggable,
   isPlayZoneCard,
+  isStadiumCard,
   useDropTarget,
 } from './dragdrop';
 import { trainerUnavailableReason } from '../engine/actions';
@@ -758,6 +760,21 @@ function StripFrame({
   );
 }
 
+/** The number that rises off a Pokemon: damage taken (positive) or healed (negative). */
+function FloatingAmount({ amount, delay }: { amount: number; delay: number }) {
+  return (
+    <span
+      aria-hidden
+      style={{ animationDelay: `${delay + 120}ms` }}
+      className={`anim-float pointer-events-none absolute left-1/2 top-1/3 z-50 text-2xl font-black [text-shadow:0_2px_6px_rgba(0,0,0,0.9)] ${
+        amount > 0 ? 'text-red-400' : 'text-emerald-300'
+      }`}
+    >
+      {amount > 0 ? `-${amount}` : `+${-amount}`}
+    </span>
+  );
+}
+
 /** How far an attached card pokes out from under its Pokemon (a strip that is easy to hover and click). */
 const POKE = 'calc(var(--cw) * 0.2)';
 const CARD_HEIGHT = 'calc(var(--cw) * 1.4)';
@@ -1128,7 +1145,8 @@ function PokemonUnit({
               <span
                 key={`label-${abilityFx.id}`}
                 aria-hidden
-                className="anim-ability-label pointer-events-none absolute left-1/2 top-0 z-50 whitespace-nowrap rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow-lg"
+                // (The opponent's Bench is at the top of the screen: its labels rise from a little lower.)
+                className={`anim-ability-label pointer-events-none absolute left-1/2 ${owner === 'bot' && target !== 'active' ? 'top-3' : 'top-0'} z-50 whitespace-nowrap rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow-lg`}
                 style={{ animationDelay: `${abilityFx.delay}ms` }}
               >
                 {abilityFx.name}
@@ -1136,16 +1154,7 @@ function PokemonUnit({
             </>
           ) : null}
           {change && !hidden ? (
-            <span
-              key={change.id}
-              aria-hidden
-              style={{ animationDelay: `${change.delay + 120}ms` }}
-              className={`anim-float pointer-events-none absolute left-1/2 top-1/3 z-50 text-2xl font-black [text-shadow:0_2px_6px_rgba(0,0,0,0.9)] ${
-                change.amount > 0 ? 'text-red-400' : 'text-emerald-300'
-              }`}
-            >
-              {change.amount > 0 ? `-${change.amount}` : `+${-change.amount}`}
-            </span>
+            <FloatingAmount key={change.id} amount={change.amount} delay={change.delay} />
           ) : null}
         </div>
       </div>
@@ -1461,6 +1470,20 @@ interface Ghost {
   className: string;
   /** null: still waiting for its turn in the animation queue (shown as the card, standing still). */
   delay: number | null;
+  /** The Pokemon this ghost was, when an attack hit it on its way out: it shakes before it falls. */
+  hit?: string;
+}
+
+/**
+ * An attack's damage on a Pokemon that is no longer where it was (Knocked Out, or switched away at once), so its own
+ * unit can't show it.
+ */
+interface Impact {
+  key: number;
+  instanceId: string;
+  amount: number;
+  style: CSSProperties;
+  delay: number | null;
 }
 
 function PokemonGhosts() {
@@ -1471,6 +1494,8 @@ function PokemonGhosts() {
   const seenLog = useRef(state.log.length);
   const nextKey = useRef(0);
   const [ghosts, setGhosts] = useState<Ghost[]>([]);
+  const [impacts, setImpacts] = useState<Impact[]>([]);
+  const seenHits = useRef(state.attackHits?.length ?? 0);
   // A hand shuffled into the deck leaves entirely, the cards that are drawn again included.
   const handShuffles = state.handShuffles?.player ?? 0;
   const seenHandShuffles = useRef(handShuffles);
@@ -1495,10 +1520,14 @@ function PokemonGhosts() {
     seenHandShuffles.current = handShuffles;
     const newLog = state.log.length >= seenLog.current ? state.log.slice(seenLog.current) : null;
     seenLog.current = state.log.length;
+    const hits = state.attackHits ?? [];
+    const newHits = hits.slice(seenHits.current);
+    seenHits.current = hits.length;
     // (A new game replaces everything: its log starts over, and nothing should leave or move.)
     if (animations && newLog && state.phase !== 'setup') {
       const added: Ghost[] = [];
       const moves: { element: HTMLElement; dx: number; dy: number }[] = [];
+      const struck: Impact[] = [];
       for (const [id, before] of snapshot.current) {
         const now = current.get(id);
         // A Pokemon (or a card attached to it) that changed places slides there from where it was.
@@ -1506,6 +1535,21 @@ function PokemonGhosts() {
           const dx = Number(before.rect.left) - Number(now.rect.left);
           const dy = Number(before.rect.top) - Number(now.rect.top);
           if (Math.abs(dx) + Math.abs(dy) > 4) moves.push({ element: now.element, dx, dy });
+        }
+        const damage = newHits
+          .filter((hit) => hit.instanceId === id)
+          .reduce((total, hit) => total + hit.damage, 0);
+        // (A new element means the Pokemon changed places: its new unit doesn't know it was hit.)
+        const impact = damage > 0 && now?.element !== before.element;
+        if (impact) {
+          nextKey.current += 1;
+          struck.push({
+            key: nextKey.current,
+            instanceId: id,
+            amount: damage,
+            style: before.rect,
+            delay: null,
+          });
         }
         const gone =
           !now || (before.kind === 'hand' && (handReshuffled || now.count < before.count));
@@ -1534,6 +1578,7 @@ function PokemonGhosts() {
           cardId: before.cardId,
           style: { ...before.rect, ...fly },
           delay: null,
+          hit: impact ? id : undefined,
           className:
             before.kind === 'pokemon'
               ? knockedOut
@@ -1577,6 +1622,24 @@ function PokemonGhosts() {
           });
         }
       }
+      if (struck.length > 0) {
+        const keys = new Set(struck.map((impact) => impact.key));
+        setImpacts((existing) => [...existing, ...struck]);
+        playAnimation({
+          order: ORDER.hit,
+          group: 'hit', // with the hits on the Pokemon that stay
+          duration: 650,
+          start: (delay) => {
+            setImpacts((existing) =>
+              existing.map((impact) => (keys.has(impact.key) ? { ...impact, delay } : impact)),
+            );
+            setTimeout(
+              () => setImpacts((existing) => existing.filter((impact) => !keys.has(impact.key))),
+              delay + 1500,
+            );
+          },
+        });
+      }
       if (moves.length > 0) {
         // A sideways shift is a Bench making or closing up room: twice as fast as a Pokemon changing places
         // (retreating, being promoted).
@@ -1605,19 +1668,35 @@ function PokemonGhosts() {
   }, [state, animations, handShuffles]);
   return (
     <>
-      {ghosts.map((ghost) => (
-        <div
-          key={ghost.key}
-          aria-hidden
-          className={`pointer-events-none fixed z-[90] ${ghost.delay === null ? '' : ghost.className}`}
-          style={{
-            ...ghost.style,
-            ...(ghost.delay !== null ? { animationDelay: `${ghost.delay}ms` } : {}),
-          }}
-        >
-          <CardFace cardId={ghost.cardId} />
-        </div>
-      ))}
+      {ghosts.map((ghost) => {
+        // When the hit lands (null: not yet, or none).
+        const shake = impacts.find((impact) => impact.instanceId === ghost.hit)?.delay ?? null;
+        return (
+          <div
+            key={ghost.key}
+            aria-hidden
+            className={`pointer-events-none fixed z-[90] ${ghost.delay === null ? '' : ghost.className}`}
+            style={{
+              ...ghost.style,
+              ...(ghost.delay !== null ? { animationDelay: `${ghost.delay}ms` } : {}),
+            }}
+          >
+            <div
+              className={`h-full w-full ${shake === null ? '' : 'anim-hit'}`}
+              style={shake === null ? undefined : { animationDelay: `${shake}ms` }}
+            >
+              <CardFace cardId={ghost.cardId} />
+            </div>
+          </div>
+        );
+      })}
+      {impacts.map((impact) =>
+        impact.delay === null ? null : (
+          <div key={impact.key} className="pointer-events-none fixed z-[91]" style={impact.style}>
+            <FloatingAmount amount={impact.amount} delay={impact.delay} />
+          </div>
+        ),
+      )}
     </>
   );
 }
@@ -1798,8 +1877,8 @@ function BarOptions() {
             className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-400/10 px-3 py-1.5 text-xs hover:bg-amber-400/20"
           >
             <span className="font-semibold text-amber-300">{attack.name}</span>
-            {attack.damage > 0 ? (
-              <span className="font-bold text-slate-100">{attack.damage}</span>
+            {damageLabel(attack) ? (
+              <span className="font-bold text-slate-100">{damageLabel(attack)}</span>
             ) : null}
             <span className="text-slate-400">{card.name}</span>
           </button>
@@ -2008,7 +2087,8 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
           width: `calc(var(--slots) * var(--cw) + (var(--slots) - 1) * 0.5rem + 0.5rem + 2px + var(--attach) * ${POKE})`,
           flexShrink: 1,
         }}
-        className="flex min-w-0 items-start gap-2 overflow-hidden rounded-lg border border-white/15 bg-black/30 p-1"
+        // (Not clipped: an Ability's name rises above the Bench and can be wider than its card.)
+        className="flex min-w-0 items-start gap-2 rounded-lg border border-white/15 bg-black/30 p-1"
       >
         {player.bench.map((pokemon, i) => (
           <PokemonUnit
@@ -2129,7 +2209,7 @@ function CardPreview({ inset }: { inset: string }) {
 
 /**
  * The play zone: a generous area between your Active Pokemon and the End Turn button. While you are
- * carrying an Item, Supporter or Stadium (cards that attach to nothing) it appears, and dropping the
+ * carrying an Item or Supporter (cards that attach to nothing) it appears, and dropping the
  * card there plays it. If the card can't be played right now it says why and accepts nothing.
  */
 /**
@@ -2297,6 +2377,14 @@ function StagedCard({ hold }: { hold: boolean }) {
   );
 }
 
+/** The look of a zone that a Trainer card is being carried to: why not, or brighter under the pointer. */
+const playTone = (reason: string | null, over: boolean) =>
+  reason
+    ? 'border-white/20 bg-white/[0.03] text-slate-500'
+    : over
+      ? 'border-amber-400 bg-amber-400/15 text-amber-200'
+      : 'border-amber-400/50 bg-amber-400/5 text-amber-300/80';
+
 function PlayZone() {
   const { dragging } = useContext(DragContext);
   const state = useGameStore((s) => s.state);
@@ -2305,11 +2393,7 @@ function PlayZone() {
 
   if (dragging === null || !isPlayZoneCard(dragging) || !gap) return null;
   const reason = trainerUnavailableReason(state, 'player', dragging);
-  const tone = reason
-    ? 'border-white/20 bg-white/[0.03] text-slate-500'
-    : drop.over
-      ? 'border-amber-400 bg-amber-400/15 text-amber-200'
-      : 'border-amber-400/50 bg-amber-400/5 text-amber-300/80';
+  const tone = playTone(reason, drop.over);
   return (
     <div
       {...drop.handlers}
@@ -2322,6 +2406,36 @@ function PlayZone() {
         {reason ? "Can't play it now" : 'Drop to play'}
       </span>
       <span className="text-xs">{reason ?? CARD_DB[dragging].name}</span>
+    </div>
+  );
+}
+
+/**
+ * The Stadium zone takes a Stadium carried from your hand: while you carry one it is covered by the same
+ * dashed target as the play zone, which says why when the card can't be played right now.
+ */
+function StadiumDropZone({ children }: { children: ReactNode }) {
+  const { dragging } = useContext(DragContext);
+  const state = useGameStore((s) => s.state);
+  const drop = useDropTarget(dropOnStadium);
+  const carried = dragging !== null && isStadiumCard(dragging) ? dragging : null;
+  const reason = carried ? trainerUnavailableReason(state, 'player', carried) : null;
+  return (
+    <div {...drop.handlers} role="region" aria-label="Stadium zone" className="relative">
+      {children}
+      {carried ? (
+        // (Solid behind the tint: a Stadium already in play must not show through the text.)
+        <div className="absolute inset-0 z-50 overflow-hidden rounded-lg bg-slate-950/90">
+          <div
+            className={`flex h-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-1 text-center transition-colors ${playTone(reason, drop.over)}`}
+          >
+            <span className="text-xs font-bold uppercase tracking-wide">
+              {reason ? "Can't play it now" : 'Drop to play'}
+            </span>
+            <span className="text-[11px] leading-tight">{reason ?? CARD_DB[carried].name}</span>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -2643,39 +2757,41 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
       <ActiveRow id="player" />
 
       <div className="absolute top-1/2 -translate-y-1/2" style={{ left: inset }}>
-        <Zone>
-          {stadium ? (
-            <StadiumFrame key={stadium} stadiumId={stadium}>
-              {stadiumPartner ? (
-                <LegendaryStadium
-                  left={stadium}
-                  right={stadiumPartner}
-                  onClick={clickStadium}
-                  choosable={choosable}
-                  selected={selected}
-                />
-              ) : (
-                <Slot
-                  track={{
-                    id: `stadium|${stadium}`,
-                    kind: 'card',
-                    cardId: stadium,
-                    name: CARD_DB[stadium]?.name ?? stadium,
-                    owner: stadiumOwner ?? undefined,
-                  }}
-                  cardId={stadium}
-                  onClick={clickStadium}
-                  choosable={choosable}
-                  selected={selected}
-                >
-                  <CardFace cardId={stadium} />
-                </Slot>
-              )}
-            </StadiumFrame>
-          ) : (
-            <Slot />
-          )}
-        </Zone>
+        <StadiumDropZone>
+          <Zone>
+            {stadium ? (
+              <StadiumFrame key={stadium} stadiumId={stadium}>
+                {stadiumPartner ? (
+                  <LegendaryStadium
+                    left={stadium}
+                    right={stadiumPartner}
+                    onClick={clickStadium}
+                    choosable={choosable}
+                    selected={selected}
+                  />
+                ) : (
+                  <Slot
+                    track={{
+                      id: `stadium|${stadium}`,
+                      kind: 'card',
+                      cardId: stadium,
+                      name: CARD_DB[stadium]?.name ?? stadium,
+                      owner: stadiumOwner ?? undefined,
+                    }}
+                    cardId={stadium}
+                    onClick={clickStadium}
+                    choosable={choosable}
+                    selected={selected}
+                  >
+                    <CardFace cardId={stadium} />
+                  </Slot>
+                )}
+              </StadiumFrame>
+            ) : (
+              <Slot />
+            )}
+          </Zone>
+        </StadiumDropZone>
       </div>
 
       {/* Prompts for card effects sit above the End Turn button, below the opponent's bench, on the top layer

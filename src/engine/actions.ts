@@ -606,6 +606,7 @@ function performAttack(
     const damage = computeAttackDamage(base, attacker, defender, state);
     if (damage > 0) {
       defender.damageCounters += Math.round(damage / 10);
+      (state.attackHits ??= []).push({ instanceId: defender.instanceId, damage });
       log(state, `${attacker.card.name} used ${attack.name} for ${damage} damage.`);
       // Tools that act on this damage (Handheld Fan, Lucky Helmet) wait for the rest of the attack.
       state.damagedByAttack = { attacker: attacker.instanceId, defender: defender.instanceId };

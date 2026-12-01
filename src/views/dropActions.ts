@@ -18,7 +18,7 @@ import type { GameState } from '../engine/types';
  *  - Energy or a Pokemon Tool onto one of your Pokemon: attach it.
  *  - An Evolution card onto the Pokemon it evolves from: evolve.
  *  - A Basic Pokemon onto your Bench: bench it.
- *  - An Item, Supporter or Stadium onto the play zone: play it.
+ *  - An Item or Supporter onto the play zone, a Stadium onto the Stadium zone: play it.
  *  - During setup, a Basic Pokemon onto your Active spot: make it your Active.
  */
 
@@ -28,10 +28,16 @@ export function isDraggable(cardId: string): boolean {
   return Boolean(card);
 }
 
-/** Cards played by dragging them to the play zone: Items, Supporters and Stadiums (not Tools). */
+export function isStadiumCard(cardId: string): boolean {
+  return Boolean(CARD_DB[cardId]?.subtypes?.includes('Stadium'));
+}
+
+/** Cards played by dragging them to the play zone: Items and Supporters (not Tools or Stadiums). */
 export function isPlayZoneCard(cardId: string): boolean {
   const card = CARD_DB[cardId];
-  return card?.supertype === 'Trainer' && !(card.subtypes ?? []).includes('Tool');
+  return (
+    card?.supertype === 'Trainer' && !isStadiumCard(cardId) && !card.subtypes?.includes('Tool')
+  );
 }
 
 /** What dropping `cardId` here would do, or null if it would do nothing. */
@@ -71,14 +77,18 @@ export const dropOnBench: DropAction = (state, cardId) => {
   return null;
 };
 
-/**
- * The play zone: Trainer cards that attach to nothing on the field (Items, Supporters, Stadiums) are
- * played by dropping them here.
- */
-export const dropOnPlayZone: DropAction = (state, cardId) =>
-  isPlayZoneCard(cardId) && canPlayTrainer(state, 'player', cardId)
-    ? { type: 'UseTrainer', player: 'player', cardId }
-    : null;
+const playTrainer =
+  (belongs: (cardId: string) => boolean): DropAction =>
+  (state, cardId) =>
+    belongs(cardId) && canPlayTrainer(state, 'player', cardId)
+      ? { type: 'UseTrainer', player: 'player', cardId }
+      : null;
+
+/** The play zone: Items and Supporters are played by dropping them here. */
+export const dropOnPlayZone = playTrainer(isPlayZoneCard);
+
+/** The Stadium zone: a Stadium is played by dropping it where it will sit. */
+export const dropOnStadium = playTrainer(isStadiumCard);
 
 export const dropOnActiveSpot: DropAction = (state, cardId) =>
   canSetActive(state, 'player', cardId) ? { type: 'SetActive', player: 'player', cardId } : null;

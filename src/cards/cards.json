@@ -151,6 +151,7 @@
         "name": "Angry Slam",
         "cost": ["Metal"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "This attack does 50 damage for each of your Pokémon that has any damage counters on it."
       },
       {
@@ -242,6 +243,7 @@
         "name": "Psychic",
         "cost": ["Psychic"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each Energy attached to your opponent's Active Pokémon."
       }
     ]
@@ -444,6 +446,7 @@
         "name": "Dangerous Reaction",
         "cost": ["Colorless"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is affected by a Special Condition, this attack does 120 more damage."
       },
       { "name": "Seed Bomb", "cost": ["Grass", "Colorless"], "damage": 60 }
@@ -639,6 +642,7 @@
         "name": "Tumbling Attack",
         "cost": ["Grass"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 20 more damage."
       }
     ]
@@ -769,6 +773,7 @@
         "name": "Acrobatics",
         "cost": ["Fighting", "Colorless"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "Flip 2 coins. This attack does 30 more damage for each heads."
       }
     ]
@@ -825,6 +830,7 @@
         "name": "String Bind",
         "cost": ["Grass"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "This attack does 30 more damage for each [C] in your opponent's Active Pokémon's Retreat Cost."
       }
     ],
@@ -847,6 +853,7 @@
         "name": "Flame Legion",
         "cost": ["Fire"],
         "damage": 40,
+        "damageSuffix": "+",
         "text": "This attack does 40 more damage for each of your Benched Pokémon that has any [R] Energy attached."
       }
     ]
@@ -960,6 +967,7 @@
         "name": "Vigorous Tackle",
         "cost": ["Colorless"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "If this Pokémon has no damage counters on it, this attack does 120 more damage."
       },
       {
@@ -1088,6 +1096,7 @@
         "name": "Neurokinesis",
         "cost": ["Psychic", "Colorless"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "This attack does 10 more damage for each damage counter on all of your opponent's Pokémon."
       }
     ]
@@ -1143,6 +1152,7 @@
         "name": "Energized Balloon",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "This attack does 40 more damage for each [P] Energy attached to this Pokémon."
       }
     ],
@@ -1369,6 +1379,7 @@
         "name": "Rumbling Bees",
         "cost": ["Grass"],
         "damage": 110,
+        "damageSuffix": "×",
         "text": "This attack does 110 damage for each of your Beedrill and Beedrill ex in play."
       }
     ],
@@ -1398,6 +1409,7 @@
         "name": "Psychic",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "This attack does 30 more damage for each Energy attached to your opponent's Active Pokémon."
       }
     ]
@@ -1420,6 +1432,7 @@
         "name": "Cosmic Beatdown",
         "cost": ["Psychic"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each of your Pokémon in play."
       }
     ]
@@ -1647,6 +1660,7 @@
         "name": "Mad Bite",
         "cost": ["Fighting", "Fighting", "Colorless"],
         "damage": 100,
+        "damageSuffix": "+",
         "text": "This attack does 30 more damage for each damage counter on your opponent's Active Pokémon."
       }
     ],
@@ -1810,6 +1824,7 @@
         "name": "Powerful Needles",
         "cost": ["Grass", "Colorless", "Colorless"],
         "damage": 80,
+        "damageSuffix": "×",
         "text": "Flip a coin for each Energy attached to this Pokémon. This attack does 80 damage for each heads."
       }
     ],
@@ -1915,6 +1930,7 @@
         "name": "Mirror Attack",
         "cost": ["Psychic"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is a [P] Pokémon, this attack does 30 more damage."
       }
     ]
@@ -1941,6 +1957,7 @@
         "name": "Relentless Punches",
         "cost": ["Darkness", "Darkness", "Darkness"],
         "damage": 50,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each damage counter on your opponent's Active Pokémon."
       }
     ]
@@ -2081,6 +2098,7 @@
         "name": "Knock Away",
         "cost": ["Colorless"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 10 more damage."
       }
     ]
@@ -2108,6 +2126,7 @@
         "name": "Punishing Needles",
         "cost": ["Grass"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each of your opponent's Pokémon in play that has an Ability."
       }
     ]
@@ -2163,6 +2182,7 @@
         "name": "Counter Jewel",
         "cost": ["Fighting", "Fighting", "Colorless"],
         "damage": 70,
+        "damageSuffix": "+",
         "text": "If your opponent has 2 or fewer Prize cards remaining, this attack does 100 more damage."
       }
     ],
@@ -2382,6 +2402,7 @@
         "name": "Abyssal Flames",
         "cost": ["Fire"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "This attack does 20 more damage for each Energy card in your discard pile."
       },
       {
@@ -2417,6 +2438,7 @@
         "name": "Crushing Press",
         "cost": ["Water", "Water", "Water", "Colorless"],
         "damage": 140,
+        "damageSuffix": "+",
         "text": "You may discard a Stadium in play. If you do, this attack does 140 more damage."
       }
     ],
@@ -2470,6 +2492,7 @@
         "name": "Mind Ruler",
         "cost": ["Fire"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each card in your opponent's hand."
       }
     ],
@@ -2738,6 +2761,7 @@
         "name": "Whirling Envy",
         "cost": ["Darkness"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "If this Pokémon has 2 or more damage counters on it, this attack does 90 more damage. This attack's damage isn't affected by Weakness."
       }
     ]
@@ -2759,6 +2783,7 @@
         "name": "Ground Melter",
         "cost": ["Fire", "Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "If a Stadium is in play, this attack does 60 more damage. Then, discard that Stadium."
       }
     ]
@@ -2840,6 +2865,7 @@
         "name": "Firebreathing",
         "cost": ["Fire", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 20 more damage."
       }
     ]
@@ -2862,6 +2888,7 @@
         "name": "Special Roll",
         "cost": ["Colorless", "Colorless"],
         "damage": 70,
+        "damageSuffix": "×",
         "text": "This attack does 70 damage for each Special Energy card attached to this Pokémon."
       }
     ]
@@ -2889,6 +2916,7 @@
         "name": "Energized Slap",
         "cost": ["Colorless"],
         "damage": 40,
+        "damageSuffix": "×",
         "text": "This attack does 40 damage for each Energy attached to this Pokémon."
       }
     ],
@@ -3161,6 +3189,7 @@
         "name": "Bug Out",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "Reveal the bottom 7 cards of your deck, and this attack does 50 damage for each Pokémon you find there that has the Bug Out attack. Then, shuffle any revealed Pokémon back into your deck. Discard the other cards."
       }
     ]
@@ -3183,6 +3212,7 @@
         "name": "Double Kick",
         "cost": ["Fire", "Colorless"],
         "damage": 40,
+        "damageSuffix": "×",
         "text": "Flip 2 coins. This attack does 40 damage for each heads."
       }
     ]
@@ -3223,6 +3253,7 @@
         "name": "Play Rough",
         "cost": ["Psychic"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 20 more damage."
       }
     ]
@@ -3371,6 +3402,7 @@
         "name": "Triple Spin",
         "cost": ["Grass"],
         "damage": 10,
+        "damageSuffix": "×",
         "text": "Flip 3 coins. This attack does 10 damage for each heads."
       }
     ]
@@ -3450,6 +3482,7 @@
         "name": "Miasma Wind",
         "cost": ["Grass"],
         "damage": 100,
+        "damageSuffix": "×",
         "text": "This attack does 100 damage for each Special Condition affecting your opponent's Active Pokémon."
       }
     ],
@@ -3580,6 +3613,7 @@
         "name": "Heat Breath",
         "cost": ["Fire", "Colorless"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 50 more damage."
       }
     ]
@@ -3875,6 +3909,7 @@
         "name": "Raging Curse",
         "cost": ["Colorless"],
         "damage": 10,
+        "damageSuffix": "×",
         "text": "This attack does 10 damage for each damage counter on all of your Benched Cynthia's Pokémon. This attack's damage isn't affected by Weakness."
       }
     ]
@@ -3968,6 +4003,7 @@
         "name": "United Wings",
         "cost": ["Colorless"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each Pokémon in your discard pile that has the United Wings attack."
       },
       { "name": "Cutting Wind", "cost": ["Grass"], "damage": 30 }
@@ -4179,6 +4215,7 @@
         "name": "Energized Storm",
         "cost": ["Fire", "Fire"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each Energy attached to all Pokémon."
       }
     ],
@@ -4294,6 +4331,7 @@
         "name": "Energized Shell",
         "cost": ["Water"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each Energy attached to this Pokémon."
       }
     ]
@@ -4341,6 +4379,7 @@
         "name": "Vengeful Anchor",
         "cost": ["Psychic"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "If you have 4 or more Pokémon that have the Hide 'n' Sneak Ability in your discard pile, this attack does 140 more damage."
       }
     ]
@@ -4362,6 +4401,7 @@
         "name": "Steel Anchor",
         "cost": ["Grass", "Grass", "Colorless"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "If you have any [M] Pokémon on your Bench, this attack does 80 more damage."
       }
     ]
@@ -4384,6 +4424,7 @@
         "name": "Chrono Burst",
         "cost": ["Metal", "Metal", "Colorless"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "You may shuffle all Energy attached to this Pokémon into your deck and have this attack do 80 more damage."
       }
     ]
@@ -4404,6 +4445,7 @@
         "name": "Diffuse Reflection",
         "cost": ["Colorless"],
         "damage": 40,
+        "damageSuffix": "×",
         "text": "This attack does 40 damage for each Special Energy attached to all of your opponent's Pokémon."
       },
       { "name": "Power Gem", "cost": ["Fighting", "Colorless"], "damage": 60 }
@@ -4475,6 +4517,7 @@
         "name": "Do the Wave",
         "cost": ["Grass"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each of your Benched Pokémon."
       }
     ],
@@ -4542,6 +4585,7 @@
         "name": "Weaponized Swords",
         "cost": ["Colorless", "Colorless"],
         "damage": 60,
+        "damageSuffix": "×",
         "text": "Reveal any number of Honedge, Doublade, and Aegislash from your hand, and this attack does 60 damage for each card you revealed in this way."
       }
     ]
@@ -4692,6 +4736,7 @@
         "name": "Everyone Explode Now",
         "cost": ["Psychic"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "This attack does 50 damage for each of your Drifloon and Drifblim in play. This attack also does 30 damage to each of your Drifloon and Drifblim. (Don't apply Weakness and Resistance for Benched Pokémon.)"
       }
     ]
@@ -4819,6 +4864,7 @@
         "name": "Tenacious Tail",
         "cost": ["Colorless"],
         "damage": 60,
+        "damageSuffix": "×",
         "text": "This attack does 60 damage for each of your opponent's Pokémon ex in play."
       },
       {
@@ -4890,6 +4936,7 @@
         "name": "Double Trick",
         "cost": ["Colorless"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "Flip 2 coins. This attack does 30 damage for each heads."
       }
     ]
@@ -4933,6 +4980,7 @@
         "name": "Raging Hammer",
         "cost": ["Metal", "Metal", "Colorless"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "This attack does 10 more damage for each damage counter on this Pokémon."
       }
     ]
@@ -4959,6 +5007,7 @@
         "name": "Vengeful Crush",
         "cost": ["Grass", "Colorless", "Colorless"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "This attack does 30 more damage for each Prize card your opponent has taken."
       }
     ],
@@ -5248,6 +5297,7 @@
         "name": "High-Voltage Press",
         "cost": ["Lightning", "Lightning", "Colorless"],
         "damage": 180,
+        "damageSuffix": "+",
         "text": "If this Pokémon has at least 2 extra Energy attached (in addition to this attack's cost), this attack does 100 more damage."
       }
     ],
@@ -5406,6 +5456,7 @@
         "name": "Rising Heart",
         "cost": ["Psychic", "Psychic", "Colorless", "Colorless"],
         "damage": 100,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is a Pokémon ex, this attack does 100 more damage."
       }
     ],
@@ -5428,6 +5479,7 @@
         "name": "Love Resonance",
         "cost": ["Psychic", "Colorless", "Colorless"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "If any of your Pokémon in play are the same type as any of your opponent's Pokémon in play, this attack does 120 more damage."
       }
     ]
@@ -5613,6 +5665,7 @@
         "name": "Flower Garden Rondo",
         "cost": ["Grass", "Colorless"],
         "damage": 40,
+        "damageSuffix": "×",
         "text": "This attack does 40 damage for each of your Erika's Pokémon in play."
       },
       { "name": "Solar Beam", "cost": ["Grass", "Grass", "Colorless"], "damage": 130 }
@@ -5765,6 +5818,7 @@
         "name": "Dyna-Blast",
         "cost": ["Darkness"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is a Pokémon ex, this attack does 80 more damage."
       },
       {
@@ -5854,6 +5908,7 @@
         "name": "Lava Burst",
         "cost": ["Fire", "Fire", "Fire"],
         "damage": 70,
+        "damageSuffix": "×",
         "text": "Discard up to 5 [R] Energy from this Pokémon. This attack does 70 damage for each card you discarded in this way."
       }
     ],
@@ -5889,6 +5944,7 @@
         "name": "Rallying Horn",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 70,
+        "damageSuffix": "+",
         "text": "If any of your Ethan's Pokémon were Knocked Out by damage from an attack during your opponent's last turn, this attack does 100 more damage."
       }
     ]
@@ -5970,6 +6026,7 @@
         "name": "Buddy Blast",
         "cost": ["Fire"],
         "damage": 40,
+        "damageSuffix": "+",
         "text": "This attack does 60 more damage for each Ethan's Adventure card in your discard pile."
       },
       { "name": "Steam Artillery", "cost": ["Fire", "Fire", "Colorless"], "damage": 160 }
@@ -6145,6 +6202,7 @@
         "name": "One-derful Rumble",
         "cost": ["Colorless", "Colorless"],
         "damage": 40,
+        "damageSuffix": "×",
         "text": "This attack does 40 damage for each of your Stage 1 Pokémon in play."
       },
       {
@@ -6220,6 +6278,7 @@
         "name": "Flail",
         "cost": ["Water"],
         "damage": 10,
+        "damageSuffix": "×",
         "text": "This attack does 10 damage for each damage counter on this Pokémon."
       }
     ]
@@ -6311,6 +6370,7 @@
         "name": "Energy Feather",
         "cost": ["Psychic"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each Energy attached to this Pokémon."
       }
     ],
@@ -6903,6 +6963,7 @@
         "name": "Treasure Rush",
         "cost": ["Metal"],
         "damage": 10,
+        "damageSuffix": "×",
         "text": "This attack does 10 damage for each card in your hand."
       }
     ]
@@ -6924,6 +6985,7 @@
         "name": "Scarring Shout",
         "cost": ["Darkness", "Colorless"],
         "damage": 70,
+        "damageSuffix": "×",
         "text": "This attack does 70 damage for each damage counter on your opponent's Active Pokémon."
       },
       {
@@ -6957,6 +7019,7 @@
         "name": "Shocking Web",
         "cost": ["Grass", "Colorless"],
         "damage": 50,
+        "damageSuffix": "+",
         "text": "If this Pokémon has any [L] Energy attached, this attack does 80 more damage."
       }
     ],
@@ -6979,6 +7042,7 @@
         "name": "Charged Web",
         "cost": ["Lightning", "Colorless"],
         "damage": 110,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is a Pokémon ex or Pokémon V, this attack does 110 more damage."
       },
       {
@@ -7187,6 +7251,7 @@
         "name": "Mind Jack",
         "cost": ["Darkness"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "This attack does 30 more damage for each of your opponent's Benched Pokémon."
       }
     ],
@@ -7268,6 +7333,7 @@
         "name": "Strike It Rich",
         "cost": ["Metal"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "If this Pokémon evolved from Gimmighoul during this turn, this attack does 90 more damage."
       },
       {
@@ -7331,6 +7397,7 @@
         "name": "Psychic Assault",
         "cost": ["Psychic", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "This attack does 10 more damage for each damage counter on your opponent's Active Pokémon."
       }
     ]
@@ -7431,6 +7498,7 @@
         "name": "Damage Beat",
         "cost": ["Water"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each damage counter on your opponent's Active Pokémon."
       },
       {
@@ -7534,6 +7602,7 @@
         "name": "Hydro Pump",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "This attack does 20 more damage for each [W] Energy attached to this Pokémon."
       }
     ],
@@ -7570,6 +7639,7 @@
         "name": "Crescendo Wave",
         "cost": ["Water"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each [W] Energy attached to this Pokémon. Before doing damage, you may attach any number of Basic [W] Energy cards from your hand to this Pokémon."
       }
     ]
@@ -7612,6 +7682,7 @@
         "name": "Synchro Shot",
         "cost": ["Psychic", "Colorless"],
         "damage": 90,
+        "damageSuffix": "+",
         "text": "If you have the same number of cards in your hand as your opponent, this attack does 90 more damage."
       }
     ],
@@ -7657,6 +7728,7 @@
         "name": "Blazing Charge",
         "cost": ["Fire", "Fire", "Colorless"],
         "damage": 100,
+        "damageSuffix": "+",
         "text": "If your opponent has 4 or fewer Prize cards remaining, this attack does 70 more damage."
       }
     ]
@@ -7701,6 +7773,7 @@
         "name": "Horrifying Rondo",
         "cost": ["Psychic"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each of your Benched Pokémon that has any damage counters on it."
       },
       {
@@ -7900,6 +7973,7 @@
         "name": "Brutal Lands",
         "cost": ["Fighting", "Fighting", "Colorless"],
         "damage": 100,
+        "damageSuffix": "+",
         "text": "If a Stadium that has \"Legendary\" in its name is in play, this attack does 170 more damage."
       }
     ]
@@ -8019,6 +8093,7 @@
         "name": "Superpower",
         "cost": ["Fighting", "Colorless", "Colorless"],
         "damage": 50,
+        "damageSuffix": "+",
         "text": "You may do 30 more damage. If you do, this Pokémon also does 30 damage to itself."
       }
     ]
@@ -8047,6 +8122,7 @@
         "name": "Double Smash",
         "cost": ["Lightning", "Fighting"],
         "damage": 70,
+        "damageSuffix": "×",
         "text": "Flip 2 coins. This attack does 70 damage for each heads."
       }
     ]
@@ -8141,6 +8217,7 @@
         "name": "Vengeful Kick",
         "cost": ["Fighting"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "If your Benched Pokémon have any damage counters on them, this attack does 60 more damage."
       }
     ]
@@ -8161,6 +8238,7 @@
         "name": "Cross-Cut",
         "cost": ["Colorless", "Colorless"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is an Evolution Pokémon, this attack does 80 more damage."
       },
       {
@@ -8213,12 +8291,14 @@
         "name": "Wrathful Hearth",
         "cost": ["Fire", "Colorless", "Colorless"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each damage counter on this Pokémon."
       },
       {
         "name": "Dynamic Blaze",
         "cost": ["Fire", "Fire", "Fire"],
         "damage": 140,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is an Evolution Pokémon, this attack does 140 more damage, and discard all Energy from this Pokémon."
       }
     ],
@@ -8269,6 +8349,7 @@
         "name": "Steel Burst",
         "cost": ["Metal", "Colorless", "Colorless"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "Discard all [M] Energy from this Pokémon. This attack does 50 damage for each card you discarded in this way."
       }
     ],
@@ -8358,6 +8439,7 @@
         "name": "Proud Fangs",
         "cost": [],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "If your Benched Pokémon have any damage counters on them, this attack does 90 more damage."
       },
       {
@@ -8447,6 +8529,7 @@
         "name": "Shining Blaze",
         "cost": ["Fire", "Fire", "Colorless"],
         "damage": 100,
+        "damageSuffix": "+",
         "text": "If you have any Tera Pokémon on your Bench, this attack does 100 more damage."
       }
     ]
@@ -8506,6 +8589,7 @@
         "name": "Triple Stab",
         "cost": ["Colorless"],
         "damage": 10,
+        "damageSuffix": "×",
         "text": "Flip 3 coins. This attack does 10 damage for each heads."
       }
     ]
@@ -8685,6 +8769,7 @@
         "name": "Horrifying Revenge",
         "cost": ["Colorless"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "If any of your Hop's Pokémon were Knocked Out by damage from an attack during your opponent's last turn, this attack does 100 more damage."
       },
       {
@@ -8806,6 +8891,7 @@
         "name": "Syrup Storm",
         "cost": ["Colorless", "Colorless"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "This attack does 30 more damage for each [G] Energy attached to all of your Pokémon."
       }
     ],
@@ -8917,6 +9003,7 @@
         "name": "Bouncy Circle",
         "cost": [],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each of your Benched Pokémon that has a maximum HP of 30."
       }
     ]
@@ -9103,6 +9190,7 @@
         "name": "Voltaic Chain",
         "cost": ["Colorless", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "This attack does 20 more damage for each [L] Energy attached to all of your Iono's Pokémon."
       }
     ]
@@ -9124,6 +9212,7 @@
         "name": "Quick Attack",
         "cost": ["Lightning"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 20 more damage."
       }
     ]
@@ -9266,6 +9355,7 @@
         "name": "Avenging Edge",
         "cost": ["Grass", "Colorless", "Colorless"],
         "damage": 100,
+        "damageSuffix": "+",
         "text": "If any of your Pokémon were Knocked Out by damage from an attack during your opponent's last turn, this attack does 60 more damage."
       }
     ]
@@ -9314,6 +9404,7 @@
         "name": "Destructo-Press",
         "cost": ["Lightning", "Colorless"],
         "damage": 70,
+        "damageSuffix": "×",
         "text": "Reveal the top 5 cards of your deck. This attack does 70 damage for each Future card you find there. Then, discard those Future cards and shuffle the other cards back into your deck."
       },
       {
@@ -9455,6 +9546,7 @@
         "name": "Power Press",
         "cost": ["Psychic", "Colorless"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "If this Pokémon has at least 2 extra Energy attached (in addition to this attack's cost), this attack does 80 more damage."
       }
     ],
@@ -9506,6 +9598,7 @@
         "name": "Flashing Spear",
         "cost": ["Lightning", "Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "You may discard up to 2 Basic Energy from your Benched Pokémon. This attack does 90 more damage for each card you discarded in this way."
       },
       {
@@ -9661,6 +9754,7 @@
         "name": "Gale Thrust",
         "cost": ["Water", "Colorless"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "If this Pokémon moved from your Bench to the Active Spot this turn, this attack does 90 more damage."
       },
       {
@@ -9732,6 +9826,7 @@
         "name": "Hydro Pump",
         "cost": ["Colorless", "Colorless"],
         "damage": 50,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each [W] Energy attached to this Pokémon."
       }
     ],
@@ -9871,6 +9966,7 @@
         "name": "Unrelenting Onslaught",
         "cost": ["Colorless", "Colorless"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "If 1 of your other Ancient Pokémon used an attack during your last turn, this attack does 150 more damage."
       },
       { "name": "Hammer In", "cost": ["Fighting", "Fighting", "Colorless"], "damage": 110 }
@@ -9891,6 +9987,7 @@
         "name": "Primordial Beatdown",
         "cost": ["Fighting", "Colorless"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each of your Ancient Pokémon in play."
       },
       {
@@ -9917,6 +10014,7 @@
         "name": "Orichalcum Fang",
         "cost": ["Fighting", "Colorless"],
         "damage": 50,
+        "damageSuffix": "+",
         "text": "If any of your Pokémon were Knocked Out by damage from an attack during your opponent's last turn, this attack does 120 more damage."
       },
       {
@@ -9945,6 +10043,7 @@
         "name": "Riptide",
         "cost": ["Water"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each Basic [W] Energy card in your discard pile. Then, shuffle those cards into your deck."
       },
       {
@@ -10128,6 +10227,7 @@
         "name": "Power Splash",
         "cost": ["Water"],
         "damage": 40,
+        "damageSuffix": "×",
         "text": "This attack does 40 damage for each Energy attached to this Pokémon."
       },
       {
@@ -10300,6 +10400,7 @@
         "name": "Verdant Storm",
         "cost": ["Grass", "Colorless"],
         "damage": 60,
+        "damageSuffix": "×",
         "text": "This attack does 60 damage for each Energy attached to all of your opponent's Pokémon."
       },
       {
@@ -10416,6 +10517,7 @@
         "name": "Follow-Up Claw",
         "cost": ["Darkness"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each damage counter on your opponent's Active Pokémon."
       },
       { "name": "Slash", "cost": ["Darkness", "Colorless", "Colorless"], "damage": 90 }
@@ -10480,6 +10582,7 @@
         "name": "Full Moon Rondo",
         "cost": ["Psychic", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "This attack does 20 more damage for each Benched Pokémon (both yours and your opponent's)."
       }
     ],
@@ -10866,6 +10969,7 @@
         "name": "Midnight Ray",
         "cost": ["Psychic"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "This attack does 20 more damage for each Energy card in your discard pile."
       },
       { "name": "Lunar Blast", "cost": ["Psychic", "Colorless", "Colorless"], "damage": 120 }
@@ -10908,6 +11012,7 @@
         "name": "Lively Cutter",
         "cost": ["Grass"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "If this Pokémon was healed during this turn, this attack does 200 more damage."
       },
       {
@@ -10957,6 +11062,7 @@
         "name": "Incessant Onslaught",
         "cost": ["Lightning", "Colorless"],
         "damage": 70,
+        "damageSuffix": "×",
         "text": "This attack does 70 damage for each Prize card you have taken."
       },
       {
@@ -11018,6 +11124,7 @@
         "name": "Clamping Fangs",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 40,
+        "damageSuffix": "+",
         "text": "This attack does 40 more damage for each damage counter on your opponent's Active Pokémon."
       }
     ],
@@ -11183,6 +11290,7 @@
         "name": "Wreck",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "If a Stadium is in play, this attack does 120 more damage. Then, discard that Stadium."
       },
       {
@@ -11216,6 +11324,7 @@
         "name": "Rumbling March",
         "cost": ["Fighting", "Fighting"],
         "damage": 180,
+        "damageSuffix": "+",
         "text": "This attack does 40 more damage for each Stage 2 Pokémon on your Bench."
       }
     ],
@@ -11429,6 +11538,7 @@
         "name": "Spiky Wheel",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "This attack does 40 more damage for each [D] Energy attached to this Pokémon."
       }
     ]
@@ -11449,6 +11559,7 @@
         "name": "Pointy Nails",
         "cost": ["Darkness"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is a Pokémon ex, this attack does 40 more damage."
       }
     ]
@@ -11476,6 +11587,7 @@
         "name": "Bone Vengeance",
         "cost": ["Colorless", "Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "If any of your Benched Cubone have any damage counters on them, this attack does 120 more damage."
       }
     ]
@@ -11503,6 +11615,7 @@
         "name": "Bug Out",
         "cost": ["Grass"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "Reveal the bottom 7 cards of your deck, and this attack does 50 damage for each Pokémon you find there that has the Bug Out attack. Then, shuffle any revealed Pokémon back into your deck. Discard the other cards."
       }
     ]
@@ -11581,6 +11694,7 @@
         "name": "Hammer-lanche",
         "cost": ["Water", "Water"],
         "damage": 100,
+        "damageSuffix": "×",
         "text": "Discard the top 6 cards of your deck, and this attack does 100 damage for each Basic [W] Energy card that you discarded in this way."
       },
       {
@@ -11641,6 +11755,7 @@
         "name": "Ear Force",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "This attack does 80 more damage for each Energy attached to your opponent's Active Pokémon."
       }
     ],
@@ -11663,6 +11778,7 @@
         "name": "Roasting Heat",
         "cost": ["Fire"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is Burned, this attack does 160 more damage."
       },
       {
@@ -11698,6 +11814,7 @@
         "name": "Phantom Maze",
         "cost": ["Psychic", "Psychic"],
         "damage": 130,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each [C] in your opponent's Active Pokémon's Retreat Cost."
       }
     ],
@@ -11721,6 +11838,7 @@
         "name": "Inferno X",
         "cost": ["Fire", "Fire"],
         "damage": 90,
+        "damageSuffix": "×",
         "text": "Discard any amount of [R] Energy from among your Pokémon, and this attack does 90 damage for each card you discarded in this way."
       }
     ],
@@ -11771,6 +11889,7 @@
         "name": "Shooting Moons",
         "cost": ["Psychic", "Psychic"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "You may discard up to 4 Energy cards from your hand, and this attack does 40 more damage for each card you discarded in this way."
       }
     ],
@@ -11793,6 +11912,7 @@
         "name": "Dusk Raid",
         "cost": ["Darkness", "Darkness"],
         "damage": 110,
+        "damageSuffix": "+",
         "text": "If your Benched Pokémon have any damage counters on them, this attack does 110 more damage."
       },
       {
@@ -11854,6 +11974,7 @@
         "name": "Garland Ray",
         "cost": ["Psychic", "Psychic"],
         "damage": 120,
+        "damageSuffix": "×",
         "text": "Discard up to 2 Energy cards from this Pokémon, and this attack does 120 damage for each card you discarded in this way."
       }
     ],
@@ -11989,6 +12110,7 @@
         "name": "Maximum Drilling",
         "cost": ["Metal", "Metal", "Metal"],
         "damage": 200,
+        "damageSuffix": "+",
         "text": "If this Pokémon has at least 2 extra Energy attached (in addition to this attack's cost), this attack does 130 more damage."
       }
     ],
@@ -12011,6 +12133,7 @@
         "name": "Mortal Crunch",
         "cost": ["Water", "Water", "Colorless"],
         "damage": 200,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon already has any damage counters on it, this attack does 200 more damage."
       }
     ],
@@ -12033,6 +12156,7 @@
         "name": "Resentful Refrain",
         "cost": ["Water"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "This attack does 50 damage for each card in your opponent's hand."
       },
       {
@@ -12068,6 +12192,7 @@
         "name": "Mega Symphonia",
         "cost": ["Psychic"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "This attack does 50 damage for each [P] Energy attached to all of your Pokémon."
       }
     ],
@@ -12119,6 +12244,7 @@
         "name": "Finishing Blow",
         "cost": ["Grass"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon already has any damage counters on it, this attack does 160 more damage."
       },
       {
@@ -12183,6 +12309,7 @@
         "name": "Ninja Spinner",
         "cost": ["Water", "Water"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "You may put a [W] Energy attached to this Pokémon into your hand and have this attack do 80 more damage."
       }
     ],
@@ -12211,6 +12338,7 @@
         "name": "Somersault Dive",
         "cost": ["Fighting", "Fighting", "Colorless"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "If a Stadium is in play, this attack does 140 more damage. Then, discard that Stadium."
       }
     ],
@@ -12233,6 +12361,7 @@
         "name": "Juggernaut Horn",
         "cost": ["Grass", "Grass"],
         "damage": 100,
+        "damageSuffix": "+",
         "text": "If this Pokémon was damaged by an attack during your opponent's last turn, this attack does that much more damage."
       },
       {
@@ -12266,6 +12395,7 @@
         "name": "Rapid-Fire Combo",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 200,
+        "damageSuffix": "+",
         "text": "Flip a coin until you get tails. This attack does 50 more damage for each heads."
       }
     ],
@@ -12315,6 +12445,7 @@
         "name": "Gale Thrust",
         "cost": ["Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "If this Pokémon moved from your Bench to the Active Spot this turn, this attack does 170 more damage."
       },
       {
@@ -12377,6 +12508,7 @@
         "name": "Riotous Blasting",
         "cost": ["Lightning", "Lightning", "Lightning"],
         "damage": 200,
+        "damageSuffix": "+",
         "text": "You may discard all Energy from this Pokémon and have this attack do 130 more damage."
       }
     ],
@@ -12399,6 +12531,7 @@
         "name": "Gobble Down",
         "cost": ["Metal", "Metal"],
         "damage": 80,
+        "damageSuffix": "×",
         "text": "This attack does 80 damage for each Prize card you have taken."
       },
       {
@@ -12427,6 +12560,7 @@
         "name": "Giant Bouquet",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 70,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each [G] Energy attached to this Pokémon."
       }
     ],
@@ -12455,6 +12589,7 @@
         "name": "Fiery Big Bang",
         "cost": ["Fire", "Fire", "Colorless"],
         "damage": 290,
+        "damageSuffix": "-",
         "text": "This attack does 10 less damage for each damage counter on this Pokémon."
       }
     ],
@@ -12491,6 +12626,7 @@
         "name": "Storm Emerald",
         "cost": ["Fire", "Lightning", "Colorless"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "This attack does 50 damage for each [R] Energy and each [L] Energy attached to all of your Pokémon."
       }
     ],
@@ -12544,6 +12680,7 @@
         "name": "Hungry Jaws",
         "cost": ["Darkness", "Darkness"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "If this Pokémon has any damage counters on it, this attack does 150 more damage."
       }
     ],
@@ -12675,6 +12812,7 @@
         "name": "Thunderous Fist",
         "cost": ["Lightning"],
         "damage": 60,
+        "damageSuffix": "×",
         "text": "This attack does 60 damage for each [L] Energy attached to this Pokémon."
       },
       {
@@ -12848,6 +12986,7 @@
         "name": "Metallic Hammer",
         "cost": ["Metal", "Metal", "Metal", "Colorless"],
         "damage": 150,
+        "damageSuffix": "+",
         "text": "You may discard 3 [M] Energy from this Pokémon and have this attack do 150 more damage."
       }
     ]
@@ -13071,6 +13210,7 @@
         "name": "Hadron Spark",
         "cost": ["Lightning", "Lightning", "Colorless"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is a Pokémon ex, this attack does 120 more damage."
       }
     ],
@@ -13092,6 +13232,7 @@
         "name": "Repulsion Bolt",
         "cost": ["Lightning", "Psychic"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon already has any damage counters on it, this attack does 100 more damage."
       },
       {
@@ -13221,6 +13362,7 @@
         "name": "Fighting Wings",
         "cost": ["Fire"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is a Pokémon ex, this attack does 90 more damage."
       }
     ]
@@ -13304,6 +13446,7 @@
         "name": "Gadget Show",
         "cost": ["Colorless", "Colorless"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each Pokémon Tool attached to all of your Pokémon."
       }
     ]
@@ -13444,6 +13587,7 @@
         "name": "Back Draft",
         "cost": ["Colorless", "Colorless"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each Basic Energy card in your opponent's discard pile."
       },
       {
@@ -13541,6 +13685,7 @@
         "name": "Powerful Rage",
         "cost": ["Fire", "Lightning"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each damage counter on this Pokémon."
       },
       {
@@ -13998,6 +14143,7 @@
         "name": "Settle the Score",
         "cost": ["Fighting", "Fighting", "Colorless"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "This attack does 60 more damage for each Prize card your opponent took during their last turn."
       }
     ]
@@ -14044,6 +14190,7 @@
         "name": "Chain-Crazed",
         "cost": ["Darkness", "Darkness", "Colorless"],
         "damage": 130,
+        "damageSuffix": "+",
         "text": "If this Pokémon is Poisoned, this attack does 130 more damage."
       }
     ],
@@ -14163,6 +14310,7 @@
         "name": "Double Hit",
         "cost": ["Water", "Colorless", "Colorless"],
         "damage": 90,
+        "damageSuffix": "×",
         "text": "Flip 2 coins. This attack does 90 damage for each heads."
       }
     ]
@@ -14234,6 +14382,7 @@
         "name": "Spirited Tackle",
         "cost": ["Fire", "Colorless", "Colorless"],
         "damage": 90,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is a Stage 1 Pokémon, this attack does 90 more damage."
       }
     ]
@@ -14274,6 +14423,7 @@
         "name": "Space Crash",
         "cost": ["Grass", "Water"],
         "damage": 40,
+        "damageSuffix": "×",
         "text": "This attack does 40 damage for each Basic Energy attached to this Pokémon."
       }
     ]
@@ -14324,6 +14474,7 @@
         "name": "Coordinated Throwing",
         "cost": ["Fighting", "Colorless"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each of your Basic Pokémon in play."
       }
     ]
@@ -14509,6 +14660,7 @@
         "name": "Irritated Outburst",
         "cost": ["Darkness", "Darkness"],
         "damage": 60,
+        "damageSuffix": "×",
         "text": "This attack does 60 damage for each Prize card your opponent has taken."
       }
     ],
@@ -14656,6 +14808,7 @@
         "name": "Double Stab",
         "cost": ["Colorless"],
         "damage": 10,
+        "damageSuffix": "×",
         "text": "Flip 2 coins. This attack does 10 damage for each heads."
       }
     ]
@@ -14693,6 +14846,7 @@
         "name": "Energy Crush",
         "cost": ["Colorless", "Colorless"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each Energy attached to all of your opponent's Pokémon."
       }
     ]
@@ -14803,6 +14957,7 @@
         "name": "Jumping Uppercut",
         "cost": ["Colorless", "Colorless"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "You may do 120 more damage. If you do, shuffle this Pokémon and all attached cards into your deck."
       }
     ]
@@ -15134,6 +15289,7 @@
         "name": "Psychic",
         "cost": ["Grass"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "This attack does 30 more damage for each Energy attached to your opponent's Active Pokémon."
       }
     ],
@@ -15180,6 +15336,7 @@
         "name": "Bellowing Thunder",
         "cost": ["Lightning", "Fighting"],
         "damage": 70,
+        "damageSuffix": "×",
         "text": "You may discard any amount of Basic Energy from your Pokémon. This attack does 70 damage for each card you discarded in this way."
       }
     ],
@@ -15289,6 +15446,7 @@
         "name": "Retaliatory Incisors",
         "cost": ["Colorless"],
         "damage": 40,
+        "damageSuffix": "×",
         "text": "This attack does 40 damage for each damage counter on all of your Benched Rattata."
       }
     ]
@@ -15328,6 +15486,7 @@
         "name": "Breakthrough Assault",
         "cost": ["Lightning", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "If this Pokémon moved from your Bench to the Active Spot this turn, this attack does 90 more damage."
       },
       { "name": "Dragon Claw", "cost": ["Fire", "Lightning", "Colorless"], "damage": 130 }
@@ -15393,6 +15552,7 @@
         "name": "Jewel Breaker",
         "cost": ["Colorless", "Colorless", "Colorless", "Colorless"],
         "damage": 100,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is a Tera Pokémon, this attack does 230 more damage."
       }
     ]
@@ -15419,6 +15579,7 @@
         "name": "Giant Rock",
         "cost": ["Fighting", "Colorless", "Colorless", "Colorless"],
         "damage": 140,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is a Stage 2 Pokémon, this attack does 140 more damage."
       }
     ],
@@ -15440,6 +15601,7 @@
         "name": "Fossil Beatdown",
         "cost": ["Colorless"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "This attack does 30 more damage for each of your Benched Pokémon that has \"Antique\" in its name."
       }
     ]
@@ -15533,6 +15695,7 @@
         "name": "Laser Flame",
         "cost": ["Fire", "Colorless", "Colorless"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "If this Pokémon has any [L] Energy attached, this attack does 80 more damage."
       }
     ]
@@ -15575,6 +15738,7 @@
         "name": "Blazing Burst",
         "cost": ["Fire", "Fire", "Colorless"],
         "damage": 130,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each Prize card your opponent has taken. Discard an Energy from this Pokémon."
       }
     ],
@@ -15625,6 +15789,7 @@
         "name": "Accelerator Flash",
         "cost": ["Metal"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "If this Pokémon moved from your Bench to the Active Spot this turn, this attack does 120 more damage."
       },
       {
@@ -15700,6 +15865,7 @@
         "name": "Quick Attack",
         "cost": ["Fighting"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 20 more damage."
       }
     ]
@@ -15741,6 +15907,7 @@
         "name": "Vengeance Fletching",
         "cost": ["Darkness", "Darkness"],
         "damage": 70,
+        "damageSuffix": "+",
         "text": "This attack does 10 more damage for each Ancient card in your discard pile."
       },
       {
@@ -15819,6 +15986,7 @@
         "name": "Gadget Show",
         "cost": ["Colorless", "Colorless"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each Pokémon Tool attached to all of your Pokémon."
       }
     ]
@@ -15845,6 +16013,7 @@
         "name": "Energy Short",
         "cost": ["Lightning"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each Energy attached to your opponent's Active Pokémon."
       }
     ]
@@ -15926,6 +16095,7 @@
         "name": "Cocky Claw",
         "cost": ["Darkness"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "If you have any Stage 2 [D] Pokémon on your Bench, this attack does 70 more damage."
       }
     ]
@@ -16119,6 +16289,7 @@
         "name": "Energized Slash",
         "cost": ["Water"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each Energy attached to this Pokémon."
       }
     ],
@@ -16140,6 +16311,7 @@
         "name": "Magnetic Burst",
         "cost": ["Fighting"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "If you have 3 or more Energy in play, this attack does 70 more damage. This attack's damage isn't affected by Weakness."
       },
       { "name": "Power Gem", "cost": ["Fighting", "Colorless"], "damage": 60 }
@@ -16247,6 +16419,7 @@
         "name": "Cross Breaker",
         "cost": ["Metal", "Metal"],
         "damage": 120,
+        "damageSuffix": "×",
         "text": "Discard up to 2 [M] Energy from this Pokémon. This attack does 120 damage for each card you discarded in this way."
       }
     ],
@@ -16275,6 +16448,7 @@
         "name": "Venoshock",
         "cost": ["Darkness", "Colorless"],
         "damage": 90,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is Poisoned, this attack does 90 more damage."
       }
     ],
@@ -16327,6 +16501,7 @@
         "name": "Quick Attack",
         "cost": ["Colorless"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 10 more damage."
       }
     ]
@@ -16354,6 +16529,7 @@
         "name": "Spicy Rage",
         "cost": ["Fire", "Fire"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "This attack does 70 more damage for each damage counter on this Pokémon."
       }
     ],
@@ -16724,6 +16900,7 @@
         "name": "Damage Beat",
         "cost": ["Psychic"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each damage counter on your opponent's Active Pokémon."
       }
     ],
@@ -16848,6 +17025,7 @@
         "name": "Double Scratch",
         "cost": ["Lightning"],
         "damage": 10,
+        "damageSuffix": "×",
         "text": "Flip 2 coins. This attack does 10 damage for each heads."
       }
     ]
@@ -17020,6 +17198,7 @@
         "name": "Spill the Tea",
         "cost": ["Grass"],
         "damage": 70,
+        "damageSuffix": "×",
         "text": "Discard up to 3 [G] Energy cards from your Pokémon. This attack does 70 damage for each card you discarded in this way."
       }
     ]
@@ -17074,6 +17253,7 @@
         "name": "Bug Out",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "Reveal the bottom 7 cards of your deck, and this attack does 50 damage for each Pokémon you find there that has the Bug Out attack. Then, shuffle any revealed Pokémon back into your deck. Discard the other cards."
       }
     ]
@@ -17121,6 +17301,7 @@
         "name": "Torcherto",
         "cost": ["Fire", "Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "This attack does 20 more damage for each Benched Pokémon (both yours and your opponent's)."
       }
     ],
@@ -17224,6 +17405,7 @@
         "name": "Iron Smasher",
         "cost": ["Fighting", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "If your opponent has any Future Pokémon in play, this attack does 120 more damage."
       },
       {
@@ -17252,6 +17434,7 @@
         "name": "All Out",
         "cost": ["Psychic"],
         "damage": 50,
+        "damageSuffix": "+",
         "text": "If you have no cards in your hand, this attack does 160 more damage."
       },
       { "name": "Zen Headbutt", "cost": ["Colorless", "Colorless", "Colorless"], "damage": 110 }
@@ -17682,6 +17865,7 @@
         "name": "Bug Out",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "Reveal the bottom 7 cards of your deck, and this attack does 50 damage for each Pokémon you find there that has the Bug Out attack. Then, shuffle any revealed Pokémon back into your deck. Discard the other cards."
       }
     ]
@@ -17784,6 +17968,7 @@
         "name": "Triple Spin",
         "cost": ["Psychic"],
         "damage": 10,
+        "damageSuffix": "×",
         "text": "Flip 3 coins. This attack does 10 damage for each heads."
       }
     ]
@@ -17804,6 +17989,7 @@
         "name": "Play Rough",
         "cost": ["Grass"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 20 more damage."
       }
     ]
@@ -17860,6 +18046,7 @@
         "name": "Welcoming Tail",
         "cost": ["Colorless", "Colorless"],
         "damage": 40,
+        "damageSuffix": "+",
         "text": "If you have exactly 6 Prize cards remaining, this attack does 200 more damage."
       },
       { "name": "Skull Bash", "cost": ["Metal", "Metal", "Colorless", "Colorless"], "damage": 140 }
@@ -17998,6 +18185,7 @@
         "name": "Flopping Trap",
         "cost": ["Fighting", "Colorless", "Colorless"],
         "damage": 100,
+        "damageSuffix": "+",
         "text": "If this Pokémon has any damage counters on it, this attack does 100 more damage."
       }
     ],
@@ -18196,6 +18384,7 @@
         "name": "Colorful Harmony",
         "cost": ["Psychic", "Colorless", "Colorless"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "This attack does 50 damage for each type of Basic Energy attached to all of your Pokémon."
       }
     ],
@@ -18306,6 +18495,7 @@
         "name": "Play Rough",
         "cost": ["Colorless"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 10 more damage."
       }
     ]
@@ -18372,6 +18562,7 @@
         "name": "Linked Lightning",
         "cost": ["Lightning", "Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "This attack does 20 more damage for each of your Benched Pokémon."
       }
     ],
@@ -18461,6 +18652,7 @@
         "name": "Myriad Leaf Shower",
         "cost": ["Grass", "Grass", "Grass"],
         "damage": 30,
+        "damageSuffix": "+",
         "text": "This attack does 30 more damage for each Energy attached to both Active Pokémon."
       }
     ],
@@ -18557,6 +18749,7 @@
         "name": "Dark Frost",
         "cost": ["Water", "Colorless", "Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "If this Pokémon has any Team Rocket's Energy attached, this attack does 60 more damage."
       }
     ],
@@ -18755,6 +18948,7 @@
         "name": "Rocket Feathers",
         "cost": ["Colorless", "Colorless"],
         "damage": 60,
+        "damageSuffix": "×",
         "text": "You may discard any number of Supporter cards that have \"Team Rocket\" in their name from your hand, and this attack does 60 damage for each card you discarded in this way."
       },
       { "name": "Hammer In", "cost": ["Darkness", "Colorless", "Colorless"], "damage": 100 }
@@ -18816,12 +19010,14 @@
         "name": "Comet Punch",
         "cost": ["Colorless", "Colorless"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "Flip 4 coins. This attack does 30 damage for each heads."
       },
       {
         "name": "Wicked Impact",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "If you played a Supporter card that has \"Team Rocket\" in its name from your hand during this turn, this attack does 100 more damage."
       }
     ],
@@ -18890,6 +19086,7 @@
         "name": "Fury Swipes",
         "cost": ["Colorless", "Colorless"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "Flip 3 coins. This attack does 20 damage for each heads."
       }
     ]
@@ -18917,6 +19114,7 @@
         "name": "Erasure Ball",
         "cost": ["Psychic", "Psychic", "Colorless"],
         "damage": 160,
+        "damageSuffix": "+",
         "text": "You may discard up to 2 Energy from your Benched Pokémon. This attack does 60 more damage for each card you discarded in this way."
       }
     ],
@@ -18995,6 +19193,7 @@
         "name": "Hazardous Venom",
         "cost": ["Darkness", "Darkness", "Colorless"],
         "damage": 100,
+        "damageSuffix": "×",
         "text": "This attack does 100 damage for each Special Condition affecting your opponent's Active Pokémon."
       }
     ]
@@ -19105,6 +19304,7 @@
         "name": "R Command",
         "cost": ["Colorless", "Colorless"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each Supporter card that has \"Team Rocket\" in its name in your discard pile."
       }
     ],
@@ -19127,6 +19327,7 @@
         "name": "R Command",
         "cost": ["Colorless", "Colorless", "Colorless"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each Supporter card that has \"Team Rocket\" in its name in your discard pile."
       }
     ]
@@ -19204,6 +19405,7 @@
         "name": "Rocket Rush",
         "cost": ["Grass", "Colorless"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each of your Team Rocket's Pokémon in play."
       }
     ],
@@ -19326,6 +19528,7 @@
         "name": "Wicked Thunder",
         "cost": ["Lightning", "Colorless", "Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "If this Pokémon has any Team Rocket's Energy attached, this attack does 60 more damage."
       }
     ]
@@ -19421,6 +19624,7 @@
         "name": "Unified Beatdown",
         "cost": ["Colorless", "Colorless"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "If you go second, you can't use this attack during your first turn. This attack does 30 damage for each of your Benched Pokémon."
       },
       {
@@ -19449,6 +19653,7 @@
         "name": "Retaliate",
         "cost": ["Fighting", "Colorless"],
         "damage": 50,
+        "damageSuffix": "+",
         "text": "If any of your Pokémon were Knocked Out by damage from an attack during your opponent's last turn, this attack does 80 more damage."
       },
       { "name": "Land Crush", "cost": ["Fighting", "Fighting", "Colorless"], "damage": 100 }
@@ -19599,6 +19804,7 @@
         "name": "Windup Swing",
         "cost": ["Metal"],
         "damage": 240,
+        "damageSuffix": "-",
         "text": "This attack does 60 less damage for each Energy attached to your opponent's Active Pokémon."
       }
     ]
@@ -19642,6 +19848,7 @@
         "name": "Ancient Seaweed",
         "cost": ["Water"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each Item card in your opponent's discard pile."
       },
       { "name": "Surf", "cost": ["Water", "Colorless", "Colorless"], "damage": 80 }
@@ -19884,6 +20091,7 @@
         "name": "Feather Rondo",
         "cost": ["Colorless"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "This attack does 20 more damage for each Benched Pokémon (both yours and your opponent's)."
       }
     ],
@@ -19995,6 +20203,7 @@
         "name": "Overwhelming Pain",
         "cost": ["Psychic", "Psychic"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "This attack does 10 more damage for each damage counter on all of your opponent's Pokémon."
       }
     ]
@@ -20119,6 +20328,7 @@
         "name": "Grind",
         "cost": ["Colorless"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "This attack does 50 damage for each Energy attached to this Pokémon."
       },
       {
@@ -20174,6 +20384,7 @@
         "name": "Pow-Pow Punching",
         "cost": [],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "Flip a coin until you get tails. This attack does 30 more damage for each heads."
       }
     ]
@@ -20195,6 +20406,7 @@
         "name": "Get Angry",
         "cost": ["Fighting", "Colorless"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "This attack does 20 damage for each damage counter on this Pokémon."
       }
     ]
@@ -20224,6 +20436,7 @@
         "name": "Lunatic Claw",
         "cost": ["Darkness", "Colorless"],
         "damage": 100,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon already has any damage counters on it, this attack does 140 more damage."
       }
     ],
@@ -20509,6 +20722,7 @@
         "name": "Circuit Cannon",
         "cost": ["Lightning", "Lightning"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "This attack does 80 more damage for each of your Benched Charjabug."
       }
     ]
@@ -20536,6 +20750,7 @@
         "name": "Blow Through",
         "cost": ["Grass"],
         "damage": 60,
+        "damageSuffix": "+",
         "text": "If a Stadium is in play, this attack does 60 more damage."
       }
     ],
@@ -20585,6 +20800,7 @@
         "name": "Coordinated Strike",
         "cost": ["Colorless", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "If Illumise is on your Bench, this attack does 60 more damage."
       }
     ]
@@ -20632,6 +20848,7 @@
         "name": "Powerful Steam",
         "cost": ["Water", "Water", "Colorless"],
         "damage": 90,
+        "damageSuffix": "×",
         "text": "Flip a coin for each [W] Energy attached to this Pokémon. This attack does 90 damage for each heads."
       }
     ]
@@ -20774,6 +20991,7 @@
         "name": "Hydro Pump",
         "cost": ["Colorless", "Colorless", "Colorless", "Colorless"],
         "damage": 10,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each [W] Energy attached to this Pokémon."
       }
     ]
@@ -20831,6 +21049,7 @@
         "name": "Undulating Slice",
         "cost": ["Water", "Water", "Colorless"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "Put up to 9 damage counters on this Pokémon. This attack does 20 damage for each damage counter you placed in this way."
       }
     ]
@@ -20857,6 +21076,7 @@
         "name": "Catharsis Roar",
         "cost": ["Water", "Colorless", "Colorless"],
         "damage": 120,
+        "damageSuffix": "+",
         "text": "If your opponent's Active Pokémon is affected by a Special Condition, this attack does 120 more damage."
       }
     ],
@@ -20896,6 +21116,7 @@
         "name": "Retaliatory Claw",
         "cost": ["Darkness", "Darkness"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "If this Pokémon's remaining HP is 50 or less, this attack does 170 more damage."
       },
       { "name": "Cut", "cost": ["Darkness", "Darkness"], "damage": 60 }
@@ -21015,6 +21236,7 @@
         "name": "Wondrous Cotton",
         "cost": ["Grass"],
         "damage": 50,
+        "damageSuffix": "×",
         "text": "Your opponent reveals their hand. This attack does 50 damage for each Trainer card you find there."
       }
     ],
@@ -21167,6 +21389,7 @@
         "name": "Geo Storm",
         "cost": ["Psychic", "Psychic", "Psychic"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each [P] Energy attached to all of your Pokémon."
       }
     ]
@@ -21217,6 +21440,7 @@
         "name": "Focused Wish",
         "cost": ["Psychic", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "Flip a coin. If heads, this attack does 20 more damage."
       }
     ]
@@ -21402,6 +21626,7 @@
         "name": "Limit Break",
         "cost": ["Psychic", "Colorless"],
         "damage": 50,
+        "damageSuffix": "+",
         "text": "If your opponent has 3 or fewer Prize cards remaining, this attack does 90 more damage."
       }
     ]
@@ -21504,6 +21729,7 @@
         "name": "Jungle Whip",
         "cost": ["Grass", "Grass", "Colorless"],
         "damage": 80,
+        "damageSuffix": "+",
         "text": "You may put all Energy attached to this Pokémon into your hand to have this attack do 80 more damage."
       }
     ]
@@ -21525,6 +21751,7 @@
         "name": "Voltage Burst",
         "cost": ["Lightning", "Lightning", "Colorless"],
         "damage": 130,
+        "damageSuffix": "+",
         "text": "This attack does 50 more damage for each Prize card your opponent has taken. This Pokémon also does 30 damage to itself."
       }
     ],
@@ -21567,6 +21794,7 @@
         "name": "Combat Thunder",
         "cost": ["Lightning", "Colorless"],
         "damage": 20,
+        "damageSuffix": "+",
         "text": "This attack does 20 more damage for each of your opponent's Benched Pokémon."
       }
     ]
@@ -21596,6 +21824,7 @@
         "name": "Illusory Hijacking",
         "cost": ["Colorless", "Colorless"],
         "damage": 60,
+        "damageSuffix": "×",
         "text": "This attack does 60 damage for each of your opponent's Pokémon ex and Pokémon V in play."
       },
       { "name": "Claw Slash", "cost": ["Darkness", "Colorless", "Colorless"], "damage": 110 }
@@ -21618,6 +21847,7 @@
         "name": "Mind Jack",
         "cost": ["Darkness"],
         "damage": 30,
+        "damageSuffix": "×",
         "text": "This attack does 30 damage for each of your opponent's Benched Pokémon."
       },
       {
@@ -21645,6 +21875,7 @@
         "name": "Double Scratch",
         "cost": ["Darkness", "Colorless"],
         "damage": 20,
+        "damageSuffix": "×",
         "text": "Flip 2 coins. This attack does 20 damage for each heads."
       }
     ]
