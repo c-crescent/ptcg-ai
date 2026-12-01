@@ -1,14 +1,61 @@
 import BotWorker from './bot.worker?worker';
+import { chooseAction } from './bot';
 import type { Action } from '../engine/actions';
 import type { GameState, PlayerId } from '../engine/types';
 
-let worker: Worker | null = null;
+/** How long the worker may take over one action before it is given up on. */
+export const BOT_TIMEOUT_MS = 10_000;
 
+let worker: Worker | null = null;
+/** Stops waiting for the request in progress, if there is one. */
+let abandonPending: (() => void) | null = null;
+
+/** The action chosen here instead, when the worker can't: if the bot itself fails, it ends its turn. */
+function fallbackAction(state: GameState, me: PlayerId): Action {
+  try {
+    return chooseAction(state, me);
+  } catch (error) {
+    console.error('The bot could not choose an action; ending its turn.', error);
+    return { type: 'EndTurn', player: me };
+  }
+}
+
+/**
+ * Ask the bot worker for its next action. The promise always resolves, so the bot's turn can't
+ * hang: a worker that errors, can't be started or doesn't answer in time is thrown away (the next
+ * request starts a new one) and the action is chosen on the main thread.
+ *
+ * Only one request is waited for at a time: a new one (a new game) drops the one before, whose
+ * promise then never resolves.
+ */
 export function requestBotAction(state: GameState, me: PlayerId): Promise<Action> {
-  if (!worker) worker = new BotWorker();
-  const active = worker;
+  abandonPending?.();
   return new Promise((resolve) => {
-    active.onmessage = (event: MessageEvent<Action>) => resolve(event.data);
-    active.postMessage({ state, me });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stopWaiting = () => {
+      clearTimeout(timer);
+      abandonPending = null;
+    };
+    const fail = (reason: unknown) => {
+      stopWaiting();
+      console.error('The bot worker failed; choosing on the main thread instead.', reason);
+      worker?.terminate();
+      worker = null;
+      resolve(fallbackAction(state, me));
+    };
+    abandonPending = stopWaiting;
+    try {
+      worker ??= new BotWorker();
+      worker.onmessage = (event: MessageEvent<Action>) => {
+        stopWaiting();
+        resolve(event.data);
+      };
+      worker.onerror = (event) => fail(event.message);
+      worker.onmessageerror = () => fail('unreadable message');
+      timer = setTimeout(() => fail('no answer in time'), BOT_TIMEOUT_MS);
+      worker.postMessage({ state, me });
+    } catch (error) {
+      fail(error);
+    }
   });
 }
