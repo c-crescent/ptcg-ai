@@ -1766,6 +1766,19 @@ export function popQueuedChoice(state: GameState): void {
   }
 }
 
+/** Ask `player` to discard this many Benched Pokemon (their Bench holds more than it may). */
+export function askBenchTrim(state: GameState, player: PlayerId, count: number): void {
+  startChoice(state, {
+    player,
+    source: 'Area Zero Underdepths',
+    prompt: `Your Bench is over its limit: choose ${count} Benched Pokémon to discard.`,
+    options: pokemonOptions(state, player, (_, slot) => slot !== 'active'),
+    min: count,
+    max: count,
+    handler: 'benchTrim',
+  });
+}
+
 /** Run the effect step for these picks (indices into `choice.options`). */
 export function applyChoice(state: GameState, choice: PendingChoice, picks: number[]): void {
   CHOICE_HANDLERS[choice.handler]?.resolve(
@@ -1888,6 +1901,43 @@ function newActiveScore(state: GameState, pokemon: PokemonInPlay): number {
 }
 
 export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
+  benchTrim: {
+    // Not a Knock Out: the Pokemon and everything on it are just discarded, and no Prizes are taken.
+    resolve: (state, choice, picks) => {
+      const owner = state.players[choice.player];
+      const slots = picks.flatMap((pick) =>
+        pick.kind === 'pokemon' && typeof pick.slot === 'number' ? [pick.slot] : [],
+      );
+      const gone = owner.bench.filter((_, index) => slots.includes(index));
+      owner.bench = owner.bench.filter((_, index) => !slots.includes(index));
+      for (const pokemon of gone) {
+        owner.discard.push(
+          ...pokemon.evolvedFrom,
+          pokemon.card.id,
+          ...pokemon.energyCards,
+          ...pokemon.tools,
+        );
+        log(state, `${choice.player} discarded ${pokemon.card.name} from their Bench.`);
+      }
+    },
+    // The ones with the least invested in them.
+    bot: (state, choice) => {
+      const worth = (option: ChoiceOption) => {
+        const pokemon = optionPokemon(state, option)!;
+        return (
+          pokemon.energyCards.length * 100 +
+          pokemon.evolvedFrom.length * 50 +
+          remainingHp(pokemon, state) / 10
+        );
+      };
+      return choice.options
+        .map((option, index) => ({ index, worth: worth(option) }))
+        .sort((a, b) => a.worth - b.worth)
+        .slice(0, choice.min)
+        .map((entry) => entry.index);
+    },
+  },
+
   torrentialPump: {
     resolve: (state, choice, picks) => {
       const energy = picks.flatMap((pick) => (pick.kind === 'energy' ? [pick] : []));

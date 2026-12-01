@@ -1,6 +1,6 @@
 # Unimplemented effects in the opponent decks
 
-Scanned 2026-12-01 against the 10 decks in `src/opponents/decks/`: 78 effects had no engine code; 28 are left.
+Scanned 2026-12-01 against the 10 decks in `src/opponents/decks/`: 78 effects had no engine code; 27 are left.
 Matching is by card, Ability and attack name; attacks with no rules text are not listed.
 
 ## Decisions (2026-12-01)
@@ -54,9 +54,14 @@ These 10 decks will later be used to build the AI heuristics.
   Out). Festival Grounds is built too (no opponent deck plays it). Rampaging Thunder is built; a copy carries its
   "can't attack next turn" to the copier.
 
+- Area Zero Underdepths (`benchLimitOf` in passives.ts, `trimBenches` in actions.ts). Order, from the rulings at
+  https://compendium.pokegym.net/category/5-trainers/area-zero-underdepths/ : Knock Outs first, then the Bench is cut
+  down, then the new Active is chosen; a Stadium change cuts the Bench before Knock Outs are checked. Crowded Bench
+  cards are drawn smaller so all 8 fit.
+
 ## Order for the rest (hardest first, stop after each)
 
-Area Zero Underdepths, damage to chosen Pokémon, the Energy cards, then the simpler groups.
+damage to chosen Pokémon, the Energy cards, then the simpler groups.
 
 ## Turn-long damage and Prize modifiers (new mechanism) (5)
 
@@ -83,16 +88,15 @@ Area Zero Underdepths, damage to chosen Pokémon, the Energy cards, then the sim
 | Iron Thorns ex: Initialization | As long as this Pokémon is in the Active Spot, Pokémon with a Rule Box in play (both yours and your opponent's) have no Abilities, except for Future Pokémon. (Pokémon ex, Pokémon V, etc. have Rule Boxes.) | Mega Rayquaza x1                |
 | Team Rocket's Watchtower       | [C] Pokémon in play (both yours and your opponent's) have no Abilities.                                                                                                                                      | Mega Excadrill x3, N Zoroark x2 |
 
-## Changes to turn and board rules (new hooks) (6)
+## Changes to turn and board rules (new hooks) (5)
 
-| Card or effect               | Text                                                                                                                                                                                                                                                                                                                                                        | Decks (copies)  |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Mega Lopunny ex: Gale Thrust | If this Pokémon moved from your Bench to the Active Spot this turn, this attack does 170 more damage.                                                                                                                                                                                                                                                       | Mega Lopunny x2 |
-| Academy at Night             | Once during each player's turn, that player may put a card from their hand on top of their deck.                                                                                                                                                                                                                                                            | Slowking x4     |
-| Area Zero Underdepths        | Each player who has any Tera Pokémon in play can have up to 8 Pokémon on their Bench. If a player no longer has any Tera Pokémon in play, that player discards Pokémon from their Bench until they have 5. When this card leaves play, both players discard Pokémon from their Bench until they have 5, and the player who played this card discards first. | Basic Box x4    |
-| Forest of Vitality           | Each player's [G] Pokémon can evolve into [G] Pokémon during the turn they play those Pokémon, except during their first turn.                                                                                                                                                                                                                              | Hydrapple x3    |
-| N's Castle                   | N's Pokémon in play (both yours and your opponent's) have no Retreat Cost.                                                                                                                                                                                                                                                                                  | N Zoroark x1    |
-| Powerglass                   | At the end of your turn (after your attack), if the Pokémon this card is attached to is in the Active Spot, you may attach a Basic Energy card from your discard pile to it.                                                                                                                                                                                | Slowking x1     |
+| Card or effect               | Text                                                                                                                                                                         | Decks (copies)  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Mega Lopunny ex: Gale Thrust | If this Pokémon moved from your Bench to the Active Spot this turn, this attack does 170 more damage.                                                                        | Mega Lopunny x2 |
+| Academy at Night             | Once during each player's turn, that player may put a card from their hand on top of their deck.                                                                             | Slowking x4     |
+| Forest of Vitality           | Each player's [G] Pokémon can evolve into [G] Pokémon during the turn they play those Pokémon, except during their first turn.                                               | Hydrapple x3    |
+| N's Castle                   | N's Pokémon in play (both yours and your opponent's) have no Retreat Cost.                                                                                                   | N Zoroark x1    |
+| Powerglass                   | At the end of your turn (after your attack), if the Pokémon this card is attached to is in the Active Spot, you may attach a Basic Energy card from your discard pile to it. | Slowking x1     |
 
 ## Damage to chosen Pokemon, including the Bench (3)
 

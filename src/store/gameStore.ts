@@ -179,7 +179,12 @@ export const useGameStore = create<GameStore>((set, get) => {
       get().startTiebreaker();
     } else if (busy) {
       return;
-    } else if (state.phase === 'promotion' && state.pendingPromotions.includes('bot')) {
+    } else if (
+      state.phase === 'promotion' &&
+      state.pendingPromotions.includes('bot') &&
+      // Not while a choice has to be answered first (a Bench being cut down).
+      !state.pendingChoice
+    ) {
       void get().resolveBotPromotions();
     } else if (state.phase === 'main' && state.turn === 'bot' && actingPlayer(state) === 'bot') {
       // (Not while the player owes an answer in the middle of the bot's turn, e.g. Bounce Back.)

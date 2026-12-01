@@ -15,6 +15,8 @@ import { halvesOf, isLegendaryStadium } from './legendary';
 import {
   aceSpecLocked,
   attackCostOf,
+  BENCH_LIMIT,
+  benchLimitOf,
   canAttackTwice,
   declaredAttack,
   defaultEnergyPayment,
@@ -53,6 +55,7 @@ import {
 } from './search';
 import {
   applyChoice,
+  askBenchTrim,
   ATTACK_EFFECTS,
   type AttackContext,
   type AttackEffect,
@@ -82,7 +85,6 @@ import type {
 
 const HAND_SIZE = 7;
 const PRIZE_COUNT = 6;
-const BENCH_LIMIT = 5;
 
 export type Action =
   | { type: 'PlayBasicToBench'; player: PlayerId; cardId: string }
@@ -544,6 +546,7 @@ function continueAfter(state: GameState, then: PendingChoice['then']): void {
     return;
   }
   if (then?.kind === 'afterAttack') finishAttackStep(state, then.player);
+  else if (then?.kind === 'afterTrim') afterAttack(state, then.player);
 }
 
 const attackKey = (cardName: string, attack: Attack): string => `${cardName}|${attack.name}`;
@@ -789,6 +792,11 @@ function pauseForPromotion(
  */
 function afterAttack(state: GameState, attackerId: PlayerId): void {
   if (resolveWinners(state)) return;
+  // The Knock Outs are done: a player who lost their last Tera Pokemon cuts their Bench before anything else.
+  if (trimBenches(state, state.turn)) {
+    state.pendingChoice!.then = { kind: 'afterTrim', player: attackerId };
+    return;
+  }
   if (state.pendingPromotions.length > 0) {
     pauseForPromotion(state, { kind: 'checkup', player: attackerId });
     return;
@@ -824,6 +832,29 @@ function offerSecondAttack(state: GameState, player: PlayerId): boolean {
     attack: { index: used.index, benchSource: used.benchSource, again: true },
   };
   return true;
+}
+
+/** Set each player's Bench capacity from what is in play. */
+function updateBenchLimits(state: GameState): void {
+  for (const id of ['player', 'bot'] as const)
+    state.players[id].benchLimit = benchLimitOf(state, id);
+}
+
+/**
+ * A Bench holding more than its capacity is cut down by its owner (Area Zero Underdepths leaving, or their
+ * last Tera Pokemon leaving), `first` before the other. Asks the first such player; true if it asked.
+ */
+function trimBenches(state: GameState, first: PlayerId): boolean {
+  updateBenchLimits(state);
+  if (state.phase === 'game-over' || state.phase === 'setup') return false;
+  for (const player of [first, other(first)]) {
+    const { bench, benchLimit } = state.players[player];
+    if (bench.length > benchLimit) {
+      askBenchTrim(state, player, bench.length - benchLimit);
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -1577,9 +1608,16 @@ export function applyAction(state: GameState, action: Action): GameState {
   // Knock Outs are checked once an effect has fully resolved: while it is still asking questions (Phantom
   // Dive's counters, Adrena-Brain), a Pokemon at 0 HP stays in play, and everything that fell is Knocked Out
   // together afterwards (Prize cards included).
-  if (!next.pendingChoice && !next.pendingSearch && !next.pendingAttach && !next.pendingConfirm) {
-    settleKnockOuts(next);
-  }
+  const idle = () =>
+    !next.pendingChoice && !next.pendingSearch && !next.pendingAttach && !next.pendingConfirm;
+  updateBenchLimits(next);
+  // When Area Zero Underdepths leaves play, the player who played it discards first.
+  const leaving = stadiumName(state) === 'Area Zero Underdepths' && next.stadium !== state.stadium;
+  const first = (leaving && state.stadiumOwner) || next.turn;
+  // A change of Stadium is completed, its Bench discards included, before Knock Outs are checked.
+  if (idle() && next.stadium !== state.stadium) trimBenches(next, first);
+  if (idle()) settleKnockOuts(next);
+  if (idle()) trimBenches(next, first);
   settlePlayZone(next);
   clearBenchStatus(next); // Benched Pokemon never keep Special Conditions
   recoverUnderFestival(next);

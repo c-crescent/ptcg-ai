@@ -1565,16 +1565,19 @@ function PokemonGhosts() {
         }
       }
       if (moves.length > 0) {
+        // A sideways shift is a Bench making or closing up room: twice as fast as a Pokemon changing places
+        // (retreating, being promoted).
+        const duration = (dy: number) => (Math.abs(dy) > 4 ? 480 : 240);
         playAnimation({
           order: ORDER.move,
           group: 'move',
-          duration: 480,
+          duration: Math.max(...moves.map(({ dy }) => duration(dy))),
           start: (delay) => {
             for (const { element, dx, dy } of moves) {
               element.animate(
                 [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
                 {
-                  duration: 480,
+                  duration: duration(dy),
                   delay,
                   fill: 'backwards',
                   easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)',
@@ -1919,6 +1922,34 @@ function GameMenu() {
 }
 
 /** One player's bench row: prizes | bench | deck + discard (+ hand count for the opponent). */
+/**
+ * The width left for a Bench between the two side stacks of its row. A full Bench of 8 with attached cards can
+ * need more than that at card size, so its cards are then drawn smaller.
+ */
+function useBenchSpace() {
+  const row = useRef<HTMLDivElement>(null);
+  const [space, setSpace] = useState<number | null>(null);
+  useEffect(() => {
+    const element = row.current;
+    // The board's column: the box around the rows is only as wide as they are, so measuring it would stop
+    // a row from ever growing.
+    const column = element?.parentElement?.parentElement;
+    if (!element || !column || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const sides = [element.firstElementChild, element.lastElementChild].reduce(
+        (total, side) => total + ((side as HTMLElement | null)?.offsetWidth ?? 0),
+        0,
+      );
+      setSpace(column.clientWidth - sides - 24); // the two gaps
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(column);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  return { row, space };
+}
+
 function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
   const player = useGameStore((s) => s.state.players[id]);
   const inSetup = useGameStore((s) => s.state.phase === 'setup');
@@ -1927,8 +1958,9 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
   const benchDrop = useDropTarget((state, cardId) => (isMe ? dropOnBench(state, cardId) : null));
   // The opponent's setup placements stay face down until the game begins.
   const hidden = inSetup && !isMe;
+  const { row, space } = useBenchSpace();
   return (
-    <div className="relative flex items-stretch gap-3">
+    <div ref={row} className="relative flex items-stretch gap-3">
       <SideStack>
         <Prizes count={player.prizes.length} owner={id} />
       </SideStack>
@@ -1936,7 +1968,14 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
         {...benchDrop.handlers}
         style={{
           ...dropHighlight(benchDrop.valid, benchDrop.over),
-          minHeight: 'calc(var(--cw) * 1.4 + 0.75rem)',
+          // Card size here: the board's, or smaller when the Bench would not fit.
+          ...(space
+            ? {
+                '--cw': `min(calc(17vh * 5 / 7), calc((${space}px - (var(--slots) - 1) * 0.5rem - 0.5rem - 2px) / (var(--slots) + var(--attach) * 0.2)))`,
+              }
+            : {}),
+          // The row keeps its height when the cards shrink (17vh is a full-size card).
+          minHeight: 'calc(17vh + 0.75rem)',
           // Room for --slots cards (+ gaps, padding, border) plus the strips of every attached card
           // (--attach, the larger of the two benches' totals, so both rows stay aligned).
           width: `calc(var(--slots) * var(--cw) + (var(--slots) - 1) * 0.5rem + 0.5rem + 2px + var(--attach) * ${POKE})`,
@@ -2966,6 +3005,9 @@ export function BoardView() {
         DEFAULT_BENCH_SLOTS,
         s.state.players.player.benchLimit,
         s.state.players.bot.benchLimit,
+        // A Bench waiting to be cut down still shows every Pokemon on it.
+        s.state.players.player.bench.length,
+        s.state.players.bot.bench.length,
       ),
     ),
   );

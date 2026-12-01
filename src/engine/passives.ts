@@ -157,6 +157,18 @@ export function canAttackTwice(state: GameState, pokemon: PokemonInPlay): boolea
   );
 }
 
+export const BENCH_LIMIT = 5;
+/**
+ * How many Benched Pokemon this player can have right now. Area Zero Underdepths: 8 for a player who has
+ * any Tera Pokemon in play.
+ */
+export function benchLimitOf(state: GameState, player: PlayerId): number {
+  const bigger =
+    stadiumName(state) === 'Area Zero Underdepths' &&
+    inPlay(state, player).some((pokemon) => isTera(pokemon.card));
+  return bigger ? 8 : BENCH_LIMIT;
+}
+
 export interface Modifier {
   amount: number;
   source: string;

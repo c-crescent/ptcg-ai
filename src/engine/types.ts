@@ -123,6 +123,8 @@ export interface PendingSearch {
 
 /** Something that continues after a deck search is answered. */
 export type SearchFollowUp =
+  /** The turn was about to go on after an attack when a Bench had to be cut down first (Area Zero). */
+  | { kind: 'afterTrim'; player: PlayerId }
   /** An attack's effect was waiting on the search: the attack's turn can now end. */
   | { kind: 'afterAttack'; player: PlayerId }
   /** Another search follows (e.g. "a Basic R Energy and a Basic L Energy": one search each). */
@@ -297,7 +299,7 @@ export interface PlayerState {
   prizes: string[];
   active: PokemonInPlay | null;
   bench: PokemonInPlay[];
-  /** Bench capacity — normally 5, some card effects raise it to 8. */
+  /** Bench capacity right now (benchLimitOf in passives.ts), refreshed after every action. */
   benchLimit: number;
 }
 
