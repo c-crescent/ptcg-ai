@@ -1,3 +1,4 @@
+import { cloneState } from '../engine/clone';
 import { CARD_DB } from '../cards/data';
 import {
   canAttachTool,
@@ -191,7 +192,7 @@ function evolvedCopy(
   cardId: string,
   target: 'active' | number,
 ): GameState {
-  const copy = structuredClone({ ...state, log: [] });
+  const copy = cloneState({ ...state, log: [] });
   const side = copy.players[me];
   const pokemon = target === 'active' ? side.active : side.bench[target];
   if (pokemon) pokemon.card = CARD_DB[cardId];
@@ -304,7 +305,7 @@ export function planPicks(
     const hand = state.players[me].hand.slice();
     const left = choice.options.map((option, index) => ({ option, index }));
     const picks: number[] = [];
-    const without = structuredClone({ ...state, log: [] });
+    const without = cloneState({ ...state, log: [] });
     without.players[me].hand = hand;
     while (picks.length < choice.min && left.length > 0) {
       const scored = left.map((entry) =>

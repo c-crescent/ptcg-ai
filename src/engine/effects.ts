@@ -1,3 +1,4 @@
+import { cloneState } from './clone';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { computeAttackDamage, remainingHp } from './damage';
 import { addEffect, attackPenalty } from './lasting';
@@ -1063,7 +1064,7 @@ export function estimateAttackDamage(
   const effect = ATTACK_EFFECTS[`${entry.source.card.name}|${attack.name}`];
   let copy = gustedView(state, player, target);
   // Only an effect's own code could change anything, so only then is the game copied.
-  if (effect?.damage || effect?.addon) copy = structuredClone({ ...copy, log: [] });
+  if (effect?.damage || effect?.addon) copy = cloneState({ ...copy, log: [] });
   const opponent = copy.players[other(player)];
   const attacker = copy.players[player].active;
   const defender = opponent.active;

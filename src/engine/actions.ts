@@ -1,3 +1,4 @@
+import { cloneState } from './clone';
 import { computeAttackDamage, isKnockedOut } from './damage';
 import {
   discardStadium,
@@ -1276,7 +1277,7 @@ export function applyAction(state: GameState, action: Action): GameState {
   if (state.pendingAttach && action.type !== 'ResolveAttach' && action.type !== 'FinishAttach') {
     return state;
   }
-  const next = structuredClone(state);
+  const next = cloneState(state);
 
   switch (action.type) {
     case 'PlayBasicToBench': {

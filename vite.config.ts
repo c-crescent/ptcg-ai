@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'node',
+    isolate: false,
     include: ['src/**/*.test.ts'],
   },
 });
