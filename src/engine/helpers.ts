@@ -42,6 +42,7 @@ export function flipCoin(state: GameState): 'heads' | 'tails' {
 export function flipCoinLogged(state: GameState): 'heads' | 'tails' {
   const result = flipCoin(state);
   log(state, `Coin flip: ${result}.`);
+  (state.coinFlips ??= []).push(result); // the board animates each flip
   return result;
 }
 
@@ -50,6 +51,7 @@ export function shuffleHandIntoDeck(state: GameState, player: PlayerId): void {
   const side = state.players[player];
   side.deck = shuffle([...side.deck, ...side.hand], state);
   side.hand = [];
+  (state.handShuffles ??= {})[player] = (state.handShuffles[player] ?? 0) + 1;
 }
 
 /** Heal up to `amount` damage (in HP) from a Pokemon. Returns how much was actually healed. */

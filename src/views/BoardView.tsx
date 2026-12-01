@@ -17,7 +17,10 @@ import { cardImageUrl, preloadCardImage } from '../cards/images';
 import { useCardImageSrc } from '../cards/useCardImageSrc';
 import { CardPopup, PokemonPopup, type PopupTarget } from './PokemonPopup';
 import { DeckSearchPopup } from './DeckSearchPopup';
-import { DamageBadge, StatusPills } from '../ui/PokemonBadges';
+import { AbilityUsedBadge, DamageBadge, StatusPills } from '../ui/PokemonBadges';
+import type { StatusCondition } from '../engine/types';
+import { ORDER, playAnimation, useAnimationsBusy } from '../ui/animationQueue';
+import { Presence } from '../ui/Presence';
 import { BRACKET_TYPES } from '../ui/TypeBadge';
 import {
   DragContext,
@@ -32,6 +35,7 @@ import {
 } from './dragdrop';
 import { trainerUnavailableReason } from '../engine/actions';
 import {
+  abilityUsedThisTurn,
   handAbilityName,
   handAbilityUnavailableReason,
   stadiumEffectName,
@@ -222,6 +226,29 @@ function CardFace({ cardId }: { cardId: string }) {
   );
 }
 
+/** What the ghost layer needs to know about a card on the board (see PokemonGhosts). */
+interface GhostTrack {
+  id: string;
+  kind: 'pokemon' | 'card' | 'hand';
+  cardId: string;
+  name: string;
+  /** For a stack of identical hand cards: how many are in it. */
+  count?: number;
+  /** Whose discard pile the card goes to when it leaves play (it flies there). */
+  owner?: PlayerId;
+}
+const trackAttributes = (track?: GhostTrack) =>
+  track
+    ? {
+        'data-track': track.id,
+        'data-kind': track.kind,
+        'data-card': track.cardId,
+        'data-name': track.name,
+        ...(track.count !== undefined ? { 'data-count': String(track.count) } : {}),
+        ...(track.owner ? { 'data-owner': track.owner } : {}),
+      }
+    : {};
+
 function Slot({
   children,
   onClick,
@@ -232,10 +259,19 @@ function Slot({
   draggable = false,
   onDragStart,
   onDragEnd,
+  className = '',
+  track,
+  attrs,
 }: {
   children?: ReactNode;
   onClick?: () => void;
   size?: CSSProperties;
+  /** Extra classes (the hand's draw animation). */
+  className?: string;
+  /** Lets the board remember where this card is, so it can animate when it leaves (see PokemonGhosts). */
+  track?: GhostTrack;
+  /** Other data attributes (the discard pile marks itself so cards can fly to it). */
+  attrs?: Record<string, string>;
   /** When set, hovering this slot previews the card at full size. */
   cardId?: string;
   /** Highlights a hand card that is waiting for an attach target. */
@@ -257,6 +293,8 @@ function Slot({
   return (
     <div
       style={size}
+      {...trackAttributes(track)}
+      {...attrs}
       onClick={onClick}
       draggable={draggable || undefined}
       onDragStart={onDragStart}
@@ -265,7 +303,7 @@ function Slot({
       onMouseLeave={
         cardId ? () => setHovered((current) => (current === cardId ? null : current)) : undefined
       }
-      className={`relative rounded-md ${interactive} ${
+      className={`relative rounded-md ${interactive} ${className} ${
         selected
           ? 'ring-4 ring-amber-400'
           : choosable
@@ -292,15 +330,97 @@ function Count({ n }: { n: number }) {
  * centre / end alignment makes the columns overlap (stack on top of each other) instead of
  * growing the block. Cards fill row by row, so the block keeps its size as prizes are taken.
  */
-function Prizes({ count }: { count: number }) {
+function Prizes({ count, owner }: { count: number; owner: PlayerId }) {
   const align = ['start', 'center', 'end'] as const;
+  const animations = useGameStore((s) => s.animations);
+  // Prize cards that were just taken stay in their spot until their turn, then lift off and fly towards their
+  // owner's hand.
+  const previous = useRef(count);
+  const nextId = useRef(0);
+  const [leaving, setLeaving] = useState<{ id: number; slot: number; delay: number | null }[]>([]);
+  // Prize cards dealt out at the start of a game fly in one after another.
+  const [dealing, setDealing] = useState<{ from: number; to: number; delay: number | null } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    const before = previous.current;
+    if (animations && count > before) {
+      const range = { from: before, to: Math.min(count, 6) };
+      setDealing({ ...range, delay: null });
+      playAnimation({
+        order: ORDER.deal,
+        group: `deal|${owner}`,
+        duration: 600 + (range.to - range.from) * 110,
+        start: (delay) => {
+          setDealing({ ...range, delay });
+          setTimeout(() => setDealing(null), delay + 1400);
+        },
+      });
+    }
+    previous.current = count;
+    if (!animations || count >= before) return;
+    const taken: { id: number; slot: number; delay: number | null }[] = [];
+    for (let slot = count; slot < Math.min(before, 6); slot += 1) {
+      nextId.current += 1;
+      taken.push({ id: nextId.current, slot, delay: null });
+    }
+    if (taken.length === 0) return;
+    setLeaving((current) => [...current, ...taken]);
+    const ids = new Set(taken.map((entry) => entry.id));
+    playAnimation({
+      order: ORDER.prize,
+      group: `prize|${owner}`,
+      duration: 800,
+      start: (delay) => {
+        setLeaving((current) =>
+          current.map((entry) => (ids.has(entry.id) ? { ...entry, delay } : entry)),
+        );
+        setTimeout(
+          () => setLeaving((current) => current.filter((entry) => !ids.has(entry.id))),
+          delay + 1200,
+        );
+      },
+    });
+  }, [count, animations, owner]);
   return (
     <div className="relative grid h-full w-full grid-cols-3 grid-rows-2 gap-0.5">
       {Array.from({ length: Math.min(count, 6) }).map((_, i) => (
         <div
           key={i}
-          style={{ height: '100%', aspectRatio: '5 / 7', justifySelf: align[i % 3] }}
-          className="min-w-0"
+          style={{
+            height: '100%',
+            aspectRatio: '5 / 7',
+            justifySelf: align[i % 3],
+            ...(dealing && i >= dealing.from && i < dealing.to && dealing.delay !== null
+              ? { animationDelay: `${dealing.delay + (i - dealing.from) * 110}ms` }
+              : {}),
+          }}
+          className={`min-w-0 ${
+            dealing && i >= dealing.from && i < dealing.to
+              ? dealing.delay === null
+                ? 'anim-wait'
+                : 'anim-deal'
+              : ''
+          }`}
+        >
+          <CardBack />
+        </div>
+      ))}
+      {leaving.map(({ id, slot, delay }) => (
+        <div
+          key={`leaving-${id}`}
+          style={{
+            height: '100%',
+            aspectRatio: '5 / 7',
+            justifySelf: align[slot % 3],
+            gridColumn: (slot % 3) + 1,
+            gridRow: Math.floor(slot / 3) + 1,
+            zIndex: 60,
+            ...(delay !== null ? { animationDelay: `${delay}ms` } : {}),
+          }}
+          className={`pointer-events-none min-w-0 ${
+            delay === null ? '' : owner === 'player' ? 'anim-prize-down' : 'anim-prize-up'
+          }`}
         >
           <CardBack />
         </div>
@@ -310,11 +430,87 @@ function Prizes({ count }: { count: number }) {
   );
 }
 
-function Deck({ count }: { count: number }) {
+/** Whether `short` can be made from `long` by dropping cards (without reordering the rest). */
+function isSubsequence(short: readonly string[], long: readonly string[]): boolean {
+  let at = 0;
+  for (const card of long) {
+    if (at < short.length && card === short[at]) at += 1;
+  }
+  return at === short.length;
+}
+
+/**
+ * A deck pile. It shuffles (two halves riffle together) when its order is mixed up, in its turn in the animation
+ * queue. (The count is hidden while it does.)
+ */
+function Deck({ cards, owner }: { cards: string[]; owner: PlayerId }) {
+  const animations = useGameStore((s) => s.animations);
+  // When a hand was shuffled into this deck (Lillie's Determination, Judge) the shuffle comes straight after the hand
+  // went in, before the new cards are drawn; any other shuffle comes after the cards taken from the deck have moved.
+  const handShuffles = useGameStore((s) => s.state.handShuffles?.[owner] ?? 0);
+  const seenHandShuffles = useRef(handShuffles);
+  const previous = useRef(cards);
+  const [shuffleFx, setShuffleFx] = useState<{ id: number; delay: number } | null>(null);
+  // The card count is hidden from the moment a shuffle is noticed until it has finished.
+  // (Counted: two shuffles can be waiting at once, and the count stays hidden until the last has finished.)
+  const [shuffling, setShuffling] = useState(false);
+  const shufflesPending = useRef(0);
+  useLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = cards;
+    const fromHand = handShuffles !== seenHandShuffles.current;
+    seenHandShuffles.current = handShuffles;
+    // Cards leaving the top or going under the bottom keep the order of the rest; anything else is a shuffle.
+    // (Cards put on the bottom, like the other card of Recon Directive, only change the last few places.)
+    const tail = Math.min(8, Math.floor(cards.length / 3));
+    let ordered = isSubsequence(before, cards);
+    for (let cut = 0; cut <= tail && !ordered; cut += 1) {
+      ordered = isSubsequence(cards.slice(0, cards.length - cut), before);
+    }
+    const shuffled =
+      fromHand || (before !== cards && before.length > 1 && cards.length > 1 && !ordered);
+    if (!animations || !shuffled) return;
+    shufflesPending.current += 1;
+    setShuffling(true);
+    playAnimation({
+      order: fromHand ? ORDER.leave + 1 : ORDER.shuffle,
+      group: `shuffle|${owner}`,
+      duration: 1600,
+      start: (delay) => {
+        const id = Date.now();
+        setShuffleFx({ id, delay });
+        setTimeout(() => {
+          setShuffleFx((current) => (current?.id === id ? null : current));
+          shufflesPending.current -= 1;
+          if (shufflesPending.current <= 0) setShuffling(false);
+        }, delay + 1700);
+      },
+    });
+  }, [cards, animations, owner, handShuffles]);
   return (
-    <Slot size={PILE_SIZE}>
+    <Slot size={PILE_SIZE} attrs={{ 'data-deck': owner }}>
       <CardBack />
-      <Count n={count} />
+      {shuffling ? null : <Count n={cards.length} />}
+      {shuffleFx ? (
+        <>
+          <div
+            key={`l-${shuffleFx.id}`}
+            aria-hidden
+            className="anim-shuffle-l pointer-events-none absolute inset-0 z-10"
+            style={{ animationDelay: `${shuffleFx.delay}ms` }}
+          >
+            <CardBack />
+          </div>
+          <div
+            key={`r-${shuffleFx.id}`}
+            aria-hidden
+            className="anim-shuffle-r pointer-events-none absolute inset-0 z-10"
+            style={{ animationDelay: `${shuffleFx.delay}ms` }}
+          >
+            <CardBack />
+          </div>
+        </>
+      ) : null}
     </Slot>
   );
 }
@@ -323,7 +519,12 @@ function Discard({ cards, owner }: { cards: string[]; owner: PlayerId }) {
   const top = cards[cards.length - 1];
   const openDiscard = useContext(DiscardContext);
   return (
-    <Slot size={PILE_SIZE} cardId={top} onClick={() => openDiscard(owner)}>
+    <Slot
+      size={PILE_SIZE}
+      attrs={{ 'data-discard': owner }}
+      cardId={top}
+      onClick={() => openDiscard(owner)}
+    >
       {top ? <CardFace cardId={top} /> : <EmptyPile />}
       <Count n={cards.length} />
     </Slot>
@@ -453,7 +654,99 @@ function HandCount({ n }: { n: number }) {
       title="Cards in hand"
     >
       <span aria-hidden>✋</span>
-      {n}
+      <span key={n} className="anim-bump">
+        {n}
+      </span>
+    </div>
+  );
+}
+
+/** The colour each Special Condition rings in when it is applied. */
+const STATUS_COLOR: Record<StatusCondition, string> = {
+  Asleep: '#6366f1',
+  Burned: '#ea580c',
+  Confused: '#c026d3',
+  Paralyzed: '#facc15',
+  Poisoned: '#16a34a',
+};
+
+/**
+ * Things that are on the board for the first time animate in; a Pokemon that merely moves (retreat, promotion) or
+ * an attached card that comes along with it does not. Ids are remembered while their element is mounted, and a
+ * remount in the same commit (a Pokemon changing places) renders before the old element's cleanup runs, so it
+ * still counts as seen.
+ */
+const seenOnBoard = new Set<string>();
+function useFirstSeen(rawId: string): boolean {
+  // (Instance ids start over in every game, so the game's seed is part of the id.)
+  const seed = useGameStore((s) => s.state.seed);
+  const id = `${seed}|${rawId}`;
+  const [first] = useState(() => !seenOnBoard.has(id));
+  useEffect(() => {
+    seenOnBoard.add(id);
+    return () => {
+      seenOnBoard.delete(id);
+    };
+  }, [id]);
+  return first;
+}
+
+/**
+ * A mount animation that waits its turn in the animation queue (see ui/animationQueue.ts): hidden (`null` = no
+ * animation, -1 = waiting) until it is scheduled, then it plays with the delay it was given.
+ */
+function useQueuedStart(
+  active: boolean,
+  order: number,
+  group: string,
+  duration: number,
+): number | null {
+  const animations = useGameStore((s) => s.animations);
+  const [delay, setDelay] = useState<number | null>(active && animations ? -1 : null);
+  const queued = useRef(false); // (a development double-run of the effect must not queue it twice)
+  useLayoutEffect(() => {
+    if (delay !== -1 || queued.current) return;
+    queued.current = true;
+    playAnimation({ order, group, duration, start: setDelay });
+  }, [delay, order, group, duration]);
+  return delay;
+}
+
+/** The class and inline delay that go with a queued animation's current phase. */
+function queuedProps(
+  delay: number | null,
+  className: string,
+): { className?: string; style?: CSSProperties } {
+  if (delay === null) return {};
+  if (delay < 0) return { className: 'anim-wait' };
+  return { className, style: { animationDelay: `${delay}ms` } };
+}
+
+/** One attached card's frame: a newly attached card slides out from under its Pokemon into its strip. */
+function StripFrame({
+  id,
+  slideFrom,
+  animate,
+  style,
+  children,
+}: {
+  id: string;
+  /** Where it starts: shifted towards (and so hidden under) the Pokemon. */
+  slideFrom: string;
+  /** False when the Pokemon itself just arrived (its cards come with it). */
+  animate: boolean;
+  style: CSSProperties;
+  children: ReactNode;
+}) {
+  const first = useFirstSeen(id);
+  const delay = useQueuedStart(first && animate, ORDER.attach, 'attach', 550);
+  const queued = queuedProps(delay, 'anim-slide-under');
+  return (
+    <div
+      className={queued.className}
+      style={{ ...style, ...queued.style, ['--from' as string]: slideFrom }}
+    >
+      {children}
     </div>
   );
 }
@@ -498,6 +791,135 @@ function PokemonUnit({
     owner === 'player' ? dropOnPokemon(target)(state, cardId) : null,
   );
 
+  const arrived = useFirstSeen(`pokemon|${pokemon.instanceId}`);
+  const popDelay = useQueuedStart(arrived, ORDER.arrive, 'arrive', 500);
+  const pop = queuedProps(popDelay, 'anim-pokemon-in');
+  // Animations (played in turn by the animation queue): the Active attacker lunges, damage / healing flashes, an
+  // Ability glows.
+  const animations = useGameStore((s) => s.animations);
+  const lastAttack = useGameStore((s) => s.state.lastAttack);
+  const seenAttack = useRef(lastAttack?.seq ?? 0);
+  const [lunge, setLunge] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!lastAttack || lastAttack.seq === seenAttack.current) return;
+    seenAttack.current = lastAttack.seq;
+    if (!animations || target !== 'active' || lastAttack.player !== owner) return;
+    playAnimation({
+      order: ORDER.lunge,
+      group: `lunge|${owner}`,
+      duration: 450,
+      start: (delay) => {
+        setLunge(delay);
+        setTimeout(() => setLunge(null), delay + 600);
+      },
+    });
+  }, [lastAttack, target, owner, animations]);
+  const lastDamage = useRef(pokemon.damageCounters);
+  const [change, setChange] = useState<{ id: number; amount: number; delay: number } | null>(null);
+  useLayoutEffect(() => {
+    const amount = (pokemon.damageCounters - lastDamage.current) * 10;
+    lastDamage.current = pokemon.damageCounters;
+    if (amount === 0 || !animations) return;
+    playAnimation({
+      order: ORDER.hit,
+      group: 'hit',
+      duration: 650,
+      start: (delay) => {
+        setChange((current) => ({ id: (current?.id ?? 0) + 1, amount, delay }));
+        setTimeout(() => setChange(null), delay + 1500);
+      },
+    });
+  }, [pokemon.damageCounters, animations]);
+
+  // Using an Ability: the Pokemon glows and its name rises above it.
+  const lastAbility = useGameStore((s) => s.state.lastAbility);
+  const seenAbility = useRef(lastAbility?.seq ?? 0);
+  const [abilityFx, setAbilityFx] = useState<{ id: number; name: string; delay: number } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    if (!lastAbility || lastAbility.seq === seenAbility.current) return;
+    seenAbility.current = lastAbility.seq;
+    if (!animations || lastAbility.instanceId !== pokemon.instanceId) return;
+    playAnimation({
+      order: ORDER.ability,
+      group: 'ability',
+      duration: 1400,
+      start: (delay) => {
+        setAbilityFx({ id: lastAbility.seq, name: lastAbility.name, delay });
+        setTimeout(() => setAbilityFx(null), delay + 1700);
+      },
+    });
+  }, [lastAbility, pokemon.instanceId, animations]);
+
+  // Evolving: the old card stays until the flash of light, then the new one shows.
+  const lastCardId = useRef(pokemon.card.id);
+  const [oldCardId, setOldCardId] = useState<string | null>(null);
+  const [evolveFx, setEvolveFx] = useState<{ id: number; delay: number } | null>(null);
+  useLayoutEffect(() => {
+    const before = lastCardId.current;
+    lastCardId.current = pokemon.card.id;
+    if (before === pokemon.card.id || !animations || hidden) return;
+    setOldCardId(before);
+    playAnimation({
+      order: ORDER.evolve,
+      group: 'evolve',
+      duration: 900,
+      start: (delay) => {
+        setEvolveFx({ id: Date.now(), delay });
+        setTimeout(() => setOldCardId(null), delay + 350);
+        setTimeout(() => setEvolveFx(null), delay + 1000);
+      },
+    });
+  }, [pokemon.card.id, animations, hidden]);
+
+  // A new Special Condition: the Pokemon rings in the condition's colour and its name rises.
+  const lastStatus = useRef<string[]>(pokemon.status);
+  const [statusFx, setStatusFx] = useState<{
+    id: number;
+    names: StatusCondition[];
+    delay: number;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const before = lastStatus.current;
+    lastStatus.current = pokemon.status;
+    const added = pokemon.status.filter((condition) => !before.includes(condition));
+    if (added.length === 0 || !animations || hidden) return;
+    playAnimation({
+      order: ORDER.status,
+      group: 'status',
+      duration: 900,
+      start: (delay) => {
+        setStatusFx({ id: Date.now(), names: added, delay });
+        setTimeout(() => setStatusFx(null), delay + 1800);
+      },
+    });
+  }, [pokemon.status, animations, hidden]);
+
+  // The opponent's setup Pokemon are face down until the game starts, then each flips face up.
+  const wasHidden = useRef(hidden);
+  const [revealing, setRevealing] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  useLayoutEffect(() => {
+    const was = wasHidden.current;
+    wasHidden.current = hidden;
+    if (!was || hidden || !animations) return;
+    setRevealing(true); // keep the back showing until its turn
+    playAnimation({
+      order: ORDER.reveal,
+      group: 'reveal',
+      duration: 700,
+      start: (delay) => {
+        setTimeout(() => {
+          setRevealing(false);
+          setRevealed(true);
+          setTimeout(() => setRevealed(false), 600);
+        }, delay);
+      },
+    });
+  }, [hidden, animations]);
+  const abilityUsed = useGameStore((s) => abilityUsedThisTurn(s.state, pokemon));
+
   const energy = pokemon.energyCards;
   const tools = pokemon.tools;
   const reserve = Math.max(energy.length, tools.length);
@@ -530,34 +952,57 @@ function PokemonUnit({
     z: number,
     kind: 'energy' | 'tool',
     index: number,
-  ) => (
-    <div
-      key={`${kind}-${index}-${cardId}`}
-      style={{
-        position: 'absolute',
-        top: 0,
-        left: offset,
-        width: 'var(--cw)',
-        height: CARD_HEIGHT,
-        zIndex: z,
-      }}
-    >
-      <Slot
-        cardId={cardId}
-        onClick={stripClick(kind, index)}
-        selected={kind === 'energy' && picks.includes(energyPick(index))}
-        choosable={kind === 'energy' && energyPick(index) >= 0}
-        size={{ width: '100%', height: '100%' }}
+  ) => {
+    const trackId = `${pokemon.instanceId}|${kind}|${cardId}|${
+      (kind === 'energy' ? energy : tools).slice(0, index).filter((other) => other === cardId)
+        .length
+    }`;
+    return (
+      <StripFrame
+        key={`${kind}-${index}-${cardId}`}
+        id={`strip|${trackId}`}
+        // Energy pokes out to the left, Tools to the right: they start hidden under the Pokemon.
+        slideFrom={kind === 'energy' ? 'calc(var(--cw) * 0.7)' : 'calc(var(--cw) * -0.7)'}
+        animate={!arrived}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: offset,
+          width: 'var(--cw)',
+          height: CARD_HEIGHT,
+          zIndex: z,
+        }}
       >
-        <CardFace cardId={cardId} />
-      </Slot>
-    </div>
-  );
+        <Slot
+          track={
+            hidden
+              ? undefined
+              : {
+                  id: trackId,
+                  kind: 'card',
+                  cardId,
+                  name: CARD_DB[cardId]?.name ?? cardId,
+                  owner,
+                }
+          }
+          cardId={cardId}
+          onClick={stripClick(kind, index)}
+          selected={kind === 'energy' && picks.includes(energyPick(index))}
+          choosable={kind === 'energy' && energyPick(index) >= 0}
+          size={{ width: '100%', height: '100%' }}
+        >
+          <CardFace cardId={cardId} />
+        </Slot>
+      </StripFrame>
+    );
+  };
 
   return (
     <div
       {...drop.handlers}
+      className={pop.className}
       style={{
+        ...pop.style,
         position: 'relative',
         flexShrink: 0,
         width: `calc(var(--cw) + ${left + right} * ${POKE})`,
@@ -571,27 +1016,582 @@ function PokemonUnit({
       {tools.map((cardId, j) =>
         strip(cardId, `calc(${left + j + 1} * ${POKE})`, 10 - j, 'tool', j),
       )}
-      <div style={{ position: 'absolute', top: 0, left: `calc(${left} * ${POKE})`, zIndex: 20 }}>
-        <Slot
-          cardId={hidden ? undefined : pokemon.card.id}
-          onClick={onPokemon(target, owner)}
-          selected={pokemonPick >= 0 && picks.includes(pokemonPick)}
-          choosable={pokemonPick >= 0 || attachable}
-          size={{ width: 'var(--cw)', aspectRatio: '5 / 7' }}
+      <div
+        className={
+          lunge !== null
+            ? owner === 'player'
+              ? 'anim-lunge-up'
+              : 'anim-lunge-down'
+            : evolveFx
+              ? 'anim-evolve'
+              : undefined
+        }
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: `calc(${left} * ${POKE})`,
+          zIndex: 20,
+          ...(lunge !== null
+            ? { animationDelay: `${lunge}ms` }
+            : evolveFx
+              ? { animationDelay: `${evolveFx.delay}ms` }
+              : {}),
+        }}
+      >
+        <div
+          className={change ? (change.amount > 0 ? 'anim-hit' : 'anim-heal') : undefined}
+          style={{
+            position: 'relative',
+            ...(change ? { animationDelay: `${change.delay}ms` } : {}),
+          }}
+          {...(hidden
+            ? {}
+            : trackAttributes({
+                id: pokemon.instanceId,
+                kind: 'pokemon',
+                cardId: pokemon.card.id,
+                name: pokemon.card.name,
+              }))}
         >
-          {hidden ? (
-            <CardBack />
-          ) : (
+          <Slot
+            className={revealed ? 'anim-reveal' : ''}
+            cardId={hidden ? undefined : pokemon.card.id}
+            onClick={onPokemon(target, owner)}
+            selected={pokemonPick >= 0 && picks.includes(pokemonPick)}
+            choosable={pokemonPick >= 0 || attachable}
+            size={{ width: 'var(--cw)', aspectRatio: '5 / 7' }}
+          >
+            {hidden || revealing ? (
+              <CardBack />
+            ) : (
+              <>
+                <CardFace cardId={oldCardId ?? pokemon.card.id} />
+                <DamageBadge damage={pokemon.damageCounters * 10} />
+                {abilityUsed ? <AbilityUsedBadge /> : null}
+                {/* Only the Active Pokemon can have Special Conditions. */}
+                {target === 'active' ? <StatusPills status={pokemon.status} /> : null}
+              </>
+            )}
+          </Slot>
+          {statusFx && !hidden ? (
             <>
-              <CardFace cardId={pokemon.card.id} />
-              <DamageBadge damage={pokemon.damageCounters * 10} />
-              {/* Only the Active Pokemon can have Special Conditions. */}
-              {target === 'active' ? <StatusPills status={pokemon.status} /> : null}
+              <span
+                key={`status-${statusFx.id}`}
+                aria-hidden
+                className="anim-status pointer-events-none absolute inset-0 z-40 rounded-md"
+                style={{
+                  ['--c' as string]: STATUS_COLOR[statusFx.names[0]],
+                  animationDelay: `${statusFx.delay}ms`,
+                }}
+              />
+              <span
+                key={`status-label-${statusFx.id}`}
+                aria-hidden
+                className="anim-ability-label pointer-events-none absolute left-1/2 top-0 z-50 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-lg"
+                style={{
+                  background: STATUS_COLOR[statusFx.names[0]],
+                  animationDelay: `${statusFx.delay}ms`,
+                }}
+              >
+                {statusFx.names.join(' + ')}
+              </span>
             </>
-          )}
-        </Slot>
+          ) : null}
+          {abilityFx && !hidden ? (
+            <>
+              <span
+                key={`glow-${abilityFx.id}`}
+                aria-hidden
+                className="anim-ability pointer-events-none absolute inset-0 z-40 rounded-md"
+                style={{ animationDelay: `${abilityFx.delay}ms` }}
+              />
+              <span
+                key={`label-${abilityFx.id}`}
+                aria-hidden
+                className="anim-ability-label pointer-events-none absolute left-1/2 top-0 z-50 whitespace-nowrap rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow-lg"
+                style={{ animationDelay: `${abilityFx.delay}ms` }}
+              >
+                {abilityFx.name}
+              </span>
+            </>
+          ) : null}
+          {change && !hidden ? (
+            <span
+              key={change.id}
+              aria-hidden
+              style={{ animationDelay: `${change.delay + 120}ms` }}
+              className={`anim-float pointer-events-none absolute left-1/2 top-1/3 z-50 text-2xl font-black [text-shadow:0_2px_6px_rgba(0,0,0,0.9)] ${
+                change.amount > 0 ? 'text-red-400' : 'text-emerald-300'
+              }`}
+            >
+              {change.amount > 0 ? `-${change.amount}` : `+${-change.amount}`}
+            </span>
+          ) : null}
+        </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Cards that leave the board stay on screen for a moment as a ghost of the card at the place it was, which then
+ * animates away: a Knocked Out Pokemon falls, a discarded Energy / Tool / Stadium / played card fades up, a card
+ * played from the hand rises towards the board. Positions come from the previous commit's snapshot of everything
+ * tracked on the board (`data-track`, see Slot), since the card is already gone from the DOM when the state changes.
+ */
+interface GhostSnapshotEntry {
+  kind: GhostTrack['kind'];
+  cardId: string;
+  name: string;
+  count: number;
+  rect: CSSProperties;
+  element: HTMLElement;
+  owner?: PlayerId;
+}
+
+/** How long a coin toss lasts, the result resting in view for the last second or so (see `coin-toss` in index.css). */
+const COIN_MS = 2900;
+
+/** A spinning coin with its result underneath (card effects, confusion, and the coin flip that opens a game). */
+function CoinToss({
+  result,
+  delay,
+  label,
+}: {
+  result: 'heads' | 'tails';
+  delay: number;
+  label?: string;
+}) {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute left-1/2 top-[42%] z-[95] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
+    >
+      <div
+        className="anim-coin flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-200 to-amber-500 text-lg font-black text-amber-900 shadow-2xl ring-4 ring-amber-700/60"
+        style={{ animationDelay: `${delay}ms` }}
+      >
+        {result === 'heads' ? 'H' : 'T'}
+      </div>
+      <div
+        className="anim-coin-result mt-2 whitespace-nowrap text-center text-sm font-black uppercase tracking-[0.25em] text-amber-300 [text-shadow:0_2px_6px_rgba(0,0,0,0.9)]"
+        style={{ animationDelay: `${delay}ms` }}
+      >
+        {label ?? result}
+      </div>
+    </div>
+  );
+}
+
+/** A band of text sliding across the board (turn changes, mulligans). */
+function BoardBanner({ text, delay, tone }: { text: string; delay: number; tone: 'you' | 'them' }) {
+  return (
+    <div
+      aria-hidden
+      className="anim-banner pointer-events-none absolute inset-x-0 top-[40%] z-[95] flex justify-center"
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <span
+        className={`px-12 py-3 text-3xl font-black uppercase tracking-[0.3em] text-white shadow-2xl [text-shadow:0_2px_8px_rgba(0,0,0,0.8)] ${
+          tone === 'you'
+            ? 'bg-gradient-to-r from-transparent via-amber-500/85 to-transparent'
+            : 'bg-gradient-to-r from-transparent via-slate-600/90 to-transparent'
+        }`}
+      >
+        {text}
+      </span>
+    </div>
+  );
+}
+
+/** A coin tossed by a card effect (or a confused Pokemon) spins in the middle of the board, in its turn in the queue. */
+function CoinFlips() {
+  const flips = useGameStore((s) => s.state.coinFlips);
+  const animations = useGameStore((s) => s.animations);
+  const seen = useRef(flips?.length ?? 0);
+  const nextId = useRef(0);
+  const [coins, setCoins] = useState<{ id: number; result: 'heads' | 'tails'; delay: number }[]>(
+    [],
+  );
+  useLayoutEffect(() => {
+    const total = flips?.length ?? 0;
+    if (total < seen.current) seen.current = 0; // a new game
+    const fresh = (flips ?? []).slice(seen.current);
+    const base = seen.current;
+    seen.current = total;
+    if (!animations) return;
+    fresh.forEach((result, index) => {
+      nextId.current += 1;
+      const id = nextId.current;
+      playAnimation({
+        order: ORDER.flip,
+        group: `flip|${base + index}`, // one after the other
+        duration: COIN_MS,
+        start: (delay) => {
+          setCoins((existing) => [...existing, { id, result, delay }]);
+          setTimeout(
+            () => setCoins((existing) => existing.filter((coin) => coin.id !== id)),
+            delay + COIN_MS + 100,
+          );
+        },
+      });
+    });
+  }, [flips, animations]);
+  return (
+    <>
+      {coins.map((coin) => (
+        <CoinToss key={coin.id} result={coin.result} delay={coin.delay} />
+      ))}
+    </>
+  );
+}
+
+/** "Your turn" / "Opponent's turn" slides across the board when the turn changes. */
+function TurnBanner() {
+  const turn = useGameStore((s) => s.state.turn);
+  const turnNumber = useGameStore((s) => s.state.turnNumber);
+  const phase = useGameStore((s) => s.state.phase);
+  const animations = useGameStore((s) => s.animations);
+  const seen = useRef(turnNumber);
+  const [banner, setBanner] = useState<{ id: number; text: string; delay: number } | null>(null);
+  useLayoutEffect(() => {
+    if (turnNumber === seen.current) return;
+    if (turnNumber < seen.current) {
+      seen.current = turnNumber; // a new game
+      return;
+    }
+    if (phase !== 'main') return; // (after a promotion the turn goes on and is announced then)
+    seen.current = turnNumber;
+    if (!animations || turnNumber < 1) return;
+    const text = turn === 'player' ? 'Your turn' : "Opponent's turn";
+    playAnimation({
+      order: ORDER.turn,
+      group: 'turn',
+      duration: 1000,
+      start: (delay) => {
+        const id = Date.now();
+        setBanner({ id, text, delay });
+        setTimeout(
+          () => setBanner((current) => (current?.id === id ? null : current)),
+          delay + 1300,
+        );
+      },
+    });
+  }, [turnNumber, turn, phase, animations]);
+  if (!banner) return null;
+  return (
+    <BoardBanner
+      key={banner.id}
+      text={banner.text}
+      delay={banner.delay}
+      tone={banner.text === 'Your turn' ? 'you' : 'them'}
+    />
+  );
+}
+
+/**
+ * The start of a game: the opening coin toss says who won it, then a banner for every mulligan. (The hands are dealt,
+ * the Pokemon placed and the Prize cards dealt by their own animations.)
+ */
+function SetupIntro() {
+  const seed = useGameStore((s) => s.state.seed);
+  const setup = useGameStore((s) => s.state.setup);
+  const phase = useGameStore((s) => s.state.phase);
+  const animations = useGameStore((s) => s.animations);
+  const seen = useRef<number | undefined | null>(null);
+  const [coin, setCoin] = useState<{ id: number; won: boolean; delay: number } | null>(null);
+  const [notice, setNotice] = useState<{ id: number; text: string; delay: number } | null>(null);
+  useLayoutEffect(() => {
+    if (seen.current === seed) return;
+    if (!setup || phase !== 'setup') {
+      seen.current = seed;
+      return;
+    }
+    seen.current = seed;
+    if (!animations) return;
+    const won = setup.coinWinner === 'player';
+    playAnimation({
+      order: ORDER.intro,
+      group: 'intro-coin',
+      duration: COIN_MS + 200,
+      start: (delay) => {
+        const id = Date.now();
+        setCoin({ id, won, delay });
+        setTimeout(
+          () => setCoin((current) => (current?.id === id ? null : current)),
+          delay + COIN_MS + 100,
+        );
+      },
+    });
+    const mulligans = setup.mulligans;
+    const lines: [string, string][] = [];
+    if (mulligans.player > 0)
+      lines.push(['you', `Your mulligan${mulligans.player > 1 ? ` x${mulligans.player}` : ''}`]);
+    if (mulligans.bot > 0)
+      lines.push(['them', `Opponent mulligan${mulligans.bot > 1 ? ` x${mulligans.bot}` : ''}`]);
+    lines.forEach(([tone, text], index) => {
+      playAnimation({
+        order: ORDER.introMulligan,
+        group: `intro-mulligan-${index}`,
+        duration: 1000,
+        start: (delay) => {
+          const id = Date.now() + index;
+          setNotice({ id, text: `${tone}|${text}`, delay });
+          setTimeout(
+            () => setNotice((current) => (current?.id === id ? null : current)),
+            delay + 1300,
+          );
+        },
+      });
+    });
+  }, [seed, setup, phase, animations]);
+  return (
+    <>
+      {coin ? (
+        <CoinToss key={coin.id} result={coin.won ? 'heads' : 'tails'} delay={coin.delay} />
+      ) : null}
+      {notice ? (
+        <BoardBanner
+          key={notice.id}
+          text={notice.text.split('|')[1]}
+          delay={notice.delay}
+          tone={notice.text.startsWith('you') ? 'you' : 'them'}
+        />
+      ) : null}
+    </>
+  );
+}
+
+const CONFETTI_COLORS = ['#fbbf24', '#f87171', '#60a5fa', '#34d399', '#c084fc', '#f472b6'];
+
+/** The end of a game: VICTORY with confetti, or DEFEAT, over the board until a new game starts. */
+function GameEnd() {
+  const phase = useGameStore((s) => s.state.phase);
+  const winner = useGameStore((s) => s.state.winner);
+  const tie = useGameStore((s) => s.state.tie);
+  const animations = useGameStore((s) => s.animations);
+  const playAgain = useGameStore((s) => s.playAgain);
+  /** null: not shown; otherwise the delay it appears with. */
+  const [shown, setShown] = useState<number | null>(null);
+  const over = phase === 'game-over' && winner !== null && !tie;
+  useLayoutEffect(() => {
+    if (!over) {
+      setShown(null);
+      return;
+    }
+    if (!animations) {
+      setShown(0);
+      return;
+    }
+    playAnimation({
+      order: ORDER.end,
+      group: 'end',
+      duration: 1500,
+      start: (delay) => setShown(delay),
+    });
+  }, [over, animations]);
+  if (!over || shown === null) return null;
+  const won = winner === 'player';
+  return (
+    <div
+      className="anim-end absolute inset-0 z-[96] flex flex-col items-center justify-center gap-4 rounded-lg bg-black/55"
+      style={{ animationDelay: `${shown}ms` }}
+    >
+      {won
+        ? Array.from({ length: 28 }, (_, index) => (
+            <span
+              key={index}
+              aria-hidden
+              className="anim-confetti pointer-events-none absolute top-0 h-3 w-2 rounded-sm"
+              style={{
+                left: `${(index * 37) % 100}%`,
+                background: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+                animationDelay: `${shown + (index % 7) * 280}ms`,
+                animationDuration: `${2.6 + (index % 5) * 0.4}s`,
+              }}
+            />
+          ))
+        : null}
+      <div
+        className={`text-6xl font-black uppercase tracking-[0.3em] [text-shadow:0_4px_16px_rgba(0,0,0,0.8)] ${
+          won ? 'text-amber-300' : 'text-slate-300'
+        }`}
+      >
+        {won ? 'Victory' : 'Defeat'}
+      </div>
+      <button
+        type="button"
+        onClick={playAgain}
+        className="rounded-lg bg-amber-400 px-5 py-2 text-sm font-bold uppercase tracking-wide text-slate-950 shadow transition-colors hover:bg-amber-300"
+      >
+        Play again
+      </button>
+    </div>
+  );
+}
+
+interface Ghost {
+  key: number;
+  cardId: string;
+  style: CSSProperties;
+  className: string;
+  /** null: still waiting for its turn in the animation queue (shown as the card, standing still). */
+  delay: number | null;
+}
+
+function PokemonGhosts() {
+  const state = useGameStore((s) => s.state);
+  const animations = useGameStore((s) => s.animations);
+  const snapshot = useRef(new Map<string, GhostSnapshotEntry>());
+  const handMode = useRef('');
+  const seenLog = useRef(state.log.length);
+  const nextKey = useRef(0);
+  const [ghosts, setGhosts] = useState<Ghost[]>([]);
+  // A hand shuffled into the deck leaves entirely, the cards that are drawn again included.
+  const handShuffles = state.handShuffles?.player ?? 0;
+  const seenHandShuffles = useRef(handShuffles);
+  useLayoutEffect(() => {
+    const current = new Map<string, GhostSnapshotEntry>();
+    document.querySelectorAll<HTMLElement>('[data-track]').forEach((element) => {
+      const box = element.getBoundingClientRect();
+      current.set(element.dataset.track!, {
+        kind: element.dataset.kind as GhostTrack['kind'],
+        cardId: element.dataset.card!,
+        name: element.dataset.name!,
+        count: Number(element.dataset.count ?? 1),
+        rect: { left: box.left, top: box.top, width: box.width, height: box.height },
+        element,
+        owner: element.dataset.owner as PlayerId | undefined,
+      });
+    });
+    const mode = document.querySelector<HTMLElement>('[data-hand-mode]')?.dataset.handMode ?? '';
+    const sameHandMode = mode === handMode.current;
+    handMode.current = mode;
+    const handReshuffled = handShuffles !== seenHandShuffles.current;
+    seenHandShuffles.current = handShuffles;
+    const newLog = state.log.length >= seenLog.current ? state.log.slice(seenLog.current) : null;
+    seenLog.current = state.log.length;
+    // (A new game replaces everything: its log starts over, and nothing should leave or move.)
+    if (animations && newLog && state.phase !== 'setup') {
+      const added: Ghost[] = [];
+      const moves: { element: HTMLElement; dx: number; dy: number }[] = [];
+      for (const [id, before] of snapshot.current) {
+        const now = current.get(id);
+        // A Pokemon (or a card attached to it) that changed places slides there from where it was.
+        if (now && before.kind !== 'hand') {
+          const dx = Number(before.rect.left) - Number(now.rect.left);
+          const dy = Number(before.rect.top) - Number(now.rect.top);
+          if (Math.abs(dx) + Math.abs(dy) > 4) moves.push({ element: now.element, dx, dy });
+        }
+        const gone =
+          !now || (before.kind === 'hand' && (handReshuffled || now.count < before.count));
+        if (!gone || (before.kind === 'hand' && !sameHandMode)) continue;
+        nextKey.current += 1;
+        const knockedOut =
+          before.kind === 'pokemon' &&
+          newLog.some((line) => line.startsWith(`${before.name} was knocked out`));
+        // A card that left play (not a Pokemon, not from the hand) flies to its owner's discard pile.
+        const pile =
+          before.kind === 'card' && before.owner
+            ? document.querySelector<HTMLElement>(`[data-discard="${before.owner}"]`)
+            : before.kind === 'hand' && handReshuffled
+              ? document.querySelector<HTMLElement>('[data-deck="player"]') // into the deck
+              : null;
+        let fly: CSSProperties = {};
+        if (pile) {
+          const to = pile.getBoundingClientRect();
+          fly = {
+            ['--dx' as string]: `${to.left + to.width / 2 - (Number(before.rect.left) + Number(before.rect.width) / 2)}px`,
+            ['--dy' as string]: `${to.top + to.height / 2 - (Number(before.rect.top) + Number(before.rect.height) / 2)}px`,
+          };
+        }
+        added.push({
+          key: nextKey.current,
+          cardId: before.cardId,
+          style: { ...before.rect, ...fly },
+          delay: null,
+          className:
+            before.kind === 'pokemon'
+              ? knockedOut
+                ? 'anim-ko'
+                : 'anim-vanish'
+              : before.kind === 'hand'
+                ? pile
+                  ? 'anim-fly-discard' // a hand shuffled into the deck flies there
+                  : 'anim-hand-out'
+                : pile
+                  ? 'anim-fly-discard'
+                  : 'anim-discard',
+        });
+      }
+      if (added.length > 0) {
+        // Ghosts show their card standing still at once; each kind then plays in its turn in the queue.
+        setGhosts((existing) => [...existing, ...added]);
+        const steps: [string, number, number][] = [
+          ['anim-hand-out', ORDER.handOut, 500],
+          ['anim-ko', ORDER.knockOut, 900],
+          ['anim-vanish', ORDER.leave, 600],
+          ['anim-discard', ORDER.leave, 600],
+          ['anim-fly-discard', ORDER.leave, 700],
+        ];
+        for (const [className, order, duration] of steps) {
+          const keys = new Set(added.filter((g) => g.className === className).map((g) => g.key));
+          if (keys.size === 0) continue;
+          playAnimation({
+            order,
+            group: className,
+            duration,
+            start: (delay) => {
+              setGhosts((existing) =>
+                existing.map((ghost) => (keys.has(ghost.key) ? { ...ghost, delay } : ghost)),
+              );
+              setTimeout(
+                () => setGhosts((existing) => existing.filter((ghost) => !keys.has(ghost.key))),
+                delay + 1100,
+              );
+            },
+          });
+        }
+      }
+      if (moves.length > 0) {
+        playAnimation({
+          order: ORDER.move,
+          group: 'move',
+          duration: 480,
+          start: (delay) => {
+            for (const { element, dx, dy } of moves) {
+              element.animate(
+                [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+                {
+                  duration: 480,
+                  delay,
+                  fill: 'backwards',
+                  easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)',
+                },
+              );
+            }
+          },
+        });
+      }
+    }
+    snapshot.current = current;
+  }, [state, animations, handShuffles]);
+  return (
+    <>
+      {ghosts.map((ghost) => (
+        <div
+          key={ghost.key}
+          aria-hidden
+          className={`pointer-events-none fixed z-[90] ${ghost.delay === null ? '' : ghost.className}`}
+          style={{
+            ...ghost.style,
+            ...(ghost.delay !== null ? { animationDelay: `${ghost.delay}ms` } : {}),
+          }}
+        >
+          <CardFace cardId={ghost.cardId} />
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -604,7 +1604,7 @@ function AttachBar() {
   const state = useGameStore((s) => s.state);
   const { setDragging } = useContext(DragContext);
   const { setHovered } = useContext(PreviewContext);
-  if (!held) return null;
+  if (!held) return <Presence>{null}</Presence>;
   const any = held.count === 'any';
   const anyLeft = held.cards.some((_, index) => heldAttachable(held, index));
   const canStop = any || held.optional === true;
@@ -616,65 +1616,67 @@ function AttachBar() {
           : state.players[held.player].bench[held.fixedTarget]
         )?.card.name;
   return (
-    <div
-      role="status"
-      className="pointer-events-none flex w-full items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl"
-    >
-      <div className="min-w-0">
-        <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
-          {held.source}
-        </div>
-        <div className="text-xs leading-snug text-slate-200">
-          {targetName
-            ? anyLeft
-              ? `Click an Energy you can attach to attach it to ${targetName} right away; the other cards are shuffled and put on the bottom of your deck. Done takes nothing.`
-              : 'No Energy to attach here. Press Done: the cards are shuffled and put on the bottom of your deck.'
-            : any
+    <Presence>
+      <div
+        role="status"
+        className="pointer-events-none flex w-full items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl"
+      >
+        <div className="min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+            {held.source}
+          </div>
+          <div className="text-xs leading-snug text-slate-200">
+            {targetName
               ? anyLeft
-                ? 'Select an Energy you can attach, then the Pokémon to attach it to (or drag it onto a Pokémon), one at a time. Done ends the effect; the other cards are shuffled and put on the bottom of your deck.'
-                : 'There is nothing left to attach. Press Done: the other cards are shuffled and put on the bottom of your deck.'
-              : 'Select the Energy to attach, then the Pokémon to attach it to (or drag the Energy onto a Pokémon). The other Energy goes to your hand.'}
+                ? `Click an Energy you can attach to attach it to ${targetName} right away; the other cards are shuffled and put on the bottom of your deck. Done takes nothing.`
+                : 'No Energy to attach here. Press Done: the cards are shuffled and put on the bottom of your deck.'
+              : any
+                ? anyLeft
+                  ? 'Select an Energy you can attach, then the Pokémon to attach it to (or drag it onto a Pokémon), one at a time. Done ends the effect; the other cards are shuffled and put on the bottom of your deck.'
+                  : 'There is nothing left to attach. Press Done: the other cards are shuffled and put on the bottom of your deck.'
+                : 'Select the Energy to attach, then the Pokémon to attach it to (or drag the Energy onto a Pokémon). The other Energy goes to your hand.'}
+          </div>
+        </div>
+        <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+          {held.cards.map((cardId, index) => {
+            const usable = heldAttachable(held, index);
+            const used = held.used.includes(index);
+            return (
+              <Slot
+                key={`${index}-${cardId}`}
+                cardId={cardId}
+                selected={selected === index}
+                choosable={usable && selected !== index}
+                onClick={usable ? () => select(index) : undefined}
+                draggable={usable}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData('text/plain', `held:${index}`);
+                  event.dataTransfer.effectAllowed = 'move';
+                  setHovered(null);
+                  setDragging(`held:${index}`);
+                }}
+                onDragEnd={() => setDragging(null)}
+                size={{ width: 'calc(var(--cw) * 0.75)', aspectRatio: '5 / 7' }}
+              >
+                <div className={usable ? 'h-full w-full' : 'h-full w-full opacity-40 grayscale'}>
+                  <CardFace cardId={cardId} />
+                </div>
+                {used && (
+                  <span className="pointer-events-none absolute inset-x-0 bottom-1 mx-auto w-fit rounded bg-black/80 px-1 text-[10px] font-bold text-amber-300">
+                    attached
+                  </span>
+                )}
+              </Slot>
+            );
+          })}
+          {canStop && (
+            <button type="button" onClick={finish} className={BUTTON}>
+              Done
+            </button>
+          )}
         </div>
       </div>
-      <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-        {held.cards.map((cardId, index) => {
-          const usable = heldAttachable(held, index);
-          const used = held.used.includes(index);
-          return (
-            <Slot
-              key={`${index}-${cardId}`}
-              cardId={cardId}
-              selected={selected === index}
-              choosable={usable && selected !== index}
-              onClick={usable ? () => select(index) : undefined}
-              draggable={usable}
-              onDragStart={(event) => {
-                event.dataTransfer.setData('text/plain', `held:${index}`);
-                event.dataTransfer.effectAllowed = 'move';
-                setHovered(null);
-                setDragging(`held:${index}`);
-              }}
-              onDragEnd={() => setDragging(null)}
-              size={{ width: 'calc(var(--cw) * 0.75)', aspectRatio: '5 / 7' }}
-            >
-              <div className={usable ? 'h-full w-full' : 'h-full w-full opacity-40 grayscale'}>
-                <CardFace cardId={cardId} />
-              </div>
-              {used && (
-                <span className="pointer-events-none absolute inset-x-0 bottom-1 mx-auto w-fit rounded bg-black/80 px-1 text-[10px] font-bold text-amber-300">
-                  attached
-                </span>
-              )}
-            </Slot>
-          );
-        })}
-        {canStop && (
-          <button type="button" onClick={finish} className={BUTTON}>
-            Done
-          </button>
-        )}
-      </div>
-    </div>
+    </Presence>
   );
 }
 
@@ -685,38 +1687,44 @@ function AttachBar() {
 function ConfirmBar() {
   const confirm = useGameStore((s) => s.state.pendingConfirm);
   const dispatch = useGameStore((s) => s.dispatch);
-  if (!confirm || confirm.player !== 'player') return null;
+  const animating = useAnimationsBusy();
+  if (!confirm || confirm.player !== 'player' || animating) return <Presence>{null}</Presence>;
   return (
-    <div
-      role="alertdialog"
-      aria-label={`Use ${confirm.source}?`}
-      className="pointer-events-auto flex w-full items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/95 px-4 py-2 shadow-2xl"
-    >
-      <div className="min-w-0">
-        <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
-          {confirm.attack ? `${confirm.source}: take the add-on?` : `Use ${confirm.source}?`}
+    <Presence>
+      <div
+        role="alertdialog"
+        aria-label={`Use ${confirm.source}?`}
+        className="pointer-events-auto flex w-full items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/95 px-4 py-2 shadow-2xl"
+      >
+        <div className="min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+            {confirm.attack ? `${confirm.source}: take the add-on?` : `Use ${confirm.source}?`}
+          </div>
+          <div className="text-xs leading-snug text-slate-200">
+            {confirm.prompt.replace(
+              /\[([A-Z])\]/g,
+              (_, code: string) => BRACKET_TYPES[code] ?? code,
+            )}
+          </div>
         </div>
-        <div className="text-xs leading-snug text-slate-200">
-          {confirm.prompt.replace(/\[([A-Z])\]/g, (_, code: string) => BRACKET_TYPES[code] ?? code)}
+        <div className="flex shrink-0 gap-2">
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: true })}
+            className={BUTTON}
+          >
+            Yes
+          </button>
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: false })}
+            className="whitespace-nowrap rounded-lg bg-white/10 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-200 shadow transition-colors hover:bg-white/20"
+          >
+            No
+          </button>
         </div>
       </div>
-      <div className="flex shrink-0 gap-2">
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: true })}
-          className={BUTTON}
-        >
-          Yes
-        </button>
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: false })}
-          className="whitespace-nowrap rounded-lg bg-white/10 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-200 shadow transition-colors hover:bg-white/20"
-        >
-          No
-        </button>
-      </div>
-    </div>
+    </Presence>
   );
 }
 
@@ -727,35 +1735,37 @@ function ConfirmBar() {
  */
 function ChoiceBar() {
   const { choice, picks, done, cancel } = useContext(ChoiceContext);
-  if (!choice) return null;
+  if (!choice) return <Presence>{null}</Presence>;
   const showDone = picks.length >= choice.min && (choice.max > 1 || choice.min === 0);
   const count =
     choice.min === choice.max
       ? `${picks.length} / ${choice.max}`
       : `${picks.length} / up to ${choice.max}`;
   return (
-    <div
-      role="status"
-      className="pointer-events-none flex w-full items-center gap-3 rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl"
-    >
-      <div className="min-w-0">
-        <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
-          {choice.source}
+    <Presence>
+      <div
+        role="status"
+        className="pointer-events-none flex w-full items-center gap-3 rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl"
+      >
+        <div className="min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+            {choice.source}
+          </div>
+          <div className="text-xs leading-snug text-slate-200">{choice.prompt}</div>
         </div>
-        <div className="text-xs leading-snug text-slate-200">{choice.prompt}</div>
+        {choice.max > 1 && <span className="shrink-0 text-xs text-slate-400">{count}</span>}
+        {cancel && (
+          <button type="button" onClick={cancel} className={`pointer-events-auto ${BUTTON}`}>
+            Cancel
+          </button>
+        )}
+        {showDone && (
+          <button type="button" onClick={done} className={`pointer-events-auto ${BUTTON}`}>
+            {picks.length === 0 ? (choice.doneLabel ?? 'Skip') : 'Done'}
+          </button>
+        )}
       </div>
-      {choice.max > 1 && <span className="shrink-0 text-xs text-slate-400">{count}</span>}
-      {cancel && (
-        <button type="button" onClick={cancel} className={`pointer-events-auto ${BUTTON}`}>
-          Cancel
-        </button>
-      )}
-      {showDone && (
-        <button type="button" onClick={done} className={`pointer-events-auto ${BUTTON}`}>
-          {picks.length === 0 ? (choice.doneLabel ?? 'Skip') : 'Done'}
-        </button>
-      )}
-    </div>
+    </Presence>
   );
 }
 
@@ -767,6 +1777,8 @@ function ChoiceBar() {
 function GameMenu() {
   const gameOver = useGameStore((s) => s.state.phase === 'game-over');
   const playAgain = useGameStore((s) => s.playAgain);
+  const animations = useGameStore((s) => s.animations);
+  const setAnimations = useGameStore((s) => s.setAnimations);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -836,6 +1848,18 @@ function GameMenu() {
           >
             {confirming ? 'Abandon game? Click to confirm' : 'Play again'}
           </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={!animations}
+            onClick={() => setAnimations(!animations)}
+            className="flex w-full items-center justify-between gap-2 border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
+          >
+            No animations
+            <span aria-hidden className="text-amber-300">
+              {animations ? '' : '✓'}
+            </span>
+          </button>
         </div>
       )}
     </div>
@@ -854,7 +1878,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
   return (
     <div className="relative flex items-stretch gap-3">
       <SideStack>
-        <Prizes count={player.prizes.length} />
+        <Prizes count={player.prizes.length} owner={id} />
       </SideStack>
       <div
         {...benchDrop.handlers}
@@ -883,7 +1907,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
           <>
             <div className="flex flex-col gap-1">
               <Discard cards={player.discard} owner={id} />
-              <Deck count={player.deck.length} />
+              <Deck cards={player.deck} owner={id} />
             </div>
             <div className="flex flex-col items-center gap-2">
               <HandCount n={player.hand.length} />
@@ -892,7 +1916,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
           </>
         ) : (
           <div className="flex flex-col gap-1">
-            <Deck count={player.deck.length} />
+            <Deck cards={player.deck} owner={id} />
             <Discard cards={player.discard} owner={id} />
           </div>
         )}
@@ -918,7 +1942,14 @@ function ActiveRow({ id }: { id: PlayerId }) {
     <div className="flex justify-center">
       <div {...drop.handlers} data-active-spot={id} style={dropHighlight(drop.valid, drop.over)}>
         {active ? (
-          <PokemonUnit pokemon={active} owner={id} target="active" hidden={hidden} balanced />
+          <PokemonUnit
+            key={active.instanceId}
+            pokemon={active}
+            owner={id}
+            target="active"
+            hidden={hidden}
+            balanced
+          />
         ) : (
           <Slot />
         )}
@@ -1016,10 +2047,96 @@ function usePlayGap(
 }
 
 /**
+ * An Item or Supporter being played flies into the play zone from its player's hand. One that needs choices then
+ * stays (StagedCard takes over); one that resolves at once holds there a moment and flies to its owner's discard pile.
+ */
+function PlayedCardFx({ setHold }: { setHold: (hold: boolean) => void }) {
+  const animations = useGameStore((s) => s.animations);
+  const lastPlayed = useGameStore((s) => s.state.lastPlayed);
+  const active = useGameStore((s) => s.state.players.player.active);
+  const seen = useRef(lastPlayed?.seq ?? 0);
+  const gap = usePlayGap(true, active);
+  const [fx, setFx] = useState<{
+    id: number;
+    cardId: string;
+    player: PlayerId;
+    delay: number;
+    instant: boolean;
+  } | null>(null);
+  const [fly, setFly] = useState<{ dx: number; dy: number } | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!lastPlayed || lastPlayed.seq === seen.current) return;
+    seen.current = lastPlayed.seq;
+    if (!animations) return;
+    const { player, cardId, seq } = lastPlayed;
+    const instant = useGameStore.getState().state.playZone === null;
+    if (!instant) setHold(true);
+    playAnimation({
+      order: ORDER.play,
+      group: `play|${seq}`,
+      duration: instant ? 1400 : 700,
+      start: (delay) => {
+        setFly(null);
+        setFx({ id: seq, cardId, player, delay, instant });
+        setTimeout(
+          () => {
+            setFx((current) => (current?.id === seq ? null : current));
+            if (!instant) setHold(false);
+          },
+          delay + (instant ? 1400 : 700),
+        );
+      },
+    });
+  }, [lastPlayed, animations, setHold]);
+  // Where the card must end up (its owner's discard pile), measured from the real layout.
+  useLayoutEffect(() => {
+    if (!fx?.instant || !cardRef.current) return;
+    const pile = document.querySelector<HTMLElement>(`[data-discard="${fx.player}"]`);
+    if (!pile) return;
+    const from = cardRef.current.getBoundingClientRect();
+    const to = pile.getBoundingClientRect();
+    setFly({
+      dx: to.left + to.width / 2 - (from.left + from.width / 2),
+      dy: to.top + to.height / 2 - (from.top + from.height / 2),
+    });
+  }, [fx]);
+  if (!fx || !gap) return null;
+  const mine = fx.player === 'player';
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute z-[60] flex flex-col items-center justify-center"
+      style={{ left: gap.left, right: gap.right, top: '36%', bottom: 0 }}
+    >
+      <span className="mb-1 text-[11px] font-bold uppercase tracking-wide text-transparent">.</span>
+      <div
+        ref={cardRef}
+        className={fx.instant ? 'anim-play-instant' : 'anim-play'}
+        style={{
+          width: 'var(--cw)',
+          aspectRatio: '5 / 7',
+          animationDelay: `${fx.delay}ms`,
+          ['--fx' as string]: mine ? '-6vw' : '14vw',
+          ['--fy' as string]: mine ? '38vh' : '-34vh',
+          ['--rot' as string]: mine ? '-6deg' : '8deg',
+          ['--dx' as string]: `${fly?.dx ?? 0}px`,
+          ['--dy' as string]: `${fly?.dy ?? 0}px`,
+        }}
+      >
+        <div className="h-full w-full rounded-md ring-2 ring-amber-400">
+          <CardFace cardId={fx.cardId} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * An Item or Supporter that still needs choices (a target, a search, ...) stays here, in the play
  * zone to the right of your Active Pokemon, until its effect has finished; then it is discarded.
  */
-function StagedCard() {
+function StagedCard({ hold }: { hold: boolean }) {
   const zone = useGameStore((s) => s.state.playZone);
   const active = useGameStore((s) => s.state.players.player.active);
   const gap = usePlayGap(zone !== null, active);
@@ -1029,13 +2146,30 @@ function StagedCard() {
       role="region"
       aria-label="Card being played"
       className="pointer-events-none absolute z-10 flex flex-col items-center justify-center gap-1"
-      style={{ left: gap.left, right: gap.right, top: '36%', bottom: 0 }}
+      style={{
+        left: gap.left,
+        right: gap.right,
+        top: '36%',
+        bottom: 0,
+        // (While the card is still flying in from the hand it is shown by PlayedCardFx instead.)
+        visibility: hold ? 'hidden' : 'visible',
+      }}
     >
       <span className="text-[11px] font-bold uppercase tracking-wide text-amber-300">
         {zone.player === 'player' ? 'Playing' : 'Opponent plays'}
       </span>
       <div className="pointer-events-auto">
-        <Slot cardId={zone.cardId} size={{ ...CARD_SIZE, width: 'var(--cw)' }}>
+        <Slot
+          track={{
+            id: `staged|${zone.cardId}`,
+            kind: 'card',
+            cardId: zone.cardId,
+            name: CARD_DB[zone.cardId]?.name ?? zone.cardId,
+            owner: zone.player,
+          }}
+          cardId={zone.cardId}
+          size={{ ...CARD_SIZE, width: 'var(--cw)' }}
+        >
           <div className="h-full w-full rounded-md ring-2 ring-amber-400">
             <CardFace cardId={zone.cardId} />
           </div>
@@ -1193,7 +2327,8 @@ function FirstPlayerChoice() {
       s.state.setup?.coinWinner === 'player',
   );
   const dispatch = useGameStore((s) => s.dispatch);
-  if (!show) return null;
+  const animating = useAnimationsBusy();
+  if (!show || animating) return null;
   return (
     <div className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 rounded bg-slate-900/90 px-6 py-4">
       <p className="text-sm text-slate-200">You won the coin flip. Choose:</p>
@@ -1298,9 +2433,62 @@ function StadiumPopup({ imageHeight, onClose }: { imageHeight: number; onClose: 
   );
 }
 
+/**
+ * The Stadium in play: it pops in when it arrives (in its turn in the animation queue) and glows with the effect's
+ * name when its effect is used.
+ */
+function StadiumFrame({ stadiumId, children }: { stadiumId: string; children: ReactNode }) {
+  const animations = useGameStore((s) => s.animations);
+  const first = useFirstSeen(`stadium|${stadiumId}`);
+  const popDelay = useQueuedStart(first, ORDER.arrive, 'arrive', 500);
+  const pop = queuedProps(popDelay, 'anim-pokemon-in');
+  const lastAbility = useGameStore((s) => s.state.lastAbility);
+  const seen = useRef(lastAbility?.seq ?? 0);
+  const [fx, setFx] = useState<{ id: number; name: string; delay: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!lastAbility || lastAbility.seq === seen.current) return;
+    seen.current = lastAbility.seq;
+    if (!animations || !lastAbility.stadium) return;
+    playAnimation({
+      order: ORDER.ability,
+      group: 'ability',
+      duration: 1400,
+      start: (delay) => {
+        setFx({ id: lastAbility.seq, name: lastAbility.name, delay });
+        setTimeout(() => setFx(null), delay + 1700);
+      },
+    });
+  }, [lastAbility, animations]);
+  return (
+    <div className={pop.className} style={{ ...pop.style, position: 'relative' }}>
+      {children}
+      {fx ? (
+        <>
+          <span
+            key={`glow-${fx.id}`}
+            aria-hidden
+            className="anim-ability pointer-events-none absolute inset-0 z-40 rounded-md"
+            style={{ animationDelay: `${fx.delay}ms` }}
+          />
+          <span
+            key={`label-${fx.id}`}
+            aria-hidden
+            className="anim-ability-label pointer-events-none absolute left-1/2 top-0 z-50 whitespace-nowrap rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow-lg"
+            style={{ animationDelay: `${fx.delay}ms` }}
+          >
+            {fx.name}
+          </span>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
   const stadium = useGameStore((s) => s.state.stadium);
   const stadiumPartner = useGameStore((s) => s.state.stadiumPartner);
+  const stadiumOwner = useGameStore((s) => s.state.stadiumOwner);
+  const [holdStaged, setHoldStaged] = useState(false);
   const openStadium = useContext(StadiumContext);
   // Report this section's height: it is the size of the hover preview, which the popup art matches.
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -1326,12 +2514,28 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
 
       <div className="absolute top-1/2 -translate-y-1/2" style={{ left: inset }}>
         <Zone>
-          {stadium && stadiumPartner ? (
-            <LegendaryStadium left={stadium} right={stadiumPartner} onClick={openStadium} />
+          {stadium ? (
+            <StadiumFrame key={stadium} stadiumId={stadium}>
+              {stadiumPartner ? (
+                <LegendaryStadium left={stadium} right={stadiumPartner} onClick={openStadium} />
+              ) : (
+                <Slot
+                  track={{
+                    id: `stadium|${stadium}`,
+                    kind: 'card',
+                    cardId: stadium,
+                    name: CARD_DB[stadium]?.name ?? stadium,
+                    owner: stadiumOwner ?? undefined,
+                  }}
+                  cardId={stadium}
+                  onClick={openStadium}
+                >
+                  <CardFace cardId={stadium} />
+                </Slot>
+              )}
+            </StadiumFrame>
           ) : (
-            <Slot cardId={stadium ?? undefined} onClick={stadium ? openStadium : undefined}>
-              {stadium ? <CardFace cardId={stadium} /> : null}
-            </Slot>
+            <Slot />
           )}
         </Zone>
       </div>
@@ -1349,7 +2553,13 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
 
       <CardPreview inset={inset} />
       <PlayZone />
-      <StagedCard />
+      <StagedCard hold={holdStaged} />
+      <PlayedCardFx setHold={setHoldStaged} />
+      {/* In the middle of the board (not of the screen, which has the history log beside it). */}
+      <CoinFlips />
+      <TurnBanner />
+      <SetupIntro />
+      <GameEnd />
 
       <TurnControls />
       <FirstPlayerChoice />
@@ -1423,6 +2633,69 @@ function Hand() {
     }
   }
 
+  // Cards that just arrived in the hand (drawn, searched, returned) wait for their turn in the animation queue,
+  // then fly in from the deck's side. The hand at mount counts too, so the opening hand is dealt the same way.
+  const animations = useGameStore((s) => s.animations);
+  const prevHand = useRef<string[]>([]);
+  const freshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [fresh, setFresh] = useState<Record<string, { order: number; fromPrize: boolean }>>({});
+  /** null: no draw animation; -1: waiting for its turn; otherwise the delay it plays with. */
+  const [freshDelay, setFreshDelay] = useState<number | null>(null);
+  // Cards that came from the Prize cards fly in from the left (where the prizes are), not from the deck's side.
+  const prizeCount = useGameStore((s) => s.state.players.player.prizes.length);
+  const prevPrizes = useRef(prizeCount);
+  // A hand shuffled into the deck (Lillie's Determination) is gone entirely, even the cards that are drawn again.
+  const handShuffles = useGameStore((s) => s.state.handShuffles?.player ?? 0);
+  const seenHandShuffles = useRef(handShuffles);
+  useLayoutEffect(() => {
+    const counts = new Map<string, number>();
+    const reshuffled = handShuffles !== seenHandShuffles.current;
+    seenHandShuffles.current = handShuffles;
+    if (!reshuffled) for (const id of prevHand.current) counts.set(id, (counts.get(id) ?? 0) + 1);
+    prevHand.current = hand;
+    // (A new game resets the prizes too: that is not a prize being taken.)
+    const taken = phase === 'setup' ? 0 : Math.max(0, prevPrizes.current - prizeCount);
+    prevPrizes.current = prizeCount;
+    const added: string[] = [];
+    for (const id of hand) {
+      const left = counts.get(id) ?? 0;
+      if (left > 0) counts.set(id, left - 1);
+      else added.push(id);
+    }
+    if (added.length === 0 || !animations) return;
+    const order: Record<string, { order: number; fromPrize: boolean }> = {};
+    added.forEach((id, index) => {
+      // (Prize cards are put into the hand last, so they are the last cards added.)
+      const fromPrize = index >= added.length - taken;
+      if (!(id in order)) order[id] = { order: index, fromPrize };
+      else if (fromPrize) order[id].fromPrize = true;
+    });
+    setFresh(order);
+    setFreshDelay(-1);
+    if (freshTimer.current) clearTimeout(freshTimer.current);
+    playAnimation({
+      order: ORDER.draw,
+      group: 'draw',
+      duration: 550 + Math.max(0, added.length - 1) * 90,
+      start: (delay) => {
+        setFreshDelay(delay);
+        freshTimer.current = setTimeout(
+          () => {
+            setFresh({});
+            setFreshDelay(null);
+          },
+          delay + 1500 + added.length * 90,
+        );
+      },
+    });
+  }, [hand, animations, prizeCount, phase, handShuffles]);
+  useEffect(
+    () => () => {
+      if (freshTimer.current) clearTimeout(freshTimer.current);
+    },
+    [],
+  );
+
   // Identical cards stack into one slot with a count badge; first-seen order is kept.
   const stacks: { cardId: string; count: number }[] = [];
   for (const cardId of hand) {
@@ -1461,6 +2734,7 @@ function Hand() {
   return (
     <div
       ref={rowRef}
+      data-hand-mode={choosingHand ? 'cards' : 'stacks'}
       style={{ height: 'calc(var(--cw) * 1.4)' }}
       className="flex w-full shrink-0 items-start justify-center gap-1.5"
     >
@@ -1486,7 +2760,30 @@ function Hand() {
               setDragging(cardId);
             }}
             onDragEnd={() => setDragging(null)}
-            size={{ ...CARD_SIZE, flexShrink: 0, marginLeft: i > 0 ? -overlap : 0 }}
+            track={{
+              id: choosingHand ? `hand|${handIndex}|${cardId}` : `hand|${cardId}`,
+              kind: 'hand',
+              cardId,
+              name: CARD_DB[cardId]?.name ?? cardId,
+              count,
+            }}
+            className={
+              cardId in fresh && freshDelay !== null
+                ? freshDelay < 0
+                  ? 'anim-wait'
+                  : fresh[cardId].fromPrize
+                    ? 'anim-draw-left'
+                    : 'anim-draw'
+                : ''
+            }
+            size={{
+              ...CARD_SIZE,
+              flexShrink: 0,
+              marginLeft: i > 0 ? -overlap : 0,
+              ...(cardId in fresh && freshDelay !== null && freshDelay >= 0
+                ? ({ '--delay': `${freshDelay + fresh[cardId].order * 90}ms` } as CSSProperties)
+                : {}),
+            }}
           >
             <CardFace cardId={cardId} />
             {count > 1 && (
@@ -1564,25 +2861,24 @@ function GameLog({ className }: { className: string }) {
 }
 
 /**
- * The history log. On wide screens it is docked beside the board; on narrow ones it is hidden and
- * a toggle opens it as an overlay on top of the board, so the board never changes size.
+ * The history log: hidden until a toggle opens it as a floating list on top of the board (at every screen
+ * size), so the board never changes size.
  */
 function LogDock() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <GameLog className="hidden h-full w-60 shrink-0 bg-black/30 xl:flex" />
       <button
         type="button"
         aria-label={open ? 'Hide history' : 'Show history'}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="absolute right-0 top-0 z-50 rounded bg-amber-400 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow hover:bg-amber-300 xl:hidden"
+        className="absolute right-0 top-0 z-50 rounded bg-amber-400 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow hover:bg-amber-300"
       >
         {open ? 'Close' : 'Log'}
       </button>
       {open && (
-        <GameLog className="absolute bottom-0 right-0 top-9 z-40 flex w-60 bg-slate-950/95 shadow-2xl xl:hidden" />
+        <GameLog className="absolute bottom-0 right-0 top-9 z-40 flex w-60 bg-slate-950/95 shadow-2xl" />
       )}
     </>
   );
@@ -1642,8 +2938,15 @@ export function BoardView() {
         : null,
     [retreating, benchCount],
   );
-  const choice =
-    pendingChoice?.player === 'player' ? pendingChoice : pendingChoice ? null : retreatChoice;
+  // Prompts wait for the animation queue to finish before they appear (and can be answered).
+  const animating = useAnimationsBusy();
+  const choice = animating
+    ? null
+    : pendingChoice?.player === 'player'
+      ? pendingChoice
+      : pendingChoice
+        ? null
+        : retreatChoice;
   const choiceKey = choice
     ? `${choice.handler}|${choice.source}|${choice.options.length}|${logLength}`
     : '';
@@ -1706,7 +3009,7 @@ export function BoardView() {
   );
   // Energy cards held by a card effect (Crispin) waiting to be attached.
   const pendingAttach = useGameStore((s) => s.state.pendingAttach);
-  const held = pendingAttach?.player === 'player' ? pendingAttach : null;
+  const held = pendingAttach?.player === 'player' && !animating ? pendingAttach : null;
   const [heldSelected, setHeldSelected] = useState<number | null>(null);
   useEffect(() => {
     if (!held) setHeldSelected(null);
@@ -1869,6 +3172,7 @@ export function BoardView() {
                         onRetreat={startRetreat}
                       />
                     ) : null}
+                    <PokemonGhosts />
                     <DeckSearchPopup />
                     {stadiumOpen ? (
                       <StadiumPopup imageHeight={previewHeight} onClose={closeStadium} />

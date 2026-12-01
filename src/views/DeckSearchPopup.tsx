@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useGameStore } from '../store/gameStore';
+import { isAnimationBusy, useAnimationsBusy } from '../ui/animationQueue';
+import { Presence } from '../ui/Presence';
 import { CARD_DB } from '../cards/data';
 import { cardImageUrl } from '../cards/images';
 import {
@@ -112,11 +114,28 @@ function CarouselCard({
 export function DeckSearchPopup() {
   const state = useGameStore((s) => s.state);
   const dispatch = useGameStore((s) => s.dispatch);
+  // The popup waits for the board's animations to finish, then fades in.
+  const animating = useAnimationsBusy();
   const search = state.pendingSearch;
   const mine = search?.player === 'player';
 
   // A new search starts with nothing chosen.
   const searchKey = search ? `${search.source}|${state.log.length}` : '';
+  // A search only shows once the commit that started it has had its chance to queue animations: the first render of
+  // a new search can't know yet that the board is about to animate, so it is held back (and, being never shown, it
+  // never has to fade out again). `readyKey` is the search that has been allowed to show.
+  const [readyKey, setReadyKey] = useState('');
+  useEffect(() => {
+    if (!searchKey) {
+      setReadyKey('');
+      return;
+    }
+    if (animating) return;
+    const timer = setTimeout(() => {
+      if (!isAnimationBusy()) setReadyKey(searchKey);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [searchKey, animating]);
   const [chosen, setChosen] = useState<{ key: string; picks: number[] }>({ key: '', picks: [] });
   const picks = chosen.key === searchKey ? chosen.picks : [];
   const [info, setInfo] = useState<string | null>(null);
@@ -192,7 +211,7 @@ export function DeckSearchPopup() {
     [dispatch],
   );
   useEffect(() => {
-    if (!mine || info) return;
+    if (!mine || info || animating || readyKey !== searchKey) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'ArrowLeft') scrollBy(-1);
       else if (event.key === 'ArrowRight') scrollBy(1);
@@ -200,9 +219,10 @@ export function DeckSearchPopup() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mine, info, canSkip, scrollBy, submit]);
+  }, [mine, info, animating, readyKey, searchKey, canSkip, scrollBy, submit]);
 
-  if (!search || !view || !mine) return null;
+  if (!search || !view || !mine || animating || readyKey !== searchKey)
+    return <Presence className="relative z-[110]">{null}</Presence>;
   const { choices, limits: baseLimits } = view;
   const validCount = choices.filter((choice) => choice.valid).length;
   // "Up to 2 Basic Pokémon or 1 Evolution Pokémon": what is selected decides which alternatives are
@@ -258,124 +278,126 @@ export function DeckSearchPopup() {
   };
 
   return (
-    <>
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${search.source}: ${describeScope(search)}`}
-      >
-        <div className="flex max-h-full w-full max-w-[min(72rem,96vw)] flex-col gap-3 rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="text-lg font-bold text-slate-100">{search.source}</h2>
-            <span className="text-sm text-slate-400">{describeScope(search)}</span>
-            <span
-              className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
-                over ? 'bg-red-500/20 text-red-300' : 'bg-white/10 text-slate-200'
-              }`}
-            >
-              Selected {picks.length} / {limits.max}
-            </span>
-          </div>
-          <p className="-mt-1 text-xs text-slate-400">
-            {instruction} {rest}
-          </p>
-
-          <div className="relative flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => scrollBy(-1)}
-              disabled={edges.start}
-              aria-label="Previous cards"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
-            >
-              ‹
-            </button>
-            <div
-              ref={trackRef}
-              onScroll={measure}
-              onPointerDown={onTrackDown}
-              onPointerMove={onTrackMove}
-              onPointerUp={onTrackUp}
-              onPointerCancel={onTrackUp}
-              onClickCapture={(event) => {
-                if (drag.current.moved) {
-                  event.stopPropagation();
-                  event.preventDefault();
-                }
-              }}
-              className={`flex min-w-0 flex-1 items-center gap-3 overflow-x-auto px-2 py-4 ${
-                dragging ? 'cursor-grabbing select-none' : 'snap-x cursor-grab'
-              }`}
-              style={{ scrollbarWidth: 'thin', scrollbarColor: '#475569 transparent' }}
-            >
-              {choices.length === 0 && (
-                <p className="w-full py-10 text-center text-sm text-slate-400">
-                  There are no cards to look at.
-                </p>
-              )}
-              {choices.map((choice, position) => (
-                <div key={choice.index} className="flex items-center gap-3">
-                  {position === firstInvalid && position > 0 && (
-                    <div
-                      className="mx-1 flex shrink-0 flex-col items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
-                      aria-hidden
-                    >
-                      <span className="h-16 w-px bg-white/20" />
-                      <span className="[writing-mode:vertical-rl]">Can’t choose</span>
-                      <span className="h-16 w-px bg-white/20" />
-                    </div>
-                  )}
-                  <CarouselCard
-                    choice={blocked(choice) ? { ...choice, valid: false } : choice}
-                    position={positionLabel(choice)}
-                    selected={picks.includes(choice.index)}
-                    onToggle={() => toggle(choice.index)}
-                    onInfo={() => setInfo(choice.cardId)}
-                  />
-                </div>
-              ))}
+    <Presence className="relative z-[110]">
+      <>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${search.source}: ${describeScope(search)}`}
+        >
+          <div className="flex max-h-full w-full max-w-[min(72rem,96vw)] flex-col gap-3 rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 className="text-lg font-bold text-slate-100">{search.source}</h2>
+              <span className="text-sm text-slate-400">{describeScope(search)}</span>
+              <span
+                className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                  over ? 'bg-red-500/20 text-red-300' : 'bg-white/10 text-slate-200'
+                }`}
+              >
+                Selected {picks.length} / {limits.max}
+              </span>
             </div>
-            <button
-              type="button"
-              onClick={() => scrollBy(1)}
-              disabled={edges.end}
-              aria-label="Next cards"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
-            >
-              ›
-            </button>
-          </div>
+            <p className="-mt-1 text-xs text-slate-400">
+              {instruction} {rest}
+            </p>
 
-          <div className="flex items-center gap-3">
-            <span className={`text-xs ${over || missing ? 'text-red-400' : 'text-slate-500'}`}>
-              {over
-                ? `Too many: take at most ${limits.max}.`
-                : missing
-                  ? `Choose at least ${limits.min}.`
-                  : canSkip
-                    ? 'You may also take nothing.'
-                    : ''}
-            </span>
-            <button
-              type="button"
-              onClick={() => submit(picks)}
-              disabled={over || missing}
-              className="ml-auto rounded-lg bg-amber-400 px-5 py-2 text-xs font-bold uppercase tracking-wide text-slate-950 shadow transition-colors enabled:hover:bg-amber-300 disabled:bg-white/10 disabled:text-slate-500"
-            >
-              {picks.length > 0 ? `Take ${picks.length}` : canSkip ? 'Take nothing' : 'Confirm'}
-            </button>
+            <div className="relative flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => scrollBy(-1)}
+                disabled={edges.start}
+                aria-label="Previous cards"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
+              >
+                ‹
+              </button>
+              <div
+                ref={trackRef}
+                onScroll={measure}
+                onPointerDown={onTrackDown}
+                onPointerMove={onTrackMove}
+                onPointerUp={onTrackUp}
+                onPointerCancel={onTrackUp}
+                onClickCapture={(event) => {
+                  if (drag.current.moved) {
+                    event.stopPropagation();
+                    event.preventDefault();
+                  }
+                }}
+                className={`flex min-w-0 flex-1 items-center gap-3 overflow-x-auto px-2 py-4 ${
+                  dragging ? 'cursor-grabbing select-none' : 'snap-x cursor-grab'
+                }`}
+                style={{ scrollbarWidth: 'thin', scrollbarColor: '#475569 transparent' }}
+              >
+                {choices.length === 0 && (
+                  <p className="w-full py-10 text-center text-sm text-slate-400">
+                    There are no cards to look at.
+                  </p>
+                )}
+                {choices.map((choice, position) => (
+                  <div key={choice.index} className="flex items-center gap-3">
+                    {position === firstInvalid && position > 0 && (
+                      <div
+                        className="mx-1 flex shrink-0 flex-col items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
+                        aria-hidden
+                      >
+                        <span className="h-16 w-px bg-white/20" />
+                        <span className="[writing-mode:vertical-rl]">Can’t choose</span>
+                        <span className="h-16 w-px bg-white/20" />
+                      </div>
+                    )}
+                    <CarouselCard
+                      choice={blocked(choice) ? { ...choice, valid: false } : choice}
+                      position={positionLabel(choice)}
+                      selected={picks.includes(choice.index)}
+                      onToggle={() => toggle(choice.index)}
+                      onInfo={() => setInfo(choice.cardId)}
+                    />
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => scrollBy(1)}
+                disabled={edges.end}
+                aria-label="Next cards"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
+              >
+                ›
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span className={`text-xs ${over || missing ? 'text-red-400' : 'text-slate-500'}`}>
+                {over
+                  ? `Too many: take at most ${limits.max}.`
+                  : missing
+                    ? `Choose at least ${limits.min}.`
+                    : canSkip
+                      ? 'You may also take nothing.'
+                      : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => submit(picks)}
+                disabled={over || missing}
+                className="ml-auto rounded-lg bg-amber-400 px-5 py-2 text-xs font-bold uppercase tracking-wide text-slate-950 shadow transition-colors enabled:hover:bg-amber-300 disabled:bg-white/10 disabled:text-slate-500"
+              >
+                {picks.length > 0 ? `Take ${picks.length}` : canSkip ? 'Take nothing' : 'Confirm'}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-      {info ? (
-        <CardPopup
-          cardId={info}
-          note="In your deck"
-          imageHeight={340}
-          onClose={() => setInfo(null)}
-        />
-      ) : null}
-    </>
+        {info ? (
+          <CardPopup
+            cardId={info}
+            note="In your deck"
+            imageHeight={340}
+            onClose={() => setInfo(null)}
+          />
+        ) : null}
+      </>
+    </Presence>
   );
 }

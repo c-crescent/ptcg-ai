@@ -170,6 +170,7 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
     log: [],
     instanceCounter: 0,
     rngState: seed >>> 0,
+    seed,
     turnFlags: freshTurnFlags(),
     stadium: null,
     stadiumPartner: null,
@@ -1060,6 +1061,11 @@ export function applyAction(state: GameState, action: Action): GameState {
         break;
       }
 
+      next.lastPlayed = {
+        seq: (state.lastPlayed?.seq ?? 0) + 1,
+        player: action.player,
+        cardId: card.id,
+      };
       if (trainerKind(card) === 'Supporter') next.turnFlags.supporterPlayed = true;
       // The card waits in the play zone until its effect (and every choice it needs) is finished.
       next.playZone = { player: action.player, cardId: card.id };
@@ -1166,6 +1172,12 @@ export function applyAction(state: GameState, action: Action): GameState {
         afterAttack(next, action.player);
         break;
       }
+
+      next.lastAttack = {
+        seq: (state.lastAttack?.seq ?? 0) + 1,
+        player: action.player,
+        name: attack.name,
+      };
 
       // Some attacks do not simply deal their printed damage (coin flips, bonuses for Energy, ...).
       const base = {

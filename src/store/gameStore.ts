@@ -1,3 +1,4 @@
+import { resetAnimationQueue, setAnimationsEnabled, waitForAnimations } from '../ui/animationQueue';
 import { create } from 'zustand';
 import { applyAction, createInitialState, type Action } from '../engine/actions';
 import { requestBotAction } from '../ai/botClient';
@@ -27,6 +28,9 @@ interface DeckSnapshot {
 interface GameStore {
   state: GameState;
   busy: boolean;
+  /** Board animations and the bot's pauses between actions (the menu's "No animations" turns both off). */
+  animations: boolean;
+  setAnimations: (on: boolean) => void;
   view: View;
   deck: string[];
   deckName: string;
@@ -141,12 +145,34 @@ export const BOT_ACTION_DELAY_MS = 1000;
 let gameGeneration = 0;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+const ANIMATIONS_KEY = 'ptcg-animations';
+function loadAnimations(): boolean {
+  try {
+    return localStorage.getItem(ANIMATIONS_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+/** The page-level class that switches every CSS animation off (see index.css). */
+function applyAnimationsClass(on: boolean): void {
+  if (typeof document !== 'undefined')
+    document.documentElement.classList.toggle('no-animations', !on);
+}
+
 export const useGameStore = create<GameStore>((set, get) => {
   /**
    * Work out what happens next after any state change: a tied game starts its tiebreaker, a pending
    * bot promotion is made, or the bot takes its turn. Does nothing while the bot is already acting
    * (it calls this again when it finishes).
    */
+  /** The pause before a bot action; none at all with animations off. */
+  const botPause = async () => {
+    if (!get().animations) return;
+    await sleep(BOT_ACTION_DELAY_MS);
+    // ...and the board's animations from its last action finish before it acts again.
+    await waitForAnimations();
+  };
+
   const afterChange = () => {
     const { state, busy } = get();
     if (state.tie && state.phase === 'game-over') {
@@ -164,6 +190,17 @@ export const useGameStore = create<GameStore>((set, get) => {
   return {
     state: createInitialState(newSeed()),
     busy: false,
+    animations: loadAnimations(),
+    setAnimations: (on) => {
+      try {
+        localStorage.setItem(ANIMATIONS_KEY, on ? 'on' : 'off');
+      } catch {
+        // storage blocked: the choice just lasts for this session
+      }
+      applyAnimationsClass(on);
+      setAnimationsEnabled(on);
+      set({ animations: on });
+    },
     view: 'play',
     deck: [],
     deckName: 'New Deck',
@@ -221,6 +258,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     startGame: () => {
       gameGeneration += 1;
+      resetAnimationQueue();
       set((current) => ({
         state: runBotSetup(createInitialState(newSeed(), { playerDeck: current.deck })),
         battleDecks: null,
@@ -231,6 +269,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     startBattle: (playerCards, botCards) => {
       gameGeneration += 1;
+      resetAnimationQueue();
       set({
         state: runBotSetup(
           createInitialState(newSeed(), { playerDeck: playerCards, botDeck: botCards }),
@@ -250,6 +289,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const decks = get().battleDecks;
       if (!decks) return;
       gameGeneration += 1;
+      resetAnimationQueue();
       set({
         state: runBotSetup(
           createInitialState(newSeed(), {
@@ -276,7 +316,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       let guard = 0;
       while (get().state.turn === 'bot' && get().state.phase === 'main' && guard < 60) {
         guard += 1;
-        await sleep(BOT_ACTION_DELAY_MS); // a pause before every action, including ending its turn
+        await botPause(); // a pause before every action, including ending its turn
         if (generation !== gameGeneration) return; // a new game started: it owns `busy` now
         const state = get().state;
         // The game may have moved on during the pause (a concession, ...).
@@ -294,7 +334,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (get().busy) return;
       set({ busy: true });
       const generation = gameGeneration;
-      await sleep(BOT_ACTION_DELAY_MS);
+      await botPause();
       if (generation !== gameGeneration) return;
       set((current) => ({ state: runBotPromotions(current.state) }));
       set({ busy: false });
@@ -429,3 +469,6 @@ export const useGameStore = create<GameStore>((set, get) => {
       })),
   };
 });
+
+applyAnimationsClass(useGameStore.getState().animations);
+setAnimationsEnabled(useGameStore.getState().animations);

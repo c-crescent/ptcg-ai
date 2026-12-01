@@ -48,3 +48,18 @@ export function StatusPills({ status }: { status: StatusCondition[] }) {
     </div>
   );
 }
+
+/** Marks a Pokemon that used one of its Abilities this turn (top right of the card). */
+export function AbilityUsedBadge() {
+  return (
+    <span
+      role="img"
+      aria-label="Ability used this turn"
+      title="Ability used this turn"
+      className="pointer-events-none absolute -right-1 -top-1 z-10 flex h-[22px] items-center gap-0.5 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold leading-none text-slate-950 shadow-md ring-1 ring-black/50"
+    >
+      <span aria-hidden>✦</span>
+      USED
+    </span>
+  );
+}

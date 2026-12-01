@@ -375,3 +375,17 @@ describe('Risky Ruins', () => {
     expect(state.players.player.bench[0].damageCounters).toBe(2);
   });
 });
+
+describe('coin flips are recorded for the board to animate', () => {
+  it('keeps every logged flip in order', () => {
+    let state = withActive(
+      turnState(),
+      'player',
+      makeMon(named('Dunsparce', 'Dig'), { energyCards: [energy('Fire'), energy('Fire')] }),
+    );
+    state = withActive(state, 'bot', mon('Empoleon ex'));
+    state.rngState = rngFor('heads');
+    state = attack(state, 'Dig');
+    expect(state.coinFlips).toEqual(['heads']);
+  });
+});

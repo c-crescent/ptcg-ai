@@ -305,6 +305,24 @@ export interface TurnFlags {
 }
 
 export interface GameState {
+  /** The latest attack that was used (for the board's animations); `seq` counts attacks so a repeat is noticed. */
+  lastAttack?: { seq: number; player: PlayerId; name: string };
+  /** The seed the game was created with: it tells the board a new game started (for the setup animations). */
+  seed?: number;
+  /** Every logged coin flip of the game, in order (for the board's coin animation). */
+  coinFlips?: ('heads' | 'tails')[];
+  /** How many times each player's hand was shuffled into their deck (the board then shows every card of it leaving). */
+  handShuffles?: Partial<Record<PlayerId, number>>;
+  /** The latest Item or Supporter that was played (for the board's animation of it arriving in the play zone). */
+  lastPlayed?: { seq: number; player: PlayerId; cardId: string };
+  /** The latest Ability or Stadium effect that was used (for the board's animation). */
+  lastAbility?: {
+    seq: number;
+    player: PlayerId;
+    name: string;
+    instanceId?: string;
+    stadium?: boolean;
+  };
   players: Record<PlayerId, PlayerState>;
   turn: PlayerId;
   turnNumber: number;

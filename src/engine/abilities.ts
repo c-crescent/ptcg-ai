@@ -284,6 +284,30 @@ export function abilityUnavailableReason(
 }
 
 /** Use the Ability (mutates `state`; callers check abilityUnavailableReason first). */
+/**
+ * Note that an Ability was used: the board animates it, and `abilityUsedThisTurn` marks the Pokemon until the turn ends.
+ * (The per-turn limit itself is tracked separately, by `limitKey`.)
+ */
+function noteAbilityUsed(
+  state: GameState,
+  player: PlayerId,
+  name: string,
+  pokemon: PokemonInPlay | null,
+): void {
+  state.lastAbility = {
+    seq: (state.lastAbility?.seq ?? 0) + 1,
+    player,
+    name,
+    instanceId: pokemon?.instanceId,
+  };
+  if (pokemon) state.turnFlags.abilitiesUsed.push(`used:${pokemon.instanceId}`);
+}
+
+/** Whether this Pokemon used one of its Abilities this turn (shown as a badge on the board). */
+export function abilityUsedThisTurn(state: GameState, pokemon: PokemonInPlay): boolean {
+  return state.turnFlags.abilitiesUsed.includes(`used:${pokemon.instanceId}`);
+}
+
 export function activateAbility(
   state: GameState,
   player: PlayerId,
@@ -294,6 +318,7 @@ export function activateAbility(
   const ability = pokemon?.card.abilities?.[abilityIndex];
   if (!pokemon || !ability) return;
   state.turnFlags.abilitiesUsed.push(limitKey(pokemon, ability.name, ability.effect));
+  noteAbilityUsed(state, player, ability.name, pokemon);
   IMPLEMENTATIONS[implementationKey(pokemon, ability.name)].use(state, { player, target, pokemon });
 }
 
@@ -343,6 +368,7 @@ const HAND_ABILITIES: Record<string, HandAbilityImplementation> = {
       state.instanceCounter += 1;
       onPutOnBench(state, player, owner.bench[owner.bench.length - 1]);
       log(state, `${player} used Excited Dive and put ${card.name} onto the Bench.`);
+      noteAbilityUsed(state, player, 'Excited Dive', owner.bench[owner.bench.length - 1]);
     },
   },
 };
@@ -515,6 +541,12 @@ export function answerOnPlayAbility(state: GameState, confirm: PendingConfirm, y
   if (!implementation) return;
   if (implementation.limitKey) state.turnFlags.abilitiesUsed.push(implementation.limitKey);
   state.log.push(`${confirm.player} used ${confirm.source}.`);
+  noteAbilityUsed(
+    state,
+    confirm.player,
+    confirm.source,
+    pokemonAt(state, confirm.player, confirm.slot),
+  );
   implementation.use(state, confirm.player, confirm.slot);
 }
 
@@ -578,5 +610,6 @@ export function activateStadiumEffect(state: GameState, player: PlayerId): void 
   const name = stadiumEffectName(state);
   if (!name) return;
   state.turnFlags.abilitiesUsed.push(`stadium:${name}`);
+  state.lastAbility = { seq: (state.lastAbility?.seq ?? 0) + 1, player, name, stadium: true };
   STADIUM_EFFECTS[name].use(state, player);
 }
