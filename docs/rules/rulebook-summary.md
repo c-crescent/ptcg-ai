@@ -194,7 +194,7 @@ rulebook is for reference only.
 
 ---
 
-## 10. Current engine versus the rules (as of the play zone work)
+## 10. Current engine versus the rules (as of the bot pacing work)
 
 Source of truth for the engine: `src/engine/` (`actions.ts` reducer, `damage.ts`, `types.ts`, `query.ts`).
 
@@ -341,6 +341,14 @@ first turn, a Stadium with the name of the one in play) the zone says why and ac
 `trainerUnavailableReason`, which `canPlayTrainer` is now derived from. The zone only exists during such a drag (dragging
 Energy, Tools or Pokemon never shows it). Clicking an Item/Supporter/Stadium in the hand still plays it as before. Tools are
 not play-zone cards (they attach to a Pokemon); a Stadium can be dropped on the zone but not on the Stadium slot itself.
+
+**Bot pacing (`src/store/gameStore.ts`)**: the bot waits `BOT_ACTION_DELAY_MS` (1000 ms) before **each** of its actions,
+including ending its turn, and before choosing its replacement Active after a Knock Out (`resolveBotPromotions`), so its
+play can be followed. The player's own actions, the Knock Out itself and the game's reactions are still immediate; the bot's
+setup (done face down) is not delayed. While the bot acts the store is `busy` (End Turn disabled). One helper,
+`afterChange`, decides what follows any state change: a tie starts the tiebreaker, a pending bot promotion is made, or the bot
+takes its turn. The delay is a constant in the store, not part of the engine, so tests and the bot-vs-bot simulations run at
+full speed.
 
 - Per-turn flags (`energyAttached`, `attacked`, `retreated`, `supporterPlayed`, `stadiumPlayed`) reset every turn.
 - Bot: only attacks when `canAttack` and only plays Trainers `canPlayTrainer` allows (a test runs 8 full games
