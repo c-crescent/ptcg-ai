@@ -86,6 +86,8 @@ interface ChoiceContextValue {
   toggle: (index: number) => void;
   /** Answer with what is picked so far (for "up to N" effects). */
   done: () => void;
+  /** Back out of a choice the player started themselves (a retreat), when it can be abandoned. */
+  cancel?: () => void;
 }
 const ChoiceContext = createContext<ChoiceContextValue>({
   choice: null,
@@ -616,7 +618,7 @@ function AttachBar() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed left-1/2 top-2 z-30 flex max-w-[min(48rem,94vw)] -translate-x-1/2 items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl"
+      className="pointer-events-none flex w-full items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl"
     >
       <div className="min-w-0">
         <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
@@ -688,7 +690,7 @@ function ConfirmBar() {
     <div
       role="alertdialog"
       aria-label={`Use ${confirm.source}?`}
-      className="fixed left-1/2 top-2 z-30 flex max-w-[min(48rem,94vw)] -translate-x-1/2 items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/95 px-4 py-2 shadow-2xl"
+      className="pointer-events-auto flex w-full items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/95 px-4 py-2 shadow-2xl"
     >
       <div className="min-w-0">
         <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
@@ -724,7 +726,7 @@ function ConfirmBar() {
  * the effect resolve it on their own, so there is nothing to confirm in that case.
  */
 function ChoiceBar() {
-  const { choice, picks, done } = useContext(ChoiceContext);
+  const { choice, picks, done, cancel } = useContext(ChoiceContext);
   if (!choice) return null;
   const showDone = picks.length >= choice.min && (choice.max > 1 || choice.min === 0);
   const count =
@@ -734,7 +736,7 @@ function ChoiceBar() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed left-1/2 top-2 z-30 flex max-w-[min(40rem,90vw)] -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl"
+      className="pointer-events-none flex w-full items-center gap-3 rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl"
     >
       <div className="min-w-0">
         <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
@@ -743,9 +745,14 @@ function ChoiceBar() {
         <div className="text-xs leading-snug text-slate-200">{choice.prompt}</div>
       </div>
       {choice.max > 1 && <span className="shrink-0 text-xs text-slate-400">{count}</span>}
+      {cancel && (
+        <button type="button" onClick={cancel} className={`pointer-events-auto ${BUTTON}`}>
+          Cancel
+        </button>
+      )}
       {showDone && (
         <button type="button" onClick={done} className={`pointer-events-auto ${BUTTON}`}>
-          {picks.length === 0 ? 'Skip' : 'Done'}
+          {picks.length === 0 ? (choice.doneLabel ?? 'Skip') : 'Done'}
         </button>
       )}
     </div>
@@ -1329,6 +1336,17 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
         </Zone>
       </div>
 
+      {/* Prompts for card effects sit above the End Turn button, below the opponent's bench, on the top layer
+          (wider than the board when needed). Only the buttons inside them take clicks. */}
+      <div
+        className="pointer-events-none absolute z-[100] flex flex-col items-end gap-2"
+        style={{ right: 0, bottom: 'calc(50% + 2.75rem)', width: 'min(42rem, 92vw)' }}
+      >
+        <ChoiceBar />
+        <AttachBar />
+        <ConfirmBar />
+      </div>
+
       <CardPreview inset={inset} />
       <PlayZone />
       <StagedCard />
@@ -1598,7 +1616,34 @@ export function BoardView() {
   const pendingChoice = useGameStore((s) => s.state.pendingChoice);
   const logLength = useGameStore((s) => s.state.log.length);
   const dispatchAction = useGameStore((s) => s.dispatch);
-  const choice = pendingChoice?.player === 'player' ? pendingChoice : null;
+  // A retreat in progress: the energy is paid for, now the player clicks the Benched Pokemon to switch in.
+  const [retreating, setRetreating] = useState<{ discard?: number[] } | null>(null);
+  const benchCount = useGameStore((s) => s.state.players.player.bench.length);
+  const myMainPhase = useGameStore((s) => s.state.phase === 'main' && s.state.turn === 'player');
+  useEffect(() => {
+    if (retreating && (!myMainPhase || benchCount === 0)) setRetreating(null);
+  }, [retreating, myMainPhase, benchCount]);
+  const retreatChoice = useMemo<PendingChoice | null>(
+    () =>
+      retreating
+        ? {
+            player: 'player',
+            source: 'Retreat',
+            prompt: 'Choose the Benched Pokémon to switch in.',
+            options: Array.from({ length: benchCount }, (_, slot) => ({
+              kind: 'pokemon' as const,
+              owner: 'player' as const,
+              slot,
+            })),
+            min: 1,
+            max: 1,
+            handler: 'retreat',
+          }
+        : null,
+    [retreating, benchCount],
+  );
+  const choice =
+    pendingChoice?.player === 'player' ? pendingChoice : pendingChoice ? null : retreatChoice;
   const choiceKey = choice
     ? `${choice.handler}|${choice.source}|${choice.options.length}|${logLength}`
     : '';
@@ -1623,12 +1668,25 @@ export function BoardView() {
       if (next.length >= choice.max) {
         // As many as the effect takes: it resolves now.
         setChoiceSelection({ key: '', picks: [] });
+        if (choice.handler === 'retreat' && !pendingChoice) {
+          const option = choice.options[next[0]];
+          setRetreating(null);
+          if (option.kind === 'pokemon' && typeof option.slot === 'number') {
+            dispatchAction({
+              type: 'Retreat',
+              player: 'player',
+              benchIndex: option.slot,
+              discardEnergy: retreating?.discard,
+            });
+          }
+          return;
+        }
         dispatchAction({ type: 'ResolveChoice', player: 'player', picks: next });
       } else {
         setChoiceSelection({ key: choiceKey, picks: next });
       }
     },
-    [choice, choiceKey, choiceSelection, dispatchAction],
+    [choice, choiceKey, choiceSelection, dispatchAction, pendingChoice, retreating],
   );
   const finishChoice = useCallback(() => {
     if (!choice || choicePicks.length < choice.min) return;
@@ -1642,8 +1700,9 @@ export function BoardView() {
       find: findOption,
       toggle: toggleChoice,
       done: finishChoice,
+      cancel: retreating && !pendingChoice ? () => setRetreating(null) : undefined,
     }),
-    [choice, choicePicks, findOption, toggleChoice, finishChoice],
+    [choice, choicePicks, findOption, toggleChoice, finishChoice, retreating, pendingChoice],
   );
   // Energy cards held by a card effect (Crispin) waiting to be attached.
   const pendingAttach = useGameStore((s) => s.state.pendingAttach);
@@ -1710,6 +1769,17 @@ export function BoardView() {
     setPopup(target);
   }, []);
   const closePopup = useCallback(() => setPopup(null), []);
+  const startRetreat = useCallback((discard: number[] | undefined) => {
+    const bench = useGameStore.getState().state.players.player.bench;
+    if (bench.length === 1) {
+      // Only one Pokemon to switch in: no choice to make.
+      useGameStore
+        .getState()
+        .dispatch({ type: 'Retreat', player: 'player', benchIndex: 0, discardEnergy: discard });
+      return;
+    }
+    setRetreating({ discard });
+  }, []);
   // The discard pile viewer (a side panel) and the card detail popup opened from it.
   const [stadiumOpen, setStadiumOpen] = useState(false);
   const openStadium = useCallback(() => {
@@ -1777,9 +1847,6 @@ export function BoardView() {
                           <BenchRow id="player" />
                         </div>
                         <Hand />
-                        <ChoiceBar />
-                        <AttachBar />
-                        <ConfirmBar />
                         {(choiceDiscardOwner ?? discardView) ? (
                           <DiscardPanel
                             owner={(choiceDiscardOwner ?? discardView)!}
@@ -1799,6 +1866,7 @@ export function BoardView() {
                         popup={popup}
                         imageHeight={previewHeight}
                         onClose={closePopup}
+                        onRetreat={startRetreat}
                       />
                     ) : null}
                     <DeckSearchPopup />

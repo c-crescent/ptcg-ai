@@ -8,13 +8,12 @@ import {
   attachedEnergy,
   attackUnavailableReason,
   retreatUnavailableReason,
-  type Action,
 } from '../engine/actions';
 import { CARD_DB } from '../cards/data';
-import { cardImageUrl } from '../cards/images';
 import { remainingHp } from '../engine/damage';
 import { effectiveHp, hpModifiers, retreatCostOf } from '../engine/passives';
 import { describeEffects } from '../engine/lasting';
+import { attackCostOf } from '../engine/passives';
 import { toolsActive } from '../engine/tools';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 
@@ -96,9 +95,10 @@ const BUTTON =
   'rounded-lg bg-amber-400 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-950 shadow transition-colors enabled:hover:bg-amber-300 disabled:bg-white/10 disabled:text-slate-500';
 
 /**
- * Retreat the Active Pokemon (rulebook p.12): pick which Benched Pokemon takes its place and, when
- * more Energy is attached than the retreat cost, which Energy cards to discard to pay for it. Invalid
- * picks are allowed but flagged (e.g. too many Energy chosen turns red) and Retreat stays disabled.
+ * Retreat the Active Pokemon (rulebook p.12): when more Energy is attached than the retreat cost, pick which
+ * Energy cards to discard to pay for it. Pressing Retreat closes this panel; the Pokemon to switch in is then
+ * chosen by clicking it on the board (see BoardView). Invalid picks are allowed but flagged (too many Energy
+ * chosen turns red) and Retreat stays disabled.
  */
 function RetreatPanel({
   state,
@@ -107,27 +107,25 @@ function RetreatPanel({
 }: {
   state: GameState;
   active: PokemonInPlay;
-  onRetreat: (action: Action) => void;
+  onRetreat: (discardEnergy: number[] | undefined) => void;
 }) {
-  const bench = state.players.player.bench;
   const cost = retreatCostOf(state, 'player', active).cost;
   const attached = active.energyCards;
   // A choice only exists when there is more Energy than the cost (otherwise all of it goes).
   const mustChoose = cost > 0 && attached.length > cost;
-  const [benchChoice, setBenchChoice] = useState<number | null>(bench.length === 1 ? 0 : null);
   const [energyChoice, setEnergyChoice] = useState<number[]>([]);
 
-  const blocked = retreatUnavailableReason(state, 'player', benchChoice ?? 0);
+  const blocked = retreatUnavailableReason(state, 'player', 0);
   const energyReady = !mustChoose || energyChoice.length === cost;
-  const ready = blocked === null && benchChoice !== null && energyReady;
+  const ready = blocked === null && energyReady;
   const toggleEnergy = (index: number) =>
     setEnergyChoice((current) =>
       current.includes(index) ? current.filter((i) => i !== index) : [...current, index],
     );
 
   let hint: string | null = blocked;
-  if (!hint && benchChoice === null) hint = 'Choose the Pokémon to switch in';
-  else if (!hint && !energyReady) hint = `Choose ${cost} Energy to discard`;
+  if (!hint && !energyReady) hint = `Choose ${cost} Energy to discard`;
+  else if (!hint) hint = 'Then choose the Pokémon to switch in on the board';
 
   return (
     <div className="shrink-0 rounded-lg border border-white/10 bg-white/[0.02] p-3">
@@ -148,42 +146,6 @@ function RetreatPanel({
           {cost > 0 && !mustChoose ? `Discards ${cost} attached Energy` : null}
         </span>
       </div>
-
-      {bench.length > 0 ? (
-        <div className="mt-2 flex items-center gap-2">
-          <span className="text-xs text-slate-400">Switch to</span>
-          <div className="flex gap-1.5">
-            {bench.map((pokemon, index) => {
-              const src = cardImageUrl(pokemon.card.imageUrl, 'SM');
-              return (
-                <button
-                  key={pokemon.instanceId}
-                  type="button"
-                  title={pokemon.card.name}
-                  aria-label={`Switch to ${pokemon.card.name}`}
-                  aria-pressed={benchChoice === index}
-                  onClick={() => setBenchChoice(index)}
-                  style={{ width: 40, aspectRatio: '5 / 7' }}
-                  className={`overflow-hidden rounded ${
-                    benchChoice === index ? 'ring-2 ring-amber-400' : 'opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  {src ? (
-                    <img
-                      src={src}
-                      alt={pokemon.card.name}
-                      draggable={false}
-                      className="h-full w-full"
-                    />
-                  ) : (
-                    pokemon.card.name
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
 
       {mustChoose ? (
         <div className="mt-2">
@@ -227,15 +189,7 @@ function RetreatPanel({
           type="button"
           className={BUTTON}
           disabled={!ready}
-          onClick={() =>
-            benchChoice !== null &&
-            onRetreat({
-              type: 'Retreat',
-              player: 'player',
-              benchIndex: benchChoice,
-              discardEnergy: mustChoose ? energyChoice : undefined,
-            })
-          }
+          onClick={() => onRetreat(mustChoose ? energyChoice : undefined)}
         >
           Retreat
         </button>
@@ -487,10 +441,13 @@ export function PokemonPopup({
   popup,
   imageHeight,
   onClose,
+  onRetreat,
 }: {
   popup: PopupTarget;
   imageHeight: number;
   onClose: () => void;
+  /** Start retreating: the panel closes and the player clicks the Benched Pokemon to switch in. */
+  onRetreat: (discardEnergy: number[] | undefined) => void;
 }) {
   const state = useGameStore((s) => s.state);
   const dispatch = useGameStore((s) => s.dispatch);
@@ -643,7 +600,7 @@ export function PokemonPopup({
               title={
                 <span className="flex items-center gap-1.5">
                   <span className="flex items-center gap-0.5">
-                    {attack.cost.map((type, costIndex) => (
+                    {attackCostOf(state, pokemon, attack).map((type, costIndex) => (
                       <TypeBadge key={costIndex} type={type} compact />
                     ))}
                   </span>
@@ -670,9 +627,9 @@ export function PokemonPopup({
             key={`${pokemon.instanceId}-${pokemon.energyCards.length}-${owner.bench.length}`}
             state={state}
             active={pokemon}
-            onRetreat={(action) => {
-              dispatch(action);
+            onRetreat={(discardEnergy) => {
               onClose();
+              onRetreat(discardEnergy);
             }}
           />
         ) : null}

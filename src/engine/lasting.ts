@@ -49,6 +49,12 @@ export function exAttackPrevention(
   return effect ? effect.source : null;
 }
 
+/** Why all attacks do nothing to this Pokemon right now (Dunsparce's Dig), or null. */
+export function allAttackPrevention(state: GameState, target: PokemonInPlay): string | null {
+  const effect = activeEffects(state, target).find((entry) => entry.kind === 'preventAll');
+  return effect ? effect.source : null;
+}
+
 /** How much less damage attacks do to this Pokemon right now (after Weakness and Resistance). */
 export function damageReduction(state: GameState, pokemon: PokemonInPlay): number {
   return activeEffects(state, pokemon).reduce(

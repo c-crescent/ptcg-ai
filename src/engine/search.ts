@@ -1,4 +1,5 @@
 import { CARD_DB } from '../cards/data';
+import { hasRuleBox } from './helpers';
 import type { CardDef, CardFilter, GameState, PendingSearch, SearchScope } from './types';
 
 /** True when `card` satisfies every field of the filter. */
@@ -13,6 +14,7 @@ export function matchesFilter(card: CardDef | undefined, filter: CardFilter): bo
   if (filter.tag && !(card.tags ?? []).includes(filter.tag)) return false;
   if (filter.evolution !== undefined && Boolean(card.evolvesFrom) !== filter.evolution)
     return false;
+  if (filter.noRuleBox && (card.supertype !== 'Pokemon' || hasRuleBox(card))) return false;
   return true;
 }
 

@@ -102,3 +102,9 @@ export function stadiumName(state: GameState): string | null {
 export function hasTag(card: CardDef, tag: string): boolean {
   return (card.tags ?? []).includes(tag);
 }
+
+/** Pokemon ex, Mega Evolution Pokemon ex, V, VSTAR, VMAX, GX and EX have a Rule Box. */
+export function hasRuleBox(card: CardDef): boolean {
+  if (hasTag(card, 'ex') || hasTag(card, 'Mega') || hasTag(card, 'Tera')) return true;
+  return /( V| VMAX| VSTAR| V-UNION| GX| EX|-GX|-EX)$/.test(card.name);
+}

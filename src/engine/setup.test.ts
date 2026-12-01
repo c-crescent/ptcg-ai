@@ -232,3 +232,32 @@ describe('setup: mulligans', () => {
     }
   });
 });
+
+describe('a lone Basic Pokémon in the opening hand', () => {
+  const basicsIn = (hand: string[]) => hand.filter((id) => isBasicPokemon(CARD_DB[id])).length;
+
+  it('is placed as the Active Pokémon automatically once the first-player choice is made', () => {
+    let found = 0;
+    for (let seed = 1; seed < 400 && found < 3; seed += 1) {
+      const fresh = createInitialState(seed);
+      const count = basicsIn(fresh.players.player.hand);
+      const winner = fresh.setup!.coinWinner;
+      const state = applyAction(fresh, { type: 'ChooseFirst', player: winner, first: 'player' });
+      if (count === 1) {
+        found += 1;
+        expect(state.players.player.active).not.toBeNull();
+        expect(basicsIn(state.players.player.hand)).toBe(0);
+        // It can still be taken back
+        const back = applyAction(state, {
+          type: 'ReturnToHand',
+          player: 'player',
+          target: 'active',
+        });
+        expect(back.players.player.active).toBeNull();
+      } else {
+        expect(state.players.player.active).toBeNull(); // several Basics: the player chooses
+      }
+    }
+    expect(found).toBeGreaterThan(0);
+  });
+});

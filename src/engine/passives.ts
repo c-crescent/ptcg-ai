@@ -1,7 +1,8 @@
-import { hasTag, inPlay, isBasicPokemon, stadiumName } from './helpers';
-import { exAttackPrevention } from './lasting';
+import { CARD_DB } from '../cards/data';
+import { hasRuleBox, hasTag, inPlay, isBasicPokemon, stadiumName } from './helpers';
+import { allAttackPrevention, exAttackPrevention } from './lasting';
 import { hpToolBonus, retreatToolReduction } from './tools';
-import type { CardDef, GameState, PlayerId, PokemonInPlay } from './types';
+import type { Attack, CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } from './types';
 
 /**
  * Passive modifiers: effects that are simply "in effect" while a card is in play (a Stadium, a
@@ -19,13 +20,8 @@ import type { CardDef, GameState, PlayerId, PokemonInPlay } from './types';
  */
 
 export const isStage2 = (card: CardDef): boolean => (card.subtypes ?? []).includes('Stage 2');
+export { hasRuleBox };
 export const isTera = (card: CardDef): boolean => hasTag(card, 'Tera');
-
-/** Pokemon ex, Mega Evolution Pokemon ex, V, VSTAR, VMAX, GX and EX have a Rule Box. */
-export function hasRuleBox(card: CardDef): boolean {
-  if (hasTag(card, 'ex') || hasTag(card, 'Mega') || hasTag(card, 'Tera')) return true;
-  return /( V| VMAX| VSTAR| V-UNION| GX| EX|-GX|-EX)$/.test(card.name);
-}
 
 /** Whether this Pokemon's Abilities work: Legendary Pyroduct switches off those of Evolution Pokemon. */
 export function abilitiesActive(state: GameState, pokemon: PokemonInPlay): boolean {
@@ -95,7 +91,8 @@ export function damagePreventedReason(
   attacker?: PokemonInPlay | null,
 ): string | null {
   if (attackerOwner !== targetOwner) {
-    const protectedBy = exAttackPrevention(state, target, attacker);
+    const protectedBy =
+      exAttackPrevention(state, target, attacker) ?? allAttackPrevention(state, target);
     if (protectedBy) return protectedBy;
   }
   if (slot === 'active') return null;
@@ -124,7 +121,8 @@ export function attackEffectsPreventedReason(
   attacker?: PokemonInPlay | null,
 ): string | null {
   if (attackerOwner !== targetOwner) {
-    const protectedBy = exAttackPrevention(state, target, attacker);
+    const protectedBy =
+      exAttackPrevention(state, target, attacker) ?? allAttackPrevention(state, target);
     if (protectedBy) return protectedBy;
   }
   if (
@@ -134,5 +132,99 @@ export function attackEffectsPreventedReason(
   ) {
     return "Emperor's Stance";
   }
+  // Mist Energy: the effects of the opponent's attacks on the Pokemon it is attached to are prevented.
+  if (
+    attackerOwner !== targetOwner &&
+    target.energyCards.some((id) => CARD_DB[id]?.name === 'Mist Energy')
+  ) {
+    return 'Mist Energy';
+  }
   return null;
+}
+
+/**
+ * Why `count` damage counters can't be placed on this Pokemon by an effect of `sourceOwner`'s Pokemon (an
+ * attack's effect, or an Ability), or null when they can. Counters are not damage, so Weakness, Resistance
+ * and damage prevention do not apply, but effect prevention does when an attack places them.
+ *
+ *  - Battle Cage: no counters on Benched Pokemon (either side's) from the opponent's Pokemon.
+ */
+export function countersPreventedReason(
+  state: GameState,
+  sourceOwner: PlayerId,
+  targetOwner: PlayerId,
+  slot: 'active' | number,
+  target: PokemonInPlay,
+  /** The attacking Pokemon when an attack places them (an Ability passes null). */
+  attacker: PokemonInPlay | null,
+): string | null {
+  if (sourceOwner === targetOwner) return null;
+  if (slot !== 'active' && stadiumName(state) === 'Battle Cage') return 'Battle Cage';
+  if (attacker)
+    return attackEffectsPreventedReason(state, sourceOwner, targetOwner, target, attacker);
+  return null;
+}
+
+/** Which player has this Pokemon in play (matched by its instance id), or null. */
+export function ownerOf(state: GameState, pokemon: PokemonInPlay): PlayerId | null {
+  for (const id of ['player', 'bot'] as const) {
+    if (inPlay(state, id).some((p) => p === pokemon || p.instanceId === pokemon.instanceId)) {
+      return id;
+    }
+  }
+  return null;
+}
+
+/**
+ * A Pokemon's Weakness right now. Fairy Zone (Lillie's Clefairy ex): the Weakness of each of the
+ * opponent's [N] Pokemon in play is now [P].
+ */
+export function weaknessOf(state: GameState, pokemon: PokemonInPlay): EnergyType | undefined {
+  if (pokemon.card.type !== 'Dragon') return pokemon.card.weakness;
+  const owner = ownerOf(state, pokemon);
+  if (owner && hasPassive(state, owner === 'player' ? 'bot' : 'player', 'Fairy Zone')) {
+    return 'Psychic';
+  }
+  return pokemon.card.weakness;
+}
+
+/**
+ * The Energy an attack costs right now. Nighttime Mine: attacks used by each Tera Pokemon (both sides)
+ * cost [C] more.
+ */
+export function attackCostOf(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  attack: Attack,
+): EnergyType[] {
+  if (stadiumName(state) === 'Nighttime Mine' && isTera(pokemon.card)) {
+    return [...attack.cost, 'Colorless'];
+  }
+  return attack.cost;
+}
+
+/**
+ * Genesect's ACE Nullifier: while it has a Tool attached, the opponent can't play ACE SPEC cards from
+ * their hand. Returns whether `player` is locked out of them.
+ */
+export function aceSpecLocked(state: GameState, player: PlayerId): boolean {
+  return inPlay(state, player === 'player' ? 'bot' : 'player').some(
+    (pokemon) =>
+      hasAbility(pokemon, 'ACE Nullifier') &&
+      pokemon.tools.length > 0 &&
+      abilitiesActive(state, pokemon),
+  );
+}
+
+/**
+ * A Pokemon was just put onto `player`'s Bench (from the hand, or by a card effect). Risky Ruins: whenever
+ * any player puts a Basic non-[D] Pokemon onto their Bench during their turn, 2 damage counters go on it.
+ * Counters from a Stadium are not an effect of an attack or Ability, so Battle Cage does not stop them.
+ */
+export function onPutOnBench(state: GameState, player: PlayerId, pokemon: PokemonInPlay): void {
+  if (state.phase !== 'main' || state.turn !== player) return;
+  if (stadiumName(state) !== 'Risky Ruins') return;
+  if (!isBasicPokemon(pokemon.card) || pokemon.card.type === 'Darkness') return;
+  pokemon.damageCounters += 2;
+  state.log.push(`Risky Ruins: ${pokemon.card.name} got 2 damage counters.`);
 }

@@ -107,11 +107,16 @@ describe("Lillie's Pearl (1 fewer Prize card)", () => {
       makeMon(attackerCard, { energyCards: [fire.id, fire.id, fire.id] }),
     );
     next = withActive(next, victim, mon);
-    return applyAction(next, {
+    const attacked = applyAction(next, {
       type: 'Attack',
       player: attackerSide,
       attackIndex: attackerCard.attacks!.findIndex((a) => a.name === 'Cruel Arrow'),
     });
+    // Knock Outs are resolved once the attack has fully resolved, so answer Cruel Arrow's target choice
+    // (the victim is the Active Pokémon, the first option).
+    return attacked.pendingChoice
+      ? applyAction(attacked, { type: 'ResolveChoice', player: attackerSide, picks: [0] })
+      : attacked;
   };
   const weak = (name: string, tools: string[]) =>
     withTools(name, tools, { damageCounters: 9, card: { ...named(name), hp: 90 } });

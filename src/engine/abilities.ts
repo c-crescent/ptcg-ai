@@ -1,5 +1,5 @@
 import { CARD_DB } from '../cards/data';
-import { handOptions } from './choice';
+import { handOptions, pokemonOptions } from './choice';
 import {
   drawUpTo,
   hasTag,
@@ -11,8 +11,9 @@ import {
   pokemonAt,
   stadiumName,
 } from './helpers';
-import { abilitiesActive } from './passives';
-import { deckSearch, startChoice } from './effects';
+import { abilitiesActive, onPutOnBench } from './passives';
+import { adrenaTargets, deckSearch, setEvolveHook, startChoice } from './effects';
+import { shuffle } from './rng';
 import { beginSearch } from './search';
 import type { GameState, PendingConfirm, PlayerId, PokemonInPlay } from './types';
 
@@ -80,6 +81,92 @@ const IMPLEMENTATIONS: Record<string, AbilityImplementation> = {
       log(state, `${ctx.player} used Lunar Cycle: discarded a Fighting Energy and drew 3 cards.`);
     },
   },
+};
+
+/** Shuffle a Pokemon of `player` and every card attached to it into their deck. */
+function shuffleIntoDeck(state: GameState, player: PlayerId, target: AbilityTarget): void {
+  const owner = state.players[player];
+  const pokemon = pokemonAt(state, player, target);
+  if (!pokemon) return;
+  const cards = [pokemon.card.id, ...pokemon.evolvedFrom, ...pokemon.energyCards, ...pokemon.tools];
+  if (target === 'active') {
+    owner.active = null;
+    // The owner must choose a new Active from the Bench (or has no Pokemon left and loses).
+    if (owner.bench.length > 0 && !state.pendingPromotions.includes(player)) {
+      state.pendingPromotions.push(player);
+    }
+  } else {
+    owner.bench.splice(target, 1);
+  }
+  owner.deck = shuffle([...owner.deck, ...cards], state);
+  log(state, `${player} shuffled ${pokemon.card.name} and all attached cards into their deck.`);
+}
+
+IMPLEMENTATIONS['Dudunsparce|Run Away Draw'] = {
+  // "You may draw 3 cards. If you drew any cards in this way, shuffle this Pokemon and all attached cards
+  // into your deck."
+  unavailable: (state, ctx) =>
+    state.players[ctx.player].deck.length > 0 ? null : 'Your deck is empty',
+  use: (state, ctx) => {
+    drawUpTo(state, ctx.player, 3);
+    log(state, `${ctx.player} used Run Away Draw and drew 3 cards.`);
+    shuffleIntoDeck(state, ctx.player, ctx.target);
+  },
+};
+
+IMPLEMENTATIONS['Abra|Teleporter'] = {
+  // "If this Pokemon is in the Active Spot, you may shuffle it and all attached cards into your deck."
+  unavailable: (_state, ctx) =>
+    ctx.target === 'active' ? null : 'Only while this Pokémon is in the Active Spot',
+  use: (state, ctx) => {
+    log(state, `${ctx.player} used Teleporter.`);
+    shuffleIntoDeck(state, ctx.player, ctx.target);
+  },
+};
+
+IMPLEMENTATIONS['Drakloak|Recon Directive'] = {
+  // "Look at the top 2 cards of your deck and put 1 of them into your hand. Put the other card on the
+  // bottom of your deck."
+  unavailable: (state, ctx) =>
+    state.players[ctx.player].deck.length > 0 ? null : 'Your deck is empty',
+  use: (state, ctx) => {
+    log(state, `${ctx.player} used Recon Directive.`);
+    beginSearch(state, {
+      ...deckSearch(ctx.player, 'Recon Directive', {
+        filter: {},
+        min: 1,
+        max: 1,
+        destination: 'hand',
+        rest: 'bottom',
+      }),
+      scope: { kind: 'top', count: 2 },
+    });
+  },
+};
+
+IMPLEMENTATIONS['Munkidori|Adrena-Brain'] = {
+  // "If this Pokemon has any [D] Energy attached, you may move up to 3 damage counters from 1 of your
+  // Pokemon to 1 of your opponent's Pokemon."
+  unavailable: (state, ctx) => {
+    const munkidori = pokemonAt(state, ctx.player, ctx.target);
+    if (!munkidori?.energyCards.some((id) => CARD_DB[id]?.provides === 'Darkness')) {
+      return 'Needs a [D] Energy attached to this Pokémon';
+    }
+    if (!inPlay(state, ctx.player).some((pokemon) => pokemon.damageCounters > 0)) {
+      return 'None of your Pokémon have damage counters';
+    }
+    return adrenaTargets(state, ctx.player).length > 0 ? null : 'No opposing Pokémon in play';
+  },
+  use: (state, ctx) =>
+    startChoice(state, {
+      player: ctx.player,
+      source: 'Adrena-Brain',
+      prompt: 'Choose one of your Pokémon to move up to 3 damage counters from.',
+      options: pokemonOptions(state, ctx.player, (pokemon) => pokemon.damageCounters > 0),
+      min: 1,
+      max: 1,
+      handler: 'adrenaSource',
+    }),
 };
 
 const isBasicFireEnergy = (cardId: string): boolean =>
@@ -254,6 +341,7 @@ const HAND_ABILITIES: Record<string, HandAbilityImplementation> = {
         tools: [],
       });
       state.instanceCounter += 1;
+      onPutOnBench(state, player, owner.bench[owner.bench.length - 1]);
       log(state, `${player} used Excited Dive and put ${card.name} onto the Bench.`);
     },
   },
@@ -304,10 +392,33 @@ interface OnPlayAbilityImplementation {
   unavailable: (state: GameState, player: PlayerId) => string | null;
   /** Counts toward a shared per-turn limit ("can't use more than 1 Ability with this in its name"). */
   limitKey?: string;
-  use: (state: GameState, player: PlayerId, benchSlot: number) => void;
+  /** When it is offered: on being played to the Bench (the default), or on evolving from the hand. */
+  trigger?: 'bench' | 'evolve';
+  use: (state: GameState, player: PlayerId, slot: 'active' | number) => void;
 }
 
 const ON_PLAY_ABILITIES: Record<string, OnPlayAbilityImplementation> = {
+  // Kadabra / Alakazam: "Once during your turn, when you play this Pokemon from your hand to evolve 1 of
+  // your Pokemon, you may use this Ability. Draw 2 (3) cards." Each Pokemon may use its own, and one
+  // Pokemon only evolves once a turn, so there is no shared limit.
+  'Kadabra|Psychic Draw': {
+    trigger: 'evolve',
+    unavailable: () => null,
+    use: (state, player) => {
+      drawUpTo(state, player, 2);
+      log(state, `${player} drew 2 cards.`);
+    },
+  },
+
+  'Alakazam|Psychic Draw': {
+    trigger: 'evolve',
+    unavailable: () => null,
+    use: (state, player) => {
+      drawUpTo(state, player, 3);
+      log(state, `${player} drew 3 cards.`);
+    },
+  },
+
   // Meowth ex: "Search your deck for a Supporter card, reveal it, and put it into your hand. Then,
   // shuffle your deck. You can't use more than 1 Ability that has "Last-Ditch" in its name each turn."
   'Meowth ex|Last-Ditch Catch': {
@@ -333,7 +444,7 @@ const ON_PLAY_ABILITIES: Record<string, OnPlayAbilityImplementation> = {
   "Mega Rayquaza ex|Ruler's Roar": {
     unavailable: (state, player) =>
       state.players[player].deck.length > 0 ? null : 'Your deck is empty',
-    use: (state, player, benchSlot) => {
+    use: (state, player, slot) => {
       const owner = state.players[player];
       const looked = owner.deck.splice(0, 4);
       state.log.push(`${player} looked at the top ${looked.length} cards of their deck.`);
@@ -345,7 +456,7 @@ const ON_PLAY_ABILITIES: Record<string, OnPlayAbilityImplementation> = {
         count: 'one',
         leftover: 'bottom',
         used: [],
-        fixedTarget: benchSlot,
+        fixedTarget: slot,
         optional: true,
       };
     },
@@ -364,25 +475,34 @@ function onPlayAbilityOf(
 }
 
 /**
- * A Pokemon was just played from the hand onto the Bench (in the main phase): if it has an on-play
- * Ability that can be used, ask the player whether to use it.
+ * A Pokemon was just played from the hand onto the Bench, or (`how` 'evolve') evolved from the hand, in the
+ * main phase: if it has an on-play Ability for that trigger that can be used, ask the player whether to use it.
  */
-export function offerOnPlayAbility(state: GameState, player: PlayerId, benchSlot: number): void {
+export function offerOnPlayAbility(
+  state: GameState,
+  player: PlayerId,
+  slot: 'active' | number,
+  how: 'bench' | 'evolve' = 'bench',
+): void {
   if (state.phase !== 'main' || state.turn !== player) return;
-  const pokemon = state.players[player].bench[benchSlot];
+  const pokemon = pokemonAt(state, player, slot);
   const ability = pokemon && onPlayAbilityOf(pokemon);
   if (!pokemon || !ability) return;
+  const implementation = ON_PLAY_ABILITIES[ability.key];
+  if ((implementation.trigger ?? 'bench') !== how) return;
   // Legendary Pyroduct: Evolution Pokemon have no Abilities.
   if (!abilitiesActive(state, pokemon)) return;
-  if (ON_PLAY_ABILITIES[ability.key].unavailable(state, player) !== null) return;
+  if (implementation.unavailable(state, player) !== null) return;
   state.pendingConfirm = {
     player,
     source: ability.name,
     prompt: ability.effect,
     key: ability.key,
-    slot: benchSlot,
+    slot,
   };
 }
+
+setEvolveHook((state, player, slot) => offerOnPlayAbility(state, player, slot, 'evolve'));
 
 /** The answer to an on-play Ability's yes / no. */
 export function answerOnPlayAbility(state: GameState, confirm: PendingConfirm, yes: boolean): void {

@@ -183,7 +183,13 @@ describe('dropping a Basic Pokemon', () => {
   });
 
   it('during setup: onto the Bench, or onto the Active spot (replacing it)', () => {
-    let state = createInitialState(11);
+    // A seed where the opening hand has several Basic Pokémon (a lone Basic is placed automatically).
+    const basicCount = (s: ReturnType<typeof createInitialState>) =>
+      s.players.player.hand.filter((id) => isBasicPokemon(CARD_LIST.find((c) => c.id === id)!))
+        .length;
+    let seed = 11;
+    while (basicCount(createInitialState(seed)) < 2) seed += 1;
+    let state = createInitialState(seed);
     const winner = state.setup!.coinWinner;
     state = apply(state, { type: 'ChooseFirst', player: winner, first: 'player' });
     const basic = state.players.player.hand.find((id) =>

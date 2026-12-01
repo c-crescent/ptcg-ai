@@ -246,10 +246,9 @@ export function DeckSearchPopup() {
   const toggle = (index: number) =>
     setChosen((current) => {
       const base = current.key === searchKey ? current.picks : [];
-      return {
-        key: searchKey,
-        picks: base.includes(index) ? base.filter((i) => i !== index) : [...base, index],
-      };
+      if (base.includes(index)) return { key: searchKey, picks: base.filter((i) => i !== index) };
+      // "Take 1": clicking another valid card moves the selection to it instead of needing a deselect first.
+      return { key: searchKey, picks: limits.max === 1 ? [index] : [...base, index] };
     });
   const positionLabel = (choice: SearchChoice): string | null => {
     if (search.scope.kind === 'all') return null;

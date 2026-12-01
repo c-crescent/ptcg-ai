@@ -3,7 +3,8 @@ import { flipCoinLogged, healDamage, isBasicPokemon, log, other, stadiumName } f
 import { attackBlock, pruneEffects, retreatBlock } from './lasting';
 import { prizeReduction } from './tools';
 import { halvesOf, isLegendaryStadium } from './legendary';
-import { retreatCostOf } from './passives';
+import { aceSpecLocked, attackCostOf, onPutOnBench, retreatCostOf } from './passives';
+import { hasTag } from './helpers';
 import { mulberry32Step, shuffle } from './rng';
 import { CARD_DB, buildDeck } from '../cards/data';
 import {
@@ -31,6 +32,7 @@ import {
   onActivePokemonDamaged,
   popQueuedChoice,
   TRAINER_EFFECTS,
+  onEnergyAttachedFromHand,
 } from './effects';
 import { heldAttachable, validPicks } from './choice';
 
@@ -210,6 +212,23 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
     },
   };
   return state;
+}
+
+/**
+ * Setup shortcut: when the opening hand (after mulligans) has exactly one Basic Pokemon, there is no choice to make,
+ * so it is placed as the Active Pokemon at once. It can still be taken back into the hand.
+ */
+function autoPlaceOnlyBasic(state: GameState, id: PlayerId): void {
+  const player = state.players[id];
+  if (player.active) return;
+  const basics = player.hand.filter((cardId) => isBasicPokemon(CARD_DB[cardId]));
+  if (basics.length !== 1) return;
+  player.hand.splice(player.hand.indexOf(basics[0]), 1);
+  player.active = makePokemon(CARD_DB[basics[0]], state);
+  log(
+    state,
+    `${id} had only one Basic Pokémon and placed ${player.active.card.name} as the Active Pokémon.`,
+  );
 }
 
 function hasBasicInHand(player: PlayerState): boolean {
@@ -688,7 +707,9 @@ export function attackUnavailableReason(
   if (state.turnFlags.attacked) return 'Already attacked this turn';
   const attack = active.card.attacks?.[attackIndex];
   if (!attack) return 'No such attack';
-  if (!canPayCost(attachedEnergy(active), attack.cost)) return 'Not enough Energy';
+  if (!canPayCost(attachedEnergy(active), attackCostOf(state, active, attack))) {
+    return 'Not enough Energy';
+  }
   return null;
 }
 
@@ -741,6 +762,12 @@ export function canEvolve(
  * their first turn; one Stadium per turn, not one with the same name as the Stadium in play. Pokemon
  * Tools are attached with AttachTool instead.
  */
+/** Genesect's ACE Nullifier stops the opponent playing, attaching or using ACE SPEC cards from their hand. */
+function isAceSpecBlocked(state: GameState, player: PlayerId, cardId: string): boolean {
+  const card = CARD_DB[cardId];
+  return Boolean(card) && hasTag(card, 'ACE SPEC') && aceSpecLocked(state, player);
+}
+
 export function trainerUnavailableReason(
   state: GameState,
   player: PlayerId,
@@ -750,6 +777,10 @@ export function trainerUnavailableReason(
   if (!state.players[player].hand.includes(cardId)) return 'Not in your hand';
   const card = CARD_DB[cardId];
   if (!card || card.supertype !== 'Trainer') return 'Not a Trainer card';
+  if (isAceSpecBlocked(state, player, cardId)) return "Can't play ACE SPEC cards (ACE Nullifier)";
+  if (trainerKind(card) === 'Item' && state.itemLockTurn?.[player] === state.turnNumber) {
+    return "Can't play Item cards (Itchy Pollen)";
+  }
   let reason: string | null;
   switch (trainerKind(card)) {
     case 'Item':
@@ -806,6 +837,7 @@ export function canAttachTool(
   if (!owner.hand.includes(cardId)) return false;
   const card = CARD_DB[cardId];
   if (!card || card.supertype !== 'Trainer' || trainerKind(card) !== 'Tool') return false;
+  if (isAceSpecBlocked(state, player, cardId)) return false;
   const pokemon = target === 'active' ? owner.active : owner.bench[target];
   return Boolean(pokemon) && pokemon!.tools.length < toolLimit(pokemon!);
 }
@@ -817,6 +849,7 @@ export function canAttachEnergy(
   cardId: string,
   target: 'active' | number,
 ): boolean {
+  if (isAceSpecBlocked(state, player, cardId)) return false;
   if (state.phase !== 'main' || state.turn !== player || state.turnFlags.energyAttached)
     return false;
   const owner = state.players[player];
@@ -919,7 +952,11 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
       owner.hand.push(...taken);
     }
   } else {
-    for (const cardId of taken) owner.bench.push(makePokemon(CARD_DB[cardId], state));
+    for (const cardId of taken) {
+      const benched = makePokemon(CARD_DB[cardId], state);
+      owner.bench.push(benched);
+      onPutOnBench(state, search.player, benched);
+    }
   }
 
   if (search.rest === 'bottom') {
@@ -968,6 +1005,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       player.hand.splice(player.hand.indexOf(action.cardId), 1);
       player.bench.push(makePokemon(card, next));
       log(next, `${action.player} benched ${card.name}.`);
+      onPutOnBench(next, action.player, player.bench[player.bench.length - 1]);
       offerOnPlayAbility(next, action.player, player.bench.length - 1);
       break;
     }
@@ -982,6 +1020,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       target.energyCards.push(card.id);
       next.turnFlags.energyAttached = true;
       log(next, `${action.player} attached ${card.name} to ${target.card.name}.`);
+      onEnergyAttachedFromHand(next, action.player, target, card.id);
       break;
     }
 
@@ -1129,7 +1168,11 @@ export function applyAction(state: GameState, action: Action): GameState {
       }
 
       // Some attacks do not simply deal their printed damage (coin flips, bonuses for Energy, ...).
-      const base = effect?.damage ? { ...attack, damage: effect.damage(context) } : attack;
+      const base = {
+        ...attack,
+        ...(effect?.damage ? { damage: effect.damage(context) } : {}),
+        ...(effect?.ignoreDefenderEffects ? { ignoreDefenderEffects: true } : {}),
+      };
       const damage = computeAttackDamage(base, attacker, defender, next);
       if (damage > 0) {
         defender.damageCounters += Math.round(damage / 10);
@@ -1143,8 +1186,8 @@ export function applyAction(state: GameState, action: Action): GameState {
       // Attacking ends the turn (rulebook p.13), once any search or choice the attack started is answered.
       const waiting = next.pendingChoice ?? next.pendingSearch;
       if (waiting) {
+        // Knock Outs wait too: they are all resolved together once the attack has fully resolved.
         waiting.then ??= { kind: 'afterAttack', player: action.player };
-        resolveAttackKnockOuts(next, action.player);
       } else {
         resolveAttackKnockOuts(next, action.player);
         afterAttack(next, action.player);
@@ -1173,6 +1216,14 @@ export function applyAction(state: GameState, action: Action): GameState {
         return state;
       }
       activateAbility(next, action.player, action.target, action.abilityIndex);
+      // An Ability that shuffles the Active Pokemon away (Teleporter) leaves its owner to promote.
+      if (
+        next.pendingPromotions.length > 0 &&
+        next.phase !== 'promotion' &&
+        !resolveWinners(next)
+      ) {
+        pauseForPromotion(next, { kind: 'continue', player: next.turn });
+      }
       break;
     }
 
@@ -1202,6 +1253,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       pokemon.card = card;
       pokemon.turnPlayed = next.turnNumber;
       clearStatus(pokemon);
+      offerOnPlayAbility(next, action.player, action.target, 'evolve');
       break;
     }
 
@@ -1270,6 +1322,7 @@ export function applyAction(state: GameState, action: Action): GameState {
         next,
         `${action.player} chose to go ${action.first === action.player ? 'first' : 'second'}.`,
       );
+      autoPlaceOnlyBasic(next, 'player');
       break;
     }
 
@@ -1335,7 +1388,12 @@ export function applyAction(state: GameState, action: Action): GameState {
     }
   }
 
-  settleKnockOuts(next);
+  // Knock Outs are checked once an effect has fully resolved: while it is still asking questions (Phantom
+  // Dive's counters, Adrena-Brain), a Pokemon at 0 HP stays in play, and everything that fell is Knocked Out
+  // together afterwards (Prize cards included).
+  if (!next.pendingChoice && !next.pendingSearch && !next.pendingAttach && !next.pendingConfirm) {
+    settleKnockOuts(next);
+  }
   settlePlayZone(next);
   clearBenchStatus(next); // Benched Pokemon never keep Special Conditions
   return next;

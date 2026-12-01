@@ -19,6 +19,7 @@ import {
 } from '../engine/actions';
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
+import { attackCostOf } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
 import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
 import { picksFitModes, searchChoices, searchLimits, typeKey } from '../engine/search';
@@ -120,7 +121,10 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
   const pokemon = state.players[me].bench[index];
   const energy = attachedEnergy(pokemon);
   const bestAttack = (pokemon.card.attacks ?? []).reduce(
-    (best, attack) => (canPayCost(energy, attack.cost) ? Math.max(best, attack.damage) : best),
+    (best, attack) =>
+      canPayCost(energy, attackCostOf(state, pokemon, attack))
+        ? Math.max(best, attack.damage)
+        : best,
     0,
   );
   return (
@@ -240,7 +244,10 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     let bestIndex = -1;
     let bestDamage = -1;
     attacks.forEach((attack, index) => {
-      if (canPayCost(attachedEnergy(active), attack.cost) && attack.damage > bestDamage) {
+      if (
+        canPayCost(attachedEnergy(active), attackCostOf(state, active, attack)) &&
+        attack.damage > bestDamage
+      ) {
         bestDamage = attack.damage;
         bestIndex = index;
       }

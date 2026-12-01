@@ -5,11 +5,15 @@ import { parseDeckList } from '../cards/decklist';
 import sampleDeck from '../../docs/test-decks/sample.txt?raw';
 import rayquazaDeck from '../opponents/decks/Mega Rayquaza.txt?raw';
 import excadrillDeck from '../opponents/decks/Mega Excadrill.txt?raw';
+import alakazamDeck from '../opponents/decks/Alakazam Dudunsparce.txt?raw';
+import dragapultDeck from '../opponents/decks/Dragapult.txt?raw';
 
 const decks = {
   sample: parseDeckList(sampleDeck),
   rayquaza: parseDeckList(rayquazaDeck),
   excadrill: parseDeckList(excadrillDeck),
+  alakazam: parseDeckList(alakazamDeck),
+  dragapult: parseDeckList(dragapultDeck),
 };
 
 describe('full bot-vs-bot games with real decks', () => {
@@ -45,7 +49,7 @@ describe('full bot-vs-bot games with real decks', () => {
         }
       }
     }
-    expect(games).toBe(27);
+    expect(games).toBe(names.length * names.length * 3);
     expect(evolutions).toBeGreaterThan(0);
   });
 });

@@ -62,6 +62,44 @@ Legend: ✅ done · ⛔ blocked by a feature that isn't built (named below) · �
 | Latias ex: Skyliner                                           | ✅ · Eon Blade ✅                  |
 | Mega Rayquaza ex: Storm Emerald                               | ✅ · Ruler's Roar ✅               |
 
+## Alakazam Dudunsparce
+
+| Card                                                            | Status                                                                                                |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Boss's Orders, Rare Candy, Buddy-Buddy Poffin, Special Red Card | ✅ (already)                                                                                          |
+| Lillie's Pearl, Handheld Fan                                    | ✅ (Tool effects)                                                                                     |
+| Fezandipiti ex, Shaymin: Flower Curtain                         | ✅ (already)                                                                                          |
+| Poké Pad, Dawn, Hilda                                           | ✅ (new `noRuleBox` search filter; Dawn / Hilda are chained searches)                                 |
+| Night Stretcher, Sacred Ash, Wondrous Patch                     | ✅ (discard-pile choices)                                                                             |
+| Abra (MEG): Teleportation Attack, Dunsparce: Trading Places     | ✅ (switch own Active); Ram, Beam, Smash Kick, Land Crush, etc. are plain damage                      |
+| Kadabra / Alakazam: Psychic Draw                                | ✅ **K** evolve trigger (`trigger: 'evolve'` on-play Ability; also fires after Rare Candy)            |
+| Alakazam: Powerful Hand                                         | ✅ **L** `placeDamageCounters` (effect of the attack: Emperor's Stance stops it; no Weakness)         |
+| Battle Cage                                                     | ✅ **L** `countersPreventedReason` (no counters on Benched Pokémon from the opponent's effects)       |
+| Dudunsparce: Run Away Draw, Abra (TWM): Teleporter              | ✅ shuffle itself and its cards into the deck (the owner promotes if it was Active)                   |
+| Elgyem: Slight Shift                                            | ✅ two chained choices; effect prevention protects Pokémon                                            |
+| Lillie's Clefairy ex: Fairy Zone, Full Moon Rondo               | ✅ `weaknessOf` (passives.ts) · +20 per Benched Pokémon                                               |
+| Genesect: ACE Nullifier                                         | ✅ `aceSpecLocked`: blocks playing and attaching ACE SPEC cards                                       |
+| Nighttime Mine                                                  | ✅ `attackCostOf` (passives.ts), used by the attack check, the bot and the popup                      |
+| Telepathic Psychic, Enriching, Mist Energy                      | ✅ **M** `ENERGY_ATTACH_EFFECTS` (on attach from hand); Mist Energy in `attackEffectsPreventedReason` |
+
+New features: **K** evolve trigger (built), **L** damage counters (built), **M** Special Energy effects (all built).
+Every card in this deck is now implemented.
+
+## Dragapult
+
+| Card                                                      | Status                                                                                                                                                                                                               |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dreepy, Drakloak (attack), Dragapult ex: Jet Headbutt     | ✅ plain damage                                                                                                                                                                                                      |
+| Drakloak: Recon Directive                                 | ✅ top-2 search, 1 to hand, the other to the bottom                                                                                                                                                                  |
+| Dragapult ex: Phantom Dive                                | ✅ 6 counters placed one at a time (`placeCounter`); Battle Cage and effect prevention respected                                                                                                                     |
+| Munkidori: Adrena-Brain, Mind Bend                        | ✅ pick your damaged Pokémon, then click opposing Pokémon: each click moves 10 (max 30, Done stops early; Battle Cage stops it landing on the Bench but the damage is still healed) · Confuses the Defending Pokémon |
+| Budew: Itchy Pollen                                       | ✅ `itemLockTurn`: no Items next turn                                                                                                                                                                                |
+| Dunsparce (TEF): Dig                                      | ✅ new lasting effect `preventAll` (damage and effects)                                                                                                                                                              |
+| Dudunsparce ex: Tenacious Tail, Destructive Drill         | ✅ 60 per opposing ex · `ignoreDefenderEffects` (Weakness still applies)                                                                                                                                             |
+| Crushing Hammer, Rosa's Encouragement                     | ✅                                                                                                                                                                                                                   |
+| Risky Ruins                                               | ✅ `onPutOnBench` (passives.ts), called for every way a Pokémon reaches the Bench in the main phase                                                                                                                  |
+| Everything else (Crispin, Poké Pad, Night Stretcher, ...) | ✅ already built                                                                                                                                                                                                     |
+
 ## The play zone
 
 An Item or Supporter whose effect still needs a search or a choice stays in the play zone, to the right of the Active
@@ -167,6 +205,13 @@ the attack is carried out with its bonus (150 + 150 = 300); No does the printed 
 asked when the Pokémon has the Energy for it. The bot takes the add-on only when it is what Knocks the Defending Pokémon Out
 (it costs Energy).
 
+## Evolve triggers (Psychic Draw)
+
+An on-play Ability (`ON_PLAY_ABILITIES`, yes / no prompt) can now be triggered by evolving from the hand instead of
+benching: set `trigger: 'evolve'`. `offerOnPlayAbility(state, player, slot, 'evolve')` runs after an `Evolve` action,
+and after Rare Candy through `setEvolveHook`. "Once during your turn" limits each Pokémon, so Psychic Draw has no shared
+limit; add a `limitKey` only when the text says "you can't use more than 1 <name> Ability".
+
 ## Activated Stadium effects (Community Center)
 
 Like an activated Ability: click the Stadium on the board, its popup shows the card with a "Use <effect>" button (muted with the
@@ -184,6 +229,14 @@ they are computed on demand like passives. Hero's Cape (+100 HP) feeds `hpModifi
 defender's owner) fire from `onActivePokemonDamaged` in `effects.ts` after attack damage to the Active Pokémon. When a choice
 is already pending, `startChoice` queues the new one (`choiceQueue`), e.g. Handheld Fan then Bounce Back. Jamming Tower makes
 `toolsActive` false, so every Tool has no effect (the Pokémon popup says so); Hero's Cape's HP bonus vanishing can Knock Out at once.
+
+## Knock Outs wait for the effect to finish
+
+Damage counters from one effect may exceed a Pokémon's HP (Phantom Dive can put all 6 on a 30 HP Pokémon). Knock Outs are
+only checked once nothing is pending any more (no choice, search, attach or yes / no): `applyAction` skips
+`settleKnockOuts` while one is, and an attack that is still asking questions resolves its Knock Outs in `continueAfter`. So
+the Active Pokémon (from the attack's damage) and every Benched Pokémon that fell are Knocked Out together and their Prize
+cards are taken at the same time.
 
 ## Decisions made (please confirm or correct)
 

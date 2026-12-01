@@ -1,5 +1,5 @@
-import { damageReduction, exAttackPrevention } from './lasting';
-import { effectiveHp } from './passives';
+import { allAttackPrevention, damageReduction, exAttackPrevention } from './lasting';
+import { effectiveHp, weaknessOf } from './passives';
 import { query } from './query';
 import type { Attack, GameState, PokemonInPlay } from './types';
 
@@ -33,15 +33,18 @@ export function computeAttackDamage(
 ): number {
   if (attack.damage <= 0) return 0;
   // Acerola's Mischief: nothing an opposing Pokemon ex's attack does to this Pokemon.
-  if (exAttackPrevention(state, defender, attacker)) return 0;
+  if (!attack.ignoreDefenderEffects) {
+    if (exAttackPrevention(state, defender, attacker) || allAttackPrevention(state, defender))
+      return 0;
+  }
 
   const ctx = { state, attacker, defender, attack };
   let dmg = query('attackDamageBeforeWeakness', attack.damage, ctx);
 
   if (
     !attack.ignoreWeakness &&
-    defender.card.weakness &&
-    attacker.card.type === defender.card.weakness
+    attacker.card.type !== undefined &&
+    attacker.card.type === weaknessOf(state, defender)
   ) {
     dmg *= query('weaknessFactor', WEAKNESS_FACTOR, ctx);
   }
@@ -60,7 +63,7 @@ export function computeAttackDamage(
       dmg -= query('preventedDamages', 0, ctx);
     }
     // "Takes 30 less damage from attacks (after applying Weakness and Resistance)": a lasting effect.
-    dmg -= damageReduction(state, defender);
+    if (!attack.ignoreDefenderEffects) dmg -= damageReduction(state, defender);
   }
 
   return Math.max(0, dmg);

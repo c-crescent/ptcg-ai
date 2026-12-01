@@ -21,6 +21,8 @@ export interface Attack {
   text?: string;
   ignoreWeakness?: boolean;
   ignoreResistance?: boolean;
+  /** "This attack's damage isn't affected by any effects on the Defending Pokemon" (Destructive Drill). */
+  ignoreDefenderEffects?: boolean;
 }
 
 export interface CardDef {
@@ -76,6 +78,8 @@ export interface CardFilter {
   tag?: string;
   /** true: only Evolution Pokemon (they evolve from something). */
   evolution?: boolean;
+  /** true: only Pokemon without a Rule Box (no ex, Mega, Tera, V ...). */
+  noRuleBox?: boolean;
 }
 
 /** Where the cards a search takes go. */
@@ -149,6 +153,8 @@ export interface PendingChoice {
   max: number;
   handler: string;
   data?: Record<string, string | number>;
+  /** The label of the button that finishes an "up to" choice early (default: Skip when nothing is picked). */
+  doneLabel?: string;
   /** What happens once the effect is finished (an attack's turn ends after its choices). */
   then?: SearchFollowUp;
 }
@@ -191,8 +197,8 @@ export interface PendingConfirm {
   prompt: string;
   /** Registry key of the Ability (see abilities.ts). */
   key: string;
-  /** The Bench slot of the Pokemon that was played. */
-  slot: number;
+  /** Where the Pokemon that was played (or evolved) is: its Bench slot, or the Active Spot. */
+  slot: 'active' | number;
   /**
    * Set when the question is an optional add-on of an attack ("you may discard 3 Energy ... do 150 more
    * damage"): the attack waits for the answer, then is carried out with or without the add-on.
@@ -218,6 +224,8 @@ export type PokemonEffect = (
   | { kind: 'cantRetreat' }
   /** Acerola's Mischief: all damage and effects of attacks by the opponent's Pokemon ex are prevented. */
   | { kind: 'preventFromEx' }
+  /** Dunsparce's Dig: all damage from and effects of attacks done to this Pokemon are prevented. */
+  | { kind: 'preventAll' }
 ) & {
   source: string;
   from: number;
@@ -322,6 +330,8 @@ export interface GameState {
   setup: SetupState | null;
   /** The turn number in which each player's Pokemon were last Knocked Out (null = never). */
   knockedOutTurn: Record<PlayerId, number | null>;
+  /** The turn number in which a player can't play Item cards (Budew's Itchy Pollen), if any. */
+  itemLockTurn?: Partial<Record<PlayerId, number>>;
   /** Both players won at the same time: the game ended in a tie (winner is null). */
   tie: boolean;
   /** This is a tiebreaker game: the first player to take a Prize card wins (rulebook p.21). */
