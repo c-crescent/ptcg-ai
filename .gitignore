@@ -1,8 +1,26 @@
+# Dependencies and build output
 node_modules
 dist
 coverage
-*.local
-.DS_Store
 *.tsbuildinfo
+
+# Local settings, secrets and logs
+*.local
+.claude/settings.local.json
+.env
+.env.*
+!.env.example
+*.log
+
+# OS files
+.DS_Store
+*:Zone.Identifier
+
+# Reference material kept locally
 asc_rulebook_en.pdf
-asc_rulebook_en.pdf:Zone.Identifier
+
+# Written by the card fetch scripts (data/*.json inputs for build-cards stay tracked)
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/*.failures.json
