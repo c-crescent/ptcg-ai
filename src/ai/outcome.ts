@@ -1,0 +1,137 @@
+import { CARD_DB } from '../cards/data';
+import { other } from '../engine/actions';
+import { remainingHp } from '../engine/damage';
+import { ATTACK_EFFECTS, estimateAttackDamage, gustedCopy, rankTargets } from '../engine/effects';
+import { hasRuleBox } from '../engine/passives';
+import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+
+/**
+ * What an attack of the Active would get: the damage to the Active, damage to Pokemon it chooses, and for an
+ * attack that copies another, what the copied one would get.
+ */
+
+export interface Outcome {
+  prizes: number;
+  /** Damage dealt, not counting any past a Pokemon's remaining HP. */
+  damage: number;
+}
+
+const NOTHING: Outcome = { prizes: 0, damage: 0 };
+
+/** Prizes first, then damage. */
+export const compareOutcomes = (a: Outcome, b: Outcome): number =>
+  a.prizes - b.prizes || a.damage - b.damage;
+
+const best = (outcomes: Outcome[]): Outcome =>
+  outcomes.reduce((found, next) => (compareOutcomes(next, found) > 0 ? next : found), NOTHING);
+
+/** An attack as printed on `cardName`, used by the Active on the board as it is. */
+function directOutcome(state: GameState, me: PlayerId, cardName: string, attack: Attack): Outcome {
+  const opponent = state.players[other(me)];
+  const attacker = state.players[me].active;
+  if (!attacker || !opponent.active) return NOTHING;
+  const dealt = new Map<PokemonInPlay, number>();
+  const entry = { attack, source: { card: { name: cardName } } };
+  dealt.set(opponent.active, estimateAttackDamage(state, me, entry, 'active', { addon: 'free' }));
+  // An add-on that costs something is taken when it finishes the Active off.
+  const full = estimateAttackDamage(state, me, entry, 'active');
+  if (full >= remainingHp(opponent.active, state)) dealt.set(opponent.active, full);
+
+  const chosen = ATTACK_EFFECTS[`${cardName}|${attack.name}`]?.chosen;
+  if (chosen) {
+    const slots: ('active' | number)[] = [
+      ...(chosen.from === 'any' ? ['active' as const] : []),
+      ...opponent.bench.map((_, slot) => slot),
+    ].filter((slot) => {
+      const pokemon = slot === 'active' ? opponent.active! : opponent.bench[slot];
+      return chosen.only?.(pokemon) ?? true;
+    });
+    for (const hit of rankTargets(state, me, slots, chosen.damage).slice(0, chosen.count)) {
+      if (chosen.onlyToKnockOut && !hit.knockOut) continue;
+      dealt.set(hit.pokemon, (dealt.get(hit.pokemon) ?? 0) + hit.damage);
+    }
+  }
+
+  let prizes = 0;
+  let damage = 0;
+  for (const [pokemon, amount] of dealt) {
+    const left = remainingHp(pokemon, state);
+    damage += Math.min(amount, left);
+    if (amount > 0 && amount >= left) prizes += pokemon.card.prizeValue ?? 1;
+  }
+  return { prizes, damage };
+}
+
+const ofCard = (state: GameState, me: PlayerId, cardId: string, skip?: string): Outcome[] => {
+  const card = CARD_DB[cardId];
+  return (card.attacks ?? [])
+    .filter((attack) => attack.name !== skip)
+    .map((attack) => directOutcome(state, me, card.name, attack));
+};
+
+/**
+ * Seek Inspiration copies whatever is on top of the deck. The bot doesn't look: it goes by the average over
+ * the cards it hasn't seen (its deck and Prizes).
+ */
+function seekOutcome(state: GameState, me: PlayerId): Outcome {
+  const { deck, prizes } = state.players[me];
+  const unseen = [...deck, ...prizes];
+  if (deck.length === 0) return NOTHING;
+  const known = new Map<string, Outcome>();
+  const total = unseen.reduce(
+    (sum, cardId) => {
+      let found = known.get(cardId);
+      if (!found) {
+        const card = CARD_DB[cardId];
+        found =
+          card.supertype === 'Pokemon' && !hasRuleBox(card)
+            ? best(ofCard(state, me, cardId))
+            : NOTHING;
+        known.set(cardId, found);
+      }
+      return { prizes: sum.prizes + found.prizes, damage: sum.damage + found.damage };
+    },
+    { prizes: 0, damage: 0 },
+  );
+  return { prizes: total.prizes / unseen.length, damage: total.damage / unseen.length };
+}
+
+/**
+ * What this attack of the Active (its own, or borrowed) would get. `gust`: with that opposing Benched
+ * Pokemon switched in first.
+ */
+export function attackOutcome(
+  state: GameState,
+  me: PlayerId,
+  entry: { attack: Attack; source: PokemonInPlay },
+  gust: 'active' | number = 'active',
+): Outcome {
+  const board = gust === 'active' ? state : gustedCopy(state, me, gust);
+  const name = entry.source.card.name;
+  if (name === "N's Zoroark ex" && entry.attack.name === 'Night Joker') {
+    return best(
+      board.players[me].bench
+        .filter((pokemon) => pokemon.card.name.startsWith("N's "))
+        .flatMap((pokemon) => ofCard(board, me, pokemon.card.id, entry.attack.name)),
+    );
+  }
+  if (name === 'Slowking' && entry.attack.name === 'Seek Inspiration') {
+    return seekOutcome(board, me);
+  }
+  return directOutcome(board, me, name, entry.attack);
+}
+
+/** Of the attacks a copying attack may use, the one that gets the most (as an index into them). */
+export function bestCopy(
+  state: GameState,
+  me: PlayerId,
+  options: { cardId: string; attackIndex: number }[],
+): number {
+  const outcomes = options.map(({ cardId, attackIndex }) =>
+    directOutcome(state, me, CARD_DB[cardId].name, CARD_DB[cardId].attacks![attackIndex]),
+  );
+  return outcomes.reduce(
+    (found, next, index) => (compareOutcomes(next, outcomes[found]) > 0 ? index : found),
+    0,
+  );
+}

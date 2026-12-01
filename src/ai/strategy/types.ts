@@ -1,0 +1,231 @@
+import type { EnergyType } from '../../engine/types';
+
+/**
+ * The data models for the bot's strategy: a general order of moves every deck follows, and what each deck
+ * adds to it. Plain data (no functions), so it reads like the instructions it records; each entry has a
+ * `note` for the instruction in the words it was given. Checked by `validate.ts`.
+ *
+ * Two rules hold throughout: lists are in order of preference (the first entry that applies wins), and an
+ * entry with `when` is skipped unless that is true.
+ *
+ * What the bot reads so far: a deck's `board`, `attackers` and `liabilities` (`../plan.ts`), and the general
+ * `purposes` (`../situation.ts`). The rest is recorded but not acted on yet.
+ */
+
+/** A card's name, as printed. */
+export type CardName = string;
+
+export type Side = 'me' | 'opponent';
+
+export type CardKind =
+  | 'Pokemon'
+  | 'Basic Pokemon'
+  | 'Evolution Pokemon'
+  | 'Trainer'
+  | 'Item'
+  | 'Supporter'
+  | 'Stadium'
+  | 'Tool'
+  | 'Energy'
+  | 'Basic Energy'
+  | 'Special Energy';
+
+/** What a card is for, so general rules can speak of "draw cards" without naming them. */
+export type Purpose =
+  | 'draw'
+  | 'shuffleDraw' // gives up the hand to draw a new one
+  | 'search'
+  | 'recovery' // takes cards back from the discard pile
+  | 'energy' // gets more Energy onto the board
+  | 'gust' // brings an opposing Benched Pokemon Active
+  | 'switch' // moves your own Active
+  | 'heal'
+  | 'disruption'
+  | 'boost'; // more damage this turn
+
+/** Which cards are meant: one by name, a group the deck names (`role`), or by what they are. */
+export type CardSelector =
+  | CardName
+  | CardName[]
+  | { role: string }
+  | { purpose: Purpose }
+  | {
+      kind?: CardKind;
+      /** The Pokemon's type, or what the Energy provides. */
+      type?: EnergyType;
+      /** Pokemon ex or not. */
+      ex?: boolean;
+    };
+
+/** Inclusive; a missing end is open. */
+export interface Range {
+  min?: number;
+  max?: number;
+}
+
+export type Zone = 'hand' | 'play' | 'active' | 'bench' | 'discard' | 'deck';
+
+/** A question about the game, true or false. "me" is the bot and is the default side. */
+export type Condition =
+  | { all: Condition[] }
+  | { any: Condition[] }
+  | { not: Condition }
+  /** How many such cards are in a zone. Without a range: at least one. */
+  | ({ count: CardSelector; in: Zone; of?: Side } & Range)
+  /** The number of the bot's own turn (1 is its first). */
+  | { turn: Range }
+  | { goingFirst: boolean }
+  | { prizesLeft: Range; of?: Side }
+  | { handSize: Range; of?: Side }
+  | { benchSpace: Range; of?: Side }
+  /** The Stadium in play; null for none. */
+  | { stadium: CardName | null }
+  /** Energy attached to such a Pokemon in play (counting what it provides). */
+  | { energyOn: CardSelector; of?: Side; type?: EnergyType; min?: number; max?: number }
+  /** Damage on such a Pokemon in play, in HP. */
+  | { damageOn: CardSelector; of?: Side; min?: number; max?: number }
+  /** The bot has an attack, usable now, that Knocks Out one of these. */
+  | { canKnockOut: 'active' | 'bench' | 'any' }
+  /** Any of the bot's Pokemon was Knocked Out during the opponent's last turn. */
+  | { knockedOutLastTurn: boolean }
+  /** An attack of the bot's Active Pokemon is usable now. */
+  | { canAttack: boolean };
+
+/** The kinds of move a turn is made of. Ending the turn is what happens when none is left. */
+export type MoveKind =
+  | 'benchPokemon'
+  | 'evolve'
+  | 'useAbility' // in play, or from the hand
+  | 'useStadium'
+  | 'playItem'
+  | 'playSupporter'
+  | 'playStadium'
+  | 'attachTool'
+  | 'attachEnergy'
+  | 'retreat'
+  | 'attack';
+
+/** One step of the order of play. */
+export interface Step {
+  move: MoveKind;
+  /** Only these cards (for an Ability, the Pokemon that has it; for an attack, the attacker). */
+  cards?: CardSelector;
+  when?: Condition;
+  note?: string;
+}
+
+/** "Prefer this card": used wherever the bot must pick between cards or Pokemon. */
+export interface Preference {
+  card: CardSelector;
+  /** Stop preferring it once this many are already where the choice leads (e.g. one Meganium in play). */
+  upTo?: number;
+  when?: Condition;
+  note?: string;
+}
+
+/** Where an Energy or a Pokemon Tool goes. */
+export interface AttachRule {
+  /** Which Energy or Tool (any, when left out). */
+  card?: CardSelector;
+  to: CardSelector;
+  /** Only the Active, or only a Benched Pokemon. */
+  spot?: 'active' | 'bench';
+  /** No more than this much Energy (or this many Tools) on that Pokemon. */
+  upTo?: number;
+  when?: Condition;
+  note?: string;
+}
+
+/** When to play a card or use an Ability. A card with no rule is used whenever the order of play reaches it. */
+export interface UseRule {
+  card: CardSelector;
+  /** 'only' / 'never' limit it to / forbid it while `when` holds; 'prefer' puts it ahead of its alternatives. */
+  use: 'only' | 'never' | 'prefer';
+  when?: Condition;
+  /** What to aim it at (its target Pokemon, or the cards it takes), best first. */
+  targets?: Preference[];
+  note?: string;
+}
+
+export interface AttackRule {
+  pokemon: CardName;
+  attack: string;
+  use: 'only' | 'never' | 'prefer';
+  when?: Condition;
+  /** Which of the opponent's Pokemon to aim at, for attacks that choose. */
+  targets?: Preference[];
+  note?: string;
+}
+
+/** A sequence to carry out in order when it is possible, ahead of the usual order of play. */
+export interface Line {
+  name: string;
+  when?: Condition;
+  steps: Step[];
+  note?: string;
+}
+
+/** The decisions that are lists of preferences. */
+export interface Priorities {
+  /** Which Basic Pokemon starts Active, and which join it on the Bench, during setup. */
+  setupActive?: Preference[];
+  setupBench?: Preference[];
+  bench?: Preference[];
+  evolve?: Preference[];
+  /** What to take when searching the deck or recovering from the discard pile. */
+  search?: Preference[];
+  /** What to give up first when a card asks for discards. */
+  discard?: Preference[];
+  /** What to hold on to: discarded or shuffled away only when nothing else can be. */
+  keep?: Preference[];
+  /** Who becomes the new Active after a Knock Out, a retreat or a switch. */
+  promote?: Preference[];
+  /** Which opposing Pokemon to go after (gusts, chosen damage). */
+  target?: Preference[];
+}
+
+/** What every deck follows. */
+export interface GeneralStrategy {
+  /** The order of a turn. */
+  sequence: Step[];
+  priorities: Priorities;
+  attach: AttachRule[];
+  uses: UseRule[];
+  /** What each card is for (for `{ purpose }` selectors). */
+  purposes: Partial<Record<CardName, Purpose[]>>;
+}
+
+/** One Pokemon of a deck's ideal board, and how many of it. */
+export interface BoardPiece {
+  card: CardName;
+  /** 1 when left out. */
+  count?: number;
+  note?: string;
+}
+
+/** What one deck adds. Its entries come before the general ones. */
+export interface DeckStrategy {
+  /** The deck's name: its file name in `src/opponents/decks/`. */
+  deck: string;
+  /** The game plan in a sentence or two (for readers; the bot doesn't use it). */
+  plan?: string;
+  goFirst?: boolean;
+  /** The ideal board by early to mid game, most important first (final forms: their lines are worked out). */
+  board?: BoardPiece[];
+  /** Who does the attacking. */
+  attackers?: { main: CardName[]; secondary?: CardName[] };
+  /**
+   * Pokemon not to leave where the opponent can take them late in the game. Left out, they are worked out:
+   * not (becoming) an attacker, and 2 or more Prizes or 80 HP or less. An empty list means none.
+   */
+  liabilities?: CardName[];
+  /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */
+  roles?: Record<string, CardName[]>;
+  lines?: Line[];
+  /** Replaces the general order of play; leave out to follow it. */
+  sequence?: Step[];
+  priorities?: Priorities;
+  attach?: AttachRule[];
+  uses?: UseRule[];
+  attacks?: AttackRule[];
+}

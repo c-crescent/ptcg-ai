@@ -988,6 +988,17 @@ export interface AttackAddon {
   free?: (ctx: AttackContext) => boolean;
 }
 
+export interface ChosenDamage {
+  damage: number;
+  /** How many different Pokemon. */
+  count: number;
+  /** Any of the opponent's, or Benched ones only. */
+  from: 'any' | 'bench';
+  only?: (pokemon: PokemonInPlay) => boolean;
+  /** Optional and costly: the bot does it just to Knock something Out. */
+  onlyToKnockOut?: boolean;
+}
+
 export interface AttackEffect {
   /** The damage ignores every effect on the Defending Pokemon (Destructive Drill); Weakness still applies. */
   ignoreDefenderEffects?: boolean;
@@ -995,6 +1006,8 @@ export interface AttackEffect {
   ignoreWeaknessAndResistance?: boolean;
   /** Something the player may choose to add to the attack, asked before it is carried out. */
   addon?: AttackAddon;
+  /** Damage the attack does to Pokemon its user picks, described for the bot's estimates (`after` deals it). */
+  chosen?: ChosenDamage;
   /** The attack's damage when it is not simply the printed number (before Weakness / Resistance). */
   damage?: (ctx: AttackContext) => number;
   /** Everything else the attack does, after its damage (and before Knock Outs are resolved). */
@@ -1013,6 +1026,72 @@ function noteAttackDiscard(state: GameState, pokemon: PokemonInPlay, cardIds: st
     if (CARD_DB[cardId]?.name !== 'Boomerang Energy') continue;
     (state.returningEnergy ??= []).push({ instanceId: pokemon.instanceId, cardId });
   }
+}
+
+/** A copy of the game to work things out on, with this opposing Benched Pokemon gusted up (or none). */
+export function gustedCopy(state: GameState, player: PlayerId, slot: 'active' | number): GameState {
+  const copy = structuredClone({ ...state, log: [] });
+  const opponent = copy.players[other(player)];
+  if (slot !== 'active') {
+    const incoming = opponent.bench[slot];
+    if (incoming && opponent.active) {
+      opponent.bench[slot] = opponent.active;
+      opponent.active = incoming;
+    }
+  }
+  return copy;
+}
+
+/**
+ * What an attack of `player`'s Active would do to this opposing Pokemon as their Active (a Benched one is
+ * switched in first, as a gust would), with the attack's own bonuses worked out as when it is used. Its
+ * optional add-on counts when it can be taken, or with `addon: 'free'` only when it costs nothing (the bot
+ * otherwise takes one just to finish a Pokemon off). `source` is the card the attack is printed on (a copied
+ * attack's isn't the Active). Everything runs on a copy of the game. An attack whose damage depends on a coin
+ * flip is not read ahead: only what it is sure to do ("+" attacks: the printed number).
+ */
+export function estimateAttackDamage(
+  state: GameState,
+  player: PlayerId,
+  entry: { attack: Attack; source: { card: { name: string } } },
+  target: 'active' | number,
+  { addon = 'any' }: { addon?: 'any' | 'free' } = {},
+): number {
+  if (target !== 'active' && !state.players[other(player)].bench[target]) return 0;
+  const copy = gustedCopy(state, player, target);
+  const opponent = copy.players[other(player)];
+  const attacker = copy.players[player].active;
+  const defender = opponent.active;
+  if (!attacker || !defender) return 0;
+  const { attack } = entry;
+  const effect = ATTACK_EFFECTS[`${entry.source.card.name}|${attack.name}`];
+  // Printed numbers that aren't what the attack does at least.
+  const printed = attack.damageSuffix === '×' || attack.damageSuffix === '-' ? 0 : attack.damage;
+  let damage = printed;
+  if (effect?.damage) {
+    const context: AttackContext = {
+      state: copy,
+      player,
+      opponent: other(player),
+      attacker,
+      defender,
+      attack,
+    };
+    context.addon =
+      !!effect.addon?.available(context) && (addon === 'any' || !!effect.addon.free?.(context));
+    const dice = copy.rngState;
+    const worked = effect.damage(context);
+    damage = copy.rngState === dice ? worked : attack.damageSuffix === '+' ? attack.damage : 0;
+  }
+  const base = {
+    ...attack,
+    damage,
+    ...(effect?.ignoreDefenderEffects ? { ignoreDefenderEffects: true } : {}),
+    ...(effect?.ignoreWeaknessAndResistance
+      ? { ignoreWeakness: true, ignoreResistance: true }
+      : {}),
+  };
+  return computeAttackDamage(base, attacker, defender, copy);
 }
 
 /**
@@ -1283,11 +1362,13 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   },
 
   'Cacturne|Linear Attack': {
+    chosen: { damage: 30, count: 1, from: 'any' },
     after: ({ state, player, opponent, attack }) =>
       startChoice(state, attackTargetChoice(state, player, opponent, attack.name, 30)),
   },
 
   'Kyurem|Trifrost': {
+    chosen: { damage: 110, count: 3, from: 'any' },
     // 110 to 3 different Pokemon of theirs (all of them when there are no more than 3).
     after: ({ state, player, opponent, attacker, attack }) => {
       discardAllEnergy(state, player, attacker);
@@ -1304,6 +1385,7 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   },
 
   'Zeraora|Thunder Raid': {
+    chosen: { damage: 210, count: 1, from: 'bench', only: (pokemon) => hasTag(pokemon.card, 'ex') },
     after: ({ state, player, opponent, attacker, attack }) => {
       discardAllEnergy(state, player, attacker);
       startChoice(state, {
@@ -1321,6 +1403,7 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   'Wellspring Mask Ogerpon ex|Sob': { after: cantRetreatNextTurn },
 
   'Wellspring Mask Ogerpon ex|Torrential Pump': {
+    chosen: { damage: 120, count: 1, from: 'bench', onlyToKnockOut: true },
     // "You may shuffle 3 Energy attached to this Pokemon into your deck. If you do, ... 120 damage to 1 of your
     // opponent's Benched Pokemon." Done after the damage, as much as it can: with less than 3 attached, all of it,
     // but at least some.
@@ -1744,11 +1827,13 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   },
 
   'Fezandipiti ex|Cruel Arrow': {
+    chosen: { damage: 100, count: 1, from: 'any' },
     after: ({ state, player, opponent, attack }) =>
       startChoice(state, attackTargetChoice(state, player, opponent, attack.name, 100)),
   },
 
   'Mega Skarmory ex|Sonic Ripper': {
+    chosen: { damage: 220, count: 1, from: 'any' },
     after: ({ state, player, opponent, attacker, attack }) => {
       // "Shuffle all Energy attached to this Pokemon into your deck", then 220 to 1 of their Pokemon.
       const owner = state.players[player];
@@ -2003,6 +2088,60 @@ function pumpTargets(state: GameState, player: PlayerId): PokemonInPlay[] {
   );
 }
 
+/** One of the opponent's Pokemon and what chosen damage would do to it. */
+export interface TargetHit {
+  slot: 'active' | number;
+  pokemon: PokemonInPlay;
+  damage: number;
+  knockOut: boolean;
+}
+
+/**
+ * The opponent's Pokemon in the order the bot picks them for this much chosen damage: those it Knocks Out
+ * (most Prizes first), then the ones with the least HP left.
+ */
+export function rankTargets(
+  state: GameState,
+  player: PlayerId,
+  slots: ('active' | number)[],
+  base: number,
+): TargetHit[] {
+  const opponent = other(player);
+  const attacker = state.players[player].active;
+  return slots
+    .flatMap((slot) => {
+      const side = state.players[opponent];
+      const pokemon = slot === 'active' ? side.active : side.bench[slot];
+      if (!pokemon) return [];
+      const prevented = damagePreventedReason(state, player, opponent, slot, pokemon, attacker);
+      const damage =
+        prevented || !attacker
+          ? 0
+          : slot === 'active'
+            ? computeAttackDamage({ name: '', cost: [], damage: base }, attacker, pokemon, state)
+            : Math.max(0, base - attackPenalty(state, attacker));
+      const knockOut = damage > 0 && damage >= remainingHp(pokemon, state);
+      return [{ slot, pokemon, damage, knockOut }];
+    })
+    .sort(
+      (a, b) =>
+        Number(b.knockOut) - Number(a.knockOut) ||
+        (a.knockOut ? (b.pokemon.card.prizeValue ?? 1) - (a.pokemon.card.prizeValue ?? 1) : 0) ||
+        Number(a.damage === 0) - Number(b.damage === 0) ||
+        remainingHp(a.pokemon, state) - remainingHp(b.pokemon, state),
+    );
+}
+
+/** The bot's picks for a choice of Pokemon to damage. */
+function bestTargets(state: GameState, choice: PendingChoice): number[] {
+  const slots = choice.options.flatMap((option) =>
+    option.kind === 'pokemon' ? [option.slot] : [],
+  );
+  return rankTargets(state, choice.player, slots, Number(choice.data?.damage ?? 0))
+    .slice(0, choice.min)
+    .map((hit) => slots.indexOf(hit.slot));
+}
+
 /** Choice that deals `damage` from an attack to 1 of the opponent's Pokemon (Weakness only on the Active). */
 function attackTargetChoice(
   state: GameState,
@@ -2141,7 +2280,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
     resolve: (state, choice, picks) => {
       for (const pick of picks) CHOICE_HANDLERS.attackTarget.resolve(state, choice, [pick]);
     },
-    bot: (state, choice) => weakestFirst(state, choice),
+    bot: (state, choice) => bestTargets(state, choice),
   },
 
   benchTrim: {
@@ -2222,19 +2361,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
 
   pumpTarget: {
     resolve: (state, choice, picks) => CHOICE_HANDLERS.attackTarget.resolve(state, choice, picks),
-    // The weakest of those the damage can reach.
-    bot: (state, choice) => {
-      const reachable = pumpTargets(state, choice.player);
-      const hp = (index: number) => {
-        const pokemon = optionPokemon(state, choice.options[index])!;
-        return reachable.includes(pokemon) ? remainingHp(pokemon, state) : Infinity;
-      };
-      let best = 0;
-      choice.options.forEach((_, index) => {
-        if (hp(index) < hp(best)) best = index;
-      });
-      return [best];
-    },
+    bot: bestTargets,
   },
 
   copyAttack: {
@@ -2983,6 +3110,6 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       }
       log(state, `${choice.source} did ${damage} damage to ${pick.owner}'s ${target.card.name}.`);
     },
-    bot: weakestFirst,
+    bot: bestTargets,
   },
 };

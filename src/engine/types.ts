@@ -380,6 +380,8 @@ export interface GameState {
    * the same step. (Not damage counters an effect places, nor what an attacker does to itself.)
    */
   attackHits?: { instanceId: string; damage: number }[];
+  /** Which opponent deck each player brought, when known: the bot plays by its strategy. */
+  deckNames?: Partial<Record<PlayerId, string>>;
   /** The seed the game was created with: it tells the board a new game started (for the setup animations). */
   seed?: number;
   /** Every logged coin flip of the game, in order (for the board's coin animation). */

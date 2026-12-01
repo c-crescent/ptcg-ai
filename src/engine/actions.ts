@@ -185,6 +185,7 @@ export interface NewGameOptions {
   botDeck?: string[];
   /** A tiebreaker game after both players won at once: the first Prize taken wins. */
   tiebreaker?: boolean;
+  deckNames?: GameState['deckNames'];
 }
 
 const DECK_SIZE = 60;
@@ -208,6 +209,7 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
     instanceCounter: 0,
     rngState: seed >>> 0,
     seed,
+    deckNames: options.deckNames,
     turnFlags: freshTurnFlags(),
     stadium: null,
     stadiumPartner: null,

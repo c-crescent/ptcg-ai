@@ -1,0 +1,97 @@
+import { CARD_DB } from '../cards/data';
+import { abilitiesActive, hasRuleBox } from '../engine/passives';
+import { other } from '../engine/actions';
+import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { boardSlots, growsInto, isLateGame, isLiability } from './plan';
+import { gustTarget, purposesOf, settingUp } from './situation';
+import type { DeckStrategy } from './strategy/types';
+
+/**
+ * When a Pokemon's Ability is needed to carry on with the game plan: then it is played even if it is a
+ * liability late in the game. A card with no entry is never needed enough for that.
+ */
+type Need = (state: GameState, me: PlayerId, plan: DeckStrategy) => boolean;
+
+const isSupporter = (id: string) => CARD_DB[id].subtypes?.includes('Supporter') ?? false;
+/** A Supporter that helps set up: draws or searches. */
+const setsUp = (id: string) =>
+  isSupporter(id) &&
+  purposesOf(id).some((p) => p === 'draw' || p === 'shuffleDraw' || p === 'search');
+const gusts = (id: string) => isSupporter(id) && purposesOf(id).includes('gust');
+
+const inPlayNamed = (state: GameState, me: PlayerId, name: string) =>
+  [state.players[me].active, ...state.players[me].bench].some((p) => p?.card.name === name);
+
+/** An attack that can damage Benched Pokemon of the other side (damage counters are something else). */
+const HITS_BENCH =
+  /damage to (each of )?(\d of )?your opponent's (Benched )?Pokémon|damage to each of your opponent's|damage to each Benched Pokémon|damage to that Pokémon/;
+
+const NEEDS: Record<string, Need> = {
+  // Last-Ditch Catch fetches a Supporter: for one to set up with when there's none in hand, or the gust that
+  // wins the game.
+  'Meowth ex': (state, me) => {
+    const { hand, deck } = state.players[me];
+    if (state.turnFlags.supporterPlayed || state.turnNumber === 1) return false;
+    if (state.turnFlags.abilitiesUsed.includes('group:Last-Ditch')) return false;
+    const missing = (kind: (id: string) => boolean) => !hand.some(kind) && deck.some(kind);
+    if (gustTarget(state, me)?.wins && missing(gusts)) return true;
+    return settingUp(state, me) && missing(setsUp);
+  },
+
+  // Flip the Script draws 3 after a Knock Out: needed with a small hand (3 or fewer besides it).
+  'Fezandipiti ex': (state, me) =>
+    state.knockedOutTurn[me] === state.turnNumber - 1 &&
+    state.players[me].hand.length - 1 <= 3 &&
+    state.players[me].deck.length > 0 &&
+    !inPlayNamed(state, me, 'Fezandipiti ex'),
+
+  // Flower Curtain: needed when the opponent can damage the Bench and there is something there to protect.
+  Shaymin: (state, me, plan) => {
+    const opponent = state.players[other(me)];
+    const threat = [opponent.active, ...opponent.bench].some((p) =>
+      p?.card.attacks?.some((attack) => HITS_BENCH.test(attack.text ?? '')),
+    );
+    if (!threat || inPlayNamed(state, me, 'Shaymin')) return false;
+    const board = boardSlots(plan, state, me).map((slot) => slot.occupant);
+    return state.players[me].bench.some(
+      ({ card }) =>
+        !hasRuleBox(card) && (growsInto(plan, card.name) !== null || board.includes(card.name)),
+    );
+  },
+};
+
+/** Whether playing this Pokemon from the hand now gets an Ability the plan needs. */
+export function abilityNeeded(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  name: string,
+): boolean {
+  if (!NEEDS[name]) return false;
+  const { hand, deck } = state.players[me];
+  // (The printing with the Ability: some of that name have none.)
+  const cardId = [...hand, ...deck].find(
+    (id) => CARD_DB[id].name === name && CARD_DB[id].abilities?.length,
+  );
+  // Not while something switches the Ability off.
+  return (
+    !!cardId &&
+    abilitiesActive(state, { card: CARD_DB[cardId] } as PokemonInPlay) &&
+    NEEDS[name](state, me, plan)
+  );
+}
+
+/**
+ * Whether a Pokemon card may be put into play: not a liability late in the game, unless its Ability is needed,
+ * or there would be nothing else to fall back on.
+ */
+export const mayBench = (
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  card: CardDef,
+): boolean =>
+  !isLateGame(state) ||
+  !isLiability(plan, card) ||
+  state.players[me].bench.length === 0 ||
+  abilityNeeded(state, me, plan, card.name);

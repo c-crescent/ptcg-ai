@@ -38,7 +38,7 @@ interface GameStore {
   deckHistory: string[][];
   savedDecks: SavedDeck[];
   /** The decks of the current battle, kept so a tiebreaker game can use the same ones. */
-  battleDecks: { player: string[]; bot: string[] } | null;
+  battleDecks: { player: string[]; bot: string[]; botName?: string } | null;
   currentDeckId: string | null;
   setView: (view: View) => void;
   setDeckName: (name: string) => void;
@@ -49,7 +49,8 @@ interface GameStore {
   /** After a Knock Out the bot chooses its replacement Active (after the same pause as its other actions). */
   resolveBotPromotions: () => Promise<void>;
   startGame: () => void;
-  startBattle: (playerCards: string[], botCards: string[]) => void;
+  /** `botName` is the opponent deck's, so the bot knows its strategy. */
+  startBattle: (playerCards: string[], botCards: string[], botName?: string) => void;
   /** Both players won at once: play a new game where the first Prize taken wins (rulebook p.21). */
   startTiebreaker: () => void;
   /** Start a new game with the same two decks (from the board's menu). */
@@ -272,14 +273,18 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
-    startBattle: (playerCards, botCards) => {
+    startBattle: (playerCards, botCards, botName) => {
       gameGeneration += 1;
       resetAnimationQueue();
       set({
         state: runBotSetup(
-          createInitialState(newSeed(), { playerDeck: playerCards, botDeck: botCards }),
+          createInitialState(newSeed(), {
+            playerDeck: playerCards,
+            botDeck: botCards,
+            deckNames: { bot: botName },
+          }),
         ),
-        battleDecks: { player: playerCards, bot: botCards },
+        battleDecks: { player: playerCards, bot: botCards, botName },
         view: 'board',
         busy: false,
       });
@@ -287,7 +292,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     playAgain: () => {
       const decks = get().battleDecks;
-      if (decks) get().startBattle(decks.player, decks.bot);
+      if (decks) get().startBattle(decks.player, decks.bot, decks.botName);
     },
 
     startTiebreaker: () => {
@@ -300,6 +305,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           createInitialState(newSeed(), {
             playerDeck: decks.player,
             botDeck: decks.bot,
+            deckNames: { bot: decks.botName },
             tiebreaker: true,
           }),
         ),

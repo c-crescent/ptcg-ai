@@ -1,0 +1,152 @@
+import { CARD_DB } from '../cards/data';
+import { attackUnavailableReason, canAttack, other } from '../engine/actions';
+import { remainingHp } from '../engine/damage';
+import { estimateAttackDamage } from '../engine/effects';
+import { borrowedAttacks, declaredAttack } from '../engine/passives';
+import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { attackOutcome } from './outcome';
+import { attackerEnergy, boardSlots, hasEnergyToAttack, attackerRank, planFor } from './plan';
+import { GENERAL_STRATEGY } from './strategy/general';
+import type { Purpose } from './strategy/types';
+
+/**
+ * What the situation calls for, with or without a deck plan: whether setting up is still the job, whether a
+ * gust takes the Prizes, and from that which Trainer to play or search for.
+ */
+
+export const purposesOf = (cardId: string): Purpose[] =>
+  GENERAL_STRATEGY.purposes[CARD_DB[cardId].name] ?? [];
+
+const isSupporter = (cardId: string) => CARD_DB[cardId].subtypes?.includes('Supporter') ?? false;
+
+/** A hand this small is worth refilling. */
+const SMALL_HAND = 4;
+
+/**
+ * Still setting up. With a plan: the ideal board has a gap or no attacker has its Energy; without: fewer
+ * than 3 Pokemon in play, or none that can attack.
+ */
+export function settingUp(state: GameState, me: PlayerId): boolean {
+  const { active, bench } = state.players[me];
+  const inPlay = [active, ...bench].filter((p): p is PokemonInPlay => p !== null);
+  const plan = planFor(state, me);
+  if (!plan) return inPlay.length < 3 || !inPlay.some((p) => hasEnergyToAttack(state, p));
+  const attacking = inPlay.some(
+    (p) => attackerRank(plan, p.card.name) !== null && hasEnergyToAttack(state, p),
+  );
+  return !attacking || boardSlots(plan, state, me).some((slot) => slot.occupant !== slot.card);
+}
+
+/** The attacks the Active can use now, its own and borrowed ones. */
+export function usableAttacks(state: GameState, me: PlayerId) {
+  const active = state.players[me].active;
+  if (!active) return [];
+  const own = (active.card.attacks ?? []).flatMap((_, index) => {
+    const found = declaredAttack(state, active, index);
+    return found ? [found] : [];
+  });
+  return [...own, ...borrowedAttacks(state, active)].filter(
+    (entry) => attackUnavailableReason(state, me, entry.index, entry.benchSource) === null,
+  );
+}
+
+/**
+ * Whether an attack Knocks this opposing Pokemon Out as the Active (a Benched one: once gusted up), counting
+ * the attack's own bonuses. Chosen damage to other Pokemon is not counted.
+ */
+export function knocksOut(
+  state: GameState,
+  me: PlayerId,
+  entry: ReturnType<typeof usableAttacks>[number],
+  slot: 'active' | number,
+): boolean {
+  const opponent = state.players[other(me)];
+  const target = slot === 'active' ? opponent.active : opponent.bench[slot];
+  if (!target) return false;
+  const damage = estimateAttackDamage(state, me, entry, slot);
+  return damage > 0 && damage >= remainingHp(target, state);
+}
+
+/**
+ * The opposing Benched Pokemon worth gusting up: with it Active the bot takes enough Prizes to win, or (once
+ * set up) 2 or more and more than it can without. Chosen damage counts, so no gust is spent on what an attack
+ * can already reach. Null when there is none, or no attack to do it with.
+ */
+export function gustTarget(
+  state: GameState,
+  me: PlayerId,
+): { benchSlot: number; wins: boolean } | null {
+  if (!canAttack(state, me)) return null;
+  const attacks = usableAttacks(state, me);
+  const prizesLeft = state.players[me].prizes.length;
+  const value = (gust: 'active' | number) =>
+    Math.max(0, ...attacks.map((entry) => attackOutcome(state, me, entry, gust).prizes));
+  const now = value('active');
+  if (now >= prizesLeft) return null; // already wins without it
+  const found = state.players[other(me)].bench
+    .map((_, benchSlot) => ({ benchSlot, prizes: value(benchSlot) }))
+    .sort((a, b) => b.prizes - a.prizes)[0];
+  if (!found || found.prizes <= now) return null;
+  const wins = found.prizes >= prizesLeft;
+  const worth = wins || (!settingUp(state, me) && found.prizes >= 2);
+  return worth ? { benchSlot: found.benchSlot, wins } : null;
+}
+
+/**
+ * How much the situation calls for this Trainer, lower first, or null when it does nothing useful now (play:
+ * keep it; search: take something else if there is anything). `inHand` says it is being played from there.
+ */
+export function trainerPriority(
+  state: GameState,
+  me: PlayerId,
+  cardId: string,
+  inHand: boolean,
+): number | null {
+  const player = state.players[me];
+  const purposes = purposesOf(cardId);
+  if (purposes.length === 0) return 5;
+  const building = settingUp(state, me);
+  const ranked = purposes.flatMap((purpose): number[] => {
+    switch (purpose) {
+      case 'gust':
+        return !state.turnFlags.supporterPlayed && gustTarget(state, me) ? [0] : [];
+      case 'draw':
+        return [building ? 1 : player.hand.length <= SMALL_HAND ? 3 : 6];
+      case 'shuffleDraw': {
+        // Not worth throwing a good hand away once set up.
+        const small = player.hand.length - (inHand ? 1 : 0) <= SMALL_HAND;
+        if (building) return [1];
+        if (small) return [3];
+        return inHand ? [] : [6];
+      }
+      case 'search':
+        return [building ? 2 : 3];
+      case 'energy': {
+        const plan = planFor(state, me);
+        const wanted = plan
+          ? attackerEnergy(state, me, plan) !== null
+          : !!player.active && !hasEnergyToAttack(state, player.active);
+        return [wanted ? 2 : 5];
+      }
+      case 'boost':
+        return canAttack(state, me) ? [4] : [];
+      default:
+        return [4];
+    }
+  });
+  return ranked.length > 0 ? Math.min(...ranked) : null;
+}
+
+/** The order to play Trainers in: Items first (a new hand would lose them), each by what is called for. */
+export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): string[] {
+  return hand
+    .flatMap((cardId) => {
+      const priority = trainerPriority(state, me, cardId, true);
+      return priority === null ? [] : [{ cardId, priority }];
+    })
+    .sort(
+      (a, b) =>
+        Number(isSupporter(a.cardId)) - Number(isSupporter(b.cardId)) || a.priority - b.priority,
+    )
+    .map((entry) => entry.cardId);
+}
