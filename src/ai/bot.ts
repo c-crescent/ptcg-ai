@@ -52,6 +52,7 @@ import {
   wantedSwap,
 } from './moves';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
+import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
 import { gustTarget, trainerPriority, trainersToPlay, usableAttacks } from './situation';
 import type { DeckStrategy } from './strategy/types';
 
@@ -102,7 +103,7 @@ function searchScore(
   // Taken to the hand, so that playing it gets the Ability the plan needs.
   const inHand = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
   if (toHand && !inHand && abilityNeeded(state, me, plan, card.name)) return 50;
-  if (isLateGame(state) && isLiability(plan, card)) return 1000;
+  if (isLateGame(state) && isLiability(plan, card) && givesUpTheGame(state, me, card)) return 1000;
   // A copy already in hand does the job.
   if (inHand) return 250;
   const want = boardWant(boardSlots(plan, state, me), card);
@@ -253,7 +254,29 @@ export function runBotSearch(state: GameState, me: PlayerId = 'bot'): GameState 
   return current;
 }
 
-/** Pick the Benched Pokemon to promote: one that can attack, then more Energy and HP. */
+/**
+ * The Prizes this Benched Pokemon would take attacking as the Active, on the bot's next turn (a promotion
+ * happens in the middle of the opponent's, so the turn is read as the bot's own).
+ */
+function prizesAsActive(state: GameState, me: PlayerId, index: number): number {
+  const side = state.players[me];
+  const bench = side.bench.slice();
+  const [promoted] = bench.splice(index, 1);
+  const at: GameState = {
+    ...state,
+    phase: 'main',
+    turn: me,
+    turnFlags: { ...state.turnFlags, attacked: false, attackUsed: undefined, damageBoosts: [] },
+    players: { ...state.players, [me]: { ...side, active: promoted, bench } },
+  };
+  return Math.max(0, ...usableAttacks(at, me).map((entry) => attackOutcome(at, me, entry).prizes));
+}
+
+/**
+ * Pick the Benched Pokemon to promote: one that can attack, then more Energy and HP. With a plan, of those
+ * that take the most Prizes the one that gives up the fewest if it falls: the dear main attacker is held back
+ * while a cheaper one does the same job.
+ */
 function promotionScore(state: GameState, me: PlayerId, index: number): number {
   const pokemon = state.players[me].bench[index];
   const energy = energyOn(state, pokemon);
@@ -278,9 +301,14 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
     ready && rank === 0 ? 100000 : retreatsFree(state, me, pokemon) ? 60000 : ready ? 50000 : 0;
   const stepsBack = shouldStepBack(state, me, plan, pokemon);
   const risk =
-    (isLiability(plan, pokemon.card) ? (isLateGame(state) ? 1000000 : 50) : 0) +
+    (isLiability(plan, pokemon.card) ? (isExposed(state, me, plan, pokemon) ? 1000000 : 50) : 0) +
     (stepsBack ? 200000 : 0);
-  return score + bonus - risk;
+  // Prize mapping: the cheapest attacker among those that Knock Out the most goes first.
+  const taken = prizesAsActive(state, me, index);
+  const most = Math.max(...state.players[me].bench.map((_, i) => prizesAsActive(state, me, i)));
+  const sparing =
+    rank !== null && taken > 0 && taken === most ? 2000000 - prizeValue(pokemon) * 300000 : 0;
+  return score + bonus - risk + sparing;
 }
 
 /** The bot's choice of new Active after a Knock Out, or null if it has nothing to choose. */

@@ -8,6 +8,7 @@ import { borrowedAttacks, declaredAttack } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
 import { attackerEnergy, boardSlots, hasEnergyToAttack, attackerRank, planFor } from './plan';
+import { targetEase } from './prizeMap';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { Purpose } from './strategy/types';
 
@@ -85,9 +86,11 @@ export function gustTarget(
     Math.max(0, ...attacks.map((entry) => attackOutcome(state, me, entry, gust).prizes));
   const now = value('active');
   if (now >= prizesLeft) return null; // already wins without it
+  // Of gusts worth the same, the easier Pokemon by the prize map.
+  const ease = targetEase(state, me);
   const found = state.players[other(me)].bench
-    .map((_, benchSlot) => ({ benchSlot, prizes: value(benchSlot) }))
-    .sort((a, b) => b.prizes - a.prizes)[0];
+    .map((_, benchSlot) => ({ benchSlot, prizes: value(benchSlot), ease: ease(benchSlot) }))
+    .sort((a, b) => b.prizes - a.prizes || a.ease - b.ease)[0];
   if (!found || found.prizes <= now) return null;
   const wins = found.prizes >= prizesLeft;
   const worth = wins || found.prizes >= 2;

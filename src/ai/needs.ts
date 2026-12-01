@@ -3,6 +3,7 @@ import { abilitiesActive, hasRuleBox } from '../engine/passives';
 import { other } from '../engine/actions';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { boardSlots, growsInto, isLateGame, isLiability } from './plan';
+import { givesUpTheGame } from './prizeMap';
 import { gustTarget, purposesOf, settingUp } from './situation';
 import type { DeckStrategy } from './strategy/types';
 
@@ -82,8 +83,9 @@ export function abilityNeeded(
 }
 
 /**
- * Whether a Pokemon card may be put into play: not a liability late in the game, unless its Ability is needed,
- * or there would be nothing else to fall back on.
+ * Whether a Pokemon card may be put into play: not a liability late in the game, unless its Ability is needed
+ * and the opponent's prize map says exposing it doesn't lose the game (it doesn't shorten their route to
+ * their last Prizes past the bot's own), or there would be nothing else to fall back on.
  */
 export const mayBench = (
   state: GameState,
@@ -94,4 +96,5 @@ export const mayBench = (
   !isLateGame(state) ||
   !isLiability(plan, card) ||
   state.players[me].bench.length === 0 ||
-  abilityNeeded(state, me, plan, card.name);
+  (abilityNeeded(state, me, plan, card.name) &&
+    !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length }));

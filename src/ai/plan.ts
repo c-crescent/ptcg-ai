@@ -10,6 +10,7 @@ import type {
   PokemonInPlay,
   ProvidedEnergy,
 } from '../engine/types';
+import { isExposed } from './prizeMap';
 import { strategyFor } from './strategy/decks';
 import { DAMAGED_SHARE, LATE_GAME_PRIZES } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
@@ -215,7 +216,7 @@ export function attackerEnergy(
   ];
   const options = spots.flatMap(({ pokemon, target }) => {
     const goal = energyGoal(state, plan, pokemon);
-    if (!goal || (isLateGame(state) && isLiability(plan, pokemon.card))) return [];
+    if (!goal || isExposed(state, me, plan, pokemon)) return [];
     const now = energyOn(state, pokemon);
     return energyCards.flatMap((cardId) => {
       const then = [...now, ...energyFrom(state, pokemon, cardId)];

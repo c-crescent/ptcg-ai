@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+Pokémon TCG game in the browser, with a rules engine and bot opponents. React 18 + TypeScript (strict) + Vite + Tailwind + Zustand + Zod. Tests are Vitest in a Node environment.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Vite dev server |
+| `npm test` | Vitest, single run (about 5s, 636 tests) |
+| `npx vitest run src/engine/effects.test.ts` | One test file |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | ESLint |
+| `npm run check` | typecheck, then lint, then tests. Run before finishing a change |
+| `npm run build` | typecheck, then `vite build` (about 6s) |
+| `npm run smoke` | Headless Chromium plays the first turns of a game, also with the bot worker blocked. Needs `npx playwright install chromium` the first time. Output goes to `.smoke/` |
+| `npm run build-cards` | `data/cards.json` (+ `card-extras.json`) → `src/cards/cards.json` |
+| `npm run fetch-cards` / `fetch-card-extras` | Re-download card data into `data/` (network) |
+| `npm run sync` | Adds a placeholder entry to `src/opponents/ai-profiles.json` for each deck in `src/opponents/decks/` that lacks one |
+
+`vite.config.ts` sets `isolate: false` for tests, so test files share module state in a worker. Don't depend on module-level mutable state in tests, and reset it if you touch any.
+
+## Layout
+
+- `src/engine/`: the pure rules engine. `actions.ts` holds the rules and the `applyAction` reducer. `types.ts` has the game state. `effects.ts` has Trainer and attack effects. `abilities.ts` has Abilities and activated Stadiums. Other files: `search.ts`, `choice.ts`, `passives.ts`, `lasting.ts`, `tools.ts`, `legendary.ts`, `damage.ts`, `status.ts`, `rng.ts`. `helpers.ts` imports nothing from the engine, so anything may use it. `testUtils.ts` has the test builders.
+- `src/ai/`: the bot. `bot.ts` picks actions. `bot.worker.ts` and `botClient.ts` run it in a Web Worker (it falls back to the main thread). `plan.ts`, `koPlan.ts`, `situation.ts`, `threat.ts`, `needs.ts`, `outcome.ts`, `moves.ts` and `conditions.ts` are the heuristics. `strategy/` holds the per-deck plans (`megaLucario.ts` is the only deck-specific one so far, `general.ts` is the generic one, `validate.ts` checks plans).
+- `src/opponents/`: the 10 opponent decks as `decks/*.txt` plus `ai-profiles.json`.
+- `src/cards/`: card data (generated `cards.json`), deck-list parsing, deck rules, images.
+- `src/store/gameStore.ts`: Zustand store joining the engine, the bot and the UI.
+- `src/views/`, `src/ui/`: React views, drag and drop, animation queue, badges.
+- `data/`: raw card inputs. `cards.json`, `card-extras.json` and `tcgdex-sets.json` are tracked. `*.db*` and `*.failures.json` are git-ignored.
+- `docs/`: see below.
+
+## Engine conventions
+
+- Effects are keyed by card **name** (`'Cyrano'`, `'Genesect ex|Protect Charge'` for `card|attack`), so every printing shares one implementation.
+- The engine is pure and deterministic: state in, state out, with randomness from `rng.ts`. Don't use `Math.random` in the engine.
+- Player decisions in the middle of an effect are pending states (`PendingSearch`, `PendingChoice`, `pendingConfirm`). A choice can belong to either player (`PendingChoice.player`), and the turn passes only after it is answered.
+- Before adding a card effect, read `docs/effects-cookbook.md`. It lists which mechanism to use for each kind of effect. If a card needs a mechanism that doesn't exist, record it in the "missing features" table in `docs/card-effects.md` instead of bending an existing one.
+- Every new bot choice must give a legal answer. Bot-vs-bot tests (`games.test.ts`, `plan.test.ts`, `megaLucario.test.ts`) play whole games and fail on any action the engine rejects. Run them after engine or bot changes.
+- New effects need tests next to them (`effects.test.ts` and similar), built with the helpers in `engine/testUtils.ts`.
+
+## Docs
+
+- `docs/effects-cookbook.md`: how to add an effect with the existing pieces.
+- `docs/card-effects.md`: effect status per opponent deck, and the features that were missing.
+- `docs/unimplemented-effects.md`: scan of effects without code, and rulings decided along the way. All 78 are built as of 2026-12-01.
+- `docs/rules/rulebook-summary.md`: summary of the rules. `asc_rulebook_en.pdf` is the full rulebook (git-ignored, local only).
+- `docs/reference/`: notes on another engine's hooks and its card list, for reference.
+
+## Notes
+
+- Strict TS with `noUnusedLocals` and `noUnusedParameters`: unused names fail the build.
+- Rulings come from the rulebook and from official sources such as the Pokégym compendium. Cite the source in the docs when a ruling is non-obvious.
+- Files named `*:Zone.Identifier` are WSL download artifacts and are ignored by git. Never commit them.
+- `public/sw.js` is a service worker. Smoke tests block it so requests go through Playwright.

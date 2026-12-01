@@ -1,0 +1,283 @@
+import { CARD_DB } from '../cards/data';
+import { other } from '../engine/actions';
+import { remainingHp } from '../engine/damage';
+import { estimateAttackDamage } from '../engine/effects';
+import { attackCostOf, energyOn } from '../engine/passives';
+import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { isLateGame, isLiability, shortfall } from './plan';
+import { GENERAL_STRATEGY } from './strategy/general';
+import type { DeckStrategy } from './strategy/types';
+
+/**
+ * Prize mapping: both players win on 6 Prizes, so the bot looks for the way to take exactly what it still
+ * needs in the fewest attacks, over the opposing Pokemon in play: each is worth its Prize value and costs as
+ * many attacks as its HP takes. Taking more than needed, or going through a tanky Pokemon where an easier one
+ * is worth the same, is a waste. The other way round, the bot holds its dearest Pokemon back while cheaper
+ * ones can do the job, so the opponent must take more than 6 Prizes' worth from it to win (see `promotion`).
+ */
+
+export type Slot = 'active' | number;
+
+export interface MapTarget {
+  slot: Slot;
+  prizes: number;
+  /** HP left. */
+  hp: number;
+  /** Attacks it takes with the bot's best damage on it (Infinity when nothing of the bot's hurts it). */
+  hits: number;
+  /** The Active, or a Benched one with a gust to bring it up. */
+  reachable: boolean;
+}
+
+export interface PrizeRoute {
+  /** Prizes the bot still has to take. */
+  needed: number;
+  targets: MapTarget[];
+  /** The cheapest set of targets that gets there (all it can reach when nothing does). */
+  route: MapTarget[];
+  attacks: number;
+  /** Whether the route gets all the Prizes needed (with the Pokemon in play, if not). */
+  reaches: boolean;
+  /** Prizes taken past `needed` by the route. */
+  overshoot: number;
+}
+
+const GUSTERS = new Set(['Meowth ex', 'Hariyama']);
+
+/** Whether the bot has, or may draw, a way to bring a Benched Pokemon up: a gust Trainer or its Pokemon. */
+export function gustAvailable(state: GameState, me: PlayerId): boolean {
+  const { hand, deck, active, bench } = state.players[me];
+  const gust = (id: string) =>
+    GENERAL_STRATEGY.purposes[CARD_DB[id].name]?.includes('gust') || GUSTERS.has(CARD_DB[id].name);
+  return (
+    hand.some(gust) ||
+    deck.some(gust) ||
+    [active, ...bench].some((p) => !!p && GUSTERS.has(p.card.name))
+  );
+}
+
+/** The most damage the bot's Pokemon in play can do to this opposing one: attacks within one Energy of ready. */
+function bestDamage(state: GameState, me: PlayerId, slot: Slot): number {
+  const side = state.players[me];
+  const spots = [side.active, ...side.bench].filter((p): p is PokemonInPlay => p !== null);
+  let most = 0;
+  for (const attacker of spots) {
+    for (const attack of attacker.card.attacks ?? []) {
+      if (shortfall(energyOn(state, attacker), attackCostOf(state, attacker, attack)) > 1) continue;
+      const board = {
+        ...state,
+        players: {
+          ...state.players,
+          [me]: { ...side, active: attacker, bench: spots.filter((p) => p !== attacker) },
+        },
+      };
+      most = Math.max(
+        most,
+        estimateAttackDamage(board, me, { attack, source: attacker }, slot, { addon: 'free' }),
+      );
+    }
+  }
+  return most;
+}
+
+/** The set (of up to a dozen) with the fewest attacks that reaches `needed`; failing that, the most Prizes. */
+function cheapest(targets: MapTarget[], needed: number): MapTarget[] {
+  const usable = targets.filter((t) => t.reachable && Number.isFinite(t.hits)).slice(0, 12);
+  let best: MapTarget[] = [];
+  let bestKey: number[] | null = null;
+  for (let mask = 1; mask < 1 << usable.length; mask += 1) {
+    const set = usable.filter((_, i) => mask & (1 << i));
+    const prizes = set.reduce((sum, t) => sum + t.prizes, 0);
+    const reaches = prizes >= needed;
+    // A set that doesn't need one of its members is a wasteful one: dearer on the same count of attacks.
+    const key = [
+      reaches ? 0 : 1,
+      reaches ? 0 : -prizes,
+      set.reduce((sum, t) => sum + t.hits, 0),
+      Math.max(0, prizes - needed),
+      set.reduce((sum, t) => sum + t.hp, 0),
+    ];
+    const differs = bestKey ? key.findIndex((value, i) => value !== bestKey![i]) : 0;
+    if (!bestKey || (differs >= 0 && key[differs] < bestKey[differs])) {
+      best = set;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
+const known = new WeakMap<GameState, Map<PlayerId, { board: string; route: PrizeRoute }>>();
+
+/** The boards as they stand: a Pokemon placed, damaged, powered or a Prize taken makes a different one. */
+function boardKey(state: GameState): string {
+  return Object.values(state.players)
+    .map((side) =>
+      [side.active, ...side.bench]
+        .map((p) => (p ? `${p.instanceId}:${remainingHp(p, state)}:${p.energyCards.length}` : '-'))
+        .concat(`${side.prizes.length}:${side.hand.length}`)
+        .join('|'),
+    )
+    .join('/');
+}
+
+/** The bot's route to the Prizes it still needs, over the opponent's board as it is. */
+export function prizeRoute(state: GameState, me: PlayerId): PrizeRoute {
+  // (Read again whenever the boards differ, so a Pokemon the opponent places is on the map at once.)
+  const board = boardKey(state);
+  const found = known.get(state)?.get(me);
+  if (found?.board === board) return found.route;
+  const result = buildRoute(state, me, gustAvailable(state, me));
+  known.set(state, (known.get(state) ?? new Map()).set(me, { board, route: result }));
+  return result;
+}
+
+/** `me`'s route over the other side's board, with a gust to bring up a Benched Pokemon or not. */
+function buildRoute(state: GameState, me: PlayerId, gust: boolean): PrizeRoute {
+  const opponent = state.players[other(me)];
+  const slots: Slot[] = [
+    ...(opponent.active ? ['active' as const] : []),
+    ...opponent.bench.map((_, i) => i),
+  ];
+  const targets = slots.map((slot): MapTarget => {
+    const pokemon = slot === 'active' ? opponent.active! : opponent.bench[slot];
+    const hp = remainingHp(pokemon, state);
+    const damage = bestDamage(state, me, slot);
+    return {
+      slot,
+      prizes: pokemon.card.prizeValue ?? 1,
+      hp,
+      hits: damage > 0 ? Math.ceil(hp / damage) : Infinity,
+      reachable: slot === 'active' || gust,
+    };
+  });
+  const needed = state.players[me].prizes.length;
+  const route = cheapest(targets, needed);
+  const taken = route.reduce((sum, t) => sum + t.prizes, 0);
+  return {
+    needed,
+    targets,
+    route,
+    attacks: route.reduce((sum, t) => sum + t.hits, 0),
+    reaches: taken >= needed,
+    overshoot: Math.max(0, taken - needed),
+  };
+}
+
+/** The attacks a route takes, or Infinity when it never gets there. */
+const turnsOf = (route: PrizeRoute): number => (route.reaches ? route.attacks : Infinity);
+
+/** Whether the opponent's route over the bot's board, with `withIt` against `without`, decides the race. */
+function losesRace(
+  state: GameState,
+  me: PlayerId,
+  withIt: GameState,
+  without: GameState,
+  draws: boolean,
+): boolean {
+  const mine = turnsOf(prizeRoute(state, me));
+  const needs = Number.isFinite(mine) && draws ? Math.max(1, mine - 1) : mine;
+  const them = other(me);
+  const before = turnsOf(buildRoute(without, them, true));
+  const after = turnsOf(buildRoute(withIt, them, true));
+  return after < before && after < needs;
+}
+
+const asked = new WeakMap<GameState, Map<string, { board: string; answer: boolean }>>();
+
+/** One answer per question and board, as the bot asks the same one for every card it weighs. */
+function remember(state: GameState, key: string, work: () => boolean): boolean {
+  const board = boardKey(state);
+  const found = asked.get(state)?.get(key);
+  if (found?.board === board) return found.answer;
+  const answer = work();
+  asked.set(state, (asked.get(state) ?? new Map()).set(key, { board, answer }));
+  return answer;
+}
+
+/**
+ * Light planning for the opponent's prize map: whether putting this Pokemon on the Bench hands them the game.
+ * The opponent's route to the Prizes they need over the bot's board (they are assumed to have a gust, since
+ * the bot can't see their hand) is read with the Pokemon there and without. It hands the game over when
+ * it makes their route shorter than before, and shorter than the bot's own: the bot attacks first, so it wins
+ * the race when it needs no more attacks than they do. `draws`: the Pokemon's Ability may speed the bot up
+ * (Fezandipiti ex drawing into the Knock Out), taken as one attack fewer.
+ */
+export function givesUpTheGame(
+  state: GameState,
+  me: PlayerId,
+  card: CardDef,
+  { draws = false } = {},
+): boolean {
+  return remember(state, `${me}|put|${card.id}|${draws}`, () => {
+    const side = state.players[me];
+    const placed: PokemonInPlay = {
+      instanceId: 'prize-map-placed',
+      card,
+      damageCounters: 0,
+      energyCards: [],
+      evolvedFrom: [],
+      status: [],
+      turnPlayed: state.turnNumber,
+      tools: [],
+    };
+    const withIt = {
+      ...state,
+      players: { ...state.players, [me]: { ...side, bench: [...side.bench, placed] } },
+    };
+    return losesRace(state, me, withIt, state, draws);
+  });
+}
+
+/** The same question for a Pokemon already in play (promoting it, powering it, keeping it): it is there to be taken. */
+export function costsTheGame(state: GameState, me: PlayerId, pokemon: PokemonInPlay): boolean {
+  return remember(state, `${me}|in|${pokemon.instanceId}`, () => {
+    const side = state.players[me];
+    const without = {
+      ...state,
+      players: {
+        ...state.players,
+        [me]: {
+          ...side,
+          active: side.active === pokemon ? null : side.active,
+          bench: side.bench.filter((p) => p !== pokemon),
+        },
+      },
+    };
+    return losesRace(state, me, state, without, false);
+  });
+}
+
+/**
+ * A liability the bot keeps out of the way: late in the game, and one the opponent's prize map says would
+ * decide the race for them. (Early, or when it changes nothing, it is just another Pokemon.)
+ */
+export const isExposed = (
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+): boolean =>
+  isLateGame(state) && isLiability(plan, pokemon.card) && costsTheGame(state, me, pokemon);
+
+/** What `ease` gives a target that isn't on the route. */
+export const OFF_ROUTE = 1_000_000;
+
+/**
+ * How easy this opposing Pokemon is to go after, lower first: the HP left of one on the route, or past
+ * `OFF_ROUTE` for one that isn't. Of targets worth the same, the bot goes for the lowest.
+ */
+export function targetEase(state: GameState, me: PlayerId): (slot: Slot) => number {
+  const { route, targets } = prizeRoute(state, me);
+  return (slot) => {
+    const target = targets.find((t) => t.slot === slot);
+    if (!target) return Infinity;
+    return (route.includes(target) ? 0 : OFF_ROUTE) + target.hp;
+  };
+}
+
+/** Whether this opposing Pokemon is one the route goes through. */
+export const onRoute = (state: GameState, me: PlayerId, slot: Slot): boolean =>
+  targetEase(state, me)(slot) < OFF_ROUTE;
+
+/** What the opponent takes by Knocking this Pokemon Out. */
+export const prizeValue = (pokemon: PokemonInPlay): number => pokemon.card.prizeValue ?? 1;

@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import { CARD_DB, CARD_LIST } from '../cards/data';
+import {
+  advanceTo,
+  mainState,
+  makeMon,
+  withActive,
+  withBench,
+  withHand,
+} from '../engine/testUtils';
+import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
+import { choosePromotion } from './bot';
+import { bestLine } from './koPlan';
+import { abilityNeeded, mayBench } from './needs';
+import { isExposed, prizeRoute } from './prizeMap';
+import { megaLucario } from './strategy/megaLucario';
+
+const LUCARIO = 'MEG-77';
+const SOLROCK = 'MEG-75';
+const HARIYAMA = 'MEG-73';
+const ENERGY = 'SVE-6';
+const BOSS = CARD_LIST.find((c) => c.name === "Boss's Orders")!.id;
+
+const mon = (id: string, energy = 0) =>
+  makeMon(CARD_DB[id], { energyCards: Array(energy).fill(ENERGY) });
+const dummy = (hp: number, prizeValue = 1, extra: Partial<CardDef> = {}) =>
+  makeMon({
+    ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
+    hp,
+    type: 'Colorless',
+    prizeValue,
+    weakness: undefined,
+    resistance: undefined,
+    abilities: undefined,
+    tags: undefined,
+    attacks: [],
+    ...extra,
+  } as CardDef);
+
+function game(
+  active: PokemonInPlay,
+  bench: PokemonInPlay[],
+  theirs: PokemonInPlay,
+  theirBench: PokemonInPlay[],
+  hand: string[] = [BOSS],
+  prizes = 6,
+): GameState {
+  let state = structuredClone(advanceTo(mainState('bot'), 5));
+  while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+  state.deckNames = { bot: 'Mega Lucario' };
+  state = withActive(state, 'bot', active);
+  state = withBench(state, 'bot', bench);
+  state = withHand(state, 'bot', hand);
+  state = withActive(state, 'player', theirs);
+  state = withBench(state, 'player', theirBench);
+  state.players.bot.prizes = state.players.bot.prizes.slice(0, prizes);
+  return state;
+}
+
+describe('prize map', () => {
+  it('takes exactly the Prizes needed, in the fewest attacks', () => {
+    // 3 + 2 + 1 wastes nothing for 6; 3 + 3 + ... would overshoot.
+    const state = game(mon(LUCARIO, 2), [], dummy(200, 3), [dummy(100, 2), dummy(60, 1)]);
+    const { route, overshoot } = prizeRoute(state, 'bot');
+    expect(route.map((t) => t.prizes).sort()).toEqual([1, 2, 3]);
+    expect(overshoot).toBe(0);
+  });
+
+  it('prefers the easy Pokemon over a tanky one worth the same', () => {
+    const state = game(
+      mon(LUCARIO, 2),
+      [],
+      dummy(900, 2),
+      [dummy(100, 2), dummy(100, 2)],
+      [BOSS],
+      2,
+    );
+    const { route } = prizeRoute(state, 'bot');
+    expect(route.map((t) => t.slot)).not.toContain('active');
+  });
+
+  it('gusts a liability rather than the tanky main attacker for the same Prizes', () => {
+    // Lucario's Mega Brave does 270: the 2-Prize Active has 270 HP left, the benched one 100.
+    const state = game(mon(LUCARIO, 2), [], dummy(900, 2), [dummy(100, 2)], [BOSS], 2);
+    expect(bestLine(state, 'bot')).toMatchObject({ prizes: 2, gust: 0, source: 'boss' });
+  });
+
+  it('does not spend the gust when the Active is the easier of the two', () => {
+    const state = game(mon(LUCARIO, 2), [], dummy(100, 2), [dummy(200, 2)], [BOSS], 2);
+    expect(bestLine(state, 'bot')?.gust ?? null).toBeNull();
+  });
+
+  it('brings up the cheaper attacker when it takes the same Prizes', () => {
+    let state = game(mon(SOLROCK, 1), [mon(LUCARIO, 2), mon(HARIYAMA, 4)], dummy(100), [
+      dummy(100),
+    ]);
+    state = { ...state, phase: 'promotion', turn: 'player', pendingPromotions: ['bot'] };
+    state.players.bot.active = null;
+    expect(choosePromotion(state, 'bot')).toMatchObject({ benchIndex: 1 });
+    // With a Knock Out only the Lucario can make, it still goes.
+    state = withActive(state, 'player', dummy(270));
+    state.players.bot.active = null;
+    expect(choosePromotion(state, 'bot')).toMatchObject({ benchIndex: 0 });
+  });
+
+  it('is redrawn as the opponent places Pokemon, or the state changes in place', () => {
+    const state = game(mon(LUCARIO, 2), [], dummy(900, 3), [], [BOSS], 2);
+    expect(prizeRoute(state, 'bot').targets).toHaveLength(1);
+    // A new state with a Pokemon benched.
+    const placed = withBench(state, 'player', [dummy(100, 2)]);
+    expect(prizeRoute(placed, 'bot').targets).toHaveLength(2);
+    expect(prizeRoute(placed, 'bot').route.map((t) => t.slot)).toEqual([0]);
+    // The same state object changed in place.
+    placed.players.player.bench.push(dummy(50, 2));
+    expect(prizeRoute(placed, 'bot').targets).toHaveLength(3);
+  });
+
+  describe("weighing a liability against the opponent's prize map", () => {
+    const fez = CARD_LIST.find((c) => c.name === 'Fezandipiti ex' && c.abilities?.length)!;
+    const striker = (damage: number) =>
+      dummy(990, 1, {
+        attacks: [{ name: 'Big', cost: [], damage, text: '' }] as CardDef['attacks'],
+      });
+    const setup = (theirs: PokemonInPlay, prizes: number, theirPrizes: number) => {
+      const state = game(mon(LUCARIO, 2), [mon(SOLROCK)], theirs, [], [fez.id], prizes);
+      state.players.player.prizes = state.players.player.prizes.slice(0, theirPrizes);
+      state.knockedOutTurn.bot = state.turnNumber - 1;
+      return state;
+    };
+    const allowed = (state: GameState) => {
+      expect(abilityNeeded(state, 'bot', megaLucario, fez.name)).toBe(true);
+      return mayBench(state, 'bot', megaLucario, fez);
+    };
+
+    it('does not bench Fezandipiti ex to draw when the opponent could take it and win first', () => {
+      // They need 2 Prizes and hit for 300: Fezandipiti ex (210 HP, 2 Prizes) is a one-attack win; I can't
+      // finish 990 HP anywhere soon.
+      expect(allowed(setup(striker(300), 3, 2))).toBe(false);
+    });
+
+    it('benches it when it changes nothing, or the bot wins the race anyway', () => {
+      expect(allowed(setup(dummy(990), 3, 2))).toBe(true); // they have nothing to take it with
+      // The bot Knocks Out their 3-Prize Active at once, before their Fezandipiti ex Knock Out can matter.
+      expect(allowed(setup(dummy(100, 3, { type: 'Colorless' }), 3, 2))).toBe(true);
+    });
+    it('only keeps a liability out of the way when the race depends on it', () => {
+      const meowth = mon(CARD_LIST.find((c) => c.name === 'Meowth ex')!.id);
+      const exposed = (theirs: PokemonInPlay) => {
+        const state = setup(theirs, 3, 2);
+        state.players.bot.bench.push(meowth);
+        return isExposed(state, 'bot', megaLucario, meowth);
+      };
+      expect(exposed(striker(300))).toBe(true);
+      expect(exposed(dummy(990))).toBe(false);
+    });
+  });
+});

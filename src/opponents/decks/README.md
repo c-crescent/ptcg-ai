@@ -63,6 +63,14 @@ Fields are placeholders — the concrete AI parameters will be defined later:
 - `instructions` — free-form notes/instructions for the AI.
 - `params` — arbitrary tuning object.
 
+## AI performance testing
+
+- **Do not benchmark a deck's AI against other decks** until *all* decks have
+  custom-implemented AIs. Cross-deck results are meaningless while some decks
+  still run the generic AI.
+- For a new AI optimisation, test the deck **against its own previous
+  versions** (same deck, old AI vs. new AI).
+
 ## Loading
 
 `src/opponents/index.ts` is the master importer. It globs `decks/*.txt` at build

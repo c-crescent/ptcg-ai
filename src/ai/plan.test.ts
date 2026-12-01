@@ -150,7 +150,12 @@ describe('liabilities late in the game', () => {
 
   it('are not promoted while something else can be, and leave the Active Spot', () => {
     const state = turn(mon('Meowth ex', 3), [mon('Solrock')], [], { late: true });
-    state.players.player.active = makeMon({ ...cardNamed('Solrock'), hp: 990 }); // nothing to finish
+    // Nothing to finish, and a striker that wins with the Meowth ex (2 Prizes) and the Solrock.
+    state.players.player.active = makeMon({
+      ...cardNamed('Solrock'),
+      hp: 990,
+      attacks: [{ name: 'Big', cost: [], damage: 300, text: '' }],
+    });
     expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Retreat', benchIndex: 0 });
     const knocked = turn(mon('Riolu'), [mon('Meowth ex', 3), mon('Solrock')], [], { late: true });
     knocked.phase = 'promotion';
@@ -162,6 +167,8 @@ describe('liabilities late in the game', () => {
 describe('a liability whose Ability is needed (Meowth ex fetches a Supporter)', () => {
   const play = (hand: string[], setup = (state: GameState) => state) => {
     const state = setup(turn(mon('Riolu'), [mon('Solrock')], hand, { late: true }));
+    // (An opponent with nothing to take it with: whether exposing it loses the game is prizeMap.test.ts.)
+    state.players.player.active!.card = { ...state.players.player.active!.card, attacks: [] };
     state.players.bot.deck.unshift(id('Judge'));
     return chooseAction(state, 'bot');
   };

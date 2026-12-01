@@ -14,6 +14,7 @@ import { abilitiesActive } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
 import { isLateGame } from './plan';
+import { OFF_ROUTE, targetEase } from './prizeMap';
 import { purposesOf, usableAttacks } from './situation';
 
 /**
@@ -38,6 +39,8 @@ export interface Line {
   /** The opposing Benched Pokemon to gust up, when the line gusts. */
   gust: number | null;
   source: GustSource | null;
+  /** How easy the target is by the prize map (see `targetEase`): of lines taking the same, the lower. */
+  ease: number;
 }
 
 const BOSS = "Boss's Orders";
@@ -219,7 +222,11 @@ function outcomes(state: GameState, me: PlayerId, slots: Target[]) {
 const better = (a: Line, b: Line | null) =>
   !b ||
   Number(a.wins) - Number(b.wins) > 0 ||
-  (a.wins === b.wins && (a.prizes > b.prizes || (a.prizes === b.prizes && a.cost < b.cost)));
+  (a.wins === b.wins &&
+    (a.prizes > b.prizes ||
+      (a.prizes === b.prizes &&
+        // (A win is a win: the cheaper one. Otherwise the target the prize map likes.)
+        (a.wins || a.ease === b.ease ? a.cost < b.cost : a.ease < b.ease))));
 
 const COSTS: Record<GustSource, number> = { heave: 0.5, boss: 1, meowth: 2.5 };
 
@@ -253,6 +260,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     pendingAttach: null,
     log: [],
   };
+  const ease = targetEase(state, me);
   let found: Line | null = null;
   let plain = 0; // the most without gusting
   const gusting: Line[] = [];
@@ -290,6 +298,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
             steps: at.steps,
             gust: slot === 'active' ? null : slot,
             source,
+            ease: ease(slot),
           };
           if (source) gusting.push(line);
           else {
@@ -301,10 +310,18 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     }
   }
   // A gust is worth it to win, or for 2 or more Prizes and more than without; Meowth ex is not risked late
-  // for less than the game.
+  // for less than the game. For the same Prizes as without, it is worth it to go round an Active the Prize
+  // map doesn't go through, to a Pokemon it does (a liability, easier to Knock Out than the main attacker).
   const late = isLateGame(state);
+  const aside = ease('active') >= OFF_ROUTE;
   for (const line of gusting) {
-    const worth = line.wins || (line.prizes >= 2 && line.prizes > plain);
+    const sameButEasier =
+      line.prizes >= 2 &&
+      line.prizes === plain &&
+      aside &&
+      line.ease < OFF_ROUTE &&
+      line.source !== 'meowth';
+    const worth = line.wins || (line.prizes >= 2 && line.prizes > plain) || sameButEasier;
     if (!worth || (line.source === 'meowth' && late && !line.wins)) continue;
     if (better(line, found)) found = line;
   }

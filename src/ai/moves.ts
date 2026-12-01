@@ -20,10 +20,10 @@ import {
   growsInto,
   hasEnergyToAttack,
   isDamaged,
-  isLateGame,
   isLiability,
   noMoreOf,
 } from './plan';
+import { isExposed } from './prizeMap';
 import {
   DISCARD_COST,
   gustTarget,
@@ -73,10 +73,9 @@ export function wantedSwap(
   if (!active) return null;
   const stepBack = shouldStepBack(state, me, plan, active);
   if (ready(state, plan, active) && !stepBack) return null;
-  const late = isLateGame(state);
   const liability = isLiability(plan, active.card);
   const unready = attackerRank(plan, active.card.name) !== null;
-  const mustLeave = (late && liability) || (trapped && (liability || unready));
+  const mustLeave = isExposed(state, me, plan, active) || (trapped && (liability || unready));
   const options = bench
     .map((pokemon, index) => ({
       index,
@@ -84,7 +83,7 @@ export function wantedSwap(
       rank: ready(state, plan, pokemon) ? attackerRank(plan, pokemon.card.name)! : 2,
     }))
     .filter(({ pokemon, rank }) => {
-      if (late && isLiability(plan, pokemon.card)) return false;
+      if (isExposed(state, me, plan, pokemon)) return false;
       // A damaged one steps back only for a healthy copy of itself.
       if (stepBack) {
         return rank < 2 && pokemon.card.name === active.card.name && !isDamaged(state, pokemon);
