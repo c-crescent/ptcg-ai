@@ -380,6 +380,8 @@ export interface GameState {
    * the same step. (Not damage counters an effect places, nor what an attacker does to itself.)
    */
   attackHits?: { instanceId: string; damage: number }[];
+  /** Every Pokemon Knocked Out this game, in order (the bot counts its own). */
+  knockedOutNames?: { player: PlayerId; name: string }[];
   /** Which opponent deck each player brought, when known: the bot plays by its strategy. */
   deckNames?: Partial<Record<PlayerId, string>>;
   /** The seed the game was created with: it tells the board a new game started (for the setup animations). */

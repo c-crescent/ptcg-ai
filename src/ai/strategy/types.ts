@@ -8,8 +8,10 @@ import type { EnergyType } from '../../engine/types';
  * Two rules hold throughout: lists are in order of preference (the first entry that applies wins), and an
  * entry with `when` is skipped unless that is true.
  *
- * What the bot reads so far: a deck's `board`, `attackers` and `liabilities` (`../plan.ts`), and the general
- * `purposes` (`../situation.ts`). The rest is recorded but not acted on yet.
+ * What the bot reads so far: a deck's `goFirst`, `board`, `attackers`, `liabilities`, `swapWhenDamaged`,
+ * `buildMainFirst`, `setUpAtMost`, `priorities.setupActive` / `search` / `discard`, `attach` (Tools), `uses`,
+ * `attacks` ('prefer'), and the general `purposes`. `validate.ts` rejects a condition the bot can't work out
+ * yet. The rest is recorded but not acted on.
  */
 
 /** A card's name, as printed. */
@@ -21,6 +23,7 @@ export type CardKind =
   | 'Pokemon'
   | 'Basic Pokemon'
   | 'Evolution Pokemon'
+  | 'Stage 2 Pokemon'
   | 'Trainer'
   | 'Item'
   | 'Supporter'
@@ -89,7 +92,15 @@ export type Condition =
   /** Any of the bot's Pokemon was Knocked Out during the opponent's last turn. */
   | { knockedOutLastTurn: boolean }
   /** An attack of the bot's Active Pokemon is usable now. */
-  | { canAttack: boolean };
+  | { canAttack: boolean }
+  /** The Pokemon's activated Ability can be used now. */
+  | { abilityReady: CardName }
+  /** One of the bot's Mega Evolution Pokemon ex is low, and healed fully the opponent couldn't KO it in a turn. */
+  | { healWouldSave: boolean }
+  /** The game is late (see `LATE_GAME_PRIZES`). */
+  | { late: boolean }
+  /** A Benched attacker, or one on the way to being, is short of Energy. */
+  | { benchNeedsEnergy: boolean };
 
 /** The kinds of move a turn is made of. Ending the turn is what happens when none is left. */
 export type MoveKind =
@@ -139,8 +150,11 @@ export interface AttachRule {
 /** When to play a card or use an Ability. A card with no rule is used whenever the order of play reaches it. */
 export interface UseRule {
   card: CardSelector;
-  /** 'only' / 'never' limit it to / forbid it while `when` holds; 'prefer' puts it ahead of its alternatives. */
-  use: 'only' | 'never' | 'prefer';
+  /**
+   * 'only' / 'never' limit it to / forbid it while `when` holds; 'prefer' puts it ahead of its alternatives and
+   * 'fallback' behind them; 'forKnockOut' keeps it until playing it takes a Prize that wouldn't be taken.
+   */
+  use: 'only' | 'never' | 'prefer' | 'fallback' | 'forKnockOut';
   when?: Condition;
   /** What to aim it at (its target Pokemon, or the cards it takes), best first. */
   targets?: Preference[];
@@ -219,6 +233,12 @@ export interface DeckStrategy {
    * not (becoming) an attacker, and 2 or more Prizes or 80 HP or less. An empty list means none.
    */
   liabilities?: CardName[];
+  /** Attackers to get out of the way once badly damaged, when a healthy copy can take over. */
+  swapWhenDamaged?: CardName[];
+  /** "Don't bother with a third": no more of these are set up once this many are or have been Knocked Out. */
+  setUpAtMost?: Partial<Record<CardName, number>>;
+  /** Energy goes to preparing a main attacker before arming a secondary one, unless that gets a Knock Out. */
+  buildMainFirst?: boolean;
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */
   roles?: Record<string, CardName[]>;
   lines?: Line[];

@@ -23,7 +23,7 @@ import { attackCostOf, energyOn } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
 import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
 import { picksFitModes, searchChoices, searchLimits, typeKey } from '../engine/search';
-import type { GameState, PlayerId } from '../engine/types';
+import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import {
   attackerEnergy,
   attackerRank,
@@ -33,9 +33,24 @@ import {
   hasEnergyToAttack,
   isLateGame,
   isLiability,
+  noMoreOf,
   planFor,
 } from './plan';
 import { abilityNeeded, mayBench } from './needs';
+import { holds, matches } from './conditions';
+import { bestLine, knockOutNow, lineMove } from './koPlan';
+import {
+  canSpare,
+  forWally,
+  mayEvolve,
+  mayUseAbility,
+  planPicks,
+  retreatsFree,
+  shouldStepBack,
+  switchTarget,
+  toolToAttach,
+  wantedSwap,
+} from './moves';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import { gustTarget, trainerPriority, trainersToPlay, usableAttacks } from './situation';
 import type { DeckStrategy } from './strategy/types';
@@ -78,6 +93,11 @@ function searchScore(
   toHand: boolean,
 ): number {
   const card = CARD_DB[cardId];
+  const held = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
+  const preferred = (plan.priorities?.search ?? []).findIndex(
+    (entry) => matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
+  );
+  if (preferred >= 0 && !held) return preferred - 100;
   if (card.supertype !== 'Pokemon') return otherScore(state, me, cardId);
   // Taken to the hand, so that playing it gets the Ability the plan needs.
   const inHand = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
@@ -106,7 +126,12 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   const plan = planFor(state, me);
   const choices = searchChoices(state, search);
   const toHand = search.destination === 'hand';
+  // Last-Ditch Catch fetching the Boss the turn's Knock Out needs.
+  const bossWanted =
+    search.source === 'Last-Ditch Catch' &&
+    bestLine(state, me, { fetching: true })?.source === 'boss';
   const score = (cardId: string) => {
+    if (bossWanted && CARD_DB[cardId].name === "Boss's Orders") return -1000;
     if (plan) return searchScore(state, me, plan, cardId, toHand);
     return CARD_DB[cardId].supertype === 'Pokemon' ? 204.5 : otherScore(state, me, cardId);
   };
@@ -151,6 +176,12 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
 function botUsesAbility(state: GameState, me: PlayerId, key: string): boolean {
   if (key === 'Iron Leaves ex|Rapid Vernier') return false;
   if (key === 'Chien-Pao|Snow Sink') return state.stadiumOwner !== me;
+  if (key === 'Hariyama|Heave-Ho Catcher') {
+    return (
+      bestLine(state, me, { heaved: true })?.source === 'heave' ||
+      gustTarget({ ...state, pendingConfirm: null }, me) !== null
+    );
+  }
   return true;
 }
 
@@ -175,9 +206,15 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   if (!choice || choice.player !== me) return null;
   // A gust brings up the Pokemon it was played for.
   if (choice.handler === 'bossOrders') {
-    const target = gustTarget({ ...state, pendingChoice: null }, me);
+    const heaved = choice.source === 'Heave-Ho Catcher';
+    // (Boss's Orders has been played, so the line is read as before it.)
+    const before = { ...state, turnFlags: { ...state.turnFlags, supporterPlayed: false } };
+    const line = heaved
+      ? bestLine(state, me, { heaved })
+      : bestLine(before, me, { fetching: true });
+    const slot = line?.gust ?? gustTarget({ ...state, pendingChoice: null }, me)?.benchSlot;
     const index = choice.options.findIndex(
-      (option) => option.kind === 'pokemon' && option.slot === target?.benchSlot,
+      (option) => option.kind === 'pokemon' && option.slot === slot,
     );
     if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
   }
@@ -191,7 +228,9 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     const index = bestCopy({ ...state, pendingChoice: null }, me, attacks);
     return { type: 'ResolveChoice', player: me, picks: [index] };
   }
-  return { type: 'ResolveChoice', player: me, picks: botChoicePicks(state, choice) };
+  const plan = planFor(state, me);
+  const planned = plan ? planPicks({ ...state, pendingChoice: null }, me, plan, choice) : null;
+  return { type: 'ResolveChoice', player: me, picks: planned ?? botChoicePicks(state, choice) };
 }
 
 /**
@@ -234,8 +273,13 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
   if (!plan) return score;
   const rank = attackerRank(plan, pokemon.card.name);
   const ready = rank !== null && hasEnergyToAttack(state, pokemon);
-  const bonus = ready ? (rank === 0 ? 100000 : 50000) : 0;
-  const risk = isLiability(plan, pokemon.card) ? (isLateGame(state) ? 1000000 : 50) : 0;
+  // "Either the main attacker or someone with free retreat", then a ready secondary one.
+  const bonus =
+    ready && rank === 0 ? 100000 : retreatsFree(state, me, pokemon) ? 60000 : ready ? 50000 : 0;
+  const stepsBack = shouldStepBack(state, me, plan, pokemon);
+  const risk =
+    (isLiability(plan, pokemon.card) ? (isLateGame(state) ? 1000000 : 50) : 0) +
+    (stepsBack ? 200000 : 0);
   return score + bonus - risk;
 }
 
@@ -276,7 +320,18 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const plan = planFor(state, me);
   if (!plan) return basics[0];
   const slots = boardSlots(plan, state, me);
-  const allowed = basics.filter((id) => mayBench(state, me, plan, CARD_DB[id]));
+  // Meowth ex does nothing but fetch a Supporter as it is played: it waits until that is needed.
+  const spent = (id: string) =>
+    CARD_DB[id].name === 'Meowth ex' &&
+    state.phase === 'main' &&
+    player.bench.length > 0 &&
+    !abilityNeeded(state, me, plan, CARD_DB[id].name);
+  const allowed = basics.filter(
+    (id) =>
+      mayBench(state, me, plan, CARD_DB[id]) &&
+      !noMoreOf(state, me, plan, CARD_DB[id].name) &&
+      !spent(id),
+  );
   const wanted = allowed
     .flatMap((id) => {
       const want = boardWant(slots, CARD_DB[id]);
@@ -291,6 +346,15 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   return spare || player.bench.length === 0 ? allowed[0] : undefined;
 }
 
+/** Whether attaching this Energy to the Active would get it a Knock Out now. */
+function knockOutWith(state: GameState, me: PlayerId, cardId: string): boolean {
+  const after = applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' });
+  return (
+    after !== state &&
+    usableAttacks(after, me).some((entry) => attackOutcome(after, me, entry).prizes > 0)
+  );
+}
+
 /** The evolutions in hand in the order to make them: what the board wants, then toward an attacker. */
 function evolutionOrder(state: GameState, me: PlayerId): string[] {
   const hand = state.players[me].hand;
@@ -302,36 +366,13 @@ function evolutionOrder(state: GameState, me: PlayerId): string[] {
   return hand.slice().sort((a, b) => score(a) - score(b));
 }
 
-/**
- * A retreat the plan calls for: into an attacker that has its Energy when the Active isn't one, or to get a
- * liability out of the Active Spot late in the game.
- */
+/** A retreat the plan calls for (see `wantedSwap`). */
 function planRetreat(state: GameState, me: PlayerId): Action | null {
   const plan = planFor(state, me);
-  const { active, bench } = state.players[me];
-  if (!plan || !active || state.turnNumber === 1) return null;
-  if (attackerRank(plan, active.card.name) !== null && hasEnergyToAttack(state, active)) {
-    return null;
-  }
-  const late = isLateGame(state);
-  const hiding = late && isLiability(plan, active.card);
-  const options = bench
-    .map((pokemon, benchIndex) => ({
-      benchIndex,
-      pokemon,
-      rank:
-        attackerRank(plan, pokemon.card.name) !== null && hasEnergyToAttack(state, pokemon)
-          ? attackerRank(plan, pokemon.card.name)!
-          : 2,
-    }))
-    .filter(({ pokemon, benchIndex, rank }) => {
-      if (late && isLiability(plan, pokemon.card)) return false;
-      if (rank === 2 && !hiding) return false;
-      return retreatUnavailableReason(state, me, benchIndex) === null;
-    })
-    .sort((a, b) => a.rank - b.rank);
-  return options.length > 0
-    ? { type: 'Retreat', player: me, benchIndex: options[0].benchIndex }
+  if (!plan || state.turnNumber === 1) return null;
+  const benchIndex = wantedSwap(state, me, plan);
+  return benchIndex !== null && retreatUnavailableReason(state, me, benchIndex) === null
+    ? { type: 'Retreat', player: me, benchIndex }
     : null;
 }
 
@@ -359,6 +400,11 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
 
   const plan = planFor(state, me);
 
+  // The best Knock Out of the turn, before anything is spent or discarded that it needs.
+  const toKnockOut = lineMove(state, me);
+  if (toKnockOut) return toKnockOut;
+  const set = knockOutNow(state, me); // set up for one: don't move or heal it away
+
   // Abilities that work from the hand (they are free, like the ones in play).
   for (const cardId of player.hand) {
     if (
@@ -374,7 +420,10 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   const targets: ('active' | number)[] = ['active', ...player.bench.map((_, index) => index)];
   for (const cardId of evolutionOrder(state, me)) {
     for (const target of targets) {
-      if (canEvolve(state, me, cardId, target)) {
+      if (
+        canEvolve(state, me, cardId, target) &&
+        (!plan || mayEvolve(state, me, plan, cardId, target))
+      ) {
         return { type: 'Evolve', player: me, cardId, target };
       }
     }
@@ -386,6 +435,7 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     for (let index = 0; index < (pokemon?.card.abilities?.length ?? 0); index += 1) {
       if (
         !BOT_HOLDS_ABILITIES.has(pokemon!.card.abilities![index].name) &&
+        (!plan || mayUseAbility(state, me, plan, pokemon!)) &&
         abilityUnavailableReason(state, me, target, index) === null
       ) {
         return { type: 'UseAbility', player: me, target, abilityIndex: index };
@@ -403,8 +453,16 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     return { type: 'UseStadium', player: me };
   }
 
+  const heal = plan && !set ? forWally(state, me) : null;
+  if (heal) return heal;
+
+  const tool = plan ? toolToAttach(state, me, plan) : null;
+  if (tool) return tool;
+
   if (active && !state.turnFlags.energyAttached) {
-    const toAttacker = plan ? attackerEnergy(state, me, plan) : null;
+    const toAttacker = plan
+      ? attackerEnergy(state, me, plan, (cardId) => knockOutWith(state, me, cardId))
+      : null;
     if (toAttacker) return { type: 'AttachEnergy', player: me, ...toAttacker };
     const energyCard = player.hand.find((id) => CARD_DB[id].supertype === 'Energy');
     if (energyCard) {
@@ -420,11 +478,20 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   // Only Trainers the rules currently allow (Supporter/Stadium limits, first-turn Supporter ban).
   // Items and Supporters whose effect isn't implemented yet would just be thrown away.
   // (Switch and Energy Switch need a plan the bot doesn't have yet, so it keeps them.)
-  const worthPlaying = (id: string) =>
-    trainerKind(CARD_DB[id]) === 'Stadium' ||
-    (CARD_DB[id].name in TRAINER_EFFECTS && !BOT_HOLDS.has(CARD_DB[id].name));
+  const worthPlaying = (id: string) => {
+    // Switch waits until the plan has somewhere to go that retreating can't take it.
+    if (CARD_DB[id].name === 'Switch') {
+      return !set && !!plan && switchTarget(state, me, plan) !== null;
+    }
+    // A card that costs discards waits until that many can be spared.
+    if (plan && !canSpare(state, me, plan, id)) return false;
+    return (
+      trainerKind(CARD_DB[id]) === 'Stadium' ||
+      (CARD_DB[id].name in TRAINER_EFFECTS && !BOT_HOLDS.has(CARD_DB[id].name))
+    );
+  };
   // A retreat comes first, so what a gust or a boost is for is judged with the Pokemon that will attack.
-  const retreat = planRetreat(state, me);
+  const retreat = set ? null : planRetreat(state, me);
   if (retreat) return retreat;
 
   const playable = player.hand.filter((id) => worthPlaying(id) && canPlayTrainer(state, me, id));
@@ -434,11 +501,25 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   }
 
   if (active && opponentActive && canAttack(state, me)) {
-    // Its own attacks and any it can borrow (Memory Helix): the one that takes the most Prizes, then does the
-    // most damage (the printed number settles a tie).
+    // Its own attacks and any it can borrow (Memory Helix): the one that takes the most Prizes, then one the
+    // plan prefers just now, then the most damage (the printed number settles a tie).
+    const prefers = (entry: { source: PokemonInPlay; attack: Attack }) =>
+      !!plan?.attacks?.some(
+        (rule) =>
+          rule.use === 'prefer' &&
+          rule.pokemon === entry.source.card.name &&
+          rule.attack === entry.attack.name &&
+          holds(state, me, plan, rule.when),
+      );
     const [best] = usableAttacks(state, me)
       .map((entry) => ({ ...entry, outcome: attackOutcome(state, me, entry) }))
-      .sort((a, b) => compareOutcomes(b.outcome, a.outcome) || b.attack.damage - a.attack.damage);
+      .sort(
+        (a, b) =>
+          b.outcome.prizes - a.outcome.prizes ||
+          Number(prefers(b)) - Number(prefers(a)) ||
+          compareOutcomes(b.outcome, a.outcome) ||
+          b.attack.damage - a.attack.damage,
+      );
     if (best) {
       return {
         type: 'Attack',
@@ -468,7 +549,9 @@ export function chooseSetupAction(state: GameState, me: PlayerId): Action | null
   if (state.phase !== 'setup' || !setup) return null;
 
   if (state.firstPlayer === null) {
-    return setup.coinWinner === me ? { type: 'ChooseFirst', player: me, first: me } : null;
+    if (setup.coinWinner !== me) return null;
+    const goFirst = planFor(state, me)?.goFirst ?? true;
+    return { type: 'ChooseFirst', player: me, first: goFirst ? me : other(me) };
   }
 
   const stage = setup.stage[me];
@@ -481,10 +564,21 @@ export function chooseSetupAction(state: GameState, me: PlayerId): Action | null
 
   const basics = player.hand.filter((id) => isBasicPokemon(CARD_DB[id]));
   if (stage === 'place' && !player.active) {
-    const best = basics.reduce((a, b) => (activeScore(b) > activeScore(a) ? b : a));
+    const plan = planFor(state, me);
+    const preferred = plan?.priorities?.setupActive
+      ?.filter((entry) => holds(state, me, plan, entry.when))
+      .flatMap((entry) => basics.filter((id) => matches(plan, entry.card, id)))[0];
+    const best = preferred ?? basics.reduce((a, b) => (activeScore(b) > activeScore(a) ? b : a));
     return { type: 'SetActive', player: me, cardId: best };
   }
-  const bench = basicToBench(state, me);
+  // A Pokemon whose Ability works when played from the hand later isn't spent now, unless the Bench is empty.
+  const waits = (id: string) =>
+    player.bench.length > 0 &&
+    !!CARD_DB[id].abilities?.some((a) =>
+      /when you play this Pokémon from your hand onto your Bench/.test(a.effect),
+    );
+  const now = { ...player, hand: player.hand.filter((id) => !waits(id)) };
+  const bench = basicToBench({ ...state, players: { ...state.players, [me]: now } }, me);
   if (bench) {
     return { type: 'PlayBasicToBench', player: me, cardId: bench };
   }

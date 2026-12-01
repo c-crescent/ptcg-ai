@@ -1,4 +1,5 @@
 import { CARD_LIST } from '../../cards/data';
+import { SUPPORTED } from '../conditions';
 import type {
   AttachRule,
   CardSelector,
@@ -42,6 +43,8 @@ function card(scope: Scope, selector: CardSelector | undefined, at: string, anyC
 
 function condition(scope: Scope, when: Condition | undefined, at: string): void {
   if (!when) return;
+  const kind = Object.keys(when).find((key) => SUPPORTED.includes(key));
+  if (!kind) scope.problems.push(`${at}: the bot can't work out ${JSON.stringify(when)} yet`);
   if ('all' in when) when.all.forEach((part) => condition(scope, part, at));
   else if ('any' in when) when.any.forEach((part) => condition(scope, part, at));
   else if ('not' in when) condition(scope, when.not, at);
@@ -109,6 +112,8 @@ export function deckProblems(strategy: DeckStrategy, deckCards: Iterable<string>
   card(scope, strategy.attackers?.main, 'attackers.main');
   card(scope, strategy.attackers?.secondary, 'attackers.secondary');
   card(scope, strategy.liabilities, 'liabilities');
+  card(scope, strategy.swapWhenDamaged, 'swapWhenDamaged');
+  card(scope, Object.keys(strategy.setUpAtMost ?? {}), 'setUpAtMost');
   strategy.lines?.forEach((line) => {
     condition(scope, line.when, `line "${line.name}"`);
     steps(scope, line.steps, `line "${line.name}"`);

@@ -1,5 +1,7 @@
 import { CARD_DB } from '../cards/data';
-import { attackUnavailableReason, canAttack, other } from '../engine/actions';
+import { applyAction, attackUnavailableReason, canAttack, other } from '../engine/actions';
+import { holds, matches } from './conditions';
+import { savedByHealing } from './threat';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
 import { borrowedAttacks, declaredAttack } from '../engine/passives';
@@ -68,8 +70,8 @@ export function knocksOut(
 }
 
 /**
- * The opposing Benched Pokemon worth gusting up: with it Active the bot takes enough Prizes to win, or (once
- * set up) 2 or more and more than it can without. Chosen damage counts, so no gust is spent on what an attack
+ * The opposing Benched Pokemon worth gusting up: with it Active the bot takes enough Prizes to win, or 2 or
+ * more and more than it can without. Chosen damage counts, so no gust is spent on what an attack
  * can already reach. Null when there is none, or no attack to do it with.
  */
 export function gustTarget(
@@ -88,8 +90,23 @@ export function gustTarget(
     .sort((a, b) => b.prizes - a.prizes)[0];
   if (!found || found.prizes <= now) return null;
   const wins = found.prizes >= prizesLeft;
-  const worth = wins || (!settingUp(state, me) && found.prizes >= 2);
+  const worth = wins || found.prizes >= 2;
   return worth ? { benchSlot: found.benchSlot, wins } : null;
+}
+
+/** Whether playing this card (every copy in hand: boosts add up) takes Prizes the bot wouldn't otherwise. */
+function playingTakesPrizes(state: GameState, me: PlayerId, cardId: string): boolean {
+  const prizes = (at: GameState) =>
+    Math.max(0, ...usableAttacks(at, me).map((entry) => attackOutcome(at, me, entry).prizes));
+  const before = prizes(state);
+  let after = state;
+  for (let i = 0; i < 4; i += 1) {
+    const next = applyAction(after, { type: 'UseTrainer', player: me, cardId });
+    if (next === after) break;
+    after = next;
+    if (prizes(after) > before) return true;
+  }
+  return false;
 }
 
 /**
@@ -104,6 +121,19 @@ export function trainerPriority(
 ): number | null {
   const player = state.players[me];
   const purposes = purposesOf(cardId);
+  // The deck's own rules for this card come first.
+  const plan = planFor(state, me);
+  const rules = (plan?.uses ?? []).filter((rule) => matches(plan!, rule.card, cardId));
+  for (const rule of rules) {
+    if (rule.use === 'only' && !holds(state, me, plan!, rule.when)) return null;
+    if (rule.use === 'never' && holds(state, me, plan!, rule.when)) return null;
+    if (rule.use === 'forKnockOut' && inHand) {
+      return playingTakesPrizes(state, me, cardId) ? 4 : null;
+    }
+  }
+  if (rules.some((rule) => rule.use === 'fallback')) return 8;
+  // A heal that saves an attacker comes before anything else.
+  if (plan && purposes.includes('heal') && savedByHealing(state, me)) return 0.5;
   if (purposes.length === 0) return 5;
   const building = settingUp(state, me);
   const ranked = purposes.flatMap((purpose): number[] => {
@@ -137,6 +167,10 @@ export function trainerPriority(
   return ranked.length > 0 ? Math.min(...ranked) : null;
 }
 
+/** How many other cards a card makes its player discard. */
+export const DISCARD_COST: Record<string, number> = { 'Ultra Ball': 2, 'Secret Box': 3 };
+const costsDiscards = (cardId: string) => CARD_DB[cardId].name in DISCARD_COST;
+
 /** The order to play Trainers in: Items first (a new hand would lose them), each by what is called for. */
 export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): string[] {
   return hand
@@ -146,7 +180,10 @@ export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): 
     })
     .sort(
       (a, b) =>
-        Number(isSupporter(a.cardId)) - Number(isSupporter(b.cardId)) || a.priority - b.priority,
+        Number(isSupporter(a.cardId)) - Number(isSupporter(b.cardId)) ||
+        // A free search may find what a paid one would have been spent on.
+        Number(costsDiscards(a.cardId)) - Number(costsDiscards(b.cardId)) ||
+        a.priority - b.priority,
     )
     .map((entry) => entry.cardId);
 }

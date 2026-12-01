@@ -1,7 +1,7 @@
 import { CARD_DB } from '../cards/data';
 import { other } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
-import { ATTACK_EFFECTS, estimateAttackDamage, gustedCopy, rankTargets } from '../engine/effects';
+import { ATTACK_EFFECTS, estimateAttackDamage, gustedView, rankTargets } from '../engine/effects';
 import { hasRuleBox } from '../engine/passives';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 
@@ -34,8 +34,10 @@ function directOutcome(state: GameState, me: PlayerId, cardName: string, attack:
   const entry = { attack, source: { card: { name: cardName } } };
   dealt.set(opponent.active, estimateAttackDamage(state, me, entry, 'active', { addon: 'free' }));
   // An add-on that costs something is taken when it finishes the Active off.
-  const full = estimateAttackDamage(state, me, entry, 'active');
-  if (full >= remainingHp(opponent.active, state)) dealt.set(opponent.active, full);
+  if (ATTACK_EFFECTS[`${cardName}|${attack.name}`]?.addon) {
+    const full = estimateAttackDamage(state, me, entry, 'active');
+    if (full >= remainingHp(opponent.active, state)) dealt.set(opponent.active, full);
+  }
 
   const chosen = ATTACK_EFFECTS[`${cardName}|${attack.name}`]?.chosen;
   if (chosen) {
@@ -106,7 +108,7 @@ export function attackOutcome(
   entry: { attack: Attack; source: PokemonInPlay },
   gust: 'active' | number = 'active',
 ): Outcome {
-  const board = gust === 'active' ? state : gustedCopy(state, me, gust);
+  const board = gust === 'active' ? state : gustedView(state, me, gust);
   const name = entry.source.card.name;
   if (name === "N's Zoroark ex" && entry.attack.name === 'Night Joker') {
     return best(

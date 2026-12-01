@@ -1,3 +1,4 @@
+import { megaLucario } from './megaLucario';
 import type { DeckStrategy } from './types';
 
 /**
@@ -38,11 +39,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
     board: [],
     attackers: { main: [], secondary: [] },
   },
-  {
-    deck: 'Mega Lucario',
-    board: [],
-    attackers: { main: [], secondary: [] },
-  },
+  megaLucario,
   {
     deck: 'Mega Rayquaza',
     board: [],

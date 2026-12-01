@@ -1,5 +1,6 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { energyFrom, attackCostOf, energyOn } from '../engine/passives';
+import { attackCostOf, effectiveHp, energyFrom, energyOn, ownerOf } from '../engine/passives';
+import { remainingHp } from '../engine/damage';
 import { canPayCost } from '../engine/actions';
 import type {
   CardDef,
@@ -10,7 +11,7 @@ import type {
   ProvidedEnergy,
 } from '../engine/types';
 import { strategyFor } from './strategy/decks';
-import { LATE_GAME_PRIZES } from './strategy/general';
+import { DAMAGED_SHARE, LATE_GAME_PRIZES } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
 
 /**
@@ -71,6 +72,25 @@ export function isLiability(plan: DeckStrategy, card: CardDef): boolean {
   return (card.prizeValue ?? 1) >= 2 || (card.hp ?? 0) <= 80;
 }
 
+/** How many of this card are in play or have been Knocked Out. */
+const setUpSoFar = (state: GameState, me: PlayerId, name: string): number =>
+  [state.players[me].active, ...state.players[me].bench].filter((p) => p?.card.name === name)
+    .length +
+  (state.knockedOutNames ?? []).filter((gone) => gone.player === me && gone.name === name).length;
+
+/** Whether this card, or one below it, is not worth setting up any more (`setUpAtMost`). */
+export const noMoreOf = (
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  name: string,
+): boolean =>
+  Object.entries(plan.setUpAtMost ?? {}).some(
+    ([limited, most]) =>
+      (limited === name || preEvolutions(limited).includes(name)) &&
+      setUpSoFar(state, me, limited) >= most!,
+  );
+
 /** One Pokemon of the ideal board, and what of its line is in play for it now. */
 export interface Slot {
   card: string;
@@ -79,20 +99,28 @@ export interface Slot {
   occupant: string | null;
 }
 
-/** The ideal board against the Pokemon in play: each is counted for one slot, final forms first. */
+/** The ideal board against the Pokemon in play: each is counted for one slot. */
 export function boardSlots(plan: DeckStrategy, state: GameState, me: PlayerId): Slot[] {
   const player = state.players[me];
-  const free = [player.active, ...player.bench].flatMap((p) => (p ? [p.card.name] : []));
-  const slots: Slot[] = (plan.board ?? []).flatMap((piece, rank) =>
-    Array.from({ length: piece.count ?? 1 }, () => ({ card: piece.card, rank, occupant: null })),
+  // (A badly damaged one to be swapped out doesn't count: the board wants another.)
+  const free = [player.active, ...player.bench].flatMap((p) =>
+    p && !(isDamaged(state, p) && plan.swapWhenDamaged?.includes(p.card.name)) ? [p.card.name] : [],
   );
+  const slots: Slot[] = (plan.board ?? []).flatMap((piece, rank) => {
+    // (One already in play keeps its place; no new one is looked for.)
+    const spent =
+      noMoreOf(state, me, plan, piece.card) && !free.includes(piece.card) ? 0 : (piece.count ?? 1);
+    return Array.from({ length: spent }, () => ({ card: piece.card, rank, occupant: null }));
+  });
   const claim = (slot: Slot, name: string) => {
     const index = free.indexOf(name);
     if (slot.occupant || index < 0) return;
     slot.occupant = free.splice(index, 1)[0];
   };
-  for (const slot of slots) claim(slot, slot.card);
-  for (const slot of slots) for (const name of preEvolutions(slot.card)) claim(slot, name);
+  // In board order: each takes one of its own, or else one on the way to it.
+  for (const slot of slots) {
+    for (const name of [slot.card, ...preEvolutions(slot.card)]) claim(slot, name);
+  }
   return slots;
 }
 
@@ -123,21 +151,61 @@ export function shortfall(energy: ProvidedEnergy[], cost: EnergyType[]): number 
   return missing + Math.max(0, colorless - pool.length);
 }
 
-/** Whether this Pokemon has the Energy for one of its attacks. */
-export const hasEnergyToAttack = (state: GameState, pokemon: PokemonInPlay): boolean =>
-  (pokemon.card.attacks ?? []).some((attack) =>
-    canPayCost(energyOn(state, pokemon), attackCostOf(state, pokemon, attack)),
-  );
+/** "If you don't have Lunatone on your Bench, this attack does nothing." */
+const NEEDS_PARTNER = /If you don't have (.+?) on your Bench, this attack does nothing/;
+
+/** Whether this Pokemon of `me` has the Energy, and any Benched partner, for one of its attacks. */
+export function hasEnergyToAttack(state: GameState, pokemon: PokemonInPlay): boolean {
+  const owner = ownerOf(state, pokemon);
+  return (pokemon.card.attacks ?? []).some((attack) => {
+    const partner = attack.text?.match(NEEDS_PARTNER)?.[1];
+    const there =
+      !partner ||
+      !owner ||
+      state.players[owner].bench.some((p) => p !== pokemon && p.card.name === partner);
+    return there && canPayCost(energyOn(state, pokemon), attackCostOf(state, pokemon, attack));
+  });
+}
+
+/** Down to `DAMAGED_SHARE` of its HP or less. */
+export const isDamaged = (state: GameState, pokemon: PokemonInPlay): boolean =>
+  remainingHp(pokemon, state) <= effectiveHp(state, pokemon) * DAMAGED_SHARE;
+
+/**
+ * What an attacker, or a Pokemon on the way to one, still needs Energy for: the costs of the attacker's
+ * attacks, and how many Energy short of the dearest it is. Null for anything else.
+ */
+export function energyGoal(state: GameState, plan: DeckStrategy, pokemon: PokemonInPlay) {
+  const goal = growsInto(plan, pokemon.card.name);
+  if (!goal) return null;
+  const evolved = goal.name === pokemon.card.name;
+  const owner = ownerOf(state, pokemon);
+  // Nothing goes into a Pokemon on its way to one that won't be set up.
+  if (!evolved && owner && noMoreOf(state, owner, plan, goal.name)) return null;
+  const attacks = evolved
+    ? (pokemon.card.attacks ?? [])
+    : (CARD_LIST.find((card) => card.name === goal.name && card.attacks?.length)?.attacks ?? []);
+  const costs = attacks.map((attack) => attackCostOf(state, pokemon, attack));
+  const now = energyOn(state, pokemon);
+  const short = Math.max(0, ...costs.map((cost) => shortfall(now, cost)));
+  return { rank: goal.rank, evolved, costs, short };
+}
+
+/** Whether a Benched attacker, or one on the way, is short of Energy. */
+export const benchNeedsEnergy = (state: GameState, me: PlayerId, plan: DeckStrategy): boolean =>
+  state.players[me].bench.some((pokemon) => (energyGoal(state, plan, pokemon)?.short ?? 0) > 0);
 
 /**
  * The Energy to attach this turn and where: toward an attacker's attacks. First one that lets the Active
  * attacker attack, then main attackers before secondary ones, evolved before not, the Active first, and the
- * one closest to ready. Null when no Energy in hand helps any attacker.
+ * one closest to ready. With `buildMainFirst`, arming a secondary attacker only goes first if it gets a
+ * Knock Out (`knockOut` asks). Null when no Energy in hand helps any attacker.
  */
 export function attackerEnergy(
   state: GameState,
   me: PlayerId,
   plan: DeckStrategy,
+  knockOut: (cardId: string) => boolean = () => false,
 ): { cardId: string; target: 'active' | number } | null {
   const player = state.players[me];
   const energyCards = player.hand.filter((id) => CARD_DB[id].supertype === 'Energy');
@@ -146,27 +214,33 @@ export function attackerEnergy(
     ...player.bench.map((pokemon, target) => ({ pokemon, target })),
   ];
   const options = spots.flatMap(({ pokemon, target }) => {
-    const goal = growsInto(plan, pokemon.card.name);
+    const goal = energyGoal(state, plan, pokemon);
     if (!goal || (isLateGame(state) && isLiability(plan, pokemon.card))) return [];
-    const evolved = goal.name === pokemon.card.name;
-    const attacks = evolved
-      ? (pokemon.card.attacks ?? [])
-      : (CARD_LIST.find((card) => card.name === goal.name)?.attacks ?? []);
-    const costs = attacks.map((attack) => attackCostOf(state, pokemon, attack));
     const now = energyOn(state, pokemon);
     return energyCards.flatMap((cardId) => {
       const then = [...now, ...energyFrom(state, pokemon, cardId)];
-      const helped = costs.filter((cost) => shortfall(then, cost) < shortfall(now, cost));
+      const helped = goal.costs.filter((cost) => shortfall(then, cost) < shortfall(now, cost));
       if (helped.length === 0) return [];
       const enables =
         target === 'active' &&
-        evolved &&
+        goal.evolved &&
         !hasEnergyToAttack(state, pokemon) &&
         helped.some((cost) => shortfall(then, cost) === 0);
+      const first = plan.buildMainFirst
+        ? enables && knockOut(cardId)
+          ? 0
+          : goal.rank === 0
+            ? 1
+            : enables
+              ? 2
+              : 3
+        : enables
+          ? 0
+          : 1;
       const order = [
-        enables ? 0 : 1,
+        first,
         goal.rank,
-        evolved ? 0 : 1,
+        goal.evolved ? 0 : 1,
         target === 'active' ? 0 : 1,
         Math.min(...helped.map((cost) => shortfall(then, cost))),
       ];

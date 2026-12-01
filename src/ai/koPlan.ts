@@ -1,0 +1,337 @@
+import { CARD_DB } from '../cards/data';
+import {
+  applyAction,
+  canAttachEnergy,
+  canAttachTool,
+  canEvolve,
+  canPlayBasicToBench,
+  canPlayTrainer,
+  other,
+  retreatUnavailableReason,
+  type Action,
+} from '../engine/actions';
+import { abilitiesActive } from '../engine/passives';
+import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { attackOutcome } from './outcome';
+import { isLateGame } from './plan';
+import { purposesOf, usableAttacks } from './situation';
+
+/**
+ * The best Knock Out the bot can get this turn, looked for before anything else is spent: evolving,
+ * attaching Energy, moving another Pokemon Active (retreat, Air Balloon, Switch), gusting (Boss's Orders,
+ * Heave-Ho Catcher, Meowth ex fetching the Boss), boosts and a Stadium, tried together on copies of the game.
+ * Nothing that draws or flips is tried. The line that takes the most (then spends the least) is followed one
+ * move at a time, in that order, and then the attack.
+ */
+
+type Target = 'active' | number;
+/** Where a gust comes from: Boss in hand or being fetched, Heave-Ho on evolving, or Meowth ex to fetch it. */
+type GustSource = 'boss' | 'heave' | 'meowth';
+
+export interface Line {
+  prizes: number;
+  wins: boolean;
+  /** How much is spent: of two lines taking the same, the cheaper one. */
+  cost: number;
+  /** The moves before the attack, in order. */
+  steps: Action[];
+  /** The opposing Benched Pokemon to gust up, when the line gusts. */
+  gust: number | null;
+  source: GustSource | null;
+}
+
+const BOSS = "Boss's Orders";
+
+const find = (ids: string[], name: string) => ids.find((id) => CARD_DB[id].name === name);
+
+/** One of each card name in the hand that passes. */
+const distinct = (hand: string[], wanted: (id: string) => boolean) => [
+  ...new Map(hand.filter(wanted).map((id) => [CARD_DB[id].name, id])).values(),
+];
+
+const spots = (state: GameState, me: PlayerId): Target[] => [
+  ...(state.players[me].active ? ['active' as const] : []),
+  ...state.players[me].bench.map((_, index) => index),
+];
+
+/** The state after the move, or null when the engine refuses it. */
+const after = (state: GameState, action: Action): GameState | null => {
+  const next = applyAction(state, action);
+  return next === state ? null : next;
+};
+
+interface Position {
+  state: GameState;
+  steps: Action[];
+  cost: number;
+  /** Where this turn's Energy went in this position. */
+  charged?: Target;
+}
+
+/** Evolving (or not), then Energy (or not), then who is Active. */
+function positions(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+): (Position & { heave: boolean })[] {
+  const start: Position & { heave: boolean } = { state, steps: [], cost: 0, heave: heaved };
+  const evolved = [start];
+  for (const cardId of distinct(state.players[me].hand, () => true)) {
+    for (const target of spots(state, me)) {
+      if (!canEvolve(state, me, cardId, target)) continue;
+      const action: Action = { type: 'Evolve', player: me, cardId, target };
+      let next = after(state, action);
+      if (!next) continue;
+      const heave = next.pendingConfirm?.key === 'Hariyama|Heave-Ho Catcher';
+      if (next.pendingConfirm) {
+        next = after(next, { type: 'ResolveConfirm', player: me, yes: false });
+      }
+      if (!next || next.pendingChoice || next.pendingSearch) continue;
+      evolved.push({ state: next, steps: [action], cost: 0.1, heave });
+    }
+  }
+
+  const charged = evolved.flatMap((position) => {
+    const found = [position];
+    const hand = position.state.players[me].hand;
+    for (const cardId of distinct(hand, (id) => CARD_DB[id].supertype === 'Energy')) {
+      for (const target of spots(position.state, me)) {
+        if (!canAttachEnergy(position.state, me, cardId, target)) continue;
+        const action: Action = { type: 'AttachEnergy', player: me, cardId, target };
+        const next = after(position.state, action);
+        if (next && !next.pendingSearch && !next.pendingChoice) {
+          const steps = [...position.steps, action];
+          found.push({ ...position, state: next, steps, charged: target });
+        }
+      }
+    }
+    return found;
+  });
+
+  return charged.flatMap((position) => {
+    // (As it stands: not for Energy on the Bench, which changes nothing there.)
+    const found = typeof position.charged === 'number' ? [] : [position];
+    const at = position.state;
+    const { bench, hand } = at.players[me];
+    const balloon = find(hand, 'Air Balloon');
+    const switcher = find(hand, 'Switch');
+    bench.forEach((_, benchIndex) => {
+      // Energy put on one Benched Pokemon is for moving that one up.
+      if (typeof position.charged === 'number' && position.charged !== benchIndex) return;
+      const retreat: Action = { type: 'Retreat', player: me, benchIndex };
+      const add = (state: GameState, steps: Action[], cost: number) =>
+        found.push({
+          ...position,
+          state,
+          steps: [...position.steps, ...steps],
+          cost: position.cost + cost,
+        });
+      const plain = retreatUnavailableReason(at, me, benchIndex) === null && after(at, retreat);
+      if (plain) {
+        // (Retreating for nothing costs nothing; paying Energy is a small cost.)
+        const leaving = at.players[me].active!;
+        const left = plain.players[me].bench.find((p) => p.instanceId === leaving.instanceId);
+        const paid = leaving.energyCards.length - (left?.energyCards.length ?? 0);
+        add(plain, [retreat], 0.2 + Math.max(0, paid));
+      }
+      if (balloon && canAttachTool(at, me, balloon, 'active')) {
+        const tool: Action = { type: 'AttachTool', player: me, cardId: balloon, target: 'active' };
+        const worn = after(at, tool);
+        const gone = worn && after(worn, retreat);
+        if (gone) add(gone, [tool, retreat], 0.8);
+      }
+      if (switcher && canPlayTrainer(at, me, switcher)) {
+        const play: Action = { type: 'UseTrainer', player: me, cardId: switcher };
+        const asked = after(at, play);
+        const option = asked?.pendingChoice?.options.findIndex(
+          (o) => o.kind === 'pokemon' && o.slot === benchIndex,
+        );
+        const gone =
+          asked && option !== undefined && option >= 0
+            ? after(asked, { type: 'ResolveChoice', player: me, picks: [option] })
+            : null;
+        if (gone) add(gone, [play], 1);
+      }
+    });
+    return found;
+  });
+}
+
+/** Where a gust could come from in this position. */
+function gustSources(
+  state: GameState,
+  me: PlayerId,
+  heave: boolean,
+  fetching: boolean,
+): GustSource[] {
+  if (state.players[other(me)].bench.length === 0) return [];
+  const sources: GustSource[] = heave ? ['heave'] : [];
+  if (state.turnFlags.supporterPlayed) return sources;
+  const { hand, deck } = state.players[me];
+  const boss = find(hand, BOSS);
+  if (fetching || (boss && canPlayTrainer(state, me, boss))) return [...sources, 'boss'];
+  const meowth = find(hand, 'Meowth ex');
+  const card = meowth ? CARD_DB[meowth] : null;
+  if (
+    meowth &&
+    find(deck, BOSS) &&
+    canPlayBasicToBench(state, me, meowth) &&
+    !state.turnFlags.abilitiesUsed.includes('group:Last-Ditch') &&
+    abilitiesActive(state, { card } as PokemonInPlay)
+  ) {
+    sources.push('meowth');
+  }
+  return sources;
+}
+
+/** The boost Items in hand and a Stadium from it, each as the move that plays it. */
+function extras(state: GameState, me: PlayerId): Action[] {
+  const { hand } = state.players[me];
+  const play = (cardId: string): Action => ({ type: 'UseTrainer', player: me, cardId });
+  const stadiums = distinct(hand, (id) => !!CARD_DB[id].subtypes?.includes('Stadium'));
+  const boosts = hand.filter(
+    (id) => purposesOf(id).includes('boost') && !!CARD_DB[id].subtypes?.includes('Item'),
+  );
+  return [...stadiums.slice(0, 1), ...boosts].map(play);
+}
+
+const winsBy = (state: GameState, me: PlayerId, prizes: number, slot: Target): boolean => {
+  if (prizes === 0) return false;
+  const opponent = state.players[other(me)];
+  // The last Prize, or the last Pokemon they have.
+  return (
+    prizes >= state.players[me].prizes.length || (slot === 'active' && opponent.bench.length === 0)
+  );
+};
+
+/** The most this position can take, without a gust and with each gust it has. */
+function outcomes(state: GameState, me: PlayerId, slots: Target[]) {
+  const attacks = usableAttacks(state, me);
+  return slots.map((slot) => {
+    const prizes = Math.max(
+      0,
+      ...attacks.map((entry) => attackOutcome(state, me, entry, slot).prizes),
+    );
+    return { slot, prizes: Math.floor(prizes), wins: winsBy(state, me, Math.floor(prizes), slot) };
+  });
+}
+
+const better = (a: Line, b: Line | null) =>
+  !b ||
+  Number(a.wins) - Number(b.wins) > 0 ||
+  (a.wins === b.wins && (a.prizes > b.prizes || (a.prizes === b.prizes && a.cost < b.cost)));
+
+const COSTS: Record<GustSource, number> = { heave: 0.5, boss: 1, meowth: 2.5 };
+
+/**
+ * The best line, or null when nothing can be Knocked Out. `heaved`: Heave-Ho Catcher is asking or choosing
+ * right now. `fetching`: the Boss is being searched for.
+ */
+export function bestLine(
+  state: GameState,
+  me: PlayerId,
+  { heaved = false, fetching = false } = {},
+): Line | null {
+  // (One decision asks more than once.)
+  const key = `${me}|${heaved}|${fetching}`;
+  const known = remembered.get(state)?.get(key);
+  if (known !== undefined) return known;
+  const line = search(state, me, heaved, fetching);
+  remembered.set(state, (remembered.get(state) ?? new Map()).set(key, line));
+  return line;
+}
+
+const remembered = new WeakMap<GameState, Map<string, Line | null>>();
+
+function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boolean): Line | null {
+  if (state.phase !== 'main' || state.turn !== me || state.turnNumber === 1) return null;
+  const clear = {
+    ...state,
+    pendingChoice: null,
+    pendingConfirm: null,
+    pendingSearch: null,
+    pendingAttach: null,
+    log: [],
+  };
+  let found: Line | null = null;
+  let plain = 0; // the most without gusting
+  const gusting: Line[] = [];
+  for (const position of positions(clear, me, heaved)) {
+    if (usableAttacks(position.state, me).length === 0) continue;
+    const sources = gustSources(position.state, me, position.heave, fetching);
+    const slots: Target[] = [
+      'active',
+      ...(sources.length > 0 ? position.state.players[other(me)].bench.map((_, i) => i) : []),
+    ];
+    const bare = outcomes(position.state, me, slots);
+    // Everything that adds damage, one more at a time: only kept where it takes more.
+    let boosted = position;
+    const tried = [{ position, results: bare }];
+    for (const action of extras(position.state, me)) {
+      const next = after(boosted.state, action);
+      if (!next || next.pendingChoice || next.pendingSearch) continue;
+      boosted = {
+        ...boosted,
+        state: next,
+        steps: [...boosted.steps, action],
+        cost: boosted.cost + 1,
+      };
+      tried.push({ position: boosted, results: outcomes(next, me, slots) });
+    }
+    for (const { position: at, results } of tried) {
+      for (const { slot, prizes, wins } of results) {
+        if (prizes === 0) continue;
+        const used: (GustSource | null)[] = slot === 'active' ? [null] : sources;
+        for (const source of used) {
+          const line: Line = {
+            prizes,
+            wins,
+            cost: at.cost + (source ? COSTS[source] : 0),
+            steps: at.steps,
+            gust: slot === 'active' ? null : slot,
+            source,
+          };
+          if (source) gusting.push(line);
+          else {
+            plain = Math.max(plain, prizes);
+            if (better(line, found)) found = line;
+          }
+        }
+      }
+    }
+  }
+  // A gust is worth it to win, or for 2 or more Prizes and more than without; Meowth ex is not risked late
+  // for less than the game.
+  const late = isLateGame(state);
+  for (const line of gusting) {
+    const worth = line.wins || (line.prizes >= 2 && line.prizes > plain);
+    if (!worth || (line.source === 'meowth' && late && !line.wins)) continue;
+    if (better(line, found)) found = line;
+  }
+  return found;
+}
+
+/**
+ * The next move of the best line, or null when there is nothing to do first (the attack can be made as things
+ * are, or nothing can be Knocked Out).
+ */
+export function lineMove(state: GameState, me: PlayerId): Action | null {
+  const line = bestLine(state, me);
+  if (!line) return null;
+  if (line.steps.length > 0 && line.steps[0].type !== 'UseTrainer') return line.steps[0];
+  // Switch is part of getting into place; the gust then comes before the boosts and the Stadium.
+  const first = line.steps[0];
+  if (first?.type === 'UseTrainer' && CARD_DB[first.cardId].name === 'Switch') return first;
+  const { hand } = state.players[me];
+  if (line.source === 'meowth') {
+    return { type: 'PlayBasicToBench', player: me, cardId: find(hand, 'Meowth ex')! };
+  }
+  if (line.source === 'boss') {
+    return { type: 'UseTrainer', player: me, cardId: find(hand, BOSS)! };
+  }
+  return first ?? null;
+}
+
+/** Whether an attack Knocks something Out as things stand. */
+export const knockOutNow = (state: GameState, me: PlayerId): boolean =>
+  usableAttacks(state, me).some((entry) => attackOutcome(state, me, entry).prizes >= 1);

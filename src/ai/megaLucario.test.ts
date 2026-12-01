@@ -1,0 +1,441 @@
+import { describe, expect, it } from 'vitest';
+import { applyAction, createInitialState, type Action } from '../engine/actions';
+import { CARD_DB, CARD_LIST } from '../cards/data';
+import { OPPONENT_DECKS } from '../opponents';
+import {
+  advanceTo,
+  mainState,
+  makeMon,
+  withActive,
+  withBench,
+  withHand,
+} from '../engine/testUtils';
+import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
+import { actingPlayer, chooseAction, choosePromotion, chooseSetupAction, runBotSetup } from './bot';
+import { boardSlots } from './plan';
+import { megaLucario } from './strategy/megaLucario';
+
+const RIOLU = 'MEG-76';
+const LUCARIO = 'MEG-77';
+const SOLROCK = 'MEG-75';
+const MAKUHITA = 'MEG-72';
+const HARIYAMA = 'MEG-73';
+const LUNATONE = 'MEG-74';
+const ENERGY = 'SVE-6';
+const BALLOON = 'BLK-79';
+const MOUNTAIN = 'SSP-177';
+const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
+const JUDGE = named('Judge');
+const BOSS = named("Boss's Orders");
+const PPP = named('Premium Power Pro');
+const WALLY = named("Wally's Compassion");
+const CIPHER = named("Ciphermaniac's Codebreaking");
+const ULTRA = named('Ultra Ball');
+const SWITCH = named('Switch');
+const LILLIE = named("Lillie's Determination");
+
+const mon = (id: string, energy = 0, extra: Partial<PokemonInPlay> = {}) =>
+  makeMon(CARD_DB[id], { energyCards: Array(energy).fill(ENERGY), ...extra });
+const dummy = (hp: number, extra: Partial<CardDef> = {}) =>
+  makeMon({
+    ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
+    hp,
+    type: 'Colorless',
+    prizeValue: 1,
+    weakness: undefined,
+    resistance: undefined,
+    abilities: undefined,
+    tags: undefined,
+    attacks: [],
+    ...extra,
+  } as CardDef);
+
+interface Setup {
+  active?: PokemonInPlay;
+  bench?: PokemonInPlay[];
+  hand?: string[];
+  theirs?: PokemonInPlay;
+  theirBench?: PokemonInPlay[];
+  turn?: number;
+  discard?: string[];
+}
+
+/** The bot's turn (its `turn`th), playing Mega Lucario, with the Energy not yet attached. */
+function game({
+  active = mon(SOLROCK),
+  bench = [],
+  hand = [],
+  theirs = dummy(990),
+  theirBench = [dummy(990)],
+  turn = 3,
+  discard = [],
+}: Setup = {}): GameState {
+  let state = structuredClone(advanceTo(mainState('bot'), 2 * turn - 1));
+  while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+  state.deckNames = { bot: 'Mega Lucario' };
+  state = withActive(state, 'bot', active);
+  state = withBench(state, 'bot', bench);
+  state = withHand(state, 'bot', hand);
+  state = withActive(state, 'player', theirs);
+  state = withBench(state, 'player', theirBench);
+  state.players.bot.discard = discard;
+  return state;
+}
+const move = (setup: Setup) => chooseAction(game(setup), 'bot');
+const attackName = (state: GameState) => {
+  const action = chooseAction(state, 'bot');
+  return action.type === 'Attack'
+    ? state.players.bot.active!.card.attacks![action.attackIndex].name
+    : action.type;
+};
+
+describe('setting up', () => {
+  it('goes first, and starts Riolu with Mega Lucario in hand, Solrock with Lunatone', () => {
+    const setup = (hand: string[]) => {
+      let state = createInitialState(5, { deckNames: { bot: 'Mega Lucario' } });
+      state.setup!.coinWinner = 'bot';
+      expect(chooseSetupAction(state, 'bot')).toMatchObject({ type: 'ChooseFirst', first: 'bot' });
+      state = applyAction(state, { type: 'ChooseFirst', player: 'bot', first: 'bot' });
+      state.players.bot.hand = hand;
+      state.players.bot.active = null;
+      state.setup!.stage.bot = 'place';
+      return chooseSetupAction(state, 'bot');
+    };
+    expect(setup([SOLROCK, RIOLU, LUCARIO])).toMatchObject({ cardId: RIOLU });
+    expect(setup([RIOLU, SOLROCK, LUNATONE])).toMatchObject({ cardId: SOLROCK });
+  });
+
+  it('looks for Solrock and Lunatone before more Riolu and Makuhita', () => {
+    expect(move({ active: mon(RIOLU), hand: [MAKUHITA, RIOLU, LUNATONE] })).toMatchObject({
+      cardId: LUNATONE,
+    });
+  });
+
+  it('keeps a second Riolu and a Makuhita ready to evolve', () => {
+    const kept = move({ active: mon(LUCARIO, 2), bench: [mon(RIOLU)], hand: [LUCARIO] });
+    expect(kept.type).not.toBe('Evolve');
+    const needed = move({ active: mon(RIOLU), hand: [LUCARIO] });
+    expect(needed).toMatchObject({ type: 'Evolve', cardId: LUCARIO });
+    expect(
+      move({ active: mon(LUCARIO, 2), bench: [mon(MAKUHITA)], hand: [HARIYAMA] }).type,
+    ).not.toBe('Evolve');
+  });
+
+  it('evolves Hariyama for a gust worth it, or when its 210 is what Knocks Out', () => {
+    const gust = (prizeValue: number) =>
+      move({
+        active: mon(LUCARIO, 2),
+        bench: [mon(MAKUHITA)],
+        hand: [HARIYAMA],
+        theirBench: [dummy(200, { prizeValue })],
+      });
+    expect(gust(1).type).not.toBe('Evolve');
+    expect(gust(2)).toMatchObject({ type: 'Evolve', cardId: HARIYAMA });
+    expect(move({ active: mon(MAKUHITA, 3), hand: [HARIYAMA], theirs: dummy(200) })).toMatchObject({
+      type: 'Evolve',
+    });
+  });
+
+  it("doesn't set up a third Mega Lucario", () => {
+    const state = game({ active: mon(RIOLU), hand: [LUCARIO] });
+    state.knockedOutNames = [
+      { player: 'bot', name: 'Mega Lucario ex' },
+      { player: 'bot', name: 'Mega Lucario ex' },
+    ];
+    expect(chooseAction(state, 'bot').type).not.toBe('Evolve');
+    expect(boardSlots(megaLucario, state, 'bot').map((s) => s.card)).not.toContain(
+      'Mega Lucario ex',
+    );
+  });
+});
+
+describe('Energy and attacking', () => {
+  const both = (theirs: PokemonInPlay) =>
+    move({ active: mon(SOLROCK), bench: [mon(LUNATONE), mon(RIOLU)], hand: [ENERGY], theirs });
+
+  it('prepares Riolu, unless arming Solrock gets a Knock Out now', () => {
+    expect(both(dummy(990))).toMatchObject({ type: 'AttachEnergy', target: 1 });
+    expect(both(dummy(70))).toMatchObject({ type: 'AttachEnergy', target: 'active' });
+  });
+
+  it('uses Aura Jab to get Energy to the others, and gives it to them', () => {
+    let state = game({
+      active: mon(LUCARIO, 2),
+      bench: [mon(SOLROCK, 1), mon(RIOLU), mon(MAKUHITA)],
+      discard: [ENERGY, ENERGY, ENERGY],
+    });
+    expect(attackName(state)).toBe('Aura Jab');
+    state = applyAction(state, chooseAction(state, 'bot'));
+    expect(chooseAction(state, 'bot')).toMatchObject({ picks: [1] }); // the Riolu first
+    state.players.bot.discard = [];
+    expect(attackName(game({ active: mon(LUCARIO, 2), bench: [mon(RIOLU)] }))).toBe('Mega Brave');
+  });
+
+  it('swaps a damaged Mega Lucario for a healthy one that can attack', () => {
+    const hurt = mon(LUCARIO, 2, { damageCounters: 20 });
+    expect(move({ active: hurt, bench: [mon(LUCARIO, 2)] })).toMatchObject({ type: 'Retreat' });
+    expect(move({ active: hurt, bench: [mon(LUCARIO)] }).type).not.toBe('Retreat');
+  });
+
+  it('plays Switch only when retreating can’t do it', () => {
+    const trapped = mon(MAKUHITA, 0);
+    expect(move({ active: trapped, bench: [mon(LUCARIO, 2)], hand: [SWITCH] })).toMatchObject({
+      type: 'UseTrainer',
+      cardId: SWITCH,
+    });
+    expect(move({ active: mon(MAKUHITA, 2), bench: [mon(LUCARIO, 2)], hand: [SWITCH] }).type).toBe(
+      'Retreat',
+    );
+  });
+
+  it('promotes the main attacker, else one that retreats for free', () => {
+    const promote = (bench: PokemonInPlay[]) => {
+      const state = game({ bench });
+      state.phase = 'promotion';
+      state.pendingPromotions = ['bot'];
+      return choosePromotion(state, 'bot');
+    };
+    const balloon = mon(MAKUHITA, 0, { tools: [BALLOON] });
+    expect(promote([mon(SOLROCK, 1), balloon, mon(LUCARIO, 1)])).toMatchObject({ benchIndex: 2 });
+    expect(promote([mon(SOLROCK, 1), balloon, mon(RIOLU)])).toMatchObject({ benchIndex: 1 });
+  });
+});
+
+describe('cards', () => {
+  /** `others`: how many other cards (Boss's Orders, useless here) are in hand. */
+  const lunar = (turn: number, energy: number, others = 4) => {
+    const state = game({
+      active: mon(SOLROCK, 1),
+      bench: [mon(LUNATONE)],
+      hand: [...Array(energy).fill(ENERGY), ...Array(others).fill(BOSS)],
+      theirBench: [],
+      turn,
+    });
+    state.turnFlags.energyAttached = true;
+    return chooseAction(state, 'bot').type;
+  };
+
+  it('draws with Lunar Cycle freely early, and keeps an Energy later', () => {
+    expect(lunar(2, 1)).toBe('UseAbility');
+    expect(lunar(5, 1)).not.toBe('UseAbility');
+    expect(lunar(5, 2)).toBe('UseAbility');
+    expect(lunar(5, 1, 0)).toBe('UseAbility'); // nothing planned for next turn
+  });
+
+  it("plays Ciphermaniac's Codebreaking before Lunar Cycle, and draws what it stacked", () => {
+    let state = game({
+      active: mon(LUCARIO, 2),
+      bench: [mon(SOLROCK, 1), mon(LUNATONE), mon(RIOLU), mon(MAKUHITA)],
+      hand: [CIPHER, ENERGY],
+      turn: 2,
+    });
+    state.turnFlags.energyAttached = true;
+    expect(chooseAction(state, 'bot')).toMatchObject({ cardId: CIPHER });
+    state = applyAction(state, chooseAction(state, 'bot'));
+    state = applyAction(state, chooseAction(state, 'bot'));
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseAbility' });
+  });
+
+  it('uses Premium Power Pro only for a Knock Out', () => {
+    const power = (hp: number) => move({ active: mon(LUCARIO, 1), hand: [PPP], theirs: dummy(hp) });
+    expect(power(150)).toMatchObject({ cardId: PPP }); // 130 + 30
+    expect(power(200).type).toBe('Attack');
+  });
+
+  it('attaches Air Balloon to Makuhita or Solrock, and to Mega Lucario late', () => {
+    const setup = { active: mon(LUCARIO, 2), bench: [mon(MAKUHITA)], hand: [BALLOON] };
+    expect(move(setup)).toMatchObject({ type: 'AttachTool', target: 0 });
+    const late = game(setup);
+    late.players.bot.prizes = late.players.bot.prizes.slice(0, 3);
+    expect(chooseAction(late, 'bot')).toMatchObject({ type: 'AttachTool', target: 'active' });
+  });
+
+  it('plays Gravity Mountain only against a Stage 2', () => {
+    const stage2 = mon(CARD_LIST.find((c) => c.name === 'Alakazam')!.id);
+    const setup = { active: mon(LUCARIO, 2), hand: [MOUNTAIN] };
+    expect(move(setup).type).toBe('Attack');
+    expect(move({ ...setup, theirs: stage2 })).toMatchObject({ cardId: MOUNTAIN });
+  });
+
+  it("plays Wally's Compassion only when the healed Pokémon survives the next hit", () => {
+    const hitter = (damage: number) => dummy(990, { attacks: [{ name: 'Hit', cost: [], damage }] });
+    const setup = (damage: number, hurt = 20) => ({
+      active: mon(LUCARIO, 2, { damageCounters: hurt }),
+      hand: [WALLY],
+      theirs: hitter(damage),
+    });
+    expect(move(setup(200))).toMatchObject({ cardId: WALLY });
+    expect((move(setup(340)) as { cardId?: string }).cardId).not.toBe(WALLY);
+    expect((move(setup(200, 5)) as { cardId?: string }).cardId).not.toBe(WALLY); // not low
+  });
+
+  it('plays Judge only against a large hand, and only with no better Supporter', () => {
+    const play = (hand: string[], theirHand: number) => {
+      const state = game({ active: mon(SOLROCK), hand, theirBench: [] });
+      state.players.player.hand = Array(theirHand).fill(ENERGY);
+      return chooseAction(state, 'bot') as { cardId?: string };
+    };
+    expect(play([JUDGE], 8).cardId).toBe(JUDGE);
+    expect(play([JUDGE], 3).cardId).not.toBe(JUDGE);
+    expect(play([JUDGE, LILLIE], 8).cardId).toBe(LILLIE);
+  });
+
+  it('discards spare setup pieces and Energy early, keeping what it needs', () => {
+    let state = game({
+      active: mon(SOLROCK),
+      bench: [mon(LUNATONE), mon(RIOLU), mon(RIOLU), mon(MAKUHITA)],
+      hand: [ULTRA, LUCARIO, BOSS, LUNATONE, ENERGY, ENERGY],
+      turn: 2,
+    });
+    state.turnFlags.energyAttached = true;
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: ULTRA });
+    state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.discard).not.toContain(LUCARIO);
+    expect(state.players.bot.discard).not.toContain(BOSS);
+    expect(state.players.bot.discard).toContain(LUNATONE);
+  });
+});
+
+describe('boards reviewed by the player', () => {
+  /** Let the bot play out its turn; the moves it made and the game after. */
+  function playTurn(state: GameState) {
+    const moves: Action[] = [];
+    let current = state;
+    for (let i = 0; i < 40 && current.phase === 'main' && current.turn === 'bot'; i += 1) {
+      if (actingPlayer(current) !== 'bot') break;
+      const action = chooseAction(current, 'bot');
+      moves.push(action);
+      const next = applyAction(current, action);
+      expect(next, JSON.stringify(action)).not.toBe(current);
+      current = next;
+    }
+    return { moves, end: current };
+  }
+  const taken = (before: GameState, end: GameState) =>
+    before.players.bot.prizes.length - end.players.bot.prizes.length;
+  const dragapult = (name: string, extra: Partial<PokemonInPlay> = {}) =>
+    makeMon(
+      CARD_LIST.find((c) => c.name === name && c.attacks?.length)!,
+      extra,
+    );
+  const POKE_PAD = named('Poké Pad');
+  const MEOWTH = named('Meowth ex');
+  const FEZ = () => dragapult('Fezandipiti ex');
+
+  it('1: opens by searching for free, keeping the draw Supporter and Meowth ex', () => {
+    let state = game({
+      active: mon(RIOLU),
+      hand: [SOLROCK, MEOWTH, ENERGY, ULTRA, POKE_PAD, LILLIE, BALLOON],
+      turn: 1,
+    });
+    state = structuredClone({ ...state, turnNumber: 1, firstPlayer: 'bot' as const });
+    state.players.bot.deck = [LUNATONE, BOSS, RIOLU, MAKUHITA, LUCARIO, ENERGY, ENERGY];
+    const { moves, end } = playTurn(state);
+    expect(moves).not.toContainEqual(expect.objectContaining({ cardId: MEOWTH }));
+    expect(end.players.bot.discard).not.toContain(LILLIE);
+    expect(end.players.bot.bench.map((p) => p.card.id)).toContain(LUNATONE);
+  });
+
+  it('2: moves up Mega Lucario and gusts for 2 Prizes, not 1 with the Active', () => {
+    const state = game({
+      active: mon(SOLROCK, 1),
+      bench: [mon(LUNATONE), mon(RIOLU, 1)],
+      hand: [LUCARIO, ENERGY, ENERGY, PPP, BOSS, MAKUHITA],
+      theirs: dragapult('Drakloak'),
+      theirBench: [dragapult('Dreepy'), FEZ()],
+    });
+    const { end } = playTurn(state);
+    expect(taken(state, end)).toBe(2);
+  });
+
+  it('3: heals the damaged Mega Lucario and feeds the backup', () => {
+    const state = game({
+      active: mon(LUCARIO, 2, { damageCounters: 20 }),
+      bench: [mon(RIOLU), mon(LUNATONE), mon(SOLROCK, 1), mon(MAKUHITA)],
+      hand: [LUCARIO, ENERGY, WALLY, SWITCH],
+      discard: [ENERGY, ENERGY],
+      theirs: dragapult('Dragapult ex'),
+      theirBench: [dragapult('Dreepy'), dragapult('Drakloak')],
+      turn: 5,
+    });
+    const { end } = playTurn(state);
+    expect(end.players.bot.active!.damageCounters).toBe(0);
+    expect(end.players.bot.bench[0].card.id).toBe(LUCARIO);
+    expect(end.players.bot.bench[0].energyCards.length).toBeGreaterThan(0);
+  });
+
+  it('4: fetches Boss with Meowth ex to win', () => {
+    const state = game({
+      active: mon(LUCARIO, 2),
+      bench: [mon(SOLROCK), mon(LUNATONE)],
+      hand: [MEOWTH, JUDGE, ENERGY],
+      theirs: dragapult('Dragapult ex'),
+      theirBench: [dragapult('Fezandipiti ex', { damageCounters: 6 }), dragapult('Dreepy')],
+      turn: 6,
+    });
+    state.players.bot.prizes = state.players.bot.prizes.slice(0, 2);
+    state.players.bot.deck.push(BOSS);
+    expect(playTurn(state).end.winner).toBe('bot');
+  });
+
+  it('5: takes 2 Prizes, keeping the cards that do it', () => {
+    const state = game({
+      active: mon(LUCARIO, 1),
+      bench: [mon(MAKUHITA, 1), mon(LUNATONE), mon(SOLROCK)],
+      hand: [HARIYAMA, PPP, PPP, MOUNTAIN, ENERGY, ULTRA],
+      theirs: dragapult('Dragapult ex'),
+      theirBench: [dragapult('Fezandipiti ex', { damageCounters: 5 }), dragapult('Munkidori')],
+    });
+    const { end } = playTurn(state);
+    expect(taken(state, end)).toBe(2);
+  });
+
+  it('5, without Hariyama: Gravity Mountain and a Premium Power Pro Knock Out Dragapult ex', () => {
+    const state = game({
+      active: mon(LUCARIO, 1),
+      bench: [mon(LUNATONE), mon(SOLROCK)],
+      hand: [PPP, PPP, MOUNTAIN, ENERGY, ULTRA],
+      theirs: dragapult('Dragapult ex'),
+      theirBench: [dragapult('Munkidori')],
+    });
+    const { end } = playTurn(state);
+    expect(taken(state, end)).toBe(2);
+    expect(end.players.bot.hand).toContain(PPP); // only one was needed
+  });
+
+  it('6: draws with the only Energy when there is no plan for the next turn', () => {
+    const state = game({
+      active: mon(LUNATONE),
+      bench: [mon(RIOLU), mon(SOLROCK)],
+      hand: [ENERGY],
+      turn: 4,
+    });
+    expect(chooseAction(state, 'bot').type).toBe('UseAbility');
+  });
+});
+
+describe('whole games with the Mega Lucario plan', () => {
+  it('finish without a rejected action', () => {
+    const lucario = OPPONENT_DECKS.find((d) => d.name === 'Mega Lucario')!;
+    for (const other of OPPONENT_DECKS) {
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        let state = createInitialState(seed * 977, {
+          playerDeck: other.cards,
+          botDeck: lucario.cards,
+          deckNames: { player: other.name, bot: lucario.name },
+        });
+        const winner = state.setup!.coinWinner;
+        state = applyAction(state, { type: 'ChooseFirst', player: winner, first: winner });
+        state = runBotSetup(runBotSetup(state, 'player'), 'bot');
+        const label = `vs ${other.name} seed ${seed}`;
+        for (let steps = 0; state.phase !== 'game-over' && steps < 4000; steps += 1) {
+          const action = chooseAction(state, actingPlayer(state));
+          const next = applyAction(state, action);
+          expect(next, `${label} step ${steps}: ${JSON.stringify(action)}`).not.toBe(state);
+          state = next;
+        }
+        expect(state.phase, label).toBe('game-over');
+      }
+    }
+  }, 60_000);
+});

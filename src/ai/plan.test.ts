@@ -134,10 +134,13 @@ describe('liabilities late in the game', () => {
   });
 
   it('are benched early, not late', () => {
-    const early = turn(mon('Mega Lucario ex'), [mon('Solrock')], ['Meowth ex']);
-    expect(chooseAction(early, 'bot').type).toBe('PlayBasicToBench');
-    const late = turn(mon('Mega Lucario ex'), [mon('Solrock')], ['Meowth ex'], { late: true });
-    expect(chooseAction(late, 'bot').type).not.toBe('PlayBasicToBench');
+    const bench = (late: boolean) =>
+      chooseAction(
+        turn(mon('Mega Lucario ex'), [mon('Solrock')], ['Fezandipiti ex'], { late }),
+        'bot',
+      ).type;
+    expect(bench(false)).toBe('PlayBasicToBench');
+    expect(bench(true)).not.toBe('PlayBasicToBench');
   });
 
   it('are benched late only when there is nothing else to fall back on', () => {
@@ -147,6 +150,7 @@ describe('liabilities late in the game', () => {
 
   it('are not promoted while something else can be, and leave the Active Spot', () => {
     const state = turn(mon('Meowth ex', 3), [mon('Solrock')], [], { late: true });
+    state.players.player.active = makeMon({ ...cardNamed('Solrock'), hp: 990 }); // nothing to finish
     expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Retreat', benchIndex: 0 });
     const knocked = turn(mon('Riolu'), [mon('Meowth ex', 3), mon('Solrock')], [], { late: true });
     knocked.phase = 'promotion';

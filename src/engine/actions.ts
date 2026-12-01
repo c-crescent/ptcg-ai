@@ -390,6 +390,7 @@ function resolveKnockOut(
   victim.discard.push(...knockedOut.tools);
   victim.active = null;
   state.knockedOutTurn[victimId] = state.turnNumber;
+  (state.knockedOutNames ??= []).push({ player: victimId, name: knockedOut.card.name });
 
   const byDamage = byAttack && !knockedOut.knockedOutByEffect;
   // Briar: 1 more Prize card when a Tera Pokemon's attack damage did this.
@@ -428,6 +429,7 @@ function resolveBenchKnockOuts(
     );
     victim.bench.splice(index, 1);
     state.knockedOutTurn[victimId] = state.turnNumber;
+    (state.knockedOutNames ??= []).push({ player: victimId, name: pokemon.card.name });
     takePrizes(state, attackerId, prizesFor(state, pokemon, byAttack));
   }
   return knockedOut;

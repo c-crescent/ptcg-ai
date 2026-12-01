@@ -1028,18 +1028,19 @@ function noteAttackDiscard(state: GameState, pokemon: PokemonInPlay, cardIds: st
   }
 }
 
-/** A copy of the game to work things out on, with this opposing Benched Pokemon gusted up (or none). */
-export function gustedCopy(state: GameState, player: PlayerId, slot: 'active' | number): GameState {
-  const copy = structuredClone({ ...state, log: [] });
-  const opponent = copy.players[other(player)];
-  if (slot !== 'active') {
-    const incoming = opponent.bench[slot];
-    if (incoming && opponent.active) {
-      opponent.bench[slot] = opponent.active;
-      opponent.active = incoming;
-    }
-  }
-  return copy;
+/**
+ * The game with this opposing Benched Pokemon gusted up (or as it is), for reading only: nothing is copied
+ * but what the switch changes.
+ */
+export function gustedView(state: GameState, player: PlayerId, slot: 'active' | number): GameState {
+  if (slot === 'active') return state;
+  const them = other(player);
+  const side = state.players[them];
+  const incoming = side.bench[slot];
+  if (!incoming || !side.active) return state;
+  const bench = side.bench.slice();
+  bench[slot] = side.active;
+  return { ...state, players: { ...state.players, [them]: { ...side, active: incoming, bench } } };
 }
 
 /**
@@ -1058,13 +1059,15 @@ export function estimateAttackDamage(
   { addon = 'any' }: { addon?: 'any' | 'free' } = {},
 ): number {
   if (target !== 'active' && !state.players[other(player)].bench[target]) return 0;
-  const copy = gustedCopy(state, player, target);
+  const { attack } = entry;
+  const effect = ATTACK_EFFECTS[`${entry.source.card.name}|${attack.name}`];
+  let copy = gustedView(state, player, target);
+  // Only an effect's own code could change anything, so only then is the game copied.
+  if (effect?.damage || effect?.addon) copy = structuredClone({ ...copy, log: [] });
   const opponent = copy.players[other(player)];
   const attacker = copy.players[player].active;
   const defender = opponent.active;
   if (!attacker || !defender) return 0;
-  const { attack } = entry;
-  const effect = ATTACK_EFFECTS[`${entry.source.card.name}|${attack.name}`];
   // Printed numbers that aren't what the attack does at least.
   const printed = attack.damageSuffix === '×' || attack.damageSuffix === '-' ? 0 : attack.damage;
   let damage = printed;

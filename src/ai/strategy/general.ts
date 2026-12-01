@@ -3,6 +3,9 @@ import type { GeneralStrategy } from './types';
 /** The game counts as late once either player has this many Prize cards left, or fewer. */
 export const LATE_GAME_PRIZES = 3;
 
+/** A Pokemon in `swapWhenDamaged` counts as damaged at this share of its HP left, or less. */
+export const DAMAGED_SHARE = 0.5;
+
 /** The order of play and the preferences every deck follows. Filled in as the instructions are given. */
 export const GENERAL_STRATEGY: GeneralStrategy = {
   sequence: [],
