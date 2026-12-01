@@ -1156,10 +1156,7 @@ export function applyAction(state: GameState, action: Action): GameState {
         };
         return next;
       }
-      if (effect?.addon && action.addon === true) {
-        if (!effect.addon.available(context)) return state;
-        effect.addon.pay(context);
-      }
+      if (effect?.addon && action.addon === true && !effect.addon.available(context)) return state;
 
       next.turnFlags.attacked = true;
 
@@ -1172,6 +1169,9 @@ export function applyAction(state: GameState, action: Action): GameState {
         afterAttack(next, action.player);
         break;
       }
+
+      // The attack goes ahead, so the add-on is paid now (a failed Confusion flip costs nothing).
+      if (effect?.addon && action.addon === true) effect.addon.pay(context);
 
       next.lastAttack = {
         seq: (state.lastAttack?.seq ?? 0) + 1,

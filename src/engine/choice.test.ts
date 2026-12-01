@@ -14,6 +14,7 @@ import {
   basicEnergyOf,
   mainState,
   makeMon,
+  rngFor,
   withActive,
   withBench,
   withHand,
@@ -796,6 +797,25 @@ describe('Metallic Hammer (an optional attack add-on)', () => {
     const cannot = attackWith([metal.id, metal.id, fire.id, fire.id]);
     expect(cannot.pendingConfirm).toBeNull();
     expect(cannot.turnFlags.attacked).toBe(false);
+  });
+
+  it('Confused: the add-on is paid only if the flip is heads', () => {
+    const confusedAnswer = (flip: 'heads' | 'tails') => {
+      const asked = attackWith(fourMetal);
+      asked.players.player.active!.status = ['Confused'];
+      asked.rngState = rngFor(flip);
+      return answer(asked, true);
+    };
+    // Tails: the attack doesn't happen, so nothing is discarded; Metagross only hurts itself.
+    const failed = confusedAnswer('tails');
+    expect(failed.players.player.active!.energyCards).toEqual(fourMetal);
+    expect(failed.players.player.active!.damageCounters).toBe(3);
+    expect(failed.players.bot.active!.damageCounters).toBe(0);
+    expect(failed.turn).toBe('bot');
+    // Heads: paid as usual, and the 300 damage lands.
+    const hit = confusedAnswer('heads');
+    expect(hit.players.player.active!.energyCards).toEqual([metal.id]);
+    expect(hit.players.bot.active!.damageCounters).toBe(30);
   });
 
   it('the bot takes it only when it is what Knocks the Defending Pokémon Out', () => {
