@@ -26,7 +26,12 @@ selector. **One `.txt` file per deck.**
   ```
 
 - Each card line is `quantity Name SET number`. Section headers and
-  `Total Cards: …` are ignored by the parser. Unrecognized lines are skipped.
+  `Total Cards: …` are ignored by the parser.
+- A printing that isn't in the card data is replaced by a card of the same name
+  (from the same set if there is one). Lines naming no known card are left out,
+  and a deck that ends up short of 60 cards is replaced by the starter deck in
+  a game. `npm test` fails if a deck here doesn't import all 60 cards, or if a
+  substitute had to be guessed between different cards of one name.
 - Add or remove files to curate the list. No code changes needed.
 
 ## AI configuration (optional)

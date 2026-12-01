@@ -28,6 +28,48 @@
       "profile": "standard",
       "instructions": [],
       "params": {}
+    },
+    {
+      "deckName": "Basic Box",
+      "tagline": "",
+      "profile": "standard",
+      "instructions": [],
+      "params": {}
+    },
+    {
+      "deckName": "Hydrapple",
+      "tagline": "",
+      "profile": "standard",
+      "instructions": [],
+      "params": {}
+    },
+    {
+      "deckName": "Mega Lopunny",
+      "tagline": "",
+      "profile": "standard",
+      "instructions": [],
+      "params": {}
+    },
+    {
+      "deckName": "Mega Lucario",
+      "tagline": "",
+      "profile": "standard",
+      "instructions": [],
+      "params": {}
+    },
+    {
+      "deckName": "Slowking",
+      "tagline": "",
+      "profile": "standard",
+      "instructions": [],
+      "params": {}
+    },
+    {
+      "deckName": "N Zoroark",
+      "tagline": "",
+      "profile": "standard",
+      "instructions": [],
+      "params": {}
     }
   ]
 }

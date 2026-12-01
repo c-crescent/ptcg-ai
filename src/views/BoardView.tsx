@@ -1348,11 +1348,15 @@ function SetupIntro() {
   return (
     <>
       {coin ? (
-        <CoinToss key={coin.id} result={coin.won ? 'heads' : 'tails'} delay={coin.delay} />
+        <CoinToss
+          key={`coin-${coin.id}`}
+          result={coin.won ? 'heads' : 'tails'}
+          delay={coin.delay}
+        />
       ) : null}
       {notice ? (
         <BoardBanner
-          key={notice.id}
+          key={`notice-${notice.id}`}
           text={notice.text.split('|')[1]}
           delay={notice.delay}
           tone={notice.text.startsWith('you') ? 'you' : 'them'}

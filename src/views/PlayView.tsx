@@ -3,6 +3,70 @@ import { useGameStore, type SavedDeck } from '../store/gameStore';
 import { deckListText, parseDeckList } from '../cards/decklist';
 import { OPPONENT_DECKS } from '../opponents';
 
+/** Which decks the left column offers the player: their saved ones, or the bot decks. */
+type DeckTab = 'mine' | 'bot';
+
+const HEADING = 'text-xs font-bold uppercase tracking-wide 2xl:text-sm 2xl:tracking-[0.2em]';
+
+/** A selectable deck in one of the lists, with a button that shows its deck list. */
+function DeckTile({
+  name,
+  detail,
+  active,
+  onSelect,
+  onView,
+}: {
+  name: string;
+  detail?: string;
+  active: boolean;
+  onSelect: () => void;
+  onView: () => void;
+}) {
+  return (
+    <li>
+      <div
+        className={`flex items-center rounded-xl border transition-colors ${
+          active
+            ? 'border-amber-400 bg-amber-400/10'
+            : 'border-white/10 bg-white/[0.02] hover:border-white/30'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onSelect}
+          aria-pressed={active}
+          className="flex min-w-0 flex-1 items-center px-4 py-3 text-left"
+        >
+          <div className="min-w-0">
+            <div className="truncate text-base font-semibold text-slate-100">{name}</div>
+            {detail && <div className="truncate text-xs text-slate-400">{detail}</div>}
+          </div>
+        </button>
+        <button
+          type="button"
+          onClick={onView}
+          aria-label={`View ${name} deck list`}
+          className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 text-slate-300 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-4 w-4"
+            aria-hidden
+          >
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+      </div>
+    </li>
+  );
+}
+
 export function PlayView() {
   const savedDecks = useGameStore((s) => s.savedDecks);
   const setView = useGameStore((s) => s.setView);
@@ -26,14 +90,22 @@ export function PlayView() {
       ? selectedOpponentId
       : (OPPONENT_DECKS[0]?.id ?? null);
 
-  const selectedPlayerDeck = decks.find((deck) => deck.id === activeId) ?? null;
+  // The left column's bot decks keep their own selection: the deck highlighted on the open tab is played.
+  const [tab, setTab] = useState<DeckTab>('mine');
+  const [selectedBorrowedId, setSelectedBorrowedId] = useState<string | null>(null);
+  const activeBorrowedId = selectedBorrowedId ?? OPPONENT_DECKS[0]?.id ?? null;
+
+  const selectedPlayerDeck =
+    (tab === 'mine'
+      ? decks.find((deck) => deck.id === activeId)
+      : OPPONENT_DECKS.find((deck) => deck.id === activeBorrowedId)) ?? null;
   const selectedBotDeck = OPPONENT_DECKS.find((deck) => deck.id === activeOpponentId) ?? null;
 
   const [importOpen, setImportOpen] = useState(false);
   const [importName, setImportName] = useState('');
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
-  const [viewDeck, setViewDeck] = useState<SavedDeck | null>(null);
+  const [viewDeck, setViewDeck] = useState<Pick<SavedDeck, 'name' | 'cards'> | null>(null);
   const [copied, setCopied] = useState(false);
 
   const openImport = () => {
@@ -58,7 +130,7 @@ export function PlayView() {
     setImportError(null);
   };
 
-  const openViewDeck = (deck: SavedDeck) => {
+  const openViewDeck = (deck: Pick<SavedDeck, 'name' | 'cards'>) => {
     setViewDeck(deck);
     setImportOpen(false);
     setCopied(false);
@@ -91,24 +163,64 @@ export function PlayView() {
         <p className="text-sm text-slate-400">Select a deck to battle with.</p>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-4 md:grid-cols-[1fr_auto_1fr]">
-        {/* Left: user deck selection */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        {/* Left: the player's deck, one of their own or a bot deck */}
         <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-          <div className="mb-3 flex h-8 items-center px-1">
-            <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-300">
-              My decks ({decks.length})
-            </h2>
-            <button
-              type="button"
-              onClick={openImport}
-              className="ml-auto rounded-md border border-amber-400/60 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-300 transition-colors hover:bg-amber-400/15"
+          <div className="mb-3 flex h-8 items-center gap-2 px-1">
+            <div
+              role="tablist"
+              aria-label="Your deck"
+              className="flex h-full min-w-0 gap-3 2xl:gap-4"
             >
-              Import
-            </button>
+              {(
+                [
+                  ['mine', 'My decks', decks.length],
+                  ['bot', 'Bot decks', OPPONENT_DECKS.length],
+                ] as const
+              ).map(([id, label, count]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  onClick={() => setTab(id)}
+                  className={`whitespace-nowrap border-b-2 transition-colors ${HEADING} ${
+                    tab === id
+                      ? 'border-amber-400 text-slate-100'
+                      : 'border-transparent text-slate-500 hover:text-slate-300'
+                  }`}
+                >
+                  {label}
+                  <span className="hidden xl:inline">&nbsp;({count})</span>
+                </button>
+              ))}
+            </div>
+            {tab === 'mine' && (
+              <button
+                type="button"
+                onClick={openImport}
+                className="ml-auto rounded-md border border-amber-400/60 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-300 transition-colors hover:bg-amber-400/15"
+              >
+                Import
+              </button>
+            )}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            {decks.length === 0 ? (
+          <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto pr-1">
+            {tab === 'bot' ? (
+              <ul className="space-y-2">
+                {OPPONENT_DECKS.map((deck) => (
+                  <DeckTile
+                    key={deck.id}
+                    name={deck.name}
+                    detail={deck.ai.tagline}
+                    active={deck.id === activeBorrowedId}
+                    onSelect={() => setSelectedBorrowedId(deck.id)}
+                    onView={() => openViewDeck(deck)}
+                  />
+                ))}
+              </ul>
+            ) : decks.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/10 p-6 text-center">
                 <p className="text-sm text-slate-400">You don&apos;t have any saved decks yet.</p>
                 <button
@@ -121,54 +233,16 @@ export function PlayView() {
               </div>
             ) : (
               <ul className="space-y-2">
-                {decks.map((deck) => {
-                  const active = deck.id === activeId;
-                  return (
-                    <li key={deck.id}>
-                      <div
-                        className={`flex items-center rounded-xl border transition-colors ${
-                          active
-                            ? 'border-amber-400 bg-amber-400/10'
-                            : 'border-white/10 bg-white/[0.02] hover:border-white/30'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedId(deck.id)}
-                          aria-pressed={active}
-                          className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-left"
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-base font-semibold text-slate-100">
-                              {deck.name}
-                            </div>
-                            <div className="text-xs text-slate-400">{deck.cards.length} cards</div>
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openViewDeck(deck)}
-                          aria-label={`View ${deck.name} deck list`}
-                          className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 text-slate-300 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="h-4 w-4"
-                            aria-hidden
-                          >
-                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-                            <circle cx="12" cy="12" r="3" />
-                          </svg>
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
+                {decks.map((deck) => (
+                  <DeckTile
+                    key={deck.id}
+                    name={deck.name}
+                    detail={`${deck.cards.length} cards`}
+                    active={deck.id === activeId}
+                    onSelect={() => setSelectedId(deck.id)}
+                    onView={() => openViewDeck(deck)}
+                  />
+                ))}
               </ul>
             )}
           </div>
@@ -200,9 +274,7 @@ export function PlayView() {
         {/* Right: bot deck selection */}
         <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <div className="mb-3 flex h-8 items-center px-1">
-            <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-300">
-              Bot decks ({OPPONENT_DECKS.length})
-            </h2>
+            <h2 className={`${HEADING} text-slate-300`}>Bot decks ({OPPONENT_DECKS.length})</h2>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -212,58 +284,16 @@ export function PlayView() {
               </div>
             ) : (
               <ul className="space-y-2">
-                {OPPONENT_DECKS.map((deck) => {
-                  const active = deck.id === activeOpponentId;
-                  return (
-                    <li key={deck.id}>
-                      <div
-                        className={`flex items-center rounded-xl border transition-colors ${
-                          active
-                            ? 'border-amber-400 bg-amber-400/10'
-                            : 'border-white/10 bg-white/[0.02] hover:border-white/30'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedOpponentId(deck.id)}
-                          aria-pressed={active}
-                          className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left"
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-base font-semibold text-slate-100">
-                              {deck.name}
-                            </div>
-                            {deck.ai.tagline && (
-                              <div className="truncate text-xs text-slate-400">
-                                {deck.ai.tagline}
-                              </div>
-                            )}
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openViewDeck(deck)}
-                          aria-label={`View ${deck.name} deck list`}
-                          className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 text-slate-300 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="h-4 w-4"
-                            aria-hidden
-                          >
-                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-                            <circle cx="12" cy="12" r="3" />
-                          </svg>
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
+                {OPPONENT_DECKS.map((deck) => (
+                  <DeckTile
+                    key={deck.id}
+                    name={deck.name}
+                    detail={deck.ai.tagline}
+                    active={deck.id === activeOpponentId}
+                    onSelect={() => setSelectedOpponentId(deck.id)}
+                    onView={() => openViewDeck(deck)}
+                  />
+                ))}
               </ul>
             )}
           </div>

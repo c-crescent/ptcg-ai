@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { CARD_DB, CARD_LIST } from './data';
+import { deckListText, parseDeckList, readDeckList } from './decklist';
+import { OPPONENT_DECKS } from '../opponents';
+
+const names = (text: string) => parseDeckList(text).map((id) => CARD_DB[id].name);
+
+describe('deck list import', () => {
+  it('takes the listed printing when it is in the data', () => {
+    expect(readDeckList('2 Abra TWM 80')).toEqual({
+      cards: ['TWM-80', 'TWM-80'],
+      substitutions: [],
+      unmatched: [],
+    });
+  });
+
+  it('substitutes a card of the same name for a missing printing', () => {
+    const result = readDeckList('3 Ultra Ball MEG 131');
+    expect(result.cards.map((id) => CARD_DB[id].name)).toEqual(Array(3).fill('Ultra Ball'));
+    expect(result.substitutions).toEqual([
+      { line: '3 Ultra Ball MEG 131', id: result.cards[0], guessed: false },
+    ]);
+    expect(result.unmatched).toEqual([]);
+  });
+
+  it('says when the substitute is a guess between different cards of one name', () => {
+    const [substitution] = readDeckList('1 Abra XYZ 999').substitutions;
+    expect(substitution.guessed).toBe(true);
+    // The requested set wins when it has a card of that name.
+    expect(readDeckList('1 Abra TWM 999').cards).toEqual(['TWM-80']);
+  });
+
+  it('trusts the name over a number that belongs to another card', () => {
+    expect(names('1 Ultra Ball TWM 80')).toEqual(['Ultra Ball']);
+  });
+
+  it.each([
+    ['1 Poke Pad POR 81', 'Poké Pad'],
+    ['1 boss’s  orders MEG 114', "Boss's Orders"],
+    ['1 Basic {D} Energy MEE 7', 'Darkness Energy'],
+    ['1 Basic Fire Energy', 'Fire Energy'],
+    ['1x Ultra Ball', 'Ultra Ball'],
+    ['1 x Ultra Ball SVI 196', 'Ultra Ball'],
+    ['* 1 Ultra Ball SVI 196', 'Ultra Ball'],
+    ['1 Ultra Ball (SVI 196)', 'Ultra Ball'],
+    ['1 Ultra Ball svi 0196 PH', 'Ultra Ball'],
+    ['1 Fezandipiti ex PR-SV 123', 'Fezandipiti ex'],
+  ])('reads "%s"', (line, name) => {
+    expect(names(line)).toEqual([name]);
+  });
+
+  it('ignores headers and reports the card lines it could not place', () => {
+    const result = readDeckList(
+      '﻿Pokémon: 1\r\n1 Abra TWM 80\r\n\r\nTrainer (1)\r\n1 Not A Card ABC 1\r\nTotal Cards: 2',
+    );
+    expect(result.cards).toEqual(['TWM-80']);
+    expect(result.unmatched).toEqual(['1 Not A Card ABC 1']);
+  });
+
+  it('finds every card of the data by its own name and printing, and after an export', () => {
+    const ids = CARD_LIST.map((card) => card.id);
+    for (const card of CARD_LIST) {
+      const [set, number] = card.id.split(/-(.*)/);
+      expect(parseDeckList(`1 ${card.name} ${set} ${number}`)).toEqual([card.id]);
+    }
+    expect(parseDeckList(deckListText(ids)).sort()).toEqual([...ids].sort());
+  });
+
+  // A deck that is not 60 cards is silently replaced by the starter deck when a game begins.
+  it.each(OPPONENT_DECKS.map((deck) => [deck.name, deck.deckList]))(
+    'imports all 60 cards of the %s deck, guessing none',
+    (_, deckList) => {
+      const result = readDeckList(deckList);
+      expect(result.unmatched).toEqual([]);
+      expect(result.substitutions.filter((substitution) => substitution.guessed)).toEqual([]);
+      expect(result.cards).toHaveLength(60);
+    },
+  );
+});

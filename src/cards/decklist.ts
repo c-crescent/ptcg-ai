@@ -37,38 +37,144 @@ export function deckListText(deck: string[]): string {
   return lines.join('\n');
 }
 
-/** Parse a standard deck-list string into an array of card ids. */
-export function parseDeckList(text: string): string[] {
-  const cards: string[] = [];
-  for (const rawLine of text.split('\n')) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    if (/^(pok[eé]mon|trainer|energy|total cards)\b/i.test(line)) continue;
+/** A line whose printing isn't in the card data, so another card of the same name stands in. */
+export interface Substitution {
+  line: string;
+  id: string;
+  /**
+   * The card data has different cards under this name (e.g. two Abras with other attacks) and the
+   * line doesn't say which is meant, so the stand-in may not be the card that was listed.
+   */
+  guessed: boolean;
+}
 
-    const full = line.match(/^(\d+)\s+(.+?)\s+([A-Za-z0-9]+)\s+([A-Za-z0-9]+)$/);
-    if (full) {
-      const quantity = Number.parseInt(full[1], 10);
-      const name = full[2].trim();
-      const byId = CARD_DB[`${full[3]}-${full[4]}`];
-      const card =
-        byId ?? CARD_LIST.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase());
-      if (card) {
-        for (let i = 0; i < quantity; i += 1) cards.push(card.id);
-      }
+export interface DeckListResult {
+  cards: string[];
+  substitutions: Substitution[];
+  /** Card lines (they start with a quantity) that no card could be found for; they are left out. */
+  unmatched: string[];
+}
+
+/** The energy symbols used by some deck exports, e.g. "Basic {D} Energy". */
+const ENERGY_SYMBOLS: Record<string, string> = {
+  c: 'colorless',
+  d: 'darkness',
+  f: 'fighting',
+  g: 'grass',
+  l: 'lightning',
+  m: 'metal',
+  n: 'dragon',
+  p: 'psychic',
+  r: 'fire',
+  w: 'water',
+};
+
+/** The form names are compared in: no case, accents, curly quotes or doubled spaces. */
+function nameKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[‘’`´]/g, "'")
+    .replace(/[‐-―]/g, '-')
+    .replace(/[{[]([cdfglmnprw])[}\]]/g, (_, symbol: string) => ENERGY_SYMBOLS[symbol])
+    .replace(/\s+/g, ' ')
+    .replace(/^basic (.+ energy)$/, '$1')
+    .trim();
+}
+
+const CARDS_BY_NAME = new Map<string, CardDef[]>();
+for (const card of CARD_LIST) {
+  const key = nameKey(card.name);
+  CARDS_BY_NAME.set(key, [...(CARDS_BY_NAME.get(key) ?? []), card]);
+}
+
+/** Everything that matters in play: printings that agree on it are the same card. */
+function playSignature(card: CardDef): string {
+  const { supertype, subtypes, hp, type, weakness, resistance, retreat } = card;
+  const { attacks, abilities, provides, text } = card;
+  return JSON.stringify([
+    supertype,
+    subtypes,
+    hp,
+    type,
+    weakness,
+    resistance,
+    retreat,
+    attacks,
+    abilities,
+    provides,
+    // A Pokemon's text only repeats its Abilities, and basic Energy printings word theirs freely.
+    supertype === 'Pokemon' || subtypes?.includes('Basic') ? undefined : text,
+  ]);
+}
+
+interface Match {
+  card: CardDef;
+  /** The listed printing itself is not in the data. */
+  substituted: boolean;
+  guessed: boolean;
+}
+
+/** The card a name (and printing, when the line gives one) stands for. */
+function findCard(name: string, set?: string, number?: string): Match | null {
+  const key = nameKey(name);
+  const printing = set && number ? CARD_DB[`${set}-${number}`] : undefined;
+  if (printing && nameKey(printing.name) === key) {
+    return { card: printing, substituted: false, guessed: false };
+  }
+  const named = CARDS_BY_NAME.get(key);
+  if (!named) {
+    // An unknown spelling of a printing that does exist.
+    return printing ? { card: printing, substituted: true, guessed: true } : null;
+  }
+  const sameSet = named.filter((card) => card.id.startsWith(`${set}-`));
+  const candidates = sameSet.length > 0 ? sameSet : named;
+  return {
+    card: candidates[0],
+    substituted: set !== undefined,
+    guessed: new Set(named.map(playSignature)).size > 1,
+  };
+}
+
+/** "4 Name SET 123": the set may be a promo code (PR-SV), the number may have letters (TG05). */
+const PRINTING_LINE =
+  /^(.+?)\s+([A-Za-z0-9]{2,6}(?:-[A-Za-z]{2,4})?)\s+([A-Za-z]{0,3}\d{1,4}[a-z]?)$/;
+
+/** Parse a standard deck-list string, reporting the cards that had to be substituted or left out. */
+export function readDeckList(text: string): DeckListResult {
+  const result: DeckListResult = { cards: [], substitutions: [], unmatched: [] };
+  for (const rawLine of text.split(/\r\n|\r|\n/)) {
+    // Section headers, totals and comments have no quantity in front.
+    const line = rawLine.trim();
+    const entry = line.match(/^(?:[*•-]\s*)?(\d+)\s*[x×]?\s+(.+)$/i);
+    if (!entry) continue;
+    const quantity = Number.parseInt(entry[1], 10);
+    // Foil markers some exports add ("PH", "*"), and brackets around the set and number.
+    const rest = entry[2]
+      .replace(/(\s+(PH|\*+|\(PH\)))+$/, '')
+      .replace(/\(([A-Za-z0-9-]+\s+[A-Za-z0-9]+)\)$/, '$1')
+      .trim();
+
+    const full = rest.match(PRINTING_LINE);
+    const number = full?.[3].replace(/^0+(?=\d)/, '');
+    // The whole rest of the line is tried last: a name can itself look like it ends in a printing.
+    const match =
+      (full && findCard(full[1], full[2].toUpperCase(), number?.toUpperCase())) ?? findCard(rest);
+    if (!match) {
+      result.unmatched.push(line);
       continue;
     }
-
-    const simple = line.match(/^(\d+)\s+(.+)$/);
-    if (simple) {
-      const quantity = Number.parseInt(simple[1], 10);
-      const name = simple[2].trim();
-      const card = CARD_LIST.find(
-        (candidate) => candidate.name.toLowerCase() === name.toLowerCase(),
-      );
-      if (card) {
-        for (let i = 0; i < quantity; i += 1) cards.push(card.id);
-      }
+    for (let i = 0; i < quantity; i += 1) result.cards.push(match.card.id);
+    // A line with no printing is only worth mentioning when the name alone was not enough.
+    if (match.substituted || match.guessed) {
+      result.substitutions.push({ line, id: match.card.id, guessed: match.guessed });
     }
   }
-  return cards;
+  return result;
+}
+
+/** Parse a standard deck-list string into an array of card ids. */
+export function parseDeckList(text: string): string[] {
+  return readDeckList(text).cards;
 }
