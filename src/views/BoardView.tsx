@@ -17,7 +17,7 @@ import { cardImageUrl, preloadCardImage } from '../cards/images';
 import { useCardImageSrc } from '../cards/useCardImageSrc';
 import { CardPopup, PokemonPopup, type PopupTarget } from './PokemonPopup';
 import { DeckSearchPopup } from './DeckSearchPopup';
-import { AbilityUsedBadge, DamageBadge, StatusPills } from '../ui/PokemonBadges';
+import { AbilityUsedBadge, DamageBadge, EnergyAmountBadge, StatusPills } from '../ui/PokemonBadges';
 import type { StatusCondition } from '../engine/types';
 import { ORDER, playAnimation, useAnimationsBusy } from '../ui/animationQueue';
 import { Presence } from '../ui/Presence';
@@ -42,6 +42,7 @@ import {
   stadiumEffectUnavailableReason,
 } from '../engine/abilities';
 import { heldAttachable } from '../engine/choice';
+import { energyFrom } from '../engine/passives';
 import type {
   ChoiceOption,
   PendingAttach,
@@ -922,21 +923,23 @@ function PokemonUnit({
 
   const energy = pokemon.energyCards;
   const tools = pokemon.tools;
+  // How much each Energy card provides right now, one digit each (Wild Growth makes a Grass Energy "2").
+  const provided = useGameStore((s) =>
+    energy.map((cardId) => energyFrom(s.state, pokemon, cardId).length).join(''),
+  );
   const reserve = Math.max(energy.length, tools.length);
   const left = balanced ? reserve : energy.length;
   const right = balanced ? reserve : tools.length;
 
   // While placing a card from the hand, or choosing a replacement Active, a click anywhere on the unit
   // acts on the Pokemon; otherwise a strip opens the details of the attached card.
-  const energyPick = (index: number) =>
+  const attachedPick = (kind: 'energy' | 'tool', index: number) =>
     choice
-      ? find(
-          (o) => o.kind === 'energy' && o.owner === owner && o.slot === target && o.index === index,
-        )
+      ? find((o) => o.kind === kind && o.owner === owner && o.slot === target && o.index === index)
       : -1;
   const stripClick = (kind: 'energy' | 'tool', index: number) => () => {
-    if (kind === 'energy' && energyPick(index) >= 0) {
-      toggle(energyPick(index)); // a card effect is asking for this Energy
+    if (attachedPick(kind, index) >= 0) {
+      toggle(attachedPick(kind, index)); // a card effect is asking for this card
       return;
     }
     const direct = onPokemon(target, owner);
@@ -987,11 +990,15 @@ function PokemonUnit({
           }
           cardId={cardId}
           onClick={stripClick(kind, index)}
-          selected={kind === 'energy' && picks.includes(energyPick(index))}
-          choosable={kind === 'energy' && energyPick(index) >= 0}
+          selected={picks.includes(attachedPick(kind, index))}
+          choosable={attachedPick(kind, index) >= 0}
           size={{ width: '100%', height: '100%' }}
         >
           <CardFace cardId={cardId} />
+          {kind === 'energy' && !hidden && Number(provided[index]) > 1 ? (
+            // In the part of the strip that stays visible beside the Pokemon.
+            <EnergyAmountBadge amount={Number(provided[index])} />
+          ) : null}
         </Slot>
       </StripFrame>
     );
@@ -2364,10 +2371,14 @@ function LegendaryStadium({
   left,
   right,
   onClick,
+  choosable,
+  selected,
 }: {
   left: string;
   right: string;
   onClick?: () => void;
+  choosable?: boolean;
+  selected?: boolean;
 }) {
   const scale = 0.8;
   const half = `calc(var(--cw) * ${scale})`;
@@ -2394,6 +2405,8 @@ function LegendaryStadium({
             key={cardId}
             cardId={cardId}
             onClick={onClick}
+            choosable={choosable}
+            selected={selected}
             size={{ width: half, aspectRatio: '5 / 7' }}
           >
             <CardFace cardId={cardId} />
@@ -2494,6 +2507,12 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
   const stadiumOwner = useGameStore((s) => s.state.stadiumOwner);
   const [holdStaged, setHoldStaged] = useState(false);
   const openStadium = useContext(StadiumContext);
+  // A card effect asking for the Stadium: clicking it picks it instead of opening its details.
+  const { choice, picks, find, toggle } = useContext(ChoiceContext);
+  const stadiumPick = choice ? find((option) => option.kind === 'stadium') : -1;
+  const choosable = stadiumPick >= 0;
+  const selected = picks.includes(stadiumPick);
+  const clickStadium = choosable ? () => toggle(stadiumPick) : openStadium;
   // Report this section's height: it is the size of the hover preview, which the popup art matches.
   const sectionRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -2521,7 +2540,13 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
           {stadium ? (
             <StadiumFrame key={stadium} stadiumId={stadium}>
               {stadiumPartner ? (
-                <LegendaryStadium left={stadium} right={stadiumPartner} onClick={openStadium} />
+                <LegendaryStadium
+                  left={stadium}
+                  right={stadiumPartner}
+                  onClick={clickStadium}
+                  choosable={choosable}
+                  selected={selected}
+                />
               ) : (
                 <Slot
                   track={{
@@ -2532,7 +2557,9 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
                     owner: stadiumOwner ?? undefined,
                   }}
                   cardId={stadium}
-                  onClick={openStadium}
+                  onClick={clickStadium}
+                  choosable={choosable}
+                  selected={selected}
                 >
                   <CardFace cardId={stadium} />
                 </Slot>

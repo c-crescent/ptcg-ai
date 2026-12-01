@@ -80,6 +80,8 @@ export interface CardFilter {
   evolution?: boolean;
   /** true: only Pokemon without a Rule Box (no ex, Mega, Tera, V ...). */
   noRuleBox?: boolean;
+  /** At least one of these must also match: "any combination of [G] Pokemon and Basic [G] Energy". */
+  anyOf?: CardFilter[];
 }
 
 /** Where the cards a search takes go. */
@@ -135,7 +137,11 @@ export type ChoiceOption =
   /** A card in a discard pile (the pile is opened for the choice). */
   | { kind: 'discard'; owner: PlayerId; cardId: string; index: number }
   /** An Energy card attached to a Pokemon. */
-  | { kind: 'energy'; owner: PlayerId; slot: 'active' | number; index: number; cardId: string };
+  | { kind: 'energy'; owner: PlayerId; slot: 'active' | number; index: number; cardId: string }
+  /** A Pokemon Tool attached to a Pokemon. */
+  | { kind: 'tool'; owner: PlayerId; slot: 'active' | number; index: number; cardId: string }
+  /** The Stadium in play (both halves of a Legendary Stadium are the one option). */
+  | { kind: 'stadium'; cardId: string };
 
 /**
  * A card effect that is waiting for a player to pick Pokemon, hand cards or attached Energy (see
@@ -242,7 +248,7 @@ export interface PokemonInPlay {
   card: CardDef;
   /** Damage is counter-based: damage in HP = damageCounters * 10. */
   damageCounters: number;
-  /** Attached Energy cards (card ids), in the order attached. Types come from attachedEnergy(). */
+  /** Attached Energy cards (card ids), in the order attached. What they provide: energyOn() in passives.ts. */
   energyCards: string[];
   /** Cards this Pokemon evolved from (card ids, oldest first); discarded with it when Knocked Out. */
   evolvedFrom: string[];
@@ -255,6 +261,8 @@ export interface PokemonInPlay {
   tools: string[];
   /** Attack effects that last until a later turn (see PokemonEffect). */
   effects?: PokemonEffect[];
+  /** An effect Knocked it Out (Destined Fight): it is not "Knocked Out by damage from an attack". */
+  knockedOutByEffect?: boolean;
 }
 
 export type PlayerId = 'player' | 'bot';
@@ -358,6 +366,8 @@ export interface GameState {
   pendingPromotions: PlayerId[];
   /** What to do once every pending promotion is done. */
   promotionResume: { kind: 'checkup' | 'nextTurn' | 'continue'; player: PlayerId } | null;
+  /** The attack in progress damaged this Pokemon: Tools that act on that wait until the attack is done. */
+  damagedByAttack?: { attacker: string; defender: string } | null;
   /** A deck search waiting for its player to choose (see PendingSearch). */
   pendingSearch: PendingSearch | null;
   /** A choice of Pokemon / cards waiting for its player (see PendingChoice). */

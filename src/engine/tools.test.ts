@@ -262,7 +262,7 @@ describe('Handheld Fan (move an Energy from the Attacking Pokémon to its Bench)
     expect(chooseAction(asked, 'bot').type).toBe('ResolveChoice');
   });
 
-  it("doesn't lose a second question: a Fan choice before Bounce Back's own is asked first, then the next", () => {
+  it("doesn't lose a second question: Bounce Back's own choice is asked first, then the Fan's", () => {
     const bounce = CARD_LIST.find(
       (c) => c.name === 'Metagross' && (c.attacks ?? []).some((a) => a.name === 'Bounce Back'),
     )!;
@@ -279,11 +279,12 @@ describe('Handheld Fan (move an Energy from the Attacking Pokémon to its Bench)
       player: 'player',
       attackIndex: bounce.attacks!.findIndex((a) => a.name === 'Bounce Back'),
     });
-    expect(state.pendingChoice!.source).toBe('Handheld Fan'); // first
-    state = answer(state, [0]); // one of the 2 Energy (forced bench: only Solrock)
-    expect(state.pendingChoice?.source).toBe('Bounce Back'); // then the new Active
+    expect(state.pendingChoice!.source).toBe('Bounce Back'); // the attack's effect first
     state = answer(state, [1]);
     expect(state.players.bot.active!.card.name).toBe('Lunatone');
+    expect(state.pendingChoice!.source).toBe('Handheld Fan'); // the Tool still saw the damage
+    expect(state.turn).toBe('player');
+    state = answer(state, [0]); // one of the 2 Energy (forced Bench: only Solrock)
     expect(state.turn).toBe('bot');
   });
 });

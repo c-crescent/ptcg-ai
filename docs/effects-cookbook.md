@@ -5,26 +5,26 @@ needs a new mechanism: say so in `docs/card-effects.md` (the "missing features" 
 
 ## Where things live
 
-| What                                                                                                                                                                                                                   | File                                                                          |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Small shared functions (`other`, `log`, `inPlay`, `drawUpTo`, `flipCoinLogged`, `healDamage`, `shuffleHandIntoDeck`, `energyTypesOf`, `isBasicPokemon`, `isBasicEnergy(OfType)`, `pokemonAt`, `stadiumName`, `hasTag`) | `engine/helpers.ts` (imports nothing from the engine, so anything may use it) |
-| Trainer cards, attack effects, choice handlers (`TRAINER_EFFECTS`, `ATTACK_EFFECTS`, `CHOICE_HANDLERS`)                                                                                                                | `engine/effects.ts`                                                           |
-| Activated / hand / on-play Abilities and activated Stadium effects (`IMPLEMENTATIONS`, `HAND_ABILITIES`, `ON_PLAY_ABILITIES`, `STADIUM_EFFECTS`)                                                                       | `engine/abilities.ts`                                                         |
-| Deck search (filters, scopes, modes)                                                                                                                                                                                   | `engine/search.ts` (+ `DeckSearchPopup.tsx`)                                  |
-| Picking Pokémon / hand cards / Energy / discard cards                                                                                                                                                                  | `engine/choice.ts`                                                            |
-| Passive modifiers (HP, retreat cost, damage / effect prevention, Abilities off)                                                                                                                                        | `engine/passives.ts`                                                          |
-| Effects that last until a later turn                                                                                                                                                                                   | `engine/lasting.ts`                                                           |
-| Pokémon Tool queries (HP, retreat, Prize reduction, Jamming Tower switch-off); damage triggers (Lucky Helmet, Handheld Fan) are `onActivePokemonDamaged` in `effects.ts`                                               | `engine/tools.ts`                                                             |
-| Legendary (two-half) Stadiums                                                                                                                                                                                          | `engine/legendary.ts`                                                         |
-| The rules and the `applyAction` reducer                                                                                                                                                                                | `engine/actions.ts`                                                           |
-| Test helpers (`cardNamed`, `mainState`, `makeMon`, `withActive`, `withBench`, `withHand`, `advanceTo`, `nextTurn`, ...)                                                                                                | `engine/testUtils.ts`                                                         |
+| What                                                                                                                                                                                                  | File                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Small shared functions (`other`, `log`, `inPlay`, `drawUpTo`, `flipCoinLogged`, `healDamage`, `shuffleHandIntoDeck`, `isBasicPokemon`, `isBasicEnergy(OfType)`, `pokemonAt`, `stadiumName`, `hasTag`) | `engine/helpers.ts` (imports nothing from the engine, so anything may use it) |
+| Trainer cards, attack effects, choice handlers (`TRAINER_EFFECTS`, `ATTACK_EFFECTS`, `CHOICE_HANDLERS`)                                                                                               | `engine/effects.ts`                                                           |
+| Activated / hand / on-play Abilities and activated Stadium effects (`IMPLEMENTATIONS`, `HAND_ABILITIES`, `ON_PLAY_ABILITIES`, `STADIUM_EFFECTS`)                                                      | `engine/abilities.ts`                                                         |
+| Deck search (filters, scopes, modes)                                                                                                                                                                  | `engine/search.ts` (+ `DeckSearchPopup.tsx`)                                  |
+| Picking Pokémon / hand cards / Energy / discard cards                                                                                                                                                 | `engine/choice.ts`                                                            |
+| Passive modifiers (HP, retreat cost, damage / effect prevention, Abilities off)                                                                                                                       | `engine/passives.ts`                                                          |
+| Effects that last until a later turn                                                                                                                                                                  | `engine/lasting.ts`                                                           |
+| Pokémon Tool queries (HP, retreat, Prize reduction, Jamming Tower switch-off); damage triggers (Lucky Helmet, Handheld Fan) are `onActivePokemonDamaged` in `effects.ts`                              | `engine/tools.ts`                                                             |
+| Legendary (two-half) Stadiums                                                                                                                                                                         | `engine/legendary.ts`                                                         |
+| The rules and the `applyAction` reducer                                                                                                                                                               | `engine/actions.ts`                                                           |
+| Test helpers (`cardNamed`, `mainState`, `makeMon`, `withActive`, `withBench`, `withHand`, `advanceTo`, `nextTurn`, ...)                                                                               | `engine/testUtils.ts`                                                         |
 
 Effects are keyed by card **name** (`'Cyrano'`, `'Genesect ex|Protect Charge'`), so every printing shares them.
 
 ## Recipes
 
 **"Search your deck for ..."**: `beginSearch(state, deckSearch(player, source, { filter, max, destination, reveal }))`. `filter` takes
-`supertype`, `subtype`, `name`, `nameIncludes`, `type`, `tag`, `maxHp`, `evolution`. Options: `min` (0 lets the player fail to find),
+`supertype`, `subtype`, `name`, `nameIncludes`, `type`, `tag`, `maxHp`, `evolution`, `anyOf` (either of several filters). Options: `min` (0 lets the player fail to find),
 `destination` (`hand`, `bench`, `discard`, `top`, `hold`), `rest` (`shuffle`, `bottom`, `keep`), `distinct: 'type'`, `modes` ("2 Basic or 1
 Evolution"), `then` (a second search after this one). "Look at the top N": `scope: { kind: 'top', count: N }` (build the `PendingSearch`
 by hand). Examples: Cyrano, Poffin, Brock's Scouting, Adventure Lantern.
@@ -33,9 +33,10 @@ by hand). Examples: Cyrano, Poffin, Brock's Scouting, Adventure Lantern.
 logged coin flip.
 
 **"Choose a Pokémon / a card from your hand / an attached Energy / a card in the discard pile"**: `startChoice(state, { player, source, prompt,
-options, min, max, handler })` with options from `pokemonOptions`, `handOptions`, `energyOptions`, `discardOptions`, and a function in
+options, min, max, handler })` with options from `pokemonOptions`, `handOptions`, `energyOptions`, `toolOptions`, `stadiumOptions`, `discardOptions`, and a function in
 `CHOICE_HANDLERS[handler]` that carries the effect out (it may start the next question, and may give `data` forward). A choice with exactly as
-many options as must be picked is made for you. The chooser can be either player (Bounce Back asks the defender). The UI needs no change.
+many options as must be picked is made for you. "You may" is `min: 0` (the handler must accept no pick; give the handler
+a `bot` if the bot should still take it). For "in any way you like", ask once per card (see Aura Jab, Adrena-Brain). The chooser can be either player (Bounce Back asks the defender). The UI needs no change.
 
 **"Look at the top N and attach / take cards"**: `state.pendingAttach = { cards, filter, count: 'one' | 'any', leftover: 'hand' | 'bottom', fixedTarget?,
 optional? }` (see Metal Maker, Ruler's Roar, Crispin).
@@ -56,7 +57,11 @@ Weakness / Resistance); `after` runs once the damage is done. For a search or ch
 
 **A Stadium**: passive: `passives.ts` (it reads `stadiumName(state)`). Used by the player: `STADIUM_EFFECTS`. Two halves (Legendary): automatic by name.
 
-**A Trainer**: `TRAINER_EFFECTS['Name'] = { unavailable?, play }`. `unavailable` is for "you can use this card only if ..."; `play` runs after the
+**Counting attached Energy**: use `energyOn(state, pokemon)` (passives.ts), never `energyCards.length`: one card can
+provide two (Wild Growth). `energyCards` is for moving or discarding cards.
+
+**A Trainer**: `TRAINER_EFFECTS['Name'] = { unavailable?, play }`. `unavailable` is for "you can use this card only if ..." and for a card that could do nothing (`needsDeck`,
+`needsBenchRoom`); `play` runs after the
 card is paid for. The card waits in the play zone until its searches / choices are answered.
 
 ## Adding a card, step by step

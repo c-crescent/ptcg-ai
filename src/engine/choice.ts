@@ -68,11 +68,33 @@ export function energyOptions(
   });
 }
 
+/** Options for the Pokemon Tools attached to `owner`'s Pokemon that pass `test`. */
+export function toolOptions(
+  state: GameState,
+  owner: PlayerId,
+  test: (cardId: string, pokemon: PokemonInPlay) => boolean = () => true,
+): ChoiceOption[] {
+  return pokemonOptions(state, owner).flatMap((option) => {
+    if (option.kind !== 'pokemon') return [];
+    const pokemon = pokemonAt(state, owner, option.slot)!;
+    return pokemon.tools.flatMap((cardId, index) =>
+      test(cardId, pokemon)
+        ? [{ kind: 'tool' as const, owner, slot: option.slot, index, cardId }]
+        : [],
+    );
+  });
+}
+
+/** The Stadium in play as an option (none when there is no Stadium). */
+export function stadiumOptions(state: GameState): ChoiceOption[] {
+  return state.stadium ? [{ kind: 'stadium', cardId: state.stadium }] : [];
+}
+
 export { isBasicEnergy } from './helpers';
 
-/** The Pokemon an option points at (Pokemon and Energy options), or null. */
+/** The Pokemon an option points at (Pokemon, Energy and Tool options), or null. */
 export function optionPokemon(state: GameState, option: ChoiceOption): PokemonInPlay | null {
-  return option.kind === 'pokemon' || option.kind === 'energy'
+  return option.kind === 'pokemon' || option.kind === 'energy' || option.kind === 'tool'
     ? pokemonAt(state, option.owner, option.slot)
     : null;
 }

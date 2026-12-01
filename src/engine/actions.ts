@@ -1,9 +1,26 @@
 import { computeAttackDamage, isKnockedOut } from './damage';
-import { flipCoinLogged, healDamage, isBasicPokemon, log, other, stadiumName } from './helpers';
+import {
+  discardStadium,
+  flipCoinLogged,
+  healDamage,
+  isBasicPokemon,
+  log,
+  other,
+  stadiumName,
+  inPlay,
+} from './helpers';
 import { attackBlock, pruneEffects, retreatBlock } from './lasting';
 import { prizeReduction } from './tools';
 import { halvesOf, isLegendaryStadium } from './legendary';
-import { aceSpecLocked, attackCostOf, onPutOnBench, retreatCostOf } from './passives';
+import {
+  aceSpecLocked,
+  attackCostOf,
+  defaultRetreatPayment,
+  energyOn,
+  onPutOnBench,
+  paysRetreat,
+  retreatCostOf,
+} from './passives';
 import { hasTag } from './helpers';
 import { mulberry32Step, shuffle } from './rng';
 import { CARD_DB, buildDeck } from '../cards/data';
@@ -268,11 +285,6 @@ function dealOpeningHands(
   return mulligans;
 }
 
-/** The Energy types a Pokemon's attached Energy cards provide. */
-export function attachedEnergy(pokemon: PokemonInPlay): EnergyType[] {
-  return pokemon.energyCards.map((id) => CARD_DB[id]?.provides ?? 'Colorless');
-}
-
 export function canPayCost(energy: EnergyType[], cost: EnergyType[]): boolean {
   const pool = energy.slice();
   const typed = cost.filter((type) => type !== 'Colorless');
@@ -355,7 +367,11 @@ function resolveKnockOut(
   victim.active = null;
   state.knockedOutTurn[victimId] = state.turnNumber;
 
-  takePrizes(state, attackerId, prizesFor(state, knockedOut, byAttack));
+  takePrizes(
+    state,
+    attackerId,
+    prizesFor(state, knockedOut, byAttack && !knockedOut.knockedOutByEffect),
+  );
   if (victim.bench.length > 0 && !state.pendingPromotions.includes(victimId)) {
     state.pendingPromotions.push(victimId);
   }
@@ -511,10 +527,30 @@ function continueAfter(state: GameState, then: PendingChoice['then']): void {
     next.then ??= then;
     return;
   }
-  if (then?.kind === 'afterAttack') {
-    resolveAttackKnockOuts(state, then.player);
-    afterAttack(state, then.player);
+  if (then?.kind === 'afterAttack') concludeAttack(state, then.player);
+}
+
+/**
+ * An attack and its own effects are done. Now the Tools that act on its damage, then (once they have been
+ * answered) the Knock Outs and the end of the turn.
+ */
+function concludeAttack(state: GameState, attackerId: PlayerId): void {
+  const hit = state.damagedByAttack;
+  state.damagedByAttack = null;
+  if (hit) {
+    const find = (owner: PlayerId, id: string) =>
+      inPlay(state, owner).find((pokemon) => pokemon.instanceId === id) ?? null;
+    const defender = find(other(attackerId), hit.defender);
+    if (defender) {
+      onActivePokemonDamaged(state, attackerId, find(attackerId, hit.attacker), defender);
+    }
+    if (state.pendingChoice) {
+      state.pendingChoice.then ??= { kind: 'afterAttack', player: attackerId };
+      return;
+    }
   }
+  resolveAttackKnockOuts(state, attackerId);
+  afterAttack(state, attackerId);
 }
 
 /** How many of the rulebook's win conditions this player currently satisfies (p.8, p.21). */
@@ -708,7 +744,7 @@ export function attackUnavailableReason(
   if (state.turnFlags.attacked) return 'Already attacked this turn';
   const attack = active.card.attacks?.[attackIndex];
   if (!attack) return 'No such attack';
-  if (!canPayCost(attachedEnergy(active), attackCostOf(state, active, attack))) {
+  if (!canPayCost(energyOn(state, active), attackCostOf(state, active, attack))) {
     return 'Not enough Energy';
   }
   return null;
@@ -731,7 +767,7 @@ export function retreatUnavailableReason(
   const stuck = retreatBlock(state, active);
   if (stuck) return stuck;
   const cost = retreatCostOf(state, player, active).cost;
-  if (active.energyCards.length < cost) return `Needs ${cost} Energy to retreat`;
+  if (energyOn(state, active).length < cost) return `Needs ${cost} Energy to retreat`;
   return null;
 }
 
@@ -965,7 +1001,9 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
     for (const cardId of looked) owner.deck.splice(owner.deck.lastIndexOf(cardId), 1);
     owner.deck.push(...looked);
   } else if (search.rest === 'shuffle') {
-    owner.deck = shuffle(owner.deck, state);
+    // "Shuffle your deck, then put those cards on top of it": the cards put there stay there.
+    const onTop = search.destination === 'top' ? taken.length : 0;
+    owner.deck = [...owner.deck.slice(0, onTop), ...shuffle(owner.deck.slice(onTop), state)];
   }
 
   // What went to the hand stays hidden; cards put into play or the discard pile are public.
@@ -984,7 +1022,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   // Held cards carry the follow-up with them until they are placed.
   if (state.pendingAttach) return true;
   if (search.then?.kind === 'search') beginSearch(state, search.then.search);
-  else if (search.then?.kind === 'afterAttack') afterAttack(state, search.then.player);
+  else if (search.then?.kind === 'afterAttack') concludeAttack(state, search.then.player);
   return true;
 }
 
@@ -1034,11 +1072,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       if (trainerKind(card) === 'Stadium') {
         // A Stadium stays in play; the one it replaces (both halves of a Legendary Stadium) goes to its
         // owner's discard pile.
-        if (next.stadium !== null && next.stadiumOwner !== null) {
-          const discarded = next.players[next.stadiumOwner].discard;
-          discarded.push(next.stadium);
-          if (next.stadiumPartner !== null) discarded.push(next.stadiumPartner);
-        }
+        discardStadium(next);
         const halves = halvesOf(card.id);
         if (halves) {
           // The other half leaves the hand too: the two cards are played together as one Stadium.
@@ -1105,14 +1139,8 @@ export function applyAction(state: GameState, action: Action): GameState {
       const cost = retreatCostOf(next, action.player, active).cost;
       // The retreat cost is paid by discarding attached Energy cards: the ones the player chose, or
       // (when no choice was given) the first ones attached.
-      const chosen = action.discardEnergy ?? Array.from({ length: cost }, (_, index) => index);
-      const valid =
-        chosen.length === cost &&
-        new Set(chosen).size === cost &&
-        chosen.every(
-          (index) => Number.isInteger(index) && index >= 0 && index < active.energyCards.length,
-        );
-      if (!valid) return state;
+      const chosen = action.discardEnergy ?? defaultRetreatPayment(next, active, cost);
+      if (!paysRetreat(next, active, chosen, cost)) return state;
       player.discard.push(...chosen.map((index) => active.energyCards[index]));
       active.energyCards = active.energyCards.filter((_, index) => !chosen.includes(index));
       clearStatus(active); // moving to the Bench ends Special Conditions
@@ -1184,13 +1212,16 @@ export function applyAction(state: GameState, action: Action): GameState {
         ...attack,
         ...(effect?.damage ? { damage: effect.damage(context) } : {}),
         ...(effect?.ignoreDefenderEffects ? { ignoreDefenderEffects: true } : {}),
+        ...(effect?.ignoreWeaknessAndResistance
+          ? { ignoreWeakness: true, ignoreResistance: true }
+          : {}),
       };
       const damage = computeAttackDamage(base, attacker, defender, next);
       if (damage > 0) {
         defender.damageCounters += Math.round(damage / 10);
         log(next, `${attacker.card.name} used ${attack.name} for ${damage} damage.`);
-        // Tools that act when the Active Pokemon is damaged by an attack (Handheld Fan, Lucky Helmet).
-        onActivePokemonDamaged(next, action.player, attacker, defender);
+        // Tools that act on this damage (Handheld Fan, Lucky Helmet) wait for the rest of the attack.
+        next.damagedByAttack = { attacker: attacker.instanceId, defender: defender.instanceId };
       } else {
         log(next, `${attacker.card.name} used ${attack.name}.`);
       }
@@ -1201,8 +1232,7 @@ export function applyAction(state: GameState, action: Action): GameState {
         // Knock Outs wait too: they are all resolved together once the attack has fully resolved.
         waiting.then ??= { kind: 'afterAttack', player: action.player };
       } else {
-        resolveAttackKnockOuts(next, action.player);
-        afterAttack(next, action.player);
+        concludeAttack(next, action.player);
       }
       break;
     }
@@ -1228,11 +1258,12 @@ export function applyAction(state: GameState, action: Action): GameState {
         return state;
       }
       activateAbility(next, action.player, action.target, action.abilityIndex);
-      // An Ability that shuffles the Active Pokemon away (Teleporter) leaves its owner to promote.
+      // An Ability that shuffles the Active Pokemon away (Teleporter) leaves its owner to promote, or, with
+      // nothing on the Bench, with no Pokemon in play: they lose.
       if (
+        !resolveWinners(next) &&
         next.pendingPromotions.length > 0 &&
-        next.phase !== 'promotion' &&
-        !resolveWinners(next)
+        next.phase !== 'promotion'
       ) {
         pauseForPromotion(next, { kind: 'continue', player: next.turn });
       }

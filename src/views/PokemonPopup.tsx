@@ -4,14 +4,17 @@ import { useCardImageSrc } from '../cards/useCardImageSrc';
 import { TypeBadge, BRACKET_TYPES } from '../ui/TypeBadge';
 import { CardName } from '../ui/Glyph';
 import { abilityUnavailableReason } from '../engine/abilities';
-import {
-  attachedEnergy,
-  attackUnavailableReason,
-  retreatUnavailableReason,
-} from '../engine/actions';
+import { attackUnavailableReason, retreatUnavailableReason } from '../engine/actions';
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
-import { effectiveHp, hpModifiers, retreatCostOf } from '../engine/passives';
+import {
+  effectiveHp,
+  energyFrom,
+  energyOn,
+  hpModifiers,
+  paysRetreat,
+  retreatCostOf,
+} from '../engine/passives';
 import { describeEffects } from '../engine/lasting';
 import { attackCostOf } from '../engine/passives';
 import { toolsActive } from '../engine/tools';
@@ -111,12 +114,20 @@ function RetreatPanel({
 }) {
   const cost = retreatCostOf(state, 'player', active).cost;
   const attached = active.energyCards;
-  // A choice only exists when there is more Energy than the cost (otherwise all of it goes).
-  const mustChoose = cost > 0 && attached.length > cost;
+  const sizeOf = (index: number) => energyFrom(state, active, attached[index]).length;
+  // A choice only exists when discarding all of it would be more than the cost needs.
+  const everything = attached.map((_, index) => index);
+  const mustChoose =
+    cost > 0 &&
+    energyOn(state, active).length >= cost &&
+    !paysRetreat(state, active, everything, cost);
   const [energyChoice, setEnergyChoice] = useState<number[]>([]);
 
   const blocked = retreatUnavailableReason(state, 'player', 0);
-  const energyReady = !mustChoose || energyChoice.length === cost;
+  const energyReady = !mustChoose || paysRetreat(state, active, energyChoice, cost);
+  const chosenEnergy = energyChoice.reduce((total, index) => total + sizeOf(index), 0);
+  // Paid for, but with a card that isn't needed.
+  const tooMuch = chosenEnergy >= cost && !energyReady;
   const ready = blocked === null && energyReady;
   const toggleEnergy = (index: number) =>
     setEnergyChoice((current) =>
@@ -143,7 +154,7 @@ function RetreatPanel({
           <span className="text-xs text-slate-400">Free</span>
         )}
         <span className="text-xs text-slate-500">
-          {cost > 0 && !mustChoose ? `Discards ${cost} attached Energy` : null}
+          {cost > 0 && !mustChoose ? 'Discards the Energy needed' : null}
         </span>
       </div>
 
@@ -151,12 +162,8 @@ function RetreatPanel({
         <div className="mt-2">
           <div className="mb-1 flex items-center gap-2 text-xs">
             <span className="text-slate-400">Discard {cost} Energy</span>
-            <span
-              className={
-                energyChoice.length > cost ? 'font-semibold text-red-400' : 'text-slate-500'
-              }
-            >
-              {energyChoice.length}/{cost} chosen
+            <span className={tooMuch ? 'font-semibold text-red-400' : 'text-slate-500'}>
+              {chosenEnergy}/{cost} chosen
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -176,6 +183,7 @@ function RetreatPanel({
                 >
                   <TypeBadge type={CARD_DB[cardId]?.provides ?? 'Colorless'} compact />
                   {CARD_DB[cardId]?.name ?? cardId}
+                  {sizeOf(index) > 1 ? <span className="font-bold">×{sizeOf(index)}</span> : null}
                 </button>
               );
             })}
@@ -497,7 +505,7 @@ export function PokemonPopup({
     );
   }
   const card = pokemon.card;
-  const energy = attachedEnergy(pokemon);
+  const energy = energyOn(state, pokemon);
   const use = (action: Parameters<typeof dispatch>[0]) => () => {
     dispatch(action);
     onClose();

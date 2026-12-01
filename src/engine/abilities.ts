@@ -169,6 +169,101 @@ IMPLEMENTATIONS['Munkidori|Adrena-Brain'] = {
     }),
 };
 
+IMPLEMENTATIONS['Fan Rotom|Fan Call'] = {
+  // "Once during your first turn, you may search your deck for up to 3 [C] Pokemon with 100 HP or less."
+  unavailable: (state, ctx) => {
+    // Turn 1 is the first player's first turn, turn 2 the other player's.
+    if (state.turnNumber > 2) return 'Only during your first turn';
+    return state.players[ctx.player].deck.length > 0 ? null : 'Your deck is empty';
+  },
+  use: (state, ctx) =>
+    beginSearch(
+      state,
+      deckSearch(ctx.player, 'Fan Call', {
+        filter: { supertype: 'Pokemon', type: 'Colorless', maxHp: 100 },
+        max: 3,
+        destination: 'hand',
+        reveal: true,
+      }),
+    ),
+};
+
+const isBasicGrassEnergy = (cardId: string): boolean => isBasicEnergyOfType(cardId, 'Grass');
+const needsGrassInHand = (state: GameState, ctx: AbilityContext): string | null =>
+  state.players[ctx.player].hand.some(isBasicGrassEnergy)
+    ? null
+    : 'Needs a Basic Grass Energy in your hand';
+
+IMPLEMENTATIONS['Hydrapple ex|Ripening Charge'] = {
+  // "Attach a Basic [G] Energy card from your hand to 1 of your Pokemon" and heal 30 damage from it.
+  unavailable: needsGrassInHand,
+  use: (state, ctx) =>
+    startChoice(state, {
+      player: ctx.player,
+      source: 'Ripening Charge',
+      prompt: 'Choose a Pokémon to attach a Basic [G] Energy to and heal 30 damage from.',
+      options: pokemonOptions(state, ctx.player),
+      min: 1,
+      max: 1,
+      handler: 'ripeningCharge',
+    }),
+};
+
+IMPLEMENTATIONS['Teal Mask Ogerpon ex|Teal Dance'] = {
+  // "Attach a Basic [G] Energy card from your hand to this Pokemon. If you did, draw a card."
+  unavailable: needsGrassInHand,
+  use: (state, ctx) => {
+    const owner = state.players[ctx.player];
+    const index = owner.hand.findIndex(isBasicGrassEnergy);
+    ctx.pokemon.energyCards.push(...owner.hand.splice(index, 1));
+    drawUpTo(state, ctx.player, 1);
+    log(state, `${ctx.player} used Teal Dance: attached a Grass Energy and drew a card.`);
+  },
+};
+
+IMPLEMENTATIONS["N's Zoroark ex|Trade"] = {
+  // "You must discard a card from your hand in order to use this Ability ... draw 2 cards."
+  unavailable: (state, ctx) => {
+    const owner = state.players[ctx.player];
+    if (owner.hand.length === 0) return 'Needs a card in your hand to discard';
+    return owner.deck.length > 0 ? null : 'Your deck is empty';
+  },
+  use: (state, ctx) =>
+    startChoice(state, {
+      player: ctx.player,
+      source: 'Trade',
+      prompt: 'Choose a card from your hand to discard.',
+      options: handOptions(state, ctx.player),
+      min: 1,
+      max: 1,
+      handler: 'tradeDiscard',
+    }),
+};
+
+const chainsTargets = (state: GameState, player: PlayerId) =>
+  pokemonOptions(
+    state,
+    player,
+    (pokemon, slot) =>
+      slot !== 'active' && pokemon.card.type === 'Darkness' && pokemon.card.name !== 'Pecharunt ex',
+  );
+
+IMPLEMENTATIONS['Pecharunt ex|Subjugating Chains'] = {
+  // "Switch 1 of your Benched [D] Pokemon, except any Pecharunt ex, with your Active Pokemon ... Poisoned."
+  unavailable: (state, ctx) =>
+    chainsTargets(state, ctx.player).length > 0 ? null : 'No Benched [D] Pokémon to switch in',
+  use: (state, ctx) =>
+    startChoice(state, {
+      player: ctx.player,
+      source: 'Subjugating Chains',
+      prompt: 'Choose a Benched [D] Pokémon to switch in; it becomes Poisoned.',
+      options: chainsTargets(state, ctx.player),
+      min: 1,
+      max: 1,
+      handler: 'subjugatingChains',
+    }),
+};
+
 const isBasicFireEnergy = (cardId: string): boolean =>
   isBasicEnergy(cardId) && CARD_DB[cardId].provides === 'Fire';
 const benchedEthans = (state: GameState, player: PlayerId) =>
@@ -219,6 +314,8 @@ IMPLEMENTATIONS['Metang|Metal Maker'] = {
 
 IMPLEMENTATIONS['Genesect ex|Metallic Signal'] = {
   // "Search your deck for up to 2 Evolution [M] Pokemon, reveal them, and put them into your hand."
+  unavailable: (state, ctx) =>
+    state.players[ctx.player].deck.length > 0 ? null : 'Your deck is empty',
   use: (state, ctx) =>
     beginSearch(
       state,
@@ -236,10 +333,11 @@ const implementationKey = (pokemon: PokemonInPlay, abilityName: string): string 
 
 /**
  * What the per-turn limit applies to. Most Abilities can be used once per Pokemon each turn; some say
- * "You can't use more than 1 <name> Ability each turn", which limits every Pokemon with that Ability.
+ * "You can't use more than 1 <name> Ability each turn" (or "during your turn"), which limits every Pokemon
+ * with that Ability.
  */
 function limitKey(pokemon: PokemonInPlay, abilityName: string, effect: string): string {
-  return /You can't use more than 1 .+ Ability each turn/.test(effect)
+  return /You can't use more than 1 .+ Ability (each|during your) turn/.test(effect)
     ? `name:${abilityName}`
     : `pokemon:${pokemon.instanceId}:${abilityName}`;
 }
@@ -449,10 +547,12 @@ const ON_PLAY_ABILITIES: Record<string, OnPlayAbilityImplementation> = {
   // shuffle your deck. You can't use more than 1 Ability that has "Last-Ditch" in its name each turn."
   'Meowth ex|Last-Ditch Catch': {
     limitKey: 'group:Last-Ditch',
-    unavailable: (state) =>
-      state.turnFlags.abilitiesUsed.includes('group:Last-Ditch')
-        ? 'Already used a Last-Ditch Ability this turn'
-        : null,
+    unavailable: (state, player) => {
+      if (state.turnFlags.abilitiesUsed.includes('group:Last-Ditch')) {
+        return 'Already used a Last-Ditch Ability this turn';
+      }
+      return state.players[player].deck.length > 0 ? null : 'Your deck is empty';
+    },
     use: (state, player) =>
       beginSearch(
         state,

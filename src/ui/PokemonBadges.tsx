@@ -63,3 +63,17 @@ export function AbilityUsedBadge() {
     </span>
   );
 }
+
+/** On an attached Energy card that provides more than one Energy right now (bottom left of the card). */
+export function EnergyAmountBadge({ amount }: { amount: number }) {
+  return (
+    <span
+      role="img"
+      aria-label={`Provides ${amount} Energy`}
+      title={`Provides ${amount} Energy`}
+      className="pointer-events-none absolute bottom-1 left-px z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[10px] font-bold leading-none text-slate-950 shadow-md ring-1 ring-black/60"
+    >
+      {amount}
+    </span>
+  );
+}

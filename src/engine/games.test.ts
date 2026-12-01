@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, createInitialState, type Action } from './actions';
 import { chooseAction, runBotSetup, actingPlayer } from '../ai/bot';
 import { parseDeckList } from '../cards/decklist';
+import { OPPONENT_DECKS } from '../opponents';
 import sampleDeck from '../../docs/test-decks/sample.txt?raw';
 import rayquazaDeck from '../opponents/decks/Mega Rayquaza.txt?raw';
 import excadrillDeck from '../opponents/decks/Mega Excadrill.txt?raw';
@@ -51,5 +52,31 @@ describe('full bot-vs-bot games with real decks', () => {
     }
     expect(games).toBe(names.length * names.length * 3);
     expect(evolutions).toBeGreaterThan(0);
+  });
+});
+
+describe('bot-vs-bot games with every opponent deck', () => {
+  // Catches an effect that leaves the bot with a question it can't answer.
+  it('always finish without a rejected action', () => {
+    OPPONENT_DECKS.forEach((deck, number) => {
+      for (const seed of [1, 2, 3, 4]) {
+        const other = OPPONENT_DECKS[(number + seed) % OPPONENT_DECKS.length];
+        let state = createInitialState(seed * 101 + number, {
+          playerDeck: deck.cards,
+          botDeck: other.cards,
+        });
+        const winner = state.setup!.coinWinner;
+        state = applyAction(state, { type: 'ChooseFirst', player: winner, first: winner });
+        state = runBotSetup(runBotSetup(state, 'player'), 'bot');
+        const label = `${deck.name} vs ${other.name} seed ${seed}`;
+        for (let steps = 0; state.phase !== 'game-over' && steps < 4000; steps += 1) {
+          const action = chooseAction(state, actingPlayer(state));
+          const next = applyAction(state, action);
+          expect(next, `${label} step ${steps}: ${JSON.stringify(action)}`).not.toBe(state);
+          state = next;
+        }
+        expect(state.phase, label).toBe('game-over');
+      }
+    });
   });
 });

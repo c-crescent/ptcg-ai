@@ -7,6 +7,7 @@ import {
   advanceTo,
   apply,
   basicEnergyOf,
+  cardNamed,
   damagingAttack,
   energyFor,
   isBasicPokemon,
@@ -235,5 +236,80 @@ describe('the bot uses available Abilities', () => {
       target: 'active',
       abilityIndex: 0,
     });
+  });
+});
+
+const grass = basicEnergyOf('Grass')!.id;
+const answer = (state: GameState, ...picks: number[]) =>
+  apply(state, { type: 'ResolveChoice', player: 'player', picks });
+
+describe('Ability: Fan Call (Fan Rotom)', () => {
+  const rotom = byName('Fan Rotom');
+
+  it('searches for small Colorless Pokémon, only on the first turn and once between them', () => {
+    let state = advanceTo(mainState('bot'), 2);
+    state = withActive(state, 'player', makeMon(rotom));
+    state = withBench(state, 'player', [makeMon(rotom)]);
+    const done = use(state, 'active');
+    expect(done.pendingSearch).toMatchObject({
+      max: 3,
+      filter: { supertype: 'Pokemon', type: 'Colorless', maxHp: 100 },
+    });
+    const answered = apply(done, { type: 'ResolveSearch', player: 'player', picks: [] });
+    expect(reason(answered, 0)).toBe('Already used this turn');
+    expect(reason(turn3(rotom), 'active')).toBe('Only during your first turn');
+  });
+});
+
+describe('Abilities that attach Grass Energy from the hand', () => {
+  it('Teal Dance: to itself, then draws a card', () => {
+    const ogerpon = byName('Teal Mask Ogerpon ex');
+    expect(reason(turn3(ogerpon), 'active')).toBe('Needs a Basic Grass Energy in your hand');
+    const done = use(withHand(turn3(ogerpon), 'player', [grass]), 'active');
+    expect(done.players.player.active!.energyCards).toEqual([grass]);
+    expect(done.players.player.hand).toHaveLength(1);
+    expect(reason(done, 'active')).toBe('Already used this turn');
+  });
+
+  it('Ripening Charge: to a chosen Pokémon, healing 30 from it', () => {
+    let state = withHand(turn3(byName('Hydrapple ex'), solrock), 'player', [grass]);
+    state.players.player.bench[0].damageCounters = 5;
+    state = use(state, 'active');
+    const done = answer(state, 1);
+    expect(done.players.player.bench[0].energyCards).toEqual([grass]);
+    expect(done.players.player.bench[0].damageCounters).toBe(2);
+    expect(done.players.player.hand).toHaveLength(0);
+  });
+});
+
+describe("Ability: Trade (N's Zoroark ex)", () => {
+  it('discards a chosen card and draws 2', () => {
+    const zoroark = byName("N's Zoroark ex");
+    expect(reason(turn3(zoroark), 'active')).toBe('Needs a card in your hand to discard');
+    const state = use(withHand(turn3(zoroark), 'player', [grass, fighting.id]), 'active');
+    const done = answer(state, 1);
+    expect(done.players.player.discard).toContain(fighting.id);
+    expect(done.players.player.hand).toHaveLength(3);
+  });
+});
+
+describe('Ability: Subjugating Chains (Pecharunt ex)', () => {
+  const pecharunt = byName('Pecharunt ex');
+  const dark = cardNamed('Munkidori'); // Psychic: not a target
+  const zorua = cardNamed("N's Zorua");
+
+  it('switches in a Benched Darkness Pokémon and Poisons it', () => {
+    expect(reason(turn3(pecharunt, pecharunt, dark), 'active')).toBe(
+      'No Benched [D] Pokémon to switch in',
+    );
+    const done = use(turn3(pecharunt, zorua), 'active');
+    expect(done.players.player.active!.card.name).toBe("N's Zorua");
+    expect(done.players.player.active!.status).toEqual(['Poisoned']);
+    expect(reason(done, 0)).toBe('Already used this turn');
+  });
+
+  it('the bot leaves it alone', () => {
+    const state = turn3(pecharunt, zorua);
+    expect(chooseAction(state, 'player').type).not.toBe('UseAbility');
   });
 });

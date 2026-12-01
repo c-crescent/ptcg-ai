@@ -7,7 +7,6 @@ import {
 } from '../engine/abilities';
 import {
   applyAction,
-  attachedEnergy,
   canAttack,
   canEvolve,
   canPayCost,
@@ -19,13 +18,15 @@ import {
 } from '../engine/actions';
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
-import { attackCostOf } from '../engine/passives';
+import { attackCostOf, energyOn } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
 import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
 import { picksFitModes, searchChoices, searchLimits, typeKey } from '../engine/search';
 import type { GameState, PlayerId } from '../engine/types';
 
-const BOT_HOLDS = new Set(['Switch', 'Energy Switch']);
+const BOT_HOLDS = new Set(['Switch', 'Energy Switch', "AZ's Tranquility", 'Surfer']);
+/** Abilities the bot leaves alone for now: it would switch out and Poison its own Pokemon every turn. */
+const BOT_HOLDS_ABILITIES = new Set(['Subjugating Chains']);
 
 /** Who must act next: a player who has to choose a new Active Pokemon, otherwise whoever's turn it is. */
 export function actingPlayer(state: GameState): PlayerId {
@@ -119,7 +120,7 @@ export function runBotSearch(state: GameState, me: PlayerId = 'bot'): GameState 
 /** Pick the Benched Pokemon to promote: one that can attack, then more Energy and HP. */
 function promotionScore(state: GameState, me: PlayerId, index: number): number {
   const pokemon = state.players[me].bench[index];
-  const energy = attachedEnergy(pokemon);
+  const energy = energyOn(state, pokemon);
   const bestAttack = (pokemon.card.attacks ?? []).reduce(
     (best, attack) =>
       canPayCost(energy, attackCostOf(state, pokemon, attack))
@@ -203,7 +204,10 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   for (const target of targets) {
     const pokemon = target === 'active' ? active : player.bench[target];
     for (let index = 0; index < (pokemon?.card.abilities?.length ?? 0); index += 1) {
-      if (abilityUnavailableReason(state, me, target, index) === null) {
+      if (
+        !BOT_HOLDS_ABILITIES.has(pokemon!.card.abilities![index].name) &&
+        abilityUnavailableReason(state, me, target, index) === null
+      ) {
         return { type: 'UseAbility', player: me, target, abilityIndex: index };
       }
     }
@@ -245,7 +249,7 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     let bestDamage = -1;
     attacks.forEach((attack, index) => {
       if (
-        canPayCost(attachedEnergy(active), attackCostOf(state, active, attack)) &&
+        canPayCost(energyOn(state, active), attackCostOf(state, active, attack)) &&
         attack.damage > bestDamage
       ) {
         bestDamage = attack.damage;

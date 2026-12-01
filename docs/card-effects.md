@@ -226,8 +226,9 @@ your Pokémon; it is only offered while at least one of your Pokémon is damaged
 they are computed on demand like passives. Hero's Cape (+100 HP) feeds `hpModifiers`; Air Balloon (-2 Retreat Cost) feeds
 `retreatCostOf`; Lillie's Pearl takes one fewer Prize when a Lillie's Pokémon is Knocked Out by an attack (`byAttack` flag on
 `resolveKnockOut`). Lucky Helmet (draw 2) and Handheld Fan (move an Energy from the attacker to its Bench, chosen by the
-defender's owner) fire from `onActivePokemonDamaged` in `effects.ts` after attack damage to the Active Pokémon. When a choice
-is already pending, `startChoice` queues the new one (`choiceQueue`), e.g. Handheld Fan then Bounce Back. Jamming Tower makes
+defender's owner) fire from `onActivePokemonDamaged` in `effects.ts` after attack damage to the Active Pokémon, once the
+attack's own effects are done (`state.damagedByAttack`, `concludeAttack` in `actions.ts`): Icicle Loop takes its Energy
+first, then the Fan asks about what is left. Jamming Tower makes
 `toolsActive` false, so every Tool has no effect (the Pokémon popup says so); Hero's Cape's HP bonus vanishing can Knock Out at once.
 
 ## Knock Outs wait for the effect to finish

@@ -1,5 +1,12 @@
 import { CARD_DB } from '../cards/data';
-import { hasRuleBox, hasTag, inPlay, isBasicPokemon, stadiumName } from './helpers';
+import {
+  hasRuleBox,
+  hasTag,
+  inPlay,
+  isBasicEnergyOfType,
+  isBasicPokemon,
+  stadiumName,
+} from './helpers';
 import { allAttackPrevention, exAttackPrevention } from './lasting';
 import { hpToolBonus, retreatToolReduction } from './tools';
 import type { Attack, CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } from './types';
@@ -16,6 +23,7 @@ import type { Attack, CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } 
  *    have no Rule Box is prevented.
  *  - Emperor's Stance (Empoleon ex): the effects of the opponent's attacks on it are prevented.
  *  - Tera rule (rulebook p.27): attack damage to a Tera Pokemon on the Bench is prevented.
+ *  - Wild Growth (Meganium): your Basic [G] Energy each provide [G][G]; it doesn't stack.
  *  - Legendary Pyroduct: Evolution Pokemon have no Abilities, so their passive Abilities stop too.
  */
 
@@ -36,6 +44,59 @@ const hasPassive = (state: GameState, owner: PlayerId, name: string): boolean =>
   inPlay(state, owner).some(
     (pokemon) => hasAbility(pokemon, name) && abilitiesActive(state, pokemon),
   );
+
+/** What one Energy card attached to this Pokemon provides right now: one entry for each Energy. */
+export function energyFrom(state: GameState, pokemon: PokemonInPlay, cardId: string): EnergyType[] {
+  const type = CARD_DB[cardId]?.provides ?? 'Colorless';
+  if (!isBasicEnergyOfType(cardId, 'Grass')) return [type];
+  const owner = ownerOf(state, pokemon);
+  return owner && hasPassive(state, owner, 'Wild Growth') ? [type, type] : [type];
+}
+
+/**
+ * The Energy attached to a Pokemon, which is what costs and "for each Energy" count. It can be more than the
+ * number of Energy cards.
+ */
+export function energyOn(state: GameState, pokemon: PokemonInPlay): EnergyType[] {
+  return pokemon.energyCards.flatMap((cardId) => energyFrom(state, pokemon, cardId));
+}
+
+/**
+ * Whether discarding these attached Energy cards (positions in `energyCards`) pays a Retreat Cost: they
+ * provide at least that much, and every one of them is needed (a card providing two may overpay).
+ */
+export function paysRetreat(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  cards: number[],
+  cost: number,
+): boolean {
+  if (new Set(cards).size !== cards.length) return false;
+  if (!cards.every((index) => pokemon.energyCards[index] !== undefined)) return false;
+  const sizes = cards.map((index) => energyFrom(state, pokemon, pokemon.energyCards[index]).length);
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  return total >= cost && sizes.every((size) => total - size < cost);
+}
+
+/** The cards a retreat discards when none were chosen: the first ones attached, without any not needed. */
+export function defaultRetreatPayment(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  cost: number,
+): number[] {
+  const size = (index: number) => energyFrom(state, pokemon, pokemon.energyCards[index]).length;
+  const chosen: number[] = [];
+  let total = 0;
+  for (let index = 0; index < pokemon.energyCards.length && total < cost; index += 1) {
+    chosen.push(index);
+    total += size(index);
+  }
+  return chosen.filter((index) => {
+    if (total - size(index) < cost) return true;
+    total -= size(index);
+    return false;
+  });
+}
 
 export interface Modifier {
   amount: number;

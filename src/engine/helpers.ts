@@ -61,14 +61,6 @@ export function healDamage(pokemon: PokemonInPlay, amount: number): number {
   return healed;
 }
 
-/** The types of Energy attached to a Pokemon, one per Energy card that provides a type. */
-export function energyTypesOf(pokemon: PokemonInPlay): EnergyType[] {
-  return pokemon.energyCards.flatMap((id) => {
-    const provides = CARD_DB[id]?.provides;
-    return provides ? [provides] : [];
-  });
-}
-
 /** A Basic Pokemon card. */
 export function isBasicPokemon(card: CardDef): boolean {
   return card.supertype === 'Pokemon' && (card.subtypes ?? []).includes('Basic');
@@ -109,4 +101,16 @@ export function hasTag(card: CardDef, tag: string): boolean {
 export function hasRuleBox(card: CardDef): boolean {
   if (hasTag(card, 'ex') || hasTag(card, 'Mega') || hasTag(card, 'Tera')) return true;
   return /( V| VMAX| VSTAR| V-UNION| GX| EX|-GX|-EX)$/.test(card.name);
+}
+
+/** Discard the Stadium in play (both halves of a Legendary Stadium) to the pile of the player who played it. */
+export function discardStadium(state: GameState): void {
+  if (state.stadium !== null && state.stadiumOwner !== null) {
+    const discard = state.players[state.stadiumOwner].discard;
+    discard.push(state.stadium);
+    if (state.stadiumPartner !== null) discard.push(state.stadiumPartner);
+  }
+  state.stadium = null;
+  state.stadiumPartner = null;
+  state.stadiumOwner = null;
 }

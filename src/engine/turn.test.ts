@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyAction,
-  attachedEnergy,
   canAttack,
   canPayCost,
   canPlayTrainer,
@@ -14,6 +13,7 @@ import { chooseAction, runBotSetup, actingPlayer } from '../ai/bot';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { advanceTo } from './testUtils';
 import { TRAINER_EFFECTS } from './effects';
+import { energyOn } from './passives';
 import { isLegendaryStadium } from './legendary';
 import type { EnergyType, GameState, PlayerId } from './types';
 
@@ -266,9 +266,9 @@ describe('attached Energy cards', () => {
     });
     const active = state.players.player.active!;
     expect(active.energyCards).toEqual([fire.id]);
-    expect(attachedEnergy(active)).toEqual(['Fire']);
-    expect(canPayCost(attachedEnergy(active), ['Fire'])).toBe(true);
-    expect(canPayCost(attachedEnergy(active), ['Water'])).toBe(false);
+    expect(energyOn(state, active)).toEqual(['Fire']);
+    expect(canPayCost(energyOn(state, active), ['Fire'])).toBe(true);
+    expect(canPayCost(energyOn(state, active), ['Water'])).toBe(false);
   });
 
   it('all go to the discard pile with a Knocked Out Pokemon', () => {

@@ -28,6 +28,9 @@ function describeRest(search: PendingSearch): string | null {
   if (search.destination === 'hold') {
     return 'Then you attach one to a Pokémon and put the other into your hand. Your deck is shuffled.';
   }
+  if (search.destination === 'top') {
+    return 'Your deck is shuffled, then these go on top: the first one you choose is the top card.';
+  }
   if (search.rest === 'shuffle') return 'Your deck is shuffled afterwards.';
   if (search.rest === 'bottom') return 'The cards you don’t take go to the bottom of your deck.';
   return null;
@@ -37,6 +40,7 @@ function CarouselCard({
   choice,
   position,
   selected,
+  order,
   onToggle,
   onInfo,
 }: {
@@ -44,6 +48,8 @@ function CarouselCard({
   /** Where the card is in the deck, shown when only the top or bottom is looked at. */
   position: string | null;
   selected: boolean;
+  /** The pick's place in the order chosen, when that order matters. */
+  order: number | null;
   onToggle: () => void;
   onInfo: () => void;
 }) {
@@ -86,7 +92,7 @@ function CarouselCard({
       </button>
       {selected && (
         <span className="pointer-events-none absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-sm font-black text-slate-950 shadow">
-          ✓
+          {order ?? '✓'}
         </span>
       )}
       {position && (
@@ -351,6 +357,7 @@ export function DeckSearchPopup() {
                       choice={blocked(choice) ? { ...choice, valid: false } : choice}
                       position={positionLabel(choice)}
                       selected={picks.includes(choice.index)}
+                      order={search.destination === 'top' ? picks.indexOf(choice.index) + 1 : null}
                       onToggle={() => toggle(choice.index)}
                       onInfo={() => setInfo(choice.cardId)}
                     />
