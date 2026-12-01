@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Pokémon TCG symbols (energy types, ex / V / VMAX / VSTAR marks). See src/assets/fonts/README.md. */
+@font-face {
+  font-family: 'EssentiarumTCG';
+  src: url('./assets/fonts/EssentiarumTCG.woff2') format('woff2');
+  font-display: block;
+}
+
 html,
 body,
 #root {

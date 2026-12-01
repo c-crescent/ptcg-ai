@@ -15,7 +15,7 @@ import { useGameStore } from '../store/gameStore';
 import { CARD_DB } from '../cards/data';
 import { cardImageUrl, preloadCardImage } from '../cards/images';
 import { useCardImageSrc } from '../cards/useCardImageSrc';
-import { PokemonPopup, type PopupTarget } from './PokemonPopup';
+import { CardPopup, PokemonPopup, type PopupTarget } from './PokemonPopup';
 import { DamageBadge, StatusPills } from '../ui/PokemonBadges';
 import {
   DragContext,
@@ -56,6 +56,9 @@ const SelectionContext = createContext<SelectionContextValue>({
 
 /** Opens the details popup for a Pokemon in play (see PokemonPopup). */
 const PopupContext = createContext<(target: PopupTarget) => void>(() => {});
+
+/** Opens the discard pile viewer for a player. */
+const DiscardContext = createContext<(owner: PlayerId) => void>(() => {});
 
 /**
  * Click behaviour for Pokemon in play. With a hand card selected it attaches that Energy or Tool, or
@@ -226,13 +229,89 @@ function Deck({ count }: { count: number }) {
   );
 }
 
-function Discard({ cards }: { cards: string[] }) {
+function Discard({ cards, owner }: { cards: string[]; owner: PlayerId }) {
   const top = cards[cards.length - 1];
+  const openDiscard = useContext(DiscardContext);
   return (
-    <Slot size={PILE_SIZE} cardId={top}>
-      {top ? <CardFace cardId={top} /> : null}
+    <Slot size={PILE_SIZE} cardId={top} onClick={() => openDiscard(owner)}>
+      {top ? <CardFace cardId={top} /> : <EmptyPile />}
       <Count n={cards.length} />
     </Slot>
+  );
+}
+
+/** Placeholder shown in a pile slot with no cards, so the (clickable) pile is still visible. */
+function EmptyPile() {
+  return <div className="h-full w-full rounded-md border border-dashed border-white/15" />;
+}
+
+/**
+ * Side panel listing a discard pile, newest first. Identical cards are grouped into one tile with a
+ * count badge; clicking a tile opens that card's details above everything. It does not dim the board,
+ * so you can keep playing with it open.
+ */
+function DiscardPanel({
+  owner,
+  onClose,
+  onCard,
+  cardOpen,
+}: {
+  owner: PlayerId;
+  onClose: () => void;
+  onCard: (cardId: string) => void;
+  /** A card detail popup is open on top; Escape should close that first, not this panel. */
+  cardOpen: boolean;
+}) {
+  const cards = useGameStore((s) => s.state.players[owner].discard);
+  const groups = useMemo(() => {
+    const byId = new Map<string, number>();
+    // Newest first: walk the pile from the top, so a card's tile sits where it was last discarded.
+    for (let i = cards.length - 1; i >= 0; i -= 1)
+      byId.set(cards[i], (byId.get(cards[i]) ?? 0) + 1);
+    return [...byId.entries()];
+  }, [cards]);
+  useEffect(() => {
+    if (cardOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cardOpen, onClose]);
+  return (
+    <aside
+      role="dialog"
+      aria-label={owner === 'player' ? 'Your discard pile' : "Opponent's discard pile"}
+      className="fixed left-2 top-12 z-40 flex max-h-[calc(100vh-4rem)] flex-col rounded-xl border border-white/10 bg-[#0b0e14]/95 shadow-2xl"
+      style={{ width: 'calc(3 * var(--cw) + 2 * 0.5rem + 1.5rem + 0.5rem)' }}
+    >
+      <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
+        <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-300">
+          {owner === 'player' ? 'Your discard' : "Opponent's discard"}
+        </h2>
+        <span className="text-xs text-slate-500">{cards.length}</span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close discard pile"
+          className="ml-auto flex h-6 w-6 items-center justify-center rounded-md border border-white/15 text-slate-300 hover:bg-white/10"
+        >
+          ×
+        </button>
+      </div>
+      {groups.length === 0 ? (
+        <p className="px-3 py-4 text-center text-xs text-slate-500">The discard pile is empty.</p>
+      ) : (
+        <div className="flex min-h-0 flex-wrap content-start gap-2 overflow-y-auto p-3">
+          {groups.map(([cardId, count]) => (
+            <Slot key={cardId} cardId={cardId} onClick={() => onCard(cardId)}>
+              <CardFace cardId={cardId} />
+              {count > 1 && <Count n={count} />}
+            </Slot>
+          ))}
+        </div>
+      )}
+    </aside>
   );
 }
 
@@ -415,7 +494,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
         {mirrored ? (
           <>
             <div className="flex flex-col gap-1">
-              <Discard cards={player.discard} />
+              <Discard cards={player.discard} owner={id} />
               <Deck count={player.deck.length} />
             </div>
             <HandCount n={player.hand.length} />
@@ -423,7 +502,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
         ) : (
           <div className="flex flex-col gap-1">
             <Deck count={player.deck.length} />
-            <Discard cards={player.discard} />
+            <Discard cards={player.discard} owner={id} />
           </div>
         )}
       </SideStack>
@@ -595,27 +674,7 @@ function TurnControls() {
   if (phase === 'setup' && setup) {
     if (firstPlayer === null) {
       captions = tiebreaker ? ['Tiebreaker game: the first Prize taken wins.'] : [];
-      captions.push(
-        setup.coinWinner === 'player' ? 'You won the coin flip.' : 'Opponent won the coin flip.',
-      );
-      if (setup.coinWinner === 'player') {
-        buttons = (
-          <>
-            <button
-              className={BUTTON}
-              onClick={() => dispatch({ type: 'ChooseFirst', player: 'player', first: 'player' })}
-            >
-              Go first
-            </button>
-            <button
-              className={BUTTON}
-              onClick={() => dispatch({ type: 'ChooseFirst', player: 'player', first: 'bot' })}
-            >
-              Go second
-            </button>
-          </>
-        );
-      }
+      if (setup.coinWinner !== 'player') captions.push('Opponent won the coin flip.');
     } else if (setup.stage.player === 'bonus') {
       const extra = setup.bonusDraws.player;
       captions =
@@ -693,6 +752,37 @@ function TurnControls() {
   );
 }
 
+/** Centered prompt shown when the player wins the coin flip and must choose who goes first. */
+function FirstPlayerChoice() {
+  const show = useGameStore(
+    (s) =>
+      s.state.phase === 'setup' &&
+      s.state.firstPlayer === null &&
+      s.state.setup?.coinWinner === 'player',
+  );
+  const dispatch = useGameStore((s) => s.dispatch);
+  if (!show) return null;
+  return (
+    <div className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 rounded bg-slate-900/90 px-6 py-4">
+      <p className="text-sm text-slate-200">You won the coin flip. Choose:</p>
+      <div className="flex gap-3">
+        <button
+          className={BUTTON}
+          onClick={() => dispatch({ type: 'ChooseFirst', player: 'player', first: 'player' })}
+        >
+          GO 1ST
+        </button>
+        <button
+          className={BUTTON}
+          onClick={() => dispatch({ type: 'ChooseFirst', player: 'player', first: 'bot' })}
+        >
+          GO 2ND
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
   const stadium = useGameStore((s) => s.state.stadium);
   // Report this section's height: it is the size of the hover preview, which the popup art matches.
@@ -729,6 +819,7 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
       <PlayZone />
 
       <TurnControls />
+      <FirstPlayerChoice />
     </div>
   );
 }
@@ -855,6 +946,84 @@ function Hand() {
 const DEFAULT_BENCH_SLOTS = 5;
 const MAX_BENCH_SLOTS = 8;
 
+const FIRST_PERSON_VERBS: Record<string, string> = {
+  goes: 'go',
+  wins: 'win',
+  has: 'have',
+  takes: 'take',
+  was: 'were',
+};
+
+/** Engine log lines name players 'player' / 'bot'; show them as You / Opponent. */
+function formatLogLine(line: string): { who: 'player' | 'bot' | null; text: string } {
+  const who = /^(player|bot)\b/.exec(line)?.[1] as 'player' | 'bot' | undefined;
+  let text = line.replace(/\bplayer's\b/g, 'Your').replace(/\bbot's\b/g, "Opponent's");
+  if (who === 'player') {
+    // Second person: "player has ... and takes ..." reads "You have ... and take ...".
+    text = text.replace(/^player /, 'You ').replace(/\b(goes|wins|has|takes|was)\b/g, (verb) => {
+      return FIRST_PERSON_VERBS[verb];
+    });
+  }
+  text = text.replace(/\bplayer\b/g, 'You').replace(/\bbot\b/g, 'Opponent');
+  return { who: who ?? null, text: text.charAt(0).toUpperCase() + text.slice(1) };
+}
+
+/** Scrolling history of everything that has happened this game, most recent at the top. */
+function GameLog({ className }: { className: string }) {
+  const log = useGameStore((s) => s.state.log);
+  return (
+    <aside className={`flex-col rounded-lg border border-white/10 ${className}`}>
+      <h2 className="border-b border-white/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
+        History
+      </h2>
+      <ol className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2">
+        {log
+          .map((line, index) => ({ line, index }))
+          .reverse()
+          .map(({ line, index }) => {
+            const { who, text } = formatLogLine(line);
+            const color =
+              who === 'player'
+                ? 'text-sky-300'
+                : who === 'bot'
+                  ? 'text-amber-300'
+                  : 'text-slate-400';
+            return (
+              <li key={index} className={`text-xs leading-snug ${color}`}>
+                {text}
+              </li>
+            );
+          })}
+      </ol>
+    </aside>
+  );
+}
+
+/**
+ * The history log. On wide screens it is docked beside the board; on narrow ones it is hidden and
+ * a toggle opens it as an overlay on top of the board, so the board never changes size.
+ */
+function LogDock() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <GameLog className="hidden h-full w-60 shrink-0 bg-black/30 xl:flex" />
+      <button
+        type="button"
+        aria-label={open ? 'Hide history' : 'Show history'}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="absolute right-0 top-0 z-50 rounded bg-amber-400 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow hover:bg-amber-300 xl:hidden"
+      >
+        {open ? 'Close' : 'Log'}
+      </button>
+      {open && (
+        <GameLog className="absolute bottom-0 right-0 top-9 z-40 flex w-60 bg-slate-950/95 shadow-2xl xl:hidden" />
+      )}
+    </>
+  );
+}
+
 export function BoardView() {
   // Room for 5 bench cards by default; grows (up to 8) only when a card effect raises either
   // player's bench limit, so both bench rows stay aligned and the board stays centred.
@@ -892,6 +1061,15 @@ export function BoardView() {
     setPopup(target);
   }, []);
   const closePopup = useCallback(() => setPopup(null), []);
+  // The discard pile viewer (a side panel) and the card detail popup opened from it.
+  const [discardView, setDiscardView] = useState<PlayerId | null>(null);
+  const [discardCard, setDiscardCard] = useState<string | null>(null);
+  const openDiscard = useCallback((owner: PlayerId) => {
+    setHovered(null);
+    setDiscardView((current) => (current === owner ? null : owner));
+  }, []);
+  const closeDiscard = useCallback(() => setDiscardView(null), []);
+  const closeDiscardCard = useCallback(() => setDiscardCard(null), []);
 
   // Warm the cache with large (460x640) art for every card on the board and in hand, so a hover
   // shows something sharp immediately; the original is fetched on hover only.
@@ -920,30 +1098,57 @@ export function BoardView() {
     <PreviewContext.Provider value={preview}>
       <SelectionContext.Provider value={selection}>
         <PopupContext.Provider value={openPopup}>
-          <DragContext.Provider value={drag}>
-            <div
-              style={
-                {
-                  ...BOARD_STYLE,
-                  '--slots': slots,
-                  '--attach': attach,
-                  height: 'calc(100vh - 1rem)',
-                } as CSSProperties
-              }
-              className="flex flex-col gap-1"
-            >
-              {/* The board's width is set by the bench; the hand below is independent of it. */}
-              <div className="mx-auto flex min-h-0 w-fit max-w-full flex-1 flex-col gap-1">
-                <BenchRow id="bot" mirrored />
-                <MiddleSection onHeight={setPreviewHeight} />
-                <BenchRow id="player" />
+          <DiscardContext.Provider value={openDiscard}>
+            <DragContext.Provider value={drag}>
+              <div className="relative flex gap-3" style={{ height: 'calc(100vh - 1rem)' }}>
+                <div
+                  style={
+                    {
+                      ...BOARD_STYLE,
+                      '--slots': slots,
+                      '--attach': attach,
+                    } as CSSProperties
+                  }
+                  className="flex min-w-0 flex-1 flex-col gap-1"
+                >
+                  {/* The board's width is set by the bench; the hand below is independent of it. */}
+                  <div className="mx-auto flex min-h-0 w-fit max-w-full flex-1 flex-col gap-1">
+                    <BenchRow id="bot" mirrored />
+                    <MiddleSection onHeight={setPreviewHeight} />
+                    <BenchRow id="player" />
+                  </div>
+                  <Hand />
+                  {discardView ? (
+                    <DiscardPanel
+                      owner={discardView}
+                      onClose={closeDiscard}
+                      onCard={(cardId) => {
+                        setHovered(null);
+                        setDiscardCard(cardId);
+                      }}
+                      cardOpen={discardCard !== null}
+                    />
+                  ) : null}
+                </div>
+                <LogDock />
               </div>
-              <Hand />
-            </div>
-            {popup ? (
-              <PokemonPopup popup={popup} imageHeight={previewHeight} onClose={closePopup} />
-            ) : null}
-          </DragContext.Provider>
+              {popup ? (
+                <PokemonPopup popup={popup} imageHeight={previewHeight} onClose={closePopup} />
+              ) : null}
+              {discardCard ? (
+                <CardPopup
+                  cardId={discardCard}
+                  note={
+                    discardView === 'bot'
+                      ? "In the opponent's discard pile"
+                      : 'In your discard pile'
+                  }
+                  imageHeight={previewHeight}
+                  onClose={closeDiscardCard}
+                />
+              ) : null}
+            </DragContext.Provider>
+          </DiscardContext.Provider>
         </PopupContext.Provider>
       </SelectionContext.Provider>
     </PreviewContext.Provider>

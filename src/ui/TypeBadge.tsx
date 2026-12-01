@@ -1,16 +1,17 @@
 import type { EnergyType } from '../engine/types';
+import { ENERGY_GLYPH } from './Glyph';
 
-const TYPE_STYLE: Record<EnergyType, { letter: string; className: string }> = {
-  Colorless: { letter: 'C', className: 'bg-slate-500 text-white' },
-  Fire: { letter: 'R', className: 'bg-orange-600 text-white' },
-  Water: { letter: 'W', className: 'bg-sky-600 text-white' },
-  Grass: { letter: 'G', className: 'bg-emerald-600 text-white' },
-  Lightning: { letter: 'L', className: 'bg-yellow-400 text-slate-900' },
-  Psychic: { letter: 'P', className: 'bg-fuchsia-600 text-white' },
-  Fighting: { letter: 'F', className: 'bg-amber-800 text-white' },
-  Darkness: { letter: 'D', className: 'bg-zinc-800 text-white ring-1 ring-white/25' },
-  Metal: { letter: 'M', className: 'bg-slate-400 text-slate-900' },
-  Dragon: { letter: 'N', className: 'bg-yellow-600 text-slate-950' },
+const TYPE_STYLE: Record<EnergyType, { className: string }> = {
+  Colorless: { className: 'bg-slate-500 text-white' },
+  Fire: { className: 'bg-orange-600 text-white' },
+  Water: { className: 'bg-sky-600 text-white' },
+  Grass: { className: 'bg-emerald-600 text-white' },
+  Lightning: { className: 'bg-yellow-400 text-slate-900' },
+  Psychic: { className: 'bg-fuchsia-600 text-white' },
+  Fighting: { className: 'bg-amber-800 text-white' },
+  Darkness: { className: 'bg-zinc-800 text-white ring-1 ring-white/25' },
+  Metal: { className: 'bg-slate-400 text-slate-900' },
+  Dragon: { className: 'bg-yellow-600 text-slate-950' },
 };
 
 /** Bracket codes used inside card text, e.g. "[R]", "[N]". */
@@ -27,16 +28,18 @@ export const BRACKET_TYPES: Record<string, EnergyType> = {
   N: 'Dragon',
 };
 
-/** Single-letter, colour-coded energy type marker. */
+/** Colour-coded energy type marker: the TCG's own symbol on a coloured disc. */
 export function TypeBadge({ type, compact = false }: { type: EnergyType; compact?: boolean }) {
   const style = TYPE_STYLE[type];
-  const size = compact ? 'h-3.5 w-3.5 text-[9px]' : 'h-4 w-4 text-[10px]';
+  const size = compact ? 'h-4 w-4 text-[11px]' : 'h-[1.15rem] w-[1.15rem] text-[13px]';
   return (
     <span
       title={type}
-      className={`inline-flex shrink-0 items-center justify-center rounded align-middle font-bold leading-none ${size} ${style.className}`}
+      role="img"
+      aria-label={type}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full align-middle font-tcg font-normal leading-none ${size} ${style.className}`}
     >
-      {style.letter}
+      <span aria-hidden>{ENERGY_GLYPH[type]}</span>
     </span>
   );
 }

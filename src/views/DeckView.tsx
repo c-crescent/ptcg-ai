@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_COPIES, MAX_DECK_SIZE, useGameStore } from '../store/gameStore';
+import { checkDeckRules } from '../cards/deckRules';
 import { CARD_LIST, CARD_DB } from '../cards/data';
 import { cardImageUrl } from '../cards/images';
 import { deckListText, parseDeckList } from '../cards/decklist';
 import { BRACKET_TYPES, TypeBadge } from '../ui/TypeBadge';
+import { CardName } from '../ui/Glyph';
 import type { CardDef, EnergyType, Supertype } from '../engine/types';
 
 type SortKey = 'Name' | 'Type' | 'HP' | 'Category';
@@ -154,6 +156,7 @@ function CardTile({
   count,
   active,
   countBadge = 'corner',
+  invalid = false,
   onIncrement,
   onDecrement,
   canIncrement = true,
@@ -166,6 +169,8 @@ function CardTile({
   count?: number;
   active?: boolean;
   countBadge?: 'corner' | 'center';
+  /** The card breaks a deck rule (e.g. a second ACE SPEC): its count turns red. */
+  invalid?: boolean;
   onIncrement?: () => void;
   onDecrement?: () => void;
   canIncrement?: boolean;
@@ -212,7 +217,7 @@ function CardTile({
           {!centerBadge && (
             <div className="pointer-events-none absolute left-1 right-6 top-1.5 hidden rounded bg-black/55 px-1 py-0.5 backdrop-blur-sm group-hover:block">
               <div className="line-clamp-2 text-[10px] font-semibold leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_6px_rgba(0,0,0,0.9)]">
-                {card.name}
+                <CardName name={card.name} />
               </div>
             </div>
           )}
@@ -221,7 +226,9 @@ function CardTile({
         <>
           <div className={`h-1 w-full ${barColor(card)}`} />
           <div className="p-1.5">
-            <div className="line-clamp-2 text-[10px] font-semibold leading-tight">{card.name}</div>
+            <div className="line-clamp-2 text-[10px] font-semibold leading-tight">
+              <CardName name={card.name} />
+            </div>
             <div className="mt-0.5 flex items-center gap-1 text-[9px] text-slate-400">
               {card.supertype === 'Energy' && card.provides ? (
                 <TypeBadge type={card.provides} />
@@ -248,7 +255,11 @@ function CardTile({
               <MinusIcon />
             </button>
           )}
-          <span className="min-w-8 rounded-md border border-white/25 bg-black/80 px-2 py-0.5 text-center text-sm font-bold text-white shadow-lg">
+          <span
+            className={`min-w-8 rounded-md border px-2 py-0.5 text-center text-sm font-bold text-white shadow-lg ${
+              invalid ? 'border-red-400/70 bg-red-600' : 'border-white/25 bg-black/80'
+            }`}
+          >
             ×{count}
           </span>
           {onIncrement && (
@@ -372,7 +383,9 @@ function CardFace({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-lg font-black leading-tight">{card.name}</h3>
+          <h3 className="text-lg font-black leading-tight">
+            <CardName name={card.name} />
+          </h3>
           {card.supertype === 'Pokemon' && (
             <span className="shrink-0 text-sm font-bold text-slate-300">{card.hp} HP</span>
           )}
@@ -532,11 +545,13 @@ export function DeckView() {
   const focused = focusedId ? CARD_DB[focusedId] : undefined;
   const focusedCount = focused ? (counts.get(focused.id) ?? 0) : 0;
 
+  const { issues: ruleIssues, flaggedIds } = useMemo(() => checkDeckRules(deck), [deck]);
+
   const hasBasic = deck.some((id) => {
     const card = CARD_DB[id];
     return card?.supertype === 'Pokemon' && (card.subtypes ?? []).includes('Basic');
   });
-  const ready = deck.length === MAX_DECK_SIZE && hasBasic;
+  const ready = deck.length === MAX_DECK_SIZE && hasBasic && ruleIssues.length === 0;
 
   const canAdd = (card: CardDef): boolean => {
     if (card.supertype === 'Energy' && (card.subtypes ?? []).includes('Basic')) return true;
@@ -652,7 +667,7 @@ export function DeckView() {
               card={focused}
               count={focusedCount}
               canAdd={canAdd(focused)}
-              countInvalid={overBy > 0}
+              countInvalid={overBy > 0 || flaggedIds.has(focused.id)}
               onAdd={() => addCard(focused.id)}
               onRemove={() => removeCard(focused.id)}
             />
@@ -725,8 +740,9 @@ export function DeckView() {
               </button>
             )}
             <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                overBy > 0
+              tabIndex={ruleIssues.length > 0 ? 0 : undefined}
+              className={`group/limit relative whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                overBy > 0 || ruleIssues.length > 0
                   ? 'bg-red-500/20 text-red-300'
                   : ready
                     ? 'bg-emerald-400/15 text-emerald-300'
@@ -734,6 +750,18 @@ export function DeckView() {
               }`}
             >
               {deck.length} / {MAX_DECK_SIZE}
+              {ruleIssues.length > 0 && (
+                <>
+                  <span aria-hidden> ⚠</span>
+                  {/* Floats below the counter on hover/focus, so nothing in the panel moves. */}
+                  <span
+                    role="status"
+                    className="pointer-events-none absolute left-1/2 top-full z-30 mt-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-red-400/40 bg-slate-900 px-2 py-1 text-xs font-semibold text-red-300 shadow-xl group-hover/limit:block group-focus/limit:block"
+                  >
+                    {ruleIssues.join(' · ')}
+                  </span>
+                </>
+              )}
             </span>
           </div>
 
@@ -902,6 +930,7 @@ export function DeckView() {
                 card={entry.card}
                 count={entry.count}
                 countBadge="center"
+                invalid={flaggedIds.has(entry.id)}
                 active={focusedId === entry.id}
                 canIncrement={canAdd(entry.card)}
                 canDecrement={entry.count > 0}

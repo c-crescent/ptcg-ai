@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { useCardImageSrc } from '../cards/useCardImageSrc';
 import { TypeBadge, BRACKET_TYPES } from '../ui/TypeBadge';
+import { CardName } from '../ui/Glyph';
 import { abilityUnavailableReason } from '../engine/abilities';
 import {
   attachedEnergy,
@@ -304,7 +305,9 @@ function AttachmentDetails({
     <div className="flex w-[min(28rem,60vw)] flex-col gap-2" style={{ height: imageHeight }}>
       <div className="flex items-start gap-2">
         <div className="min-w-0">
-          <h2 className="truncate text-lg font-bold text-slate-100">{card.name}</h2>
+          <h2 className="truncate text-lg font-bold text-slate-100">
+            <CardName name={card.name} />
+          </h2>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
             <span>{label}</span>
             <span>
@@ -331,6 +334,132 @@ function AttachmentDetails({
         {card.text ? <EffectText text={card.text} /> : null}
       </div>
     </div>
+  );
+}
+
+/** A short "Basic Pokémon · Fire" style line for any card. */
+function cardKind(card: CardDef): string {
+  const subtypes = (card.subtypes ?? []).join(' ');
+  return [subtypes, card.supertype === 'Pokemon' ? 'Pokémon' : card.supertype]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * Read-only details of any single card that is not a Pokemon in play (e.g. one in a discard pile):
+ * its art on the left, its type line, Abilities, attacks and text on the right.
+ */
+export function CardPopup({
+  cardId,
+  note,
+  imageHeight,
+  onClose,
+}: {
+  cardId: string;
+  /** Extra context shown under the name, e.g. "In your discard pile". */
+  note?: string;
+  imageHeight: number;
+  onClose: () => void;
+}) {
+  const card = CARD_DB[cardId];
+  const src = useCardImageSrc(cardId);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  if (!card) return null;
+  const isPokemon = card.supertype === 'Pokemon';
+  return (
+    <PopupShell
+      label={`${card.name} details`}
+      src={src}
+      alt={card.name}
+      imageHeight={imageHeight}
+      onClose={onClose}
+    >
+      <div className="flex w-[min(28rem,60vw)] flex-col gap-2" style={{ height: imageHeight }}>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-bold text-slate-100">
+              <CardName name={card.name} />
+            </h2>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+              <span>{cardKind(card)}</span>
+              {isPokemon && card.hp ? <span>HP {card.hp}</span> : null}
+              {isPokemon && card.retreat !== undefined ? <span>Retreat {card.retreat}</span> : null}
+              {note ? <span className="text-slate-500">{note}</span> : null}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/15 text-slate-300 hover:bg-white/10"
+          >
+            ×
+          </button>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
+          {(card.abilities ?? []).map((ability) => (
+            <ActionRow
+              key={`ability-${ability.name}`}
+              label="Ability"
+              title={ability.name}
+              reason={undefined}
+            >
+              <EffectText text={ability.effect} />
+            </ActionRow>
+          ))}
+          {(card.attacks ?? []).map((attack) => (
+            <ActionRow
+              key={`attack-${attack.name}`}
+              label="Attack"
+              title={
+                <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-0.5">
+                    {attack.cost.map((type, costIndex) => (
+                      <TypeBadge key={costIndex} type={type} compact />
+                    ))}
+                  </span>
+                  {attack.name}
+                </span>
+              }
+              right={attack.damage > 0 ? attack.damage : undefined}
+              reason={undefined}
+            >
+              {attack.text ? <EffectText text={attack.text} /> : null}
+            </ActionRow>
+          ))}
+          {!isPokemon && card.provides ? (
+            <p className="flex items-center gap-1.5 text-sm text-slate-300">
+              Provides <TypeBadge type={card.provides} compact /> {card.provides} Energy.
+            </p>
+          ) : null}
+          {!isPokemon && card.text ? (
+            <div className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-sm leading-snug text-slate-300">
+              <EffectText text={card.text} />
+            </div>
+          ) : null}
+          {isPokemon && (card.weakness || card.resistance) ? (
+            <p className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+              {card.weakness ? (
+                <span className="flex items-center gap-1">
+                  Weakness <TypeBadge type={card.weakness} compact /> ×2
+                </span>
+              ) : null}
+              {card.resistance ? (
+                <span className="flex items-center gap-1">
+                  Resistance <TypeBadge type={card.resistance} compact /> −30
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </PopupShell>
   );
 }
 
@@ -414,7 +543,9 @@ export function PokemonPopup({
       <div className="flex w-[min(28rem,60vw)] flex-col gap-2" style={{ height: imageHeight }}>
         <div className="flex items-start gap-2">
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-bold text-slate-100">{card.name}</h2>
+            <h2 className="truncate text-lg font-bold text-slate-100">
+              <CardName name={card.name} />
+            </h2>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
               <span>
                 HP {remainingHp(pokemon)}/{card.hp}
