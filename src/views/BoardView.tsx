@@ -454,6 +454,89 @@ function PokemonUnit({
   );
 }
 
+/**
+ * The game menu: a cog under the opponent's hand count, inside its side box so the board never
+ * widens. "Play again" starts a new game with the same two decks; while a game is still going it
+ * asks for a second click first.
+ */
+function GameMenu() {
+  const gameOver = useGameStore((s) => s.state.phase === 'game-over');
+  const playAgain = useGameStore((s) => s.playAgain);
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    setConfirming(false);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) close();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('pointerdown', onPointer);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, close]);
+  const onPlayAgain = () => {
+    if (!gameOver && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    close();
+    playAgain();
+  };
+  return (
+    <div ref={rootRef} className="relative z-40">
+      <button
+        type="button"
+        aria-label="Game menu"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => (open ? close() : setOpen(true))}
+        className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-800 text-slate-200 shadow ring-1 ring-white/30 transition-colors hover:bg-slate-700"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-3.5 w-3.5"
+          aria-hidden
+        >
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full mt-1 w-44 overflow-hidden rounded-md border border-white/15 bg-slate-900 shadow-xl"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={onPlayAgain}
+            className={`block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-white/10 ${
+              confirming ? 'font-semibold text-red-400' : 'text-slate-200'
+            }`}
+          >
+            {confirming ? 'Abandon game? Click to confirm' : 'Play again'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** One player's bench row: prizes | bench | deck + discard (+ hand count for the opponent). */
 function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
   const player = useGameStore((s) => s.state.players[id]);
@@ -464,7 +547,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
   // The opponent's setup placements stay face down until the game begins.
   const hidden = inSetup && !isMe;
   return (
-    <div className="flex items-stretch gap-3">
+    <div className="relative flex items-stretch gap-3">
       <SideStack>
         <Prizes count={player.prizes.length} />
       </SideStack>
@@ -497,7 +580,10 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
               <Discard cards={player.discard} owner={id} />
               <Deck count={player.deck.length} />
             </div>
-            <HandCount n={player.hand.length} />
+            <div className="flex flex-col items-center gap-2">
+              <HandCount n={player.hand.length} />
+              <GameMenu />
+            </div>
           </>
         ) : (
           <div className="flex flex-col gap-1">

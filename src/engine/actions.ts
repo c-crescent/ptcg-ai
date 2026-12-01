@@ -327,32 +327,41 @@ function pokemonCheckup(state: GameState, endingPlayer: PlayerId): void {
       return pokemon ? [{ id, pokemon }] : [];
     });
 
-  for (const { pokemon } of actives()) {
+  // Only announce the checkup when there is something to check (a Special Condition in play).
+  if (actives().some(({ pokemon }) => pokemon.status.length > 0)) log(state, 'Pokémon Checkup.');
+
+  for (const { id, pokemon } of actives()) {
     if (pokemon.status.includes('Poisoned')) {
       pokemon.damageCounters += 1;
-      log(state, `${pokemon.card.name} is hurt by poison.`);
+      log(state, `${id}'s ${pokemon.card.name} is hurt by poison (10 damage).`);
     }
   }
-  for (const { pokemon } of actives()) {
+  for (const { id, pokemon } of actives()) {
     if (pokemon.status.includes('Burned')) {
       pokemon.damageCounters += 2;
-      log(state, `${pokemon.card.name} is hurt by its burn.`);
-      if (flipCoin(state) === 'heads') {
+      log(state, `${id}'s ${pokemon.card.name} is hurt by its burn (20 damage).`);
+      if (flipCoinLogged(state) === 'heads') {
         removeStatus(pokemon, 'Burned');
-        log(state, `${pokemon.card.name} recovered from its burn.`);
+        log(state, `${id}'s ${pokemon.card.name} recovered from its burn.`);
+      } else {
+        log(state, `${id}'s ${pokemon.card.name} is still burned.`);
       }
     }
   }
-  for (const { pokemon } of actives()) {
-    if (pokemon.status.includes('Asleep') && flipCoin(state) === 'heads') {
-      removeStatus(pokemon, 'Asleep');
-      log(state, `${pokemon.card.name} woke up.`);
+  for (const { id, pokemon } of actives()) {
+    if (pokemon.status.includes('Asleep')) {
+      if (flipCoinLogged(state) === 'heads') {
+        removeStatus(pokemon, 'Asleep');
+        log(state, `${id}'s ${pokemon.card.name} woke up.`);
+      } else {
+        log(state, `${id}'s ${pokemon.card.name} is still asleep.`);
+      }
     }
   }
   for (const { id, pokemon } of actives()) {
     if (id === endingPlayer && pokemon.status.includes('Paralyzed')) {
       removeStatus(pokemon, 'Paralyzed');
-      log(state, `${pokemon.card.name} is no longer paralyzed.`);
+      log(state, `${id}'s ${pokemon.card.name} is no longer paralyzed.`);
     }
   }
 
@@ -468,6 +477,13 @@ export function retreatUnavailableReason(
   const cost = active.card.retreat ?? 0;
   if (active.energyCards.length < cost) return `Needs ${cost} Energy to retreat`;
   return null;
+}
+
+/** Flip a coin and put the result in the log. */
+function flipCoinLogged(state: GameState): 'heads' | 'tails' {
+  const result = flipCoin(state);
+  log(state, `Coin flip: ${result}.`);
+  return result;
 }
 
 /** Flip a coin with the game's seeded generator. */
@@ -727,9 +743,9 @@ export function applyAction(state: GameState, action: Action): GameState {
 
       // A Confused Pokemon must flip first: tails and the attack doesn't happen, and it puts
       // 3 damage counters on itself (rulebook p.16, p.20).
-      if (attacker.status.includes('Confused') && flipCoin(next) === 'tails') {
+      if (attacker.status.includes('Confused') && flipCoinLogged(next) === 'tails') {
         attacker.damageCounters += 3;
-        log(next, `${attacker.card.name} is confused and hurt itself.`);
+        log(next, `${action.player}'s ${attacker.card.name} is confused and hurt itself.`);
         resolveKnockOut(next, action.player, opponentId);
         afterAttack(next, action.player);
         break;

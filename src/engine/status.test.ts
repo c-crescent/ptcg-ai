@@ -107,6 +107,28 @@ describe('Pokemon Checkup', () => {
     expect(tails.players.player.active!.status).toEqual(['Burned']);
   });
 
+  it('logs the checkup and its coin flips', () => {
+    let state = battle(['Burned']);
+    state.rngState = rngFor('tails');
+    state = nextTurn(state);
+    const log = state.log.join('\n');
+    expect(log).toContain('Pokémon Checkup.');
+    expect(log).toContain("player's");
+    expect(log).toContain('is hurt by its burn (20 damage).');
+    expect(log).toContain('Coin flip: tails.');
+    expect(log).toContain('is still burned.');
+
+    state = battle(['Asleep']);
+    state.rngState = rngFor('heads');
+    state = nextTurn(state);
+    expect(state.log.join('\n')).toMatch(/Coin flip: heads\.\n.*woke up\./);
+  });
+
+  it('does not announce a checkup when nothing has a Special Condition', () => {
+    const state = nextTurn(battle());
+    expect(state.log).not.toContain('Pokémon Checkup.');
+  });
+
   it('Asleep: flip at checkup, heads wakes it up', () => {
     let state = battle(['Asleep']);
     state.rngState = rngFor('tails');

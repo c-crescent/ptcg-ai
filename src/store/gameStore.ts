@@ -48,6 +48,8 @@ interface GameStore {
   startBattle: (playerCards: string[], botCards: string[]) => void;
   /** Both players won at once: play a new game where the first Prize taken wins (rulebook p.21). */
   startTiebreaker: () => void;
+  /** Start a new game with the same two decks (from the board's menu). */
+  playAgain: () => void;
   addCard: (cardId: string) => void;
   removeCard: (cardId: string) => void;
   clearDeck: () => void;
@@ -125,6 +127,8 @@ function settle(state: GameState): GameState {
  * so its play can be followed instead of everything flashing by at once.
  */
 export const BOT_ACTION_DELAY_MS = 1000;
+/** Bumped whenever a new game starts, so the bot's paced loops from the old game stop quietly. */
+let gameGeneration = 0;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export const useGameStore = create<GameStore>((set, get) => {
@@ -204,15 +208,18 @@ export const useGameStore = create<GameStore>((set, get) => {
       afterChange();
     },
 
-    startGame: () =>
+    startGame: () => {
+      gameGeneration += 1;
       set((current) => ({
         state: runBotSetup(createInitialState(newSeed(), { playerDeck: current.deck })),
         battleDecks: null,
         view: 'play',
         busy: false,
-      })),
+      }));
+    },
 
-    startBattle: (playerCards, botCards) =>
+    startBattle: (playerCards, botCards) => {
+      gameGeneration += 1;
       set({
         state: runBotSetup(
           createInitialState(newSeed(), { playerDeck: playerCards, botDeck: botCards }),
@@ -220,11 +227,18 @@ export const useGameStore = create<GameStore>((set, get) => {
         battleDecks: { player: playerCards, bot: botCards },
         view: 'board',
         busy: false,
-      }),
+      });
+    },
+
+    playAgain: () => {
+      const decks = get().battleDecks;
+      if (decks) get().startBattle(decks.player, decks.bot);
+    },
 
     startTiebreaker: () => {
       const decks = get().battleDecks;
       if (!decks) return;
+      gameGeneration += 1;
       set({
         state: runBotSetup(
           createInitialState(newSeed(), {
@@ -247,14 +261,17 @@ export const useGameStore = create<GameStore>((set, get) => {
     runBotTurns: async () => {
       if (get().busy) return;
       set({ busy: true });
+      const generation = gameGeneration;
       let guard = 0;
       while (get().state.turn === 'bot' && get().state.phase === 'main' && guard < 60) {
         guard += 1;
         await sleep(BOT_ACTION_DELAY_MS); // a pause before every action, including ending its turn
+        if (generation !== gameGeneration) return; // a new game started: it owns `busy` now
         const state = get().state;
-        // The game may have moved on during the pause (a new game, a concession, ...).
+        // The game may have moved on during the pause (a concession, ...).
         if (state.turn !== 'bot' || state.phase !== 'main') break;
         const action = await requestBotAction(state, 'bot');
+        if (generation !== gameGeneration) return;
         set((current) => ({ state: settle(applyAction(current.state, action)) }));
         if (action.type === 'EndTurn') break;
       }
@@ -265,7 +282,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     resolveBotPromotions: async () => {
       if (get().busy) return;
       set({ busy: true });
+      const generation = gameGeneration;
       await sleep(BOT_ACTION_DELAY_MS);
+      if (generation !== gameGeneration) return;
       set((current) => ({ state: runBotPromotions(current.state) }));
       set({ busy: false });
       afterChange();
