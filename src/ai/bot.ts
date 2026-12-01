@@ -53,7 +53,20 @@ import {
 } from './moves';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
-import { gustTarget, trainerPriority, trainersToPlay, usableAttacks } from './situation';
+import {
+  gustTarget,
+  purposesOf,
+  trainerPriority,
+  trainersToPlay,
+  usableAttacks,
+} from './situation';
+import {
+  abilityKind,
+  neededCard,
+  orderForNeed,
+  worksOnlyActive,
+  type AbilityKind,
+} from './sequence';
 import type { DeckStrategy } from './strategy/types';
 
 const BOT_HOLDS = new Set(['Switch', 'Energy Switch', "AZ's Tranquility", 'Surfer']);
@@ -95,6 +108,8 @@ function searchScore(
 ): number {
   const card = CARD_DB[cardId];
   const held = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
+  // The one card the turn is waiting on comes before everything else.
+  if (neededCard(state, me, plan)?.finds(cardId)) return -300;
   const preferred = (plan.priorities?.search ?? []).findIndex(
     (entry) => matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
   );
@@ -394,6 +409,100 @@ function evolutionOrder(state: GameState, me: PlayerId): string[] {
   return hand.slice().sort((a, b) => score(a) - score(b));
 }
 
+/**
+ * The Trainers in hand the bot may play now: only ones the rules currently allow (Supporter/Stadium limits,
+ * first-turn Supporter ban). Items and Supporters whose effect isn't implemented yet would just be thrown
+ * away. (Switch and Energy Switch need a plan the bot doesn't have yet, so it keeps them.)
+ */
+function playableTrainers(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  set: boolean,
+): string[] {
+  const worthPlaying = (id: string) => {
+    // Switch waits until the plan has somewhere to go that retreating can't take it.
+    if (CARD_DB[id].name === 'Switch') {
+      return !set && !!plan && switchTarget(state, me, plan) !== null;
+    }
+    // A card that costs discards waits until that many can be spared.
+    if (plan && !canSpare(state, me, plan, id)) return false;
+    return (
+      trainerKind(CARD_DB[id]) === 'Stadium' ||
+      (CARD_DB[id].name in TRAINER_EFFECTS && !BOT_HOLDS.has(CARD_DB[id].name))
+    );
+  };
+  return state.players[me].hand.filter((id) => worthPlaying(id) && canPlayTrainer(state, me, id));
+}
+
+/** The Trainers to play now, in order: by what the situation calls for, then toward the card the turn needs. */
+function trainerOrder(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  set: boolean,
+): string[] {
+  const ordered = trainersToPlay(state, me, playableTrainers(state, me, plan, set));
+  return orderForNeed(state, me, plan, ordered);
+}
+
+/**
+ * The next Ability worth using, in the order of a turn: ones that search the deck (and any that do neither)
+ * before ones that draw from it, so a draw sees the thinned deck; and a draw waits while a card that searches
+ * is still to be played. `gated: false` leaves that wait out (nothing else is left to be played first).
+ */
+function nextAbility(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  { gated = true, onlyActive = false } = {},
+): Action | null {
+  const player = state.players[me];
+  const found: { action: Action; kind: AbilityKind }[] = [];
+  const targets: ('active' | number)[] = ['active', ...player.bench.map((_, index) => index)];
+  for (const target of targets) {
+    if (onlyActive && target !== 'active') continue;
+    const pokemon = target === 'active' ? player.active : player.bench[target];
+    for (let index = 0; index < (pokemon?.card.abilities?.length ?? 0); index += 1) {
+      const ability = pokemon!.card.abilities![index];
+      if (
+        !BOT_HOLDS_ABILITIES.has(ability.name) &&
+        (!onlyActive || worksOnlyActive(ability)) &&
+        (!plan || mayUseAbility(state, me, plan, pokemon!)) &&
+        abilityUnavailableReason(state, me, target, index) === null
+      ) {
+        found.push({
+          action: { type: 'UseAbility', player: me, target, abilityIndex: index },
+          kind: abilityKind(ability),
+        });
+      }
+    }
+  }
+  const first = found.find((entry) => entry.kind !== 'draw');
+  if (first) return first.action;
+  if (found.length === 0) return null;
+  // Waiting for a search that will be played: an Item that searches, or the Supporter that will be played.
+  const order = trainerOrder(state, me, plan, false);
+  const supporter = order.find((id) => CARD_DB[id].subtypes?.includes('Supporter'));
+  const searches = (id: string) => purposesOf(id).includes('search');
+  const searching =
+    order.some((id) => CARD_DB[id].subtypes?.includes('Item') && searches(id)) ||
+    (!!supporter && searches(supporter));
+  return !gated || !searching ? found[0].action : null;
+}
+
+/** An Ability only the Active can use, before a move takes that Pokemon out of the Active Spot. */
+function beforeLeaving(state: GameState, me: PlayerId, move: Action): Action {
+  const leaves =
+    move.type === 'Retreat' ||
+    (move.type === 'UseTrainer' && CARD_DB[move.cardId].name === 'Switch') ||
+    (move.type === 'AttachTool' &&
+      move.target === 'active' &&
+      !!bestLine(state, me)?.steps.some((step) => step.type === 'Retreat'));
+  if (!leaves) return move;
+  return nextAbility(state, me, planFor(state, me), { gated: false, onlyActive: true }) ?? move;
+}
+
 /** A retreat the plan calls for (see `wantedSwap`). */
 function planRetreat(state: GameState, me: PlayerId): Action | null {
   const plan = planFor(state, me);
@@ -430,7 +539,7 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
 
   // The best Knock Out of the turn, before anything is spent or discarded that it needs.
   const toKnockOut = lineMove(state, me);
-  if (toKnockOut) return toKnockOut;
+  if (toKnockOut) return beforeLeaving(state, me, toKnockOut);
   const set = knockOutNow(state, me); // set up for one: don't move or heal it away
 
   // Abilities that work from the hand (they are free, like the ones in play).
@@ -457,19 +566,10 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     }
   }
 
-  // Use any Ability that is available (they are free: using one does not end the turn).
-  for (const target of targets) {
-    const pokemon = target === 'active' ? active : player.bench[target];
-    for (let index = 0; index < (pokemon?.card.abilities?.length ?? 0); index += 1) {
-      if (
-        !BOT_HOLDS_ABILITIES.has(pokemon!.card.abilities![index].name) &&
-        (!plan || mayUseAbility(state, me, plan, pokemon!)) &&
-        abilityUnavailableReason(state, me, target, index) === null
-      ) {
-        return { type: 'UseAbility', player: me, target, abilityIndex: index };
-      }
-    }
-  }
+  // Use any Ability that is available (they are free: using one does not end the turn). A draw waits for
+  // the searches still to play; the one before the attack leaves that out.
+  const ability = nextAbility(state, me, plan);
+  if (ability) return ability;
 
   // The Stadium's effect, when there is one the bot can use (Community Center after a Supporter).
   // (Not Academy at Night: putting a card back is only worth it with a plan for the top of the deck.)
@@ -503,30 +603,18 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     return { type: 'PlayBasicToBench', player: me, cardId: basic };
   }
 
-  // Only Trainers the rules currently allow (Supporter/Stadium limits, first-turn Supporter ban).
-  // Items and Supporters whose effect isn't implemented yet would just be thrown away.
-  // (Switch and Energy Switch need a plan the bot doesn't have yet, so it keeps them.)
-  const worthPlaying = (id: string) => {
-    // Switch waits until the plan has somewhere to go that retreating can't take it.
-    if (CARD_DB[id].name === 'Switch') {
-      return !set && !!plan && switchTarget(state, me, plan) !== null;
-    }
-    // A card that costs discards waits until that many can be spared.
-    if (plan && !canSpare(state, me, plan, id)) return false;
-    return (
-      trainerKind(CARD_DB[id]) === 'Stadium' ||
-      (CARD_DB[id].name in TRAINER_EFFECTS && !BOT_HOLDS.has(CARD_DB[id].name))
-    );
-  };
   // A retreat comes first, so what a gust or a boost is for is judged with the Pokemon that will attack.
   const retreat = set ? null : planRetreat(state, me);
-  if (retreat) return retreat;
+  if (retreat) return beforeLeaving(state, me, retreat);
 
-  const playable = player.hand.filter((id) => worthPlaying(id) && canPlayTrainer(state, me, id));
-  const trainer = trainersToPlay(state, me, playable)[0];
+  const trainer = trainerOrder(state, me, plan, set)[0];
   if (trainer) {
-    return { type: 'UseTrainer', player: me, cardId: trainer };
+    return beforeLeaving(state, me, { type: 'UseTrainer', player: me, cardId: trainer });
   }
+
+  // Nothing is left to wait for: a draw that was held back goes before the attack.
+  const held = nextAbility(state, me, plan, { gated: false });
+  if (held) return held;
 
   if (active && opponentActive && canAttack(state, me)) {
     // Its own attacks and any it can borrow (Memory Helix): the one that takes the most Prizes, then one the
