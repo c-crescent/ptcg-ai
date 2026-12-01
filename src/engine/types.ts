@@ -50,6 +50,48 @@ export interface CardDef {
   imageUrl?: string;
 }
 
+/** Which part of the deck a search may look at. */
+export type SearchScope =
+  /** "Search your deck": every card. */
+  | { kind: 'all' }
+  /** "Look at the top N cards of your deck". */
+  | { kind: 'top'; count: number }
+  /** "Look at the bottom N cards of your deck". */
+  | { kind: 'bottom'; count: number };
+
+/** Which cards a search may take. Every field that is set must match; `{}` matches any card. */
+export interface CardFilter {
+  supertype?: Supertype;
+  /** e.g. 'Basic', 'Stage 1', 'Item', 'Supporter', 'Stadium', 'Tool', 'Special'. */
+  subtype?: string;
+  /** Exact card name. */
+  name?: string;
+  /** A Pokemon's type, or the type an Energy card provides. */
+  type?: EnergyType;
+}
+
+/** Where the cards a search takes go. */
+export type SearchDestination = 'hand' | 'bench' | 'discard' | 'top';
+
+/**
+ * A card effect that is waiting for a player to choose cards from their own deck (see
+ * engine/search.ts). Nothing else can happen until it is resolved with `ResolveSearch`.
+ */
+export interface PendingSearch {
+  player: PlayerId;
+  /** The card or Ability doing the search, for the title and the log, e.g. "Ultra Ball". */
+  source: string;
+  scope: SearchScope;
+  /** Cards that do not match are still shown, but cannot be chosen. */
+  filter: CardFilter;
+  /** How many cards may be taken: at least `min`, at most `max` (an upper bound, "up to"). */
+  min: number;
+  max: number;
+  destination: SearchDestination;
+  /** What happens to the cards that were looked at and not taken. */
+  rest: 'shuffle' | 'bottom' | 'keep';
+}
+
 export interface PokemonInPlay {
   instanceId: string;
   card: CardDef;
@@ -144,4 +186,6 @@ export interface GameState {
   pendingPromotions: PlayerId[];
   /** What to do once every pending promotion is done. */
   promotionResume: { kind: 'checkup' | 'nextTurn'; player: PlayerId } | null;
+  /** A deck search waiting for its player to choose (see PendingSearch). */
+  pendingSearch: PendingSearch | null;
 }

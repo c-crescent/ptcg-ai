@@ -365,6 +365,22 @@ full speed.
 - The bot does not reveal anything; the player's own setup is not hidden from the (digital) opponent logic.
 - Fewer/more than 5 Bench Pokemon: setup uses `benchLimit` (5 now; see section 3).
 
+**Implemented: deck searches (groundwork for card effects)**, tested in `src/engine/search.test.ts`:
+- A card effect starts a search with `beginSearch(state, PendingSearch)` (in `actions.ts`, called from inside the reducer).
+  `GameState.pendingSearch` then blocks every action except `ResolveSearch { picks }` (positions in the deck, 0 = top).
+- `PendingSearch`: `scope` (`all` = "search your deck", or `top` / `bottom` N cards), `filter` (supertype, subtype, name,
+  type; cards that don't match are still shown but can't be taken), `min` / `max` ("up to"; clamped to the valid cards and,
+  for the Bench, the free spots), `destination` (`hand`, `bench` = Basic Pokemon only, `discard`, `top`) and `rest`
+  (`shuffle`, `bottom`, `keep` for the cards looked at and not taken). `src/engine/search.ts` has the pure helpers
+  (`searchChoices`, `searchLimits`, `sortChoices`).
+- Cards going to the hand are not named in the log; cards put on the Bench or in the discard pile are.
+- The bot answers its own search at once (`runBotSearch`, called from the store's `settle`), taking valid cards in deck order.
+- UI: `src/views/DeckSearchPopup.tsx`, a modal carousel. Valid cards come first, a divider, then the invalid ones greyed
+  out (a top / bottom look keeps deck order and labels each card's position; a whole-deck search sorts by type and name so the
+  shuffled order isn't shown). Click to select (over the limit is allowed but flagged red and blocks Confirm), "i" opens the card
+  details, arrows / keyboard scroll, and Escape or "Take nothing" is only offered when the effect allows taking nothing.
+- In dev, `__ptcg.search({...})` in the console opens a search (see `src/main.tsx`) since no card effect uses it yet.
+
 **Still not implemented:** most Abilities (see above: only three are usable); Stadium *effects* (a Stadium can be played but does nothing); Tool *effects*;
 anything that *inflicts* a Special Condition or applies other attack effects (attack text is not interpreted);
 choosing which Prize card to

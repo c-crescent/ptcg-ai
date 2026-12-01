@@ -3,9 +3,11 @@ import { mulberry32Step, shuffle } from './rng';
 import { CARD_DB, buildDeck } from '../cards/data';
 import { abilityUnavailableReason, activateAbility } from './abilities';
 import { clearBenchStatus, clearStatus, isImmobilized, removeStatus } from './status';
+import { isValidPick, searchLimits, searchWindow } from './search';
 import type {
   CardDef,
   EnergyType,
+  PendingSearch,
   GameState,
   PlayerId,
   PlayerState,
@@ -45,6 +47,8 @@ export type Action =
   | { type: 'SetActive'; player: PlayerId; cardId: string }
   | { type: 'ReturnToHand'; player: PlayerId; target: 'active' | number }
   | { type: 'DrawMulliganBonus'; player: PlayerId; count: number }
+  // Answers a deck search (see beginSearch): positions in the deck of the cards to take
+  | { type: 'ResolveSearch'; player: PlayerId; picks: number[] }
   | { type: 'ConfirmSetup'; player: PlayerId };
 
 export function other(id: PlayerId): PlayerId {
@@ -135,6 +139,7 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
     tiebreaker: options.tiebreaker ?? false,
     pendingPromotions: [],
     promotionResume: null,
+    pendingSearch: null,
   };
 
   // 1) Coin flip: the winner chooses who goes first (see ChooseFirst).
@@ -633,7 +638,74 @@ function beginGame(state: GameState): void {
   drawCards(state, state.players[first], 1, { loseIfEmpty: true });
 }
 
+/**
+ * Start a deck search: the game waits until the player answers with `ResolveSearch`. Card effects
+ * call this from inside the reducer, after paying for the card.
+ */
+export function beginSearch(state: GameState, search: PendingSearch): void {
+  state.pendingSearch = search;
+  const where =
+    search.scope.kind === 'all'
+      ? 'their deck'
+      : `the ${search.scope.kind} ${search.scope.count} cards of their deck`;
+  log(state, `${search.player} searches ${where} (${search.source}).`);
+}
+
+const SEARCH_DESTINATION_TEXT = {
+  hand: 'to their hand',
+  bench: 'to the Bench',
+  discard: 'to the discard pile',
+  top: 'on top of their deck',
+} as const;
+
+/** Apply a player's answer to the pending search. Returns false (changing nothing) if it is illegal. */
+function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boolean {
+  const search = state.pendingSearch;
+  if (!search || search.player !== player) return false;
+  const owner = state.players[player];
+  const window = searchWindow(owner.deck.length, search.scope);
+  const { min, max } = searchLimits(state, search);
+  const unique = new Set(picks);
+  if (unique.size !== picks.length || picks.length < min || picks.length > max) return false;
+  if (!picks.every((i) => window.includes(i) && isValidPick(CARD_DB[owner.deck[i]], search))) {
+    return false;
+  }
+
+  const taken = picks.map((i) => owner.deck[i]);
+  const looked = window.filter((i) => !unique.has(i)).map((i) => owner.deck[i]);
+  owner.deck = owner.deck.filter((_, i) => !unique.has(i));
+
+  if (search.destination === 'hand') owner.hand.push(...taken);
+  else if (search.destination === 'discard') owner.discard.push(...taken);
+  else if (search.destination === 'top') owner.deck.unshift(...taken);
+  else {
+    for (const cardId of taken) owner.bench.push(makePokemon(CARD_DB[cardId], state));
+  }
+
+  if (search.rest === 'bottom') {
+    // The cards that were looked at and not taken go to the bottom, in the order they were.
+    for (const cardId of looked) owner.deck.splice(owner.deck.lastIndexOf(cardId), 1);
+    owner.deck.push(...looked);
+  } else if (search.rest === 'shuffle') {
+    owner.deck = shuffle(owner.deck, state);
+  }
+
+  // What went to the hand stays hidden; cards put into play or the discard pile are public.
+  const count = taken.length;
+  let message = `${player} took ${count === 0 ? 'no cards' : `${count} card${count === 1 ? '' : 's'}`}`;
+  if (count > 0) message += ` ${SEARCH_DESTINATION_TEXT[search.destination]}`;
+  if (count > 0 && (search.destination === 'bench' || search.destination === 'discard')) {
+    message += `: ${taken.map((id) => CARD_DB[id].name).join(', ')}`;
+  }
+  log(state, `${message}.`);
+  if (search.rest === 'shuffle') log(state, `${player} shuffled their deck.`);
+  state.pendingSearch = null;
+  return true;
+}
+
 export function applyAction(state: GameState, action: Action): GameState {
+  // A pending deck search blocks everything except its answer.
+  if (state.pendingSearch && action.type !== 'ResolveSearch') return state;
   const next = structuredClone(state);
 
   switch (action.type) {
@@ -802,6 +874,11 @@ export function applyAction(state: GameState, action: Action): GameState {
       pokemon.card = card;
       pokemon.turnPlayed = next.turnNumber;
       clearStatus(pokemon);
+      break;
+    }
+
+    case 'ResolveSearch': {
+      if (!resolveSearch(next, action.player, action.picks)) return state;
       break;
     }
 

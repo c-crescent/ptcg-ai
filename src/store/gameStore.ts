@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { applyAction, createInitialState, type Action } from '../engine/actions';
 import { requestBotAction } from '../ai/botClient';
-import { runBotPromotions, runBotSetup } from '../ai/bot';
+import { runBotPromotions, runBotSearch, runBotSetup } from '../ai/bot';
 import { CARD_DB } from '../cards/data';
 import type { GameState } from '../engine/types';
 
@@ -119,7 +119,9 @@ function pushHistory(history: string[][], deck: string[]): string[][] {
  * after a Knock Out is paced separately (resolveBotPromotions).
  */
 function settle(state: GameState): GameState {
-  return state.phase === 'setup' ? runBotSetup(state) : state;
+  if (state.phase === 'setup') return runBotSetup(state);
+  // A deck search of the bot's own is answered at once: it is hidden information anyway.
+  return state.pendingSearch?.player === 'bot' ? runBotSearch(state) : state;
 }
 
 /**

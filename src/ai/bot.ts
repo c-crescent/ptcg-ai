@@ -12,14 +12,37 @@ import {
 } from '../engine/actions';
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
+import { searchChoices, searchLimits } from '../engine/search';
 import type { GameState, PlayerId } from '../engine/types';
 
 /** Who must act next: a player who has to choose a new Active Pokemon, otherwise whoever's turn it is. */
 export function actingPlayer(state: GameState): PlayerId {
+  if (state.pendingSearch) return state.pendingSearch.player;
   if (state.phase === 'promotion' && state.pendingPromotions.length > 0) {
     return state.pendingPromotions[0];
   }
   return state.turn;
+}
+
+/**
+ * The bot's answer to a deck search it owes: it takes as many valid cards as it may, in deck order
+ * (a placeholder until card effects say what is worth fetching).
+ */
+export function chooseSearchAction(state: GameState, me: PlayerId): Action | null {
+  const search = state.pendingSearch;
+  if (!search || search.player !== me) return null;
+  const { max } = searchLimits(state, search);
+  const picks = searchChoices(state, search)
+    .filter((choice) => choice.valid)
+    .slice(0, max)
+    .map((choice) => choice.index);
+  return { type: 'ResolveSearch', player: me, picks };
+}
+
+/** Let the bot answer a pending deck search of its own (used by the store, like its setup). */
+export function runBotSearch(state: GameState, me: PlayerId = 'bot'): GameState {
+  const action = chooseSearchAction(state, me);
+  return action ? applyAction(state, action) : state;
 }
 
 /** Pick the Benched Pokemon to promote: one that can attack, then more Energy and HP. */
@@ -69,6 +92,9 @@ export function runBotPromotions(state: GameState, me: PlayerId = 'bot'): GameSt
  * Deterministic given the state, so it is easy to test and can later be swapped for a searching AI.
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
+  if (state.pendingSearch) {
+    return chooseSearchAction(state, me) ?? { type: 'EndTurn', player: me };
+  }
   if (state.phase === 'promotion') {
     // Only the players with a pending choice can act; anyone else just waits (a rejected no-op).
     return choosePromotion(state, me) ?? { type: 'EndTurn', player: me };

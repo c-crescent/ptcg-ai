@@ -16,6 +16,7 @@ import { CARD_DB } from '../cards/data';
 import { cardImageUrl, preloadCardImage } from '../cards/images';
 import { useCardImageSrc } from '../cards/useCardImageSrc';
 import { CardPopup, PokemonPopup, type PopupTarget } from './PokemonPopup';
+import { DeckSearchPopup } from './DeckSearchPopup';
 import { DamageBadge, StatusPills } from '../ui/PokemonBadges';
 import {
   DragContext,
@@ -1221,6 +1222,7 @@ export function BoardView() {
               {popup ? (
                 <PokemonPopup popup={popup} imageHeight={previewHeight} onClose={closePopup} />
               ) : null}
+              <DeckSearchPopup />
               {discardCard ? (
                 <CardPopup
                   cardId={discardCard}

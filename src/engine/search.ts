@@ -1,0 +1,84 @@
+import { CARD_DB } from '../cards/data';
+import type { CardDef, CardFilter, GameState, PendingSearch, SearchScope } from './types';
+
+/** True when `card` satisfies every field of the filter. */
+export function matchesFilter(card: CardDef | undefined, filter: CardFilter): boolean {
+  if (!card) return false;
+  if (filter.supertype && card.supertype !== filter.supertype) return false;
+  if (filter.subtype && !(card.subtypes ?? []).includes(filter.subtype)) return false;
+  if (filter.name && card.name !== filter.name) return false;
+  if (filter.type && card.type !== filter.type && card.provides !== filter.type) return false;
+  return true;
+}
+
+/**
+ * Indices into the deck (top = index 0) of the cards a search looks at, in deck order. A scope
+ * larger than the deck just covers what is there.
+ */
+export function searchWindow(deckLength: number, scope: SearchScope): number[] {
+  const count = scope.kind === 'all' ? deckLength : Math.max(0, Math.min(scope.count, deckLength));
+  const start = scope.kind === 'bottom' ? deckLength - count : 0;
+  return Array.from({ length: count }, (_, i) => start + i);
+}
+
+/** Whether `card` may be taken by this search (a Bench destination also needs a Basic Pokemon). */
+export function isValidPick(card: CardDef | undefined, search: PendingSearch): boolean {
+  if (!matchesFilter(card, search.filter)) return false;
+  if (search.destination === 'bench') {
+    return card?.supertype === 'Pokemon' && (card.subtypes ?? []).includes('Basic');
+  }
+  return true;
+}
+
+export interface SearchChoice {
+  /** Position in the deck (0 = top): what `ResolveSearch.picks` refers to. */
+  index: number;
+  cardId: string;
+  valid: boolean;
+}
+
+/** Every card the search looks at, in deck order, marked valid or not. */
+export function searchChoices(state: GameState, search: PendingSearch): SearchChoice[] {
+  const deck = state.players[search.player].deck;
+  return searchWindow(deck.length, search.scope).map((index) => ({
+    index,
+    cardId: deck[index],
+    valid: isValidPick(CARD_DB[deck[index]], search),
+  }));
+}
+
+/**
+ * How many cards the player may take: never more than there are valid cards or (for the Bench)
+ * free Bench spots, and never fewer than that allows ("up to" cannot demand cards that aren't there).
+ */
+export function searchLimits(
+  state: GameState,
+  search: PendingSearch,
+): { min: number; max: number } {
+  const valid = searchChoices(state, search).filter((choice) => choice.valid).length;
+  const owner = state.players[search.player];
+  const room = search.destination === 'bench' ? owner.benchLimit - owner.bench.length : Infinity;
+  const max = Math.max(0, Math.min(search.max, valid, room));
+  return { min: Math.min(search.min, max), max };
+}
+
+/**
+ * The order the search panel shows cards in: valid cards first, then the invalid (but visible)
+ * ones. A look at the top or bottom keeps deck order inside each group, because the order is the
+ * information; a whole-deck search sorts by type and name so the deck's shuffled order isn't shown.
+ */
+export function sortChoices(choices: SearchChoice[], search: PendingSearch): SearchChoice[] {
+  const rank = (card: CardDef | undefined) =>
+    ['Pokemon', 'Trainer', 'Energy'].indexOf(card?.supertype ?? '');
+  return choices.slice().sort((a, b) => {
+    if (a.valid !== b.valid) return a.valid ? -1 : 1;
+    if (search.scope.kind !== 'all') return a.index - b.index;
+    const cardA = CARD_DB[a.cardId];
+    const cardB = CARD_DB[b.cardId];
+    return (
+      rank(cardA) - rank(cardB) ||
+      (cardA?.name ?? '').localeCompare(cardB?.name ?? '') ||
+      a.index - b.index
+    );
+  });
+}

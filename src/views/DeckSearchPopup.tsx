@@ -1,0 +1,346 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useGameStore } from '../store/gameStore';
+import { CARD_DB } from '../cards/data';
+import { cardImageUrl } from '../cards/images';
+import { searchChoices, searchLimits, sortChoices, type SearchChoice } from '../engine/search';
+import type { PendingSearch } from '../engine/types';
+import { CardPopup } from './PokemonPopup';
+
+/** Card height in the carousel. */
+const CARD_HEIGHT = '30vh';
+
+function describeScope(search: PendingSearch): string {
+  if (search.scope.kind === 'all') return 'Search your deck';
+  return `Look at the ${search.scope.kind} ${search.scope.count} cards of your deck`;
+}
+
+function describeRest(search: PendingSearch): string | null {
+  if (search.rest === 'shuffle') return 'Your deck is shuffled afterwards.';
+  if (search.rest === 'bottom') return 'The cards you don’t take go to the bottom of your deck.';
+  return null;
+}
+
+function CarouselCard({
+  choice,
+  position,
+  selected,
+  onToggle,
+  onInfo,
+}: {
+  choice: SearchChoice;
+  /** Where the card is in the deck, shown when only the top or bottom is looked at. */
+  position: string | null;
+  selected: boolean;
+  onToggle: () => void;
+  onInfo: () => void;
+}) {
+  const card = CARD_DB[choice.cardId];
+  const src = cardImageUrl(card?.imageUrl, 'LG');
+  return (
+    <div
+      data-valid={choice.valid}
+      data-selected={selected}
+      className={`relative shrink-0 snap-center transition-transform duration-150 ${
+        selected ? '-translate-y-2' : ''
+      }`}
+      style={{ height: CARD_HEIGHT, aspectRatio: '5 / 7' }}
+    >
+      <button
+        type="button"
+        onClick={choice.valid ? onToggle : undefined}
+        aria-pressed={choice.valid ? selected : undefined}
+        aria-disabled={!choice.valid}
+        aria-label={`${card?.name ?? choice.cardId}${choice.valid ? '' : ' (cannot be chosen)'}`}
+        className={`block h-full w-full overflow-hidden rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+          choice.valid
+            ? `cursor-pointer ${selected ? 'ring-4 ring-amber-400' : 'ring-1 ring-white/20 hover:ring-white/60'}`
+            : 'cursor-not-allowed opacity-40 ring-1 ring-white/10 grayscale'
+        }`}
+      >
+        {src ? (
+          <img
+            src={src}
+            alt=""
+            draggable={false}
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center bg-slate-800 p-2 text-center text-sm text-slate-300">
+            {card?.name ?? choice.cardId}
+          </span>
+        )}
+      </button>
+      {selected && (
+        <span className="pointer-events-none absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-sm font-black text-slate-950 shadow">
+          ✓
+        </span>
+      )}
+      {position && (
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-bold text-slate-100">
+          {position}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onInfo}
+        aria-label={`Details of ${card?.name ?? choice.cardId}`}
+        className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-white shadow ring-1 ring-white/40 hover:bg-slate-700"
+      >
+        i
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The panel a card effect opens when it searches your deck (see engine/search.ts): the cards it
+ * can look at in a carousel, those you may take first and the rest greyed out after a divider. The
+ * search stays open until you answer it; "Take nothing" is offered only when the effect allows it.
+ */
+export function DeckSearchPopup() {
+  const state = useGameStore((s) => s.state);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const search = state.pendingSearch;
+  const mine = search?.player === 'player';
+
+  // A new search starts with nothing chosen.
+  const searchKey = search ? `${search.source}|${state.log.length}` : '';
+  const [chosen, setChosen] = useState<{ key: string; picks: number[] }>({ key: '', picks: [] });
+  const picks = chosen.key === searchKey ? chosen.picks : [];
+  const [info, setInfo] = useState<string | null>(null);
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+  const measure = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    setEdges({
+      start: track.scrollLeft <= 2,
+      end: track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
+    });
+  }, []);
+  // Dragging the track with the mouse scrolls it (touch already scrolls natively). A drag that moves
+  // more than a few pixels is not a click, so the card under the pointer is not toggled.
+  const drag = useRef({ startX: 0, startScroll: 0, pressed: false, moved: false });
+  const [dragging, setDragging] = useState(false);
+  const onTrackDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    drag.current = {
+      startX: event.clientX,
+      startScroll: event.currentTarget.scrollLeft,
+      pressed: true,
+      moved: false,
+    };
+  };
+  const onTrackMove = (event: PointerEvent<HTMLDivElement>) => {
+    const state = drag.current;
+    if (!state.pressed) return;
+    const delta = event.clientX - state.startX;
+    if (!state.moved && Math.abs(delta) < 5) return;
+    if (!state.moved) {
+      state.moved = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setDragging(true);
+    }
+    event.currentTarget.scrollLeft = state.startScroll - delta;
+  };
+  const onTrackUp = (event: PointerEvent<HTMLDivElement>) => {
+    const state = drag.current;
+    if (!state.pressed) return;
+    state.pressed = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setDragging(false);
+    // `moved` stays set until the click that follows the release has been swallowed.
+    if (state.moved) setTimeout(() => (drag.current.moved = false), 0);
+  };
+  const scrollBy = useCallback((direction: -1 | 1) => {
+    const track = trackRef.current;
+    if (track) track.scrollBy({ left: direction * track.clientWidth * 0.8, behavior: 'smooth' });
+  }, []);
+
+  const view = useMemo(() => {
+    if (!search) return null;
+    return {
+      choices: sortChoices(searchChoices(state, search), search),
+      limits: searchLimits(state, search),
+    };
+  }, [state, search]);
+
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure, view?.choices.length]);
+
+  const canSkip = Boolean(view && view.limits.min === 0);
+  const submit = useCallback(
+    (indices: number[]) => dispatch({ type: 'ResolveSearch', player: 'player', picks: indices }),
+    [dispatch],
+  );
+  useEffect(() => {
+    if (!mine || info) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft') scrollBy(-1);
+      else if (event.key === 'ArrowRight') scrollBy(1);
+      else if (event.key === 'Escape' && canSkip) submit([]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mine, info, canSkip, scrollBy, submit]);
+
+  if (!search || !view || !mine) return null;
+  const { choices, limits } = view;
+  const validCount = choices.filter((choice) => choice.valid).length;
+  const over = picks.length > limits.max;
+  const missing = picks.length < limits.min;
+  const rest = describeRest(search);
+  const cards = `${validCount} card${validCount === 1 ? '' : 's'} you can take`;
+  const instruction =
+    limits.max === 0
+      ? 'Nothing here can be chosen.'
+      : limits.min === 0
+        ? `Choose up to ${limits.max} of the ${cards}.`
+        : limits.min === limits.max
+          ? `Choose ${limits.max} of the ${cards}.`
+          : `Choose ${limits.min} to ${limits.max} of the ${cards}.`;
+  const firstInvalid = choices.findIndex((choice) => !choice.valid);
+  const toggle = (index: number) =>
+    setChosen((current) => {
+      const base = current.key === searchKey ? current.picks : [];
+      return {
+        key: searchKey,
+        picks: base.includes(index) ? base.filter((i) => i !== index) : [...base, index],
+      };
+    });
+  const positionLabel = (choice: SearchChoice): string | null => {
+    if (search.scope.kind === 'all') return null;
+    return search.scope.kind === 'top'
+      ? `#${choice.index + 1} from top`
+      : `#${state.players.player.deck.length - choice.index} from bottom`;
+  };
+
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${search.source}: ${describeScope(search)}`}
+      >
+        <div className="flex max-h-full w-full max-w-[min(72rem,96vw)] flex-col gap-3 rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="text-lg font-bold text-slate-100">{search.source}</h2>
+            <span className="text-sm text-slate-400">{describeScope(search)}</span>
+            <span
+              className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                over ? 'bg-red-500/20 text-red-300' : 'bg-white/10 text-slate-200'
+              }`}
+            >
+              Selected {picks.length} / {limits.max}
+            </span>
+          </div>
+          <p className="-mt-1 text-xs text-slate-400">
+            {instruction} {rest}
+          </p>
+
+          <div className="relative flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => scrollBy(-1)}
+              disabled={edges.start}
+              aria-label="Previous cards"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
+            >
+              ‹
+            </button>
+            <div
+              ref={trackRef}
+              onScroll={measure}
+              onPointerDown={onTrackDown}
+              onPointerMove={onTrackMove}
+              onPointerUp={onTrackUp}
+              onPointerCancel={onTrackUp}
+              onClickCapture={(event) => {
+                if (drag.current.moved) {
+                  event.stopPropagation();
+                  event.preventDefault();
+                }
+              }}
+              className={`flex min-w-0 flex-1 items-center gap-3 overflow-x-auto px-2 py-4 ${
+                dragging ? 'cursor-grabbing select-none' : 'snap-x cursor-grab'
+              }`}
+              style={{ scrollbarWidth: 'thin', scrollbarColor: '#475569 transparent' }}
+            >
+              {choices.length === 0 && (
+                <p className="w-full py-10 text-center text-sm text-slate-400">
+                  There are no cards to look at.
+                </p>
+              )}
+              {choices.map((choice, position) => (
+                <div key={choice.index} className="flex items-center gap-3">
+                  {position === firstInvalid && position > 0 && (
+                    <div
+                      className="mx-1 flex shrink-0 flex-col items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
+                      aria-hidden
+                    >
+                      <span className="h-16 w-px bg-white/20" />
+                      <span className="[writing-mode:vertical-rl]">Can’t choose</span>
+                      <span className="h-16 w-px bg-white/20" />
+                    </div>
+                  )}
+                  <CarouselCard
+                    choice={choice}
+                    position={positionLabel(choice)}
+                    selected={picks.includes(choice.index)}
+                    onToggle={() => toggle(choice.index)}
+                    onInfo={() => setInfo(choice.cardId)}
+                  />
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => scrollBy(1)}
+              disabled={edges.end}
+              aria-label="Next cards"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
+            >
+              ›
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className={`text-xs ${over || missing ? 'text-red-400' : 'text-slate-500'}`}>
+              {over
+                ? `Too many: take at most ${limits.max}.`
+                : missing
+                  ? `Choose at least ${limits.min}.`
+                  : canSkip
+                    ? 'You may also take nothing.'
+                    : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => submit(picks)}
+              disabled={over || missing}
+              className="ml-auto rounded-lg bg-amber-400 px-5 py-2 text-xs font-bold uppercase tracking-wide text-slate-950 shadow transition-colors enabled:hover:bg-amber-300 disabled:bg-white/10 disabled:text-slate-500"
+            >
+              {picks.length > 0 ? `Take ${picks.length}` : canSkip ? 'Take nothing' : 'Confirm'}
+            </button>
+          </div>
+        </div>
+      </div>
+      {info ? (
+        <CardPopup
+          cardId={info}
+          note="In your deck"
+          imageHeight={340}
+          onClose={() => setInfo(null)}
+        />
+      ) : null}
+    </>
+  );
+}
