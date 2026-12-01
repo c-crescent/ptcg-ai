@@ -12,7 +12,8 @@ import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { choosePromotion } from './bot';
 import { bestLine } from './koPlan';
 import { abilityNeeded, mayBench } from './needs';
-import { criticalSlots, gustWait, isExposed, prizeRoute } from './prizeMap';
+import { unseenCards } from './knowledge';
+import { criticalSlots, theirGustWait, gustWait, isExposed, prizeRoute } from './prizeMap';
 import { megaLucario } from './strategy/megaLucario';
 
 const LUCARIO = 'MEG-77';
@@ -125,6 +126,8 @@ describe('prize map', () => {
       const state = game(mon(LUCARIO, 2), [mon(SOLROCK)], theirs, [], [fez.id], prizes);
       state.players.player.prizes = state.players.player.prizes.slice(0, theirPrizes);
       state.knockedOutTurn.bot = state.turnNumber - 1;
+      // (Closed lists: they are assumed to have a gust. Open ones are below.)
+      delete state.deckLists;
       return state;
     };
     const allowed = (state: GameState) => {
@@ -205,6 +208,43 @@ describe('prize map', () => {
       const none = game(mon(LUCARIO, 2), [], dummy(990, 2), [dummy(100, 2)], []);
       none.players.bot.deck = none.players.bot.deck.filter((c) => c !== BOSS);
       expect(gustWait(none, 'bot')).toBeNull();
+    });
+  });
+
+  describe('open deck lists', () => {
+    const fez = CARD_LIST.find((c) => c.name === 'Fezandipiti ex' && c.abilities?.length)!;
+    const striker = dummy(990, 1, {
+      attacks: [{ name: 'Big', cost: [], damage: 300, text: '' }] as CardDef['attacks'],
+    });
+    const make = (list: string[]) => {
+      const state = game(mon(LUCARIO, 2), [mon(SOLROCK)], striker, [], [fez.id], 3);
+      state.players.player.prizes = state.players.player.prizes.slice(0, 2);
+      state.knockedOutTurn.bot = state.turnNumber - 1;
+      state.deckLists!.player = list;
+      return state;
+    };
+    const filler = Array(50).fill(CARD_LIST.find((c) => c.supertype === 'Energy')!.id);
+
+    it('knows the opponent cannot gust when their list has none', () => {
+      const state = make(filler);
+      expect(theirGustWait(state, 'bot')).toBeNull();
+      // They cannot reach the benched Fezandipiti ex, so benching it changes nothing.
+      expect(mayBench(state, 'bot', megaLucario, fez)).toBe(true);
+    });
+
+    it('fears the gust when their list has it', () => {
+      const state = make([...filler, BOSS, BOSS, BOSS, BOSS]);
+      expect(theirGustWait(state, 'bot')).not.toBeNull();
+      expect(theirGustWait(state, 'bot')!).toBeLessThan(10);
+    });
+
+    it('takes the cards it has seen off the list', () => {
+      const state = make([...filler, BOSS]);
+      expect(unseenCards(state, 'bot')!.filter((c) => c.id === BOSS)).toHaveLength(1);
+      state.players.player.discard = [BOSS];
+      expect(unseenCards(state, 'bot')!.filter((c) => c.id === BOSS)).toHaveLength(0);
+      state.deckLists = undefined;
+      expect(unseenCards(state, 'bot')).toBeNull();
     });
   });
 });

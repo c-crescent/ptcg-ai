@@ -24,7 +24,7 @@ const inPlayNamed = (state: GameState, me: PlayerId, name: string) =>
   [state.players[me].active, ...state.players[me].bench].some((p) => p?.card.name === name);
 
 /** An attack that can damage Benched Pokemon of the other side (damage counters are something else). */
-const HITS_BENCH =
+export const HITS_BENCH =
   /damage to (each of )?(\d of )?your opponent's (Benched )?Pokémon|damage to each of your opponent's|damage to each Benched Pokémon|damage to that Pokémon/;
 
 const NEEDS: Record<string, Need> = {

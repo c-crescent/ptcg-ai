@@ -1,0 +1,60 @@
+import { CARD_DB } from '../cards/data';
+import { other } from '../engine/actions';
+import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+
+/**
+ * What the bot knows about the opponent's cards. Deck lists are open (as between two competitive players), so
+ * the bot knows every card the opponent can have: those it has seen (in play and in the discard pile) are
+ * subtracted, and what is left is in their hand, deck or Prizes. Without a list (closed lists) it knows only
+ * what it has seen.
+ */
+
+/** The cards in this Pokemon's pile: itself, what it evolved from, its Energy and Tools. */
+const cardsOf = (pokemon: PokemonInPlay): string[] => [
+  pokemon.card.id,
+  ...pokemon.evolvedFrom,
+  ...pokemon.energyCards,
+  ...pokemon.tools,
+];
+
+/** The opponent's cards that are face up: in play, in their discard pile, and their Stadium. */
+function seenCards(state: GameState, me: PlayerId): string[] {
+  const them = other(me);
+  const side = state.players[them];
+  return [
+    ...[side.active, ...side.bench].flatMap((p) => (p ? cardsOf(p) : [])),
+    ...side.discard,
+    ...(state.stadium && state.stadiumOwner === them ? [state.stadium] : []),
+  ];
+}
+
+/** Whether the opponent's list is known. */
+export const listKnown = (state: GameState, me: PlayerId): boolean =>
+  !!state.deckLists?.[other(me)];
+
+/**
+ * The opponent's cards that are not face up: their hand, deck and Prizes together, from the list less what was
+ * seen. Null when the list is closed.
+ */
+export function unseenCards(state: GameState, me: PlayerId): CardDef[] | null {
+  const list = state.deckLists?.[other(me)];
+  if (!list) return null;
+  const left = list.slice();
+  for (const id of seenCards(state, me)) {
+    const index = left.indexOf(id);
+    if (index >= 0) left.splice(index, 1);
+  }
+  return left.map((id) => CARD_DB[id]).filter(Boolean);
+}
+
+/**
+ * Cards of the opponent that could still matter: those in play and those not yet seen. With a closed list,
+ * what has been seen (play and discard pile): all the bot has to go on.
+ */
+export function threatCards(state: GameState, me: PlayerId): CardDef[] {
+  const side = state.players[other(me)];
+  const inPlay = [side.active, ...side.bench].flatMap((p) => (p ? [p.card] : []));
+  const unseen = unseenCards(state, me);
+  if (unseen) return [...inPlay, ...unseen];
+  return [...inPlay, ...side.discard.map((id) => CARD_DB[id]).filter(Boolean)];
+}

@@ -4,6 +4,7 @@ import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
 import { attackCostOf, energyOn } from '../engine/passives';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { unseenCards } from './knowledge';
 import { isLateGame, isLiability, shortfall } from './plan';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
@@ -47,19 +48,36 @@ const GUSTERS = new Set(['Meowth ex', 'Hariyama']);
 /** Cards of the deck seen in a turn: the draw, and a little more from what is played. */
 const SEEN_PER_TURN = 3;
 
+const isGuster = (id: string) =>
+  GENERAL_STRATEGY.purposes[CARD_DB[id].name]?.includes('gust') || GUSTERS.has(CARD_DB[id].name);
+
+/** The turns until one of `gusts` among `pool` cards shows up, with `held` in hand and a few more seen a turn. */
+function wait(gusts: number, pool: number, held: number): number | null {
+  if (gusts === 0 || pool === 0) return null;
+  const chance = 1 - (1 - gusts / pool) ** (held + SEEN_PER_TURN);
+  return (1 - chance) / chance;
+}
+
 /**
  * How many turns the bot expects to wait before it can bring a Benched Pokemon up: 0 with a gust in hand, null
  * with none left to draw, otherwise what drawing one takes (cards seen a turn against the gusts in the deck).
  */
 export function gustWait(state: GameState, me: PlayerId): number | null {
   const { hand, deck } = state.players[me];
-  const gust = (id: string) =>
-    GENERAL_STRATEGY.purposes[CARD_DB[id].name]?.includes('gust') || GUSTERS.has(CARD_DB[id].name);
-  if (hand.some(gust)) return 0;
-  const gusts = deck.filter(gust).length;
-  if (gusts === 0) return null;
-  const chance = 1 - (1 - gusts / deck.length) ** SEEN_PER_TURN;
-  return (1 - chance) / chance;
+  if (hand.some(isGuster)) return 0;
+  return wait(deck.filter(isGuster).length, deck.length, 0);
+}
+
+/**
+ * The same for the opponent, from their open deck list: of the cards they have not shown (hand, deck, Prizes),
+ * the gusts among them against the cards they hold and draw. 0 when the list is closed, since the bot then
+ * has to assume the worst.
+ */
+export function theirGustWait(state: GameState, me: PlayerId): number | null {
+  const unseen = unseenCards(state, me);
+  if (!unseen) return 0;
+  const held = state.players[other(me)].hand.length;
+  return wait(unseen.filter((card) => isGuster(card.id)).length, unseen.length, held);
 }
 
 /** The most damage the bot's Pokemon in play can do to this opposing one: attacks within one Energy of ready. */
@@ -186,8 +204,8 @@ function losesRace(
   const mine = turnsOf(prizeRoute(state, me));
   const needs = Number.isFinite(mine) && draws ? Math.max(1, mine - 1) : mine;
   const them = other(me);
-  const before = turnsOf(buildRoute(without, them, 0));
-  const after = turnsOf(buildRoute(withIt, them, 0));
+  const before = turnsOf(buildRoute(without, them, theirGustWait(state, me)));
+  const after = turnsOf(buildRoute(withIt, them, theirGustWait(state, me)));
   return after < before && after < needs;
 }
 
@@ -279,7 +297,7 @@ export const OFF_ROUTE = 1_000_000;
 export function criticalSlots(state: GameState, me: PlayerId): Slot[] {
   return remember(state, `${me}|critical`, () => {
     const them = other(me);
-    const theirs = turnsOf(buildRoute(state, them, 0));
+    const theirs = turnsOf(buildRoute(state, them, theirGustWait(state, me)));
     if (!(theirs < turnsOf(prizeRoute(state, me)))) return [];
     const side = state.players[them];
     const slots: Slot[] = [
@@ -292,7 +310,7 @@ export function criticalSlots(state: GameState, me: PlayerId): Slot[] {
           ? { ...side, active: null }
           : { ...side, bench: side.bench.filter((_, i) => i !== slot) };
       const without = { ...state, players: { ...state.players, [them]: gone } };
-      return turnsOf(buildRoute(without, them, 0)) > theirs;
+      return turnsOf(buildRoute(without, them, theirGustWait(state, me))) > theirs;
     });
   });
 }

@@ -6,6 +6,7 @@ import {
   retreatUnavailableReason,
   type Action,
 } from '../engine/actions';
+import { isDeadCard } from './fodder';
 import { savedByHealing } from './threat';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { retreatCostOf } from '../engine/passives';
@@ -241,6 +242,8 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
     !state.turnFlags.energyAttached &&
     hand.filter((id) => CARD_DB[id].supertype === 'Energy').length === 1;
   if (lastEnergy) return -30;
+  // A dead card goes before the spare pieces of the setup.
+  if (isDeadCard(state, me, plan, card)) return 120;
   const preference = (plan.priorities?.discard ?? []).findIndex(
     (entry) => matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
   );

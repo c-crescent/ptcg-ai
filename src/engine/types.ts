@@ -384,6 +384,11 @@ export interface GameState {
   knockedOutNames?: { player: PlayerId; name: string }[];
   /** Which opponent deck each player brought, when known: the bot plays by its strategy. */
   deckNames?: Partial<Record<PlayerId, string>>;
+  /**
+   * Each player's 60 cards as listed before the game: open deck lists, which both players see in a
+   * competitive game, so the bot plays by what the opponent can still have. Left out when lists are closed.
+   */
+  deckLists?: Record<PlayerId, string[]>;
   /** The seed the game was created with: it tells the board a new game started (for the setup animations). */
   seed?: number;
   /** Every logged coin flip of the game, in order (for the board's coin animation). */

@@ -37,6 +37,7 @@ import {
   planFor,
 } from './plan';
 import { abilityNeeded, mayBench } from './needs';
+import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { holds, matches } from './conditions';
 import { bestLine, knockOutNow, lineMove } from './koPlan';
 import {
@@ -135,7 +136,11 @@ function searchScore(
 export function chooseSearchAction(state: GameState, me: PlayerId): Action | null {
   const search = state.pendingSearch;
   if (!search || search.player !== me) return null;
-  const { max } = searchLimits(state, search);
+  const { max, min } = searchLimits(state, search);
+  // A dead search is played for nothing: it takes no card.
+  if (min === 0 && deadSource(state, me, planFor(state, me), search.source)) {
+    return { type: 'ResolveSearch', player: me, picks: [] };
+  }
   // Valid cards in deck order; with a "different types" rule a card whose type is already taken is skipped.
   const picks: number[] = [];
   const types = new Set<string>();
@@ -374,6 +379,7 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const allowed = basics.filter(
     (id) =>
       mayBench(state, me, plan, CARD_DB[id]) &&
+      !isDeadCard(state, me, plan, CARD_DB[id]) &&
       !noMoreOf(state, me, plan, CARD_DB[id].name) &&
       !spent(id),
   );
@@ -434,7 +440,12 @@ function playableTrainers(
       (CARD_DB[id].name in TRAINER_EFFECTS && !BOT_HOLDS.has(CARD_DB[id].name))
     );
   };
-  return state.players[me].hand.filter((id) => worthPlaying(id) && canPlayTrainer(state, me, id));
+  return state.players[me].hand.filter(
+    (id) =>
+      worthPlaying(id) &&
+      canPlayTrainer(state, me, id) &&
+      !isDeadCard(state, me, plan, CARD_DB[id]),
+  );
 }
 
 /** The Trainers to play now, in order: by what the situation calls for, then toward the card the turn needs. */
@@ -610,6 +621,12 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   if (retreat) return beforeLeaving(state, me, retreat);
 
   const trainer = trainerOrder(state, me, plan, set)[0];
+  // A dead Item is burned before a Supporter that might shuffle the hand away (or when nothing else is left).
+  const burn =
+    !trainer || CARD_DB[trainer].subtypes?.includes('Supporter')
+      ? cardToBurn(state, me, plan)
+      : null;
+  if (burn) return { type: 'UseTrainer', player: me, cardId: burn };
   if (trainer) {
     return beforeLeaving(state, me, { type: 'UseTrainer', player: me, cardId: trainer });
   }

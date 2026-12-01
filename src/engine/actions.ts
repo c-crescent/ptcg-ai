@@ -187,6 +187,8 @@ export interface NewGameOptions {
   /** A tiebreaker game after both players won at once: the first Prize taken wins. */
   tiebreaker?: boolean;
   deckNames?: GameState['deckNames'];
+  /** Open deck lists (the default): each side's list is known to the other, and to the bot. */
+  openDeckLists?: boolean;
 }
 
 const DECK_SIZE = 60;
@@ -240,6 +242,8 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
     player: resolveDeck(options.playerDeck),
     bot: resolveDeck(options.botDeck),
   };
+  if (options.openDeckLists !== false)
+    state.deckLists = { player: [...decks.player], bot: [...decks.bot] };
   const mulligans = dealOpeningHands(state, decks);
 
   // The player with fewer mulligans may draw one extra card per mulligan the opponent took more.

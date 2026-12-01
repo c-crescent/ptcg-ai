@@ -126,6 +126,8 @@ describe('liabilities late in the game', () => {
     const shaymin = CARD_LIST.find((card) => card.name === name && card.abilities?.length)!;
     const bench = (late: boolean) => {
       const state = turn(mon('Mega Lucario ex'), [mon('Solrock')], [], { late });
+      // (Shaymin is only worth a place against a deck that can hit the Bench.)
+      state.players.player.active = makeMon(cardNamed('Cacturne', 'Linear Attack'));
       state.players.bot.hand = [shaymin.id];
       return chooseAction(state, 'bot').type;
     };
@@ -151,6 +153,7 @@ describe('liabilities late in the game', () => {
   it('are not promoted while something else can be, and leave the Active Spot', () => {
     const state = turn(mon('Meowth ex', 3), [mon('Solrock')], [], { late: true });
     // Nothing to finish, and a striker that wins with the Meowth ex (2 Prizes) and the Solrock.
+    delete state.deckLists; // (closed lists: the opponent is assumed to have a gust)
     state.players.player.active = makeMon({
       ...cardNamed('Solrock'),
       hp: 990,
@@ -158,6 +161,8 @@ describe('liabilities late in the game', () => {
     });
     expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Retreat', benchIndex: 0 });
     const knocked = turn(mon('Riolu'), [mon('Meowth ex', 3), mon('Solrock')], [], { late: true });
+    knocked.players.player.active = state.players.player.active;
+    delete knocked.deckLists;
     knocked.phase = 'promotion';
     knocked.pendingPromotions = ['bot'];
     expect(choosePromotion(knocked, 'bot')).toMatchObject({ benchIndex: 1 });
