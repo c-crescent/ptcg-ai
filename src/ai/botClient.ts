@@ -50,7 +50,8 @@ export function requestBotAction(state: GameState, me: PlayerId): Promise<Action
         stopWaiting();
         resolve(event.data);
       };
-      worker.onerror = (event) => fail(event.message);
+      // A script that fails to load gives no message.
+      worker.onerror = (event) => fail(event.message || 'the worker script did not load');
       worker.onmessageerror = () => fail('unreadable message');
       timer = setTimeout(() => fail('no answer in time'), BOT_TIMEOUT_MS);
       worker.postMessage({ state, me });

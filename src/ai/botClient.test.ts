@@ -73,6 +73,16 @@ describe('requestBotAction', () => {
     await expect(next).resolves.toEqual(endTurn);
   });
 
+  it('a worker error without a message still logs a reason', async () => {
+    const failed = requestBotAction(state, 'bot');
+    latest().onerror!({ message: '' });
+    await failed;
+    expect(console.error).toHaveBeenCalledWith(
+      expect.any(String),
+      'the worker script did not load',
+    );
+  });
+
   it('no answer in time: the worker is dropped and the action is chosen here', async () => {
     const expected = chooseAction(state, 'bot');
     const silent = requestBotAction(state, 'bot');

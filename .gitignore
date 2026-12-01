@@ -2,6 +2,7 @@
 node_modules
 dist
 coverage
+.smoke
 *.tsbuildinfo
 
 # Local settings, secrets and logs

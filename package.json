@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "smoke": "node scripts/smoke.mjs",
     "format": "prettier --write .",
     "fetch-cards": "node scripts/fetch-cards.mjs",
     "fetch-card-extras": "node scripts/fetch-card-extras.mjs",
