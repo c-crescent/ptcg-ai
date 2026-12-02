@@ -231,7 +231,7 @@ function PopupShell({
   return (
     <PeekModal label={label} onBackdropClick={onClose}>
       <div
-        className={`flex max-w-full rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl ${
+        className={`flex max-w-full ui-panel bg-surface/95 p-4 ${
           portrait ? 'max-h-full w-full flex-col items-center gap-3 overflow-y-auto' : 'gap-5'
         }`}
         onClick={(event) => event.stopPropagation()}

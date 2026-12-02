@@ -35,7 +35,7 @@ export function PeekModal({
         type="button"
         onClick={() => setPeeking((value) => !value)}
         aria-pressed={peeking}
-        className="fixed bottom-4 right-6 z-[120] whitespace-nowrap rounded-full border border-amber-400/60 bg-[#0b0e14] px-4 py-2 text-xs font-bold uppercase tracking-wide text-amber-300 shadow-lg hover:bg-slate-800"
+        className="fixed bottom-4 right-6 z-[120] whitespace-nowrap rounded-full border border-amber-400/60 bg-surface px-4 py-2 text-xs font-bold uppercase tracking-wide text-amber-300 shadow-lg hover:bg-amber-400/10"
       >
         {peeking ? 'Return' : 'View board'}
       </button>

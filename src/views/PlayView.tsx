@@ -6,7 +6,7 @@ import { OPPONENT_DECKS } from '../opponents';
 /** Which decks the left column offers the player: their saved ones, or the bot decks. */
 type DeckTab = 'mine' | 'bot';
 
-const HEADING = 'text-xs font-bold uppercase tracking-wide 2xl:text-sm 2xl:tracking-[0.2em]';
+const HEADING = 'text-[11px] font-bold uppercase tracking-[0.2em]';
 
 /** A selectable deck in one of the lists, with a button that shows its deck list. */
 function DeckTile({
@@ -25,20 +25,16 @@ function DeckTile({
   return (
     <li>
       <div
-        className={`flex items-center rounded-xl border transition-colors ${
-          active
-            ? 'border-amber-400 bg-amber-400/10'
-            : 'border-white/10 bg-white/[0.02] hover:border-white/30'
-        }`}
+        className={`ui-row flex items-center ${active ? 'ui-row-active' : ''}`}
       >
         <button
           type="button"
           onClick={onSelect}
           aria-pressed={active}
-          className="flex min-w-0 flex-1 items-center px-4 py-3 text-left"
+          className="flex min-w-0 flex-1 items-center px-3 py-2.5 text-left"
         >
           <div className="min-w-0">
-            <div className="truncate text-base font-semibold text-slate-100">{name}</div>
+            <div className={`truncate text-sm font-bold ${active ? 'text-amber-200' : 'text-slate-100'}`}>{name}</div>
             {detail && <div className="truncate text-xs text-slate-400">{detail}</div>}
           </div>
         </button>
@@ -46,7 +42,7 @@ function DeckTile({
           type="button"
           onClick={onView}
           aria-label={`View ${name} deck list`}
-          className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 text-slate-300 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
+          className="ui-icon-btn mr-2 h-7 w-7 bg-transparent shadow-none"
         >
           <svg
             viewBox="0 0 24 24"
@@ -157,15 +153,15 @@ export function PlayView() {
   };
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 lg:h-[calc(100vh-4rem)]">
+    <div className="mx-auto flex max-w-6xl flex-col gap-3 lg:h-[calc(100vh-4rem)]">
       <header>
-        <h1 className="text-3xl font-black uppercase tracking-tight">Play</h1>
-        <p className="text-sm text-slate-400">Select a deck to battle with.</p>
+        <div className="ui-eyebrow text-amber-300">Play</div>
+        <h1 className="text-lg font-bold text-slate-100">Pick your deck and an opponent</h1>
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         {/* Left: the player's deck, one of their own or a bot deck */}
-        <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <section className="ui-panel flex min-h-0 flex-col p-3">
           <div className="mb-3 flex h-8 items-center gap-2 px-1">
             <div
               role="tablist"
@@ -199,7 +195,7 @@ export function PlayView() {
               <button
                 type="button"
                 onClick={openImport}
-                className="ml-auto rounded-md border border-amber-400/60 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-300 transition-colors hover:bg-amber-400/15"
+                className="ui-btn-option ml-auto px-2.5 py-1 text-[11px] uppercase tracking-wide"
               >
                 Import
               </button>
@@ -221,12 +217,12 @@ export function PlayView() {
                 ))}
               </ul>
             ) : decks.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/10 p-6 text-center">
+              <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-white/15 p-6 text-center">
                 <p className="text-sm text-slate-400">You don&apos;t have any saved decks yet.</p>
                 <button
                   type="button"
                   onClick={() => setView('decks')}
-                  className="rounded-lg bg-amber-400 px-3 py-1.5 text-sm font-bold uppercase tracking-wide text-slate-950 transition-colors hover:bg-amber-300"
+                  className="ui-btn-primary"
                 >
                   Build a deck
                 </button>
@@ -263,23 +259,24 @@ export function PlayView() {
               selectedPlayerDeck.cards.length === 0 ||
               selectedBotDeck.cards.length === 0
             }
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow-lg transition-transform hover:scale-105 hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+            className="ui-btn-primary px-5 py-3 text-sm lg:flex-col lg:gap-1 lg:px-4"
           >
-            <svg viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 h-7 w-7" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" aria-hidden>
               <path d="M8 5v14l11-7z" />
             </svg>
+            Battle
           </button>
         </div>
 
         {/* Right: bot deck selection */}
-        <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <section className="ui-panel flex min-h-0 flex-col p-3">
           <div className="mb-3 flex h-8 items-center px-1">
-            <h2 className={`${HEADING} text-slate-300`}>Bot decks ({OPPONENT_DECKS.length})</h2>
+            <h2 className={`${HEADING} text-slate-300`}>Opponent ({OPPONENT_DECKS.length})</h2>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             {OPPONENT_DECKS.length === 0 ? (
-              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-400">
+              <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-white/15 p-6 text-center text-sm text-slate-400">
                 No bot decks found.
               </div>
             ) : (
@@ -306,24 +303,24 @@ export function PlayView() {
           onPointerDown={closeModal}
         >
           <div
-            className="w-full max-w-lg rounded-xl border border-white/10 bg-slate-900 p-4 shadow-2xl"
+            className="ui-panel w-full max-w-lg bg-surface/95 p-4"
             onPointerDown={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-300">
+              <h2 className="ui-eyebrow text-slate-300">
                 {viewing ? 'Deck list' : 'Quick import'}
               </h2>
               <button
                 type="button"
                 onClick={closeModal}
                 aria-label="Close"
-                className="text-slate-400 transition-colors hover:text-white"
+                className="ui-icon-btn h-7 w-7 shadow-none"
               >
                 ✕
               </button>
             </div>
 
-            <label className="mt-3 block text-xs uppercase tracking-wide text-slate-400">
+            <label className="ui-eyebrow mt-3 block">
               Deck name
             </label>
             <input
@@ -332,12 +329,12 @@ export function PlayView() {
               readOnly={viewing}
               placeholder="Deck name"
               maxLength={60}
-              className={`mt-1 w-full rounded-md border border-white/10 bg-black/40 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-amber-400/70 ${
+              className={`ui-field mt-1 ${
                 viewing ? 'cursor-default opacity-80 focus:border-white/10' : ''
               }`}
             />
 
-            <label className="mt-3 block text-xs uppercase tracking-wide text-slate-400">
+            <label className="ui-eyebrow mt-3 block">
               Deck list
             </label>
             <textarea
@@ -350,7 +347,7 @@ export function PlayView() {
               rows={12}
               spellCheck={false}
               placeholder="4 Abra TWM 80"
-              className={`mt-1 w-full resize-none rounded-md border border-white/10 bg-black/40 p-2 font-mono text-xs text-slate-200 outline-none placeholder:text-slate-600 focus:border-amber-400/70 ${
+              className={`ui-field mt-1 resize-none p-2 font-mono text-xs ${
                 viewing ? 'cursor-default opacity-80 focus:border-white/10' : ''
               }`}
             />
@@ -362,14 +359,14 @@ export function PlayView() {
                   <button
                     type="button"
                     onClick={copyView}
-                    className="rounded-md border border-white/15 px-3 py-1.5 text-sm text-slate-200 transition-colors hover:bg-white/10"
+                    className="ui-btn-secondary"
                   >
                     {copied ? 'Copied!' : 'Copy'}
                   </button>
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="ml-auto rounded-md bg-amber-400 px-3 py-1.5 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-300"
+                    className="ui-btn-primary ml-auto"
                   >
                     Close
                   </button>
@@ -379,14 +376,14 @@ export function PlayView() {
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="ml-auto rounded-md border border-white/15 px-3 py-1.5 text-sm text-slate-200 transition-colors hover:bg-white/10"
+                    className="ui-btn-secondary ml-auto"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={saveImport}
-                    className="rounded-md bg-amber-400 px-3 py-1.5 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-300"
+                    className="ui-btn-primary"
                   >
                     Save deck
                   </button>

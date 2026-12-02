@@ -618,11 +618,11 @@ function DiscardPanel({
     <aside
       role="dialog"
       aria-label={owner === 'player' ? 'Your discard pile' : "Opponent's discard pile"}
-      className="fixed left-2 top-12 z-40 flex max-h-[calc(100vh-4rem)] flex-col rounded-xl border border-white/10 bg-[#0b0e14]/95 shadow-2xl"
+      className="fixed left-2 top-12 z-40 flex max-h-[calc(100vh-4rem)] flex-col rounded-xl border border-white/10 bg-surface/95 shadow-2xl"
       style={{ width: 'calc(3 * var(--cw) + 2 * 0.5rem + 1.5rem + 0.5rem)' }}
     >
       <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
-        <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-300">
+        <h2 className="ui-eyebrow text-slate-300">
           {owner === 'player' ? 'Your discard' : "Opponent's discard"}
         </h2>
         <span className="text-xs text-slate-500">{cards.length}</span>
@@ -1836,12 +1836,12 @@ function AttachBar() {
     <Presence>
       <div
         role="status"
-        className={`pointer-events-none flex w-full rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl ${
+        className={`pointer-events-none flex w-full rounded-xl border border-amber-400/60 bg-surface/90 px-4 py-2 shadow-2xl ${
           portrait ? 'flex-col items-stretch gap-2' : 'items-center gap-4'
         }`}
       >
         <div className="min-w-0">
-          <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+          <div className="ui-eyebrow text-amber-300">
             {held.source}
           </div>
           <div className="text-xs leading-snug text-slate-200">
@@ -1940,12 +1940,12 @@ function ConfirmBar() {
       <div
         role="alertdialog"
         aria-label={title}
-        className={`pointer-events-auto flex w-full rounded-xl border border-amber-400/60 bg-[#0b0e14]/95 px-4 py-2 shadow-2xl ${
+        className={`pointer-events-auto flex w-full rounded-xl border border-amber-400/60 bg-surface/95 px-4 py-2 shadow-2xl ${
           portrait ? 'flex-col items-stretch gap-2' : 'items-center gap-4'
         }`}
       >
         <div className="min-w-0">
-          <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+          <div className="ui-eyebrow text-amber-300">
             {title}
           </div>
           <div className="text-xs leading-snug text-slate-200">
@@ -1966,7 +1966,7 @@ function ConfirmBar() {
           <button
             type="button"
             onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: false })}
-            className="whitespace-nowrap rounded-lg bg-white/10 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-200 shadow transition-colors hover:bg-white/20"
+            className="ui-btn-secondary"
           >
             No
           </button>
@@ -1996,7 +1996,7 @@ function BarOptions() {
               key={option.label}
               type="button"
               onClick={() => toggle(index)}
-              className="pointer-events-auto rounded-lg border border-amber-400/60 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-400/20"
+              className="ui-btn-option pointer-events-auto py-1.5"
             >
               {option.label}
             </button>
@@ -2011,7 +2011,7 @@ function BarOptions() {
             type="button"
             title={attack.text}
             onClick={() => toggle(index)}
-            className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-400/10 px-3 py-1.5 text-xs hover:bg-amber-400/20"
+            className="ui-btn-option pointer-events-auto py-1.5"
           >
             <span className="font-semibold text-amber-300">{attack.name}</span>
             {damageLabel(attack) ? (
@@ -2041,12 +2041,12 @@ function ChoiceBar() {
     <Presence>
       <div
         role="status"
-        className={`pointer-events-none flex w-full rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl ${
+        className={`pointer-events-none flex w-full rounded-xl border border-amber-400/60 bg-surface/90 px-4 py-2 shadow-2xl ${
           portrait ? 'flex-col items-stretch gap-2' : 'items-center gap-3'
         }`}
       >
         <div className="min-w-0">
-          <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+          <div className="ui-eyebrow text-amber-300">
             {choice.source}
           </div>
           <div className="text-xs leading-snug text-slate-200">{choice.prompt}</div>
@@ -2121,7 +2121,7 @@ function GameMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
-        className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-800 text-slate-200 shadow ring-1 ring-white/30 transition-colors hover:bg-slate-700"
+        className="ui-icon-btn h-6 w-6 rounded-md"
       >
         <svg
           viewBox="0 0 24 24"
@@ -2140,7 +2140,7 @@ function GameMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full mt-1 w-44 overflow-hidden rounded-md border border-white/15 bg-slate-900 shadow-xl"
+          className="ui-panel absolute right-0 top-full mt-1 w-44 overflow-hidden bg-surface/95"
         >
           <button
             type="button"
@@ -2618,8 +2618,7 @@ function StadiumDropZone({ children }: { children: ReactNode }) {
  * aligned with the bench's left edge) and End Turn to their right (aligned with the pile
  * column). The gap between the actives takes whatever height is left after the 17vh cards.
  */
-const BUTTON =
-  'whitespace-nowrap rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-950 shadow transition-colors enabled:hover:bg-amber-300 disabled:bg-white/10 disabled:text-slate-500';
+const BUTTON = 'ui-btn-primary';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -2630,6 +2629,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function TurnControls() {
   const phase = useGameStore((s) => s.state.phase);
   const turn = useGameStore((s) => s.state.turn);
+  const turnNumber = useGameStore((s) => s.state.turnNumber);
   const setup = useGameStore((s) => s.state.setup);
   const firstPlayer = useGameStore((s) => s.state.firstPlayer);
   const hasActive = useGameStore((s) => s.state.players.player.active !== null);
@@ -2707,22 +2707,40 @@ function TurnControls() {
     );
   }
 
+  // Whose turn it is, always in the same place above the button.
+  const status =
+    phase === 'setup'
+      ? { label: 'Setup', tone: 'text-slate-300 border-white/15' }
+      : phase === 'game-over'
+        ? null
+        : turn === 'player'
+          ? { label: `Your turn · ${turnNumber}`, tone: 'text-sky-200 border-sky-400/50 bg-sky-400/10' }
+          : { label: `Opponent · ${turnNumber}`, tone: 'text-amber-200 border-amber-400/50 bg-amber-400/10' };
+
   return (
     <div
       data-turn-controls
-      className={`absolute right-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2 ${
-        portrait ? '[&>button]:whitespace-normal [&>button]:px-2' : ''
+      className={`absolute right-0 top-1/2 flex -translate-y-1/2 flex-col items-end gap-2 ${
+        portrait ? '[&_button]:whitespace-normal [&_button]:px-2' : ''
       }`}
       style={{ width: portrait ? '4.5rem' : 'var(--side)' }}
     >
+      {status && (
+        <div
+          className={`${portrait ? 'self-end' : 'self-center'} whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${status.tone}`}
+        >
+          {portrait ? (turn === 'player' && phase !== 'setup' ? 'You' : status.label.split(' · ')[0]) : status.label}
+        </div>
+      )}
+      {/* The captions grow to the left, into the empty space beside the Actives, rather than wrap to the column. */}
       {captions.length > 0 && (
-        <div className="text-center text-[11px] leading-snug text-slate-400">
+        <div className="ui-panel w-max max-w-[15rem] space-y-0.5 px-3 py-2 text-right text-[11px] leading-snug text-slate-300">
           {captions.map((line) => (
             <p key={line}>{line}</p>
           ))}
         </div>
       )}
-      {buttons}
+      <div className="flex flex-col items-stretch gap-2 self-stretch">{buttons}</div>
     </div>
   );
 }
@@ -2739,8 +2757,11 @@ function FirstPlayerChoice() {
   const animating = useAnimationsBusy();
   if (!show || animating) return null;
   return (
-    <div className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 rounded bg-slate-900/90 px-6 py-4">
-      <p className="text-sm text-slate-200">You won the coin flip. Choose:</p>
+    <div className="ui-panel absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 border-amber-400/60 px-6 py-4">
+      <div className="text-center">
+        <div className="ui-eyebrow text-amber-300">Coin flip won</div>
+        <p className="mt-0.5 text-xs text-slate-200">Do you want to go first or second?</p>
+      </div>
       <div className="flex gap-3">
         <button
           className={BUTTON}
@@ -3284,7 +3305,7 @@ function GameLog({ className }: { className: string }) {
   const log = useGameStore((s) => s.state.log);
   return (
     <aside className={`flex-col rounded-lg border border-white/10 ${className}`}>
-      <h2 className="border-b border-white/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
+      <h2 className="ui-eyebrow border-b border-white/10 px-3 py-2">
         History
       </h2>
       <ol className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2">
@@ -3325,13 +3346,13 @@ function LogDock() {
         aria-label={open ? 'Hide history' : 'Show history'}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className={`${portrait ? 'fixed right-2 top-2' : 'absolute right-0 top-0'} z-50 rounded bg-amber-400 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow hover:bg-amber-300`}
+        className={`${portrait ? 'fixed right-2 top-1' : 'absolute right-0 top-0'} ui-icon-btn z-50 w-auto px-2.5 text-[11px] font-bold uppercase tracking-wide ${open ? 'border-amber-400/60 text-amber-300' : ''}`}
       >
         {open ? 'Close' : 'Log'}
       </button>
       {open && (
         <GameLog
-          className={`${portrait ? 'fixed inset-x-2 bottom-2 top-11' : 'absolute bottom-0 right-0 top-9 w-60'} z-40 flex bg-slate-950/95 shadow-2xl`}
+          className={`${portrait ? 'fixed inset-x-2 bottom-2 top-11' : 'absolute bottom-0 right-0 top-10 w-64'} ui-panel z-40 flex bg-surface/95`}
         />
       )}
     </>

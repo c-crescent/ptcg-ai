@@ -200,7 +200,7 @@ function CardTile({
           onClick();
         }
       }}
-      className={`group relative aspect-[3/4] cursor-pointer overflow-hidden rounded-md border bg-slate-900/80 transition-colors ${
+      className={`group relative aspect-[3/4] cursor-pointer overflow-hidden rounded-md border bg-black/30 transition-colors ${
         active ? 'border-amber-400' : 'border-white/10 hover:border-white/40'
       }`}
     >
@@ -250,7 +250,7 @@ function CardTile({
               }}
               disabled={!canDecrement}
               aria-label={`Remove one ${card.name}`}
-              className="invisible flex h-6 w-6 items-center justify-center rounded-md bg-slate-800 text-white shadow-lg ring-1 ring-white/40 transition-colors hover:bg-slate-700 group-hover/ctrl:visible disabled:cursor-not-allowed disabled:opacity-40"
+              className="invisible flex h-6 w-6 items-center justify-center rounded-md bg-surface text-white shadow-lg ring-1 ring-white/30 transition-colors hover:bg-white/10 group-hover/ctrl:visible disabled:cursor-not-allowed disabled:opacity-40"
             >
               <MinusIcon />
             </button>
@@ -271,7 +271,7 @@ function CardTile({
               }}
               disabled={!canIncrement}
               aria-label={`Add one ${card.name}`}
-              className="invisible flex h-6 w-6 items-center justify-center rounded-md bg-amber-600 text-slate-950 shadow-lg ring-1 ring-amber-300 transition-colors hover:bg-amber-500 group-hover/ctrl:visible disabled:cursor-not-allowed disabled:opacity-40"
+              className="invisible flex h-6 w-6 items-center justify-center rounded-md bg-amber-400 text-slate-950 shadow-lg transition-colors hover:bg-amber-300 group-hover/ctrl:visible disabled:cursor-not-allowed disabled:opacity-40"
             >
               <PlusIcon />
             </button>
@@ -329,7 +329,7 @@ function CardFace({
   const [loaded, setLoaded] = useState(false);
   const imageSrc = cardImageUrl(card.imageUrl, 'LG');
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/15 bg-slate-900">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden ui-well">
       <div className={`h-1.5 w-full shrink-0 ${barColor(card)}`} />
       <div className="shrink-0 p-3 pb-0">
         <div className="group relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-white/5">
@@ -356,7 +356,7 @@ function CardFace({
               onClick={onRemove}
               disabled={count === 0}
               aria-label={`Remove one ${card.name}`}
-              className="invisible flex h-7 w-7 items-center justify-center rounded-md bg-slate-800 text-white shadow-lg ring-1 ring-white/40 transition-colors hover:bg-slate-700 group-hover:visible disabled:cursor-not-allowed disabled:opacity-40"
+              className="invisible flex h-7 w-7 items-center justify-center rounded-md bg-surface text-white shadow-lg ring-1 ring-white/30 transition-colors hover:bg-white/10 group-hover:visible disabled:cursor-not-allowed disabled:opacity-40"
             >
               <MinusIcon />
             </button>
@@ -374,7 +374,7 @@ function CardFace({
               onClick={onAdd}
               disabled={!canAdd}
               aria-label={`Add one ${card.name}`}
-              className="invisible flex h-7 w-7 items-center justify-center rounded-md bg-amber-600 text-slate-950 shadow-lg ring-1 ring-amber-300 transition-colors hover:bg-amber-500 group-hover:visible disabled:cursor-not-allowed disabled:opacity-40"
+              className="invisible flex h-7 w-7 items-center justify-center rounded-md bg-amber-400 text-slate-950 shadow-lg transition-colors hover:bg-amber-300 group-hover:visible disabled:cursor-not-allowed disabled:opacity-40"
             >
               <PlusIcon />
             </button>
@@ -399,7 +399,7 @@ function CardFace({
         </p>
 
         {card.text && (
-          <p className="mt-3 whitespace-pre-line rounded-lg bg-white/5 p-2 text-xs text-slate-300">
+          <p className="mt-3 whitespace-pre-line rounded-lg border border-white/10 bg-black/30 p-2 text-xs text-slate-300">
             {renderEffectText(card.text, card.supertype === 'Pokemon')}
           </p>
         )}
@@ -407,7 +407,7 @@ function CardFace({
         {card.supertype === 'Pokemon' && card.attacks?.length ? (
           <div className="mt-4 space-y-2">
             {card.attacks.map((attack) => (
-              <div key={attack.name} className="rounded-lg bg-white/5 p-2">
+              <div key={attack.name} className="rounded-lg border border-white/10 bg-black/30 p-2">
                 <div className="flex justify-between text-sm">
                   <span className="font-semibold">{attack.name}</span>
                   <span className="font-bold">{damageLabel(attack) ?? 0}</span>
@@ -445,7 +445,7 @@ function CardFace({
         )}
 
         {card.supertype === 'Energy' && (
-          <div className="mt-3 flex items-center gap-1.5 rounded-lg bg-white/5 p-2 text-xs text-slate-300">
+          <div className="mt-3 flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 p-2 text-xs text-slate-300">
             <span>Provides</span>
             <TypeBadge type={card.provides ?? 'Colorless'} />
             <span>Energy.</span>
@@ -654,9 +654,9 @@ export function DeckView() {
   return (
     <div className="grid gap-3 lg:h-[calc(100vh-4rem)] lg:grid-cols-[280px_minmax(0,1fr)_330px]">
       {/* Left: focused card */}
-      <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+      <section className="ui-panel flex min-h-0 flex-col p-3">
         <div className="flex items-center justify-between px-1 pb-2">
-          <h2 className="text-xs font-bold uppercase tracking-[0.25em] text-slate-400">
+          <h2 className="ui-eyebrow">
             Card Detail
           </h2>
         </div>
@@ -672,7 +672,7 @@ export function DeckView() {
               onRemove={() => removeCard(focused.id)}
             />
           ) : (
-            <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-slate-500">
+            <div className="rounded-lg border border-dashed border-white/15 p-6 text-center text-xs text-slate-500">
               Select a card to see its details.
             </div>
           )}
@@ -680,7 +680,7 @@ export function DeckView() {
       </section>
 
       {/* Middle: deck list */}
-      <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-3 lg:overflow-hidden">
+      <section className="ui-panel flex min-h-0 flex-col p-3 lg:overflow-hidden">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 pb-2">
           <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-2">
             {editingName ? (
@@ -756,7 +756,7 @@ export function DeckView() {
                   {/* Floats below the counter on hover/focus, so nothing in the panel moves. */}
                   <span
                     role="status"
-                    className="pointer-events-none absolute left-1/2 top-full z-30 mt-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-red-400/40 bg-slate-900 px-2 py-1 text-xs font-semibold text-red-300 shadow-xl group-hover/limit:block group-focus/limit:block"
+                    className="pointer-events-none absolute left-1/2 top-full z-30 mt-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-red-400/40 bg-surface px-2 py-1 text-xs font-semibold text-red-300 shadow-xl group-hover/limit:block group-focus/limit:block"
                   >
                     {ruleIssues.join(' · ')}
                   </span>
@@ -799,7 +799,7 @@ export function DeckView() {
             {deckMenuOpen && (
               <div
                 role="listbox"
-                className="absolute top-full z-30 mt-1 w-[280px] max-w-full overflow-hidden rounded-md border border-white/10 bg-slate-900 shadow-xl"
+                className="absolute top-full z-30 mt-1 w-[280px] max-w-full overflow-hidden ui-panel bg-surface/95"
               >
                 {savedDecks.map((saved) => (
                   <button
@@ -808,7 +808,7 @@ export function DeckView() {
                     role="option"
                     aria-selected={currentDeckId === saved.id}
                     onClick={() => selectDeck(saved.id)}
-                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-amber-400/25 hover:text-white ${
+                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-white/10 hover:text-white ${
                       currentDeckId === saved.id ? 'text-amber-300' : 'text-slate-300'
                     }`}
                   >
@@ -824,7 +824,7 @@ export function DeckView() {
                   role="option"
                   aria-selected={currentDeckId === null}
                   onClick={() => selectDeck(null)}
-                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-amber-400/25 hover:text-white ${
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-white/10 hover:text-white ${
                     currentDeckId === null ? 'text-amber-300' : 'text-slate-300'
                   }`}
                 >
@@ -840,7 +840,7 @@ export function DeckView() {
               type="button"
               onClick={undoDeck}
               disabled={!canUndo}
-              className="rounded-md border border-white/15 px-2 py-1 text-[11px] text-slate-200 transition-colors hover:bg-white/10 disabled:opacity-30"
+              className="ui-btn-secondary px-2 py-1 text-[11px] normal-case tracking-normal shadow-none disabled:opacity-40"
             >
               Undo
             </button>
@@ -848,7 +848,7 @@ export function DeckView() {
               type="button"
               onClick={saveDeck}
               disabled={!dirty}
-              className="rounded-md bg-amber-400 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-950 transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+              className="ui-btn-primary py-1 text-[11px]"
             >
               Save
             </button>
@@ -859,14 +859,14 @@ export function DeckView() {
                 aria-label="Deck options"
                 aria-haspopup="menu"
                 aria-expanded={optionsOpen}
-                className="flex h-[26px] w-8 items-center justify-center rounded-md border border-white/15 text-slate-200 transition-colors hover:bg-white/10"
+                className="ui-icon-btn h-[26px] w-8 rounded-md shadow-none"
               >
                 <BurgerIcon />
               </button>
               {optionsOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-full z-30 mt-1 w-44 overflow-hidden rounded-md border border-white/10 bg-slate-900 shadow-xl"
+                  className="absolute right-0 top-full z-30 mt-1 w-44 overflow-hidden ui-panel bg-surface/95"
                 >
                   <button
                     type="button"
@@ -875,7 +875,7 @@ export function DeckView() {
                       clearDeck();
                       setOptionsOpen(false);
                     }}
-                    className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-amber-400/25 hover:text-white"
+                    className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
                   >
                     Clear deck
                   </button>
@@ -883,7 +883,7 @@ export function DeckView() {
                     type="button"
                     role="menuitem"
                     onClick={openExport}
-                    className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-amber-400/25 hover:text-white"
+                    className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
                   >
                     Export deck
                   </button>
@@ -891,7 +891,7 @@ export function DeckView() {
                     type="button"
                     role="menuitem"
                     onClick={openImport}
-                    className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-amber-400/25 hover:text-white"
+                    className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
                   >
                     Import deck
                   </button>
@@ -950,9 +950,9 @@ export function DeckView() {
       </section>
 
       {/* Right: search / sort / filter + library */}
-      <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-3 lg:overflow-hidden">
+      <section className="ui-panel flex min-h-0 flex-col p-3 lg:overflow-hidden">
         <div className="flex items-center justify-between px-1 pb-2">
-          <h2 className="text-xs font-bold uppercase tracking-[0.25em] text-slate-400">
+          <h2 className="ui-eyebrow">
             Card List
           </h2>
           <span className="text-[11px] text-slate-500">{results.length} results</span>
@@ -962,7 +962,7 @@ export function DeckView() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search cards…"
-          className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-1.5 text-sm outline-none placeholder:text-slate-500 focus:border-amber-400/70"
+          className="ui-field py-1.5"
         />
 
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -975,7 +975,7 @@ export function DeckView() {
                 onClick={() => setFilter(option)}
                 className={`rounded-md border px-2 py-1 text-[11px] transition-colors ${
                   active
-                    ? 'border-amber-400 bg-amber-400/10 text-amber-300'
+                    ? 'border-amber-400/60 bg-amber-400/10 text-amber-300'
                     : 'border-white/10 text-slate-400 hover:text-white'
                 }`}
               >
@@ -989,7 +989,7 @@ export function DeckView() {
             className="ml-auto rounded-md border border-white/10 bg-black/30 px-2 py-1 text-[11px] text-slate-300 outline-none focus:border-amber-400/70"
           >
             {SORT_OPTIONS.map((option) => (
-              <option key={option} value={option} className="bg-slate-900">
+              <option key={option} value={option} className="bg-surface">
                 {option}
               </option>
             ))}
@@ -1024,11 +1024,11 @@ export function DeckView() {
           onPointerDown={() => setDialog(null)}
         >
           <div
-            className="w-full max-w-lg rounded-xl border border-white/10 bg-slate-900 p-4 shadow-2xl"
+            className="ui-panel w-full max-w-lg bg-surface/95 p-4"
             onPointerDown={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-300">
+              <h2 className="ui-eyebrow text-slate-300">
                 {dialog === 'import' ? 'Import deck' : 'Export deck'}
               </h2>
               <button
@@ -1055,21 +1055,21 @@ export function DeckView() {
                   rows={12}
                   spellCheck={false}
                   placeholder="4 Abra TWM 80"
-                  className="mt-3 w-full resize-none rounded-md border border-white/10 bg-black/40 p-2 font-mono text-xs text-slate-200 outline-none placeholder:text-slate-600 focus:border-amber-400/70"
+                  className="ui-field mt-3 resize-none p-2 font-mono text-xs"
                 />
                 {importError && <p className="mt-1 text-xs text-red-400">{importError}</p>}
                 <div className="mt-3 flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setDialog(null)}
-                    className="rounded-md border border-white/15 px-3 py-1.5 text-sm text-slate-200 transition-colors hover:bg-white/10"
+                    className="ui-btn-secondary"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={handleImport}
-                    className="rounded-md bg-amber-400 px-3 py-1.5 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-300"
+                    className="ui-btn-primary"
                   >
                     Import
                   </button>
@@ -1086,20 +1086,20 @@ export function DeckView() {
                   rows={12}
                   spellCheck={false}
                   onFocus={(event) => event.target.select()}
-                  className="mt-3 w-full resize-none rounded-md border border-white/10 bg-black/40 p-2 font-mono text-xs text-slate-200 outline-none focus:border-amber-400/70"
+                  className="ui-field mt-3 resize-none p-2 font-mono text-xs"
                 />
                 <div className="mt-3 flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={copyExport}
-                    className="rounded-md border border-white/15 px-3 py-1.5 text-sm text-slate-200 transition-colors hover:bg-white/10"
+                    className="ui-btn-secondary"
                   >
                     {copied ? 'Copied!' : 'Copy'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setDialog(null)}
-                    className="rounded-md bg-amber-400 px-3 py-1.5 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-300"
+                    className="ui-btn-primary"
                   >
                     Close
                   </button>

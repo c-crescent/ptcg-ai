@@ -19,6 +19,57 @@ body {
   @apply bg-slate-950 text-slate-100 antialiased;
 }
 
+/*
+ * The UI vocabulary. It is taken from the play board, which is where most of the time is spent:
+ * every other screen uses these so it reads as part of the same table.
+ *   ink      #080a0f  page background (with the warm/cool glows set in App.tsx)
+ *   surface  #0b0e14  floating panels, bars and popups
+ *   well     black/30 with a white/15 hairline: zones that hold cards
+ *   accent   amber-400, the only accent. Blue (sky) means "you", amber "the opponent" in text.
+ */
+@layer components {
+  /* A floating panel: bars, popups, menus, page sections. */
+  .ui-panel {
+    @apply rounded-xl border border-white/10 bg-surface/90 shadow-2xl backdrop-blur-sm;
+  }
+  /* A sunken area that holds cards or list items. */
+  .ui-well {
+    @apply rounded-lg border border-white/15 bg-black/30;
+  }
+  /* Small section label. */
+  .ui-eyebrow {
+    @apply text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400;
+  }
+  .ui-btn {
+    @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-wide shadow transition-colors disabled:cursor-not-allowed;
+  }
+  /* The one action that moves the game (or the screen) forward. */
+  .ui-btn-primary {
+    @apply ui-btn bg-amber-400 text-slate-950 enabled:hover:bg-amber-300 disabled:bg-white/10 disabled:text-slate-500 disabled:shadow-none;
+  }
+  .ui-btn-secondary {
+    @apply ui-btn bg-white/10 text-slate-200 enabled:hover:bg-white/20 disabled:text-slate-600;
+  }
+  /* An option among several (attacks, choices, filters). */
+  .ui-btn-option {
+    @apply ui-btn border border-amber-400/60 bg-amber-400/10 normal-case tracking-normal text-amber-300 shadow-none enabled:hover:bg-amber-400/20 disabled:border-white/10 disabled:bg-transparent disabled:text-slate-600;
+  }
+  /* Square icon button: menu, log, settings, close. */
+  .ui-icon-btn {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-surface/80 text-slate-300 shadow transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white;
+  }
+  .ui-field {
+    @apply w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-slate-100 outline-none transition-colors placeholder:text-slate-600 focus:border-amber-400/70;
+  }
+  /* Selectable row (deck lists). */
+  .ui-row {
+    @apply rounded-lg border border-white/10 bg-black/30 transition-colors hover:border-white/25;
+  }
+  .ui-row-active {
+    @apply border-amber-400/70 bg-amber-400/10 hover:border-amber-400/70;
+  }
+}
+
 /* Board animations: presentation only. Switched off by the menu's "No animations" toggle. */
 @keyframes pokemon-in {
   0% {

@@ -21,7 +21,7 @@ export default function App() {
   wasOn.current = animations;
 
   return (
-    <div className="relative min-h-full bg-[#080a0f] text-slate-100">
+    <div className="relative min-h-full bg-ink text-slate-100">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_8%,rgba(245,158,11,0.10),transparent_42%),radial-gradient(circle_at_85%_85%,rgba(56,189,248,0.10),transparent_45%)]" />
       <div
         className={`relative flex ${view === 'board' ? 'h-dvh overflow-hidden' : 'min-h-screen'}`}

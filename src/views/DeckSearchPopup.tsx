@@ -117,7 +117,7 @@ function CarouselCard({
         type="button"
         onClick={onInfo}
         aria-label={`Details of ${card?.name ?? choice.cardId}`}
-        className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-white shadow ring-1 ring-white/40 hover:bg-slate-700"
+        className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full border border-white/30 bg-surface/90 text-xs font-bold text-white shadow hover:bg-white/10"
       >
         i
       </button>
@@ -306,7 +306,7 @@ export function DeckSearchPopup() {
     <Presence className="relative z-[110]">
       <>
         <PeekModal label={`${search.source}: ${describeScope(search)}`}>
-          <div className="flex max-h-full min-h-0 w-full max-w-[min(72rem,96vw)] flex-col gap-3 rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl">
+          <div className="flex max-h-full min-h-0 w-full max-w-[min(72rem,96vw)] flex-col gap-3 ui-panel bg-surface/95 p-4">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 className="text-lg font-bold text-slate-100">{search.source}</h2>
               <span className="text-sm text-slate-400">{describeScope(search)}</span>
@@ -363,7 +363,7 @@ export function DeckSearchPopup() {
                   onClick={() => scrollBy(-1)}
                   disabled={edges.start}
                   aria-label="Previous cards"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-surface text-xl text-slate-200 transition-colors hover:border-white/30 hover:bg-white/10 disabled:opacity-30"
                 >
                   ‹
                 </button>
@@ -420,7 +420,7 @@ export function DeckSearchPopup() {
                   onClick={() => scrollBy(1)}
                   disabled={edges.end}
                   aria-label="Next cards"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-surface text-xl text-slate-200 transition-colors hover:border-white/30 hover:bg-white/10 disabled:opacity-30"
                 >
                   ›
                 </button>

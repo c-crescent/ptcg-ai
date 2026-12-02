@@ -4,6 +4,26 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Turn indicator** above End Turn: "Your turn" (blue) or "Opponent" (amber) with the turn number.
+- **Shared UI styles** taken from the play board (panels, card zones, section labels, buttons, icon buttons, inputs,
+  list rows) in `src/index.css`, with `ink` and `surface` colours in the Tailwind config.
+
+### Changed
+
+- **Interface restyled around the play board**: the menu, Play screen, deck builder and popups use the board's
+  panels, buttons and text sizes. The menu is a compact sidebar, the Play screen has a "Battle" button, and the
+  corner menu and log buttons are quiet icon buttons so End Turn stands out.
+- **Coin-flip prompt** ("go first or second") matches the other prompt bars.
+
+### Fixed
+
+- Setup instructions no longer overflow onto the pile counts and the Ready button on short (landscape phone)
+  screens.
+
 ## [0.1.0] - 2026-12-02
 
 The first versioned release: a playable Pokémon TCG game in the browser against bot opponents.

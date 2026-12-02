@@ -4,6 +4,7 @@ export default {
   theme: {
     extend: {
       fontFamily: { tcg: ['EssentiarumTCG'] },
+      colors: { ink: '#080a0f', surface: '#0b0e14' },
     },
   },
   plugins: [],
