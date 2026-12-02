@@ -15,10 +15,17 @@ import { savedByHealing, threatTo } from './threat';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { other } from '../engine/actions';
+import { exp } from './exp';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
-import { keyAttackThisTurn, keyEvolutionAllowed, keyReady, keyRecovery, keySwapAllowed } from './keyAttack';
+import {
+  keyAttackThisTurn,
+  keyEvolutionAllowed,
+  keyReady,
+  keyRecovery,
+  keySwapAllowed,
+} from './keyAttack';
 import { attackOutcome } from './outcome';
 import {
   attackerEnergy,
@@ -562,9 +569,47 @@ function counterTargets(
   });
 }
 
+/**
+ * (Experiment `ctr-ahead`.) With no Knock Out for this turn's counters: the set of targets that these and next
+ * turn's (`next`: another Phantom Dive, and Munkidori's 3) Knock Out for the most Prizes; this counter goes on the
+ * one of them needing most, so next turn's finish them all. Null when no set is in reach.
+ */
+function aheadTarget(targets: CounterTarget[], left: number, next: number): number | null {
+  if (targets.some((target) => target.need <= left)) return null;
+  let best: CounterTarget[] = [];
+  let bestScore = 0;
+  const walk = (at: number, chosen: CounterTarget[], cost: number, prizes: number) => {
+    const score = prizes * 100 - cost;
+    if (prizes > 0 && score > bestScore) {
+      best = chosen;
+      bestScore = score;
+    }
+    for (let i = at; i < targets.length; i += 1) {
+      if (cost + targets[i].need <= left + next)
+        walk(i + 1, [...chosen, targets[i]], cost + targets[i].need, prizes + targets[i].prizes);
+    }
+  };
+  walk(0, [], 0, 0);
+  if (best.length === 0) return null;
+  return best.slice().sort((a, b) => b.need - a.need)[0].index;
+}
+
 /** Phantom Dive's counters, one at a time (Benched Pokemon only). */
 function counterPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
   const left = Number(choice.data?.left ?? 0);
+  if (exp('ctr-ahead') && left > 0) {
+    const mine = state.players[me];
+    const munkidori = [mine.active, ...mine.bench].some(
+      (pokemon) =>
+        pokemon?.card.name === 'Munkidori' && energyOn(state, pokemon).includes('Darkness'),
+    );
+    const ahead = aheadTarget(
+      counterTargets(state, me, choice, 0),
+      left,
+      6 + (munkidori ? FOLLOW_UP : 0),
+    );
+    if (ahead !== null) return [ahead];
+  }
   const index = left > 0 ? bestCounterTarget(counterTargets(state, me, choice, 0), left) : null;
   return index === null ? leastWasted(state, me, choice) : [index];
 }
@@ -649,7 +694,9 @@ function recoverPick(
 ): number[] | null {
   const player = state.players[me];
   const optionFor = (pick: (cardId: string) => boolean) =>
-    choice.options.findIndex((option) => option.kind === 'discard' && pick(player.discard[option.index]));
+    choice.options.findIndex(
+      (option) => option.kind === 'discard' && pick(player.discard[option.index]),
+    );
   const key = keyRecovery(state, me, plan);
   const named = (plan.priorities?.search ?? []).filter(
     (entry) => entry.from?.includes(choice.source) && holds(state, me, plan, entry.when),

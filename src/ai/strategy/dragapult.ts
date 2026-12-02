@@ -1,4 +1,5 @@
 import type { Condition, DeckStrategy } from './types';
+import { exp } from '../exp';
 
 /**
  * The user: Night Stretcher can bring Fezandipiti ex back after a Knock Out to draw off it. Benched only with a
@@ -30,12 +31,16 @@ export const dragapult: DeckStrategy = {
     // come first; Munkidori now comes ahead of the third Drakloak (part of +1.9 against Mega Lucario, see below).
     { card: 'Dragapult ex', note: 'from the first Dreepy' },
     { card: 'Dragapult ex', note: 'the second line: a second Drakloak drawing meanwhile' },
+    // (Experiment `drak4-first`: the third and fourth lines ahead of Munkidori.)
+    ...(exp('drak4-first') ? [{ card: 'Drakloak', count: 2 }] : []),
     // (Two Munkidori measured -1.1 against Mega Lucario.)
     {
       card: 'Munkidori',
       note: 'Adrena-Brain adds 3 counters a turn to what Phantom Dive spread; Mind Bend against Fighting',
     },
     { card: 'Drakloak', note: 'a third line, for its draw' },
+    // (Experiment `drak4`: a fourth line, for its draw.)
+    ...(exp('drak4') ? [{ card: 'Drakloak', note: 'a fourth line' }] : []),
   ],
   // Dreepy and Drakloak are no longer secondary attackers: the bot retreated Budew into a Dreepy or Drakloak with the
   // Energy for Bite or Dragon Headbutt, and Mega Lucario ex Knocked the line Out one by one (+3.9 without them).
