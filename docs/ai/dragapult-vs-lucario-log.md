@@ -39,8 +39,27 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `swap-drag`: a damaged Dragapult ex steps back for a healthy one (`swapWhenDamaged`) | 51.1 | 0.0 ± 0.1 | no (26 games changed) |
 | `ctr-riolu2`: Phantom Dive values Riolu 2 Prizes more (was 1) | 51.1 | 0.0 ± 0.1 | no (6 games changed) |
 | `ctr-engine`: ... Lunatone and Solrock 1 more (their draw engine) | 50.6 | -0.5 ± 0.2 | no |
+| **Batch 3: keep the Dreepy line out of the Active Spot** | | | |
+| `protect-line`: promotion puts Dreepy and Drakloak (unless it becomes Dragapult ex and dives) and Meowth ex / Fezandipiti ex last | 50.4 | -0.7 ± 0.4 | no |
+| **`no-sec`: Dreepy and Drakloak are no longer secondary attackers** (only Fezandipiti ex): the bot stops retreating into a Dreepy or Drakloak that has the Energy for Bite, Petty Grudge or Dragon Headbutt | **54.7** | **+3.6 ± 0.5** | **yes** |
+| `no-sec2`: no secondary attackers at all | 55.0 | +3.9 ± 0.5 (+0.3 ± 0.3 over `no-sec`) | yes (same thing, simpler) |
+| **Batch 4: on top of `no-sec` (54.7)** | | | |
+| `drag-tank`: an unready Dragapult ex out of Knock Out range may be promoted to soak a hit | 54.9 | +0.2 ± 0.1 | marginal (20 games changed) |
+| `attach-safe`: no Energy onto an Active that is Knocked Out next turn unless it completes the attack | 54.6 | -0.1 ± 0.3 | no |
+| `fez-safe`: don't bench Fezandipiti ex when Lucario's Active Knocks it Out | 54.0 | -0.7 ± 0.4 | no |
+| `fez-safe` + `no-fez-ub` (no Ultra Ball for Fezandipiti ex) | 55.3 | +0.6 ± 0.5 | see `no-fez-ub` |
+| `meowth-safe`: the same for Meowth ex | 55.0 | +0.3 ± 0.3 | no (noise) |
+| `flee-2p`: a 2-Prize non-attacker in front under threat retreats to a 1-Prize Pokemon | 54.7 | 0.0 ± 0.1 | no (5 games changed) |
+| `crispin-early`: Crispin preferred on turns 1-2 with the line in play | 54.2 | -0.5 ± 0.4 | no |
+| `crispin-any`: Crispin always preferred | 53.3 | -1.4 ± 0.5 | no |
 
 ## Analysis notes
+
+- Funnel under `no-sec` (1000 games; games with no Phantom Dive yet, at the end of Dragapult's turn): turn 2:
+  21% Dreepy only and no Drakloak in hand, 36% Drakloak and no Dragapult ex in hand; turn 3: 22% Drakloak and
+  no Dragapult ex in hand, 17% Dragapult ex in play without Fire and Psychic, 13% Drakloak with Dragapult ex in
+  hand, 11% still Dreepy only. Read games: Budew's early lead pays its retreat with the Fire or Psychic Crispin
+  just attached; Recon Directive bottoms a Dragapult ex for a Supporter when it can't attack that turn.
 
 - Single copies (Unfair Stamp, Judge) change only 1-6% of games, so a rule for them can move the total by a
   point at most. The levers big enough for +9 are decisions taken in most games: who is Active, where the

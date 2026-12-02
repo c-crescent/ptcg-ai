@@ -1,4 +1,5 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
+import { exp } from './exp';
 import { canEvolve } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
@@ -243,6 +244,8 @@ export function drawScore(
     const evolves = active && active.card.name === card.evolvesFrom;
     const attacks = evolves && keyAttackThisTurn(state, me, plan, { ...active, card });
     if (attacks) return -450;
+    // Experiment (`recon-drag`): the first copy is kept over a Supporter (the other card goes to the bottom).
+    if (exp('recon-drag') && !side.hand.some((id) => CARD_DB[id].name === key.pokemon)) return -300;
     if (supporterWanted) return 150;
     return null;
   }

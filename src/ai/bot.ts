@@ -68,6 +68,7 @@ import {
   switchTarget,
   toolToAttach,
   wantedSwap,
+  retreatDiscards,
 } from './moves';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
@@ -917,9 +918,9 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   if (state.turnNumber === 1 && !(active && earlyLead(state, me, plan, active) !== null))
     return null;
   const benchIndex = wantedSwap(state, me, plan);
-  return benchIndex !== null && retreatUnavailableReason(state, me, benchIndex) === null
-    ? { type: 'Retreat', player: me, benchIndex }
-    : null;
+  if (benchIndex === null || retreatUnavailableReason(state, me, benchIndex) !== null) return null;
+  const discardEnergy = retreatDiscards(state, me, plan);
+  return discardEnergy ? { type: 'Retreat', player: me, benchIndex, discardEnergy } : { type: 'Retreat', player: me, benchIndex };
 }
 
 /**

@@ -54,13 +54,33 @@ export const dragapult: DeckStrategy = {
   deck: 'Dragapult',
   plan: 'Two Dragapult ex fed by Drakloak draws; Phantom Dive spreads 6 counters to take Prizes off the Bench.',
   opening: ['Buddy-Buddy Poffin', 'Poké Pad'],
-  board: [
-    // The user: "as many Drakloaks early game as possible to guarantee a steady stream of card draws".
-    { card: 'Dragapult ex', note: 'from the first Dreepy' },
-    { card: 'Dragapult ex', note: 'the second line: a second Drakloak drawing meanwhile' },
-    { card: 'Drakloak', note: 'a third line, for its draw' },
-    { card: 'Munkidori', note: 'Adrena-Brain adds 3 counters a turn to what Phantom Dive spread' },
-  ],
+  board: exp('board2')
+    ? [
+        { card: 'Dragapult ex' },
+        { card: 'Dragapult ex' },
+        { card: 'Munkidori' },
+      ]
+    : exp('munk2')
+      ? [
+          { card: 'Dragapult ex' },
+          { card: 'Dragapult ex' },
+          { card: 'Drakloak' },
+          { card: 'Munkidori', count: 2 },
+        ]
+      : exp('munk-early')
+      ? [
+          { card: 'Dragapult ex' },
+          { card: 'Dragapult ex' },
+          { card: 'Munkidori' },
+          { card: 'Drakloak' },
+        ]
+      : [
+          // The user: "as many Drakloaks early game as possible to guarantee a steady stream of card draws".
+          { card: 'Dragapult ex', note: 'from the first Dreepy' },
+          { card: 'Dragapult ex', note: 'the second line: a second Drakloak drawing meanwhile' },
+          { card: 'Drakloak', note: 'a third line, for its draw' },
+          { card: 'Munkidori', note: 'Adrena-Brain adds 3 counters a turn to what Phantom Dive spread' },
+        ],
   attackers: {
     main: ['Dragapult ex'],
     secondary: exp('no-sec') ? ['Fezandipiti ex'] : exp('no-sec2') ? [] : ['Drakloak', 'Dreepy', 'Fezandipiti ex'],
@@ -92,12 +112,20 @@ export const dragapult: DeckStrategy = {
     keepOne: 'Drakloak',
     // The user: the last Drakloak evolves only to Phantom Dive that turn (option 2; evolving every Drakloak only
     // to attack measured -2.0 / -2.6).
-    evolveOnlyToAttack: true,
+    evolveOnlyToAttack: !exp('no-evolve-hold'),
     spread: 6,
     // (Walls in front while no Dragapult ex can attack: neutral as a promotion rule, -3.3 with the retreat
     // restriction; not used. See docs/ai/dragapult-tuning.md.)
   },
-  earlyLead: { card: 'Budew', turns: exp('lead4') ? 4 : exp('lead3') ? 3 : 2, maxRetreat: 1 },
+  ...(exp('nolead')
+    ? {}
+    : {
+        earlyLead: {
+          card: 'Budew',
+          turns: exp('lead4') ? 4 : exp('lead3') ? 3 : 2,
+          maxRetreat: exp('lead-free') ? 0 : 1,
+        },
+      }),
   // The user: the turn's one manual attachment comes just behind setting up 3 Drakloaks (board pieces 0-2).
   energyAfterBoard: 2,
   uses: [
@@ -182,6 +210,23 @@ export const dragapult: DeckStrategy = {
     // draw is what is wanted (the user's clarification), so only a set-up board in the early game holds it back.
     // (Holding it early unless the opponent isn't set up, and saving Stamp / Judge for right before a big Knock
     // Out, measured -4.1 / 0 against Mega Lucario: undone at the user's request.)
+    ...(exp('ruins-counter')
+      ? [{ card: 'Risky Ruins', use: 'only' as const, when: { not: { stadium: null } } }]
+      : exp('ruins-keep1')
+        ? [
+            {
+              card: 'Risky Ruins',
+              use: 'only' as const,
+              when: {
+                any: [
+                  { stadium: 'Gravity Mountain' },
+                  { count: 'Risky Ruins', in: 'hand' as const, min: 2 },
+                ],
+              },
+            },
+          ]
+        : []),
+    ...(exp('ruins-gm') ? [{ card: 'Risky Ruins', use: 'prefer' as const, when: { stadium: 'Gravity Mountain' } }] : []),
     ...stampRules(),
     ...judgeRules(),
   ],
@@ -202,10 +247,14 @@ export const dragapult: DeckStrategy = {
         },
         note: 'a second Budew',
       },
-      {
-        card: 'Risky Ruins',
-        when: { count: 'Risky Ruins', in: 'hand', min: 2 },
-      },
+      ...(exp('ruins-counter') || exp('ruins-keep1')
+        ? []
+        : [
+            {
+              card: 'Risky Ruins',
+              when: { count: 'Risky Ruins', in: 'hand' as const, min: 2 },
+            },
+          ]),
       { card: "Lillie's Determination", when: { not: { settingUp: true } } },
       { card: 'Crispin', when: { not: { count: { kind: 'Basic Energy' }, in: 'deck' } } },
       { card: 'Poké Pad', when: { late: true } },

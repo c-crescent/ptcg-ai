@@ -1,7 +1,7 @@
 import { exp } from './exp';
 import { cloneState } from '../engine/clone';
 import { abilityKind } from './abilityKind';
-import { CARD_DB } from '../cards/data';
+import { CARD_DB, CARD_LIST } from '../cards/data';
 import {
   canAttachEnergy,
   canPayCost,
@@ -851,3 +851,49 @@ function lexLess(a: number[], b: number[]): boolean {
   const at = a.findIndex((value, i) => value !== b[i]);
   return at >= 0 && a[at] < b[at];
 }
+
+/**
+ * Experiment (`retreat-pay`): which attached Energy pays the Active's retreat (indices into its `energyCards`),
+ * keeping what it still needs: the Energy an attach rule reserves for it (Darkness on Munkidori), and on the key
+ * attacker's line the types of the key attack (a Fire and a Psychic). Undefined to leave it to the engine (the
+ * first ones attached).
+ */
+export function retreatDiscards(state: GameState, me: PlayerId, plan: DeckStrategy | null): number[] | undefined {
+  if (!exp('retreat-pay') || !plan) return undefined;
+  const active = state.players[me].active;
+  if (!active) return undefined;
+  const cost = retreatCostOf(state, me, active).cost;
+  if (cost <= 0 || active.energyCards.length <= cost) return undefined;
+  const key = plan.keyAttack;
+  const keyCard = key ? CARD_LIST.find((card) => card.name === key.pokemon) : undefined;
+  const keyCost = keyCard?.attacks?.find((attack) => attack.name === key?.attack)?.cost ?? [];
+  const onLine = !!key && (active.card.name === key.pokemon || preEvolutions(key.pokemon).includes(active.card.name));
+  const reserved = (id: string) =>
+    (plan.attach ?? []).some(
+      (rule) => (!rule.card || matches(plan, rule.card, id)) && matches(plan, rule.to, active.card.id),
+    );
+  const value = (kept: number[]) => {
+    const ids = kept.map((i) => active.energyCards[i]);
+    const types = ids.flatMap((id) => energyFrom(state, active, id));
+    return (
+      (ids.some(reserved) ? 100 : 0) - (onLine ? 10 * shortfall(types, keyCost) : 0) + ids.length
+    );
+  };
+  let kept = active.energyCards.map((_, i) => i);
+  const discards: number[] = [];
+  for (let n = 0; n < cost; n += 1) {
+    let best = -1;
+    let bestValue = -Infinity;
+    for (const i of kept) {
+      const v = value(kept.filter((j) => j !== i));
+      if (v > bestValue) {
+        bestValue = v;
+        best = i;
+      }
+    }
+    discards.push(best);
+    kept = kept.filter((j) => j !== best);
+  }
+  return discards;
+}
+

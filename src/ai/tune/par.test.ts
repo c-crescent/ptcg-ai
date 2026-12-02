@@ -31,6 +31,8 @@ interface Record_ {
   how: Record<string, number>; // the subject's Pokemon Knocked Out: 'name@active' (Active when the opponent's turn began) or 'name@bench'
   mega1: number; // the turn number the opponent first had a Mega Lucario ex in play (0: never)
   drag1: number; // the subject's own turn of its first Dragapult ex in play (0: never)
+  abil: Record<string, number>; // the subject's Abilities used
+  ret: Record<string, number>; // the subject's retreats: 'from>to', and 'energy' for Energy discarded by them
 }
 
 function play(subject: string, opponent: string, index: number, baseSeed: number): Record_ {
@@ -47,7 +49,7 @@ function play(subject: string, opponent: string, index: number, baseSeed: number
   state = applyAction(state, { type: 'ChooseFirst', player: state.setup!.coinWinner, first: first ? seat : other });
   state = runBotSetup(runBotSetup(state, 'player'), 'bot');
   const rec: Record_ = {
-    i: index, seed, first, won: null, turns: 0, pf: 0, pa: 0, atk: {}, oatk: {}, dive1: 0, lost: {}, took: {}, ended: '', sup: {}, how: {}, mega1: 0, drag1: 0,
+    i: index, seed, first, won: null, turns: 0, pf: 0, pa: 0, atk: {}, oatk: {}, dive1: 0, lost: {}, took: {}, ended: '', sup: {}, how: {}, mega1: 0, drag1: 0, abil: {}, ret: {},
   };
   let benchAtStart = new Set<string>();
   const inc = (m: Record<string, number>, k: string) => (m[k] = (m[k] ?? 0) + 1);
@@ -74,9 +76,22 @@ function play(subject: string, opponent: string, index: number, baseSeed: number
       if (who === seat && name === 'Phantom Dive' && !rec.dive1) rec.dive1 = myTurns;
     }
     if (action.type === 'UseTrainer' && who === seat) inc(rec.sup, CARD_DB[action.cardId].name);
+    if (action.type === 'UseAbility' && who === seat) {
+      const p = action.target === 'active' ? state.players[seat].active : state.players[seat].bench[action.target];
+      inc(rec.abil, p?.card.abilities?.[action.abilityIndex]?.name ?? '?');
+    }
+    if (action.type === 'Retreat' && who === seat) {
+      const from = state.players[seat].active;
+      const to = state.players[seat].bench[action.benchIndex];
+      inc(rec.ret, `${from?.card.name}>${to?.card.name}`);
+    }
     const before = state;
     const next = applyAction(state, action);
     if (next === state) throw new Error(`rejected action, seed ${seed}`);
+    if (action.type === 'Retreat' && who === seat) {
+      const lost = next.players[seat].discard.length - state.players[seat].discard.length;
+      if (lost > 0) rec.ret.energy = (rec.ret.energy ?? 0) + lost;
+    }
     state = next;
     // Knock Outs: Pokemon that left play into the discard pile (not shuffled or returned to hand).
     for (const [side, m] of [
