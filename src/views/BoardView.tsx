@@ -2756,6 +2756,7 @@ function TurnControls() {
         </div>
       )}
       <div className="flex flex-col items-stretch gap-2 self-stretch">{buttons}</div>
+      <BotHandPeek />
     </div>
   );
 }
@@ -3388,7 +3389,7 @@ function GameLog({ className }: { className: string }) {
   );
 }
 
-/** Testing aid (menu: "Show bot's hand"): the bot's hand face up, in a panel at the left of the board, under the menu button. */
+/** Testing aid (menu: "Show bot's hand"): the bot's hand face up, in the empty space right of the End Turn button. */
 function BotHandPeek() {
   const show = useGameStore((s) => s.showBotHand);
   const hand = useGameStore((s) => s.state.players.bot.hand);
@@ -3396,7 +3397,7 @@ function BotHandPeek() {
   return (
     <div
       aria-label="Bot's hand"
-      className="ui-panel pointer-events-auto absolute left-0 top-12 z-30 max-h-[calc(100%-4rem)] overflow-y-auto bg-surface/90 p-1.5"
+      className="ui-panel absolute left-full top-1/2 z-30 ml-4 w-max -translate-y-1/2 bg-surface/90 p-1.5"
     >
       <div className="ui-eyebrow mb-1 px-0.5">Bot's hand ({hand.length})</div>
       <div className="grid grid-cols-3 gap-1">
@@ -3732,7 +3733,6 @@ export function BoardView() {
                           />
                         ) : null}
                       </div>
-                      <BotHandPeek />
                       <LogDock />
                     </div>
                     {popup ? (
