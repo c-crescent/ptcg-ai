@@ -31,7 +31,7 @@ export default function App() {
           className={`min-w-0 flex-1 ${
             view === 'board'
               ? portrait
-                ? 'overflow-hidden px-2 pb-2 pt-10'
+                ? 'overflow-hidden px-1 pb-1 pt-9'
                 : 'overflow-hidden px-6 py-2 md:px-10'
               : 'overflow-y-auto px-4 pb-8 pt-12 md:px-10 md:py-8'
           }`}

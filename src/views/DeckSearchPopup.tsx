@@ -22,6 +22,7 @@ import {
   type SearchChoice,
 } from '../engine/search';
 import type { PendingSearch } from '../engine/types';
+import { PeekModal } from '../ui/PeekModal';
 import { usePortrait } from '../ui/usePortrait';
 import { CardPopup } from './PokemonPopup';
 
@@ -299,12 +300,7 @@ export function DeckSearchPopup() {
   return (
     <Presence className="relative z-[110]">
       <>
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${search.source}: ${describeScope(search)}`}
-        >
+        <PeekModal label={`${search.source}: ${describeScope(search)}`}>
           <div className="flex max-h-full min-h-0 w-full max-w-[min(72rem,96vw)] flex-col gap-3 rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 className="text-lg font-bold text-slate-100">{search.source}</h2>
@@ -446,7 +442,7 @@ export function DeckSearchPopup() {
               </button>
             </div>
           </div>
-        </div>
+        </PeekModal>
         {info ? (
           <CardPopup
             cardId={info}

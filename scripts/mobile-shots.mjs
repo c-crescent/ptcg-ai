@@ -58,12 +58,53 @@ for (const [name, vp] of [
   });
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/${name}-board.png` });
-  // The details popup of your Active Pokémon (attacks, Abilities, retreat).
-  await page.locator('[data-active-spot="player"]').tap();
+  // The details popup of your Active Pokémon (attacks, Abilities, retreat). Skipped when the random game
+  // is waiting for a new Active Pokémon (there is nothing to tap).
+  // (Also skipped when the random game is already over: the end screen covers the board.)
+  await page
+    .locator('[data-active-spot="player"]')
+    .tap({ timeout: 3000 })
+    .catch(() => {});
   await page.waitForTimeout(600);
-  await page.screenshot({ path: `${OUT}/${name}-popup.png` });
-  await page.keyboard.press('Escape');
+  if (await page.getByRole('button', { name: 'View board' }).count()) {
+    await page.screenshot({ path: `${OUT}/${name}-popup.png` });
+    // "View board" hides the popup, and the same button brings it back.
+    await page.getByRole('button', { name: 'View board' }).tap();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/${name}-popup-peek.png` });
+    await page.getByRole('button', { name: 'Return' }).tap();
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+  }
   await page.waitForTimeout(300);
+  // A prompt bar (Metal Maker style: Energy held to attach one by one, then Done).
+  await page.evaluate(async () => {
+    const { CARD_DB } = await import('/src/cards/data.ts');
+    const store = window.__ptcg.store;
+    const state = structuredClone(store.getState().state);
+    const metal = Object.keys(CARD_DB).filter(
+      (id) => CARD_DB[id].supertype === 'Energy' && CARD_DB[id].subtypes?.includes('Basic'),
+    );
+    state.pendingAttach = {
+      player: 'player',
+      source: 'Metal Maker',
+      cards: metal.slice(0, 4),
+      filter: { supertype: 'Energy' },
+      count: 'any',
+      leftover: 'bottom',
+      used: [],
+    };
+    store.setState({ state });
+  });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${OUT}/${name}-attachbar.png` });
+  await page.evaluate(() => {
+    const store = window.__ptcg.store;
+    const state = structuredClone(store.getState().state);
+    state.pendingAttach = null;
+    store.setState({ state });
+  });
   // A deck search (like Ultra Ball): the card picker.
   await page.evaluate(() => {
     const store = window.__ptcg.store;

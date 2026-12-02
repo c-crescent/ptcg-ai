@@ -5,6 +5,7 @@ import {
   useState,
   type CSSProperties,
   type DragEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { useGameStore } from '../store/gameStore';
 import type { DropAction } from './dropActions';
@@ -98,4 +99,122 @@ export function dropHighlight(valid: boolean, over: boolean): CSSProperties {
     borderRadius: 8,
     backgroundColor: over ? 'rgb(251 191 36 / 0.12)' : undefined,
   };
+}
+
+/**
+ * Touch screens do not fire HTML5 drag events for a finger, so a hand card is dragged by hand: press it and
+ * move (a tap still taps), a copy of the card follows the finger, and the drop targets are driven by
+ * synthetic `dragenter` / `dragover` / `dragleave` / `drop` events sent to whatever is under the card, so
+ * `useDropTarget` works the same for a finger and for a mouse.
+ */
+const MOVE_THRESHOLD = 8;
+/** The card is drawn this far above the finger, so the finger does not hide where it will land. */
+const LIFT = 56;
+/** Set while a finger is (or just was) on a card; the browser's own drag, if it also starts, is ignored. */
+let touchActive = false;
+export const touchDragActive = () => touchActive;
+
+function sendDragEvent(
+  type: string,
+  target: Element,
+  x: number,
+  y: number,
+  transfer: DataTransfer,
+  related: Element | null = null,
+): boolean {
+  return target.dispatchEvent(
+    new DragEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      dataTransfer: transfer,
+      relatedTarget: related,
+    }),
+  );
+}
+
+export function beginTouchDrag(
+  event: ReactPointerEvent<HTMLElement>,
+  cardId: string,
+  hooks: { onStart: () => void; onEnd: () => void },
+): void {
+  if (event.pointerType !== 'touch' || !event.isPrimary) return;
+  touchActive = true;
+  const source = event.currentTarget;
+  const startX = event.clientX;
+  const startY = event.clientY;
+  const rect = source.getBoundingClientRect();
+  let ghost: HTMLElement | null = null;
+  let over: Element | null = null;
+  let accepts = false;
+  const transfer = new DataTransfer();
+  transfer.setData('text/plain', cardId);
+
+  const place = (x: number, y: number) => {
+    if (!ghost) return;
+    ghost.style.left = `${x - rect.width / 2}px`;
+    ghost.style.top = `${y - LIFT - rect.height / 2}px`;
+  };
+  const move = (e: PointerEvent) => {
+    if (e.pointerId !== event.pointerId) return;
+    if (!ghost) {
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) < MOVE_THRESHOLD) return;
+      ghost = source.cloneNode(true) as HTMLElement;
+      Object.assign(ghost.style, {
+        position: 'fixed',
+        margin: '0',
+        width: `${rect.width}px`,
+        height: `${rect.height}px`,
+        pointerEvents: 'none',
+        zIndex: '200',
+        opacity: '0.92',
+        transform: 'scale(1.1) rotate(-3deg)',
+        boxShadow: '0 12px 30px rgb(0 0 0 / 0.6)',
+      });
+      document.body.appendChild(ghost);
+      hooks.onStart();
+    }
+    place(e.clientX, e.clientY);
+    const x = e.clientX;
+    const y = e.clientY - LIFT;
+    const target = document.elementFromPoint(x, y);
+    if (target !== over) {
+      if (over) sendDragEvent('dragleave', over, x, y, transfer, target);
+      if (target) sendDragEvent('dragenter', target, x, y, transfer, over);
+      over = target;
+    }
+    // Like a browser, a drop is only offered where the last dragover was cancelled (accepted).
+    accepts = over ? !sendDragEvent('dragover', over, x, y, transfer) : false;
+  };
+  const finish = (e: PointerEvent) => {
+    if (e.pointerId !== event.pointerId) return;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', finish);
+    window.removeEventListener('pointercancel', finish);
+    const dropped = ghost !== null;
+    if (ghost && over) {
+      if (accepts && e.type === 'pointerup') {
+        sendDragEvent('drop', over, e.clientX, e.clientY - LIFT, transfer);
+      } else {
+        sendDragEvent('dragleave', over, e.clientX, e.clientY - LIFT, transfer);
+      }
+    }
+    ghost?.remove();
+    ghost = null;
+    if (dropped) {
+      hooks.onEnd();
+      // The click that follows a drag's release is not a tap on the card.
+      const swallow = (click: Event) => {
+        click.stopPropagation();
+        click.preventDefault();
+      };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 400);
+    }
+    setTimeout(() => (touchActive = false), 500);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', finish);
+  window.addEventListener('pointercancel', finish);
 }

@@ -17,6 +17,7 @@ import {
   retreatCostOf,
 } from '../engine/passives';
 import { describeEffects } from '../engine/lasting';
+import { PeekModal } from '../ui/PeekModal';
 import { usePortrait } from '../ui/usePortrait';
 import { attackCostOf } from '../engine/passives';
 import { toolsActive } from '../engine/tools';
@@ -228,12 +229,7 @@ function PopupShell({
   // the rows are big enough to tap. The whole popup scrolls when it is taller than the screen.
   const portrait = usePortrait();
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
-      onClick={onClose}
-      role="dialog"
-      aria-label={label}
-    >
+    <PeekModal label={label} onBackdropClick={onClose}>
       <div
         className={`flex max-w-full rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl ${
           portrait ? 'max-h-full w-full flex-col items-center gap-3 overflow-y-auto' : 'gap-5'
@@ -254,7 +250,7 @@ function PopupShell({
         ) : null}
         {children}
       </div>
-    </div>
+    </PeekModal>
   );
 }
 

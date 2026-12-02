@@ -10,6 +10,7 @@ import {
   useState,
   type CSSProperties,
   type DragEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { useGameStore } from '../store/gameStore';
@@ -24,6 +25,7 @@ import {
   AbilityUsedBadge,
   DamageBadge,
   EnergyAmountBadge,
+  EnergyCountBadge,
   StatusPills,
   RainbowEnergyBadge,
 } from '../ui/PokemonBadges';
@@ -42,6 +44,8 @@ import {
   isDraggable,
   isPlayZoneCard,
   isStadiumCard,
+  beginTouchDrag,
+  touchDragActive,
   useDropTarget,
 } from './dragdrop';
 import { trainerUnavailableReason } from '../engine/actions';
@@ -76,10 +80,10 @@ const BOARD_STYLE = {
  * two rows, the two Actives at 1.2x, the hand).
  */
 const PORTRAIT_STYLE = {
-  '--cwb': 'min(calc((100dvh - 8.5rem) / 10.5), calc((100vw - 7rem) / var(--cols)))',
+  '--cwb': 'min(calc((100dvh - 7.5rem) / 10.5), calc((100vw - 6.5rem) / var(--cols)))',
   '--cw': 'var(--cwb)',
   // Fixed, so the Bench between the side columns can be measured without feeding back into it.
-  '--side': '3.25rem',
+  '--side': '3rem',
 } as CSSProperties;
 
 /** Hovering any card shows it at full size in the dead space left of the stadium. */
@@ -285,6 +289,7 @@ function Slot({
   draggable = false,
   onDragStart,
   onDragEnd,
+  onPointerDown,
   className = '',
   track,
   attrs,
@@ -308,6 +313,8 @@ function Slot({
   draggable?: boolean;
   onDragStart?: (event: DragEvent) => void;
   onDragEnd?: () => void;
+  /** A finger on a draggable card starts a touch drag (see beginTouchDrag). */
+  onPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
 }) {
   const { setHovered } = useContext(PreviewContext);
   useEffect(() => {
@@ -318,13 +325,14 @@ function Slot({
   const interactive = onClick ? 'cursor-pointer transition hover:brightness-110' : '';
   return (
     <div
-      style={size}
+      style={draggable ? { ...size, touchAction: 'none', userSelect: 'none' } : size}
       {...trackAttributes(track)}
       {...attrs}
       onClick={onClick}
       draggable={draggable || undefined}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
+      onPointerDown={onPointerDown}
       onMouseEnter={cardId ? () => setHovered(cardId) : undefined}
       onMouseLeave={
         cardId ? () => setHovered((current) => (current === cardId ? null : current)) : undefined
@@ -673,7 +681,7 @@ function SideStack({ children, column }: { children: ReactNode; column?: boolean
   return (
     <div
       style={{ width: 'var(--side)' }}
-      className={`flex shrink-0 items-center justify-center gap-1 rounded-lg border border-white/15 bg-black/30 p-1 ${portrait ? 'flex-col' : ''}`}
+      className={`flex shrink-0 items-center justify-center gap-1 rounded-lg border border-white/15 bg-black/30 ${portrait ? 'flex-col p-0.5' : 'p-1'}`}
     >
       {children}
     </div>
@@ -756,6 +764,21 @@ function queuedProps(
 }
 
 /** One attached card's frame: a newly attached card slides out from under its Pokemon into its strip. */
+/**
+ * Attached Energy grouped by name: one entry per kind, at the first copy's place, with how many copies there
+ * are. The strips show one card per entry, with a counter for the extra copies.
+ */
+function energyGroups(cardIds: readonly string[]): { index: number; count: number }[] {
+  const groups: { index: number; count: number; name: string }[] = [];
+  cardIds.forEach((cardId, index) => {
+    const name = CARD_DB[cardId]?.name ?? cardId;
+    const group = groups.find((entry) => entry.name === name);
+    if (group) group.count += 1;
+    else groups.push({ index, count: 1, name });
+  });
+  return groups;
+}
+
 function StripFrame({
   id,
   slideFrom,
@@ -996,6 +1019,19 @@ function PokemonUnit({
 
   const energy = pokemon.energyCards;
   const tools = pokemon.tools;
+  // Copies of the same Energy share one strip with a counter, to save room.
+  // (Not while a card effect is asking which of this Pokemon's Energy cards to pick: each must be clickable.)
+  const choosingEnergy =
+    choice !== null &&
+    energy.some(
+      (_, index) =>
+        find(
+          (o) => o.kind === 'energy' && o.owner === owner && o.slot === target && o.index === index,
+        ) >= 0,
+    );
+  const groups = choosingEnergy
+    ? energy.map((_, index) => ({ index, count: 1 }))
+    : energyGroups(energy);
   // What each Energy card provides right now, one character each: how many (Wild Growth makes a Grass Energy
   // "2"), or "A" for every type (Prism Energy on a Basic).
   const provided = useGameStore((s) =>
@@ -1006,8 +1042,8 @@ function PokemonUnit({
       })
       .join(''),
   );
-  const reserve = Math.max(energy.length, tools.length);
-  const left = balanced ? reserve : energy.length;
+  const reserve = Math.max(groups.length, tools.length);
+  const left = balanced ? reserve : groups.length;
   const right = balanced ? reserve : tools.length;
 
   // While placing a card from the hand, or choosing a replacement Active, a click anywhere on the unit
@@ -1097,9 +1133,20 @@ function PokemonUnit({
         ...dropHighlight(drop.valid, drop.over),
       }}
     >
-      {energy.map((cardId, i) =>
-        strip(cardId, `calc(${left - 1 - i} * ${POKE})`, 10 - i, 'energy', i),
+      {groups.map(({ index }, i) =>
+        strip(energy[index], `calc(${left - 1 - i} * ${POKE})`, 10 - i, 'energy', index),
       )}
+      {/* The counters sit above the Pokemon's art (z 30), centred on their strip, so none is cut off. */}
+      {!hidden &&
+        groups.map(({ count }, i) =>
+          count > 1 ? (
+            <EnergyCountBadge
+              key={`count-${i}`}
+              count={count}
+              style={{ left: `calc(${left - 1 - i} * ${POKE} + ${POKE} / 2)` }}
+            />
+          ) : null,
+        )}
       {tools.map((cardId, j) =>
         strip(cardId, `calc(${left + j + 1} * ${POKE})`, 10 - j, 'tool', j),
       )}
@@ -1773,6 +1820,7 @@ function AttachBar() {
   const state = useGameStore((s) => s.state);
   const { setDragging } = useContext(DragContext);
   const { setHovered } = useContext(PreviewContext);
+  const portrait = usePortrait();
   if (!held) return <Presence>{null}</Presence>;
   const any = held.count === 'any';
   const anyLeft = held.cards.some((_, index) => heldAttachable(held, index));
@@ -1788,7 +1836,9 @@ function AttachBar() {
     <Presence>
       <div
         role="status"
-        className="pointer-events-none flex w-full items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl"
+        className={`pointer-events-none flex w-full rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl ${
+          portrait ? 'flex-col items-stretch gap-2' : 'items-center gap-4'
+        }`}
       >
         <div className="min-w-0">
           <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
@@ -1806,7 +1856,11 @@ function AttachBar() {
                 : 'Select the Energy to attach, then the Pokémon to attach it to (or drag the Energy onto a Pokémon). The other Energy goes to your hand.'}
           </div>
         </div>
-        <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+        <div
+          className={`pointer-events-auto flex items-center gap-2 ${
+            portrait ? 'flex-wrap justify-center' : 'shrink-0'
+          }`}
+        >
           {held.cards.map((cardId, index) => {
             const usable = heldAttachable(held, index);
             const used = held.used.includes(index);
@@ -1818,7 +1872,20 @@ function AttachBar() {
                 choosable={usable && selected !== index}
                 onClick={usable ? () => select(index) : undefined}
                 draggable={usable}
+                onPointerDown={
+                  usable
+                    ? (event) =>
+                        beginTouchDrag(event, `held:${index}`, {
+                          onStart: () => {
+                            setHovered(null);
+                            setDragging(`held:${index}`);
+                          },
+                          onEnd: () => setDragging(null),
+                        })
+                    : undefined
+                }
                 onDragStart={(event) => {
+                  if (touchDragActive()) return event.preventDefault();
                   event.dataTransfer.setData('text/plain', `held:${index}`);
                   event.dataTransfer.effectAllowed = 'move';
                   setHovered(null);
@@ -1839,7 +1906,11 @@ function AttachBar() {
             );
           })}
           {canStop && (
-            <button type="button" onClick={finish} className={BUTTON}>
+            <button
+              type="button"
+              onClick={finish}
+              className={`${BUTTON} ${portrait ? 'w-full' : ''}`}
+            >
               Done
             </button>
           )}
@@ -1857,6 +1928,7 @@ function ConfirmBar() {
   const confirm = useGameStore((s) => s.state.pendingConfirm);
   const dispatch = useGameStore((s) => s.dispatch);
   const animating = useAnimationsBusy();
+  const portrait = usePortrait();
   if (!confirm || confirm.player !== 'player' || animating) return <Presence>{null}</Presence>;
   const title = confirm.attack?.again
     ? `Use ${confirm.source} again?`
@@ -1868,7 +1940,9 @@ function ConfirmBar() {
       <div
         role="alertdialog"
         aria-label={title}
-        className="pointer-events-auto flex w-full items-center gap-4 rounded-xl border border-amber-400/60 bg-[#0b0e14]/95 px-4 py-2 shadow-2xl"
+        className={`pointer-events-auto flex w-full rounded-xl border border-amber-400/60 bg-[#0b0e14]/95 px-4 py-2 shadow-2xl ${
+          portrait ? 'flex-col items-stretch gap-2' : 'items-center gap-4'
+        }`}
       >
         <div className="min-w-0">
           <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
@@ -1881,7 +1955,7 @@ function ConfirmBar() {
             )}
           </div>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className={`flex gap-2 ${portrait ? '[&>button]:flex-1' : 'shrink-0'}`}>
           <button
             type="button"
             onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: true })}
@@ -1953,6 +2027,7 @@ function BarOptions() {
 
 function ChoiceBar() {
   const { choice, picks, done, cancel } = useContext(ChoiceContext);
+  const portrait = usePortrait();
   if (!choice) return <Presence>{null}</Presence>;
   // With an Energy cost the only button is Skip: picking enough resolves it.
   const showDone = choice.energyCost
@@ -1966,7 +2041,9 @@ function ChoiceBar() {
     <Presence>
       <div
         role="status"
-        className="pointer-events-none flex w-full items-center gap-3 rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl"
+        className={`pointer-events-none flex w-full rounded-xl border border-amber-400/60 bg-[#0b0e14]/90 px-4 py-2 shadow-2xl ${
+          portrait ? 'flex-col items-stretch gap-2' : 'items-center gap-3'
+        }`}
       >
         <div className="min-w-0">
           <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
@@ -1978,16 +2055,19 @@ function ChoiceBar() {
           <span className="shrink-0 text-xs text-slate-400">{count}</span>
         )}
         <BarOptions />
-        {cancel && (
-          <button type="button" onClick={cancel} className={`pointer-events-auto ${BUTTON}`}>
-            Cancel
-          </button>
-        )}
-        {showDone && (
-          <button type="button" onClick={done} className={`pointer-events-auto ${BUTTON}`}>
-            {picks.length === 0 ? (choice.doneLabel ?? 'Skip') : 'Done'}
-          </button>
-        )}
+        {/* Upright phones: the buttons share a full-width row at the bottom of the bar. */}
+        <div className={portrait ? 'flex gap-2 [&>button]:flex-1' : 'contents'}>
+          {cancel && (
+            <button type="button" onClick={cancel} className={`pointer-events-auto ${BUTTON}`}>
+              Cancel
+            </button>
+          )}
+          {showDone && (
+            <button type="button" onClick={done} className={`pointer-events-auto ${BUTTON}`}>
+              {picks.length === 0 ? (choice.doneLabel ?? 'Skip') : 'Done'}
+            </button>
+          )}
+        </div>
       </div>
     </Presence>
   );
@@ -2109,7 +2189,8 @@ function useBenchSpace() {
         (total, side) => total + ((side as HTMLElement | null)?.offsetWidth ?? 0),
         0,
       );
-      setSpace(column.clientWidth - sides - 24); // the two gaps
+      const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
+      setSpace(column.clientWidth - sides - 2 * gap);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(column);
@@ -2130,7 +2211,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
   const hidden = inSetup && !isMe;
   const { row, space } = useBenchSpace();
   return (
-    <div ref={row} className="relative flex items-stretch gap-3">
+    <div ref={row} className={`relative flex items-stretch ${portrait ? 'gap-1' : 'gap-3'}`}>
       <SideStack>
         <Prizes count={player.prizes.length} owner={id} />
       </SideStack>
@@ -2141,7 +2222,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
           // Card size here: the board's, or smaller when the Bench would not fit.
           ...(space && portrait
             ? {
-                '--cw': `min(var(--cwb), calc((${space}px - (var(--cols) - 1) * 0.5rem - 0.5rem - 2px) / (var(--cols) + var(--attach) * 0.2)))`,
+                '--cw': `min(var(--cwb), calc((${space}px - (var(--cols) - 1) * 0.25rem - 0.25rem - 2px) / (var(--cols) + var(--attach) * 0.2)))`,
               }
             : {}),
           ...(space && !portrait
@@ -2168,7 +2249,9 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
             : {}),
         }}
         // (Not clipped: an Ability's name rises above the Bench and can be wider than its card.)
-        className="flex min-w-0 items-start gap-2 rounded-lg border border-white/15 bg-black/30 p-1"
+        className={`flex min-w-0 items-start rounded-lg border border-white/15 bg-black/30 ${
+          portrait ? 'gap-1 p-0.5' : 'gap-2 p-1'
+        }`}
       >
         {player.bench.map((pokemon, i) => (
           <PokemonUnit
@@ -2474,8 +2557,10 @@ function PlayZone() {
   const state = useGameStore((s) => s.state);
   const drop = useDropTarget(dropOnPlayZone);
   const gap = usePlayGap(dragging !== null, state.players.player.active);
+  // Upright phones: no room for a separate zone, so the whole space between the two Benches is the play zone.
+  const portrait = usePortrait();
 
-  if (dragging === null || !isPlayZoneCard(dragging) || !gap) return null;
+  if (dragging === null || !isPlayZoneCard(dragging) || (!gap && !portrait)) return null;
   const reason = trainerUnavailableReason(state, 'player', dragging);
   const tone = playTone(reason, drop.over);
   return (
@@ -2483,8 +2568,12 @@ function PlayZone() {
       {...drop.handlers}
       role="region"
       aria-label="Play zone"
-      className={`absolute z-10 flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-3 text-center transition-colors ${tone}`}
-      style={{ left: gap.left, right: gap.right, top: '36%', bottom: 0 }}
+      className={`absolute z-[60] flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-3 text-center transition-colors ${tone}`}
+      style={
+        portrait || !gap
+          ? { inset: 0 }
+          : { left: gap.left, right: gap.right, top: '36%', bottom: 0 }
+      }
     >
       <span className="text-sm font-bold uppercase tracking-wide">
         {reason ? "Can't play it now" : 'Drop to play'}
@@ -2887,7 +2976,11 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
           (wider than the board when needed). Only the buttons inside them take clicks. */}
       <div
         className="pointer-events-none absolute z-[100] flex flex-col items-end gap-2"
-        style={{ right: 0, bottom: 'calc(50% + 2.75rem)', width: 'min(42rem, 92vw)' }}
+        style={
+          portrait
+            ? { left: 0, right: 0, bottom: 'calc(50% + 2.75rem)' }
+            : { right: 0, bottom: 'calc(50% + 2.75rem)', width: 'min(42rem, 92vw)' }
+        }
       >
         <ChoiceBar />
         <AttachBar />
@@ -3095,7 +3188,21 @@ function Hand() {
               choosingHand ? (pick >= 0 ? () => toggle(pick) : undefined) : () => play(cardId)
             }
             draggable={!choosingHand && isDraggable(cardId)}
+            onPointerDown={
+              !choosingHand && isDraggable(cardId)
+                ? (event) =>
+                    beginTouchDrag(event, cardId, {
+                      onStart: () => {
+                        setSelected(null);
+                        setHovered(null);
+                        setDragging(cardId);
+                      },
+                      onEnd: () => setDragging(null),
+                    })
+                : undefined
+            }
             onDragStart={(event) => {
+              if (touchDragActive()) return event.preventDefault();
               event.dataTransfer.setData('text/plain', cardId);
               event.dataTransfer.effectAllowed = 'move';
               setSelected(null);
@@ -3253,7 +3360,8 @@ export function BoardView() {
     Math.max(
       ...(['player', 'bot'] as const).map((id) =>
         s.state.players[id].bench.reduce(
-          (total, pokemon) => total + pokemon.energyCards.length + pokemon.tools.length,
+          (total, pokemon) =>
+            total + energyGroups(pokemon.energyCards).length + pokemon.tools.length,
           0,
         ),
       ),
@@ -3490,7 +3598,7 @@ export function BoardView() {
                     <div
                       className="relative flex gap-3"
                       // (Phones have a top bar for the menu and log buttons: main's pt-10.)
-                      style={{ height: portrait ? 'calc(100dvh - 3rem)' : 'calc(100dvh - 1rem)' }}
+                      style={{ height: portrait ? 'calc(100dvh - 2.5rem)' : 'calc(100dvh - 1rem)' }}
                     >
                       <div
                         style={
