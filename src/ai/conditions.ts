@@ -58,6 +58,7 @@ export const SUPPORTED = [
   'abilityReady',
   'healWouldSave',
   'listKnown',
+  'goingFirst',
   'drawComing',
 ];
 
@@ -119,6 +120,7 @@ export function holds(
   }
   if ('abilityReady' in when) return abilityReady(state, me, when.abilityReady);
   if ('healWouldSave' in when) return (savedByHealing(state, me) !== null) === when.healWouldSave;
+  if ('goingFirst' in when) return (state.firstPlayer === me) === when.goingFirst;
   if ('drawComing' in when) return drawComing(state, me) === when.drawComing;
   if ('listKnown' in when) return listKnown(state, me) === when.listKnown;
   if ('count' in when) {

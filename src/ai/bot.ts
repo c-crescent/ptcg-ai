@@ -309,6 +309,22 @@ function prizesAsActive(state: GameState, me: PlayerId, index: number): number {
 }
 
 /**
+ * Who to put in front when none of the Bench can attack: someone to sacrifice. The one easiest to replace
+ * (most copies left in the deck and hand), then the less important attacker (the one lowest on the board,
+ * a secondary one like Hariyama before the main line), and never a main attacker that is not ready: it would
+ * give up its Prizes for nothing.
+ */
+function sacrifice(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: PokemonInPlay) {
+  const { deck, hand } = state.players[me];
+  const name = pokemon.card.name;
+  const copies = [...deck, ...hand].filter((id) => CARD_DB[id].name === name).length;
+  const slot = (plan.board ?? []).findIndex((piece) => piece.card === name);
+  const importance = slot >= 0 ? slot : (plan.board ?? []).length;
+  const main = attackerRank(plan, name) === 0;
+  return copies * 1000 + importance * 10 - (main ? 500000 : 0) - prizeValue(state, pokemon) * 1500;
+}
+
+/**
  * Pick the Benched Pokemon to promote: one that can attack, then more Energy and HP. With a plan, of those
  * that take the most Prizes the one that gives up the fewest if it falls: the dear main attacker is held back
  * while a cheaper one does the same job.
@@ -346,7 +362,8 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
     rank !== null && taken > 0 && taken === most
       ? 2000000 - prizeValue(state, pokemon) * 300000
       : 0;
-  return score + bonus - risk + sparing;
+  const sacrificed = ready ? 0 : sacrifice(state, me, plan, pokemon);
+  return score + bonus - risk + sparing + sacrificed;
 }
 
 /** The bot's choice of new Active after a Knock Out, or null if it has nothing to choose. */
@@ -796,17 +813,9 @@ export function chooseSetupAction(state: GameState, me: PlayerId): Action | null
     const best = preferred ?? basics.reduce((a, b) => (activeScore(b) > activeScore(a) ? b : a));
     return { type: 'SetActive', player: me, cardId: best };
   }
-  // A Pokemon whose Ability works when played from the hand later isn't spent now, unless the Bench is empty.
-  const waits = (id: string) =>
-    player.bench.length > 0 &&
-    !!CARD_DB[id].abilities?.some((a) =>
-      /when you play this Pokémon from your hand onto your Bench/.test(a.effect),
-    );
-  const now = { ...player, hand: player.hand.filter((id) => !waits(id)) };
-  const bench = basicToBench({ ...state, players: { ...state.players, [me]: now } }, me);
-  if (bench) {
-    return { type: 'PlayBasicToBench', player: me, cardId: bench };
-  }
+  // Nothing is benched blind: the Bench is judged in the first turn, with a card drawn (and, going second, the
+  // opponent's first turn seen), when the dead cards, spare pieces and the Pokemon whose Ability waits for the
+  // right moment can all be told apart.
   return { type: 'ConfirmSetup', player: me };
 }
 

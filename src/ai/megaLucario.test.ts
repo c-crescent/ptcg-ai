@@ -359,6 +359,39 @@ describe('cards', () => {
     expect(plays(locking)).toBe(true);
   });
 
+  it('sacrifices the easiest to replace when nothing can attack, never an unready Mega Lucario ex', () => {
+    const promote = (bench: PokemonInPlay[], deck: string[]) => {
+      const state = game({ active: mon(SOLROCK), bench, turn: 2 });
+      state.players.bot.deck = deck;
+      state.phase = 'promotion';
+      state.pendingPromotions = ['bot'];
+      const action = choosePromotion(state, 'bot');
+      return action?.type === 'Promote' ? bench[action.benchIndex].card.name : null;
+    };
+    const lunatone = [mon(LUNATONE), mon(SOLROCK), mon(LUCARIO)];
+    // More Solrock than Lunatone left to find: Solrock is the one to give up (Bench order does not decide).
+    expect(promote(lunatone, [SOLROCK, SOLROCK, LUNATONE])).toBe('Solrock');
+    expect(promote(lunatone.slice().reverse(), [SOLROCK, SOLROCK, LUNATONE])).toBe('Solrock');
+    // More Lunatone left: then it is Lunatone.
+    expect(promote(lunatone, [SOLROCK, LUNATONE, LUNATONE])).toBe('Lunatone');
+    // Equal copies: the less important attacker, Hariyama, before the rest.
+    expect(promote([mon(SOLROCK), mon(HARIYAMA), mon(LUCARIO)], [SOLROCK, HARIYAMA])).toBe(
+      'Hariyama',
+    );
+  });
+
+  it('benches nothing during setup after the Active', () => {
+    let state = createInitialState(5, { deckNames: { bot: 'Mega Lucario' } });
+    state.setup!.coinWinner = 'bot';
+    state = applyAction(state, { type: 'ChooseFirst', player: 'bot', first: 'bot' });
+    state.players.bot.hand = [RIOLU, SOLROCK, LUNATONE, MAKUHITA, LUCARIO];
+    state.players.bot.active = null;
+    state.setup!.stage.bot = 'place';
+    state = applyAction(state, chooseSetupAction(state, 'bot')!);
+    expect(state.players.bot.active).not.toBeNull();
+    expect(chooseSetupAction(state, 'bot')).toMatchObject({ type: 'ConfirmSetup' });
+  });
+
   it('uses Premium Power Pro only for a Knock Out', () => {
     const power = (hp: number) => move({ active: mon(LUCARIO, 1), hand: [PPP], theirs: dummy(hp) });
     expect(power(150)).toMatchObject({ cardId: PPP }); // 130 + 30
