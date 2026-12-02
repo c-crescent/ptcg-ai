@@ -1,0 +1,100 @@
+import { it } from 'vitest';
+import { applyAction, createInitialState } from '../../engine/actions';
+import { CARD_DB } from '../../cards/data';
+import type { GameState, PlayerId } from '../../engine/types';
+import { OPPONENT_DECKS } from '../../opponents';
+import { actingPlayer, chooseAction, runBotSetup } from '../bot';
+import { env } from './harness';
+
+/**
+ * One shard of a parallel sweep (see scripts/tune-par.mjs, which runs several of these at once and adds them up).
+ * Plays games PAR_FROM..PAR_TO-1 with the same seating and seeds as harness.playGame, and prints one `GAME {...}`
+ * line per game: the result and a few counts for analysis. Not part of `npm test`.
+ */
+const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
+
+interface Record_ {
+  i: number;
+  seed: number;
+  first: boolean;
+  won: boolean | null;
+  turns: number;
+  pf: number; // Prizes the subject took
+  pa: number; // Prizes the opponent took
+  atk: Record<string, number>; // the subject's attacks by name
+  oatk: Record<string, number>; // the opponent's attacks by name
+  dive1: number; // the subject's own turn of the first Phantom Dive (0: none)
+  lost: Record<string, number>; // the subject's Pokemon Knocked Out, by name
+  took: Record<string, number>; // the opponent's Pokemon Knocked Out, by name
+  ended: string; // 'prizes' | 'benchout' | 'deckout' | ''
+  sup: Record<string, number>; // the subject's Trainers played
+}
+
+function play(subject: string, opponent: string, index: number, baseSeed: number): Record_ {
+  const first = index % 2 === 0;
+  const seat: PlayerId = (index >> 1) % 2 === 0 ? 'player' : 'bot';
+  const other: PlayerId = seat === 'player' ? 'bot' : 'player';
+  const seed = baseSeed + index;
+  const decks = { [seat]: deckOf(subject), [other]: deckOf(opponent) } as Record<PlayerId, string[]>;
+  let state: GameState = createInitialState(seed, {
+    playerDeck: decks.player,
+    botDeck: decks.bot,
+    deckNames: { [seat]: subject, [other]: opponent } as Partial<Record<PlayerId, string>>,
+  });
+  state = applyAction(state, { type: 'ChooseFirst', player: state.setup!.coinWinner, first: first ? seat : other });
+  state = runBotSetup(runBotSetup(state, 'player'), 'bot');
+  const rec: Record_ = {
+    i: index, seed, first, won: null, turns: 0, pf: 0, pa: 0, atk: {}, oatk: {}, dive1: 0, lost: {}, took: {}, ended: '', sup: {},
+  };
+  const inc = (m: Record<string, number>, k: string) => (m[k] = (m[k] ?? 0) + 1);
+  let myTurns = 0;
+  let lastKey = '';
+  for (let steps = 0; state.phase !== 'game-over' && steps < 4000; steps += 1) {
+    const key = `${state.turn}:${state.turnNumber}`;
+    if (key !== lastKey && state.turn === seat && state.phase === 'main') {
+      lastKey = key;
+      myTurns += 1;
+    }
+    const who = actingPlayer(state);
+    const action = chooseAction(state, who);
+    if (action.type === 'Attack' && state.turn === who) {
+      const name = state.players[who].active?.card.attacks?.[action.attackIndex]?.name ?? '?';
+      inc(who === seat ? rec.atk : rec.oatk, name);
+      if (who === seat && name === 'Phantom Dive' && !rec.dive1) rec.dive1 = myTurns;
+    }
+    if (action.type === 'UseTrainer' && who === seat) inc(rec.sup, CARD_DB[action.cardId].name);
+    const before = state;
+    const next = applyAction(state, action);
+    if (next === state) throw new Error(`rejected action, seed ${seed}`);
+    state = next;
+    // Knock Outs: Pokemon that left play into the discard pile (not shuffled or returned to hand).
+    for (const [side, m] of [
+      [seat, rec.lost],
+      [other, rec.took],
+    ] as const) {
+      const was = [before.players[side].active, ...before.players[side].bench].filter((x) => !!x);
+      const now = new Set([state.players[side].active, ...state.players[side].bench].filter((x) => !!x).map((p) => p!.instanceId));
+      const prizeDrop = before.players[side === seat ? other : seat].prizes.length - state.players[side === seat ? other : seat].prizes.length;
+      if (prizeDrop <= 0) continue;
+      for (const p of was) if (!now.has(p!.instanceId)) inc(m, p!.card.name);
+    }
+  }
+  const prizesTaken = (p: PlayerId) => 6 - state.players[p].prizes.length;
+  rec.won = state.phase === 'game-over' && state.winner ? state.winner === seat : null;
+  rec.turns = state.turnNumber;
+  rec.pf = prizesTaken(seat);
+  rec.pa = prizesTaken(other);
+  const loser = rec.won ? other : seat;
+  rec.ended =
+    state.phase !== 'game-over' ? '' : prizesTaken(rec.won ? seat : other) >= 6 ? 'prizes' : !state.players[loser].active ? 'benchout' : 'deckout';
+  return rec;
+}
+
+it.skipIf(!env.PAR)('parallel sweep shard', () => {
+  const subject = env.PAR_DECK ?? 'Dragapult';
+  const opponent = env.PAR_OPP ?? 'Mega Lucario';
+  const from = Number(env.PAR_FROM ?? 0);
+  const to = Number(env.PAR_TO ?? 100);
+  const base = Number(env.PAR_SEED ?? 1000);
+  for (let i = from; i < to; i += 1) console.log('GAME ' + JSON.stringify(play(subject, opponent, i, base)));
+}, 3600000);
