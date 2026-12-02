@@ -22,7 +22,7 @@ import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
 import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
-import { picksFitModes, searchChoices, searchLimits, typeKey } from '../engine/search';
+import { distinctKey, picksFitModes, searchChoices, searchLimits } from '../engine/search';
 import type { Attack, CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import {
   attackerEnergy,
@@ -323,12 +323,12 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
     ) {
       continue;
     }
-    const type = typeKey(CARD_DB[choice.cardId]);
-    if (search.distinct === 'type' && types.has(type)) continue;
+    const type = distinctKey(CARD_DB[choice.cardId], search);
+    if (type !== null && types.has(type)) continue;
     // "Basic Pokemon or Evolution Pokemon": a card must fit an alternative together with the earlier picks.
     const chosen = [...picks.map((i) => state.players[me].deck[i]), choice.cardId];
     if (!picksFitModes(search, chosen)) continue;
-    types.add(type);
+    if (type !== null) types.add(type);
     picks.push(choice.index);
   }
   return { type: 'ResolveSearch', player: me, picks };

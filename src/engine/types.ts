@@ -115,8 +115,11 @@ export interface PendingSearch {
   rest: 'shuffle' | 'bottom' | 'keep';
   /** "Reveal them": the cards taken are named in the log (the opponent sees them). */
   reveal?: boolean;
-  /** "... of different types": no two cards taken may be the same type (Energy: the type it provides). */
-  distinct?: 'type';
+  /**
+   * No two cards taken may share a key. `type`: "... of different types" (Energy: the type it
+   * provides). `trainerKind`: one of each kind of Trainer (Item, Tool, Supporter, Stadium).
+   */
+  distinct?: 'type' | 'trainerKind';
   /**
    * "Up to 2 Basic Pokemon or 1 Evolution Pokemon": alternatives. Everything taken must fit one of them
    * (the cards that match it, at most its `max`); `filter` still has to match every card.

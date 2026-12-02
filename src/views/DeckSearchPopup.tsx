@@ -18,7 +18,7 @@ import {
   searchChoices,
   searchLimits,
   sortChoices,
-  typeKey,
+  distinctKey,
   type SearchChoice,
 } from '../engine/search';
 import type { PendingSearch } from '../engine/types';
@@ -257,16 +257,21 @@ export function DeckSearchPopup() {
   const missing = picks.length < limits.min;
   const rest = describeRest(search);
   const cards = `${validCount} card${validCount === 1 ? '' : 's'} you can take${
-    search.distinct === 'type' ? ', each of a different type' : ''
+    search.distinct === 'type'
+      ? ', each of a different type'
+      : search.distinct === 'trainerKind'
+        ? ': 1 Item, 1 Pokémon Tool, 1 Supporter and 1 Stadium'
+        : ''
   }`;
   // "Of different types": once a card is selected, the other cards of its type cannot be chosen.
   const takenTypes = new Set(
-    picks.map((index) => typeKey(CARD_DB[state.players.player.deck[index]])),
+    picks.map((index) => distinctKey(CARD_DB[state.players.player.deck[index]], search)),
   );
   const blocked = (choice: SearchChoice) =>
     choice.valid &&
     !picks.includes(choice.index) &&
-    ((search.distinct === 'type' && takenTypes.has(typeKey(CARD_DB[choice.cardId]))) ||
+    ((search.distinct !== undefined &&
+      takenTypes.has(distinctKey(CARD_DB[choice.cardId], search))) ||
       // The other alternative: once a Basic Pokémon is selected, Evolution Pokémon are out, and vice versa.
       (openModes !== null &&
         picks.length > 0 &&

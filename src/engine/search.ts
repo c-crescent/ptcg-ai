@@ -126,14 +126,21 @@ export function typeKey(card: CardDef | undefined): string {
   return card?.provides ?? card?.type ?? card?.name ?? '';
 }
 
+/** The key that must differ between the cards a `distinct` search takes (null when it has no such rule). */
+export function distinctKey(card: CardDef | undefined, search: PendingSearch): string | null {
+  if (search.distinct === 'type') return typeKey(card);
+  if (search.distinct === 'trainerKind') return card?.subtypes?.[0] ?? card?.name ?? '';
+  return null;
+}
+
 /** Whether these cards (as deck positions) satisfy the search's "different types" rule. */
 export function picksAreDistinct(
   state: GameState,
   search: PendingSearch,
   picks: number[],
 ): boolean {
-  if (search.distinct !== 'type') return true;
+  if (!search.distinct) return true;
   const deck = state.players[search.player].deck;
-  const keys = picks.map((index) => typeKey(CARD_DB[deck[index]]));
+  const keys = picks.map((index) => distinctKey(CARD_DB[deck[index]], search));
   return new Set(keys).size === keys.length;
 }

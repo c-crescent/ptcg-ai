@@ -93,16 +93,27 @@ describe('looking at and searching the deck', () => {
     }
   });
 
-  it('Secret Box: discard 3, then an Item, a Tool, a Supporter and a Stadium', () => {
+  it('Secret Box: discard 3, then one search for an Item, a Tool, a Supporter and a Stadium', () => {
     const wanted = ['Ultra Ball', 'Powerglass', 'Judge', 'Battle Cage'].map((n) => cardNamed(n).id);
+    const extraItem = cardNamed('Energy Retrieval').id;
     expect(unavailable('Secret Box', { hand: [fire.id, fire.id] })).toContain('3 other cards');
-    const { state, id } = setup('Secret Box', { hand: [fire.id, fire.id, fire.id], deck: wanted });
+    const { state, id } = setup('Secret Box', {
+      hand: [fire.id, fire.id, fire.id],
+      deck: [...wanted, extraItem],
+    });
     let now = play(state, id);
     if (now.pendingChoice) now = choose(now, [0, 1, 2]);
-    for (const cardId of wanted) {
-      expect(valid(now)).toEqual([cardId]);
-      now = search(now, [now.players.player.deck.indexOf(cardId)]);
-    }
+    expect(now.pendingSearch?.distinct).toBe('trainerKind');
+    expect([...valid(now)].sort()).toEqual([...wanted, extraItem].sort());
+    const deck = now.players.player.deck;
+    // Two Items at once is refused.
+    expect(
+      search(now, [deck.indexOf(wanted[0]), deck.indexOf(extraItem)]).pendingSearch,
+    ).not.toBeNull();
+    now = search(
+      now,
+      wanted.map((cardId) => deck.indexOf(cardId)),
+    );
     expect(now.pendingSearch).toBeNull();
     expect([...now.players.player.hand].sort()).toEqual([...wanted].sort());
     expect(now.players.player.discard).toContain(id);

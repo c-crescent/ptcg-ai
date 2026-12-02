@@ -2563,27 +2563,28 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
   },
 
   secretBoxDiscard: {
-    // Then one search each: an Item, a Pokemon Tool, a Supporter and a Stadium.
+    // Then one search for up to an Item, a Pokemon Tool, a Supporter and a Stadium (one of each).
     resolve: (state, choice, picks) => {
       const owner = state.players[choice.player];
       const indices = picks.flatMap((pick) => (pick.kind === 'hand' ? [pick.index] : []));
       owner.discard.push(...indices.map((index) => owner.hand[index]));
       owner.hand = owner.hand.filter((_, index) => !indices.includes(index));
       log(state, `${choice.player} discarded ${indices.length} cards from their hand.`);
-      const find = (subtype: string, then = choice.then): PendingSearch => ({
+      beginSearch(state, {
         ...deckSearch(choice.player, choice.source, {
-          filter: { supertype: 'Trainer', subtype },
-          max: 1,
+          filter: {
+            anyOf: ['Item', 'Tool', 'Supporter', 'Stadium'].map((subtype) => ({
+              supertype: 'Trainer' as const,
+              subtype,
+            })),
+          },
+          max: 4,
           destination: 'hand',
           reveal: true,
+          distinct: 'trainerKind',
         }),
-        then,
+        then: choice.then,
       });
-      const next = (search: PendingSearch) => ({ kind: 'search' as const, search });
-      beginSearch(
-        state,
-        find('Item', next(find('Tool', next(find('Supporter', next(find('Stadium'))))))),
-      );
     },
     bot: (state, choice) => CHOICE_HANDLERS.ultraBallDiscard.bot!(state, choice),
   },
