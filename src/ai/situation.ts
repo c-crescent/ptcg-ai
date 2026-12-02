@@ -1,4 +1,5 @@
 import { CARD_DB } from '../cards/data';
+import { exp } from './exp';
 import { isBasicPokemon } from '../engine/helpers';
 import { applyAction, attackUnavailableReason, canAttack, other } from '../engine/actions';
 import { holds, matches } from './conditions';
@@ -124,7 +125,7 @@ export function gustTarget(
  */
 export function stallGust(state: GameState, me: PlayerId): number | null {
   const plan = planFor(state, me);
-  if (!plan?.gustToStall || settingUp(state, me)) return null;
+  if (!plan?.gustToStall || settingUp(state, me) || exp('stall-off')) return null;
   const opponent = other(me);
   const side = state.players[opponent];
   if (!side.active || !hasEnergyToAttack(state, side.active)) return null;
@@ -237,7 +238,8 @@ export function trainerPriority(
       case 'shuffleDraw': {
         // Not worth throwing a good hand away once set up.
         const small = player.hand.length - (inHand ? 1 : 0) <= SMALL_HAND;
-        if (building) return [1];
+        // (Experiment `search-first`: while building, the searches come before a hand shuffle.)
+        if (building) return [exp('search-first') && planFor(state, me)?.keyAttack ? 2.5 : 1];
         if (small) return [3];
         return inHand ? [] : [6];
       }

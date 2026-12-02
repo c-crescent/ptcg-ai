@@ -1,4 +1,5 @@
 import type { Condition, DeckStrategy } from './types';
+import { exp } from '../exp';
 
 /**
  * The user: Night Stretcher can bring Fezandipiti ex back after a Knock Out to draw off it. Benched only with a
@@ -136,6 +137,16 @@ export const dragapult: DeckStrategy = {
           { recoveryAttacks: true },
           { all: [{ settingUp: true }, { recoveryBuilds: true }] },
           fezandipitiBack,
+          ...(exp('ns-line')
+            ? [
+                {
+                  all: [
+                    { count: ['Dreepy', 'Drakloak', 'Dragapult ex'], in: 'discard' as const },
+                    { count: ['Drakloak', 'Dragapult ex'], in: 'play' as const, max: 1 },
+                  ],
+                },
+              ]
+            : []),
         ],
       },
     },

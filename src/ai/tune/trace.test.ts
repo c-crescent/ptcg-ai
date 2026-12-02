@@ -7,9 +7,18 @@ import { env } from './harness';
 import { CARD_DB } from '../../cards/data';
 const nm = (id: string) => CARD_DB[id]?.name ?? id;
 
+// Each Pokemon in play, the Active first: name[Energy initials]+damage counters.
+const board = (s: GameState, side: PlayerId) =>
+  [s.players[side].active, ...s.players[side].bench]
+    .map((x) =>
+      x
+        ? `${x.card.name}[${x.energyCards.map((id) => nm(id)[0]).join('')}]${x.damageCounters ? '+' + x.damageCounters : ''}`
+        : '-',
+    )
+    .join(' ');
 const d = (n: string) => OPPONENT_DECKS.find((x) => x.name === n)!.cards;
 // The Dragapult side's hand at the start of each of its turns and every action it takes, against Mega Lucario (dev
-// seeds): TRACE=17,41 [TRACE_TURNS=8] [TRACE_SEED=100000] npx vitest run src/ai/tune/trace
+// seeds): TRACE=17,41 [TRACE_TURNS=8] [TRACE_SEED=100000] [TRACE_BOARD=1] npx vitest run src/ai/tune/trace
 it.skipIf(!env.TRACE)(
   'trace',
   () => {
@@ -40,8 +49,19 @@ it.skipIf(!env.TRACE)(
         if (s.turnNumber !== lastTurn && who === seat) {
           lastTurn = s.turnNumber;
           console.log(
-            `T${s.turnNumber} hand: ${p.hand.map(nm).join(', ')} | active ${p.active?.card.name} bench ${p.bench.map((b) => b.card.name).join(',')} | prizes ${p.prizes.length}`,
+            `T${s.turnNumber} hand: ${p.hand.map(nm).join(', ')} | ${board(s, seat)} | prizes ${p.prizes.length}`,
           );
+          if (env.TRACE_BOARD) {
+            const energy = (ids: string[]) =>
+              ids
+                .filter((id) => CARD_DB[id]?.supertype === 'Energy')
+                .map((id) => nm(id)[0])
+                .sort()
+                .join('');
+            console.log(
+              `   them: ${board(s, them)} | hand ${s.players[them].hand.length} || our Energy deck ${energy(p.deck)} prizes ${energy(p.prizes)} discard ${energy(p.discard)}`,
+            );
+          }
         }
         const a = chooseAction(s, who);
         if (who === seat) {
@@ -54,6 +74,8 @@ it.skipIf(!env.TRACE)(
           console.log(`    opp ${a.type} ${card} ${JSON.stringify(a).slice(0, 100)}`);
         }
         s = applyAction(s, a);
+        if (env.TRACE_BOARD && who === seat && a.type !== 'EndTurn')
+          console.log(`     -> ${board(s, seat)}`);
       }
       console.log('end phase', s.phase, 'winner', s.winner);
     }
