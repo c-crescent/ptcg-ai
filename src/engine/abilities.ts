@@ -291,6 +291,22 @@ IMPLEMENTATIONS["Ethan's Ho-Oh ex|Golden Flame"] = {
     }),
 };
 
+IMPLEMENTATIONS["Ethan's Quilava|Bonded by the Journey"] = {
+  // "Search your deck for an Ethan's Adventure card, reveal it, and put it into your hand."
+  unavailable: (state, ctx) =>
+    state.players[ctx.player].deck.length > 0 ? null : 'Your deck is empty',
+  use: (state, ctx) =>
+    beginSearch(
+      state,
+      deckSearch(ctx.player, 'Bonded by the Journey', {
+        filter: { name: "Ethan's Adventure" },
+        max: 1,
+        destination: 'hand',
+        reveal: true,
+      }),
+    ),
+};
+
 IMPLEMENTATIONS['Metang|Metal Maker'] = {
   // "Look at the top 4 cards of your deck and attach any number of Basic [M] Energy cards you find
   // there to your Pokemon in any way you like. Shuffle the other cards and put them on the bottom."

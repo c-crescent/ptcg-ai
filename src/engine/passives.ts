@@ -251,7 +251,8 @@ const isPokemonV = (card: CardDef): boolean => / (V|VMAX|VSTAR|V-UNION)$/.test(c
 
 /**
  * Extra damage an attack by `attacker` does to the opponent's Active Pokemon `defender`, added before
- * Weakness and Resistance: the cards played this turn, and Binding Mochi on a Poisoned attacker.
+ * Weakness and Resistance: the cards played this turn, Binding Mochi on a Poisoned attacker, Brave Bangle and
+ * Victory Cheer.
  */
 export function damageBonus(
   state: GameState,
@@ -261,16 +262,32 @@ export function damageBonus(
   const mochi = attacker.status.includes('Poisoned')
     ? 40 * workingTools(state, attacker).filter((tool) => tool === 'Binding Mochi').length
     : 0;
-  // (A bare state, as the damage calculation's own tests use, has no turn to take boosts from.)
-  if (!state.turnFlags?.damageBoosts || ownerOf(state, attacker) !== state.turn) return mochi;
   const ex = hasTag(defender.card, 'ex');
+  // Brave Bangle: +30 against an Active Pokemon ex, on an attacker without a Rule Box.
+  const bangle =
+    ex && !hasRuleBox(attacker.card)
+      ? 30 * workingTools(state, attacker).filter((tool) => tool === 'Brave Bangle').length
+      : 0;
+  // Victory Cheer (Victini): +10 for your Evolution [R] Pokemon, from each Victini whose Ability works.
+  // (A bare state, as the damage calculation's own tests use, has no players to look through.)
+  const owner = state.players ? ownerOf(state, attacker) : null;
+  const cheer =
+    owner && attacker.card.evolvesFrom && attacker.card.type === 'Fire'
+      ? 10 *
+        inPlay(state, owner).filter(
+          (pokemon) => hasAbility(pokemon, 'Victory Cheer') && abilitiesActive(state, pokemon),
+        ).length
+      : 0;
+  const standing = mochi + bangle + cheer;
+  // (A bare state, as the damage calculation's own tests use, has no turn to take boosts from.)
+  if (!state.turnFlags?.damageBoosts || owner !== state.turn) return standing;
   return state.turnFlags.damageBoosts.reduce((total, boost) => {
     const applies =
       (!boost.fromType || attacker.card.type === boost.fromType) &&
       (boost.against !== 'ex' || ex) &&
       (boost.against !== 'exOrV' || ex || isPokemonV(defender.card));
     return applies ? total + boost.amount : total;
-  }, mochi);
+  }, standing);
 }
 
 /** An attack of `attacker` damaged the opponent's Active Pokemon (Briar asks whether a Tera one did). */

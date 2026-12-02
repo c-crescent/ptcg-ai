@@ -160,5 +160,7 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     "Black Belt's Training": ['boost'],
     "N's PP Up": ['energy'],
     Surfer: ['switch', 'draw'],
+    "Ethan's Adventure": ['search', 'energy'],
+    'Redeemable Ticket': ['prizes'],
   },
 };

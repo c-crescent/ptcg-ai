@@ -856,6 +856,38 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
       }),
   },
 
+  "Ethan's Adventure": {
+    // "Up to 3 in any combination of Ethan's Pokemon and Basic [R] Energy cards."
+    unavailable: needsDeck,
+    play: (state, player, source) =>
+      beginSearch(
+        state,
+        deckSearch(player, source, {
+          filter: {
+            anyOf: [{ supertype: 'Pokemon', nameIncludes: "Ethan's " }, basicEnergy('Fire')],
+          },
+          max: 3,
+          destination: 'hand',
+          reveal: true,
+        }),
+      ),
+  },
+
+  'Redeemable Ticket': {
+    // "Count your Prize cards, shuffle them, and put them on the bottom of your deck. Then, take that many
+    // cards from the top of your deck and put them face down as your Prize cards."
+    play: (state, player) => {
+      const owner = state.players[player];
+      const count = owner.prizes.length;
+      owner.deck.push(...shuffle(owner.prizes.splice(0), state));
+      owner.prizes = owner.deck.splice(0, count);
+      log(
+        state,
+        `${player} put their ${count} Prize cards on the bottom of their deck and took ${count} new ones from the top.`,
+      );
+    },
+  },
+
   "Lana's Aid": {
     unavailable: (state, player) =>
       discardOptions(state, player, isRetrievableByLana).length > 0
@@ -1826,6 +1858,36 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
     },
   },
 
+  "Ethan's Cyndaquil|Ember": {
+    // "Discard an Energy from this Pokemon." Its player picks which, when there is a choice.
+    after: ({ state, player, attacker, attack }) =>
+      startChoice(state, {
+        player,
+        source: attack.name,
+        prompt: 'Choose an Energy attached to this Pokémon to discard.',
+        options: ownEnergyOptions(state, player, attacker),
+        min: 1,
+        max: 1,
+        handler: 'discardOwnEnergy',
+      }),
+  },
+
+  "Ethan's Typhlosion|Buddy Blast": {
+    // 60 more for each Ethan's Adventure in your discard pile.
+    damage: ({ state, player, attack }) =>
+      attack.damage +
+      60 *
+        state.players[player].discard.filter((id) => CARD_DB[id]?.name === "Ethan's Adventure")
+          .length,
+  },
+
+  "Ethan's Pichu|Zapping Draw": {
+    after: ({ state, player }) => {
+      drawUpTo(state, player, 1);
+      log(state, `${player} drew a card.`);
+    },
+  },
+
   'Meowth ex|Tuck Tail': {
     after: ({ state, player }) => returnActiveToHand(state, player),
   },
@@ -2770,6 +2832,19 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
         state,
         `${choice.source} moved ${CARD_DB[cardId].name} from ${from.card.name} to ${to.card.name}.`,
       );
+    },
+  },
+
+  discardOwnEnergy: {
+    // An attack discarding an Energy from its own user (Ember).
+    resolve: (state, choice, [pick]) => {
+      if (pick?.kind !== 'energy') return;
+      const pokemon = optionPokemon(state, pick);
+      const [cardId] = pokemon?.energyCards.splice(pick.index, 1) ?? [];
+      if (!pokemon || !cardId) return;
+      state.players[pick.owner].discard.push(cardId);
+      noteAttackDiscard(state, pokemon, [cardId]);
+      log(state, `${choice.player} discarded ${CARD_DB[cardId].name} from ${pokemon.card.name}.`);
     },
   },
 
