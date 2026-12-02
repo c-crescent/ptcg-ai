@@ -4,7 +4,8 @@ import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/pas
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { matches } from './conditions';
 import { shortfall } from './plan';
-import { couldKnockOut } from './threat';
+import { couldKnockOut, threatTo } from './threat';
+import { remainingHp } from '../engine/damage';
 import type { DeckStrategy } from './strategy/types';
 
 /**
@@ -172,6 +173,14 @@ export function keyEvolutionAllowed(
   if (target !== 'active') return false;
   const active = state.players[me].active;
   if (!active) return false;
+  // The Active drawer falls next turn anyway, and evolved it would not: it evolves (+0.7 against Mega Lucario; the
+  // last Drakloak, alone in play, held Dragapult ex in hand and lost the game to Bench-out).
+  const evolved = { ...active, card: CARD_DB[cardId] };
+  if (
+    threatTo(state, me, active) >= remainingHp(active, state) &&
+    threatTo(state, me, evolved) < remainingHp(evolved, state)
+  )
+    return true;
   return keyAttackThisTurn(state, me, plan, { ...active, card: CARD_DB[cardId] });
 }
 

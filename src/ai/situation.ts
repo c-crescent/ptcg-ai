@@ -1,4 +1,5 @@
 import { CARD_DB } from '../cards/data';
+import { isBasicPokemon } from '../engine/helpers';
 import { applyAction, attackUnavailableReason, canAttack, other } from '../engine/actions';
 import { holds, matches } from './conditions';
 import { savedByHealing } from './threat';
@@ -157,6 +158,21 @@ function playingTakesPrizes(state: GameState, me: PlayerId, cardId: string): boo
 }
 
 /**
+ * The bot's Bench is empty and no Basic Pokemon is in its hand: one Knock Out on the Active ends the game, so any
+ * card that may find a Basic is worth playing. Key-attack decks only for now (Dragapult: +0.6 against Mega
+ * Lucario, Bench-out losses 240 → 168 of 4000 games).
+ */
+export function stranded(state: GameState, me: PlayerId): boolean {
+  const player = state.players[me];
+  return (
+    !!planFor(state, me)?.keyAttack &&
+    state.phase === 'main' &&
+    player.bench.length === 0 &&
+    !player.hand.some((id) => isBasicPokemon(CARD_DB[id]))
+  );
+}
+
+/**
  * How much the situation calls for this Trainer, lower first, or null when it does nothing useful now (play:
  * keep it; search: take something else if there is anything). `inHand` says it is being played from there.
  */
@@ -168,9 +184,32 @@ export function trainerPriority(
 ): number | null {
   const player = state.players[me];
   const purposes = purposesOf(cardId);
+  // Stranded (a lone Active, no Basic in hand): whatever may find a Basic comes first, whatever the rules say.
+  if (
+    stranded(state, me) &&
+    !purposes.includes('energy') &&
+    purposes.some(
+      (purpose) => purpose === 'search' || purpose === 'draw' || purpose === 'shuffleDraw',
+    )
+  ) {
+    return purposes.includes('disruption') ? 0.85 : 0.8;
+  }
   // The deck's own rules for this card come first.
   const plan = planFor(state, me);
   const all = rulesFor(plan);
+  // A deck's own 'prefer' wins over a general 'only' (Dragapult's Judge as a draw into a small hand, against the
+  // general "only into a hand of 6+"); its own 'only' and 'never' still hold.
+  const own = (plan?.uses ?? []).filter((rule) => matches(all, rule.card, cardId));
+  if (
+    own.some((rule) => rule.use === 'prefer' && holds(state, me, all, rule.when)) &&
+    own.every(
+      (rule) =>
+        (rule.use !== 'only' || holds(state, me, all, rule.when)) &&
+        (rule.use !== 'never' || !holds(state, me, all, rule.when)),
+    )
+  ) {
+    return 0.9;
+  }
   const rules = (all.uses ?? []).filter((rule) => matches(all, rule.card, cardId));
   for (const rule of rules) {
     if (rule.use === 'only' && !holds(state, me, all, rule.when)) return null;
@@ -179,9 +218,10 @@ export function trainerPriority(
       return playingTakesPrizes(state, me, cardId) ? 4 : null;
     }
   }
-  if (rules.some((rule) => rule.use === 'fallback')) return 8;
-  // 'prefer': ahead of the usual order (after a gust and a saving heal), while its condition holds.
+  // 'prefer': ahead of the usual order (after a gust and a saving heal), while its condition holds. A deck's
+  // own 'prefer' comes before a general 'fallback' for the same card.
   if (rules.some((rule) => rule.use === 'prefer' && holds(state, me, all, rule.when))) return 0.9;
+  if (rules.some((rule) => rule.use === 'fallback')) return 8;
   // A heal that saves an attacker comes before anything else.
   if (plan && purposes.includes('heal') && savedByHealing(state, me)) return 0.5;
   if (purposes.length === 0) return 5;

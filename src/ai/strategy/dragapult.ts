@@ -15,29 +15,44 @@ const fezandipitiBack: Condition = {
 };
 
 /**
- * Dragapult, v1: learned from self-play against Mega Lucario and Mega Excadrill (see docs/ai/dragapult-tuning.md).
- * Two Dreepy lines to Dragapult ex, Munkidori to move damage onto the Bench Phantom Dive has spread, Drakloak to
- * dig, and the draw Pokemon only when they are needed.
+ * Dragapult, v2: learned from self-play against Mega Lucario and Mega Excadrill (see docs/ai/dragapult-tuning.md),
+ * then tuned against Mega Lucario over 4000-game paired runs (docs/ai/dragapult-vs-lucario-log.md). Two Dreepy
+ * lines to Dragapult ex, Munkidori to move damage onto the Bench Phantom Dive has spread (and to attack: its
+ * Psychic Mind Bend hits Fighting decks for Weakness), Drakloak to dig, and the draw Pokemon only when they are
+ * needed.
  */
 export const dragapult: DeckStrategy = {
   deck: 'Dragapult',
   plan: 'Two Dragapult ex fed by Drakloak draws; Phantom Dive spreads 6 counters to take Prizes off the Bench.',
   opening: ['Buddy-Buddy Poffin', 'Poké Pad'],
   board: [
-    // The user: "as many Drakloaks early game as possible to guarantee a steady stream of card draws".
+    // The user: "as many Drakloaks early game as possible to guarantee a steady stream of card draws". Two lines
+    // come first; Munkidori now comes ahead of the third Drakloak (part of +1.9 against Mega Lucario, see below).
     { card: 'Dragapult ex', note: 'from the first Dreepy' },
     { card: 'Dragapult ex', note: 'the second line: a second Drakloak drawing meanwhile' },
+    // (Two Munkidori measured -1.1 against Mega Lucario.)
+    {
+      card: 'Munkidori',
+      note: 'Adrena-Brain adds 3 counters a turn to what Phantom Dive spread; Mind Bend against Fighting',
+    },
     { card: 'Drakloak', note: 'a third line, for its draw' },
-    { card: 'Munkidori', note: 'Adrena-Brain adds 3 counters a turn to what Phantom Dive spread' },
   ],
-  attackers: { main: ['Dragapult ex'], secondary: ['Drakloak', 'Dreepy', 'Fezandipiti ex'] },
+  // Dreepy and Drakloak are no longer secondary attackers: the bot retreated Budew into a Dreepy or Drakloak with the
+  // Energy for Bite or Dragon Headbutt, and Mega Lucario ex Knocked the line Out one by one (+3.9 without them).
+  // Munkidori is: Mind Bend is Psychic, 120 and Confusion on the Psychic-weak Riolu, Makuhita, Hariyama and Mega
+  // Lucario ex, and Munkidori resists Fighting (Aura Jab does 100 to its 110 HP). (Munkidori as a main attacker
+  // measured -1.4, Fezandipiti ex as a secondary one -0.3.)
+  attackers: { main: ['Dragapult ex'], secondary: ['Munkidori'] },
   benchOnly: [{ card: 'Fezandipiti ex', needed: true }],
   buildMainFirst: true,
   // Learned against Mega Lucario: Dunsparce evolves into the single-Prize Dudunsparce (draw 3), never the 2-Prize
   // Dudunsparce ex, which sat Active and gave up 2 Prizes.
   neverEvolveInto: ['Dudunsparce ex'],
-  // Guide: Boss's Orders is "also used as an Energy denial card" (Boss up a Meowth ex to take their next attachment).
-  gustToStall: true,
+  // (The guide's Boss's Orders "also used as an Energy denial card", `gustToStall`, measured -0.6 against Mega
+  // Lucario over 8000 fresh games, -0.8 on the dev seeds: the Supporter is worth more as a draw or a Prize. Off.)
+  // Fezandipiti ex isn't benched for its draw when its 2 Prizes would be the opponent's last (part of +1.2 against
+  // Mega Lucario; read game 100038: benched at 3-2 and gusted for the game).
+  guardLastPrizes: true,
   // The user: retreat into Budew and get Itchy Pollen off very early, but not for more than 1 Energy.
   // The user: evolve into Dragapult ex only to Phantom Dive that turn; Recon Directive keeps the Energy that
   // brings Phantom Dive first, and Dragapult ex only if it can attack (else a Supporter); Crispin takes the
@@ -54,10 +69,19 @@ export const dragapult: DeckStrategy = {
     evolveOnlyToAttack: true,
     spread: 6,
     // (Walls in front while no Dragapult ex can attack: neutral as a promotion rule, -3.3 with the retreat
-    // restriction; not used. See docs/ai/dragapult-tuning.md.)
+    // restriction; not used. See docs/ai/dragapult-tuning.md.) What a key attack also brings for this deck (see
+    // bot.ts and plan.ts): Dreepy and Drakloak are promoted last, an unready Dragapult ex out of Knock Out range
+    // may be promoted to soak a hit, a Drakloak evolves a Benched Dreepy before an Active one that falls next
+    // turn, and no Energy goes on an Active that falls next turn without bringing Phantom Dive. Also (keyAttack.ts,
+    // situation.ts): the last Drakloak evolves anyway when it falls next turn in front and Dragapult ex would not;
+    // Meowth ex and Fezandipiti ex are promoted last of all; and a lone Active with no Basic in hand plays whatever
+    // may find one, benching any Basic it gets.
   },
-  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
-  // The user: the turn's one manual attachment comes just behind setting up 3 Drakloaks (board pieces 0-2).
+  // Not from Munkidori, which survives a Fighting attack and attacks back (+0.6 against Mega Lucario). (Turn 1 only:
+  // -0.4; only when the retreat is paid without a Fire or Psychic: -0.9.)
+  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1, except: ['Munkidori'] },
+  // The user: the turn's one manual attachment comes just behind setting up the first board pieces (0-2: the two
+  // lines and Munkidori). (1 or 3 changes next to nothing against Mega Lucario.)
   energyAfterBoard: 2,
   uses: [
     {
@@ -78,19 +102,10 @@ export const dragapult: DeckStrategy = {
         ],
       },
     },
-    {
-      card: 'Ultra Ball',
-      use: 'prefer',
-      when: {
-        all: [
-          { knockedOutLastTurn: true },
-          { not: { count: 'Fezandipiti ex', in: 'play' } },
-          { not: { count: 'Fezandipiti ex', in: 'hand' } },
-          { count: 'Fezandipiti ex', in: 'deck' },
-        ],
-      },
-    },
+    // (Ultra Ball for Fezandipiti ex after a Knock Out, the user's rule, measured -1.1 against Mega Lucario: the
+    // 2-Prize Fezandipiti ex on the Bench is a Boss's Orders or Heave-Ho Catcher target. Removed.)
     // Crushing Hammer is a coin flip: played before the rest of the turn, so the turn is decided knowing the result.
+    // (Against Mega Lucario, never playing it measured -8.4: Energy denial is the deck's strongest disruption.)
     { card: 'Crushing Hammer', use: 'prefer' },
     // The user's order: Lillie's Determination sets the board up (after the Drakloak and Fezandipiti draws), then
     // Crispin finds the Energy for attacks, and Rosa's Encouragement speeds Energy up later.
@@ -132,6 +147,20 @@ export const dragapult: DeckStrategy = {
       card: 'Unfair Stamp',
       use: 'only',
       when: { any: [{ settingUp: true }, { turn: { min: 4 } }] },
+    },
+    // (No Lillie's Determination or Judge while the hand holds the Drakloak for a Dreepy in play: -0.6 against Mega
+    // Lucario, the 6-8 card draw is worth more.)
+    // (Unfair Stamp or Judge preferred late with Meowth ex or Fezandipiti ex in play, Judge into a hand of 6+, Stamp
+    // into a hand of 4+: 0 to -0.2 against Mega Lucario. Stamp is already played whenever it can be, and Judge only
+    // changes a few games.)
+    // Judge as a draw when the hand is down to 5 cards and holds no Lillie's Determination (ahead of the general
+    // "only into a hand of 6+"): +1.2 against Mega Lucario (at 3 cards +0.6, at 4 +0.8, at any size +0.8).
+    {
+      card: 'Judge',
+      use: 'prefer',
+      when: {
+        all: [{ handSize: { max: 5 } }, { not: { count: "Lillie's Determination", in: 'hand' } }],
+      },
     },
   ],
   priorities: {
@@ -203,16 +232,9 @@ export const dragapult: DeckStrategy = {
       },
       // Night Stretcher's pick (`from` names it): Fezandipiti ex, after Phantom Dive's own card (see recoverPick).
       { card: 'Fezandipiti ex', from: ['Night Stretcher'], when: fezandipitiBack },
-      // The user: after a Knock Out, Ultra Ball finds Fezandipiti ex to draw and keep setting up.
-      {
-        card: 'Fezandipiti ex',
-        first: true,
-        when: {
-          all: [{ knockedOutLastTurn: true }, { not: { count: 'Fezandipiti ex', in: 'play' } }],
-        },
-      },
       // The user's early order: 2 Dreepy, 1 Drakloak for next turn (unless a Lillie's or Judge is about to
       // shuffle the hand away), then the first Budew. (A card already in hand isn't preferred again.)
+      // (The same all game long, not only on turns 1-2: +0.1, not used.)
       {
         card: 'Dreepy',
         when: {
@@ -247,7 +269,9 @@ export const dragapult: DeckStrategy = {
       },
     ],
     // Guide: "one of the best users of Budew's Itchy Pollen, which prevents Items and slows down the opponent".
-    setupActive: [{ card: 'Budew' }, { card: 'Dreepy' }],
+    // Munkidori comes first when it is in the opening hand (part of +1.9 against Mega Lucario: it survives a Fighting
+    // attack and attacks back), and Budew still leads early by retreating into it (`earlyLead`).
+    setupActive: [{ card: 'Munkidori' }, { card: 'Budew' }, { card: 'Dreepy' }],
   },
   attacks: [
     {

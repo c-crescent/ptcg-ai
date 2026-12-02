@@ -79,6 +79,7 @@ export const SUPPORTED = [
   'recoveryAttacks',
   'recoveryBuilds',
   'attackTakes',
+  'stadium',
 ];
 
 /**
@@ -182,6 +183,7 @@ export function holds(
     return side.bench.length < side.benchLimit === when.benchHasRoom;
   }
   if ('settingUp' in when) return settingUp(state, me) === when.settingUp;
+  if ('stadium' in when) return (state.stadium ? CARD_DB[state.stadium].name : null) === when.stadium;
   if ('attacksTwice' in when) return attacksTwice(state, me) === when.attacksTwice;
   if ('goingFirst' in when) return (state.firstPlayer === me) === when.goingFirst;
   if ('drawComing' in when) return drawComing(state, me) === when.drawComing;

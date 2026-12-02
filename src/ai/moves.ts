@@ -38,6 +38,7 @@ import { isExposed } from './prizeMap';
 import {
   DISCARD_COST,
   gustTarget,
+  stranded,
   trainerPriority,
   trainersToPlay,
   usableAttacks,
@@ -122,6 +123,7 @@ export function earlyLead(
 ): number | null {
   const lead = plan.earlyLead;
   if (!lead || active.card.name === lead.card) return null;
+  if (lead.except?.includes(active.card.name)) return null;
   if (!holds(state, me, plan, { turn: { max: lead.turns } })) return null;
   if (retreatCostOf(state, me, active).cost > lead.maxRetreat) return null;
   const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);
@@ -392,6 +394,8 @@ export function canSpare(
   if (!cost) return true;
   const others = state.players[me].hand.slice();
   others.splice(others.indexOf(cardId), 1);
+  // Stranded (a lone Active, no Basic in hand): anything is spared for a search that may find a Basic.
+  if (stranded(state, me)) return others.length >= cost;
   return others.filter((id) => discardScore(state, me, plan, id) >= 0).length >= cost;
 }
 

@@ -117,4 +117,5 @@ export const mayBench = (
   !isLiability(plan, card) ||
   state.players[me].bench.length === 0 ||
   (abilityNeeded(state, me, plan, card.name) &&
-    !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length }));
+    !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length }) &&
+    !(plan.guardLastPrizes && state.players[other(me)].prizes.length <= (card.prizeValue ?? 1)));

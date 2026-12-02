@@ -18,6 +18,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
+import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
@@ -38,6 +39,7 @@ import {
   noMoreOf,
   planFor,
   rulesFor,
+  wastedOnActive,
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
@@ -46,6 +48,7 @@ import { holds, matches } from './conditions';
 import {
   accelerationScore,
   drawScore,
+  keyAttackThisTurn,
   keyEnergy,
   keyPromotionScore,
   keyTargetOrder,
@@ -573,7 +576,55 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
       ? 2000000 - prizeValue(state, pokemon) * 300000
       : 0;
   const sacrificed = ready ? 0 : sacrifice(state, me, plan, pokemon);
-  return score + bonus - risk + sparing + sacrificed;
+  return score + bonus - risk + sparing + sacrificed - lineGuard(state, me, plan, pokemon);
+}
+
+/**
+ * For a deck with a key attack (Dragapult), what promotion weighs beyond the usual score, subtracted from it:
+ * - a key attacker that can't attack yet goes in front as a wall while the opponent can't Knock it Out next turn
+ *   (Dragapult ex's 320 HP soaks Aura Jab), ahead of single-Prize walls (+0.3 against Mega Lucario);
+ * - Dreepy and Drakloak go in front last, unless it becomes the key attacker this turn and attacks: Lucario
+ *   Knocks Out whatever is Active, and a line lost there is a Dragapult ex that never comes (+0.4);
+ * - a 2-Prize Pokemon that doesn't attack (Meowth ex, Fezandipiti ex) goes in front last of all (+0.4).
+ */
+function lineGuard(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+): number {
+  if (!plan.keyAttack) return 0;
+  const key = plan.keyAttack.pokemon;
+  const name = pokemon.card.name;
+  if (name === key && threatTo(state, me, pokemon) + 30 < remainingHp(pokemon, state))
+    return -1_200_000;
+  if (attackerRank(plan, name) === null && (pokemon.card.prizeValue ?? 1) >= 2) return 4_000_000;
+  if (!preEvolutions(key).includes(name)) return 0;
+  const keyId = state.players[me].hand.find((id) => CARD_DB[id].name === key);
+  const dives =
+    !!keyId &&
+    CARD_DB[keyId].evolvesFrom === name &&
+    keyAttackThisTurn(state, me, plan, { ...pokemon, card: CARD_DB[keyId] });
+  return dives ? 0 : 3_000_000;
+}
+
+/**
+ * A card on the way to the key attacker (Drakloak) evolves a Benched Pokemon before an Active the opponent Knocks
+ * Out next turn anyway, evolved or not.
+ */
+function benchFirst(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  cardId: string,
+  targets: ('active' | number)[],
+): ('active' | number)[] {
+  const active = state.players[me].active;
+  if (!plan?.keyAttack || !active) return targets;
+  if (!preEvolutions(plan.keyAttack.pokemon).includes(CARD_DB[cardId].name)) return targets;
+  const evolved = { ...active, card: CARD_DB[cardId] };
+  if (threatTo(state, me, evolved) < remainingHp(evolved, state)) return targets;
+  return [...targets.filter((t) => t !== 'active'), ...targets.filter((t) => t === 'active')];
 }
 
 /** The most damage an attack of the Active can pay for, with this Energy card attached or not. */
@@ -668,7 +719,15 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const needed = allowed.find((id) => abilityNeeded(state, me, plan, CARD_DB[id].name) && fits(id));
   if (needed) return needed;
   const spare = player.benchLimit - player.bench.length > toFill;
-  return spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
+  const found = spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
+  // A key-attack deck's lone Active: any Basic is benched rather than lose the game to one Knock Out, the fewest
+  // Prizes first (Fezandipiti ex included; part of +0.6 against Mega Lucario, see `stranded`).
+  if (!found && plan.keyAttack && player.bench.length === 0 && state.phase === 'main') {
+    return basics
+      .slice()
+      .sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0];
+  }
+  return found;
 }
 
 /** Whether attaching this Energy to the Active would get it a Knock Out now. */
@@ -826,6 +885,12 @@ function nextAbility(
         !(basicsComing && /search your deck for[^.]*Evolution/i.test(ability.effect)) &&
         (!onlyActive || worksOnlyActive(ability)) &&
         mayUseAbility(state, me, rulesFor(plan), pokemon!) &&
+        // (An Active that shuffles itself away with nothing on the Bench loses the game: Dudunsparce's Run Away Draw.)
+        !(
+          target === 'active' &&
+          player.bench.length === 0 &&
+          /shuffle this Pok[eé]mon/i.test(ability.effect)
+        ) &&
         abilityUnavailableReason(state, me, target, index) === null
       ) {
         found.push({
@@ -919,7 +984,13 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   // Evolve anything that can evolve (Active first, then the Bench).
   const targets: ('active' | number)[] = ['active', ...player.bench.map((_, index) => index)];
   for (const cardId of evolutionOrder(state, me)) {
-    for (const target of keyTargetOrder(state, me, plan, cardId, targets)) {
+    for (const target of benchFirst(
+      state,
+      me,
+      plan,
+      cardId,
+      keyTargetOrder(state, me, plan, cardId, targets),
+    )) {
       if (
         canEvolve(state, me, cardId, target) &&
         (!plan || mayEvolve(state, me, plan, cardId, target))
@@ -982,7 +1053,8 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
       (id) =>
         CARD_DB[id].supertype === 'Energy' &&
         !(plan?.attach ?? []).some((rule) => rule.card && matches(plan!, rule.card, id)) &&
-        !(plan?.keyAttack && keyEnergy(plan, id) && !energyGoal(state, plan, active)),
+        !(plan?.keyAttack && keyEnergy(plan, id) && !energyGoal(state, plan, active)) &&
+        !(plan && keyEnergy(plan, id) && wastedOnActive(state, me, plan, id)),
     );
     return energyCard
       ? { type: 'AttachEnergy', player: me, cardId: energyCard, target: 'active' }

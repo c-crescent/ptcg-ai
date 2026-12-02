@@ -308,6 +308,11 @@ export interface DeckStrategy {
    */
   gustToStall?: boolean;
   /**
+   * Late in the game, a Pokemon worth the opponent's last Prizes is never benched for its Ability, whatever its
+   * draw may bring (Fezandipiti ex with 2 Prizes left to them: a gust ends the game).
+   */
+  guardLastPrizes?: boolean;
+  /**
    * The attack the deck is built around (Phantom Dive), and what serves it (see `keyAttack.ts`): its attacker is
    * evolved into only when it can use it that turn; `draws` (Recon Directive) keep the Energy that brings it this
    * turn first; `accelerators` (Crispin) take the missing type first; `keepOne` is the drawing Pokemon to keep one
@@ -331,9 +336,9 @@ export interface DeckStrategy {
   };
   /**
    * A Pokemon to retreat into early in the game for its attack (Budew's Itchy Pollen), while the bot's turn is
-   * at most `turns` and the retreat costs at most `maxRetreat`.
+   * at most `turns` and the retreat costs at most `maxRetreat`, and the Active isn't one of `except`.
    */
-  earlyLead?: { card: CardName; turns: number; maxRetreat: number };
+  earlyLead?: { card: CardName; turns: number; maxRetreat: number; except?: CardName[] };
   /**
    * Where an Energy for the turn's attachment ranks among the board's wants when searching or drawing to the
    * hand with none in hand: just behind the board piece of this rank (2 = after the first three).
