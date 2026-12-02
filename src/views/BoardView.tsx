@@ -54,6 +54,7 @@ import {
 } from '../engine/abilities';
 import { heldAttachable, paysChoiceCost } from '../engine/choice';
 import { energyFrom } from '../engine/passives';
+import { usePortrait } from '../ui/usePortrait';
 import type {
   ChoiceOption,
   PendingAttach,
@@ -64,8 +65,21 @@ import type {
 
 /** Every card is 17vh tall (width = 17vh * 5/7). */
 const BOARD_STYLE = {
-  '--cw': 'calc(17vh * 5 / 7)',
+  '--cwb': 'calc(17vh * 5 / 7)',
+  '--cw': 'var(--cwb)',
   '--side': 'calc(var(--cw) + 0.75rem)',
+} as CSSProperties;
+
+/**
+ * Phone held upright: each Bench is two rows of --cols cards with the side columns beside it. The board card
+ * size fits the height (two benches of
+ * two rows, the two Actives at 1.2x, the hand).
+ */
+const PORTRAIT_STYLE = {
+  '--cwb': 'min(calc((100dvh - 8.5rem) / 10.5), calc((100vw - 7rem) / var(--cols)))',
+  '--cw': 'var(--cwb)',
+  // Fixed, so the Bench between the side columns can be measured without feeding back into it.
+  '--side': '3.25rem',
 } as CSSProperties;
 
 /** Hovering any card shows it at full size in the dead space left of the stadium. */
@@ -343,7 +357,10 @@ function Count({ n }: { n: number }) {
  * growing the block. Cards fill row by row, so the block keeps its size as prizes are taken.
  */
 function Prizes({ count, owner }: { count: number; owner: PlayerId }) {
-  const align = ['start', 'center', 'end'] as const;
+  // Upright phones: a narrow, tall side column, so the prizes are 2 wide and 3 high.
+  const portrait = usePortrait();
+  const cols = portrait ? 2 : 3;
+  const align = portrait ? (['start', 'end'] as const) : (['start', 'center', 'end'] as const);
   const animations = useGameStore((s) => s.animations);
   // Prize cards that were just taken stay in their spot until their turn, then lift off and fly towards their
   // owner's hand.
@@ -395,14 +412,16 @@ function Prizes({ count, owner }: { count: number; owner: PlayerId }) {
     });
   }, [count, animations, owner]);
   return (
-    <div className="relative grid h-full w-full grid-cols-3 grid-rows-2 gap-0.5">
+    <div
+      className={`relative grid h-full w-full gap-0.5 ${portrait ? 'grid-cols-2 grid-rows-3' : 'grid-cols-3 grid-rows-2'}`}
+    >
       {Array.from({ length: Math.min(count, 6) }).map((_, i) => (
         <div
           key={i}
           style={{
             height: '100%',
             aspectRatio: '5 / 7',
-            justifySelf: align[i % 3],
+            justifySelf: align[i % cols],
             ...(dealing && i >= dealing.from && i < dealing.to && dealing.delay !== null
               ? { animationDelay: `${dealing.delay + (i - dealing.from) * 110}ms` }
               : {}),
@@ -424,9 +443,9 @@ function Prizes({ count, owner }: { count: number; owner: PlayerId }) {
           style={{
             height: '100%',
             aspectRatio: '5 / 7',
-            justifySelf: align[slot % 3],
-            gridColumn: (slot % 3) + 1,
-            gridRow: Math.floor(slot / 3) + 1,
+            justifySelf: align[slot % cols],
+            gridColumn: (slot % cols) + 1,
+            gridRow: Math.floor(slot / cols) + 1,
             zIndex: 60,
             ...(delay !== null ? { animationDelay: `${delay}ms` } : {}),
           }}
@@ -648,11 +667,13 @@ function DiscardPanel({
   );
 }
 
-function SideStack({ children }: { children: ReactNode }) {
+function SideStack({ children, column }: { children: ReactNode; column?: boolean }) {
+  // `column`: upright phones, where the column is too narrow for two things side by side.
+  const portrait = usePortrait() && column;
   return (
     <div
       style={{ width: 'var(--side)' }}
-      className="flex shrink-0 items-center justify-center gap-1 rounded-lg border border-white/15 bg-black/30 p-1"
+      className={`flex shrink-0 items-center justify-center gap-1 rounded-lg border border-white/15 bg-black/30 p-1 ${portrait ? 'flex-col' : ''}`}
     >
       {children}
     </div>
@@ -2099,6 +2120,7 @@ function useBenchSpace() {
 }
 
 function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
+  const portrait = usePortrait();
   const player = useGameStore((s) => s.state.players[id]);
   const inSetup = useGameStore((s) => s.state.phase === 'setup');
   const isMe = id === 'player';
@@ -2117,17 +2139,33 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
         style={{
           ...dropHighlight(benchDrop.valid, benchDrop.over),
           // Card size here: the board's, or smaller when the Bench would not fit.
-          ...(space
+          ...(space && portrait
+            ? {
+                '--cw': `min(var(--cwb), calc((${space}px - (var(--cols) - 1) * 0.5rem - 0.5rem - 2px) / (var(--cols) + var(--attach) * 0.2)))`,
+              }
+            : {}),
+          ...(space && !portrait
             ? {
                 '--cw': `min(calc(17vh * 5 / 7), calc((${space}px - (var(--slots) - 1) * 0.5rem - 0.5rem - 2px) / (var(--slots) + var(--attach) * 0.2)))`,
               }
             : {}),
           // The row keeps its height when the cards shrink (17vh is a full-size card).
-          minHeight: 'calc(17vh + 0.75rem)',
+          minHeight: portrait ? 'calc(var(--cw) * 2.8 + 1rem)' : 'calc(17vh + 0.75rem)',
           // Room for --slots cards (+ gaps, padding, border) plus the strips of every attached card
           // (--attach, the larger of the two benches' totals, so both rows stay aligned).
-          width: `calc(var(--slots) * var(--cw) + (var(--slots) - 1) * 0.5rem + 0.5rem + 2px + var(--attach) * ${POKE})`,
+          // Upright phones: the Bench takes all the room between the side columns and wraps into two rows.
+          width: portrait
+            ? 'auto'
+            : `calc(var(--slots) * var(--cw) + (var(--slots) - 1) * 0.5rem + 0.5rem + 2px + var(--attach) * ${POKE})`,
           flexShrink: 1,
+          ...(portrait
+            ? {
+                flex: '1 1 0',
+                flexWrap: 'wrap',
+                alignContent: 'flex-start',
+                justifyContent: 'center',
+              }
+            : {}),
         }}
         // (Not clipped: an Ability's name rises above the Bench and can be wider than its card.)
         className="flex min-w-0 items-start gap-2 rounded-lg border border-white/15 bg-black/30 p-1"
@@ -2142,7 +2180,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
           />
         ))}
       </div>
-      <SideStack>
+      <SideStack column>
         {mirrored ? (
           <>
             <div className="flex flex-col gap-1">
@@ -2174,12 +2212,16 @@ function ActiveRow({ id }: { id: PlayerId }) {
   const active = useGameStore((s) => s.state.players[id].active);
   const inSetup = useGameStore((s) => s.state.phase === 'setup');
   const hidden = inSetup && id === 'bot';
+  const portrait = usePortrait();
   // During setup your Active spot accepts a dragged Basic Pokemon (replacing the current Active).
   const drop = useDropTarget((state, cardId) =>
     id === 'player' ? dropOnActiveSpot(state, cardId) : null,
   );
   return (
-    <div className="flex justify-center">
+    <div
+      className="flex justify-center"
+      style={portrait ? ({ '--cw': 'calc(var(--cwb) * 1.2)' } as CSSProperties) : undefined}
+    >
       <div {...drop.handlers} data-active-spot={id} style={dropHighlight(drop.valid, drop.over)}>
         {active ? (
           <PokemonUnit
@@ -2507,6 +2549,8 @@ function TurnControls() {
   const busy = useGameStore((s) => s.busy);
   const endTurn = useGameStore((s) => s.endTurn);
   const dispatch = useGameStore((s) => s.dispatch);
+  // Upright phones: the side column is narrow, so the controls get their own width and the labels wrap.
+  const portrait = usePortrait();
 
   let captions: string[] = [];
   let buttons: ReactNode;
@@ -2577,8 +2621,10 @@ function TurnControls() {
   return (
     <div
       data-turn-controls
-      className="absolute right-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2"
-      style={{ width: 'var(--side)' }}
+      className={`absolute right-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2 ${
+        portrait ? '[&>button]:whitespace-normal [&>button]:px-2' : ''
+      }`}
+      style={{ width: portrait ? '4.5rem' : 'var(--side)' }}
     >
       {captions.length > 0 && (
         <div className="text-center text-[11px] leading-snug text-slate-400">
@@ -2788,7 +2834,8 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
     return () => observer.disconnect();
   }, [onHeight]);
   // Same horizontal inset as the bench rows: side column + the row gap (0.75rem).
-  const inset = 'calc(var(--side) + 0.75rem)';
+  const portrait = usePortrait();
+  const inset = portrait ? '0px' : 'calc(var(--side) + 0.75rem)';
   return (
     <div
       ref={sectionRef}
@@ -3162,6 +3209,8 @@ function GameLog({ className }: { className: string }) {
  */
 function LogDock() {
   const [open, setOpen] = useState(false);
+  // Upright phones: in the top bar, opposite the menu button.
+  const portrait = usePortrait();
   return (
     <>
       <button
@@ -3169,18 +3218,21 @@ function LogDock() {
         aria-label={open ? 'Hide history' : 'Show history'}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="absolute right-0 top-0 z-50 rounded bg-amber-400 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow hover:bg-amber-300"
+        className={`${portrait ? 'fixed right-2 top-2' : 'absolute right-0 top-0'} z-50 rounded bg-amber-400 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow hover:bg-amber-300`}
       >
         {open ? 'Close' : 'Log'}
       </button>
       {open && (
-        <GameLog className="absolute bottom-0 right-0 top-9 z-40 flex w-60 bg-slate-950/95 shadow-2xl" />
+        <GameLog
+          className={`${portrait ? 'fixed inset-x-2 bottom-2 top-11' : 'absolute bottom-0 right-0 top-9 w-60'} z-40 flex bg-slate-950/95 shadow-2xl`}
+        />
       )}
     </>
   );
 }
 
 export function BoardView() {
+  const portrait = usePortrait();
   // Room for 5 bench cards by default; grows (up to 8) only when a card effect raises either
   // player's bench limit, so both bench rows stay aligned and the board stays centred.
   const slots = useGameStore((s) =>
@@ -3435,19 +3487,26 @@ export function BoardView() {
               <DiscardContext.Provider value={openDiscard}>
                 <StadiumContext.Provider value={openStadium}>
                   <DragContext.Provider value={drag}>
-                    <div className="relative flex gap-3" style={{ height: 'calc(100vh - 1rem)' }}>
+                    <div
+                      className="relative flex gap-3"
+                      // (Phones have a top bar for the menu and log buttons: main's pt-10.)
+                      style={{ height: portrait ? 'calc(100dvh - 3rem)' : 'calc(100dvh - 1rem)' }}
+                    >
                       <div
                         style={
                           {
-                            ...BOARD_STYLE,
+                            ...(portrait ? PORTRAIT_STYLE : BOARD_STYLE),
                             '--slots': slots,
+                            '--cols': Math.ceil(slots / 2),
                             '--attach': attach,
                           } as CSSProperties
                         }
                         className="flex min-w-0 flex-1 flex-col gap-1"
                       >
                         {/* The board's width is set by the bench; the hand below is independent of it. */}
-                        <div className="mx-auto flex min-h-0 w-fit max-w-full flex-1 flex-col gap-1">
+                        <div
+                          className={`mx-auto flex min-h-0 max-w-full flex-1 flex-col gap-1 ${portrait ? 'w-full' : 'w-fit'}`}
+                        >
                           <BenchRow id="bot" mirrored />
                           <MiddleSection onHeight={setPreviewHeight} />
                           <BenchRow id="player" />

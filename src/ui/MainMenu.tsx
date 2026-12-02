@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useNarrow } from './usePortrait';
 import { useGameStore, type View } from '../store/gameStore';
 
 function PlayIcon() {
@@ -139,8 +140,10 @@ function BoardDrawer() {
 export function MainMenu() {
   const view = useGameStore((s) => s.view);
   const setView = useGameStore((s) => s.setView);
+  // Phones: no room for a sidebar, so every view uses the drawer.
+  const narrow = useNarrow();
 
-  if (view === 'board') return <BoardDrawer />;
+  if (view === 'board' || narrow) return <BoardDrawer />;
 
   if (view !== 'play') {
     return (

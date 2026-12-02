@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react';
 import { useGameStore } from '../store/gameStore';
 import { isAnimationBusy, useAnimationsBusy } from '../ui/animationQueue';
 import { Presence } from '../ui/Presence';
@@ -14,10 +22,11 @@ import {
   type SearchChoice,
 } from '../engine/search';
 import type { PendingSearch } from '../engine/types';
+import { usePortrait } from '../ui/usePortrait';
 import { CardPopup } from './PokemonPopup';
 
-/** Card height in the carousel. */
-const CARD_HEIGHT = '30vh';
+/** Card height in the carousel (smaller than it was, so more cards are in view). */
+const CARD_HEIGHT = '22vh';
 
 function describeScope(search: PendingSearch): string {
   if (search.scope.kind === 'all') return 'Search your deck';
@@ -43,7 +52,10 @@ function CarouselCard({
   order,
   onToggle,
   onInfo,
+  grid,
 }: {
+  /** In the portrait grid the card fills its cell instead of having a fixed height. */
+  grid?: boolean;
   choice: SearchChoice;
   /** Where the card is in the deck, shown when only the top or bottom is looked at. */
   position: string | null;
@@ -59,10 +71,10 @@ function CarouselCard({
     <div
       data-valid={choice.valid}
       data-selected={selected}
-      className={`relative shrink-0 snap-center transition-transform duration-150 ${
-        selected ? '-translate-y-2' : ''
-      }`}
-      style={{ height: CARD_HEIGHT, aspectRatio: '5 / 7' }}
+      className={`relative transition-transform duration-150 ${
+        grid ? 'w-full' : 'shrink-0 snap-center'
+      } ${selected ? '-translate-y-1' : ''}`}
+      style={grid ? { aspectRatio: '5 / 7' } : { height: CARD_HEIGHT, aspectRatio: '5 / 7' }}
     >
       <button
         type="button"
@@ -211,6 +223,7 @@ export function DeckSearchPopup() {
     return () => window.removeEventListener('resize', measure);
   }, [measure, view?.choices.length]);
 
+  const portrait = usePortrait();
   const canSkip = Boolean(view && view.limits.min === 0);
   const submit = useCallback(
     (indices: number[]) => dispatch({ type: 'ResolveSearch', player: 'player', picks: indices }),
@@ -292,7 +305,7 @@ export function DeckSearchPopup() {
           aria-modal="true"
           aria-label={`${search.source}: ${describeScope(search)}`}
         >
-          <div className="flex max-h-full w-full max-w-[min(72rem,96vw)] flex-col gap-3 rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl">
+          <div className="flex max-h-full min-h-0 w-full max-w-[min(72rem,96vw)] flex-col gap-3 rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 className="text-lg font-bold text-slate-100">{search.source}</h2>
               <span className="text-sm text-slate-400">{describeScope(search)}</span>
@@ -308,52 +321,30 @@ export function DeckSearchPopup() {
               {instruction} {rest}
             </p>
 
-            <div className="relative flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => scrollBy(-1)}
-                disabled={edges.start}
-                aria-label="Previous cards"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
-              >
-                ‹
-              </button>
+            {portrait ? (
               <div
-                ref={trackRef}
-                onScroll={measure}
-                onPointerDown={onTrackDown}
-                onPointerMove={onTrackMove}
-                onPointerUp={onTrackUp}
-                onPointerCancel={onTrackUp}
-                onClickCapture={(event) => {
-                  if (drag.current.moved) {
-                    event.stopPropagation();
-                    event.preventDefault();
-                  }
-                }}
-                className={`flex min-w-0 flex-1 items-center gap-3 overflow-x-auto px-2 py-4 ${
-                  dragging ? 'cursor-grabbing select-none' : 'snap-x cursor-grab'
-                }`}
+                className="grid min-h-0 flex-1 grid-cols-3 content-start gap-2 overflow-y-auto overscroll-contain px-1 py-2"
                 style={{ scrollbarWidth: 'thin', scrollbarColor: '#475569 transparent' }}
               >
                 {choices.length === 0 && (
-                  <p className="w-full py-10 text-center text-sm text-slate-400">
+                  <p className="col-span-full py-10 text-center text-sm text-slate-400">
                     There are no cards to look at.
                   </p>
                 )}
                 {choices.map((choice, position) => (
-                  <div key={choice.index} className="flex items-center gap-3">
+                  <Fragment key={choice.index}>
                     {position === firstInvalid && position > 0 && (
                       <div
-                        className="mx-1 flex shrink-0 flex-col items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
+                        className="col-span-full flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
                         aria-hidden
                       >
-                        <span className="h-16 w-px bg-white/20" />
-                        <span className="[writing-mode:vertical-rl]">Can’t choose</span>
-                        <span className="h-16 w-px bg-white/20" />
+                        <span className="h-px flex-1 bg-white/20" />
+                        Can’t choose
+                        <span className="h-px flex-1 bg-white/20" />
                       </div>
                     )}
                     <CarouselCard
+                      grid
                       choice={blocked(choice) ? { ...choice, valid: false } : choice}
                       position={positionLabel(choice)}
                       selected={picks.includes(choice.index)}
@@ -361,19 +352,79 @@ export function DeckSearchPopup() {
                       onToggle={() => toggle(choice.index)}
                       onInfo={() => setInfo(choice.cardId)}
                     />
-                  </div>
+                  </Fragment>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => scrollBy(1)}
-                disabled={edges.end}
-                aria-label="Next cards"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
-              >
-                ›
-              </button>
-            </div>
+            ) : (
+              <div className="relative flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollBy(-1)}
+                  disabled={edges.start}
+                  aria-label="Previous cards"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
+                >
+                  ‹
+                </button>
+                <div
+                  ref={trackRef}
+                  onScroll={measure}
+                  onPointerDown={onTrackDown}
+                  onPointerMove={onTrackMove}
+                  onPointerUp={onTrackUp}
+                  onPointerCancel={onTrackUp}
+                  onClickCapture={(event) => {
+                    if (drag.current.moved) {
+                      event.stopPropagation();
+                      event.preventDefault();
+                    }
+                  }}
+                  className={`flex min-w-0 flex-1 items-center gap-3 overflow-x-auto px-2 py-4 ${
+                    dragging ? 'cursor-grabbing select-none' : 'snap-x cursor-grab'
+                  }`}
+                  style={{ scrollbarWidth: 'thin', scrollbarColor: '#475569 transparent' }}
+                >
+                  {choices.length === 0 && (
+                    <p className="w-full py-10 text-center text-sm text-slate-400">
+                      There are no cards to look at.
+                    </p>
+                  )}
+                  {choices.map((choice, position) => (
+                    <div key={choice.index} className="flex items-center gap-3">
+                      {position === firstInvalid && position > 0 && (
+                        <div
+                          className="mx-1 flex shrink-0 flex-col items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
+                          aria-hidden
+                        >
+                          <span className="h-16 w-px bg-white/20" />
+                          <span className="[writing-mode:vertical-rl]">Can’t choose</span>
+                          <span className="h-16 w-px bg-white/20" />
+                        </div>
+                      )}
+                      <CarouselCard
+                        choice={blocked(choice) ? { ...choice, valid: false } : choice}
+                        position={positionLabel(choice)}
+                        selected={picks.includes(choice.index)}
+                        order={
+                          search.destination === 'top' ? picks.indexOf(choice.index) + 1 : null
+                        }
+                        onToggle={() => toggle(choice.index)}
+                        onInfo={() => setInfo(choice.cardId)}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => scrollBy(1)}
+                  disabled={edges.end}
+                  aria-label="Next cards"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xl text-white ring-1 ring-white/30 transition-colors hover:bg-slate-700 disabled:opacity-30"
+                >
+                  ›
+                </button>
+              </div>
+            )}
 
             <div className="flex items-center gap-3">
               <span className={`text-xs ${over || missing ? 'text-red-400' : 'text-slate-500'}`}>

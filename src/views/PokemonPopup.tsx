@@ -17,6 +17,7 @@ import {
   retreatCostOf,
 } from '../engine/passives';
 import { describeEffects } from '../engine/lasting';
+import { usePortrait } from '../ui/usePortrait';
 import { attackCostOf } from '../engine/passives';
 import { toolsActive } from '../engine/tools';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
@@ -223,15 +224,20 @@ function PopupShell({
   onClose: () => void;
   children: ReactNode;
 }) {
+  // Upright phones: the art on top and the details (attacks, Abilities, retreat) below it, full width, so
+  // the rows are big enough to tap. The whole popup scrolls when it is taller than the screen.
+  const portrait = usePortrait();
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-label={label}
     >
       <div
-        className="flex max-w-full gap-5 rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl"
+        className={`flex max-w-full rounded-2xl border border-white/10 bg-[#0b0e14] p-4 shadow-2xl ${
+          portrait ? 'max-h-full w-full flex-col items-center gap-3 overflow-y-auto' : 'gap-5'
+        }`}
         onClick={(event) => event.stopPropagation()}
       >
         {src ? (
@@ -239,7 +245,10 @@ function PopupShell({
             src={src}
             alt={alt}
             draggable={false}
-            style={{ height: imageHeight, aspectRatio: '5 / 7' }}
+            style={{
+              height: portrait ? `min(${imageHeight}px, 36dvh)` : imageHeight,
+              aspectRatio: '5 / 7',
+            }}
             className="max-w-none shrink-0 rounded-xl shadow-lg shadow-black/60"
           />
         ) : null}
@@ -265,10 +274,14 @@ function AttachmentDetails({
   imageHeight: number;
   onClose: () => void;
 }) {
+  const portrait = usePortrait();
   const subtype = (card.subtypes ?? []).includes('Special') ? 'Special Energy' : 'Basic Energy';
   const label = kind === 'tool' ? 'Pokémon Tool' : subtype;
   return (
-    <div className="flex w-[min(28rem,60vw)] flex-col gap-2" style={{ height: imageHeight }}>
+    <div
+      className={`flex flex-col gap-2 ${portrait ? 'w-full' : 'w-[min(28rem,60vw)]'}`}
+      style={portrait ? undefined : { height: imageHeight }}
+    >
       <div className="flex items-start gap-2">
         <div className="min-w-0">
           <h2 className="truncate text-lg font-bold text-slate-100">
@@ -330,6 +343,7 @@ export function CardPopup({
   imageHeight: number;
   onClose: () => void;
 }) {
+  const portrait = usePortrait();
   const card = CARD_DB[cardId];
   const src = useCardImageSrc(cardId);
   useEffect(() => {
@@ -349,7 +363,10 @@ export function CardPopup({
       imageHeight={imageHeight}
       onClose={onClose}
     >
-      <div className="flex w-[min(28rem,60vw)] flex-col gap-2" style={{ height: imageHeight }}>
+      <div
+        className={`flex flex-col gap-2 ${portrait ? 'w-full' : 'w-[min(28rem,60vw)]'}`}
+        style={portrait ? undefined : { height: imageHeight }}
+      >
         <div className="flex items-start gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-bold text-slate-100">
@@ -458,6 +475,7 @@ export function PokemonPopup({
   /** Start retreating: the panel closes and the player clicks the Benched Pokemon to switch in. */
   onRetreat: (discardEnergy: number[] | undefined) => void;
 }) {
+  const portrait = usePortrait();
   const state = useGameStore((s) => s.state);
   const dispatch = useGameStore((s) => s.dispatch);
   const owner = state.players[popup.owner];
@@ -520,7 +538,10 @@ export function PokemonPopup({
       imageHeight={imageHeight}
       onClose={onClose}
     >
-      <div className="flex w-[min(28rem,60vw)] flex-col gap-2" style={{ height: imageHeight }}>
+      <div
+        className={`flex flex-col gap-2 ${portrait ? 'w-full' : 'w-[min(28rem,60vw)]'}`}
+        style={portrait ? undefined : { height: imageHeight }}
+      >
         <div className="flex items-start gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-bold text-slate-100">
