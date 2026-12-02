@@ -8,7 +8,7 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
-- **"Show bot's hand"** in the game menu (testing aid, remembered between visits): the bot's hand face up in a
+- **"Show bot's hand"** in the game menu (testing aid, remembered between visits): the bot's hand face up in
   the empty space right of the End Turn button, to check its decisions.
 - **Export the history log**: an Export button in the History panel downloads the game as a text file (seed,
   deck names, winner, then every turn), to share test games and discuss the bot's play.
