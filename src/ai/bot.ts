@@ -723,6 +723,17 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   return found;
 }
 
+/**
+ * Experiment `swap-pay`: the retreat the plan wants brings up a key attacker that can't use the key attack this turn
+ * (Dragapult ex short of Energy, for Jet Headbutt): the turn's attachment isn't spent paying for it.
+ */
+function unreadyKeySwap(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+  if (!plan?.keyAttack) return false;
+  const index = wantedSwap(state, me, plan);
+  const target = index === null ? undefined : state.players[me].bench[index];
+  return !!target && target.card.name === plan.keyAttack.pokemon && !keyAttackThisTurn(state, me, plan, target);
+}
+
 /** Whether attaching this Energy to the Active would get it a Knock Out now. */
 function knockOutWith(state: GameState, me: PlayerId, cardId: string): boolean {
   const after = applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' });
@@ -1015,8 +1026,12 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   const attachment = (): Action | null => {
     if (!active || state.turnFlags.energyAttached) return null;
     // The turn's Energy pays the retreat when it is the last one needed, so a set-up attacker can come up.
-    const toRetreat = player.hand.find((id) => CARD_DB[id].supertype === 'Energy');
-    if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
+    const energies = player.hand.filter((id) => CARD_DB[id].supertype === 'Energy');
+    // (Experiment `lead-dark`: an Energy the key attack doesn't need pays first.)
+    const toRetreat =
+      (exp('lead-dark') && plan?.keyAttack ? energies.find((id) => !keyEnergy(plan, id)) : undefined) ??
+      energies[0];
+    if (toRetreat && retreatEnergyWanted(state, me, plan) === 1 && !(exp('swap-pay') && unreadyKeySwap(state, me, plan))) {
       return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
     }
     const toAttacker = plan

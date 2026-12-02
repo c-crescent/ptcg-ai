@@ -61,7 +61,15 @@ it.skipIf(!env.FUNNEL)('funnel', () => {
       if (who === seat && s.turn === seat && (a.type === 'EndTurn' || a.type === 'Attack') && ourTurn <= 4) {
         const name = a.type === 'Attack' ? s.players[seat].active?.card.attacks?.[a.attackIndex]?.name : '';
         if (name === 'Phantom Dive') dived = true;
-        if (!dived && ends.length < ourTurn) ends.push(lineState(s, seat));
+        if (!dived && ends.length < ourTurn) {
+          ends.push(lineState(s, seat));
+          // FUNNEL_DETAIL=3: the hand and board when the turn ends with a Dragapult ex short of Energy.
+          if (env.FUNNEL_DETAIL && ourTurn === Number(env.FUNNEL_DETAIL) && ends[ourTurn - 1].startsWith('Dragapult ex in play') && !ends[ourTurn - 1].includes('FP')) {
+            const p = s.players[seat];
+            const mon = (x: NonNullable<typeof p.active>) => `${x.card.name}[${energyOn(s, x).join('')}]`;
+            console.log(`DETAIL ${i} attached:${s.turnFlags.energyAttached} sup:${s.turnFlags.supporterPlayed} | hand: ${p.hand.map((id) => CARD_DB[id].name).join(', ')} | ${[p.active, ...p.bench].filter((x) => !!x).map((x) => mon(x!)).join(' ')} | discard E: ${p.discard.filter((id) => CARD_DB[id].supertype === 'Energy').map((id) => CARD_DB[id].name[0]).join('')}`);
+          }
+        }
       }
       s = applyAction(s, a);
     }

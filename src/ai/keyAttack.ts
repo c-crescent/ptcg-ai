@@ -1,4 +1,5 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
+import { exp } from './exp';
 import { canEvolve } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
@@ -291,6 +292,10 @@ export function keySwapAllowed(
   pokemon: PokemonInPlay,
 ): boolean {
   const key = plan.keyAttack;
+  // (Experiment `swap-key`: without walls too, a key attacker comes up only to use the key attack this turn.)
+  if (key && !key.walls && exp('swap-key') && pokemon.card.name === key.pokemon) {
+    return keyAttackThisTurn(state, me, plan, pokemon);
+  }
   if (!key?.walls) return true;
   if (pokemon.card.name === key.keepOne) return false;
   if (pokemon.card.name === key.pokemon) return keyAttackThisTurn(state, me, plan, pokemon);

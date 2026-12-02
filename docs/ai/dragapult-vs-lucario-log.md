@@ -121,6 +121,11 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `line-search`: Dreepy and Drakloak searched first all game, not only on turns 1-2 | 58.2 | +0.1 ± 0.2 | no |
 | **`lone` + `lead-munk` + `ex-last` + `evo-survive`** | **60.2** | **+2.1 ± 0.6** | candidate A2: held-out check next |
 | **Held-out check of A2** (seeds 300000+, 4000 games) | **60.5 ± 0.8** (62.3 first / 58.8 second) | **+1.8 ± 0.6 vs A1 on the same seeds (58.7); +8.5 ± 0.8 vs the starting bot (52.0)** | **adopted as the default (A2)**; the rejected switches of batches 13-17 were removed from the code |
+| **Batch 18: on top of the A2 candidate (60.2)** | | | |
+| `keep-drak`: no Lillie's Determination or Judge while the hand holds the Drakloak for a Dreepy in play and no Drakloak is in play (read game 100017: two Drakloak shuffled away on turn 2) | 59.6 | -0.6 ± 0.3 | no: the 6-8 card draw is worth more |
+| `lone-ns` + `rad-safe`: a stranded Active also takes a Basic back with Night Stretcher; Dudunsparce's Run Away Draw (which shuffles Dudunsparce into the deck) never used by the Active with an empty Bench (read game 101023: that lost the game on the spot) | 60.3 | 0.0 ± 0.1 | `rad-safe` kept as a correctness fix (25 games changed) |
+| `fez-race`: a Pokemon worth the opponent's last Prizes (Fezandipiti ex at 2 left) is never benched for its draw (read game 100038: benched at 3-2, gusted for the game) | 60.5 | +0.2 ± 0.1 | candidate (29 games changed) |
+| `own-first` + `judge-draw`: Judge as a draw when the hand is down to 3 cards and holds no Lillie's (the deck's own rule ahead of the general "only into a hand of 6+") | 60.5 | +0.3 ± 0.2 | candidate |
 
 ## Analysis notes
 
