@@ -249,6 +249,15 @@ export function drawScore(
     if (supporterWanted) return 150;
     return null;
   }
+  // Experiment (`recon-ruins`): Risky Ruins, while it isn't in play or in hand (its 2 counters let Phantom Dive's
+  // 6 Knock Out an 80-HP Basic).
+  if (
+    exp('recon-ruins') &&
+    card.name === 'Risky Ruins' &&
+    (state.stadium ? CARD_DB[state.stadium].name : null) !== 'Risky Ruins' &&
+    !side.hand.some((id) => CARD_DB[id].name === 'Risky Ruins')
+  )
+    return -200;
   if (supporterWanted && card.subtypes?.includes('Supporter')) return -140;
   return null;
 }

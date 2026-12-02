@@ -227,6 +227,7 @@ export const dragapult: DeckStrategy = {
           ]
         : []),
     ...(exp('ruins-gm') ? [{ card: 'Risky Ruins', use: 'prefer' as const, when: { stadium: 'Gravity Mountain' } }] : []),
+    ...(exp('ruins-prefer') ? [{ card: 'Risky Ruins', use: 'prefer' as const }] : []),
     ...stampRules(),
     ...judgeRules(),
   ],
@@ -247,7 +248,7 @@ export const dragapult: DeckStrategy = {
         },
         note: 'a second Budew',
       },
-      ...(exp('ruins-counter') || exp('ruins-keep1')
+      ...(exp('ruins-counter') || exp('ruins-keep1') || exp('ruins-nodiscard')
         ? []
         : [
             {

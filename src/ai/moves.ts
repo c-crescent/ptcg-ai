@@ -36,7 +36,7 @@ import {
   noMoreOf,
   preEvolutions,
 } from './plan';
-import { isExposed, prizeValue } from './prizeMap';
+import { costsTheGame, isExposed, prizeValue } from './prizeMap';
 import {
   DISCARD_COST,
   gustTarget,
@@ -110,6 +110,14 @@ export function wantedSwap(
       // A damaged one steps back only for a healthy copy of itself.
       if (stepBack) {
         return rank < 2 && pokemon.card.name === active.card.name && !isDamaged(state, pokemon);
+      }
+      // Experiment (`swap-better`): a liability that must leave goes only to something better off in front: not a
+      // Dreepy or Drakloak that won't attack, nor a Pokemon whose Knock Out costs the game just the same.
+      if (exp('swap-better') && rank === 2 && !flee && !trapped) {
+        const line = plan.keyAttack ? preEvolutions(plan.keyAttack.pokemon) : [];
+        if (line.includes(pokemon.card.name) && !keyReady(state, me, plan, pokemon)) return false;
+        if (costsTheGame(state, me, pokemon) && threatTo(state, me, pokemon) >= remainingHp(pokemon, state))
+          return false;
       }
       if (flee && rank === 2) {
         // Somewhere cheaper: a single-Prize Pokemon outside the key attacker's line.

@@ -40,6 +40,7 @@ import {
   noMoreOf,
   planFor,
   rulesFor,
+  wastedOnActive,
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
@@ -593,15 +594,35 @@ function lineGuard(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: 
   // can't Knock it Out next turn (Dragapult ex's 320 HP soaks Aura Jab), ahead of single-Prize walls.
   if (exp('drag-tank') && name === key && threatTo(state, me, pokemon) + 30 < remainingHp(pokemon, state))
     return -1_200_000;
-  if (!exp('protect-line')) return 0;
+  // (`line-last`: the line part alone.)
+  if (!exp('protect-line') && !exp('line-last')) return 0;
   if (preEvolutions(key).includes(name)) {
     const keyId = state.players[me].hand.find((id) => CARD_DB[id].name === key);
     if (keyId && CARD_DB[keyId].evolvesFrom === name && keyAttackThisTurn(state, me, plan, { ...pokemon, card: CARD_DB[keyId] }))
       return 0;
     return 3_000_000;
   }
-  if (attackerRank(plan, name) === null && (pokemon.card.prizeValue ?? 1) >= 2) return 4_000_000;
+  if (exp('protect-line') && attackerRank(plan, name) === null && (pokemon.card.prizeValue ?? 1) >= 2) return 4_000_000;
   return 0;
+}
+
+/**
+ * Experiment (`evo-bench`): a card on the way to the key attacker (Drakloak) evolves a Benched Pokemon before an
+ * Active the opponent Knocks Out next turn anyway, evolved or not.
+ */
+function benchFirst(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  cardId: string,
+  targets: ('active' | number)[],
+): ('active' | number)[] {
+  const active = state.players[me].active;
+  if (!exp('evo-bench') || !plan?.keyAttack || !active) return targets;
+  if (!preEvolutions(plan.keyAttack.pokemon).includes(CARD_DB[cardId].name)) return targets;
+  const evolved = { ...active, card: CARD_DB[cardId] };
+  if (threatTo(state, me, evolved) < remainingHp(evolved, state)) return targets;
+  return [...targets.filter((t) => t !== 'active'), ...targets.filter((t) => t === 'active')];
 }
 
 /** The most damage an attack of the Active can pay for, with this Energy card attached or not. */
@@ -966,7 +987,7 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   // Evolve anything that can evolve (Active first, then the Bench).
   const targets: ('active' | number)[] = ['active', ...player.bench.map((_, index) => index)];
   for (const cardId of evolutionOrder(state, me)) {
-    for (const target of keyTargetOrder(state, me, plan, cardId, targets)) {
+    for (const target of benchFirst(state, me, plan, cardId, keyTargetOrder(state, me, plan, cardId, targets))) {
       if (
         canEvolve(state, me, cardId, target) &&
         (!plan || mayEvolve(state, me, plan, cardId, target))
@@ -1029,7 +1050,8 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
       (id) =>
         CARD_DB[id].supertype === 'Energy' &&
         !(plan?.attach ?? []).some((rule) => rule.card && matches(plan!, rule.card, id)) &&
-        !(plan?.keyAttack && keyEnergy(plan, id) && !energyGoal(state, plan, active)),
+        !(plan?.keyAttack && keyEnergy(plan, id) && !energyGoal(state, plan, active)) &&
+        !(plan && keyEnergy(plan, id) && wastedOnActive(state, me, plan, id)),
     );
     return energyCard
       ? { type: 'AttachEnergy', player: me, cardId: energyCard, target: 'active' }

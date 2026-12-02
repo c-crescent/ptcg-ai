@@ -52,6 +52,20 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `flee-2p`: a 2-Prize non-attacker in front under threat retreats to a 1-Prize Pokemon | 54.7 | 0.0 ± 0.1 | no (5 games changed) |
 | `crispin-early`: Crispin preferred on turns 1-2 with the line in play | 54.2 | -0.5 ± 0.4 | no |
 | `crispin-any`: Crispin always preferred | 53.3 | -1.4 ± 0.5 | no |
+| **Batch 5: on top of `no-sec` (54.7)** | | | |
+| `recon-drag`: Recon Directive takes the first Dragapult ex over a Supporter even when it can't attack this turn | 54.7 | 0.0 ± 0.1 | no |
+| `lead-free`: Budew's early lead only with a free retreat | 53.4 | -1.3 ± 0.6 | no |
+| `nolead`: no early Budew lead at all | 53.5 | -1.2 ± 0.6 | no: the turn-1/2 Item lock is worth about a point |
+| `protect-line`: the line and the 2-Prize non-attackers promoted last | 54.6 | -0.1 ± 0.4 | no |
+| `lock-any`: Budew's lead all game while no Dragapult ex can dive | 52.8 | -1.9 ± 0.4 | no |
+| **New base: `no-sec2` + `no-fez-ub`** | **56.1** | | |
+| **Batch 6: on top of it** | | | |
+| `ruins-counter`: Risky Ruins only to replace a Stadium in play (Gravity Mountain) | 52.7 | -3.5 ± 0.7 | no |
+| `ruins-keep1`: one Risky Ruins kept for Gravity Mountain | 53.3 | -2.9 ± 0.6 | no: Ruins early is worth a lot (its 2 counters let Phantom Dive's 6 Knock Out an 80-HP Basic) |
+| `board2`: board Dragapult ex x2 + Munkidori (no third Drakloak) | 54.7 | -1.5 ± 0.7 | no |
+| `munk-early`: Munkidori ahead of the third Drakloak on the board | 56.5 | +0.4 ± 0.3 | marginal |
+| `no-evolve-hold`: the last Drakloak evolves even when it can't dive that turn | 55.7 | -0.5 ± 0.5 | no |
+| `meowth-safe` | 56.0 | -0.1 ± 0.3 | no |
 
 ## Analysis notes
 

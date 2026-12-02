@@ -13,7 +13,7 @@ import type {
 import { isExposed } from './prizeMap';
 import { strategyFor } from './strategy/decks';
 import { holds } from './conditions';
-import { keyEvolutionAllowed, keyShort } from './keyAttack';
+import { keyAttacker, keyEvolutionAllowed, keyShort } from './keyAttack';
 import { threatTo } from './threat';
 import { exp } from './exp';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
@@ -274,6 +274,18 @@ export const benchNeedsEnergy = (state: GameState, me: PlayerId, plan: DeckStrat
   state.players[me].bench.some((pokemon) => (energyGoal(state, plan, pokemon)?.short ?? 0) > 0);
 
 /**
+ * Experiment (`attach-skip`): this Energy would go to waste on the Active: the opponent Knocks it Out next turn,
+ * and it doesn't bring the key attack this turn (the Active evolved into the key attacker from the hand counts).
+ */
+export function wastedOnActive(state: GameState, me: PlayerId, plan: DeckStrategy, cardId: string): boolean {
+  if (!exp('attach-skip') || !plan.keyAttack) return false;
+  const active = state.players[me].active;
+  if (!active || threatTo(state, me, active) < remainingHp(active, state)) return false;
+  const key = keyAttacker(state, me, plan);
+  return !key || keyShort(state, me, plan, [cardId], key.pokemon) !== 0;
+}
+
+/**
  * The Energy to attach this turn and where: toward an attacker's attacks. First one that lets the Active
  * attacker attack, then main attackers before secondary ones, evolved before not, the Active first, and the
  * one closest to ready. With `buildMainFirst`, arming a secondary attacker only goes first if it gets a
@@ -296,6 +308,7 @@ export function attackerEnergy(
     if (!goal || isExposed(state, me, plan, pokemon)) return [];
     const now = energyOn(state, pokemon);
     return energyCards.flatMap((cardId) => {
+      if (target === 'active' && wastedOnActive(state, me, plan, cardId)) return [];
       const then = [...now, ...energyFrom(state, pokemon, cardId)];
       const helped = goal.costs.filter((cost) => shortfall(then, cost) < shortfall(now, cost));
       if (helped.length === 0) return [];
