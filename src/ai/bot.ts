@@ -69,7 +69,6 @@ import {
   switchTarget,
   toolToAttach,
   wantedSwap,
-  retreatDiscards,
 } from './moves';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
@@ -582,33 +581,38 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
 }
 
 /**
- * Experiment (`protect-line`): the key attacker's line (Dreepy, Drakloak) and 2-Prize Pokemon that don't attack
- * (Meowth ex, Fezandipiti ex) go Active only when nothing cheaper can, unless the Pokemon becomes the key
- * attacker this turn and attacks.
+ * For a deck with a key attack (Dragapult), what promotion weighs beyond the usual score, subtracted from it:
+ * - a key attacker that can't attack yet goes in front as a wall while the opponent can't Knock it Out next turn
+ *   (Dragapult ex's 320 HP soaks Aura Jab), ahead of single-Prize walls (+0.3 against Mega Lucario);
+ * - Dreepy and Drakloak go in front last, unless it becomes the key attacker this turn and attacks: Lucario
+ *   Knocks Out whatever is Active, and a line lost there is a Dragapult ex that never comes (+0.4).
  */
 function lineGuard(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: PokemonInPlay): number {
   if (!plan.keyAttack) return 0;
   const key = plan.keyAttack.pokemon;
   const name = pokemon.card.name;
-  // Experiment (`drag-tank`): a key attacker that can't attack yet goes in front as a wall while the opponent
-  // can't Knock it Out next turn (Dragapult ex's 320 HP soaks Aura Jab), ahead of single-Prize walls.
-  if (exp('drag-tank') && name === key && threatTo(state, me, pokemon) + 30 < remainingHp(pokemon, state))
-    return -1_200_000;
-  // (`line-last`: the line part alone.)
-  if (!exp('protect-line') && !exp('line-last')) return 0;
-  if (preEvolutions(key).includes(name)) {
-    const keyId = state.players[me].hand.find((id) => CARD_DB[id].name === key);
-    if (keyId && CARD_DB[keyId].evolvesFrom === name && keyAttackThisTurn(state, me, plan, { ...pokemon, card: CARD_DB[keyId] }))
-      return 0;
-    return 3_000_000;
-  }
-  if (exp('protect-line') && attackerRank(plan, name) === null && (pokemon.card.prizeValue ?? 1) >= 2) return 4_000_000;
-  return 0;
+  if (name === key && threatTo(state, me, pokemon) + 30 < remainingHp(pokemon, state)) return -1_200_000;
+  // Experiment (`wall-survive`): a Pokemon outside the line that the opponent can't Knock Out next turn (Munkidori
+  // resists Fighting: Aura Jab does 100 to its 110 HP) goes in front ahead of one that falls.
+  if (
+    exp('wall-survive') &&
+    name !== key &&
+    !preEvolutions(key).includes(name) &&
+    threatTo(state, me, pokemon) < remainingHp(pokemon, state)
+  )
+    return -800_000;
+  if (!preEvolutions(key).includes(name)) return 0;
+  const keyId = state.players[me].hand.find((id) => CARD_DB[id].name === key);
+  const dives =
+    !!keyId &&
+    CARD_DB[keyId].evolvesFrom === name &&
+    keyAttackThisTurn(state, me, plan, { ...pokemon, card: CARD_DB[keyId] });
+  return dives ? 0 : 3_000_000;
 }
 
 /**
- * Experiment (`evo-bench`): a card on the way to the key attacker (Drakloak) evolves a Benched Pokemon before an
- * Active the opponent Knocks Out next turn anyway, evolved or not.
+ * A card on the way to the key attacker (Drakloak) evolves a Benched Pokemon before an Active the opponent Knocks
+ * Out next turn anyway, evolved or not.
  */
 function benchFirst(
   state: GameState,
@@ -618,7 +622,7 @@ function benchFirst(
   targets: ('active' | number)[],
 ): ('active' | number)[] {
   const active = state.players[me].active;
-  if (!exp('evo-bench') || !plan?.keyAttack || !active) return targets;
+  if (!plan?.keyAttack || !active) return targets;
   if (!preEvolutions(plan.keyAttack.pokemon).includes(CARD_DB[cardId].name)) return targets;
   const evolved = { ...active, card: CARD_DB[cardId] };
   if (threatTo(state, me, evolved) < remainingHp(evolved, state)) return targets;
@@ -667,25 +671,6 @@ export function runBotPromotions(state: GameState, me: PlayerId = 'bot'): GameSt
 
 /** A Basic the plan keeps off the Bench until it is needed (Fezandipiti ex after a Knock Out, Skarmory late). */
 function heldBack(state: GameState, me: PlayerId, plan: DeckStrategy, card: CardDef): boolean {
-  // Experiment (`fez-safe` / `meowth-safe`): a 2-Prize Pokemon that doesn't attack isn't benched while the
-  // opponent's board could Knock it Out as the Active next turn (a gust puts it there).
-  if (
-    ((exp('fez-safe') && card.name === 'Fezandipiti ex') || (exp('meowth-safe') && card.name === 'Meowth ex')) &&
-    state.phase === 'main' &&
-    state.players[me].bench.length > 0
-  ) {
-    const fresh: PokemonInPlay = {
-      instanceId: 'probe',
-      card,
-      damageCounters: 0,
-      energyCards: [],
-      evolvedFrom: [],
-      status: [],
-      turnPlayed: state.turnNumber,
-      tools: [],
-    };
-    if (threatTo(state, me, fresh) >= (card.hp ?? 0)) return true;
-  }
   const rule = plan.benchOnly?.find((entry) => entry.card === card.name);
   if (!rule) return false;
   return !(
@@ -939,9 +924,9 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   if (state.turnNumber === 1 && !(active && earlyLead(state, me, plan, active) !== null))
     return null;
   const benchIndex = wantedSwap(state, me, plan);
-  if (benchIndex === null || retreatUnavailableReason(state, me, benchIndex) !== null) return null;
-  const discardEnergy = retreatDiscards(state, me, plan);
-  return discardEnergy ? { type: 'Retreat', player: me, benchIndex, discardEnergy } : { type: 'Retreat', player: me, benchIndex };
+  return benchIndex !== null && retreatUnavailableReason(state, me, benchIndex) === null
+    ? { type: 'Retreat', player: me, benchIndex }
+    : null;
 }
 
 /**

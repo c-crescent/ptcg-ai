@@ -1,7 +1,6 @@
-import { exp } from './exp';
 import { cloneState } from '../engine/clone';
 import { abilityKind } from './abilityKind';
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB } from '../cards/data';
 import {
   canAttachEnergy,
   canPayCost,
@@ -19,7 +18,7 @@ import { other } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
-import { keyAttacker, keyAttackThisTurn, keyEvolutionAllowed, keyReady, keyRecovery, keySwapAllowed } from './keyAttack';
+import { keyAttackThisTurn, keyEvolutionAllowed, keyReady, keyRecovery, keySwapAllowed } from './keyAttack';
 import { attackOutcome } from './outcome';
 import {
   attackerEnergy,
@@ -34,9 +33,8 @@ import {
   isLiability,
   shortfall,
   noMoreOf,
-  preEvolutions,
 } from './plan';
-import { costsTheGame, isExposed, prizeValue } from './prizeMap';
+import { isExposed } from './prizeMap';
 import {
   DISCARD_COST,
   gustTarget,
@@ -90,14 +88,7 @@ export function wantedSwap(
   if (ready(state, plan, active) && !stepBack) return null;
   const liability = isLiability(plan, active.card);
   const unready = attackerRank(plan, active.card.name) !== null;
-  // Experiment (`flee-2p`): a 2-Prize Pokemon that doesn't attack leaves the Active Spot while the opponent can
-  // Knock it Out next turn, for a cheaper one.
-  const flee =
-    exp('flee-2p') &&
-    attackerRank(plan, active.card.name) === null &&
-    prizeValue(state, active) >= 2 &&
-    threatTo(state, me, active) >= remainingHp(active, state);
-  const mustLeave = flee || isExposed(state, me, plan, active) || (trapped && (liability || unready));
+  const mustLeave = isExposed(state, me, plan, active) || (trapped && (liability || unready));
   const options = bench
     .map((pokemon, index) => ({
       index,
@@ -110,19 +101,6 @@ export function wantedSwap(
       // A damaged one steps back only for a healthy copy of itself.
       if (stepBack) {
         return rank < 2 && pokemon.card.name === active.card.name && !isDamaged(state, pokemon);
-      }
-      // Experiment (`swap-better`): a liability that must leave goes only to something better off in front: not a
-      // Dreepy or Drakloak that won't attack, nor a Pokemon whose Knock Out costs the game just the same.
-      if (exp('swap-better') && rank === 2 && !flee && !trapped) {
-        const line = plan.keyAttack ? preEvolutions(plan.keyAttack.pokemon) : [];
-        if (line.includes(pokemon.card.name) && !keyReady(state, me, plan, pokemon)) return false;
-        if (costsTheGame(state, me, pokemon) && threatTo(state, me, pokemon) >= remainingHp(pokemon, state))
-          return false;
-      }
-      if (flee && rank === 2) {
-        // Somewhere cheaper: a single-Prize Pokemon outside the key attacker's line.
-        const line = plan.keyAttack ? preEvolutions(plan.keyAttack.pokemon) : [];
-        return prizeValue(state, pokemon) < 2 && !line.includes(pokemon.card.name);
       }
       return rank < 2 || mustLeave;
     })
@@ -144,13 +122,7 @@ export function earlyLead(
 ): number | null {
   const lead = plan.earlyLead;
   if (!lead || active.card.name === lead.card) return null;
-  if (!holds(state, me, plan, { turn: { max: lead.turns } })) {
-    // Experiment: the lock goes on all game while no key attacker can attack this turn.
-    if (!exp('lock-any')) return null;
-    const found = keyAttacker(state, me, plan);
-    if (found && keyAttackThisTurn(state, me, plan, found.pokemon)) return null;
-    if (state.players[me].bench.some((p) => keyReady(state, me, plan, p))) return null;
-  }
+  if (!holds(state, me, plan, { turn: { max: lead.turns } })) return null;
   if (retreatCostOf(state, me, active).cost > lead.maxRetreat) return null;
   const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);
   return index >= 0 ? index : null;
@@ -579,10 +551,7 @@ function counterTargets(
         index,
         // (The Active can only take counters from `activeBudget`: a spread to come can't reach it.)
         need: option.slot === 'active' && need > activeBudget ? 999 : need,
-        prizes:
-          (pokemon.card.prizeValue ?? 1) +
-          (growsIntoThreat(state, me, pokemon) ? (exp('ctr-riolu2') ? 2 : 1) : 0) +
-          (exp('ctr-engine') && ['Lunatone', 'Solrock'].includes(pokemon.card.name) ? 1 : 0),
+        prizes: (pokemon.card.prizeValue ?? 1) + (growsIntoThreat(state, me, pokemon) ? 1 : 0),
         hp: Math.max(1, hp),
       },
     ];
@@ -859,49 +828,3 @@ function lexLess(a: number[], b: number[]): boolean {
   const at = a.findIndex((value, i) => value !== b[i]);
   return at >= 0 && a[at] < b[at];
 }
-
-/**
- * Experiment (`retreat-pay`): which attached Energy pays the Active's retreat (indices into its `energyCards`),
- * keeping what it still needs: the Energy an attach rule reserves for it (Darkness on Munkidori), and on the key
- * attacker's line the types of the key attack (a Fire and a Psychic). Undefined to leave it to the engine (the
- * first ones attached).
- */
-export function retreatDiscards(state: GameState, me: PlayerId, plan: DeckStrategy | null): number[] | undefined {
-  if (!exp('retreat-pay') || !plan) return undefined;
-  const active = state.players[me].active;
-  if (!active) return undefined;
-  const cost = retreatCostOf(state, me, active).cost;
-  if (cost <= 0 || active.energyCards.length <= cost) return undefined;
-  const key = plan.keyAttack;
-  const keyCard = key ? CARD_LIST.find((card) => card.name === key.pokemon) : undefined;
-  const keyCost = keyCard?.attacks?.find((attack) => attack.name === key?.attack)?.cost ?? [];
-  const onLine = !!key && (active.card.name === key.pokemon || preEvolutions(key.pokemon).includes(active.card.name));
-  const reserved = (id: string) =>
-    (plan.attach ?? []).some(
-      (rule) => (!rule.card || matches(plan, rule.card, id)) && matches(plan, rule.to, active.card.id),
-    );
-  const value = (kept: number[]) => {
-    const ids = kept.map((i) => active.energyCards[i]);
-    const types = ids.flatMap((id) => energyFrom(state, active, id));
-    return (
-      (ids.some(reserved) ? 100 : 0) - (onLine ? 10 * shortfall(types, keyCost) : 0) + ids.length
-    );
-  };
-  let kept = active.energyCards.map((_, i) => i);
-  const discards: number[] = [];
-  for (let n = 0; n < cost; n += 1) {
-    let best = -1;
-    let bestValue = -Infinity;
-    for (const i of kept) {
-      const v = value(kept.filter((j) => j !== i));
-      if (v > bestValue) {
-        bestValue = v;
-        best = i;
-      }
-    }
-    discards.push(best);
-    kept = kept.filter((j) => j !== best);
-  }
-  return discards;
-}
-

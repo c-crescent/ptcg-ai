@@ -13,8 +13,7 @@ import {
 import { abilitiesActive } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
-import { isLateGame, planFor } from './plan';
-import { retreatDiscards } from './moves';
+import { isLateGame } from './plan';
 import { OFF_ROUTE, targetEase } from './prizeMap';
 import { purposesOf, usableAttacks } from './situation';
 
@@ -122,10 +121,7 @@ function positions(
     bench.forEach((_, benchIndex) => {
       // Energy put on one Benched Pokemon is for moving that one up.
       if (typeof position.charged === 'number' && position.charged !== benchIndex) return;
-      const discardEnergy = retreatDiscards(at, me, planFor(at, me));
-      const retreat: Action = discardEnergy
-        ? { type: 'Retreat', player: me, benchIndex, discardEnergy }
-        : { type: 'Retreat', player: me, benchIndex };
+      const retreat: Action = { type: 'Retreat', player: me, benchIndex };
       const add = (state: GameState, steps: Action[], cost: number) =>
         found.push({
           ...position,

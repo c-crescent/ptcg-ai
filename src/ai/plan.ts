@@ -15,7 +15,6 @@ import { strategyFor } from './strategy/decks';
 import { holds } from './conditions';
 import { keyAttacker, keyEvolutionAllowed, keyShort } from './keyAttack';
 import { threatTo } from './threat';
-import { exp } from './exp';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
 
@@ -274,11 +273,12 @@ export const benchNeedsEnergy = (state: GameState, me: PlayerId, plan: DeckStrat
   state.players[me].bench.some((pokemon) => (energyGoal(state, plan, pokemon)?.short ?? 0) > 0);
 
 /**
- * Experiment (`attach-skip`): this Energy would go to waste on the Active: the opponent Knocks it Out next turn,
- * and it doesn't bring the key attack this turn (the Active evolved into the key attacker from the hand counts).
+ * For a deck with a key attack: this Energy would go to waste on the Active, which the opponent Knocks Out next
+ * turn, as it doesn't bring the key attack this turn (the Active evolved into the key attacker from the hand
+ * counts). It waits in hand instead.
  */
 export function wastedOnActive(state: GameState, me: PlayerId, plan: DeckStrategy, cardId: string): boolean {
-  if (!exp('attach-skip') || !plan.keyAttack) return false;
+  if (!plan.keyAttack) return false;
   const active = state.players[me].active;
   if (!active || threatTo(state, me, active) < remainingHp(active, state)) return false;
   const key = keyAttacker(state, me, plan);
@@ -336,19 +336,10 @@ export function attackerEnergy(
         : 1;
       // How far from its dearest attack (Phantom Dive, not Jet Headbutt) it is after this Energy.
       const dearest = Math.max(...goal.costs.map((cost) => shortfall(then, cost)));
-      // Experiment (`attach-safe`): not onto an Active the opponent can Knock Out next turn, unless it brings
-      // the key attack now.
-      const unsafe =
-        exp('attach-safe') &&
-        target === 'active' &&
-        keyShort(state, me, plan, [cardId], pokemon) !== 0 &&
-        threatTo(state, me, pokemon) >= remainingHp(pokemon, state)
-          ? 1
-          : 0;
       const order = plan.keyAttack
         ? // A deck with a key attack completes one attacker before starting another (not Fire on one
           // Drakloak and Psychic on the other).
-          [first, typed, goal.rank, unsafe, dearest, goal.evolved ? 0 : 1, target === 'active' ? 0 : 1]
+          [first, typed, goal.rank, dearest, goal.evolved ? 0 : 1, target === 'active' ? 0 : 1]
         : [
             first,
             typed,

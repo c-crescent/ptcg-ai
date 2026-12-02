@@ -1,5 +1,5 @@
 import { exp } from '../exp';
-import type { Condition, DeckStrategy, UseRule } from './types';
+import type { Condition, DeckStrategy } from './types';
 
 /**
  * The user: Night Stretcher can bring Fezandipiti ex back after a Knock Out to draw off it. Benched only with a
@@ -15,84 +15,35 @@ const fezandipitiBack: Condition = {
   ],
 };
 
-/** Experiments with hand disruption (EXP switches). */
-function stampRules(): UseRule[] {
-  if (exp('stamp-any')) return [{ card: 'Unfair Stamp', use: 'prefer' }];
-  if (exp('stamp-big'))
-    return [
-      { card: 'Unfair Stamp', use: 'only', when: { handSize: { min: 5 }, of: 'opponent' } },
-      { card: 'Unfair Stamp', use: 'prefer' },
-    ];
-  if (exp('stamp-late')) return [{ card: 'Unfair Stamp', use: 'prefer', when: { turn: { min: 4 } } }];
-  return [
-    {
-      card: 'Unfair Stamp',
-      use: 'only',
-      when: { any: [{ settingUp: true }, { turn: { min: 4 } }] },
-    },
-  ];
-}
-function judgeRules(): UseRule[] {
-  if (exp('judge-big')) return [{ card: 'Judge', use: 'prefer', when: { handSize: { min: 6 }, of: 'opponent' } }];
-  if (exp('judge-big5'))
-    return [
-      {
-        card: 'Judge',
-        use: 'prefer',
-        when: { all: [{ handSize: { min: 5 }, of: 'opponent' }, { handSize: { max: 5 } }] },
-      },
-    ];
-  return [];
-}
-
 /**
- * Dragapult, v1: learned from self-play against Mega Lucario and Mega Excadrill (see docs/ai/dragapult-tuning.md).
- * Two Dreepy lines to Dragapult ex, Munkidori to move damage onto the Bench Phantom Dive has spread, Drakloak to
- * dig, and the draw Pokemon only when they are needed.
+ * Dragapult, v2: learned from self-play against Mega Lucario and Mega Excadrill (see docs/ai/dragapult-tuning.md),
+ * then tuned against Mega Lucario over 4000-game paired runs (docs/ai/dragapult-vs-lucario-log.md). Two Dreepy
+ * lines to Dragapult ex, Munkidori to move damage onto the Bench Phantom Dive has spread (and to attack: its
+ * Psychic Mind Bend hits Fighting decks for Weakness), Drakloak to dig, and the draw Pokemon only when they are
+ * needed.
  */
 export const dragapult: DeckStrategy = {
   deck: 'Dragapult',
   plan: 'Two Dragapult ex fed by Drakloak draws; Phantom Dive spreads 6 counters to take Prizes off the Bench.',
   opening: ['Buddy-Buddy Poffin', 'Poké Pad'],
-  board: exp('board2')
-    ? [
-        { card: 'Dragapult ex' },
-        { card: 'Dragapult ex' },
-        { card: 'Munkidori' },
-      ]
-    : exp('munk2')
-      ? [
-          { card: 'Dragapult ex' },
-          { card: 'Dragapult ex' },
-          { card: 'Drakloak' },
-          { card: 'Munkidori', count: 2 },
-        ]
-      : exp('munk-early')
-      ? [
-          { card: 'Dragapult ex' },
-          { card: 'Dragapult ex' },
-          { card: 'Munkidori' },
-          { card: 'Drakloak' },
-        ]
-      : [
-          // The user: "as many Drakloaks early game as possible to guarantee a steady stream of card draws".
-          { card: 'Dragapult ex', note: 'from the first Dreepy' },
-          { card: 'Dragapult ex', note: 'the second line: a second Drakloak drawing meanwhile' },
-          { card: 'Drakloak', note: 'a third line, for its draw' },
-          { card: 'Munkidori', note: 'Adrena-Brain adds 3 counters a turn to what Phantom Dive spread' },
-        ],
-  attackers: {
-    main: ['Dragapult ex'],
-    secondary: exp('no-sec') ? ['Fezandipiti ex'] : exp('no-sec2') ? [] : ['Drakloak', 'Dreepy', 'Fezandipiti ex'],
-  },
-  benchOnly: [
-    { card: 'Fezandipiti ex', needed: !exp('no-fez') },
-    ...(exp('no-meowth') ? [{ card: 'Meowth ex', when: { turn: { min: 99 } } }] : []),
-    ...(exp('budew1')
-      ? [{ card: 'Budew', when: { not: { count: 'Budew', in: 'play' } } as Condition }]
-      : []),
+  board: [
+    // The user: "as many Drakloaks early game as possible to guarantee a steady stream of card draws". Two lines
+    // come first; Munkidori now comes ahead of the third Drakloak (part of +1.9 against Mega Lucario, see below).
+    { card: 'Dragapult ex', note: 'from the first Dreepy' },
+    { card: 'Dragapult ex', note: 'the second line: a second Drakloak drawing meanwhile' },
+    {
+      card: 'Munkidori',
+      ...(exp('munk2') ? { count: 2 } : {}),
+      note: 'Adrena-Brain adds 3 counters a turn to what Phantom Dive spread; Mind Bend against Fighting',
+    },
+    { card: 'Drakloak', note: 'a third line, for its draw' },
   ],
-  ...(exp('swap-drag') ? { swapWhenDamaged: ['Dragapult ex'] } : {}),
+  // Dreepy and Drakloak are no longer secondary attackers: the bot retreated Budew into a Dreepy or Drakloak with the
+  // Energy for Bite or Dragon Headbutt, and Mega Lucario ex Knocked the line Out one by one (+3.9 without them).
+  // Munkidori is: Mind Bend is Psychic, 120 and Confusion on the Psychic-weak Riolu, Makuhita, Hariyama and Mega
+  // Lucario ex, and Munkidori resists Fighting (Aura Jab does 100 to its 110 HP).
+  attackers: { main: ['Dragapult ex'], secondary: ['Munkidori'] },
+  benchOnly: [{ card: 'Fezandipiti ex', needed: true }],
   buildMainFirst: true,
   // Learned against Mega Lucario: Dunsparce evolves into the single-Prize Dudunsparce (draw 3), never the 2-Prize
   // Dudunsparce ex, which sat Active and gave up 2 Prizes.
@@ -112,21 +63,17 @@ export const dragapult: DeckStrategy = {
     keepOne: 'Drakloak',
     // The user: the last Drakloak evolves only to Phantom Dive that turn (option 2; evolving every Drakloak only
     // to attack measured -2.0 / -2.6).
-    evolveOnlyToAttack: !exp('no-evolve-hold'),
+    evolveOnlyToAttack: true,
     spread: 6,
     // (Walls in front while no Dragapult ex can attack: neutral as a promotion rule, -3.3 with the retreat
-    // restriction; not used. See docs/ai/dragapult-tuning.md.)
+    // restriction; not used. See docs/ai/dragapult-tuning.md.) What a key attack also brings for this deck (see
+    // bot.ts and plan.ts): Dreepy and Drakloak are promoted last, an unready Dragapult ex out of Knock Out range
+    // may be promoted to soak a hit, a Drakloak evolves a Benched Dreepy before an Active one that falls next
+    // turn, and no Energy goes on an Active that falls next turn without bringing Phantom Dive.
   },
-  ...(exp('nolead')
-    ? {}
-    : {
-        earlyLead: {
-          card: 'Budew',
-          turns: exp('lead4') ? 4 : exp('lead3') ? 3 : 2,
-          maxRetreat: exp('lead-free') ? 0 : 1,
-        },
-      }),
-  // The user: the turn's one manual attachment comes just behind setting up 3 Drakloaks (board pieces 0-2).
+  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
+  // The user: the turn's one manual attachment comes just behind setting up the first board pieces (0-2: the two
+  // lines and Munkidori).
   energyAfterBoard: 2,
   uses: [
     {
@@ -136,7 +83,6 @@ export const dragapult: DeckStrategy = {
         all: [
           {
             all: [
-              ...(exp('no-meowth') ? [{ turn: { max: -1 } }] : []),
               { turn: { max: 2 } },
               { settingUp: true },
               { not: { count: "Lillie's Determination", in: 'hand' } },
@@ -148,34 +94,13 @@ export const dragapult: DeckStrategy = {
         ],
       },
     },
-    {
-      card: 'Ultra Ball',
-      use: 'prefer',
-      when: {
-        all: [
-          ...(exp('no-fez-ub') ? [{ turn: { max: -1 } }] : []),
-          { knockedOutLastTurn: true },
-          { not: { count: 'Fezandipiti ex', in: 'play' } },
-          { not: { count: 'Fezandipiti ex', in: 'hand' } },
-          { count: 'Fezandipiti ex', in: 'deck' },
-        ],
-      },
-    },
+    // (Ultra Ball for Fezandipiti ex after a Knock Out, the user's rule, measured -1.1 against Mega Lucario: the
+    // 2-Prize Fezandipiti ex on the Bench is a Boss's Orders or Heave-Ho Catcher target. Removed.)
     // Crushing Hammer is a coin flip: played before the rest of the turn, so the turn is decided knowing the result.
+    // (Against Mega Lucario, never playing it measured -8.4: Energy denial is the deck's strongest disruption.)
     { card: 'Crushing Hammer', use: 'prefer' },
     // The user's order: Lillie's Determination sets the board up (after the Drakloak and Fezandipiti draws), then
     // Crispin finds the Energy for attacks, and Rosa's Encouragement speeds Energy up later.
-    ...(exp('crispin-early')
-      ? [
-          {
-            card: 'Crispin',
-            use: 'prefer' as const,
-            when: { all: [{ turn: { max: 2 } }, { count: ['Dreepy', 'Drakloak'], in: 'play' as const }] },
-          },
-        ]
-      : exp('crispin-any')
-        ? [{ card: 'Crispin', use: 'prefer' as const }]
-        : []),
     {
       card: 'Crispin',
       use: 'prefer',
@@ -210,33 +135,18 @@ export const dragapult: DeckStrategy = {
     // draw is what is wanted (the user's clarification), so only a set-up board in the early game holds it back.
     // (Holding it early unless the opponent isn't set up, and saving Stamp / Judge for right before a big Knock
     // Out, measured -4.1 / 0 against Mega Lucario: undone at the user's request.)
-    ...(exp('ruins-counter')
-      ? [{ card: 'Risky Ruins', use: 'only' as const, when: { not: { stadium: null } } }]
-      : exp('ruins-keep1')
-        ? [
-            {
-              card: 'Risky Ruins',
-              use: 'only' as const,
-              when: {
-                any: [
-                  { stadium: 'Gravity Mountain' },
-                  { count: 'Risky Ruins', in: 'hand' as const, min: 2 },
-                ],
-              },
-            },
-          ]
-        : []),
-    ...(exp('ruins-gm') ? [{ card: 'Risky Ruins', use: 'prefer' as const, when: { stadium: 'Gravity Mountain' } }] : []),
-    ...(exp('ruins-prefer') ? [{ card: 'Risky Ruins', use: 'prefer' as const }] : []),
-    ...stampRules(),
-    ...judgeRules(),
+    {
+      card: 'Unfair Stamp',
+      use: 'only',
+      when: { any: [{ settingUp: true }, { turn: { min: 4 } }] },
+    },
   ],
   priorities: {
     // The user's discard order (Ultra Ball and the like), most expendable first.
     discard: [
       { card: 'Ultra Ball' },
       { card: 'Buddy-Buddy Poffin', when: { not: { settingUp: true } } },
-      ...(exp('judge-keep') || exp('judge-big') || exp('judge-big5') ? [] : [{ card: 'Judge' }]),
+      { card: 'Judge' },
       { card: 'Dudunsparce ex' },
       {
         card: 'Budew',
@@ -248,14 +158,10 @@ export const dragapult: DeckStrategy = {
         },
         note: 'a second Budew',
       },
-      ...(exp('ruins-counter') || exp('ruins-keep1') || exp('ruins-nodiscard')
-        ? []
-        : [
-            {
-              card: 'Risky Ruins',
-              when: { count: 'Risky Ruins', in: 'hand' as const, min: 2 },
-            },
-          ]),
+      {
+        card: 'Risky Ruins',
+        when: { count: 'Risky Ruins', in: 'hand', min: 2 },
+      },
       { card: "Lillie's Determination", when: { not: { settingUp: true } } },
       { card: 'Crispin', when: { not: { count: { kind: 'Basic Energy' }, in: 'deck' } } },
       { card: 'Poké Pad', when: { late: true } },
@@ -288,7 +194,6 @@ export const dragapult: DeckStrategy = {
         first: true,
         when: {
           all: [
-            ...(exp('no-meowth') ? [{ turn: { max: -1 } }] : []),
             { turn: { max: 2 } },
             { settingUp: true },
             { not: { count: "Lillie's Determination", in: 'hand' } },
@@ -305,18 +210,6 @@ export const dragapult: DeckStrategy = {
       },
       // Night Stretcher's pick (`from` names it): Fezandipiti ex, after Phantom Dive's own card (see recoverPick).
       { card: 'Fezandipiti ex', from: ['Night Stretcher'], when: fezandipitiBack },
-      // The user: after a Knock Out, Ultra Ball finds Fezandipiti ex to draw and keep setting up.
-      {
-        card: 'Fezandipiti ex',
-        first: true,
-        when: {
-          all: [
-            ...(exp('no-fez-ub') ? [{ turn: { max: -1 } }] : []),
-            { knockedOutLastTurn: true },
-            { not: { count: 'Fezandipiti ex', in: 'play' } },
-          ],
-        },
-      },
       // The user's early order: 2 Dreepy, 1 Drakloak for next turn (unless a Lillie's or Judge is about to
       // shuffle the hand away), then the first Budew. (A card already in hand isn't preferred again.)
       {
@@ -353,7 +246,9 @@ export const dragapult: DeckStrategy = {
       },
     ],
     // Guide: "one of the best users of Budew's Itchy Pollen, which prevents Items and slows down the opponent".
-    setupActive: [{ card: 'Budew' }, { card: 'Dreepy' }],
+    // Munkidori comes first when it is in the opening hand (part of +1.9 against Mega Lucario: it survives a Fighting
+    // attack and attacks back), and Budew still leads early by retreating into it (`earlyLead`).
+    setupActive: [{ card: 'Munkidori' }, { card: 'Budew' }, { card: 'Dreepy' }],
   },
   attacks: [
     {

@@ -33,6 +33,7 @@ interface Record_ {
   drag1: number; // the subject's own turn of its first Dragapult ex in play (0: never)
   abil: Record<string, number>; // the subject's Abilities used
   ret: Record<string, number>; // the subject's retreats: 'from>to', and 'energy' for Energy discarded by them
+  hammer?: Record<string, number>; // where the subject's Crushing Hammers are at the end: deck, hand, prizes, discard
 }
 
 function play(subject: string, opponent: string, index: number, baseSeed: number): Record_ {
@@ -109,6 +110,9 @@ function play(subject: string, opponent: string, index: number, baseSeed: number
       }
     }
   }
+  const zone = (ids: string[]) => ids.filter((id) => CARD_DB[id].name === 'Crushing Hammer').length;
+  const me = state.players[seat];
+  rec.hammer = { deck: zone(me.deck), hand: zone(me.hand), prizes: zone(me.prizes), discard: zone(me.discard) };
   const prizesTaken = (p: PlayerId) => 6 - state.players[p].prizes.length;
   rec.won = state.phase === 'game-over' && state.winner ? state.winner === seat : null;
   rec.turns = state.turnNumber;

@@ -1,11 +1,10 @@
 import { CARD_DB } from '../cards/data';
-import { applyAction, attackUnavailableReason, canAttack, canPayCost, other } from '../engine/actions';
+import { applyAction, attackUnavailableReason, canAttack, other } from '../engine/actions';
 import { holds, matches } from './conditions';
 import { savedByHealing } from './threat';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
-import { attackCostOf, borrowedAttacks, declaredAttack, energyOn, retreatCostOf } from '../engine/passives';
-import { exp } from './exp';
+import { borrowedAttacks, declaredAttack, retreatCostOf } from '../engine/passives';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
 import {
@@ -157,29 +156,6 @@ function playingTakesPrizes(state: GameState, me: PlayerId, cardId: string): boo
   return false;
 }
 
-/** The most printed damage among the attacks a Pokemon can pay for with this Energy (-1 for none). */
-function bestPayable(state: GameState, pokemon: PokemonInPlay, energy = energyOn(state, pokemon)): number {
-  return Math.max(
-    -1,
-    ...(pokemon.card.attacks ?? []).map((attack) =>
-      canPayCost(energy, attackCostOf(state, pokemon, attack)) ? attack.damage : -1,
-    ),
-  );
-}
-
-/** Whether discarding one of an opposing Pokemon's Energy cards takes its strongest attack away. */
-function hammerStops(state: GameState, me: PlayerId): boolean {
-  const side = state.players[other(me)];
-  return [side.active, ...side.bench].some((pokemon) => {
-    if (!pokemon || pokemon.energyCards.length === 0) return false;
-    const now = bestPayable(state, pokemon);
-    return pokemon.energyCards.some(
-      (_, at) =>
-        bestPayable(state, { ...pokemon, energyCards: pokemon.energyCards.filter((__, i) => i !== at) }) < now,
-    );
-  });
-}
-
 /**
  * How much the situation calls for this Trainer, lower first, or null when it does nothing useful now (play:
  * keep it; search: take something else if there is anything). `inHand` says it is being played from there.
@@ -192,11 +168,6 @@ export function trainerPriority(
 ): number | null {
   const player = state.players[me];
   const purposes = purposesOf(cardId);
-  // Experiments with Crushing Hammer: never (`hammer-off`), or only when a heads stops an attack (`hammer-stop`).
-  if (CARD_DB[cardId].name === 'Crushing Hammer') {
-    if (exp('hammer-off')) return null;
-    if (exp('hammer-stop') && !hammerStops(state, me)) return null;
-  }
   // The deck's own rules for this card come first.
   const plan = planFor(state, me);
   const all = rulesFor(plan);

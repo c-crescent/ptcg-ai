@@ -66,6 +66,35 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `munk-early`: Munkidori ahead of the third Drakloak on the board | 56.5 | +0.4 ± 0.3 | marginal |
 | `no-evolve-hold`: the last Drakloak evolves even when it can't dive that turn | 55.7 | -0.5 ± 0.5 | no |
 | `meowth-safe` | 56.0 | -0.1 ± 0.3 | no |
+| **Batch 7** | | | |
+| `retreat-pay`: a retreat discards the Energy whose loss costs least (Darkness kept on Munkidori, the Phantom Dive types kept on the line) | 56.2 | +0.1 ± 0.0 | no (3 games changed) |
+| `drag-tank`: an unready Dragapult ex out of Knock Out range may be promoted to soak a hit | 56.4 | +0.3 ± 0.1 | small, consistent (+0.2 on `no-sec` too) |
+| **Batch 8: misplays seen in games with no Dragapult ex** (read games 0, 2, 8, 9, 21) | | | |
+| `attach-skip`: no Energy onto an Active Knocked Out next turn unless it brings Phantom Dive this turn | 56.2 | +0.1 ± 0.3 | no |
+| `evo-bench`: Drakloak evolves a Benched Dreepy before an Active one that is Knocked Out next turn | 56.0 | -0.2 ± 0.2 | no |
+| `line-last`: Dreepy and Drakloak promoted last (unless it dives this turn) | 56.6 | +0.4 ± 0.4 | maybe |
+| the three together | 56.9 | +0.7 ± 0.5 | maybe |
+| **Batch 9** | | | |
+| `swap-better`: a late-game liability in front (Budew) retreats only into something better off there, not a Dreepy, Drakloak or a Pokemon whose Knock Out costs the game as well | 55.3 | -0.8 ± 0.3 | no (surprisingly) |
+| `swap-better` + the three of batch 8 | 55.5 | -0.7 ± 0.6 | no |
+| **Batch 10** | | | |
+| `sec-munk`: Munkidori a secondary attacker (Mind Bend is Psychic: 120 and Confusion on the Psychic-weak Riolu, Makuhita, Hariyama and Mega Lucario ex; Munkidori resists Fighting, so Aura Jab does 100 to its 110 HP) | 56.4 | +0.2 ± 0.3 | small (101 games changed: Munkidori is rarely in place) |
+| `sec-munk` + `munk-early` | 56.7 | +0.6 ± 0.4 | maybe |
+| `boss-riolu`: Boss's Orders for a single Prize off a Riolu (it would become a 3-Prize Mega Lucario ex) | 53.1 | -3.0 ± 0.5 | no: the Supporter is worth more as a draw |
+| `recon-ruins`: Recon Directive takes Risky Ruins while it isn't in play or in hand | 56.4 | +0.2 ± 0.2 | small |
+| **`hammer-off`: Crushing Hammer never played** | **47.8** | **-8.4 ± 0.8** | Energy denial is worth 8 points in this matchup (2.35 Hammers a game) |
+| `hammer-stop`: Crushing Hammer only when a heads stops an attack | 56.2 | +0.1 ± 0.2 | no (almost always true) |
+| `ruins-prefer`: Risky Ruins ahead of the other Trainers | 56.0 | -0.2 ± 0.3 | no (it hits our own Poffin Basics too) |
+| `ruins-nodiscard`: a second Risky Ruins never discarded | 56.1 | 0.0 | no change |
+| **Batch 11: the small winners together** (C = `munk-early`, `sec-munk`, `drag-tank`, `line-last`, `attach-skip`, `evo-bench`) | | | |
+| C | 57.6 | +1.5 ± 0.6 | yes |
+| C with `munk-first` (Munkidori first on the board) instead of `munk-early` | 57.2 | +1.0 ± 0.7 | no |
+| C + `munk-lead`: Munkidori preferred as the opening Active (ahead of Budew) | 58.1 | +1.9 ± 0.7 | yes |
+| **Batch 12: more from Crushing Hammer** | | | |
+| `recon-hammer`: Recon Directive takes Crushing Hammer ahead of a wanted Supporter and the board | 56.0 | -0.2 ± 0.3 | no |
+| `recon-hammer2`: ... behind the board pieces, ahead of other Trainers | 56.3 | +0.1 ± 0.2 | no |
+| `hammer-active`: a heads takes an Energy from the Active first | 55.5 | -0.6 ± 0.1 | no |
+| **Adopted as the default (A1): `no-sec2`, `no-fez-ub`, C, `munk-lead`** | **58.1 ± 0.8** (60.5 first / 55.7 second) | **+7.0 ± 0.8 vs the starting baseline** | the rejected switches were removed from the code |
 
 ## Analysis notes
 

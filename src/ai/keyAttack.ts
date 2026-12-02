@@ -244,8 +244,6 @@ export function drawScore(
     const evolves = active && active.card.name === card.evolvesFrom;
     const attacks = evolves && keyAttackThisTurn(state, me, plan, { ...active, card });
     if (attacks) return -450;
-    // Experiment (`recon-drag`): the first copy is kept over a Supporter (the other card goes to the bottom).
-    if (exp('recon-drag') && !side.hand.some((id) => CARD_DB[id].name === key.pokemon)) return -300;
     if (supporterWanted) return 150;
     return null;
   }
