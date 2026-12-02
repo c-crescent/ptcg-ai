@@ -1029,12 +1029,7 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   const attachment = (): Action | null => {
     if (!active || state.turnFlags.energyAttached) return null;
     // The turn's Energy pays the retreat when it is the last one needed, so a set-up attacker can come up.
-    const energies = player.hand.filter((id) => CARD_DB[id].supertype === 'Energy');
-    // (Experiment `lead-dark`: an Energy the key attack doesn't need pays first.)
-    const toRetreat =
-      (exp('lead-dark') && plan?.keyAttack
-        ? energies.find((id) => !keyEnergy(plan, id))
-        : undefined) ?? energies[0];
+    const toRetreat = player.hand.find((id) => CARD_DB[id].supertype === 'Energy');
     if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
       return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
     }

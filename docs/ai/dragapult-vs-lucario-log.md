@@ -130,6 +130,10 @@ excels at long games), and look at subversive plays and hand disruption against 
 | **Batch 19: on top of A2** (read games: Dragapult ex in play without Fire and Psychic at the end of its third turn, 17% of games) | | | |
 | `swap-pay`: the turn's attachment never pays a retreat into a Dragapult ex that can't Phantom Dive this turn (read game 100056: Fire put on Munkidori and discarded to bring up Dragapult ex for Jet Headbutt; Lillie's then drew the Psychic) | 60.4 | +0.1 ± 0.1 | no (13 games changed) |
 | `swap-key`: no retreat at all into a Dragapult ex that can't Phantom Dive this turn | 59.4 | -0.8 ± 0.4 | no: Dragapult ex in front, soaking a hit and using Jet Headbutt, is worth it |
+| **Batch 20: on top of A2 (60.2)** | | | |
+| `fez-race` + `own-first` + `judge-draw` + `rad-safe` | 60.8 | +0.6 ± 0.2 | candidate A3 |
+| ... with Judge as a draw at a hand of 4 or fewer (`judge-draw4`) | 61.0 | +0.8 ± 0.3 | candidate A3 |
+| `lead-dark`: Budew's early lead only when its retreat is paid without a Fire or Psychic (read game 100026) | 59.3 | -0.9 ± 0.4 | no: the turn-1/2 Item lock is worth a Phantom Dive Energy |
 
 ## Analysis notes
 

@@ -1,4 +1,3 @@
-import { exp } from './exp';
 import { cloneState } from '../engine/clone';
 import { abilityKind } from './abilityKind';
 import { CARD_DB } from '../cards/data';
@@ -19,14 +18,7 @@ import { other } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
-import {
-  keyAttackThisTurn,
-  keyEnergy,
-  keyEvolutionAllowed,
-  keyReady,
-  keyRecovery,
-  keySwapAllowed,
-} from './keyAttack';
+import { keyAttackThisTurn, keyEvolutionAllowed, keyReady, keyRecovery, keySwapAllowed } from './keyAttack';
 import { attackOutcome } from './outcome';
 import {
   attackerEnergy,
@@ -134,15 +126,6 @@ export function earlyLead(
   if (lead.except?.includes(active.card.name)) return null;
   if (!holds(state, me, plan, { turn: { max: lead.turns } })) return null;
   if (retreatCostOf(state, me, active).cost > lead.maxRetreat) return null;
-  // Experiment `lead-dark`: only when the retreat is paid without a key attack's Energy (Fire, Psychic): with what
-  // else is attached, or the turn's attachment of another Energy from the hand.
-  if (exp('lead-dark') && plan.keyAttack) {
-    const spare = active.energyCards.filter((id) => !keyEnergy(plan, id)).length;
-    const fromHand =
-      !state.turnFlags.energyAttached &&
-      state.players[me].hand.some((id) => CARD_DB[id].supertype === 'Energy' && !keyEnergy(plan, id));
-    if (retreatCostOf(state, me, active).cost > spare + (fromHand ? 1 : 0)) return null;
-  }
   const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);
   return index >= 0 ? index : null;
 }

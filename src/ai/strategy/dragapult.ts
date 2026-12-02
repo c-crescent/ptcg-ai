@@ -151,14 +151,18 @@ export const dragapult: DeckStrategy = {
     // into a hand of 4+: 0 to -0.2 against Mega Lucario. Stamp is already played whenever it can be, and Judge only
     // changes a few games.)
     // Experiment `judge-draw` (with `own-first`): Judge as a draw when the hand is down to 3 cards, with no Lillie's.
-    ...(exp('judge-draw') || exp('judge-draw4')
+    ...(exp('judge-draw') || exp('judge-draw4') || exp('judge-draw5') || exp('judge-drawx')
       ? [
           {
             card: 'Judge',
             use: 'prefer' as const,
             when: {
               all: [
-                { handSize: { max: exp('judge-draw4') ? 4 : 3 } },
+                {
+                  handSize: {
+                    max: exp('judge-drawx') ? 99 : exp('judge-draw5') ? 5 : exp('judge-draw4') ? 4 : 3,
+                  },
+                },
                 { not: { count: "Lillie's Determination", in: 'hand' as const } },
               ],
             },
@@ -171,7 +175,7 @@ export const dragapult: DeckStrategy = {
     discard: [
       { card: 'Ultra Ball' },
       { card: 'Buddy-Buddy Poffin', when: { not: { settingUp: true } } },
-      { card: 'Judge' },
+      ...(exp('judge-keep2') ? [] : [{ card: 'Judge' }]),
       { card: 'Dudunsparce ex' },
       {
         card: 'Budew',
