@@ -13,7 +13,9 @@ import type {
 import { isExposed } from './prizeMap';
 import { strategyFor } from './strategy/decks';
 import { holds } from './conditions';
-import { keyEvolutionAllowed } from './keyAttack';
+import { keyEvolutionAllowed, keyShort } from './keyAttack';
+import { threatTo } from './threat';
+import { exp } from './exp';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
 
@@ -321,10 +323,19 @@ export function attackerEnergy(
         : 1;
       // How far from its dearest attack (Phantom Dive, not Jet Headbutt) it is after this Energy.
       const dearest = Math.max(...goal.costs.map((cost) => shortfall(then, cost)));
+      // Experiment (`attach-safe`): not onto an Active the opponent can Knock Out next turn, unless it brings
+      // the key attack now.
+      const unsafe =
+        exp('attach-safe') &&
+        target === 'active' &&
+        keyShort(state, me, plan, [cardId], pokemon) !== 0 &&
+        threatTo(state, me, pokemon) >= remainingHp(pokemon, state)
+          ? 1
+          : 0;
       const order = plan.keyAttack
         ? // A deck with a key attack completes one attacker before starting another (not Fire on one
           // Drakloak and Psychic on the other).
-          [first, typed, goal.rank, dearest, goal.evolved ? 0 : 1, target === 'active' ? 0 : 1]
+          [first, typed, goal.rank, unsafe, dearest, goal.evolved ? 0 : 1, target === 'active' ? 0 : 1]
         : [
             first,
             typed,

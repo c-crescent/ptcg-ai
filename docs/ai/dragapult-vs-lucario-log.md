@@ -23,8 +23,39 @@ excels at long games), and look at subversive plays and hand disruption against 
 | Step | Win % (n=4000, dev seeds) | Paired diff vs base | Kept |
 |---|---|---|---|
 | Baseline (main as merged, b3243e7) | 51.1 ± 0.8 (54.5 first / 47.8 second) | | |
+| **Batch 1: hand disruption** (the user's hint) | | | |
+| `stamp-any`: Unfair Stamp whenever playable, ahead of other Trainers | 50.8 | -0.3 ± 0.2 | no |
+| `stamp-big`: Unfair Stamp only into an opposing hand of 5+ | 49.9 | -1.2 ± 0.4 | no |
+| `stamp-late`: Unfair Stamp preferred from turn 4 | 51.2 | +0.1 ± 0.1 | no (neutral) |
+| `judge-keep`: Judge no longer the first card discarded | 50.9 | -0.2 ± 0.2 | no |
+| `judge-big`: Judge preferred into an opposing hand of 6+ | 51.2 | +0.1 ± 0.4 | no (neutral) |
+| `judge-big5`: ... with our hand at 5 or fewer | 51.0 | -0.1 ± 0.3 | no |
+| **Batch 2: 2-Prize liabilities, the Budew lock, counters** | | | |
+| `no-meowth`: Meowth ex never benched (no Ultra Ball for it on turns 1-2) | 49.0 | -2.1 ± 0.6 | no: its Lillie's is worth the 2 Prizes it gives up |
+| `no-fez`: Fezandipiti ex never benched | 49.6 | -1.4 ± 0.5 | no |
+| `budew1`: only one Budew in play | 51.0 | -0.1 ± 0.3 | no (neutral) |
+| `lead3`: Budew's early lead (retreat into it for Itchy Pollen) up to turn 3 | 50.7 | -0.4 ± 0.3 | no |
+| `lead4`: ... up to turn 4 | 49.1 | -2.0 ± 0.4 | no |
+| `swap-drag`: a damaged Dragapult ex steps back for a healthy one (`swapWhenDamaged`) | 51.1 | 0.0 ± 0.1 | no (26 games changed) |
+| `ctr-riolu2`: Phantom Dive values Riolu 2 Prizes more (was 1) | 51.1 | 0.0 ± 0.1 | no (6 games changed) |
+| `ctr-engine`: ... Lunatone and Solrock 1 more (their draw engine) | 50.6 | -0.5 ± 0.2 | no |
 
 ## Analysis notes
+
+- Single copies (Unfair Stamp, Judge) change only 1-6% of games, so a rule for them can move the total by a
+  point at most. The levers big enough for +9 are decisions taken in most games: who is Active, where the
+  Energy goes, searches, Phantom Dive's counters.
+- Where our Pokemon are Knocked Out (4000 games): Budew in front 0.67 a game, Dragapult ex in front 0.47,
+  Drakloak in front 0.46, Dreepy in front 0.44, Meowth ex on the Bench (gusted) 0.24, Fezandipiti ex on the
+  Bench (gusted) 0.24. In losses Drakloak (0.76) and Dreepy (0.70) in front lead.
+- No Dragapult ex ever in play: 17% of games, 0.3% won; in those, Dreepy is Knocked Out in front 1.28 times a
+  game and Drakloak 1.04. Read game 100021: the bot retreats Budew into a Dreepy with an Energy to use Petty
+  Grudge (10) or Bite (40), because Dreepy and Drakloak are listed as secondary attackers, and Mega Lucario ex
+  Knocks it Out every turn; no Dreepy lives to evolve.
+- When Lucario's first Mega Lucario ex comes: never 83% won; game turn 3-5 (its second turn) 40-48%; turn 6+
+  57-68%.
+- Game length: Dragapult wins 43% of games over by turn 10, 52-55% at 10-14, 57-60% beyond: it is the
+  stronger deck in a long game, as the user said.
 
 Baseline, 2000 games (seed 100000):
 - No Phantom Dive in the whole game: 22% of games, 1.4% of them won. First Phantom Dive on Dragapult's own turn

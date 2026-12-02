@@ -34,8 +34,9 @@ import {
   isLiability,
   shortfall,
   noMoreOf,
+  preEvolutions,
 } from './plan';
-import { isExposed } from './prizeMap';
+import { isExposed, prizeValue } from './prizeMap';
 import {
   DISCARD_COST,
   gustTarget,
@@ -89,7 +90,14 @@ export function wantedSwap(
   if (ready(state, plan, active) && !stepBack) return null;
   const liability = isLiability(plan, active.card);
   const unready = attackerRank(plan, active.card.name) !== null;
-  const mustLeave = isExposed(state, me, plan, active) || (trapped && (liability || unready));
+  // Experiment (`flee-2p`): a 2-Prize Pokemon that doesn't attack leaves the Active Spot while the opponent can
+  // Knock it Out next turn, for a cheaper one.
+  const flee =
+    exp('flee-2p') &&
+    attackerRank(plan, active.card.name) === null &&
+    prizeValue(state, active) >= 2 &&
+    threatTo(state, me, active) >= remainingHp(active, state);
+  const mustLeave = flee || isExposed(state, me, plan, active) || (trapped && (liability || unready));
   const options = bench
     .map((pokemon, index) => ({
       index,
@@ -102,6 +110,11 @@ export function wantedSwap(
       // A damaged one steps back only for a healthy copy of itself.
       if (stepBack) {
         return rank < 2 && pokemon.card.name === active.card.name && !isDamaged(state, pokemon);
+      }
+      if (flee && rank === 2) {
+        // Somewhere cheaper: a single-Prize Pokemon outside the key attacker's line.
+        const line = plan.keyAttack ? preEvolutions(plan.keyAttack.pokemon) : [];
+        return prizeValue(state, pokemon) < 2 && !line.includes(pokemon.card.name);
       }
       return rank < 2 || mustLeave;
     })

@@ -137,6 +137,17 @@ export const dragapult: DeckStrategy = {
     { card: 'Crushing Hammer', use: 'prefer' },
     // The user's order: Lillie's Determination sets the board up (after the Drakloak and Fezandipiti draws), then
     // Crispin finds the Energy for attacks, and Rosa's Encouragement speeds Energy up later.
+    ...(exp('crispin-early')
+      ? [
+          {
+            card: 'Crispin',
+            use: 'prefer' as const,
+            when: { all: [{ turn: { max: 2 } }, { count: ['Dreepy', 'Drakloak'], in: 'play' as const }] },
+          },
+        ]
+      : exp('crispin-any')
+        ? [{ card: 'Crispin', use: 'prefer' as const }]
+        : []),
     {
       card: 'Crispin',
       use: 'prefer',

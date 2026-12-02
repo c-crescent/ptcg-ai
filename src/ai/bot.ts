@@ -19,6 +19,7 @@ import {
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { exp } from './exp';
+import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
@@ -584,9 +585,14 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
  * attacker this turn and attacks.
  */
 function lineGuard(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: PokemonInPlay): number {
-  if (!exp('protect-line') || !plan.keyAttack) return 0;
+  if (!plan.keyAttack) return 0;
   const key = plan.keyAttack.pokemon;
   const name = pokemon.card.name;
+  // Experiment (`drag-tank`): a key attacker that can't attack yet goes in front as a wall while the opponent
+  // can't Knock it Out next turn (Dragapult ex's 320 HP soaks Aura Jab), ahead of single-Prize walls.
+  if (exp('drag-tank') && name === key && threatTo(state, me, pokemon) + 30 < remainingHp(pokemon, state))
+    return -1_200_000;
+  if (!exp('protect-line')) return 0;
   if (preEvolutions(key).includes(name)) {
     const keyId = state.players[me].hand.find((id) => CARD_DB[id].name === key);
     if (keyId && CARD_DB[keyId].evolvesFrom === name && keyAttackThisTurn(state, me, plan, { ...pokemon, card: CARD_DB[keyId] }))
@@ -639,6 +645,25 @@ export function runBotPromotions(state: GameState, me: PlayerId = 'bot'): GameSt
 
 /** A Basic the plan keeps off the Bench until it is needed (Fezandipiti ex after a Knock Out, Skarmory late). */
 function heldBack(state: GameState, me: PlayerId, plan: DeckStrategy, card: CardDef): boolean {
+  // Experiment (`fez-safe` / `meowth-safe`): a 2-Prize Pokemon that doesn't attack isn't benched while the
+  // opponent's board could Knock it Out as the Active next turn (a gust puts it there).
+  if (
+    ((exp('fez-safe') && card.name === 'Fezandipiti ex') || (exp('meowth-safe') && card.name === 'Meowth ex')) &&
+    state.phase === 'main' &&
+    state.players[me].bench.length > 0
+  ) {
+    const fresh: PokemonInPlay = {
+      instanceId: 'probe',
+      card,
+      damageCounters: 0,
+      energyCards: [],
+      evolvedFrom: [],
+      status: [],
+      turnPlayed: state.turnNumber,
+      tools: [],
+    };
+    if (threatTo(state, me, fresh) >= (card.hp ?? 0)) return true;
+  }
   const rule = plan.benchOnly?.find((entry) => entry.card === card.name);
   if (!rule) return false;
   return !(
