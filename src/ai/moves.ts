@@ -15,17 +15,10 @@ import { savedByHealing, threatTo } from './threat';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { other } from '../engine/actions';
-import { exp } from './exp';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
-import {
-  keyAttackThisTurn,
-  keyEvolutionAllowed,
-  keyReady,
-  keyRecovery,
-  keySwapAllowed,
-} from './keyAttack';
+import { keyAttackThisTurn, keyEvolutionAllowed, keyReady, keyRecovery, keySwapAllowed } from './keyAttack';
 import { attackOutcome } from './outcome';
 import {
   attackerEnergy,
@@ -569,77 +562,9 @@ function counterTargets(
   });
 }
 
-/**
- * (Experiments `ctr-ahead`, `ctr-hit`, `ctr-defer`.) The set of targets `budget` counters Knock Out for the most
- * Prizes (fewest counters among equals). With `hit`, one of them may also take next turn's attack (a gust brings it
- * up): 20 counters' worth of it are free.
- */
-function bestSet(
-  targets: CounterTarget[],
-  budget: number,
-  hit = 0,
-): { set: CounterTarget[]; prizes: number } {
-  let best: CounterTarget[] = [];
-  let bestScore = 0;
-  let bestPrizes = 0;
-  const walk = (
-    at: number,
-    chosen: CounterTarget[],
-    cost: number,
-    prizes: number,
-    hitUsed: boolean,
-  ) => {
-    const score = prizes * 100 - cost;
-    if (prizes > 0 && score > bestScore) {
-      best = chosen;
-      bestScore = score;
-      bestPrizes = prizes;
-    }
-    for (let k = at; k < targets.length; k += 1) {
-      const target = targets[k];
-      if (cost + target.need <= budget)
-        walk(k + 1, [...chosen, target], cost + target.need, prizes + target.prizes, hitUsed);
-      else if (hit > 0 && !hitUsed && cost + Math.max(0, target.need - hit) <= budget)
-        walk(
-          k + 1,
-          [...chosen, target],
-          cost + Math.max(0, target.need - hit),
-          prizes + target.prizes,
-          true,
-        );
-    }
-  };
-  walk(0, [], 0, 0, false);
-  return { set: best, prizes: bestPrizes };
-}
-
-/** The one of a planned set needing most: this turn's counters go there, next turn's finish the rest. */
-const neediest = (set: CounterTarget[]) => set.slice().sort((a, b) => b.need - a.need)[0].index;
-
 /** Phantom Dive's counters, one at a time (Benched Pokemon only). */
 function counterPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
   const left = Number(choice.data?.left ?? 0);
-  if ((exp('ctr-ahead') || exp('ctr-hit') || exp('ctr-defer')) && left > 0) {
-    const mine = state.players[me];
-    const munkidori = [mine.active, ...mine.bench].some(
-      (pokemon) =>
-        pokemon?.card.name === 'Munkidori' && energyOn(state, pokemon).includes('Darkness'),
-    );
-    const next = 6 + (munkidori ? FOLLOW_UP : 0);
-    const targets = counterTargets(state, me, choice, 0);
-    const now = bestSet(targets, left);
-    if (exp('ctr-defer') && now.prizes > 0) {
-      // Taking what this turn's counters Knock Out, then next turn's on the rest; or spreading for next turn.
-      const rest = targets.filter((target) => !now.set.includes(target));
-      const take = now.prizes + bestSet(rest, next).prizes;
-      const spread = bestSet(targets, left + next);
-      if (spread.prizes > take) return [neediest(spread.set)];
-    } else if (now.prizes === 0) {
-      const gust = exp('ctr-hit') && mine.hand.some((id) => CARD_DB[id].name === "Boss's Orders");
-      const ahead = bestSet(targets, left + next, gust ? 20 : 0);
-      if (ahead.prizes > 0) return [neediest(ahead.set)];
-    }
-  }
   const index = left > 0 ? bestCounterTarget(counterTargets(state, me, choice, 0), left) : null;
   return index === null ? leastWasted(state, me, choice) : [index];
 }
@@ -724,9 +649,7 @@ function recoverPick(
 ): number[] | null {
   const player = state.players[me];
   const optionFor = (pick: (cardId: string) => boolean) =>
-    choice.options.findIndex(
-      (option) => option.kind === 'discard' && pick(player.discard[option.index]),
-    );
+    choice.options.findIndex((option) => option.kind === 'discard' && pick(player.discard[option.index]));
   const key = keyRecovery(state, me, plan);
   const named = (plan.priorities?.search ?? []).filter(
     (entry) => entry.from?.includes(choice.source) && holds(state, me, plan, entry.when),

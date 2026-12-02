@@ -197,15 +197,21 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `ns-line`: Night Stretcher also takes back Dreepy, Drakloak or Dragapult ex with one line or none left in play | 61.3 | -0.1 ± 0.1 | no |
 | **Fresh check of `stall-off`** (seeds 700000+, 8000 games) | **59.6 ± 0.5** (61.9 first / 57.3 second) | **+0.6 ± 0.1 vs A3** (flips +76 -25) | **adopted as A4**: `gustToStall` is off for Dragapult (it changes Dragapult's play against every deck; only Mega Lucario was measured) |
 | **Held-out check of A4** (seeds 300000+, 4000 games, the committed code) | **61.5 ± 0.8** (63.5 first / 59.6 second) | **+0.9 ± 0.2 vs A3 (60.6)** (flips +47 -10); +9.6 ± 0.8 vs the starting bot (52.0) | the gain holds; A4 is final for this session |
+| **Batch 24: the user's ideas, on top of A4** (2000 games, dev seeds; A4 62.0 on the same games) | | | |
+| `drak4`: a fourth Drakloak line on the board, after Munkidori | 60.6 | -1.3 ± 0.9 | no |
+| `drak4-first`: the third and fourth lines ahead of Munkidori | 60.3 | -1.6 ± 1.0 | no: more Bench Basics are more 1-Prize targets, and Munkidori comes later |
+| `ctr-ahead`: with no Knock Out this turn, Phantom Dive's counters go where they and next turn's (6, and Munkidori's 3) Knock Out the most Prizes | 61.9 | -0.1 ± 0.2 | no (21 games changed: the placement already does nearly this) |
+| `ctr-hit`: ... and with Boss's Orders in hand, one target may take next turn's attack | 60.3 | **-1.6 ± 0.4** (flips +12 -45) | no: the counters wait on a target that is never gusted |
+| `ctr-defer`: ... and a Knock Out now is given up when spreading for next turn takes more Prizes over both turns | 62.0 | +0.1 ± 0.3 | no (28 games changed) |
 
 ## The user's ideas at wrap-up, and what the runs already say
 
 | Idea | Measured so far (Mega Lucario, dev seeds) | Next test |
 |---|---|---|
 | Munkidori as a stop-gap attacker | As a secondary attacker it is in A3 (`sec-munk`, part of the +1.5 of batch 11). As a main attacker beside Dragapult ex: -1.4. Two Munkidori: -1.1. | Mind Bend only while no Dragapult ex can Phantom Dive next turn either |
-| 4 Drakloak on the Bench | The board is two Dragapult ex lines, Munkidori, then a third Drakloak. Without the third Drakloak: -1.5, so more Drakloak draws may help. | A fourth Drakloak on the board (`board` in dragapult.ts), with Bench space for it |
+| 4 Drakloak on the Bench | Batch 24: -1.3 after Munkidori, -1.6 ahead of it. (Without the third Drakloak: -1.5.) Three lines and Munkidori is the right size. | |
 | Aggressive Risky Ruins | Already played whenever it can be. Ahead of the other Trainers: -0.2 (it also hits our own Poffin Basics). Held back for Gravity Mountain: -2.9 / -3.5. Risky Ruins on early is worth about 3 points. | Recon Directive takes Risky Ruins while no Stadium is in play (`recon-ruins` was +0.2 / +0.1) |
-| Phantom Dive counters spread for later HP thresholds | Already does this when no Knock Out is on: each counter goes to the target with the fewest HP per Prize that next turn's Adrena-Brain (3 counters) can't finish yet, Riolu counted as 2 Prizes (it becomes Mega Lucario ex). Riolu worth 3: 0. Lunatone and Solrock worth more: -0.5. | Plan for next turn's 6 + 3 counters together (two Knock Outs), not one at a time |
+| Phantom Dive counters spread for later HP thresholds | Batch 24: planning this turn's and next turn's counters together, 0 (21 games changed); with a gust to come, -1.6; giving up a Knock Out now for more next turn, +0.1. The current placement (cheapest Prize first, until Munkidori's 3 can finish it) stays. | |
 
 Protocol for any of these: screen on the dev seeds, then confirm on the fresh seeds (700000+, 8000 games),
 because a dev-only gain shrank once (A3: +1.2 on dev, +0.1 and +0.5 on new seeds).
