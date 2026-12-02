@@ -58,3 +58,12 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
 
 export const strategyFor = (deck: string): DeckStrategy | undefined =>
   DECK_STRATEGIES.find((strategy) => strategy.deck === deck);
+
+/** True when the deck has its own plan, not one of the empty placeholders above that play the general strategy. */
+export const hasCustomPlan = (deck: string): boolean => {
+  const strategy = strategyFor(deck);
+  return (
+    strategy !== undefined &&
+    ((strategy.board?.length ?? 0) > 0 || (strategy.attackers?.main.length ?? 0) > 0)
+  );
+};

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useGameStore, type SavedDeck } from '../store/gameStore';
 import { deckListText, parseDeckList } from '../cards/decklist';
 import { OPPONENT_DECKS } from '../opponents';
+import { hasCustomPlan } from '../ai/strategy/decks';
 
 /** Which decks the left column offers the player: their saved ones, or the bot decks. */
 type DeckTab = 'mine' | 'bot';
@@ -13,20 +14,21 @@ function DeckTile({
   name,
   detail,
   active,
+  customAi = false,
   onSelect,
   onView,
 }: {
   name: string;
   detail?: string;
   active: boolean;
+  /** The bot plays this deck with its own plan, not just the general strategy. */
+  customAi?: boolean;
   onSelect: () => void;
   onView: () => void;
 }) {
   return (
     <li>
-      <div
-        className={`ui-row flex items-center ${active ? 'ui-row-active' : ''}`}
-      >
+      <div className={`ui-row flex items-center ${active ? 'ui-row-active' : ''}`}>
         <button
           type="button"
           onClick={onSelect}
@@ -34,7 +36,21 @@ function DeckTile({
           className="flex min-w-0 flex-1 items-center px-3 py-2.5 text-left"
         >
           <div className="min-w-0">
-            <div className={`truncate text-sm font-bold ${active ? 'text-amber-200' : 'text-slate-100'}`}>{name}</div>
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className={`truncate text-sm font-bold ${active ? 'text-amber-200' : 'text-slate-100'}`}
+              >
+                {name}
+              </span>
+              {customAi && (
+                <span
+                  title="The bot has a game plan written for this deck"
+                  className="shrink-0 rounded-full border border-sky-400/50 bg-sky-400/10 px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-sky-200"
+                >
+                  Custom AI
+                </span>
+              )}
+            </div>
             {detail && <div className="truncate text-xs text-slate-400">{detail}</div>}
           </div>
         </button>
@@ -219,11 +235,7 @@ export function PlayView() {
             ) : decks.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-white/15 p-6 text-center">
                 <p className="text-sm text-slate-400">You don&apos;t have any saved decks yet.</p>
-                <button
-                  type="button"
-                  onClick={() => setView('decks')}
-                  className="ui-btn-primary"
-                >
+                <button type="button" onClick={() => setView('decks')} className="ui-btn-primary">
                   Build a deck
                 </button>
               </div>
@@ -287,6 +299,7 @@ export function PlayView() {
                     name={deck.name}
                     detail={deck.ai.tagline}
                     active={deck.id === activeOpponentId}
+                    customAi={hasCustomPlan(deck.name)}
                     onSelect={() => setSelectedOpponentId(deck.id)}
                     onView={() => openViewDeck(deck)}
                   />
@@ -320,9 +333,7 @@ export function PlayView() {
               </button>
             </div>
 
-            <label className="ui-eyebrow mt-3 block">
-              Deck name
-            </label>
+            <label className="ui-eyebrow mt-3 block">Deck name</label>
             <input
               value={viewing ? (viewDeck?.name ?? '') : importName}
               onChange={(event) => setImportName(event.target.value)}
@@ -334,9 +345,7 @@ export function PlayView() {
               }`}
             />
 
-            <label className="ui-eyebrow mt-3 block">
-              Deck list
-            </label>
+            <label className="ui-eyebrow mt-3 block">Deck list</label>
             <textarea
               value={viewing ? viewCards : importText}
               onChange={(event) => {
@@ -356,35 +365,19 @@ export function PlayView() {
             <div className="mt-3 flex items-center gap-2">
               {viewing ? (
                 <>
-                  <button
-                    type="button"
-                    onClick={copyView}
-                    className="ui-btn-secondary"
-                  >
+                  <button type="button" onClick={copyView} className="ui-btn-secondary">
                     {copied ? 'Copied!' : 'Copy'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={closeModal}
-                    className="ui-btn-primary ml-auto"
-                  >
+                  <button type="button" onClick={closeModal} className="ui-btn-primary ml-auto">
                     Close
                   </button>
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    onClick={closeModal}
-                    className="ui-btn-secondary ml-auto"
-                  >
+                  <button type="button" onClick={closeModal} className="ui-btn-secondary ml-auto">
                     Cancel
                   </button>
-                  <button
-                    type="button"
-                    onClick={saveImport}
-                    className="ui-btn-primary"
-                  >
+                  <button type="button" onClick={saveImport} className="ui-btn-primary">
                     Save deck
                   </button>
                 </>

@@ -4,6 +4,7 @@ import { checkDeckRules } from '../cards/deckRules';
 import { CARD_LIST, CARD_DB, damageLabel } from '../cards/data';
 import { cardImageUrl } from '../cards/images';
 import { deckListText, parseDeckList } from '../cards/decklist';
+import { OPPONENT_DECKS } from '../opponents';
 import { BRACKET_TYPES, TypeBadge } from '../ui/TypeBadge';
 import { CardName } from '../ui/Glyph';
 import type { CardDef, EnergyType, Supertype } from '../engine/types';
@@ -317,6 +318,7 @@ function CardFace({
   countInvalid,
   onAdd,
   onRemove,
+  readOnly = false,
 }: {
   card: CardDef;
   count: number;
@@ -324,6 +326,8 @@ function CardFace({
   countInvalid: boolean;
   onAdd: () => void;
   onRemove: () => void;
+  /** Viewing a bot deck: the count shows, the +/- buttons do not. */
+  readOnly?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -351,15 +355,17 @@ function CardFace({
             </div>
           )}
           <div className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={onRemove}
-              disabled={count === 0}
-              aria-label={`Remove one ${card.name}`}
-              className="invisible flex h-7 w-7 items-center justify-center rounded-md bg-surface text-white shadow-lg ring-1 ring-white/30 transition-colors hover:bg-white/10 group-hover:visible disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <MinusIcon />
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={onRemove}
+                disabled={count === 0}
+                aria-label={`Remove one ${card.name}`}
+                className="invisible flex h-7 w-7 items-center justify-center rounded-md bg-surface text-white shadow-lg ring-1 ring-white/30 transition-colors hover:bg-white/10 group-hover:visible disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <MinusIcon />
+              </button>
+            )}
             <span
               className={`min-w-8 rounded-md border px-2 py-0.5 text-center text-sm font-bold shadow-lg ${
                 countInvalid
@@ -369,15 +375,17 @@ function CardFace({
             >
               {count}
             </span>
-            <button
-              type="button"
-              onClick={onAdd}
-              disabled={!canAdd}
-              aria-label={`Add one ${card.name}`}
-              className="invisible flex h-7 w-7 items-center justify-center rounded-md bg-amber-400 text-slate-950 shadow-lg transition-colors hover:bg-amber-300 group-hover:visible disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <PlusIcon />
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={onAdd}
+                disabled={!canAdd}
+                aria-label={`Add one ${card.name}`}
+                className="invisible flex h-7 w-7 items-center justify-center rounded-md bg-amber-400 text-slate-950 shadow-lg transition-colors hover:bg-amber-300 group-hover:visible disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <PlusIcon />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -457,7 +465,12 @@ function CardFace({
 }
 
 export function DeckView() {
-  const deck = useGameStore((s) => s.deck);
+  const storeDeck = useGameStore((s) => s.deck);
+  // A bot deck open for viewing. It is shown instead of the deck being edited, which stays untouched in the store.
+  const [botDeckId, setBotDeckId] = useState<string | null>(null);
+  const botDeck = OPPONENT_DECKS.find((candidate) => candidate.id === botDeckId) ?? null;
+  const readOnly = botDeck !== null;
+  const deck = botDeck ? botDeck.cards : storeDeck;
   const addCard = useGameStore((s) => s.addCard);
   const removeCard = useGameStore((s) => s.removeCard);
   const clearDeck = useGameStore((s) => s.clearDeck);
@@ -473,6 +486,7 @@ export function DeckView() {
   const loadDeck = useGameStore((s) => s.loadDeck);
   const deleteDeck = useGameStore((s) => s.deleteDeck);
   const newDeck = useGameStore((s) => s.newDeck);
+  const createDeck = useGameStore((s) => s.createDeck);
 
   const [focusedId, setFocusedId] = useState<string | null>(deck[0] ?? null);
   const [query, setQuery] = useState('');
@@ -588,16 +602,43 @@ export function DeckView() {
 
   const dirty =
     deckName !== deckBaseline.name ||
-    deck.length !== deckBaseline.cards.length ||
-    deck.some((id, index) => id !== deckBaseline.cards[index]);
+    storeDeck.length !== deckBaseline.cards.length ||
+    storeDeck.some((id, index) => id !== deckBaseline.cards[index]);
   const canUndo = deckHistory.length > 0;
   const currentSavedDeck = savedDecks.find((saved) => saved.id === currentDeckId);
-  const currentDeckLabel = currentSavedDeck
-    ? `${currentSavedDeck.name} (${currentSavedDeck.cards.length})`
-    : 'New Deck';
+  const currentDeckLabel = botDeck
+    ? `${botDeck.name} (${botDeck.cards.length})`
+    : currentSavedDeck
+      ? `${currentSavedDeck.name} (${currentSavedDeck.cards.length})`
+      : 'New Deck';
+
+  // Viewing a bot deck never touches the deck being edited, so it needs no "discard changes?" check.
+  const viewBotDeck = (id: string) => {
+    setDeckMenuOpen(false);
+    setBotDeckId(id);
+    setEditingName(false);
+    setFocusedId(OPPONENT_DECKS.find((candidate) => candidate.id === id)?.cards[0] ?? null);
+  };
+
+  /** Saves a copy of the bot deck as one of the player's decks and opens it for editing. */
+  const copyBotDeck = () => {
+    if (!botDeck) return;
+    if (
+      dirty &&
+      typeof window !== 'undefined' &&
+      !window.confirm('Discard unsaved changes and open the copy?')
+    ) {
+      return;
+    }
+    const id = createDeck(botDeck.name, botDeck.cards);
+    if (id === null) return;
+    setBotDeckId(null);
+    loadDeck(id);
+  };
 
   const selectDeck = (id: string | null) => {
     setDeckMenuOpen(false);
+    if (botDeckId !== null) setBotDeckId(null);
     if (id === currentDeckId) return;
     if (
       dirty &&
@@ -656,9 +697,7 @@ export function DeckView() {
       {/* Left: focused card */}
       <section className="ui-panel flex min-h-0 flex-col p-3">
         <div className="flex items-center justify-between px-1 pb-2">
-          <h2 className="ui-eyebrow">
-            Card Detail
-          </h2>
+          <h2 className="ui-eyebrow">Card Detail</h2>
         </div>
         <div className="flex min-h-0 flex-1 flex-col">
           {focused ? (
@@ -670,6 +709,7 @@ export function DeckView() {
               countInvalid={overBy > 0 || flaggedIds.has(focused.id)}
               onAdd={() => addCard(focused.id)}
               onRemove={() => removeCard(focused.id)}
+              readOnly={readOnly}
             />
           ) : (
             <div className="rounded-lg border border-dashed border-white/15 p-6 text-center text-xs text-slate-500">
@@ -683,7 +723,14 @@ export function DeckView() {
       <section className="ui-panel flex min-h-0 flex-col p-3 lg:overflow-hidden">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 pb-2">
           <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-2">
-            {editingName ? (
+            {botDeck ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-sm font-bold text-slate-200">{botDeck.name}</span>
+                <span className="whitespace-nowrap rounded-full border border-amber-400/50 bg-amber-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                  Bot · read-only
+                </span>
+              </span>
+            ) : editingName ? (
               <input
                 autoFocus
                 value={draftName}
@@ -806,52 +853,91 @@ export function DeckView() {
                     key={saved.id}
                     type="button"
                     role="option"
-                    aria-selected={currentDeckId === saved.id}
+                    aria-selected={!readOnly && currentDeckId === saved.id}
                     onClick={() => selectDeck(saved.id)}
                     className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-white/10 hover:text-white ${
-                      currentDeckId === saved.id ? 'text-amber-300' : 'text-slate-300'
+                      !readOnly && currentDeckId === saved.id ? 'text-amber-300' : 'text-slate-300'
                     }`}
                   >
                     <span className="truncate">
                       {saved.name} ({saved.cards.length})
                     </span>
-                    {currentDeckId === saved.id && <CheckIcon />}
+                    {!readOnly && currentDeckId === saved.id && <CheckIcon />}
                   </button>
                 ))}
                 {savedDecks.length > 0 && <div className="my-1 h-px bg-white/10" aria-hidden />}
                 <button
                   type="button"
                   role="option"
-                  aria-selected={currentDeckId === null}
+                  aria-selected={!readOnly && currentDeckId === null}
                   onClick={() => selectDeck(null)}
                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-white/10 hover:text-white ${
-                    currentDeckId === null ? 'text-amber-300' : 'text-slate-300'
+                    !readOnly && currentDeckId === null ? 'text-amber-300' : 'text-slate-300'
                   }`}
                 >
                   <span className="truncate">New Deck</span>
-                  {currentDeckId === null && <CheckIcon />}
+                  {!readOnly && currentDeckId === null && <CheckIcon />}
                 </button>
+                {OPPONENT_DECKS.length > 0 && (
+                  <>
+                    <div className="ui-eyebrow mt-1 border-t border-white/10 px-3 pb-1 pt-2 text-[10px]">
+                      Bot decks · read-only
+                    </div>
+                    <div className="max-h-64 overflow-y-auto">
+                      {OPPONENT_DECKS.map((bot) => (
+                        <button
+                          key={bot.id}
+                          type="button"
+                          role="option"
+                          aria-selected={botDeckId === bot.id}
+                          onClick={() => viewBotDeck(bot.id)}
+                          className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-white/10 hover:text-white ${
+                            botDeckId === bot.id ? 'text-amber-300' : 'text-slate-400'
+                          }`}
+                        >
+                          <span className="truncate">
+                            {bot.name} ({bot.cards.length})
+                          </span>
+                          {botDeckId === bot.id && <CheckIcon />}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
 
           <div className="col-start-3 row-start-1 flex items-center justify-end gap-1.5">
-            <button
-              type="button"
-              onClick={undoDeck}
-              disabled={!canUndo}
-              className="ui-btn-secondary px-2 py-1 text-[11px] normal-case tracking-normal shadow-none disabled:opacity-40"
-            >
-              Undo
-            </button>
-            <button
-              type="button"
-              onClick={saveDeck}
-              disabled={!dirty}
-              className="ui-btn-primary py-1 text-[11px]"
-            >
-              Save
-            </button>
+            {readOnly ? (
+              <button
+                type="button"
+                onClick={copyBotDeck}
+                title="Save a copy as one of your decks, to edit"
+                className="ui-btn-primary py-1 text-[11px]"
+              >
+                Copy to my decks
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={undoDeck}
+                  disabled={!canUndo}
+                  className="ui-btn-secondary px-2 py-1 text-[11px] normal-case tracking-normal shadow-none disabled:opacity-40"
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  onClick={saveDeck}
+                  disabled={!dirty}
+                  className="ui-btn-primary py-1 text-[11px]"
+                >
+                  Save
+                </button>
+              </>
+            )}
             <div ref={optionsRef} className="relative">
               <button
                 type="button"
@@ -868,17 +954,19 @@ export function DeckView() {
                   role="menu"
                   className="absolute right-0 top-full z-30 mt-1 w-44 overflow-hidden ui-panel bg-surface/95"
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      clearDeck();
-                      setOptionsOpen(false);
-                    }}
-                    className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
-                  >
-                    Clear deck
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        clearDeck();
+                        setOptionsOpen(false);
+                      }}
+                      className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      Clear deck
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
@@ -887,35 +975,39 @@ export function DeckView() {
                   >
                     Export deck
                   </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={openImport}
-                    className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
-                  >
-                    Import deck
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setOptionsOpen(false);
-                      if (!currentDeckId) return;
-                      if (
-                        typeof window !== 'undefined' &&
-                        !window.confirm(
-                          `Delete "${currentSavedDeck?.name ?? 'this deck'}"? This cannot be undone.`,
-                        )
-                      ) {
-                        return;
-                      }
-                      deleteDeck(currentDeckId);
-                    }}
-                    disabled={currentDeckId === null}
-                    className="flex w-full items-center border-t border-white/10 px-3 py-2 text-left text-sm text-red-400 transition-colors hover:bg-red-500/20 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Delete deck
-                  </button>
+                  {!readOnly && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={openImport}
+                        className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+                      >
+                        Import deck
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOptionsOpen(false);
+                          if (!currentDeckId) return;
+                          if (
+                            typeof window !== 'undefined' &&
+                            !window.confirm(
+                              `Delete "${currentSavedDeck?.name ?? 'this deck'}"? This cannot be undone.`,
+                            )
+                          ) {
+                            return;
+                          }
+                          deleteDeck(currentDeckId);
+                        }}
+                        disabled={currentDeckId === null}
+                        className="flex w-full items-center border-t border-white/10 px-3 py-2 text-left text-sm text-red-400 transition-colors hover:bg-red-500/20 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Delete deck
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -934,9 +1026,9 @@ export function DeckView() {
                 active={focusedId === entry.id}
                 canIncrement={canAdd(entry.card)}
                 canDecrement={entry.count > 0}
-                onIncrement={() => addCard(entry.id)}
-                onDecrement={() => removeCard(entry.id)}
-                onContextRemove={() => removeCard(entry.id)}
+                onIncrement={readOnly ? undefined : () => addCard(entry.id)}
+                onDecrement={readOnly ? undefined : () => removeCard(entry.id)}
+                onContextRemove={readOnly ? undefined : () => removeCard(entry.id)}
                 onClick={() => setFocusedId(entry.id)}
               />
             ))}
@@ -952,9 +1044,7 @@ export function DeckView() {
       {/* Right: search / sort / filter + library */}
       <section className="ui-panel flex min-h-0 flex-col p-3 lg:overflow-hidden">
         <div className="flex items-center justify-between px-1 pb-2">
-          <h2 className="ui-eyebrow">
-            Card List
-          </h2>
+          <h2 className="ui-eyebrow">Card List</h2>
           <span className="text-[11px] text-slate-500">{results.length} results</span>
         </div>
 
@@ -1005,8 +1095,8 @@ export function DeckView() {
                 count={counts.get(card.id)}
                 active={focusedId === card.id}
                 onClick={() => setFocusedId(card.id)}
-                onAdd={canAdd(card) ? () => addCard(card.id) : undefined}
-                onContextRemove={() => removeCard(card.id)}
+                onAdd={!readOnly && canAdd(card) ? () => addCard(card.id) : undefined}
+                onContextRemove={readOnly ? undefined : () => removeCard(card.id)}
               />
             ))}
             {results.length === 0 && (
@@ -1066,11 +1156,7 @@ export function DeckView() {
                   >
                     Cancel
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleImport}
-                    className="ui-btn-primary"
-                  >
+                  <button type="button" onClick={handleImport} className="ui-btn-primary">
                     Import
                   </button>
                 </div>
@@ -1089,18 +1175,10 @@ export function DeckView() {
                   className="ui-field mt-3 resize-none p-2 font-mono text-xs"
                 />
                 <div className="mt-3 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={copyExport}
-                    className="ui-btn-secondary"
-                  >
+                  <button type="button" onClick={copyExport} className="ui-btn-secondary">
                     {copied ? 'Copied!' : 'Copy'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setDialog(null)}
-                    className="ui-btn-primary"
-                  >
+                  <button type="button" onClick={() => setDialog(null)} className="ui-btn-primary">
                     Close
                   </button>
                 </div>
