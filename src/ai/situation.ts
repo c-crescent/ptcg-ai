@@ -179,9 +179,10 @@ export function trainerPriority(
       return playingTakesPrizes(state, me, cardId) ? 4 : null;
     }
   }
-  if (rules.some((rule) => rule.use === 'fallback')) return 8;
-  // 'prefer': ahead of the usual order (after a gust and a saving heal), while its condition holds.
+  // 'prefer': ahead of the usual order (after a gust and a saving heal), while its condition holds. A deck's
+  // own 'prefer' comes before a general 'fallback' for the same card.
   if (rules.some((rule) => rule.use === 'prefer' && holds(state, me, all, rule.when))) return 0.9;
+  if (rules.some((rule) => rule.use === 'fallback')) return 8;
   // A heal that saves an attacker comes before anything else.
   if (plan && purposes.includes('heal') && savedByHealing(state, me)) return 0.5;
   if (purposes.length === 0) return 5;

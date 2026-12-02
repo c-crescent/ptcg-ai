@@ -1,3 +1,4 @@
+import { exp } from './exp';
 import { cloneState } from '../engine/clone';
 import { abilityKind } from './abilityKind';
 import { CARD_DB } from '../cards/data';
@@ -18,7 +19,7 @@ import { other } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
-import { keyAttackThisTurn, keyEvolutionAllowed, keyReady, keyRecovery, keySwapAllowed } from './keyAttack';
+import { keyAttacker, keyAttackThisTurn, keyEvolutionAllowed, keyReady, keyRecovery, keySwapAllowed } from './keyAttack';
 import { attackOutcome } from './outcome';
 import {
   attackerEnergy,
@@ -122,7 +123,13 @@ export function earlyLead(
 ): number | null {
   const lead = plan.earlyLead;
   if (!lead || active.card.name === lead.card) return null;
-  if (!holds(state, me, plan, { turn: { max: lead.turns } })) return null;
+  if (!holds(state, me, plan, { turn: { max: lead.turns } })) {
+    // Experiment: the lock goes on all game while no key attacker can attack this turn.
+    if (!exp('lock-any')) return null;
+    const found = keyAttacker(state, me, plan);
+    if (found && keyAttackThisTurn(state, me, plan, found.pokemon)) return null;
+    if (state.players[me].bench.some((p) => keyReady(state, me, plan, p))) return null;
+  }
   if (retreatCostOf(state, me, active).cost > lead.maxRetreat) return null;
   const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);
   return index >= 0 ? index : null;
@@ -551,7 +558,10 @@ function counterTargets(
         index,
         // (The Active can only take counters from `activeBudget`: a spread to come can't reach it.)
         need: option.slot === 'active' && need > activeBudget ? 999 : need,
-        prizes: (pokemon.card.prizeValue ?? 1) + (growsIntoThreat(state, me, pokemon) ? 1 : 0),
+        prizes:
+          (pokemon.card.prizeValue ?? 1) +
+          (growsIntoThreat(state, me, pokemon) ? (exp('ctr-riolu2') ? 2 : 1) : 0) +
+          (exp('ctr-engine') && ['Lunatone', 'Solrock'].includes(pokemon.card.name) ? 1 : 0),
         hp: Math.max(1, hp),
       },
     ];

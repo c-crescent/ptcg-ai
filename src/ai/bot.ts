@@ -18,6 +18,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
+import { exp } from './exp';
 import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
@@ -46,6 +47,7 @@ import { holds, matches } from './conditions';
 import {
   accelerationScore,
   drawScore,
+  keyAttackThisTurn,
   keyEnergy,
   keyPromotionScore,
   keyTargetOrder,
@@ -573,7 +575,26 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
       ? 2000000 - prizeValue(state, pokemon) * 300000
       : 0;
   const sacrificed = ready ? 0 : sacrifice(state, me, plan, pokemon);
-  return score + bonus - risk + sparing + sacrificed;
+  return score + bonus - risk + sparing + sacrificed - lineGuard(state, me, plan, pokemon);
+}
+
+/**
+ * Experiment (`protect-line`): the key attacker's line (Dreepy, Drakloak) and 2-Prize Pokemon that don't attack
+ * (Meowth ex, Fezandipiti ex) go Active only when nothing cheaper can, unless the Pokemon becomes the key
+ * attacker this turn and attacks.
+ */
+function lineGuard(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: PokemonInPlay): number {
+  if (!exp('protect-line') || !plan.keyAttack) return 0;
+  const key = plan.keyAttack.pokemon;
+  const name = pokemon.card.name;
+  if (preEvolutions(key).includes(name)) {
+    const keyId = state.players[me].hand.find((id) => CARD_DB[id].name === key);
+    if (keyId && CARD_DB[keyId].evolvesFrom === name && keyAttackThisTurn(state, me, plan, { ...pokemon, card: CARD_DB[keyId] }))
+      return 0;
+    return 3_000_000;
+  }
+  if (attackerRank(plan, name) === null && (pokemon.card.prizeValue ?? 1) >= 2) return 4_000_000;
+  return 0;
 }
 
 /** The most damage an attack of the Active can pay for, with this Energy card attached or not. */

@@ -28,6 +28,9 @@ interface Record_ {
   took: Record<string, number>; // the opponent's Pokemon Knocked Out, by name
   ended: string; // 'prizes' | 'benchout' | 'deckout' | ''
   sup: Record<string, number>; // the subject's Trainers played
+  how: Record<string, number>; // the subject's Pokemon Knocked Out: 'name@active' (Active when the opponent's turn began) or 'name@bench'
+  mega1: number; // the turn number the opponent first had a Mega Lucario ex in play (0: never)
+  drag1: number; // the subject's own turn of its first Dragapult ex in play (0: never)
 }
 
 function play(subject: string, opponent: string, index: number, baseSeed: number): Record_ {
@@ -44,8 +47,9 @@ function play(subject: string, opponent: string, index: number, baseSeed: number
   state = applyAction(state, { type: 'ChooseFirst', player: state.setup!.coinWinner, first: first ? seat : other });
   state = runBotSetup(runBotSetup(state, 'player'), 'bot');
   const rec: Record_ = {
-    i: index, seed, first, won: null, turns: 0, pf: 0, pa: 0, atk: {}, oatk: {}, dive1: 0, lost: {}, took: {}, ended: '', sup: {},
+    i: index, seed, first, won: null, turns: 0, pf: 0, pa: 0, atk: {}, oatk: {}, dive1: 0, lost: {}, took: {}, ended: '', sup: {}, how: {}, mega1: 0, drag1: 0,
   };
+  let benchAtStart = new Set<string>();
   const inc = (m: Record<string, number>, k: string) => (m[k] = (m[k] ?? 0) + 1);
   let myTurns = 0;
   let lastKey = '';
@@ -55,6 +59,13 @@ function play(subject: string, opponent: string, index: number, baseSeed: number
       lastKey = key;
       myTurns += 1;
     }
+    if (key !== lastKey && state.turn === other && state.phase === 'main') {
+      lastKey = key;
+      benchAtStart = new Set(state.players[seat].bench.map((p) => p.instanceId));
+    }
+    const inPlay = (p: PlayerId) => [state.players[p].active, ...state.players[p].bench].filter((x) => !!x);
+    if (!rec.mega1 && inPlay(other).some((p) => p!.card.name === 'Mega Lucario ex')) rec.mega1 = state.turnNumber;
+    if (!rec.drag1 && inPlay(seat).some((p) => p!.card.name === 'Dragapult ex')) rec.drag1 = myTurns;
     const who = actingPlayer(state);
     const action = chooseAction(state, who);
     if (action.type === 'Attack' && state.turn === who) {
@@ -76,7 +87,11 @@ function play(subject: string, opponent: string, index: number, baseSeed: number
       const now = new Set([state.players[side].active, ...state.players[side].bench].filter((x) => !!x).map((p) => p!.instanceId));
       const prizeDrop = before.players[side === seat ? other : seat].prizes.length - state.players[side === seat ? other : seat].prizes.length;
       if (prizeDrop <= 0) continue;
-      for (const p of was) if (!now.has(p!.instanceId)) inc(m, p!.card.name);
+      for (const p of was) {
+        if (now.has(p!.instanceId)) continue;
+        inc(m, p!.card.name);
+        if (side === seat) inc(rec.how, `${p!.card.name}@${benchAtStart.has(p!.instanceId) ? 'bench' : 'active'}`);
+      }
     }
   }
   const prizesTaken = (p: PlayerId) => 6 - state.players[p].prizes.length;

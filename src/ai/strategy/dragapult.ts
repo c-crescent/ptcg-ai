@@ -1,4 +1,5 @@
-import type { Condition, DeckStrategy } from './types';
+import { exp } from '../exp';
+import type { Condition, DeckStrategy, UseRule } from './types';
 
 /**
  * The user: Night Stretcher can bring Fezandipiti ex back after a Knock Out to draw off it. Benched only with a
@@ -13,6 +14,36 @@ const fezandipitiBack: Condition = {
     { handSize: { max: 4 } },
   ],
 };
+
+/** Experiments with hand disruption (EXP switches). */
+function stampRules(): UseRule[] {
+  if (exp('stamp-any')) return [{ card: 'Unfair Stamp', use: 'prefer' }];
+  if (exp('stamp-big'))
+    return [
+      { card: 'Unfair Stamp', use: 'only', when: { handSize: { min: 5 }, of: 'opponent' } },
+      { card: 'Unfair Stamp', use: 'prefer' },
+    ];
+  if (exp('stamp-late')) return [{ card: 'Unfair Stamp', use: 'prefer', when: { turn: { min: 4 } } }];
+  return [
+    {
+      card: 'Unfair Stamp',
+      use: 'only',
+      when: { any: [{ settingUp: true }, { turn: { min: 4 } }] },
+    },
+  ];
+}
+function judgeRules(): UseRule[] {
+  if (exp('judge-big')) return [{ card: 'Judge', use: 'prefer', when: { handSize: { min: 6 }, of: 'opponent' } }];
+  if (exp('judge-big5'))
+    return [
+      {
+        card: 'Judge',
+        use: 'prefer',
+        when: { all: [{ handSize: { min: 5 }, of: 'opponent' }, { handSize: { max: 5 } }] },
+      },
+    ];
+  return [];
+}
 
 /**
  * Dragapult, v1: learned from self-play against Mega Lucario and Mega Excadrill (see docs/ai/dragapult-tuning.md).
@@ -30,8 +61,18 @@ export const dragapult: DeckStrategy = {
     { card: 'Drakloak', note: 'a third line, for its draw' },
     { card: 'Munkidori', note: 'Adrena-Brain adds 3 counters a turn to what Phantom Dive spread' },
   ],
-  attackers: { main: ['Dragapult ex'], secondary: ['Drakloak', 'Dreepy', 'Fezandipiti ex'] },
-  benchOnly: [{ card: 'Fezandipiti ex', needed: true }],
+  attackers: {
+    main: ['Dragapult ex'],
+    secondary: exp('no-sec') ? ['Fezandipiti ex'] : exp('no-sec2') ? [] : ['Drakloak', 'Dreepy', 'Fezandipiti ex'],
+  },
+  benchOnly: [
+    { card: 'Fezandipiti ex', needed: !exp('no-fez') },
+    ...(exp('no-meowth') ? [{ card: 'Meowth ex', when: { turn: { min: 99 } } }] : []),
+    ...(exp('budew1')
+      ? [{ card: 'Budew', when: { not: { count: 'Budew', in: 'play' } } as Condition }]
+      : []),
+  ],
+  ...(exp('swap-drag') ? { swapWhenDamaged: ['Dragapult ex'] } : {}),
   buildMainFirst: true,
   // Learned against Mega Lucario: Dunsparce evolves into the single-Prize Dudunsparce (draw 3), never the 2-Prize
   // Dudunsparce ex, which sat Active and gave up 2 Prizes.
@@ -56,7 +97,7 @@ export const dragapult: DeckStrategy = {
     // (Walls in front while no Dragapult ex can attack: neutral as a promotion rule, -3.3 with the retreat
     // restriction; not used. See docs/ai/dragapult-tuning.md.)
   },
-  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
+  earlyLead: { card: 'Budew', turns: exp('lead4') ? 4 : exp('lead3') ? 3 : 2, maxRetreat: 1 },
   // The user: the turn's one manual attachment comes just behind setting up 3 Drakloaks (board pieces 0-2).
   energyAfterBoard: 2,
   uses: [
@@ -67,6 +108,7 @@ export const dragapult: DeckStrategy = {
         all: [
           {
             all: [
+              ...(exp('no-meowth') ? [{ turn: { max: -1 } }] : []),
               { turn: { max: 2 } },
               { settingUp: true },
               { not: { count: "Lillie's Determination", in: 'hand' } },
@@ -83,6 +125,7 @@ export const dragapult: DeckStrategy = {
       use: 'prefer',
       when: {
         all: [
+          ...(exp('no-fez-ub') ? [{ turn: { max: -1 } }] : []),
           { knockedOutLastTurn: true },
           { not: { count: 'Fezandipiti ex', in: 'play' } },
           { not: { count: 'Fezandipiti ex', in: 'hand' } },
@@ -128,18 +171,15 @@ export const dragapult: DeckStrategy = {
     // draw is what is wanted (the user's clarification), so only a set-up board in the early game holds it back.
     // (Holding it early unless the opponent isn't set up, and saving Stamp / Judge for right before a big Knock
     // Out, measured -4.1 / 0 against Mega Lucario: undone at the user's request.)
-    {
-      card: 'Unfair Stamp',
-      use: 'only',
-      when: { any: [{ settingUp: true }, { turn: { min: 4 } }] },
-    },
+    ...stampRules(),
+    ...judgeRules(),
   ],
   priorities: {
     // The user's discard order (Ultra Ball and the like), most expendable first.
     discard: [
       { card: 'Ultra Ball' },
       { card: 'Buddy-Buddy Poffin', when: { not: { settingUp: true } } },
-      { card: 'Judge' },
+      ...(exp('judge-keep') || exp('judge-big') || exp('judge-big5') ? [] : [{ card: 'Judge' }]),
       { card: 'Dudunsparce ex' },
       {
         card: 'Budew',
@@ -187,6 +227,7 @@ export const dragapult: DeckStrategy = {
         first: true,
         when: {
           all: [
+            ...(exp('no-meowth') ? [{ turn: { max: -1 } }] : []),
             { turn: { max: 2 } },
             { settingUp: true },
             { not: { count: "Lillie's Determination", in: 'hand' } },
@@ -208,7 +249,11 @@ export const dragapult: DeckStrategy = {
         card: 'Fezandipiti ex',
         first: true,
         when: {
-          all: [{ knockedOutLastTurn: true }, { not: { count: 'Fezandipiti ex', in: 'play' } }],
+          all: [
+            ...(exp('no-fez-ub') ? [{ turn: { max: -1 } }] : []),
+            { knockedOutLastTurn: true },
+            { not: { count: 'Fezandipiti ex', in: 'play' } },
+          ],
         },
       },
       // The user's early order: 2 Dreepy, 1 Drakloak for next turn (unless a Lillie's or Judge is about to
