@@ -8,12 +8,15 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- **Export the history log**: an Export button in the History panel downloads the game as a text file (seed,
+  deck names, winner, then every turn), to share test games and discuss the bot's play.
 - **Turn indicator** above End Turn: "Your turn" (blue) or "Opponent" (amber) with the turn number.
 - **Shared UI styles** taken from the play board (panels, card zones, section labels, buttons, icon buttons, inputs,
   list rows) in `src/index.css`, with `ink` and `surface` colours in the Tailwind config.
 
 ### Changed
 
+- **History log grouped by turn**: "Setup", then "Turn N — You / Opponent" headings, newest turn first.
 - **Interface restyled around the play board**: the menu, Play screen, deck builder and popups use the board's
   panels, buttons and text sizes. The menu is a compact sidebar, the Play screen has a "Battle" button, and the
   corner menu and log buttons are quiet icon buttons so End Turn stands out.

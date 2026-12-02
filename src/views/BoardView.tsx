@@ -1,3 +1,4 @@
+import { exportLogText, splitLogByTurn, turnTitle } from '../ui/historyLog';
 import {
   createContext,
   Fragment,
@@ -3300,32 +3301,74 @@ function formatLogLine(line: string): { who: 'player' | 'bot' | null; text: stri
   return { who: who ?? null, text: text.charAt(0).toUpperCase() + text.slice(1) };
 }
 
-/** Scrolling history of everything that has happened this game, most recent at the top. */
+/** Downloads the game's history as a text file (turns, decks and seed), to share test games. */
+function exportHistory(): void {
+  const state = useGameStore.getState().state;
+  const text = exportLogText(state.log, {
+    deckNames: state.deckNames,
+    seed: state.seed,
+    winner: state.winner,
+    date: new Date(),
+  });
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `ptcg-log-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.txt`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const LOG_NAMES = { player: 'You', bot: 'Opponent' } as const;
+
+/** Scrolling history of everything that has happened this game, by turn, most recent at the top. */
 function GameLog({ className }: { className: string }) {
   const log = useGameStore((s) => s.state.log);
+  const turns = useMemo(() => splitLogByTurn(log).reverse(), [log]);
   return (
     <aside className={`flex-col rounded-lg border border-white/10 ${className}`}>
-      <h2 className="ui-eyebrow border-b border-white/10 px-3 py-2">
-        History
-      </h2>
-      <ol className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2">
-        {log
-          .map((line, index) => ({ line, index }))
-          .reverse()
-          .map(({ line, index }) => {
-            const { who, text } = formatLogLine(line);
-            const color =
-              who === 'player'
-                ? 'text-sky-300'
-                : who === 'bot'
-                  ? 'text-amber-300'
-                  : 'text-slate-400';
-            return (
-              <li key={index} className={`text-xs leading-snug ${color}`}>
-                {text}
-              </li>
-            );
-          })}
+      <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
+        <h2 className="ui-eyebrow">History</h2>
+        <button
+          type="button"
+          onClick={exportHistory}
+          title="Download the history as a text file"
+          className="text-[11px] font-bold uppercase tracking-wide text-slate-300 hover:text-amber-300"
+        >
+          Export
+        </button>
+      </div>
+      <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2">
+        {turns.map((turn) => (
+          <li key={turn.number}>
+            <h3
+              className={`mb-1 border-b border-white/10 pb-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                turn.player === 'player'
+                  ? 'text-sky-400'
+                  : turn.player === 'bot'
+                    ? 'text-amber-400'
+                    : 'text-slate-400'
+              }`}
+            >
+              {turnTitle(turn, LOG_NAMES)}
+            </h3>
+            <ol className="space-y-1">
+              {[...turn.lines].reverse().map(({ line, index }) => {
+                const { who, text } = formatLogLine(line);
+                const color =
+                  who === 'player'
+                    ? 'text-sky-300'
+                    : who === 'bot'
+                      ? 'text-amber-300'
+                      : 'text-slate-400';
+                return (
+                  <li key={index} className={`text-xs leading-snug ${color}`}>
+                    {text}
+                  </li>
+                );
+              })}
+            </ol>
+          </li>
+        ))}
       </ol>
     </aside>
   );
