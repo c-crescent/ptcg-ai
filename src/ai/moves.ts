@@ -570,45 +570,75 @@ function counterTargets(
 }
 
 /**
- * (Experiment `ctr-ahead`.) With no Knock Out for this turn's counters: the set of targets that these and next
- * turn's (`next`: another Phantom Dive, and Munkidori's 3) Knock Out for the most Prizes; this counter goes on the
- * one of them needing most, so next turn's finish them all. Null when no set is in reach.
+ * (Experiments `ctr-ahead`, `ctr-hit`, `ctr-defer`.) The set of targets `budget` counters Knock Out for the most
+ * Prizes (fewest counters among equals). With `hit`, one of them may also take next turn's attack (a gust brings it
+ * up): 20 counters' worth of it are free.
  */
-function aheadTarget(targets: CounterTarget[], left: number, next: number): number | null {
-  if (targets.some((target) => target.need <= left)) return null;
+function bestSet(
+  targets: CounterTarget[],
+  budget: number,
+  hit = 0,
+): { set: CounterTarget[]; prizes: number } {
   let best: CounterTarget[] = [];
   let bestScore = 0;
-  const walk = (at: number, chosen: CounterTarget[], cost: number, prizes: number) => {
+  let bestPrizes = 0;
+  const walk = (
+    at: number,
+    chosen: CounterTarget[],
+    cost: number,
+    prizes: number,
+    hitUsed: boolean,
+  ) => {
     const score = prizes * 100 - cost;
     if (prizes > 0 && score > bestScore) {
       best = chosen;
       bestScore = score;
+      bestPrizes = prizes;
     }
-    for (let i = at; i < targets.length; i += 1) {
-      if (cost + targets[i].need <= left + next)
-        walk(i + 1, [...chosen, targets[i]], cost + targets[i].need, prizes + targets[i].prizes);
+    for (let k = at; k < targets.length; k += 1) {
+      const target = targets[k];
+      if (cost + target.need <= budget)
+        walk(k + 1, [...chosen, target], cost + target.need, prizes + target.prizes, hitUsed);
+      else if (hit > 0 && !hitUsed && cost + Math.max(0, target.need - hit) <= budget)
+        walk(
+          k + 1,
+          [...chosen, target],
+          cost + Math.max(0, target.need - hit),
+          prizes + target.prizes,
+          true,
+        );
     }
   };
-  walk(0, [], 0, 0);
-  if (best.length === 0) return null;
-  return best.slice().sort((a, b) => b.need - a.need)[0].index;
+  walk(0, [], 0, 0, false);
+  return { set: best, prizes: bestPrizes };
 }
+
+/** The one of a planned set needing most: this turn's counters go there, next turn's finish the rest. */
+const neediest = (set: CounterTarget[]) => set.slice().sort((a, b) => b.need - a.need)[0].index;
 
 /** Phantom Dive's counters, one at a time (Benched Pokemon only). */
 function counterPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
   const left = Number(choice.data?.left ?? 0);
-  if (exp('ctr-ahead') && left > 0) {
+  if ((exp('ctr-ahead') || exp('ctr-hit') || exp('ctr-defer')) && left > 0) {
     const mine = state.players[me];
     const munkidori = [mine.active, ...mine.bench].some(
       (pokemon) =>
         pokemon?.card.name === 'Munkidori' && energyOn(state, pokemon).includes('Darkness'),
     );
-    const ahead = aheadTarget(
-      counterTargets(state, me, choice, 0),
-      left,
-      6 + (munkidori ? FOLLOW_UP : 0),
-    );
-    if (ahead !== null) return [ahead];
+    const next = 6 + (munkidori ? FOLLOW_UP : 0);
+    const targets = counterTargets(state, me, choice, 0);
+    const now = bestSet(targets, left);
+    if (exp('ctr-defer') && now.prizes > 0) {
+      // Taking what this turn's counters Knock Out, then next turn's on the rest; or spreading for next turn.
+      const rest = targets.filter((target) => !now.set.includes(target));
+      const take = now.prizes + bestSet(rest, next).prizes;
+      const spread = bestSet(targets, left + next);
+      if (spread.prizes > take) return [neediest(spread.set)];
+    } else if (now.prizes === 0) {
+      const gust = exp('ctr-hit') && mine.hand.some((id) => CARD_DB[id].name === "Boss's Orders");
+      const ahead = bestSet(targets, left + next, gust ? 20 : 0);
+      if (ahead.prizes > 0) return [neediest(ahead.set)];
+    }
   }
   const index = left > 0 ? bestCounterTarget(counterTargets(state, me, choice, 0), left) : null;
   return index === null ? leastWasted(state, me, choice) : [index];
