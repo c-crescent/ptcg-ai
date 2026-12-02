@@ -1,5 +1,4 @@
 import type { Condition, DeckStrategy } from './types';
-import { exp } from '../exp';
 
 /**
  * The user: Night Stretcher can bring Fezandipiti ex back after a Knock Out to draw off it. Benched only with a
@@ -49,8 +48,8 @@ export const dragapult: DeckStrategy = {
   // Learned against Mega Lucario: Dunsparce evolves into the single-Prize Dudunsparce (draw 3), never the 2-Prize
   // Dudunsparce ex, which sat Active and gave up 2 Prizes.
   neverEvolveInto: ['Dudunsparce ex'],
-  // Guide: Boss's Orders is "also used as an Energy denial card" (Boss up a Meowth ex to take their next attachment).
-  gustToStall: true,
+  // (The guide's Boss's Orders "also used as an Energy denial card", `gustToStall`, measured -0.6 against Mega
+  // Lucario over 8000 fresh games, -0.8 on the dev seeds: the Supporter is worth more as a draw or a Prize. Off.)
   // Fezandipiti ex isn't benched for its draw when its 2 Prizes would be the opponent's last (part of +1.2 against
   // Mega Lucario; read game 100038: benched at 3-2 and gusted for the game).
   guardLastPrizes: true,
@@ -137,16 +136,6 @@ export const dragapult: DeckStrategy = {
           { recoveryAttacks: true },
           { all: [{ settingUp: true }, { recoveryBuilds: true }] },
           fezandipitiBack,
-          ...(exp('ns-line')
-            ? [
-                {
-                  all: [
-                    { count: ['Dreepy', 'Drakloak', 'Dragapult ex'], in: 'discard' as const },
-                    { count: ['Drakloak', 'Dragapult ex'], in: 'play' as const, max: 1 },
-                  ],
-                },
-              ]
-            : []),
         ],
       },
     },

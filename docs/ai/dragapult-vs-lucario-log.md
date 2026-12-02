@@ -5,6 +5,52 @@ bot is left as it is; only Dragapult's play changes. The user's guidance during 
 let large samples decide (earlier rules can be rewritten if the numbers say so), think long-term (Dragapult
 excels at long games), and look at subversive plays and hand disruption against aggressive decks.
 
+## Results
+
+| Bot | Dev seeds (100000+, 4000 games: tuned on) | Held-out (300000+, 4000) | Fresh (700000+, 8000) |
+|---|---|---|---|
+| Starting bot (b3243e7) | 51.1 | 52.0 | |
+| A1 | 58.1 | 58.7 | |
+| A2 | 60.2 | 60.5 | 58.5 |
+| A3 | 61.5 | 60.6 (62.3 first / 59.0 second) | 59.0 (61.3 / 56.7) |
+| **A4 (committed)** | **62.3** | **61.5** (63.5 / 59.6) | **59.6** (61.9 / 57.3) |
+
+- Against the starting bot on the held-out seeds: +9.6 ± 0.8 (paired, same 4000 games).
+- The dev seeds overstate the gains, because the variants were picked on them.
+- On the 12000 games not used for tuning (held-out and fresh), A4 wins about **60.2%** (± 0.45): the 60%
+  goal, just. Held-out and fresh differ by 1.9 points, about two standard errors, so seed sets alone move the
+  number by a point or so. A4's last change was confirmed on the fresh seeds, which makes them slightly
+  optimistic for it. The held-out seeds were never used to pick a change.
+- What made the difference, largest first:
+  - Dreepy and Drakloak no longer step up to attack (+3.6). The bot used to retreat into them for Bite or
+    Dragon Headbutt, and Mega Lucario ex Knocked the line Out one by one.
+  - A set of small fixes to who is Active and where Energy goes (+1.5 together):
+    - Munkidori is a secondary attacker (Mind Bend hits Fighting Weakness).
+    - An unready Dragapult ex may soak a hit.
+    - The line is promoted last.
+    - No Energy goes onto an Active that falls next turn.
+    - A Benched Dreepy evolves first.
+  - Munkidori is preferred as the opening Active (+0.5 on top).
+  - No Ultra Ball for Fezandipiti ex (part of +1.4 with the batch 4 work).
+  - Bench-out protection: with an empty Bench and no Basic in hand, whatever may find a Basic comes first (+0.6).
+  - Budew's early lead is skipped when Munkidori is in front (+0.6).
+  - The 2-Prize Pokemon ex are promoted last (+0.4).
+  - An Active Drakloak evolves to survive a Knock Out (+0.7).
+  - Judge is used as a draw into a small hand, and a 2-Prize Pokemon ex is never benched when it would give up
+    the opponent's last Prizes (about +0.4 on new seeds).
+  - No Boss's Orders only to deny Energy, the guide's rule (+0.6 fresh, +0.9 held-out). The Supporter turn is
+    worth more as a draw or a Prize. This changes Dragapult's play against every deck, but only Mega Lucario was
+    measured.
+- What did not matter, or hurt:
+  - Hand disruption: Unfair Stamp and Judge are single copies, and no timing rule for them moved the total by
+    more than 0.2. Judge as a draw did help.
+  - Holding Risky Ruins back for Gravity Mountain: -3.
+  - Boss's Orders for a single Prize: -3.
+  - A longer Budew lock: -1 to -2.
+- Crushing Hammer is the deck's strongest disruption: never playing it costs 8.4 points.
+- About 16% of games are still lost without taking a Prize: Energy or Drakloak never found, or a lone Basic going
+  first. Most of these can't be helped by play decisions with this list.
+
 ## Method
 
 - `node scripts/tune-par.mjs <n> <seed> 4 <label>` plays n games in 4 processes (same seating and seeds as
@@ -144,6 +190,25 @@ excels at long games), and look at subversive plays and hand disruption against 
 | **A3 as committed** (`fez-race` as the plan's `guardLastPrizes`, `own-first` for every deck with its own Trainer rules, which only Dragapult has; `rad-safe`; Judge's rule at a hand of 5), dev seeds | 61.5 ± 0.8 (64.5 first / 58.4 second) | +1.2 ± 0.3 vs A2; all 4000 games identical to the switch run | |
 | **Held-out check of A3** (seeds 300000+, 4000 games) | **60.6 ± 0.8** (62.3 first / 59.0 second) | **+0.1 ± 0.3 vs A2 (60.5)**; +8.6 ± 0.8 vs the starting bot (52.0) | the dev gain does not hold: Judge's hand size was picked out of four variants on the dev seeds, so part of the +1.2 is selection |
 | **Fresh check, A3 vs A2** (seeds 700000+, 8000 games each) | A3 **59.0 ± 0.5** (61.3 first / 56.7 second); A2 58.5 ± 0.6 | **+0.5 ± 0.2** (flips +205 -169) | **A3 adopted**: about +0.4 over A2 on the 12000 games not used for tuning. Its true win rate is about 59.5% (60.6 held-out, 59.0 fresh), short of a safe 60 |
+| **Batch 23: on top of A3 (61.5)** | | | |
+| `guard3`: a 2-Prize Pokemon ex isn't benched for its Ability one Prize earlier (opponent at 3 Prizes left) | 61.5 | +0.1 ± 0.1 | no (21 games changed) |
+| **`stall-off`: no Boss's Orders for Energy denial** (the plan's `gustToStall`: gusting up a Benched Pokemon that can't pay its retreat while the opponent's Active can attack) | **62.3** | **+0.8 ± 0.2** (flips +42 -9) | candidate |
+| `search-first`: while setting up, the searches come before Lillie's Determination | 61.0 | -0.5 ± 0.6 | no |
+| `ns-line`: Night Stretcher also takes back Dreepy, Drakloak or Dragapult ex with one line or none left in play | 61.3 | -0.1 ± 0.1 | no |
+| **Fresh check of `stall-off`** (seeds 700000+, 8000 games) | **59.6 ± 0.5** (61.9 first / 57.3 second) | **+0.6 ± 0.1 vs A3** (flips +76 -25) | **adopted as A4**: `gustToStall` is off for Dragapult (it changes Dragapult's play against every deck; only Mega Lucario was measured) |
+| **Held-out check of A4** (seeds 300000+, 4000 games, the committed code) | **61.5 ± 0.8** (63.5 first / 59.6 second) | **+0.9 ± 0.2 vs A3 (60.6)** (flips +47 -10); +9.6 ± 0.8 vs the starting bot (52.0) | the gain holds; A4 is final for this session |
+
+## The user's ideas at wrap-up, and what the runs already say
+
+| Idea | Measured so far (Mega Lucario, dev seeds) | Next test |
+|---|---|---|
+| Munkidori as a stop-gap attacker | As a secondary attacker it is in A3 (`sec-munk`, part of the +1.5 of batch 11). As a main attacker beside Dragapult ex: -1.4. Two Munkidori: -1.1. | Mind Bend only while no Dragapult ex can Phantom Dive next turn either |
+| 4 Drakloak on the Bench | The board is two Dragapult ex lines, Munkidori, then a third Drakloak. Without the third Drakloak: -1.5, so more Drakloak draws may help. | A fourth Drakloak on the board (`board` in dragapult.ts), with Bench space for it |
+| Aggressive Risky Ruins | Already played whenever it can be. Ahead of the other Trainers: -0.2 (it also hits our own Poffin Basics). Held back for Gravity Mountain: -2.9 / -3.5. Risky Ruins on early is worth about 3 points. | Recon Directive takes Risky Ruins while no Stadium is in play (`recon-ruins` was +0.2 / +0.1) |
+| Phantom Dive counters spread for later HP thresholds | Already does this when no Knock Out is on: each counter goes to the target with the fewest HP per Prize that next turn's Adrena-Brain (3 counters) can't finish yet, Riolu counted as 2 Prizes (it becomes Mega Lucario ex). Riolu worth 3: 0. Lunatone and Solrock worth more: -0.5. | Plan for next turn's 6 + 3 counters together (two Knock Outs), not one at a time |
+
+Protocol for any of these: screen on the dev seeds, then confirm on the fresh seeds (700000+, 8000 games),
+because a dev-only gain shrank once (A3: +1.2 on dev, +0.1 and +0.5 on new seeds).
 
 ## Analysis notes
 

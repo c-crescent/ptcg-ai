@@ -1,5 +1,4 @@
 import { CARD_DB } from '../cards/data';
-import { exp } from './exp';
 import { abilitiesActive, hasRuleBox } from '../engine/passives';
 import { other } from '../engine/actions';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
@@ -119,8 +118,4 @@ export const mayBench = (
   state.players[me].bench.length === 0 ||
   (abilityNeeded(state, me, plan, card.name) &&
     !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length }) &&
-    !(
-      plan.guardLastPrizes &&
-      // (Experiment `guard3`: one Prize earlier.)
-      state.players[other(me)].prizes.length <= (card.prizeValue ?? 1) + (exp('guard3') ? 1 : 0)
-    ));
+    !(plan.guardLastPrizes && state.players[other(me)].prizes.length <= (card.prizeValue ?? 1)));
