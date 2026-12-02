@@ -151,6 +151,37 @@ export const dragapult: DeckStrategy = {
     // could gust up to win, their hand is shuffled away first (their Boss's Orders with it).
     ...(exp('stamp-gust') ? [{ card: 'Unfair Stamp', use: 'prefer' as const, when: gustExposed }] : []),
     ...(exp('judge-gust') ? [{ card: 'Judge', use: 'prefer' as const, when: gustExposed }] : []),
+    // Experiments (`judge-big`, `stamp-ko`): hand disruption whenever the opponent holds a big hand.
+    ...(exp('judge-big')
+      ? [
+          {
+            card: 'Judge',
+            use: 'prefer' as const,
+            when: {
+              all: [
+                { handSize: { min: 6 }, of: 'opponent' as const },
+                { handSize: { max: 5 } },
+                { not: { settingUp: true } },
+              ],
+            },
+          },
+        ]
+      : []),
+    // Experiment `judge-draw` (with `own-first`): Judge as a draw when the hand is down to 3 cards, with no Lillie's.
+    ...(exp('judge-draw')
+      ? [
+          {
+            card: 'Judge',
+            use: 'prefer' as const,
+            when: {
+              all: [{ handSize: { max: 3 } }, { not: { count: "Lillie's Determination", in: 'hand' as const } }],
+            },
+          },
+        ]
+      : []),
+    ...(exp('stamp-ko')
+      ? [{ card: 'Unfair Stamp', use: 'prefer' as const, when: { handSize: { min: 4 }, of: 'opponent' as const } }]
+      : []),
   ],
   priorities: {
     // The user's discard order (Ultra Ball and the like), most expendable first.
@@ -223,11 +254,12 @@ export const dragapult: DeckStrategy = {
       { card: 'Fezandipiti ex', from: ['Night Stretcher'], when: fezandipitiBack },
       // The user's early order: 2 Dreepy, 1 Drakloak for next turn (unless a Lillie's or Judge is about to
       // shuffle the hand away), then the first Budew. (A card already in hand isn't preferred again.)
+      // (Experiment `line-search`: the same all game long, not only on turns 1-2.)
       {
         card: 'Dreepy',
         when: {
           all: [
-            { turn: { max: 2 } },
+            { turn: { max: exp('line-search') ? 99 : 2 } },
             { count: ['Dreepy', 'Drakloak', 'Dragapult ex'], in: 'play', max: 1 },
           ],
         },
@@ -236,7 +268,7 @@ export const dragapult: DeckStrategy = {
         card: 'Drakloak',
         when: {
           all: [
-            { turn: { max: 2 } },
+            { turn: { max: exp('line-search') ? 99 : 2 } },
             { count: 'Dreepy', in: 'play' },
             { not: { count: ["Lillie's Determination", 'Judge'], in: 'hand' } },
           ],

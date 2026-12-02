@@ -723,7 +723,13 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const needed = allowed.find((id) => abilityNeeded(state, me, plan, CARD_DB[id].name) && fits(id));
   if (needed) return needed;
   const spare = player.benchLimit - player.bench.length > toFill;
-  return spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
+  const found = spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
+  // A lone Active: any Basic is benched rather than lose the game to one Knock Out (experiment `lone`), the
+  // fewest Prizes first.
+  if (!found && exp('lone') && plan.keyAttack && player.bench.length === 0 && state.phase === 'main') {
+    return basics.slice().sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0];
+  }
+  return found;
 }
 
 /** Whether attaching this Energy to the Active would get it a Knock Out now. */
@@ -881,6 +887,13 @@ function nextAbility(
         !(basicsComing && /search your deck for[^.]*Evolution/i.test(ability.effect)) &&
         (!onlyActive || worksOnlyActive(ability)) &&
         mayUseAbility(state, me, rulesFor(plan), pokemon!) &&
+        // (Experiment `rad-safe`: an Active that shuffles itself away with nothing on the Bench loses the game.)
+        !(
+          exp('rad-safe') &&
+          target === 'active' &&
+          player.bench.length === 0 &&
+          /shuffle this Pok[eé]mon/i.test(ability.effect)
+        ) &&
         abilityUnavailableReason(state, me, target, index) === null
       ) {
         found.push({

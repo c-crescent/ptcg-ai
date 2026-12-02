@@ -106,6 +106,16 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `lead-munk`: no early Budew lead while Munkidori is in front (it survives Fighting attacks and attacks back) | 58.7 | +0.6 ± 0.4 | yes |
 | `meowth-t1`: Ultra Ball for Meowth ex on turn 1 only | 57.8 | -0.3 ± 0.3 | no |
 | `ex-last`: Meowth ex and Fezandipiti ex promoted last | 58.5 | +0.4 ± 0.2 | yes |
+| **Batch 15: on top of A1** | | | |
+| `lead-wall`: no early Budew lead while the Active survives the opponent's next attack | 57.7 | -0.3 ± 0.5 | no |
+| `lead-munk` + `ex-last` | 59.1 | +1.0 ± 0.4 | yes (the two add up) |
+| `lead-wall` + `ex-last` | 58.1 | 0.0 ± 0.5 | no |
+| **Batch 16: on top of A1** (read games: early losses by Bench-out, 129 of 4000 games by turn 4) | | | |
+| `lone`: with an empty Bench and no Basic in hand, whatever may find a Basic is played first (Ultra Ball pays any discard, Judge and Lillie's dig), and any Basic is benched rather than lose to one Knock Out (Fezandipiti ex included) | 58.6 | +0.6 ± 0.3 | yes (Bench-out losses 240 → 168) |
+| `stamp-gust`: Unfair Stamp preferred late with Meowth ex or Fezandipiti ex in play (to shuffle their Boss's Orders away) | 58.1 | 0.0 | no (no game changed: Stamp is already played whenever it can be) |
+| `judge-big`: Judge preferred into a hand of 6+ with ours at 5 or fewer, once set up | 58.1 | +0.1 ± 0.0 | no (2 games changed) |
+| `stamp-ko`: Unfair Stamp preferred into a hand of 4+ | 57.9 | -0.2 ± 0.2 | no |
+| `judge-gust`: Judge preferred late with Meowth ex or Fezandipiti ex in play | 58.1 | 0.0 | no (3 games changed) |
 
 ## Analysis notes
 

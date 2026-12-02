@@ -1,4 +1,6 @@
 import { CARD_DB } from '../cards/data';
+import { exp } from './exp';
+import { isBasicPokemon } from '../engine/helpers';
 import { applyAction, attackUnavailableReason, canAttack, other } from '../engine/actions';
 import { holds, matches } from './conditions';
 import { savedByHealing } from './threat';
@@ -157,6 +159,21 @@ function playingTakesPrizes(state: GameState, me: PlayerId, cardId: string): boo
 }
 
 /**
+ * The bot's Bench is empty and no Basic Pokemon is in its hand: one Knock Out on the Active ends the game, so any
+ * card that may find a Basic is worth playing (experiment `lone`, key-attack decks only).
+ */
+export function stranded(state: GameState, me: PlayerId): boolean {
+  const player = state.players[me];
+  return (
+    exp('lone') &&
+    !!planFor(state, me)?.keyAttack &&
+    state.phase === 'main' &&
+    player.bench.length === 0 &&
+    !player.hand.some((id) => isBasicPokemon(CARD_DB[id]))
+  );
+}
+
+/**
  * How much the situation calls for this Trainer, lower first, or null when it does nothing useful now (play:
  * keep it; search: take something else if there is anything). `inHand` says it is being played from there.
  */
@@ -168,9 +185,35 @@ export function trainerPriority(
 ): number | null {
   const player = state.players[me];
   const purposes = purposesOf(cardId);
+  // Stranded (a lone Active, no Basic in hand): whatever may find a Basic comes first, whatever the rules say.
+  if (
+    stranded(state, me) &&
+    !purposes.includes('energy') &&
+    purposes.some(
+      (purpose) =>
+        purpose === 'search' ||
+        purpose === 'draw' ||
+        purpose === 'shuffleDraw' ||
+        // (`lone-ns`: Night Stretcher takes a Basic back from the discard pile.)
+        (purpose === 'recovery' &&
+          exp('lone-ns') &&
+          state.players[me].discard.some((id) => isBasicPokemon(CARD_DB[id]))),
+    )
+  ) {
+    return purposes.includes('disruption') ? 0.85 : 0.8;
+  }
   // The deck's own rules for this card come first.
   const plan = planFor(state, me);
   const all = rulesFor(plan);
+  // Experiment `own-first`: the deck's own 'prefer' wins over a general 'only' (Judge into a small hand).
+  if (exp('own-first') && plan?.keyAttack) {
+    const own = (plan.uses ?? []).filter((rule) => matches(all, rule.card, cardId));
+    for (const rule of own) {
+      if (rule.use === 'only' && !holds(state, me, all, rule.when)) return null;
+      if (rule.use === 'never' && holds(state, me, all, rule.when)) return null;
+    }
+    if (own.some((rule) => rule.use === 'prefer' && holds(state, me, all, rule.when))) return 0.9;
+  }
   const rules = (all.uses ?? []).filter((rule) => matches(all, rule.card, cardId));
   for (const rule of rules) {
     if (rule.use === 'only' && !holds(state, me, all, rule.when)) return null;
