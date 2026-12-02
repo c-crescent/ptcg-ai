@@ -19,6 +19,9 @@ export const dragapult: DeckStrategy = {
   attackers: { main: ['Dragapult ex'], secondary: ['Drakloak', 'Dreepy', 'Fezandipiti ex'] },
   benchOnly: [{ card: 'Fezandipiti ex', needed: true }],
   buildMainFirst: true,
+  // Learned against Mega Lucario: Dunsparce evolves into the single-Prize Dudunsparce (draw 3), never the 2-Prize
+  // Dudunsparce ex, which sat Active and gave up 2 Prizes.
+  neverEvolveInto: ['Dudunsparce ex'],
   // Guide: Boss's Orders is "also used as an Energy denial card" (Boss up a Meowth ex to take their next attachment).
   gustToStall: true,
   // The user: retreat into Budew and get Itchy Pollen off very early, but not for more than 1 Energy.
@@ -35,6 +38,9 @@ export const dragapult: DeckStrategy = {
     // The user: the last Drakloak evolves only to Phantom Dive that turn (option 2; evolving every Drakloak only
     // to attack measured -2.0 / -2.6).
     evolveOnlyToAttack: true,
+    spread: 6,
+    // (Walls in front while no Dragapult ex can attack: neutral as a promotion rule, -3.3 with the retreat
+    // restriction; not used. See docs/ai/dragapult-tuning.md.)
   },
   earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
   // The user: the turn's one manual attachment comes just behind setting up 3 Drakloaks (board pieces 0-2).
@@ -92,6 +98,8 @@ export const dragapult: DeckStrategy = {
     },
     // Guide: Stamp early "just to use Itchy Pollen" is weak, but while the board is still being set up its 5-card
     // draw is what is wanted (the user's clarification), so only a set-up board in the early game holds it back.
+    // (Holding it early unless the opponent isn't set up, and saving Stamp / Judge for right before a big Knock
+    // Out, measured -4.1 / 0 against Mega Lucario: undone at the user's request.)
     {
       card: 'Unfair Stamp',
       use: 'only',
@@ -211,6 +219,14 @@ export const dragapult: DeckStrategy = {
     // Guide: "one of the best users of Budew's Itchy Pollen, which prevents Items and slows down the opponent".
     setupActive: [{ card: 'Budew' }, { card: 'Dreepy' }],
   },
+  attacks: [
+    {
+      pokemon: 'Dunsparce',
+      attack: 'Trading Places',
+      use: 'never',
+      note: 'The user: it wastes the Energy attachment (a retreat does the same without an attack).',
+    },
+  ],
   // Darkness Energy only powers Munkidori's Adrena-Brain; Phantom Dive needs a Fire and a Psychic.
   attach: [{ card: 'Darkness Energy', to: 'Munkidori', upTo: 1 }],
 };

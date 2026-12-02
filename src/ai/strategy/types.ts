@@ -96,6 +96,8 @@ export type Condition =
   | { settingUp: boolean }
   /** The deck's key attack (`keyAttack`) is out of reach this turn, and an Energy-acceleration Supporter brings it. */
   | { accelerationAttacks: boolean }
+  /** The Prizes the Active's best attack takes now, with the Energy already attached (nothing from the hand). */
+  | { attackTakes: Range }
   /** Whether the bot's Bench has a free space. */
   | { benchHasRoom: boolean }
   | { prizesLeft: Range; of?: Side }
@@ -312,6 +314,13 @@ export interface DeckStrategy {
     keepOne?: CardName;
     /** Evolve into the key attacker only when it can use the key attack that turn. */
     evolveOnlyToAttack?: boolean;
+    /**
+     * While no key attacker can attack, these go Active instead (best first), and the drawing Pokemon and an
+     * unready key attacker are held back on the Bench (see `keyPromotionScore`).
+     */
+    walls?: CardName[];
+    /** Damage counters the key attack spreads on the Bench (Phantom Dive: 6), for planning Abilities before it. */
+    spread?: number;
   };
   /**
    * A Pokemon to retreat into early in the game for its attack (Budew's Itchy Pollen), while the bot's turn is
@@ -323,6 +332,8 @@ export interface DeckStrategy {
    * hand with none in hand: just behind the board piece of this rank (2 = after the first three).
    */
   energyAfterBoard?: number;
+  /** Evolution cards never played onto a Pokemon (a 2-Prize evolution where a 1-Prize one does the job). */
+  neverEvolveInto?: CardName[];
   /** Energy goes to preparing a main attacker before arming a secondary one, unless that gets a Knock Out. */
   buildMainFirst?: boolean;
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */

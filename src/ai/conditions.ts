@@ -5,7 +5,8 @@ import { abilityKind } from './abilityKind';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { retreatShortfall } from './moves';
 import { benchNeedsEnergy, isLateGame } from './plan';
-import { settingUp } from './situation';
+import { settingUp, usableAttacks } from './situation';
+import { attackOutcome } from './outcome';
 import { listKnown, threatCards } from './knowledge';
 import { couldKnockOut, savedByHealing } from './threat';
 import { accelerationAttacks } from './keyAttack';
@@ -75,6 +76,7 @@ export const SUPPORTED = [
   'drawComing',
   'knockedOutLastTurn',
   'accelerationAttacks',
+  'attackTakes',
 ];
 
 /**
@@ -153,6 +155,14 @@ export function holds(
   if ('handSize' in when) {
     const side = when.of === 'opponent' ? other(me) : me;
     return within(state.players[side].hand.length, when.handSize);
+  }
+  if ('attackTakes' in when) {
+    // The Prizes the Active's best attack takes now, with the Energy already attached (nothing from the hand).
+    const prizes = Math.max(
+      0,
+      ...usableAttacks(state, me).map((entry) => attackOutcome(state, me, entry).prizes),
+    );
+    return within(prizes, when.attackTakes);
   }
   if ('accelerationAttacks' in when) {
     return accelerationAttacks(state, me, plan) === when.accelerationAttacks;

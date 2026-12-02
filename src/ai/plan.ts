@@ -289,14 +289,20 @@ export function attackerEnergy(
       )
         ? 0
         : 1;
-      const order = [
-        first,
-        typed,
-        goal.rank,
-        goal.evolved ? 0 : 1,
-        target === 'active' ? 0 : 1,
-        Math.min(...helped.map((cost) => shortfall(then, cost))),
-      ];
+      // How far from its dearest attack (Phantom Dive, not Jet Headbutt) it is after this Energy.
+      const dearest = Math.max(...goal.costs.map((cost) => shortfall(then, cost)));
+      const order = plan.keyAttack
+        ? // A deck with a key attack completes one attacker before starting another (not Fire on one
+          // Drakloak and Psychic on the other).
+          [first, typed, goal.rank, dearest, goal.evolved ? 0 : 1, target === 'active' ? 0 : 1]
+        : [
+            first,
+            typed,
+            goal.rank,
+            goal.evolved ? 0 : 1,
+            target === 'active' ? 0 : 1,
+            Math.min(...helped.map((cost) => shortfall(then, cost))),
+          ];
       return [{ cardId, target, order }];
     });
   });

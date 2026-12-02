@@ -60,8 +60,8 @@ export function playGame(subject: string, opponent: string, index: number, baseS
   };
 }
 
-export function sweep(subject: string, opponent: string, n: number) {
-  const results = Array.from({ length: n }, (_, i) => playGame(subject, opponent, i));
+export function sweep(subject: string, opponent: string, n: number, baseSeed = 1000) {
+  const results = Array.from({ length: n }, (_, i) => playGame(subject, opponent, i, baseSeed));
   const rate = (rs: GameResult[]) => rs.filter((r) => r.won).length / Math.max(1, rs.length);
   const avg = (f: (r: GameResult) => number) => results.reduce((s, r) => s + f(r), 0) / n;
   const firsts = results.filter((r) => r.first);

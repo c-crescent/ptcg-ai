@@ -19,7 +19,7 @@ import {
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { remainingHp } from '../engine/damage';
-import { attackCostOf, energyOn } from '../engine/passives';
+import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
 import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
 import { picksFitModes, searchChoices, searchLimits, typeKey } from '../engine/search';
@@ -29,6 +29,7 @@ import {
   attackerRank,
   boardSlots,
   boardWant,
+  energyGoal,
   growsInto,
   preEvolutions,
   hasEnergyToAttack,
@@ -42,7 +43,13 @@ import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { itemLockLooms } from './knowledge';
 import { holds, matches } from './conditions';
-import { accelerationScore, drawScore } from './keyAttack';
+import {
+  accelerationScore,
+  drawScore,
+  keyEnergy,
+  keyPromotionScore,
+  keyTargetOrder,
+} from './keyAttack';
 import { bestLine, knockOutNow, lineMove } from './koPlan';
 import {
   canSpare,
@@ -546,6 +553,9 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
     (pokemon.card.prizeValue ?? 1) * 5;
   const plan = planFor(state, me);
   if (!plan) return score;
+  // A deck with walls for its key attacker decides by them (see keyAttack.ts).
+  const keyed = keyPromotionScore(state, me, plan, pokemon);
+  if (keyed !== null) return keyed + score;
   const rank = attackerRank(plan, pokemon.card.name);
   const ready = rank !== null && hasEnergyToAttack(state, pokemon);
   // "Either the main attacker or someone with free retreat", then a ready secondary one.
@@ -564,6 +574,21 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
       : 0;
   const sacrificed = ready ? 0 : sacrifice(state, me, plan, pokemon);
   return score + bonus - risk + sparing + sacrificed;
+}
+
+/** The most damage an attack of the Active can pay for, with this Energy card attached or not. */
+function strongerAttack(state: GameState, me: PlayerId, cardId: string): boolean {
+  const active = state.players[me].active;
+  if (!active) return false;
+  const best = (energy: ReturnType<typeof energyOn>) =>
+    Math.max(
+      -1,
+      ...(active.card.attacks ?? []).map((attack) =>
+        canPayCost(energy, attackCostOf(state, active, attack)) ? attack.damage : -1,
+      ),
+    );
+  const now = energyOn(state, active);
+  return best([...now, ...energyFrom(state, active, cardId)]) > best(now);
 }
 
 /** The bot's choice of new Active after a Knock Out, or null if it has nothing to choose. */
@@ -894,7 +919,7 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   // Evolve anything that can evolve (Active first, then the Bench).
   const targets: ('active' | number)[] = ['active', ...player.bench.map((_, index) => index)];
   for (const cardId of evolutionOrder(state, me)) {
-    for (const target of targets) {
+    for (const target of keyTargetOrder(state, me, plan, cardId, targets)) {
       if (
         canEvolve(state, me, cardId, target) &&
         (!plan || mayEvolve(state, me, plan, cardId, target))
@@ -935,17 +960,29 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
       return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
     }
-    const byRule = plan ? energyByRule(state, me, plan) : null;
-    if (byRule) return byRule;
     const toAttacker = plan
       ? attackerEnergy(state, me, plan, (cardId) => knockOutWith(state, me, cardId))
       : null;
+    // An attachment that gives the Active a stronger attack this turn (Phantom Dive over Jet Headbutt) comes
+    // before the Energy the plan reserves for an Ability (Darkness for Munkidori).
+    if (
+      toAttacker &&
+      toAttacker.target === 'active' &&
+      strongerAttack(state, me, toAttacker.cardId)
+    ) {
+      return { type: 'AttachEnergy', player: me, ...toAttacker };
+    }
+    const byRule = plan ? energyByRule(state, me, plan) : null;
+    if (byRule) return byRule;
     if (toAttacker) return { type: 'AttachEnergy', player: me, ...toAttacker };
     // (An Energy the plan reserves for a Pokemon's Ability, like Darkness for Munkidori, isn't thrown on the Active.)
+    // (Nor, for a deck with a key attack, an Energy that attack needs onto a Pokemon that isn't one of its
+    // attackers: Fire on Budew is a Fire short for Phantom Dive. It waits in hand.)
     const energyCard = player.hand.find(
       (id) =>
         CARD_DB[id].supertype === 'Energy' &&
-        !(plan?.attach ?? []).some((rule) => rule.card && matches(plan!, rule.card, id)),
+        !(plan?.attach ?? []).some((rule) => rule.card && matches(plan!, rule.card, id)) &&
+        !(plan?.keyAttack && keyEnergy(plan, id) && !energyGoal(state, plan, active)),
     );
     return energyCard
       ? { type: 'AttachEnergy', player: me, cardId: energyCard, target: 'active' }

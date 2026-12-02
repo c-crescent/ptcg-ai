@@ -211,3 +211,83 @@ export function drawScore(
   if (supporterWanted && card.subtypes?.includes('Supporter')) return -140;
   return null;
 }
+
+/**
+ * Who goes Active for a deck with a key attack (the plan's `keyAttack.walls`), as a score (higher first), or null
+ * to leave it to the usual promotion: a key attacker that can use the key attack on its turn first of all; while
+ * none can, a wall from `walls` (cheap, single-Prize: Lucario Knocks Out whatever is Active), in their order; the
+ * drawing Pokemon (`keepOne`) and a key attacker that can't attack yet last of all (they give up the engine or 2
+ * Prizes for nothing; a Benched Dragapult ex can't even be damaged).
+ */
+export function keyPromotionScore(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+): number | null {
+  const key = plan.keyAttack;
+  if (!key?.walls) return null;
+  const name = pokemon.card.name;
+  if (name === key.pokemon)
+    return keyAttackThisTurn(state, me, plan, pokemon) ? 3_000_000 : -1_000_000;
+  if (name === key.keepOne) return -500_000;
+  const wall = key.walls.indexOf(name);
+  if (wall >= 0) return 1_000_000 - wall * 10_000;
+  return null;
+}
+
+/** Whether `wantedSwap` may bring this Pokemon up: not the drawing Pokemon, nor a key attacker that can't attack. */
+export function keySwapAllowed(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+): boolean {
+  const key = plan.keyAttack;
+  if (!key?.walls) return true;
+  if (pokemon.card.name === key.keepOne) return false;
+  if (pokemon.card.name === key.pokemon) return keyAttackThisTurn(state, me, plan, pokemon);
+  return true;
+}
+
+/**
+ * The order to try evolution targets in: for the key attacker, the Pokemon closest to its key attack first (the
+ * Drakloak that carries the Fire and the Psychic), otherwise as given.
+ */
+export function keyTargetOrder(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  cardId: string,
+  targets: ('active' | number)[],
+): ('active' | number)[] {
+  if (!plan?.keyAttack || CARD_DB[cardId].name !== plan.keyAttack.pokemon) return targets;
+  const side = state.players[me];
+  const short = (target: 'active' | number) => {
+    const pokemon = target === 'active' ? side.active : side.bench[target];
+    if (!pokemon) return 99;
+    return keyShort(state, me, plan, [], { ...pokemon, card: CARD_DB[cardId] }) ?? 99;
+  };
+  return targets.slice().sort((a, b) => short(a) - short(b));
+}
+
+/** Whether a Benched key attacker could use the key attack once it is Active this turn. */
+export function keyReady(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+) {
+  return (
+    !!plan.keyAttack &&
+    pokemon.card.name === plan.keyAttack.pokemon &&
+    keyAttackThisTurn(state, me, plan, pokemon)
+  );
+}
+
+/** Whether this Energy card provides a type the key attack's cost names (Fire or Psychic for Phantom Dive). */
+export function keyEnergy(plan: DeckStrategy, cardId: string): boolean {
+  const attack = keyCard(plan)?.attacks?.find((found) => found.name === plan.keyAttack?.attack);
+  const type = CARD_DB[cardId].provides ?? CARD_DB[cardId].type;
+  return !!attack && attack.cost.includes(type as EnergyType);
+}

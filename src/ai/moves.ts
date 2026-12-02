@@ -3,6 +3,7 @@ import { abilityKind } from './abilityKind';
 import { CARD_DB } from '../cards/data';
 import {
   canAttachEnergy,
+  canPayCost,
   canAttachTool,
   canAttack,
   canPlayTrainer,
@@ -10,14 +11,14 @@ import {
   type Action,
 } from '../engine/actions';
 import { isDeadCard } from './fodder';
-import { savedByHealing } from './threat';
+import { savedByHealing, threatTo } from './threat';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { other } from '../engine/actions';
-import { energyOn, retreatCostOf } from '../engine/passives';
+import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
-import { keyEvolutionAllowed } from './keyAttack';
+import { keyAttackThisTurn, keyEvolutionAllowed, keyReady, keySwapAllowed } from './keyAttack';
 import { attackOutcome } from './outcome';
 import {
   attackerEnergy,
@@ -29,6 +30,7 @@ import {
   hasEnergyToAttack,
   isDamaged,
   isLiability,
+  shortfall,
   noMoreOf,
 } from './plan';
 import { isExposed } from './prizeMap';
@@ -94,13 +96,19 @@ export function wantedSwap(
     }))
     .filter(({ pokemon, rank }) => {
       if (isExposed(state, me, plan, pokemon)) return false;
+      if (!keySwapAllowed(state, me, plan, pokemon)) return false;
       // A damaged one steps back only for a healthy copy of itself.
       if (stepBack) {
         return rank < 2 && pokemon.card.name === active.card.name && !isDamaged(state, pokemon);
       }
       return rank < 2 || mustLeave;
     })
-    .sort((a, b) => a.rank - b.rank);
+    // (Of equal rank, one that can use the deck's key attack this turn: Phantom Dive over Jet Headbutt.)
+    .sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        Number(keyReady(state, me, plan, b.pokemon)) - Number(keyReady(state, me, plan, a.pokemon)),
+    );
   return options[0]?.index ?? null;
 }
 
@@ -301,6 +309,7 @@ export function mayEvolve(
 ): boolean {
   const card = CARD_DB[cardId];
   if (noMoreOf(state, me, plan, card.name)) return false;
+  if (plan.neverEvolveInto?.includes(card.name)) return false;
   // The user: Dragapult ex only when it can use Phantom Dive that turn (see keyAttack.ts).
   if (!keyEvolutionAllowed(state, me, plan, cardId, target)) return false;
   const kept = plan.board?.some((piece) => piece.card === card.evolvesFrom);
@@ -415,9 +424,11 @@ export function planPicks(
     return picks;
   }
   if (choice.handler === 'placeCounter') return counterPick(state, me, choice);
+  if (choice.handler === 'rosaEnergy') return rosaPick(state, me, choice).energy;
+  if (choice.handler === 'rosaTarget') return rosaPick(state, me, choice).target;
   if (choice.handler === 'crushingHammer') return hammerPick(state, me, choice);
   if (choice.handler === 'discardToHand') return recoverPick(state, me, plan, choice);
-  if (choice.handler === 'adrenaTarget') return adrenaPick(state, me, choice);
+  if (choice.handler === 'adrenaTarget') return adrenaPick(state, me, plan, choice);
   if (choice.handler === 'adrenaSource') return adrenaSourcePick(state, me, choice);
   if (choice.handler === 'auraJab') {
     // To attackers short of Energy, main ones first.
@@ -471,6 +482,9 @@ export function planPicks(
 export const retreatsFree = (state: GameState, me: PlayerId, pokemon: PokemonInPlay): boolean =>
   retreatCostOf(state, me, pokemon).cost === 0;
 
+/** Counters a follow-up can still add next turn (Munkidori's Adrena-Brain moves 3). */
+const FOLLOW_UP = 3;
+
 interface CounterTarget {
   index: number;
   /** Counters still needed to Knock it Out. */
@@ -501,7 +515,11 @@ function bestCounterTarget(targets: CounterTarget[], left: number): number | nul
   };
   walk(0, [], 0, 0);
   if (best.length > 0) return best.slice().sort((a, b) => a.need - b.need)[0].index;
-  return targets.slice().sort((a, b) => a.hp / a.prizes - b.hp / b.prizes)[0].index;
+  // No Knock Out this turn: spread, so next turn's counters finish several. Each counter goes to the most
+  // valuable target not yet within reach of a follow-up (`FOLLOW_UP` counters: Munkidori's 3), then the rest.
+  const byValue = (a: CounterTarget, b: CounterTarget) => a.hp / a.prizes - b.hp / b.prizes;
+  const open = targets.filter((target) => target.need > FOLLOW_UP);
+  return (open.length > 0 ? open : targets).slice().sort(byValue)[0].index;
 }
 
 /** The damage the bot's Active could still do this turn with its best usable attack (0 if none). */
@@ -515,18 +533,24 @@ function counterTargets(
   me: PlayerId,
   choice: PendingChoice,
   activeHelp: number,
+  activeBudget = 99,
 ): CounterTarget[] {
   return choice.options.flatMap((option, index) => {
     if (option.kind !== 'pokemon') return [];
     const side = state.players[other(me)];
     const pokemon = option.slot === 'active' ? side.active : side.bench[option.slot];
     if (!pokemon) return [];
+    // One with enough damage to be Knocked Out already (the counters land one at a time, the Knock Outs come
+    // after) takes no more: a counter there is wasted.
+    if (remainingHp(pokemon, state) <= 0) return [];
     const hp = remainingHp(pokemon, state) - (option.slot === 'active' ? activeHelp : 0);
+    const need = Math.max(1, Math.ceil(hp / 10));
     return [
       {
         index,
-        need: Math.max(1, Math.ceil(hp / 10)),
-        prizes: pokemon.card.prizeValue ?? 1,
+        // (The Active can only take counters from `activeBudget`: a spread to come can't reach it.)
+        need: option.slot === 'active' && need > activeBudget ? 999 : need,
+        prizes: (pokemon.card.prizeValue ?? 1) + (growsIntoThreat(state, me, pokemon) ? 1 : 0),
         hp: Math.max(1, hp),
       },
     ];
@@ -537,21 +561,36 @@ function counterTargets(
 function counterPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
   const left = Number(choice.data?.left ?? 0);
   const index = left > 0 ? bestCounterTarget(counterTargets(state, me, choice, 0), left) : null;
-  return index === null ? null : [index];
+  return index === null ? leastWasted(state, me, choice) : [index];
 }
 
 /**
  * Adrena-Brain's counters: onto what they Knock Out (the Active counting the attack still to come this turn),
  * otherwise where the next spread finishes it.
  */
-function adrenaPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
+function adrenaPick(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  choice: PendingChoice,
+): number[] | null {
   const left = Number(choice.data?.left ?? 0);
   if (left <= 0) return null;
+  // The key attack's spread still to come this turn (Phantom Dive's 6) is planned together with these counters,
+  // so Munkidori's 3 and the spread's 6 Knock Out an 80-HP Riolu between them.
+  const active = state.players[me].active;
+  const spread =
+    plan.keyAttack?.spread &&
+    active?.card.name === plan.keyAttack.pokemon &&
+    !state.turnFlags.attacked &&
+    keyAttackThisTurn(state, me, plan, active)
+      ? plan.keyAttack.spread
+      : 0;
   const index = bestCounterTarget(
-    counterTargets(state, me, choice, attackStillToCome(state, me)),
-    left,
+    counterTargets(state, me, choice, attackStillToCome(state, me), left),
+    left + spread,
   );
-  return index === null ? null : [index];
+  return index === null ? leastWasted(state, me, choice) : [index];
 }
 
 /**
@@ -565,16 +604,28 @@ function adrenaSourcePick(state: GameState, me: PlayerId, choice: PendingChoice)
     const pokemon = option.slot === 'active' ? side.active : side.bench[option.slot];
     if (!pokemon) return [];
     const counters = Math.min(3, pokemon.damageCounters);
-    const falls = remainingHp(pokemon, state) <= 30 ? 1 : 0;
+    const left = remainingHp(pokemon, state);
+    const falls = left <= 30 ? 1 : 0;
+    // Saved: the opponent could Knock it Out next turn now, and not once these counters are moved off it.
+    const threat = threatTo(state, me, pokemon);
+    const saved = threat >= left && threat < left + counters * 10 ? 1 : 0;
     return [
       {
         index,
-        key: [falls * (pokemon.card.prizeValue ?? 1), counters, pokemon.card.prizeValue ?? 1],
+        key: [
+          saved * (pokemon.card.prizeValue ?? 1),
+          falls * (pokemon.card.prizeValue ?? 1),
+          counters,
+          pokemon.card.prizeValue ?? 1,
+        ],
       },
     ];
   });
   if (scored.length === 0) return null;
-  scored.sort((a, b) => b.key[0] - a.key[0] || b.key[1] - a.key[1] || b.key[2] - a.key[2]);
+  scored.sort((a, b) => {
+    const at = a.key.findIndex((value, i) => value !== b.key[i]);
+    return at < 0 ? 0 : b.key[at] - a.key[at];
+  });
   return [scored[0].index];
 }
 
@@ -631,7 +682,8 @@ function hammerPick(state: GameState, me: PlayerId, choice: PendingChoice): numb
       ...pokemon,
       energyCards: pokemon.energyCards.filter((_, at) => at !== option.index),
     };
-    const stops = hasEnergyToAttack(state, pokemon) && !hasEnergyToAttack(state, without) ? 1 : 0;
+    // Stops an attack, or at least the strongest one (Mega Brave's 270 down to Aura Jab's 130).
+    const stops = bestPayable(state, without) < bestPayable(state, pokemon) ? 1 : 0;
     const key = [
       stops,
       pokemon.card.prizeValue ?? 1,
@@ -646,4 +698,114 @@ function hammerPick(state: GameState, me: PlayerId, choice: PendingChoice): numb
     return at < 0 ? 0 : b.key[at] - a.key[at];
   });
   return [scored[0].index];
+}
+
+/**
+ * Whether this opposing Pokemon evolves into a Pokemon worth more Prizes that the opponent's list has (Riolu into
+ * Mega Lucario ex): Knocking it Out now also takes their coming attacker away.
+ */
+function growsIntoThreat(state: GameState, me: PlayerId, pokemon: PokemonInPlay): boolean {
+  const list = state.deckLists?.[other(me)];
+  if (!list) return false;
+  const own = pokemon.card.prizeValue ?? 1;
+  return list.some((id) => {
+    const card = CARD_DB[id];
+    return card.evolvesFrom === pokemon.card.name && (card.prizeValue ?? 1) > own;
+  });
+}
+
+/** With every target already Knocked Out by the counters so far: the one with the most HP left (none wasted on a
+ * Pokemon that survives the turn being, at least, kept). Null for no Pokemon option. */
+function leastWasted(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
+  const side = state.players[other(me)];
+  const scored = choice.options.flatMap((option, index) => {
+    if (option.kind !== 'pokemon') return [];
+    const pokemon = option.slot === 'active' ? side.active : side.bench[option.slot];
+    return pokemon ? [{ index, hp: remainingHp(pokemon, state) }] : [];
+  });
+  if (scored.length === 0) return null;
+  scored.sort((a, b) => b.hp - a.hp);
+  return [scored[0].index];
+}
+
+/** The most printed damage among the attacks this Pokemon has the Energy for (-1 for none). */
+function bestPayable(state: GameState, pokemon: PokemonInPlay): number {
+  const energy = energyOn(state, pokemon);
+  return Math.max(
+    -1,
+    ...(pokemon.card.attacks ?? []).map((attack) =>
+      canPayCost(energy, attackCostOf(state, pokemon, attack)) ? attack.damage : -1,
+    ),
+  );
+}
+
+/**
+ * Rosa's Encouragement (up to 2 basic Energy from the discard pile onto 1 Stage 2 Pokemon): the Energy and the
+ * Pokemon that leave an attacker closest to its dearest attack (Phantom Dive, not Jet Headbutt), the Active
+ * first among equals. As the picks for its two questions: the Energy (`rosaEnergy`), then the Pokemon
+ * (`rosaTarget`, with the Energy already chosen).
+ */
+function rosaPick(
+  state: GameState,
+  me: PlayerId,
+  choice: PendingChoice,
+): { energy: number[] | null; target: number[] | null } {
+  const side = state.players[me];
+  const stage2 = [side.active, ...side.bench].flatMap((pokemon, at) =>
+    pokemon && pokemon.card.subtypes?.includes('Stage 2')
+      ? [{ pokemon, slot: at === 0 ? ('active' as const) : at - 1 }]
+      : [],
+  );
+  const dearest = (pokemon: PokemonInPlay, cards: string[]) => {
+    const energy = [
+      ...energyOn(state, pokemon),
+      ...cards.flatMap((id) => energyFrom(state, pokemon, id)),
+    ];
+    const costs = (pokemon.card.attacks ?? []).map((attack) =>
+      attackCostOf(state, pokemon, attack),
+    );
+    return costs.length ? Math.max(...costs.map((cost) => shortfall(energy, cost))) : 99;
+  };
+  const best = (sets: { cards: string[]; picks: number[] }[]) => {
+    let found: { picks: number[]; slot: 'active' | number; key: number[] } | null = null;
+    for (const set of sets) {
+      for (const { pokemon, slot } of stage2) {
+        const key = [dearest(pokemon, set.cards), slot === 'active' ? 0 : 1, -set.cards.length];
+        if (!found || lexLess(key, found.key)) found = { picks: set.picks, slot, key };
+      }
+    }
+    return found;
+  };
+  if (choice.handler === 'rosaEnergy') {
+    const options = choice.options.flatMap((option, index) =>
+      option.kind === 'discard' ? [{ index, cardId: option.cardId }] : [],
+    );
+    const sets: { cards: string[]; picks: number[] }[] = [];
+    for (let i = 0; i < options.length; i += 1) {
+      for (let j = i + 1; j < options.length; j += 1) {
+        sets.push({
+          cards: [options[i].cardId, options[j].cardId],
+          picks: [options[i].index, options[j].index],
+        });
+      }
+    }
+    if (sets.length === 0) return { energy: null, target: null };
+    return { energy: best(sets)?.picks ?? null, target: null };
+  }
+  const discardIds = String(choice.data?.indices ?? '')
+    .split('|')
+    .filter((entry) => entry !== '')
+    .map((index) => side.discard[Number(index)])
+    .filter((id): id is string => !!id);
+  const found = best([{ cards: discardIds, picks: [] }]);
+  const index = found
+    ? choice.options.findIndex((option) => option.kind === 'pokemon' && option.slot === found.slot)
+    : -1;
+  return { energy: null, target: index >= 0 ? [index] : null };
+}
+
+/** Whether `a` comes before `b`, comparing entry by entry. */
+function lexLess(a: number[], b: number[]): boolean {
+  const at = a.findIndex((value, i) => value !== b[i]);
+  return at >= 0 && a[at] < b[at];
 }

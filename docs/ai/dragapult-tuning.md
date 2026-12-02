@@ -46,6 +46,22 @@ half going first, seats alternating, fixed seeds). Not part of `npm test`.
 | ... instead: hold back only the last Drakloak unless Dragapult ex can Phantom Dive that turn (the user's option 2) | 46.4 | 51.2 | yes (+1.2 / -0.4) |
 | Turns 1-2 while setting up with no Lillie's in hand: Ultra Ball for Meowth ex, benched, Last-Ditch Catch takes Lillie's Determination (the user's) | 46.0 | 53.2 | yes (-0.4 / +2.0; Meowth benched in ~35% of games) |
 | The user's discard order: Ultra Ball, late Poffin, Judge, Dudunsparce ex, a second Budew, a spare Risky Ruins, Lillie's once set up, Crispin with no Energy in the deck, late Poké Pad, Crushing Hammer against Energy acceleration (Metang); kept: one early Dragapult ex at most, Energy, early Dreepy and Drakloak, Rosa's, Crispin, Lillie's while setting up (new: `keep` is read for discards) | 47.2 | 51.2 | yes (+1.2 / -2.0, within noise) |
+| **Round 5: optimising for Mega Lucario** (1000 games, fresh seeds 50000+; Excadrill only checked) | | | |
+| Fresh-seed baseline | 45.8 | - | (47.2 on the tuning seeds: no overfitting beyond noise) |
+| H1: walls Active while no Dragapult ex can attack, no retreating into Drakloak or an unready Dragapult ex | 42.5 | - | no: the retreat restriction cost 3.3, the promotion walls alone were neutral (45.8) |
+| F1: an attachment that gives the Active a stronger attack (Phantom Dive over Jet Headbutt) before the Darkness-to-Munkidori rule; F2: never evolve into Dudunsparce ex (`neverEvolveInto`) | 47.1 | - | yes (+1.3) |
+| H2: counters value a Pokemon that evolves into a bigger threat (Riolu) one Prize more; Munkidori's counters planned with the 6 Phantom Dive still to come (Riolu and Makuhita, 80 HP, fall to 3 + 6) | 48.3 | - | yes (+1.2; Riolu KOs per won game 0.96 to 1.16) |
+| F3: evolve the Drakloak closest to Phantom Dive; F4: retreat into a Dragapult ex that can Phantom Dive over one that can't | 48.4 | - | yes (neutral, fixes seen misplays) |
+| F5: Risky Ruins only after Dragapult's own Basics are benched | 48.4 | - | no (neutral; left out) |
+| Overkill fix: counters land one at a time and Knock Outs come after, so a Pokemon already at 0 HP was still a target; 11% of all counters (28% of Phantom Dives) were wasted on one. Now none | 48.9 | - | yes (+0.5) |
+| With no Knock Out this turn, spread counters to bring targets within Munkidori's reach (3) before stacking one | 48.9 | - | yes (neutral) |
+| Crushing Hammer counts taking away the best attack (Mega Brave 270 down to Aura Jab 130) as stopping it, not only taking away every attack | 49.7 | - | yes (+0.8); of ~200 heads in 300 games 169 already hit Mega Lucario ex, so timing is fine |
+| Munkidori moves damage off a Pokemon it saves from a Knock Out next turn (threat estimate) first | 49.6 | - | yes (neutral: a damaged Dragapult ex has usually taken 130+, which 30 can't undo) |
+| No-dive losses, first three turns logged (nodive.test.ts): of 96 in 400 games, by the end of Dragapult's turn 3: 31 no Drakloak or Dragapult ex in play, 23 Drakloak but no Dragapult ex card, 18 game already over, 14 Dragapult ex short of Fire/Psychic, 10 Dragapult ex held in hand | - | - | analysis |
+| A: no reserved Energy (Darkness) on the Dreepy line | (-1.1) | - | no: Darkness pays Jet Headbutt and retreats |
+| B: with a key attack, Energy completes the attacker closest to its dearest attack before starting another (no Fire on one Drakloak and Psychic on the other); C: no Fire/Psychic on a non-attacker Active (Budew, Dunsparce, Meowth ex), it waits in hand | 49.8 | - | yes (neutral; stops the misplays seen) |
+| Rosa's Encouragement picks (had none: first Energy, first Stage 2): the pair of discarded Energy and the Stage 2 that leave an attacker closest to its dearest attack, the Active first; Trading Places never used (the user: it wastes the attachment) | 50.8 | - | yes (+1.0); Rosa played in ~16% of games, always onto a Dragapult ex |
+| Hand disruption (the user's): early Unfair Stamp only while the opponent has no evolved ex in play; from turn 4, Unfair Stamp only and Judge preferred when the Active takes 2+ Prizes with what is attached (new `attackTakes` condition) | 46.7 | - | **undone at the user's request**: Stamp early part 48.5, late part 49.1, Judge part no change |
 
 ## Behaviours learned (what the bot does now, and why)
 
