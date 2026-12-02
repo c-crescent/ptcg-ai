@@ -76,10 +76,10 @@ export const dragapult: DeckStrategy = {
     // may find one, benching any Basic it gets.
   },
   // Not from Munkidori, which survives a Fighting attack and attacks back (+0.6 against Mega Lucario).
-  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1, except: ['Munkidori'] },
+  earlyLead: { card: 'Budew', turns: exp('lead1') ? 1 : 2, maxRetreat: 1, except: ['Munkidori'] },
   // The user: the turn's one manual attachment comes just behind setting up the first board pieces (0-2: the two
   // lines and Munkidori).
-  energyAfterBoard: 2,
+  energyAfterBoard: exp('eab1') ? 1 : exp('eab3') ? 3 : 2,
   uses: [
     {
       card: 'Ultra Ball',
@@ -145,24 +145,8 @@ export const dragapult: DeckStrategy = {
       use: 'only',
       when: { any: [{ settingUp: true }, { turn: { min: 4 } }] },
     },
-    // Experiment `keep-drak`: no Lillie's Determination or Judge while the hand holds the Drakloak for a Dreepy in
-    // play and no Drakloak is in play yet (read game 100017: two Drakloak shuffled away on turn 2, the first one in
-    // play on turn 6).
-    ...(exp('keep-drak')
-      ? [
-          {
-            card: ["Lillie's Determination", 'Judge'],
-            use: 'never' as const,
-            when: {
-              all: [
-                { count: 'Drakloak', in: 'hand' as const },
-                { count: 'Dreepy', in: 'play' as const },
-                { not: { count: ['Drakloak', 'Dragapult ex'], in: 'play' as const } },
-              ],
-            },
-          },
-        ]
-      : []),
+    // (No Lillie's Determination or Judge while the hand holds the Drakloak for a Dreepy in play: -0.6 against Mega
+    // Lucario, the 6-8 card draw is worth more.)
     // (Unfair Stamp or Judge preferred late with Meowth ex or Fezandipiti ex in play, Judge into a hand of 6+, Stamp
     // into a hand of 4+: 0 to -0.2 against Mega Lucario. Stamp is already played whenever it can be, and Judge only
     // changes a few games.)

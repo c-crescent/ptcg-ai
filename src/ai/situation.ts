@@ -190,14 +190,7 @@ export function trainerPriority(
     stranded(state, me) &&
     !purposes.includes('energy') &&
     purposes.some(
-      (purpose) =>
-        purpose === 'search' ||
-        purpose === 'draw' ||
-        purpose === 'shuffleDraw' ||
-        // (`lone-ns`: Night Stretcher takes a Basic back from the discard pile.)
-        (purpose === 'recovery' &&
-          exp('lone-ns') &&
-          state.players[me].discard.some((id) => isBasicPokemon(CARD_DB[id]))),
+      (purpose) => purpose === 'search' || purpose === 'draw' || purpose === 'shuffleDraw',
     )
   ) {
     return purposes.includes('disruption') ? 0.85 : 0.8;

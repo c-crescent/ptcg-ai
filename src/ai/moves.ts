@@ -13,7 +13,7 @@ import {
 } from '../engine/actions';
 import { isDeadCard } from './fodder';
 import { savedByHealing, threatTo } from './threat';
-import { isBasicEnergyOfType, isBasicPokemon } from '../engine/helpers';
+import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { other } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
@@ -667,17 +667,6 @@ function recoverPick(
   const player = state.players[me];
   const optionFor = (pick: (cardId: string) => boolean) =>
     choice.options.findIndex((option) => option.kind === 'discard' && pick(player.discard[option.index]));
-  // Stranded (`lone-ns`): a Basic to bench comes back first, the fewest Prizes first.
-  if (exp('lone-ns') && stranded(state, me)) {
-    const basics = choice.options
-      .flatMap((option, index) =>
-        option.kind === 'discard' && isBasicPokemon(CARD_DB[player.discard[option.index]])
-          ? [{ index, prizes: CARD_DB[player.discard[option.index]].prizeValue ?? 1 }]
-          : [],
-      )
-      .sort((a, b) => a.prizes - b.prizes);
-    if (basics.length > 0) return [basics[0].index];
-  }
   const key = keyRecovery(state, me, plan);
   const named = (plan.priorities?.search ?? []).filter(
     (entry) => entry.from?.includes(choice.source) && holds(state, me, plan, entry.when),

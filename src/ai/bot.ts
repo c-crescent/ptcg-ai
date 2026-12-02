@@ -588,11 +588,17 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
  *   Knocks Out whatever is Active, and a line lost there is a Dragapult ex that never comes (+0.4);
  * - a 2-Prize Pokemon that doesn't attack (Meowth ex, Fezandipiti ex) goes in front last of all (+0.4).
  */
-function lineGuard(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: PokemonInPlay): number {
+function lineGuard(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+): number {
   if (!plan.keyAttack) return 0;
   const key = plan.keyAttack.pokemon;
   const name = pokemon.card.name;
-  if (name === key && threatTo(state, me, pokemon) + 30 < remainingHp(pokemon, state)) return -1_200_000;
+  if (name === key && threatTo(state, me, pokemon) + 30 < remainingHp(pokemon, state))
+    return -1_200_000;
   if (attackerRank(plan, name) === null && (pokemon.card.prizeValue ?? 1) >= 2) return 4_000_000;
   if (!preEvolutions(key).includes(name)) return 0;
   const keyId = state.players[me].hand.find((id) => CARD_DB[id].name === key);
@@ -718,20 +724,11 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   // A key-attack deck's lone Active: any Basic is benched rather than lose the game to one Knock Out, the fewest
   // Prizes first (Fezandipiti ex included; part of +0.6 against Mega Lucario, see `stranded`).
   if (!found && plan.keyAttack && player.bench.length === 0 && state.phase === 'main') {
-    return basics.slice().sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0];
+    return basics
+      .slice()
+      .sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0];
   }
   return found;
-}
-
-/**
- * Experiment `swap-pay`: the retreat the plan wants brings up a key attacker that can't use the key attack this turn
- * (Dragapult ex short of Energy, for Jet Headbutt): the turn's attachment isn't spent paying for it.
- */
-function unreadyKeySwap(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
-  if (!plan?.keyAttack) return false;
-  const index = wantedSwap(state, me, plan);
-  const target = index === null ? undefined : state.players[me].bench[index];
-  return !!target && target.card.name === plan.keyAttack.pokemon && !keyAttackThisTurn(state, me, plan, target);
 }
 
 /** Whether attaching this Energy to the Active would get it a Knock Out now. */
@@ -989,7 +986,13 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   // Evolve anything that can evolve (Active first, then the Bench).
   const targets: ('active' | number)[] = ['active', ...player.bench.map((_, index) => index)];
   for (const cardId of evolutionOrder(state, me)) {
-    for (const target of benchFirst(state, me, plan, cardId, keyTargetOrder(state, me, plan, cardId, targets))) {
+    for (const target of benchFirst(
+      state,
+      me,
+      plan,
+      cardId,
+      keyTargetOrder(state, me, plan, cardId, targets),
+    )) {
       if (
         canEvolve(state, me, cardId, target) &&
         (!plan || mayEvolve(state, me, plan, cardId, target))
@@ -1029,9 +1032,10 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     const energies = player.hand.filter((id) => CARD_DB[id].supertype === 'Energy');
     // (Experiment `lead-dark`: an Energy the key attack doesn't need pays first.)
     const toRetreat =
-      (exp('lead-dark') && plan?.keyAttack ? energies.find((id) => !keyEnergy(plan, id)) : undefined) ??
-      energies[0];
-    if (toRetreat && retreatEnergyWanted(state, me, plan) === 1 && !(exp('swap-pay') && unreadyKeySwap(state, me, plan))) {
+      (exp('lead-dark') && plan?.keyAttack
+        ? energies.find((id) => !keyEnergy(plan, id))
+        : undefined) ?? energies[0];
+    if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
       return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
     }
     const toAttacker = plan

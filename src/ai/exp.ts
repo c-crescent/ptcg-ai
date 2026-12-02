@@ -3,7 +3,13 @@
  * process, as in the browser) everything is the committed behaviour.
  */
 const raw: string =
-  ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}).EXP ?? '';
-const on = new Set(raw.split(',').map((s) => s.trim()).filter(Boolean));
+  ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {})
+    .EXP ?? '';
+const on = new Set(
+  raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+);
 
 export const exp = (name: string): boolean => on.has(name);

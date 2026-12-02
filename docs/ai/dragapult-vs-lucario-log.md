@@ -126,6 +126,10 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `lone-ns` + `rad-safe`: a stranded Active also takes a Basic back with Night Stretcher; Dudunsparce's Run Away Draw (which shuffles Dudunsparce into the deck) never used by the Active with an empty Bench (read game 101023: that lost the game on the spot) | 60.3 | 0.0 ± 0.1 | `rad-safe` kept as a correctness fix (25 games changed) |
 | `fez-race`: a Pokemon worth the opponent's last Prizes (Fezandipiti ex at 2 left) is never benched for its draw (read game 100038: benched at 3-2, gusted for the game) | 60.5 | +0.2 ± 0.1 | candidate (29 games changed) |
 | `own-first` + `judge-draw`: Judge as a draw when the hand is down to 3 cards and holds no Lillie's (the deck's own rule ahead of the general "only into a hand of 6+") | 60.5 | +0.3 ± 0.2 | candidate |
+| **A2 as committed** (switches folded into the code), dev seeds | 60.2 | 0.0 (all 4000 games identical to the switch run) | the refactor is exact |
+| **Batch 19: on top of A2** (read games: Dragapult ex in play without Fire and Psychic at the end of its third turn, 17% of games) | | | |
+| `swap-pay`: the turn's attachment never pays a retreat into a Dragapult ex that can't Phantom Dive this turn (read game 100056: Fire put on Munkidori and discarded to bring up Dragapult ex for Jet Headbutt; Lillie's then drew the Psychic) | 60.4 | +0.1 ± 0.1 | no (13 games changed) |
+| `swap-key`: no retreat at all into a Dragapult ex that can't Phantom Dive this turn | 59.4 | -0.8 ± 0.4 | no: Dragapult ex in front, soaking a hit and using Jet Headbutt, is worth it |
 
 ## Analysis notes
 
