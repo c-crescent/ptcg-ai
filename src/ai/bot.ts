@@ -42,6 +42,7 @@ import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { itemLockLooms } from './knowledge';
 import { holds, matches } from './conditions';
+import { accelerationScore, drawScore } from './keyAttack';
 import { bestLine, knockOutNow, lineMove } from './koPlan';
 import {
   canSpare,
@@ -49,6 +50,8 @@ import {
   mayEvolve,
   mayUseAbility,
   planPicks,
+  energyByRule,
+  earlyLead,
   retreatShortfall,
   retreatsFree,
   shouldStepBack,
@@ -61,6 +64,7 @@ import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
 import {
   DISCARD_COST,
   gustTarget,
+  stallGust,
   purposesOf,
   trainerPriority,
   trainersToPlay,
@@ -116,13 +120,24 @@ function searchScore(
   cardId: string,
   toHand: boolean,
   copy = 0,
+  source = '',
 ): number {
   const card = CARD_DB[cardId];
+  // A preference limited to some searches (`from`) counts only for those.
+  const fromHere = (entry: { from?: string[] }) => !entry.from || entry.from.includes(source);
+  // The key attack's own searches: an acceleration's Energy, a draw's pick (see keyAttack.ts).
+  const keyed =
+    accelerationScore(state, me, plan, cardId, source) ??
+    (toHand ? drawScore(state, me, plan, cardId, source) : null);
+  if (keyed !== null) return keyed;
   const held = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
   // What the plan puts even before the card the turn is waiting on (Genesect ex, for Brock's Scouting).
   const first = (plan.priorities?.search ?? []).findIndex(
     (entry) =>
-      entry.first && matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
+      entry.first &&
+      fromHere(entry) &&
+      matches(plan, entry.card, cardId) &&
+      holds(state, me, plan, entry.when),
   );
   if (first >= 0 && !held) return first - 400;
   // The one card the turn is waiting on comes before everything else.
@@ -145,8 +160,27 @@ function searchScore(
     );
     if (place >= 0) return place - 200;
   }
+  // An Energy for the turn's attachment, with none in hand, just behind the first board pieces (`energyAfterBoard`).
+  if (
+    toHand &&
+    plan.energyAfterBoard !== undefined &&
+    card.supertype === 'Energy' &&
+    !side.hand.some((id) => CARD_DB[id].supertype === 'Energy') &&
+    attackerEnergy(
+      {
+        ...state,
+        turnFlags: { ...state.turnFlags, energyAttached: false },
+        players: { ...state.players, [me]: { ...side, hand: [cardId] } },
+      },
+      me,
+      plan,
+    ) !== null
+  ) {
+    return plan.energyAfterBoard + 0.5;
+  }
   const preferred = (plan.priorities?.search ?? []).findIndex(
-    (entry) => matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
+    (entry) =>
+      fromHere(entry) && matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
   );
   if (preferred >= 0 && !held) return preferred - 100;
   if (card.supertype !== 'Pokemon') return otherScore(state, me, cardId);
@@ -258,7 +292,7 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   }
   const score = (cardId: string, copy = 0) => {
     if (bossWanted && CARD_DB[cardId].name === "Boss's Orders") return -1000;
-    if (plan) return searchScore(state, me, plan, cardId, toHand, copy);
+    if (plan) return searchScore(state, me, plan, cardId, toHand, copy, search.source);
     return CARD_DB[cardId].supertype === 'Pokemon' ? 204.5 : otherScore(state, me, cardId);
   };
   choices.sort(
@@ -300,7 +334,27 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
 export function chooseAttachAction(state: GameState, me: PlayerId): Action | null {
   const held = state.pendingAttach;
   if (!held || held.player !== me) return null;
-  const index = held.cards.findIndex((_, i) => heldAttachable(held, i));
+  let index = held.cards.findIndex((_, i) => heldAttachable(held, i));
+  // Of several held Energy (Crispin's), the one the attackers want most.
+  const plan = planFor(state, me);
+  if (plan && index >= 0 && !held.fixedTarget) {
+    const attachable = held.cards.filter((_, i) => heldAttachable(held, i));
+    const side = state.players[me];
+    const best = attackerEnergy(
+      {
+        ...state,
+        pendingAttach: null,
+        turnFlags: { ...state.turnFlags, energyAttached: false },
+        players: { ...state.players, [me]: { ...side, hand: attachable } },
+      },
+      me,
+      plan,
+    );
+    const at = best
+      ? held.cards.findIndex((id, i) => id === best.cardId && heldAttachable(held, i))
+      : -1;
+    if (at >= 0) index = at;
+  }
   if (index >= 0) {
     return {
       type: 'ResolveAttach',
@@ -392,7 +446,10 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     const line = heaved
       ? bestLine(state, me, { heaved })
       : bestLine(before, me, { fetching: true });
-    const slot = line?.gust ?? gustTarget({ ...state, pendingChoice: null }, me)?.benchSlot;
+    const slot =
+      line?.gust ??
+      gustTarget({ ...state, pendingChoice: null }, me)?.benchSlot ??
+      (heaved ? undefined : (stallGust({ ...state, pendingChoice: null }, me) ?? undefined));
     const index = choice.options.findIndex(
       (option) => option.kind === 'pokemon' && option.slot === slot,
     );
@@ -783,7 +840,11 @@ function beforeLeaving(state: GameState, me: PlayerId, move: Action): Action {
 /** A retreat the plan calls for (see `wantedSwap`). */
 function planRetreat(state: GameState, me: PlayerId): Action | null {
   const plan = planFor(state, me);
-  if (!plan || state.turnNumber === 1) return null;
+  if (!plan) return null;
+  // Not on the first turn of the game, except to lead with the early Pokemon (Budew), even before it can attack.
+  const active = state.players[me].active;
+  if (state.turnNumber === 1 && !(active && earlyLead(state, me, plan, active) !== null))
+    return null;
   const benchIndex = wantedSwap(state, me, plan);
   return benchIndex !== null && retreatUnavailableReason(state, me, benchIndex) === null
     ? { type: 'Retreat', player: me, benchIndex }
@@ -874,11 +935,18 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
       return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
     }
+    const byRule = plan ? energyByRule(state, me, plan) : null;
+    if (byRule) return byRule;
     const toAttacker = plan
       ? attackerEnergy(state, me, plan, (cardId) => knockOutWith(state, me, cardId))
       : null;
     if (toAttacker) return { type: 'AttachEnergy', player: me, ...toAttacker };
-    const energyCard = player.hand.find((id) => CARD_DB[id].supertype === 'Energy');
+    // (An Energy the plan reserves for a Pokemon's Ability, like Darkness for Munkidori, isn't thrown on the Active.)
+    const energyCard = player.hand.find(
+      (id) =>
+        CARD_DB[id].supertype === 'Energy' &&
+        !(plan?.attach ?? []).some((rule) => rule.card && matches(plan!, rule.card, id)),
+    );
     return energyCard
       ? { type: 'AttachEnergy', player: me, cardId: energyCard, target: 'active' }
       : null;

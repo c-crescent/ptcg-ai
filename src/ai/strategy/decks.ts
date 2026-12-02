@@ -1,3 +1,4 @@
+import { dragapult } from './dragapult';
 import { megaExcadrill } from './megaExcadrill';
 import { megaLucario } from './megaLucario';
 import type { DeckStrategy } from './types';
@@ -20,11 +21,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
     board: [],
     attackers: { main: [], secondary: [] },
   },
-  {
-    deck: 'Dragapult',
-    board: [],
-    attackers: { main: [], secondary: [] },
-  },
+  dragapult,
   {
     deck: 'Hydrapple',
     board: [],

@@ -283,8 +283,15 @@ export function attackerEnergy(
         : enables
           ? 0
           : 1;
+      // An Energy of the type an attack asks for before one that only fills its Colorless (Darkness is not Fire).
+      const typed = helped.some((cost) =>
+        energyFrom(state, pokemon, cardId).some((type) => cost.includes(type as EnergyType)),
+      )
+        ? 0
+        : 1;
       const order = [
         first,
+        typed,
         goal.rank,
         goal.evolved ? 0 : 1,
         target === 'active' ? 0 : 1,

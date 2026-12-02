@@ -1,0 +1,213 @@
+import { CARD_DB, CARD_LIST } from '../cards/data';
+import { canEvolve } from '../engine/actions';
+import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
+import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { matches } from './conditions';
+import { shortfall } from './plan';
+import { couldKnockOut } from './threat';
+import type { DeckStrategy } from './strategy/types';
+
+/**
+ * A deck's key attack (`keyAttack`: Dragapult ex's Phantom Dive): whether it can be used this turn, and what the
+ * draws, the Energy acceleration and the evolutions do for it. All questions, no moves.
+ */
+
+const keyCard = (plan: DeckStrategy) =>
+  plan.keyAttack ? CARD_LIST.find((card) => card.name === plan.keyAttack!.pokemon) : undefined;
+
+/** The key attack's cost on this Pokemon (as the key attacker). */
+function keyCost(
+  state: GameState,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+): EnergyType[] | null {
+  const attack = pokemon.card.attacks?.find((found) => found.name === plan.keyAttack?.attack);
+  return attack ? attackCostOf(state, pokemon, attack) : null;
+}
+
+/**
+ * The key attacker this turn: the Active if it is one, or the Active as it would be evolved into one from the
+ * hand. Null when neither.
+ */
+export function keyAttacker(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+): { pokemon: PokemonInPlay; evolve: string | null } | null {
+  const card = keyCard(plan);
+  const active = state.players[me].active;
+  if (!card || !active) return null;
+  if (active.card.name === card.name) return { pokemon: active, evolve: null };
+  if (active.card.name !== card.evolvesFrom) return null;
+  const cardId = state.players[me].hand.find((id) => CARD_DB[id].name === card.name);
+  if (!cardId || !canEvolve(state, me, cardId, 'active')) return null;
+  return { pokemon: { ...active, card: CARD_DB[cardId] }, evolve: cardId };
+}
+
+/** How many Energy the key attacker is short of its key attack, with these Energy cards added (null: none). */
+export function keyShort(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  extra: string[] = [],
+  pokemon = keyAttacker(state, me, plan)?.pokemon,
+): number | null {
+  if (!pokemon) return null;
+  const cost = keyCost(state, plan, pokemon);
+  if (!cost) return null;
+  const energy = [
+    ...energyOn(state, pokemon),
+    ...extra.flatMap((id) => energyFrom(state, pokemon, id)),
+  ];
+  return shortfall(energy, cost);
+}
+
+/** The Energy cards in hand that fit the turn's manual attachment toward the key attack. */
+const manualHelp = (state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: PokemonInPlay) => {
+  if (state.turnFlags.energyAttached) return [];
+  const now = keyShort(state, me, plan, [], pokemon) ?? 99;
+  return state.players[me].hand.filter(
+    (id) =>
+      CARD_DB[id].supertype === 'Energy' && (keyShort(state, me, plan, [id], pokemon) ?? 99) < now,
+  );
+};
+
+/** Whether this Pokemon (as the Active key attacker) can use the key attack this turn, the manual attachment included. */
+export function keyAttackThisTurn(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+): boolean {
+  const short = keyShort(state, me, plan, [], pokemon);
+  if (short === null) return false;
+  return short === 0 || (short === 1 && manualHelp(state, me, plan, pokemon).length > 0);
+}
+
+/**
+ * The key attack is out of reach this turn without help, and an acceleration Supporter (one Energy attached, one
+ * to the hand for the manual attachment) would bring it: 1 short, or 2 with the manual attachment unused. And a
+ * drawing Pokemon (`keepOne`) stays in play after the evolution, if there is one.
+ */
+export function accelerationAttacks(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const found = keyAttacker(state, me, plan);
+  if (!found) return false;
+  const short = keyShort(state, me, plan, [], found.pokemon) ?? 99;
+  if (short === 0 || keyAttackThisTurn(state, me, plan, found.pokemon)) return false;
+  if (short > (state.turnFlags.energyAttached ? 1 : 2)) return false;
+  return drawerLeft(state, me, plan, found.evolve ? 'active' : null);
+}
+
+/** At least one of the plan's drawing Pokemon (`keepOne`) is left in play after evolving the one at `slot`. */
+function drawerLeft(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  slot: 'active' | number | null,
+): boolean {
+  const keep = plan.keyAttack?.keepOne;
+  if (!keep) return true;
+  const side = state.players[me];
+  const spots: ['active' | number, PokemonInPlay | null][] = [
+    ['active', side.active],
+    ...side.bench.map((p, i): [number, PokemonInPlay] => [i, p]),
+  ];
+  return spots.some(([at, p]) => p?.card.name === keep && at !== slot);
+}
+
+/**
+ * Whether to evolve into the key attacker (`evolveOnlyToAttack`): freely while another drawing Pokemon (`keepOne`)
+ * stays in play; the last one only when the evolved Pokemon can use the key attack this turn (the Active, with the
+ * manual attachment), otherwise it would lose the last draw for nothing.
+ */
+export function keyEvolutionAllowed(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+  target: 'active' | number,
+): boolean {
+  if (!plan.keyAttack?.evolveOnlyToAttack || CARD_DB[cardId].name !== plan.keyAttack.pokemon)
+    return true;
+  // Option 2 (the user's): only the last drawing Pokemon (Drakloak) is held back; with another left, evolve.
+  if (drawerLeft(state, me, plan, target)) return true;
+  if (target !== 'active') return false;
+  const active = state.players[me].active;
+  if (!active) return false;
+  return keyAttackThisTurn(state, me, plan, { ...active, card: CARD_DB[cardId] });
+}
+
+/**
+ * How an Energy-acceleration search (Crispin) ranks an Energy, lower first: what the key attacker is missing;
+ * then, if the opponent can Knock Out a new key attacker, the key attack's types (for the next one) before the
+ * reserved Energy (Darkness for Munkidori); otherwise the reserved Energy first when another acceleration card is
+ * in hand for next turn, else the key attack's types. Null when this isn't such a search or card.
+ */
+export function accelerationScore(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+  source: string,
+): number | null {
+  const key = plan.keyAttack;
+  if (!key || !(key.accelerators ?? []).includes(source)) return null;
+  if (CARD_DB[cardId].supertype !== 'Energy') return null;
+  const attacker = keyAttacker(state, me, plan)?.pokemon;
+  if (attacker) {
+    const now = keyShort(state, me, plan, [], attacker) ?? 0;
+    if ((keyShort(state, me, plan, [cardId], attacker) ?? 0) < now) return 0;
+  }
+  const card = keyCard(plan);
+  const attack = card?.attacks?.find((found) => found.name === key.attack);
+  const type = CARD_DB[cardId].provides ?? CARD_DB[cardId].type;
+  const forAttack = !!attack?.cost.includes(type as EnergyType);
+  const reserved = (plan.attach ?? []).some(
+    (rule) => rule.card && matches(plan, rule.card, cardId),
+  );
+  const knocked = !!card && couldKnockOut(state, me, card);
+  const another = state.players[me].hand.some((id) =>
+    (key.accelerators ?? []).includes(CARD_DB[id].name),
+  );
+  if (knocked) return forAttack ? 1 : reserved ? 3 : 4;
+  if (another) return reserved ? 1 : forAttack ? 2 : 4;
+  return forAttack ? 1 : reserved ? 2 : 4;
+}
+
+/**
+ * How a draw that takes one of the top cards (Recon Directive) ranks a card, before the usual order: the Energy
+ * that lets the key attack happen this turn first of all; the key attacker only if it can attack this turn
+ * (else it waits behind a Supporter). Null to leave the card to the usual order.
+ */
+export function drawScore(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+  source: string,
+): number | null {
+  const key = plan.keyAttack;
+  if (!key || !(key.draws ?? []).includes(source)) return null;
+  const card = CARD_DB[cardId];
+  const attacker = keyAttacker(state, me, plan)?.pokemon;
+  if (card.supertype === 'Energy' && attacker && !state.turnFlags.energyAttached) {
+    const short = keyShort(state, me, plan, [], attacker) ?? 99;
+    if (short === 1 && manualHelp(state, me, plan, attacker).length === 0) {
+      if (keyShort(state, me, plan, [cardId], attacker) === 0) return -500;
+    }
+  }
+  const side = state.players[me];
+  const supporterWanted =
+    !state.turnFlags.supporterPlayed &&
+    !side.hand.some((id) => CARD_DB[id].subtypes?.includes('Supporter'));
+  if (card.name === key.pokemon) {
+    const active = side.active;
+    const evolves = active && active.card.name === card.evolvesFrom;
+    const attacks = evolves && keyAttackThisTurn(state, me, plan, { ...active, card });
+    if (attacks) return -450;
+    if (supporterWanted) return 150;
+    return null;
+  }
+  if (supporterWanted && card.subtypes?.includes('Supporter')) return -140;
+  return null;
+}

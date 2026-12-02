@@ -2,6 +2,7 @@ import { cloneState } from '../engine/clone';
 import { abilityKind } from './abilityKind';
 import { CARD_DB } from '../cards/data';
 import {
+  canAttachEnergy,
   canAttachTool,
   canAttack,
   canPlayTrainer,
@@ -11,11 +12,15 @@ import {
 import { isDeadCard } from './fodder';
 import { savedByHealing } from './threat';
 import { isBasicEnergyOfType } from '../engine/helpers';
+import { remainingHp } from '../engine/damage';
+import { other } from '../engine/actions';
 import { energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
+import { keyEvolutionAllowed } from './keyAttack';
 import { attackOutcome } from './outcome';
 import {
+  attackerEnergy,
   attackerRank,
   boardSlots,
   boardWant,
@@ -74,6 +79,8 @@ export function wantedSwap(
 ): number | null {
   const { active, bench } = state.players[me];
   if (!active) return null;
+  const lead = earlyLead(state, me, plan, active);
+  if (lead !== null) return lead;
   const stepBack = shouldStepBack(state, me, plan, active);
   if (ready(state, plan, active) && !stepBack) return null;
   const liability = isLiability(plan, active.card);
@@ -95,6 +102,21 @@ export function wantedSwap(
     })
     .sort((a, b) => a.rank - b.rank);
   return options[0]?.index ?? null;
+}
+
+/** The Benched Pokemon the plan wants to lead with early (`earlyLead`), when it is still worth the retreat. */
+export function earlyLead(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  active: PokemonInPlay,
+): number | null {
+  const lead = plan.earlyLead;
+  if (!lead || active.card.name === lead.card) return null;
+  if (!holds(state, me, plan, { turn: { max: lead.turns } })) return null;
+  if (retreatCostOf(state, me, active).cost > lead.maxRetreat) return null;
+  const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);
+  return index >= 0 ? index : null;
 }
 
 /**
@@ -155,6 +177,32 @@ export function toolToAttach(state: GameState, me: PlayerId, plan: DeckStrategy)
         const target = index === 0 ? 'active' : index - 1;
         if (canAttachTool(state, me, cardId, target)) {
           return { type: 'AttachTool', player: me, cardId, target };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * An Energy from hand onto the first Pokemon the plan's attach rules name, for a Pokemon that uses its Energy for
+ * something other than attacking (Munkidori's Adrena-Brain wants a Darkness Energy). `upTo` is the most Energy
+ * on that Pokemon.
+ */
+export function energyByRule(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  const { hand, active, bench } = state.players[me];
+  const spots = [active, ...bench];
+  for (const rule of plan.attach ?? []) {
+    if (!holds(state, me, plan, rule.when)) continue;
+    for (const cardId of hand) {
+      if (CARD_DB[cardId].supertype !== 'Energy') continue;
+      if (rule.card && !matches(plan, rule.card, cardId)) continue;
+      for (const [index, pokemon] of spots.entries()) {
+        if (!pokemon || !matches(plan, rule.to, pokemon.card.id)) continue;
+        if (rule.upTo !== undefined && pokemon.energyCards.length >= rule.upTo) continue;
+        const target = index === 0 ? 'active' : index - 1;
+        if (canAttachEnergy(state, me, cardId, target)) {
+          return { type: 'AttachEnergy', player: me, cardId, target };
         }
       }
     }
@@ -253,6 +301,8 @@ export function mayEvolve(
 ): boolean {
   const card = CARD_DB[cardId];
   if (noMoreOf(state, me, plan, card.name)) return false;
+  // The user: Dragapult ex only when it can use Phantom Dive that turn (see keyAttack.ts).
+  if (!keyEvolutionAllowed(state, me, plan, cardId, target)) return false;
   const kept = plan.board?.some((piece) => piece.card === card.evolvesFrom);
   if (!kept) return true;
   const slots = boardSlots(plan, state, me);
@@ -279,6 +329,11 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
     !state.turnFlags.energyAttached &&
     hand.filter((id) => CARD_DB[id].supertype === 'Energy').length === 1;
   if (lastEnergy) return -30;
+  // What the plan holds on to (`keep`, most important first) goes after everything else.
+  const kept = (plan.priorities?.keep ?? []).findIndex(
+    (entry) => matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
+  );
+  if (kept >= 0) return -100 + kept;
   // A dead card goes before the spare pieces of the setup.
   if (isDeadCard(state, me, plan, card)) return 120;
   const preference = (plan.priorities?.discard ?? []).findIndex(
@@ -359,6 +414,11 @@ export function planPicks(
     }
     return picks;
   }
+  if (choice.handler === 'placeCounter') return counterPick(state, me, choice);
+  if (choice.handler === 'crushingHammer') return hammerPick(state, me, choice);
+  if (choice.handler === 'discardToHand') return recoverPick(state, me, plan, choice);
+  if (choice.handler === 'adrenaTarget') return adrenaPick(state, me, choice);
+  if (choice.handler === 'adrenaSource') return adrenaSourcePick(state, me, choice);
   if (choice.handler === 'auraJab') {
     // To attackers short of Energy, main ones first.
     const need = choice.options.map((option) => {
@@ -410,3 +470,180 @@ export function planPicks(
 /** Whether this Pokemon can retreat for nothing (an Air Balloon, say). */
 export const retreatsFree = (state: GameState, me: PlayerId, pokemon: PokemonInPlay): boolean =>
   retreatCostOf(state, me, pokemon).cost === 0;
+
+interface CounterTarget {
+  index: number;
+  /** Counters still needed to Knock it Out. */
+  need: number;
+  prizes: number;
+  hp: number;
+}
+
+/**
+ * Which target the next damage counter goes on, with `left` to place: the set that the counters can Knock Out for
+ * the most Prizes, finished one after the other (closest to falling first); when none can be taken, the one
+ * closest to falling for its Prizes, so a later spread or attack finishes it.
+ */
+function bestCounterTarget(targets: CounterTarget[], left: number): number | null {
+  if (targets.length === 0) return null;
+  let best: CounterTarget[] = [];
+  let bestScore = 0;
+  const walk = (at: number, chosen: CounterTarget[], cost: number, prizes: number) => {
+    const score = prizes * 100 - cost;
+    if (prizes > 0 && score > bestScore) {
+      best = chosen;
+      bestScore = score;
+    }
+    for (let i = at; i < targets.length; i += 1) {
+      if (cost + targets[i].need <= left)
+        walk(i + 1, [...chosen, targets[i]], cost + targets[i].need, prizes + targets[i].prizes);
+    }
+  };
+  walk(0, [], 0, 0);
+  if (best.length > 0) return best.slice().sort((a, b) => a.need - b.need)[0].index;
+  return targets.slice().sort((a, b) => a.hp / a.prizes - b.hp / b.prizes)[0].index;
+}
+
+/** The damage the bot's Active could still do this turn with its best usable attack (0 if none). */
+function attackStillToCome(state: GameState, me: PlayerId): number {
+  if (state.turnFlags.attacked) return 0;
+  return Math.max(0, ...usableAttacks(state, me).map((entry) => entry.attack.damage ?? 0));
+}
+
+function counterTargets(
+  state: GameState,
+  me: PlayerId,
+  choice: PendingChoice,
+  activeHelp: number,
+): CounterTarget[] {
+  return choice.options.flatMap((option, index) => {
+    if (option.kind !== 'pokemon') return [];
+    const side = state.players[other(me)];
+    const pokemon = option.slot === 'active' ? side.active : side.bench[option.slot];
+    if (!pokemon) return [];
+    const hp = remainingHp(pokemon, state) - (option.slot === 'active' ? activeHelp : 0);
+    return [
+      {
+        index,
+        need: Math.max(1, Math.ceil(hp / 10)),
+        prizes: pokemon.card.prizeValue ?? 1,
+        hp: Math.max(1, hp),
+      },
+    ];
+  });
+}
+
+/** Phantom Dive's counters, one at a time (Benched Pokemon only). */
+function counterPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
+  const left = Number(choice.data?.left ?? 0);
+  const index = left > 0 ? bestCounterTarget(counterTargets(state, me, choice, 0), left) : null;
+  return index === null ? null : [index];
+}
+
+/**
+ * Adrena-Brain's counters: onto what they Knock Out (the Active counting the attack still to come this turn),
+ * otherwise where the next spread finishes it.
+ */
+function adrenaPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
+  const left = Number(choice.data?.left ?? 0);
+  if (left <= 0) return null;
+  const index = bestCounterTarget(
+    counterTargets(state, me, choice, attackStillToCome(state, me)),
+    left,
+  );
+  return index === null ? null : [index];
+}
+
+/**
+ * Where Adrena-Brain takes its counters from: the Pokemon worth most to save (its Prizes, then an attacker),
+ * then the most damaged.
+ */
+function adrenaSourcePick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
+  const scored = choice.options.flatMap((option, index) => {
+    if (option.kind !== 'pokemon') return [];
+    const side = state.players[me];
+    const pokemon = option.slot === 'active' ? side.active : side.bench[option.slot];
+    if (!pokemon) return [];
+    const counters = Math.min(3, pokemon.damageCounters);
+    const falls = remainingHp(pokemon, state) <= 30 ? 1 : 0;
+    return [
+      {
+        index,
+        key: [falls * (pokemon.card.prizeValue ?? 1), counters, pokemon.card.prizeValue ?? 1],
+      },
+    ];
+  });
+  if (scored.length === 0) return null;
+  scored.sort((a, b) => b.key[0] - a.key[0] || b.key[1] - a.key[1] || b.key[2] - a.key[2]);
+  return [scored[0].index];
+}
+
+/**
+ * What to take back from the discard pile (Night Stretcher): the Energy an attacker is waiting on when none is in
+ * hand for the turn's attachment, else the Pokemon the board wants most, else any Energy an attacker can use.
+ */
+function recoverPick(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  choice: PendingChoice,
+): number[] | null {
+  const player = state.players[me];
+  const energyInHand = player.hand.some((id) => CARD_DB[id].supertype === 'Energy');
+  const slots = boardSlots(plan, state, me);
+  const helps = (cardId: string) =>
+    attackerEnergy(
+      {
+        ...state,
+        turnFlags: { ...state.turnFlags, energyAttached: false },
+        players: { ...state.players, [me]: { ...player, hand: [cardId] } },
+      },
+      me,
+      plan,
+    ) !== null;
+  const scored = choice.options.flatMap((option, index) => {
+    if (option.kind !== 'discard') return [];
+    const cardId = player.discard[option.index];
+    const card = CARD_DB[cardId];
+    if (card.supertype === 'Energy') {
+      if (!helps(cardId)) return [{ index, score: 6 }];
+      return [{ index, score: energyInHand ? 3 : 0 }];
+    }
+    const want = boardWant(slots, card);
+    return [{ index, score: want === null ? 5 : 1 + want / 100 }];
+  });
+  if (scored.length === 0) return null;
+  scored.sort((a, b) => a.score - b.score);
+  return [scored[0].index];
+}
+
+/**
+ * Which opposing Energy a Crushing Hammer takes: one whose loss stops an attack that could be made, then from
+ * the Pokemon worth the most Prizes, the Active before the Bench, and the one with the most Energy (its build).
+ */
+function hammerPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
+  const side = state.players[other(me)];
+  const scored = choice.options.flatMap((option, index) => {
+    if (option.kind !== 'energy') return [];
+    const pokemon = option.slot === 'active' ? side.active : side.bench[option.slot];
+    if (!pokemon) return [];
+    const without: PokemonInPlay = {
+      ...pokemon,
+      energyCards: pokemon.energyCards.filter((_, at) => at !== option.index),
+    };
+    const stops = hasEnergyToAttack(state, pokemon) && !hasEnergyToAttack(state, without) ? 1 : 0;
+    const key = [
+      stops,
+      pokemon.card.prizeValue ?? 1,
+      option.slot === 'active' ? 1 : 0,
+      pokemon.energyCards.length,
+    ];
+    return [{ index, key }];
+  });
+  if (scored.length === 0) return null;
+  scored.sort((a, b) => {
+    const at = a.key.findIndex((value, i) => value !== b.key[i]);
+    return at < 0 ? 0 : b.key[at] - a.key[at];
+  });
+  return [scored[0].index];
+}

@@ -8,6 +8,7 @@ import { benchNeedsEnergy, isLateGame } from './plan';
 import { settingUp } from './situation';
 import { listKnown, threatCards } from './knowledge';
 import { couldKnockOut, savedByHealing } from './threat';
+import { accelerationAttacks } from './keyAttack';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { CardKind, CardSelector, Condition, DeckStrategy, Range } from './strategy/types';
 
@@ -72,6 +73,8 @@ export const SUPPORTED = [
   'settingUp',
   'benchHasRoom',
   'drawComing',
+  'knockedOutLastTurn',
+  'accelerationAttacks',
 ];
 
 /**
@@ -150,6 +153,13 @@ export function holds(
   if ('handSize' in when) {
     const side = when.of === 'opponent' ? other(me) : me;
     return within(state.players[side].hand.length, when.handSize);
+  }
+  if ('accelerationAttacks' in when) {
+    return accelerationAttacks(state, me, plan) === when.accelerationAttacks;
+  }
+  if ('knockedOutLastTurn' in when) {
+    const last = state.knockedOutTurn[me];
+    return (last !== null && last === state.turnNumber - 1) === when.knockedOutLastTurn;
   }
   if ('abilityReady' in when) return abilityReady(state, me, when.abilityReady);
   if ('healWouldSave' in when) return (savedByHealing(state, me) !== null) === when.healWouldSave;

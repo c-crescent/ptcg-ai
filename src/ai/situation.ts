@@ -4,7 +4,7 @@ import { holds, matches } from './conditions';
 import { savedByHealing } from './threat';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
-import { borrowedAttacks, declaredAttack } from '../engine/passives';
+import { borrowedAttacks, declaredAttack, retreatCostOf } from '../engine/passives';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
 import {
@@ -116,6 +116,31 @@ export function gustTarget(
   return worth ? { benchSlot: found.benchSlot, wins } : null;
 }
 
+/**
+ * A gust for Energy denial (the deck's `gustToStall`): with no Prize to take by a gust, and the board set up,
+ * the opposing Benched Pokemon that can't attack and can't pay its retreat, while their Active can attack, so
+ * their next attachment goes on retreating instead of attacking. The dearest retreat first. Null for none.
+ */
+export function stallGust(state: GameState, me: PlayerId): number | null {
+  const plan = planFor(state, me);
+  if (!plan?.gustToStall || settingUp(state, me)) return null;
+  const opponent = other(me);
+  const side = state.players[opponent];
+  if (!side.active || !hasEnergyToAttack(state, side.active)) return null;
+  const found = side.bench
+    .map((pokemon, benchSlot) => ({
+      benchSlot,
+      cost: retreatCostOf(state, opponent, pokemon).cost,
+      pokemon,
+    }))
+    .filter(
+      ({ pokemon, cost }) =>
+        cost >= 2 && pokemon.energyCards.length < cost && !hasEnergyToAttack(state, pokemon),
+    )
+    .sort((a, b) => b.cost - a.cost)[0];
+  return found ? found.benchSlot : null;
+}
+
 /** Whether playing this card (every copy in hand: boosts add up) takes Prizes the bot wouldn't otherwise. */
 function playingTakesPrizes(state: GameState, me: PlayerId, cardId: string): boolean {
   const prizes = (at: GameState) =>
@@ -155,6 +180,8 @@ export function trainerPriority(
     }
   }
   if (rules.some((rule) => rule.use === 'fallback')) return 8;
+  // 'prefer': ahead of the usual order (after a gust and a saving heal), while its condition holds.
+  if (rules.some((rule) => rule.use === 'prefer' && holds(state, me, all, rule.when))) return 0.9;
   // A heal that saves an attacker comes before anything else.
   if (plan && purposes.includes('heal') && savedByHealing(state, me)) return 0.5;
   if (purposes.length === 0) return 5;
@@ -162,7 +189,9 @@ export function trainerPriority(
   const ranked = purposes.flatMap((purpose): number[] => {
     switch (purpose) {
       case 'gust':
-        return !state.turnFlags.supporterPlayed && gustTarget(state, me) ? [0] : [];
+        if (state.turnFlags.supporterPlayed) return [];
+        if (gustTarget(state, me)) return [0];
+        return stallGust(state, me) !== null ? [STALL_GUST] : [];
       case 'draw':
         return [building ? 1 : player.hand.length <= SMALL_HAND ? 3 : 6];
       case 'shuffleDraw': {
@@ -189,6 +218,9 @@ export function trainerPriority(
   });
   return ranked.length > 0 ? Math.min(...ranked) : null;
 }
+
+/** Where a gust for Energy denial ranks among the turn's Trainers. */
+const STALL_GUST = 2.5;
 
 /** How many other cards a card makes its player discard. */
 export const DISCARD_COST: Record<string, number> = { 'Ultra Ball': 2, 'Secret Box': 3 };

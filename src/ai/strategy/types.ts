@@ -94,6 +94,8 @@ export type Condition =
   | { attacksTwice: boolean }
   /** Whether the bot is still setting up (the board is not complete, or nothing is ready to attack). */
   | { settingUp: boolean }
+  /** The deck's key attack (`keyAttack`) is out of reach this turn, and an Energy-acceleration Supporter brings it. */
+  | { accelerationAttacks: boolean }
   /** Whether the bot's Bench has a free space. */
   | { benchHasRoom: boolean }
   | { prizesLeft: Range; of?: Side }
@@ -160,6 +162,8 @@ export interface Preference {
   when?: Condition;
   /** For a search: before even the one card the turn is waiting on (see `neededCard`). */
   first?: boolean;
+  /** For a search: only in searches by these cards or Abilities (their names), not in every one. */
+  from?: CardName[];
   note?: string;
 }
 
@@ -289,6 +293,36 @@ export interface DeckStrategy {
   swapWhenDamaged?: CardName[];
   /** "Don't bother with a third": no more of these are set up once this many are or have been Knocked Out. */
   setUpAtMost?: Partial<Record<CardName, number>>;
+  /**
+   * Boss's Orders also denies Energy: with no Prize to gust for, it brings up a Benched Pokemon that can't pay
+   * its retreat, so the opponent's attachment goes on retreating (see `stallGust`).
+   */
+  gustToStall?: boolean;
+  /**
+   * The attack the deck is built around (Phantom Dive), and what serves it (see `keyAttack.ts`): its attacker is
+   * evolved into only when it can use it that turn; `draws` (Recon Directive) keep the Energy that brings it this
+   * turn first; `accelerators` (Crispin) take the missing type first; `keepOne` is the drawing Pokemon to keep one
+   * of in play when evolving.
+   */
+  keyAttack?: {
+    pokemon: CardName;
+    attack: string;
+    draws?: string[];
+    accelerators?: CardName[];
+    keepOne?: CardName;
+    /** Evolve into the key attacker only when it can use the key attack that turn. */
+    evolveOnlyToAttack?: boolean;
+  };
+  /**
+   * A Pokemon to retreat into early in the game for its attack (Budew's Itchy Pollen), while the bot's turn is
+   * at most `turns` and the retreat costs at most `maxRetreat`.
+   */
+  earlyLead?: { card: CardName; turns: number; maxRetreat: number };
+  /**
+   * Where an Energy for the turn's attachment ranks among the board's wants when searching or drawing to the
+   * hand with none in hand: just behind the board piece of this rank (2 = after the first three).
+   */
+  energyAfterBoard?: number;
   /** Energy goes to preparing a main attacker before arming a secondary one, unless that gets a Knock Out. */
   buildMainFirst?: boolean;
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */
