@@ -1,3 +1,4 @@
+import { exp } from './exp';
 import { cloneState } from '../engine/clone';
 import { abilityKind } from './abilityKind';
 import { CARD_DB } from '../cards/data';
@@ -122,6 +123,8 @@ export function earlyLead(
 ): number | null {
   const lead = plan.earlyLead;
   if (!lead || active.card.name === lead.card) return null;
+  // Experiment (`lead-munk`): no early lead while Munkidori, which survives Fighting attacks, is in front.
+  if (exp('lead-munk') && active.card.name === 'Munkidori') return null;
   if (!holds(state, me, plan, { turn: { max: lead.turns } })) return null;
   if (retreatCostOf(state, me, active).cost > lead.maxRetreat) return null;
   const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);

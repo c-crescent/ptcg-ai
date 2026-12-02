@@ -601,6 +601,8 @@ function lineGuard(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: 
     threatTo(state, me, pokemon) < remainingHp(pokemon, state)
   )
     return -800_000;
+  // Experiment (`ex-last`): a 2-Prize Pokemon that doesn't attack (Meowth ex, Fezandipiti ex) goes in front last.
+  if (exp('ex-last') && attackerRank(plan, name) === null && (pokemon.card.prizeValue ?? 1) >= 2) return 4_000_000;
   if (!preEvolutions(key).includes(name)) return 0;
   const keyId = state.players[me].hand.find((id) => CARD_DB[id].name === key);
   const dives =

@@ -42,7 +42,9 @@ export const dragapult: DeckStrategy = {
   // Energy for Bite or Dragon Headbutt, and Mega Lucario ex Knocked the line Out one by one (+3.9 without them).
   // Munkidori is: Mind Bend is Psychic, 120 and Confusion on the Psychic-weak Riolu, Makuhita, Hariyama and Mega
   // Lucario ex, and Munkidori resists Fighting (Aura Jab does 100 to its 110 HP).
-  attackers: { main: ['Dragapult ex'], secondary: ['Munkidori'] },
+  attackers: exp('munk-main')
+    ? { main: ['Dragapult ex', 'Munkidori'], secondary: [] }
+    : { main: ['Dragapult ex'], secondary: exp('sec-fez') ? ['Munkidori', 'Fezandipiti ex'] : ['Munkidori'] },
   benchOnly: [{ card: 'Fezandipiti ex', needed: true }],
   buildMainFirst: true,
   // Learned against Mega Lucario: Dunsparce evolves into the single-Prize Dudunsparce (draw 3), never the 2-Prize
@@ -83,7 +85,7 @@ export const dragapult: DeckStrategy = {
         all: [
           {
             all: [
-              { turn: { max: 2 } },
+              { turn: { max: exp('meowth-t1') ? 1 : 2 } },
               { settingUp: true },
               { not: { count: "Lillie's Determination", in: 'hand' } },
               { count: "Lillie's Determination", in: 'deck' },
@@ -194,7 +196,7 @@ export const dragapult: DeckStrategy = {
         first: true,
         when: {
           all: [
-            { turn: { max: 2 } },
+            { turn: { max: exp('meowth-t1') ? 1 : 2 } },
             { settingUp: true },
             { not: { count: "Lillie's Determination", in: 'hand' } },
             { count: "Lillie's Determination", in: 'deck' },

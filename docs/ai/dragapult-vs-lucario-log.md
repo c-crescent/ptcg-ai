@@ -95,6 +95,13 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `recon-hammer2`: ... behind the board pieces, ahead of other Trainers | 56.3 | +0.1 ± 0.2 | no |
 | `hammer-active`: a heads takes an Energy from the Active first | 55.5 | -0.6 ± 0.1 | no |
 | **Adopted as the default (A1): `no-sec2`, `no-fez-ub`, C, `munk-lead`** | **58.1 ± 0.8** (60.5 first / 55.7 second) | **+7.0 ± 0.8 vs the starting baseline** | the rejected switches were removed from the code |
+| **Batch 13: on top of A1 (58.1)** | | | |
+| `wall-survive`: a Pokemon outside the line that survives the opponent's next attack (Munkidori) promoted ahead of one that falls | 58.1 | 0.0 ± 0.2 | no |
+| `munk2`: two Munkidori on the board | 57.0 | -1.1 ± 0.6 | no |
+| `recon-ruins` | 58.2 | +0.1 ± 0.3 | no |
+| `munk-main`: Munkidori a main attacker alongside Dragapult ex | 56.6 | -1.4 ± 0.5 | no |
+| `sec-fez`: Fezandipiti ex a secondary attacker too (Cruel Arrow) | 57.7 | -0.3 ± 0.2 | no |
+| **Held-out check of A1** (seeds 300000+, 4000 games, never used for tuning) | **58.7 ± 0.8** (60.8 first / 56.7 second) | **+6.7 ± 0.8 vs the starting bot on the same seeds (52.0)** | the gain holds |
 
 ## Analysis notes
 
