@@ -295,7 +295,7 @@ describe('cards', () => {
     const dead = (deck: { cards: string[] }) => {
       const state = game({ hand: [MOUNTAIN, ENERGY, ENERGY, ENERGY, ENERGY] });
       state.deckLists = { player: deck.cards, bot: [] };
-      const rule = GENERAL_STRATEGY.priorities.discard![0];
+      const rule = GENERAL_STRATEGY.priorities.discard!.find((r) => r.card === 'Gravity Mountain')!;
       return holds(state, 'bot', megaLucario, rule.when);
     };
     expect(dead(withStage2)).toBe(false); // none on the board does not make it dead

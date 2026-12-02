@@ -23,13 +23,14 @@ import { attackCostOf, energyOn } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
 import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
 import { picksFitModes, searchChoices, searchLimits, typeKey } from '../engine/search';
-import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import type { Attack, CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import {
   attackerEnergy,
   attackerRank,
   boardSlots,
   boardWant,
   growsInto,
+  preEvolutions,
   hasEnergyToAttack,
   isLateGame,
   isLiability,
@@ -115,6 +116,12 @@ function searchScore(
 ): number {
   const card = CARD_DB[cardId];
   const held = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
+  // What the plan puts even before the card the turn is waiting on (Genesect ex, for Brock's Scouting).
+  const first = (plan.priorities?.search ?? []).findIndex(
+    (entry) =>
+      entry.first && matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
+  );
+  if (first >= 0 && !held) return first - 400;
   // The one card the turn is waiting on comes before everything else.
   if (neededCard(state, me, plan)?.finds(cardId)) return -300;
   const preferred = (plan.priorities?.search ?? []).findIndex(
@@ -141,7 +148,55 @@ function searchScore(
   if (homeless) return 400;
   if (want !== null) return want;
   const goal = growsInto(plan, card.name);
-  return goal ? 100 + goal.rank : 300;
+  if (!goal) return 300;
+  // An evolution of a Pokemon already in play is the one to take first: it can be played this turn or next.
+  const evolvesNow =
+    !!card.evolvesFrom &&
+    [side.active, ...side.bench].some((pokemon) => pokemon?.card.name === card.evolvesFrom);
+  return (evolvesNow ? 90 : 100) + goal.rank;
+}
+
+/**
+ * Whether taking one more of this Basic to the Bench would give the board more of it than it has places for
+ * (a second Genesect ex when one place is free), counting what is already picked.
+ */
+function overfilled(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+  picks: number[],
+  destination: string,
+): boolean {
+  const card = CARD_DB[cardId];
+  if (card.supertype !== 'Pokemon') return false;
+  if (destination !== 'bench' && destination !== 'hand') return false;
+  const name = card.name;
+  if (card.evolvesFrom) {
+    // An evolution: as many as there are Pokemon in play for it to evolve from (less the ones already held).
+    const ready = boardSlots(plan, state, me).filter(
+      (slot) => slot.card === name && slot.occupant === card.evolvesFrom,
+    ).length;
+    if (ready === 0) return false;
+    const taken = picks.filter((i) => CARD_DB[state.players[me].deck[i]].name === name).length;
+    const held = state.players[me].hand.filter((id) => CARD_DB[id].name === name).length;
+    return taken + held >= ready;
+  }
+  // (The places for a Basic: the slots whose line starts with it, Beldum for Metang.)
+  const places = boardSlots(plan, state, me).filter((slot) =>
+    [slot.card, ...preEvolutions(slot.card)].includes(name),
+  );
+  if (places.length === 0) return false; // not a piece of the board: judged by `mayBench`
+  const free = places.filter((slot) => slot.occupant === null).length;
+  const taken = picks.filter(
+    (index) => CARD_DB[state.players[me].deck[index]].name === name,
+  ).length;
+  // (A copy already in hand is a place taken, for a search that takes cards to the hand.)
+  const held =
+    destination === 'hand'
+      ? state.players[me].hand.filter((id) => CARD_DB[id].name === name).length
+      : 0;
+  return taken + held >= free;
 }
 
 /**
@@ -180,8 +235,16 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
       plan &&
       search.destination === 'bench' &&
       picks.length >= searchLimits(state, search).min &&
-      !mayBench(state, me, plan, CARD_DB[choice.cardId]);
+      (!mayBench(state, me, plan, CARD_DB[choice.cardId]) ||
+        heldBack(state, me, plan, CARD_DB[choice.cardId]));
     if (unwanted) continue;
+    if (
+      plan &&
+      picks.length >= searchLimits(state, search).min &&
+      overfilled(state, me, plan, choice.cardId, picks, search.destination)
+    ) {
+      continue;
+    }
     const type = typeKey(CARD_DB[choice.cardId]);
     if (search.distinct === 'type' && types.has(type)) continue;
     // "Basic Pokemon or Evolution Pokemon": a card must fit an alternative together with the earlier picks.
@@ -202,9 +265,31 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
   if (!held || held.player !== me) return null;
   const index = held.cards.findIndex((_, i) => heldAttachable(held, i));
   if (index >= 0) {
-    return { type: 'ResolveAttach', player: me, card: index, target: held.fixedTarget ?? 'active' };
+    return {
+      type: 'ResolveAttach',
+      player: me,
+      card: index,
+      target: held.fixedTarget ?? attachTarget(state, me, held.cards[index]),
+    };
   }
   return { type: 'FinishAttach', player: me };
+}
+
+/**
+ * Where a held Energy (Metal Maker's, in any way you like) goes: toward an attacker, as the turn's own
+ * attachment would, otherwise the Active.
+ */
+function attachTarget(state: GameState, me: PlayerId, cardId: string): 'active' | number {
+  const plan = planFor(state, me);
+  if (!plan) return 'active';
+  const side = state.players[me];
+  const probe: GameState = {
+    ...state,
+    pendingAttach: null,
+    turnFlags: { ...state.turnFlags, energyAttached: false },
+    players: { ...state.players, [me]: { ...side, hand: [cardId] } },
+  };
+  return attackerEnergy(probe, me, plan)?.target ?? 'active';
 }
 
 /**
@@ -391,6 +476,16 @@ export function runBotPromotions(state: GameState, me: PlayerId = 'bot'): GameSt
   return current;
 }
 
+/** A Basic the plan keeps off the Bench until it is needed (Fezandipiti ex after a Knock Out, Skarmory late). */
+function heldBack(state: GameState, me: PlayerId, plan: DeckStrategy, card: CardDef): boolean {
+  const rule = plan.benchOnly?.find((entry) => entry.card === card.name);
+  if (!rule) return false;
+  return !(
+    (rule.needed && abilityNeeded(state, me, plan, card.name)) ||
+    (rule.when && holds(state, me, plan, rule.when))
+  );
+}
+
 /**
  * The Basic Pokemon card to bench, if any. With a plan: what the board is missing first, then one whose
  * Ability is needed; others only while that leaves room for the rest of the board; no liability late in the
@@ -414,6 +509,7 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       mayBench(state, me, plan, CARD_DB[id]) &&
       !isDeadCard(state, me, plan, CARD_DB[id]) &&
       !noMoreOf(state, me, plan, CARD_DB[id].name) &&
+      !heldBack(state, me, plan, CARD_DB[id]) &&
       !spent(id),
   );
   const wanted = allowed
@@ -485,7 +581,9 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
       const index = gained.indexOf(kept);
       if (index >= 0) gained.splice(index, 1);
     }
-    return gained.length > 0 && !gained.some((found) => usableNow(after, me, plan, found));
+    // (A search that finds nothing at all is saved too; a dead one is burned on its own, see `cardToBurn`.)
+    const benched = after.players[me].bench.length > state.players[me].bench.length;
+    return !benched && !gained.some((found) => usableNow(after, me, plan, found));
   })();
   lateSearches.set(state, (lateSearches.get(state) ?? new Map()).set(id, worked));
   return worked;

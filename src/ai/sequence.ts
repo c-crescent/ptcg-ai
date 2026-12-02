@@ -6,7 +6,7 @@ import { hasRuleBox } from '../engine/passives';
 import type { GameState, PlayerId } from '../engine/types';
 import { wantedSwap } from './moves';
 import { energyGoal, growsInto, noMoreOf, preEvolutions } from './plan';
-import { gustTarget, purposesOf, usableAttacks } from './situation';
+import { gustTarget, purposesOf, settingUp, usableAttacks } from './situation';
 import type { DeckStrategy } from './strategy/types';
 
 /**
@@ -25,7 +25,12 @@ export const worksOnlyActive = (ability: { effect: string }): boolean =>
 
 /** Whether the search this Trainer makes could take the target card, by its text. */
 export function canFetch(finderId: string, targetId: string): boolean {
-  const sentence = CARD_DB[finderId].text?.match(/Search your deck for ([^.]*)\./i)?.[1];
+  // ("Look at the top 7 cards of your deck. You may reveal a Supporter card you find there": a search for it.)
+  const sentence =
+    CARD_DB[finderId].text?.match(/Search your deck for ([^.]*)\./i)?.[1] ??
+    CARD_DB[finderId].text?.match(
+      /Look at the top \d+ cards of your deck\. You may reveal ([^.]*?) you find there/i,
+    )?.[1];
   if (!sentence) return false;
   const target = CARD_DB[targetId];
   // "a card", "up to 2 cards": anything (but not "...cards that have no Abilities and evolve").
@@ -48,7 +53,7 @@ export function canFetch(finderId: string, targetId: string): boolean {
 
 /** The one card the turn is waiting on, and which cards in the deck would be it. */
 export interface Need {
-  kind: 'gust' | 'boost' | 'switch' | 'evolution' | 'energy';
+  kind: 'opening' | 'gust' | 'boost' | 'switch' | 'evolution' | 'energy';
   finds: (cardId: string) => boolean;
 }
 
@@ -75,8 +80,40 @@ export function neededCard(state: GameState, me: PlayerId, plan: DeckStrategy | 
   return need;
 }
 
+/**
+ * The card the opening is waiting on (see `DeckStrategy.opening`), while the board is being set up: the first
+ * in the list that isn't in hand and is in the deck, and what finds it (a Supporter that searches for it, an
+ * Item that finds that Supporter). Nothing once one of them is in hand: the way to the board is held.
+ */
+function openingNeed(state: GameState, me: PlayerId, plan: DeckStrategy | null): Need | null {
+  if (!plan?.opening?.length || !settingUp(state, me)) return null;
+  const { hand, deck, bench, benchLimit } = state.players[me];
+  // (Nothing to set up a Bench for when it is full.)
+  if (bench.length >= benchLimit) return null;
+  for (const name of plan.opening) {
+    if (hand.some((id) => CARD_DB[id].name === name)) return null;
+    const wanted = deck.filter((id) => CARD_DB[id].name === name);
+    if (wanted.length === 0) continue;
+    // A Supporter can be played unless one has been, or this is the first turn of the player who goes first.
+    const supporterOpen =
+      !state.turnFlags.supporterPlayed && !(state.turnNumber === 1 && state.firstPlayer === me);
+    const finds = (id: string) =>
+      CARD_DB[id].name === name ||
+      (supporterOpen &&
+        isSupporter(id) &&
+        wanted.some((target) => canFetch(id, target)) &&
+        // (Not the Supporter itself once it is in hand: it is played, not searched for.)
+        !hand.some((held) => CARD_DB[held].name === CARD_DB[id].name));
+    return { kind: 'opening', finds };
+  }
+  return null;
+}
+
 function work(state: GameState, me: PlayerId, plan: DeckStrategy | null): Need | null {
-  if (state.turnNumber === 1 || state.phase !== 'main' || state.turn !== me) return null;
+  if (state.phase !== 'main' || state.turn !== me) return null;
+  const opening = openingNeed(state, me, plan);
+  if (opening) return opening;
+  if (state.turnNumber === 1) return null;
   const { hand, deck, active, bench } = state.players[me];
   // Wanted, in the deck, and not already in hand.
   const missing = (kind: Need['kind'], finds: Need['finds']): Need | null =>

@@ -58,6 +58,10 @@ export type CardSelector =
       type?: EnergyType;
       /** Pokemon ex or not. */
       ex?: boolean;
+      /** A Pokemon's HP. */
+      hp?: Range;
+      /** A Pokemon with an Ability, or without. */
+      ability?: boolean;
     };
 
 /** Inclusive; a missing end is open. */
@@ -86,6 +90,12 @@ export type Condition =
   | { listKnown: boolean }
   /** Whether a draw is to be had this turn: a draw Ability that can be used, or a draw Item to play. */
   | { drawComing: boolean }
+  /** Whether the opponent can attack twice in a turn: one of their cards (by their list) can use an attack again. */
+  | { attacksTwice: boolean }
+  /** Whether the bot is still setting up (the board is not complete, or nothing is ready to attack). */
+  | { settingUp: boolean }
+  /** Whether the bot's Bench has a free space. */
+  | { benchHasRoom: boolean }
   | { prizesLeft: Range; of?: Side }
   | { handSize: Range; of?: Side }
   | { benchSpace: Range; of?: Side }
@@ -139,6 +149,8 @@ export interface Preference {
   /** Stop preferring it once this many are already where the choice leads (e.g. one Meganium in play). */
   upTo?: number;
   when?: Condition;
+  /** For a search: before even the one card the turn is waiting on (see `neededCard`). */
+  first?: boolean;
   note?: string;
 }
 
@@ -232,6 +244,19 @@ export interface DeckStrategy {
   /** The game plan in a sentence or two (for readers; the bot doesn't use it). */
   plan?: string;
   goFirst?: boolean;
+  /**
+   * The cards the early game is built around, best first: while the board is being set up, the first of them
+   * that isn't in hand but is still in the deck is searched for (and so is whatever finds it: a Supporter that
+   * searches for it, the Item that finds that Supporter). Once one is in hand the search is over.
+   */
+  opening?: CardName[];
+  /**
+   * How much Energy a Pokemon should have before the bot looks elsewhere, best first (the first entry whose
+   * `when` holds): its attack costs are the least it asks for, this is what it asks for beyond them.
+   */
+  energyBenchmarks?: { pokemon: CardName; total: number; when?: Condition; note?: string }[];
+  /** Basics held back from the Bench until `when` holds (or their Ability is `needed`, see `needs.ts`). */
+  benchOnly?: { card: CardName; when?: Condition; needed?: boolean; note?: string }[];
   /** The ideal board by early to mid game, most important first (final forms: their lines are worked out). */
   board?: BoardPiece[];
   /** Who does the attacking. */

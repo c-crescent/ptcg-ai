@@ -5,7 +5,7 @@ import { savedByHealing } from './threat';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
 import { borrowedAttacks, declaredAttack } from '../engine/passives';
-import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
 import {
   attackerEnergy,
@@ -55,8 +55,20 @@ export function usableAttacks(state: GameState, me: PlayerId) {
     const found = declaredAttack(state, active, index);
     return found ? [found] : [];
   });
+  const plan = planFor(state, me);
+  // (The deck's `only` and `never` rules for an attack: Genesect ex's Protect Charge only against a deck that
+  // can attack twice.)
+  const allowed = (entry: { source: PokemonInPlay; attack: Attack }) =>
+    (plan?.attacks ?? []).every(
+      (rule) =>
+        rule.pokemon !== entry.source.card.name ||
+        rule.attack !== entry.attack.name ||
+        rule.use === 'prefer' ||
+        holds(state, me, plan!, rule.when) === (rule.use === 'only'),
+    );
   return [...own, ...borrowedAttacks(state, active)].filter(
-    (entry) => attackUnavailableReason(state, me, entry.index, entry.benchSource) === null,
+    (entry) =>
+      attackUnavailableReason(state, me, entry.index, entry.benchSource) === null && allowed(entry),
   );
 }
 

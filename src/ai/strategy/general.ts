@@ -18,6 +18,21 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     // in play.
     discard: [
       {
+        card: "Team Rocket's Watchtower",
+        when: {
+          all: [
+            { listKnown: true },
+            {
+              not: {
+                count: { kind: 'Pokemon', type: 'Colorless', ability: true },
+                in: 'remaining',
+                of: 'opponent',
+              },
+            },
+          ],
+        },
+      },
+      {
         card: 'Gravity Mountain',
         when: {
           all: [
@@ -47,6 +62,16 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
       use: 'prefer',
       when: early,
       note: 'Setting up comes first: draw (after searching) even with the only Energy in hand. More cards, more options.',
+    },
+    {
+      card: "Team Rocket's Watchtower",
+      use: 'only',
+      when: {
+        count: { kind: 'Pokemon', type: 'Colorless', ability: true },
+        in: 'remaining',
+        of: 'opponent',
+      },
+      note: 'Switches off the Abilities of [C] Pokemon (Meowth ex, Dudunsparce...): played against a deck that has them, otherwise fodder.',
     },
     { card: 'Premium Power Pro', use: 'forKnockOut', note: 'Only use it for KO.' },
     {

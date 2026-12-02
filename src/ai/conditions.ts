@@ -4,6 +4,7 @@ import { canPlayTrainer, other } from '../engine/actions';
 import { abilityKind } from './abilityKind';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { benchNeedsEnergy, isLateGame } from './plan';
+import { settingUp } from './situation';
 import { listKnown, threatCards } from './knowledge';
 import { savedByHealing } from './threat';
 import { GENERAL_STRATEGY } from './strategy/general';
@@ -38,7 +39,12 @@ export function matches(plan: DeckStrategy, selector: CardSelector, cardId: stri
   return (
     (!selector.kind || KINDS[selector.kind](card)) &&
     (!selector.type || type === selector.type) &&
-    (selector.ex === undefined || !!card.tags?.includes('ex') === selector.ex)
+    (selector.ex === undefined || !!card.tags?.includes('ex') === selector.ex) &&
+    (selector.hp === undefined ||
+      (card.hp !== undefined &&
+        (selector.hp.min === undefined || card.hp >= selector.hp.min) &&
+        (selector.hp.max === undefined || card.hp <= selector.hp.max))) &&
+    (selector.ability === undefined || !!card.abilities?.length === selector.ability)
   );
 }
 
@@ -59,6 +65,9 @@ export const SUPPORTED = [
   'healWouldSave',
   'listKnown',
   'goingFirst',
+  'attacksTwice',
+  'settingUp',
+  'benchHasRoom',
   'drawComing',
 ];
 
@@ -84,6 +93,18 @@ export function drawComing(state: GameState, me: PlayerId): boolean {
         GENERAL_STRATEGY.purposes[CARD_DB[id].name]?.includes('draw') &&
         canPlayTrainer(state, me, id),
     )
+  );
+}
+
+/** "May use an attack it has twice" (Festival Lead), or an attack that is used again. */
+const TWICE = /attack it has twice|use this attack again|attack again/i;
+
+/** Whether a card the opponent can still have (or has in play) lets it attack twice in a turn. */
+function attacksTwice(state: GameState, me: PlayerId): boolean {
+  return threatCards(state, me).some(
+    (card) =>
+      card.abilities?.some((ability) => TWICE.test(ability.effect)) ||
+      card.attacks?.some((attack) => TWICE.test(attack.text ?? '')),
   );
 }
 
@@ -120,6 +141,12 @@ export function holds(
   }
   if ('abilityReady' in when) return abilityReady(state, me, when.abilityReady);
   if ('healWouldSave' in when) return (savedByHealing(state, me) !== null) === when.healWouldSave;
+  if ('benchHasRoom' in when) {
+    const side = state.players[me];
+    return side.bench.length < side.benchLimit === when.benchHasRoom;
+  }
+  if ('settingUp' in when) return settingUp(state, me) === when.settingUp;
+  if ('attacksTwice' in when) return attacksTwice(state, me) === when.attacksTwice;
   if ('goingFirst' in when) return (state.firstPlayer === me) === when.goingFirst;
   if ('drawComing' in when) return drawComing(state, me) === when.drawComing;
   if ('listKnown' in when) return listKnown(state, me) === when.listKnown;

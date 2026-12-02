@@ -12,6 +12,7 @@ import type {
 } from '../engine/types';
 import { isExposed } from './prizeMap';
 import { strategyFor } from './strategy/decks';
+import { holds } from './conditions';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
 
@@ -215,8 +216,18 @@ export function energyGoal(state: GameState, plan: DeckStrategy, pokemon: Pokemo
     : (CARD_LIST.find((card) => card.name === goal.name && card.attacks?.length)?.attacks ?? []);
   const costs = attacks.map((attack) => attackCostOf(state, pokemon, attack));
   const now = energyOn(state, pokemon);
-  const short = Math.max(0, ...costs.map((cost) => shortfall(now, cost)));
+  // What the deck asks beyond the attack costs (Excadrill's 5, against decks with something big to Knock Out).
+  const benchmark = owner ? energyBenchmark(state, owner, plan, goal.name) : 0;
+  const short = Math.max(0, benchmark - now.length, ...costs.map((cost) => shortfall(now, cost)));
   return { rank: goal.rank, evolved, costs, short };
+}
+
+/** The Energy the plan wants on this attacker, by the first benchmark whose condition holds (0 for none). */
+function energyBenchmark(state: GameState, me: PlayerId, plan: DeckStrategy, name: string): number {
+  const found = (plan.energyBenchmarks ?? []).find(
+    (entry) => entry.pokemon === name && holds(state, me, plan, entry.when),
+  );
+  return found?.total ?? 0;
 }
 
 /** Whether a Benched attacker, or one on the way, is short of Energy. */

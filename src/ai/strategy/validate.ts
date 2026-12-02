@@ -113,6 +113,15 @@ export function deckProblems(strategy: DeckStrategy, deckCards: Iterable<string>
   card(scope, strategy.attackers?.secondary, 'attackers.secondary');
   card(scope, strategy.liabilities, 'liabilities');
   card(scope, strategy.swapWhenDamaged, 'swapWhenDamaged');
+  card(scope, strategy.opening, 'opening');
+  strategy.energyBenchmarks?.forEach((entry, i) => {
+    card(scope, entry.pokemon, `energyBenchmarks[${i}]`);
+    condition(scope, entry.when, `energyBenchmarks[${i}]`);
+  });
+  strategy.benchOnly?.forEach((entry, i) => {
+    card(scope, entry.card, `benchOnly[${i}]`);
+    condition(scope, entry.when, `benchOnly[${i}]`);
+  });
   card(scope, Object.keys(strategy.setUpAtMost ?? {}), 'setUpAtMost');
   strategy.lines?.forEach((line) => {
     condition(scope, line.when, `line "${line.name}"`);
