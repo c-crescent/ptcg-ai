@@ -26,7 +26,7 @@ if (import.meta.env.DEV) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
       // If registration fails, card images still use the CDN's HTTP cache.
     });
   });
