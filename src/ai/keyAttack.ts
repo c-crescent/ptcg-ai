@@ -1,5 +1,4 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { exp } from './exp';
 import { canEvolve } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
@@ -174,15 +173,14 @@ export function keyEvolutionAllowed(
   if (target !== 'active') return false;
   const active = state.players[me].active;
   if (!active) return false;
-  // Experiment `evo-survive`: the Active drawer falls next turn anyway, and evolved it would not.
-  if (exp('evo-survive')) {
-    const evolved = { ...active, card: CARD_DB[cardId] };
-    if (
-      threatTo(state, me, active) >= remainingHp(active, state) &&
-      threatTo(state, me, evolved) < remainingHp(evolved, state)
-    )
-      return true;
-  }
+  // The Active drawer falls next turn anyway, and evolved it would not: it evolves (+0.7 against Mega Lucario; the
+  // last Drakloak, alone in play, held Dragapult ex in hand and lost the game to Bench-out).
+  const evolved = { ...active, card: CARD_DB[cardId] };
+  if (
+    threatTo(state, me, active) >= remainingHp(active, state) &&
+    threatTo(state, me, evolved) < remainingHp(evolved, state)
+  )
+    return true;
   return keyAttackThisTurn(state, me, plan, { ...active, card: CARD_DB[cardId] });
 }
 
@@ -257,15 +255,6 @@ export function drawScore(
     if (supporterWanted) return 150;
     return null;
   }
-  // Experiment (`recon-ruins`): Risky Ruins, while it isn't in play or in hand (its 2 counters let Phantom Dive's
-  // 6 Knock Out an 80-HP Basic).
-  if (
-    exp('recon-ruins') &&
-    card.name === 'Risky Ruins' &&
-    (state.stadium ? CARD_DB[state.stadium].name : null) !== 'Risky Ruins' &&
-    !side.hand.some((id) => CARD_DB[id].name === 'Risky Ruins')
-  )
-    return -200;
   if (supporterWanted && card.subtypes?.includes('Supporter')) return -140;
   return null;
 }

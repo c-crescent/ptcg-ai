@@ -116,6 +116,11 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `judge-big`: Judge preferred into a hand of 6+ with ours at 5 or fewer, once set up | 58.1 | +0.1 ± 0.0 | no (2 games changed) |
 | `stamp-ko`: Unfair Stamp preferred into a hand of 4+ | 57.9 | -0.2 ± 0.2 | no |
 | `judge-gust`: Judge preferred late with Meowth ex or Fezandipiti ex in play | 58.1 | 0.0 | no (3 games changed) |
+| **Batch 17: on top of A1** (read games: losses with no Prize taken, 17% of games) | | | |
+| `evo-survive`: an Active Drakloak that falls next turn evolves into Dragapult ex when Dragapult ex would survive the hit, even if it can't Phantom Dive yet (read game 100134: the last Drakloak, alone in play, held Dragapult ex in hand and lost the game to Bench-out) | 58.8 | +0.7 ± 0.2 | yes (flips +42 -13) |
+| `line-search`: Dreepy and Drakloak searched first all game, not only on turns 1-2 | 58.2 | +0.1 ± 0.2 | no |
+| **`lone` + `lead-munk` + `ex-last` + `evo-survive`** | **60.2** | **+2.1 ± 0.6** | candidate A2: held-out check next |
+| **Held-out check of A2** (seeds 300000+, 4000 games) | **60.5 ± 0.8** (62.3 first / 58.8 second) | **+1.8 ± 0.6 vs A1 on the same seeds (58.7); +8.5 ± 0.8 vs the starting bot (52.0)** | **adopted as the default (A2)**; the rejected switches of batches 13-17 were removed from the code |
 
 ## Analysis notes
 

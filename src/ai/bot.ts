@@ -585,24 +585,15 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
  * - a key attacker that can't attack yet goes in front as a wall while the opponent can't Knock it Out next turn
  *   (Dragapult ex's 320 HP soaks Aura Jab), ahead of single-Prize walls (+0.3 against Mega Lucario);
  * - Dreepy and Drakloak go in front last, unless it becomes the key attacker this turn and attacks: Lucario
- *   Knocks Out whatever is Active, and a line lost there is a Dragapult ex that never comes (+0.4).
+ *   Knocks Out whatever is Active, and a line lost there is a Dragapult ex that never comes (+0.4);
+ * - a 2-Prize Pokemon that doesn't attack (Meowth ex, Fezandipiti ex) goes in front last of all (+0.4).
  */
 function lineGuard(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: PokemonInPlay): number {
   if (!plan.keyAttack) return 0;
   const key = plan.keyAttack.pokemon;
   const name = pokemon.card.name;
   if (name === key && threatTo(state, me, pokemon) + 30 < remainingHp(pokemon, state)) return -1_200_000;
-  // Experiment (`wall-survive`): a Pokemon outside the line that the opponent can't Knock Out next turn (Munkidori
-  // resists Fighting: Aura Jab does 100 to its 110 HP) goes in front ahead of one that falls.
-  if (
-    exp('wall-survive') &&
-    name !== key &&
-    !preEvolutions(key).includes(name) &&
-    threatTo(state, me, pokemon) < remainingHp(pokemon, state)
-  )
-    return -800_000;
-  // Experiment (`ex-last`): a 2-Prize Pokemon that doesn't attack (Meowth ex, Fezandipiti ex) goes in front last.
-  if (exp('ex-last') && attackerRank(plan, name) === null && (pokemon.card.prizeValue ?? 1) >= 2) return 4_000_000;
+  if (attackerRank(plan, name) === null && (pokemon.card.prizeValue ?? 1) >= 2) return 4_000_000;
   if (!preEvolutions(key).includes(name)) return 0;
   const keyId = state.players[me].hand.find((id) => CARD_DB[id].name === key);
   const dives =
@@ -724,9 +715,9 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   if (needed) return needed;
   const spare = player.benchLimit - player.bench.length > toFill;
   const found = spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
-  // A lone Active: any Basic is benched rather than lose the game to one Knock Out (experiment `lone`), the
-  // fewest Prizes first.
-  if (!found && exp('lone') && plan.keyAttack && player.bench.length === 0 && state.phase === 'main') {
+  // A key-attack deck's lone Active: any Basic is benched rather than lose the game to one Knock Out, the fewest
+  // Prizes first (Fezandipiti ex included; part of +0.6 against Mega Lucario, see `stranded`).
+  if (!found && plan.keyAttack && player.bench.length === 0 && state.phase === 'main') {
     return basics.slice().sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0];
   }
   return found;

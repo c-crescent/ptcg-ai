@@ -331,9 +331,9 @@ export interface DeckStrategy {
   };
   /**
    * A Pokemon to retreat into early in the game for its attack (Budew's Itchy Pollen), while the bot's turn is
-   * at most `turns` and the retreat costs at most `maxRetreat`.
+   * at most `turns` and the retreat costs at most `maxRetreat`, and the Active isn't one of `except`.
    */
-  earlyLead?: { card: CardName; turns: number; maxRetreat: number };
+  earlyLead?: { card: CardName; turns: number; maxRetreat: number; except?: CardName[] };
   /**
    * Where an Energy for the turn's attachment ranks among the board's wants when searching or drawing to the
    * hand with none in hand: just behind the board piece of this rank (2 = after the first three).

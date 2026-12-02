@@ -15,11 +15,6 @@ const fezandipitiBack: Condition = {
   ],
 };
 
-/** Late in the game with Meowth ex or Fezandipiti ex in play: a gust on it could decide the game. */
-const gustExposed: Condition = {
-  all: [{ late: true }, { count: ['Meowth ex', 'Fezandipiti ex'], in: 'play' }],
-};
-
 /**
  * Dragapult, v2: learned from self-play against Mega Lucario and Mega Excadrill (see docs/ai/dragapult-tuning.md),
  * then tuned against Mega Lucario over 4000-game paired runs (docs/ai/dragapult-vs-lucario-log.md). Two Dreepy
@@ -36,9 +31,9 @@ export const dragapult: DeckStrategy = {
     // come first; Munkidori now comes ahead of the third Drakloak (part of +1.9 against Mega Lucario, see below).
     { card: 'Dragapult ex', note: 'from the first Dreepy' },
     { card: 'Dragapult ex', note: 'the second line: a second Drakloak drawing meanwhile' },
+    // (Two Munkidori measured -1.1 against Mega Lucario.)
     {
       card: 'Munkidori',
-      ...(exp('munk2') ? { count: 2 } : {}),
       note: 'Adrena-Brain adds 3 counters a turn to what Phantom Dive spread; Mind Bend against Fighting',
     },
     { card: 'Drakloak', note: 'a third line, for its draw' },
@@ -46,10 +41,9 @@ export const dragapult: DeckStrategy = {
   // Dreepy and Drakloak are no longer secondary attackers: the bot retreated Budew into a Dreepy or Drakloak with the
   // Energy for Bite or Dragon Headbutt, and Mega Lucario ex Knocked the line Out one by one (+3.9 without them).
   // Munkidori is: Mind Bend is Psychic, 120 and Confusion on the Psychic-weak Riolu, Makuhita, Hariyama and Mega
-  // Lucario ex, and Munkidori resists Fighting (Aura Jab does 100 to its 110 HP).
-  attackers: exp('munk-main')
-    ? { main: ['Dragapult ex', 'Munkidori'], secondary: [] }
-    : { main: ['Dragapult ex'], secondary: exp('sec-fez') ? ['Munkidori', 'Fezandipiti ex'] : ['Munkidori'] },
+  // Lucario ex, and Munkidori resists Fighting (Aura Jab does 100 to its 110 HP). (Munkidori as a main attacker
+  // measured -1.4, Fezandipiti ex as a secondary one -0.3.)
+  attackers: { main: ['Dragapult ex'], secondary: ['Munkidori'] },
   benchOnly: [{ card: 'Fezandipiti ex', needed: true }],
   buildMainFirst: true,
   // Learned against Mega Lucario: Dunsparce evolves into the single-Prize Dudunsparce (draw 3), never the 2-Prize
@@ -76,9 +70,13 @@ export const dragapult: DeckStrategy = {
     // restriction; not used. See docs/ai/dragapult-tuning.md.) What a key attack also brings for this deck (see
     // bot.ts and plan.ts): Dreepy and Drakloak are promoted last, an unready Dragapult ex out of Knock Out range
     // may be promoted to soak a hit, a Drakloak evolves a Benched Dreepy before an Active one that falls next
-    // turn, and no Energy goes on an Active that falls next turn without bringing Phantom Dive.
+    // turn, and no Energy goes on an Active that falls next turn without bringing Phantom Dive. Also (keyAttack.ts,
+    // situation.ts): the last Drakloak evolves anyway when it falls next turn in front and Dragapult ex would not;
+    // Meowth ex and Fezandipiti ex are promoted last of all; and a lone Active with no Basic in hand plays whatever
+    // may find one, benching any Basic it gets.
   },
-  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
+  // Not from Munkidori, which survives a Fighting attack and attacks back (+0.6 against Mega Lucario).
+  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1, except: ['Munkidori'] },
   // The user: the turn's one manual attachment comes just behind setting up the first board pieces (0-2: the two
   // lines and Munkidori).
   energyAfterBoard: 2,
@@ -90,7 +88,7 @@ export const dragapult: DeckStrategy = {
         all: [
           {
             all: [
-              { turn: { max: exp('meowth-t1') ? 1 : 2 } },
+              { turn: { max: 2 } },
               { settingUp: true },
               { not: { count: "Lillie's Determination", in: 'hand' } },
               { count: "Lillie's Determination", in: 'deck' },
@@ -147,26 +145,27 @@ export const dragapult: DeckStrategy = {
       use: 'only',
       when: { any: [{ settingUp: true }, { turn: { min: 4 } }] },
     },
-    // Experiments (`stamp-gust`, `judge-gust`): late in the game, with a 2-Prize Pokemon on the Bench the opponent
-    // could gust up to win, their hand is shuffled away first (their Boss's Orders with it).
-    ...(exp('stamp-gust') ? [{ card: 'Unfair Stamp', use: 'prefer' as const, when: gustExposed }] : []),
-    ...(exp('judge-gust') ? [{ card: 'Judge', use: 'prefer' as const, when: gustExposed }] : []),
-    // Experiments (`judge-big`, `stamp-ko`): hand disruption whenever the opponent holds a big hand.
-    ...(exp('judge-big')
+    // Experiment `keep-drak`: no Lillie's Determination or Judge while the hand holds the Drakloak for a Dreepy in
+    // play and no Drakloak is in play yet (read game 100017: two Drakloak shuffled away on turn 2, the first one in
+    // play on turn 6).
+    ...(exp('keep-drak')
       ? [
           {
-            card: 'Judge',
-            use: 'prefer' as const,
+            card: ["Lillie's Determination", 'Judge'],
+            use: 'never' as const,
             when: {
               all: [
-                { handSize: { min: 6 }, of: 'opponent' as const },
-                { handSize: { max: 5 } },
-                { not: { settingUp: true } },
+                { count: 'Drakloak', in: 'hand' as const },
+                { count: 'Dreepy', in: 'play' as const },
+                { not: { count: ['Drakloak', 'Dragapult ex'], in: 'play' as const } },
               ],
             },
           },
         ]
       : []),
+    // (Unfair Stamp or Judge preferred late with Meowth ex or Fezandipiti ex in play, Judge into a hand of 6+, Stamp
+    // into a hand of 4+: 0 to -0.2 against Mega Lucario. Stamp is already played whenever it can be, and Judge only
+    // changes a few games.)
     // Experiment `judge-draw` (with `own-first`): Judge as a draw when the hand is down to 3 cards, with no Lillie's.
     ...(exp('judge-draw')
       ? [
@@ -178,9 +177,6 @@ export const dragapult: DeckStrategy = {
             },
           },
         ]
-      : []),
-    ...(exp('stamp-ko')
-      ? [{ card: 'Unfair Stamp', use: 'prefer' as const, when: { handSize: { min: 4 }, of: 'opponent' as const } }]
       : []),
   ],
   priorities: {
@@ -236,7 +232,7 @@ export const dragapult: DeckStrategy = {
         first: true,
         when: {
           all: [
-            { turn: { max: exp('meowth-t1') ? 1 : 2 } },
+            { turn: { max: 2 } },
             { settingUp: true },
             { not: { count: "Lillie's Determination", in: 'hand' } },
             { count: "Lillie's Determination", in: 'deck' },
@@ -254,12 +250,12 @@ export const dragapult: DeckStrategy = {
       { card: 'Fezandipiti ex', from: ['Night Stretcher'], when: fezandipitiBack },
       // The user's early order: 2 Dreepy, 1 Drakloak for next turn (unless a Lillie's or Judge is about to
       // shuffle the hand away), then the first Budew. (A card already in hand isn't preferred again.)
-      // (Experiment `line-search`: the same all game long, not only on turns 1-2.)
+      // (The same all game long, not only on turns 1-2: +0.1, not used.)
       {
         card: 'Dreepy',
         when: {
           all: [
-            { turn: { max: exp('line-search') ? 99 : 2 } },
+            { turn: { max: 2 } },
             { count: ['Dreepy', 'Drakloak', 'Dragapult ex'], in: 'play', max: 1 },
           ],
         },
@@ -268,7 +264,7 @@ export const dragapult: DeckStrategy = {
         card: 'Drakloak',
         when: {
           all: [
-            { turn: { max: exp('line-search') ? 99 : 2 } },
+            { turn: { max: 2 } },
             { count: 'Dreepy', in: 'play' },
             { not: { count: ["Lillie's Determination", 'Judge'], in: 'hand' } },
           ],
