@@ -2084,6 +2084,8 @@ function GameMenu() {
   const playAgain = useGameStore((s) => s.playAgain);
   const animations = useGameStore((s) => s.animations);
   const setAnimations = useGameStore((s) => s.setAnimations);
+  const showBotHand = useGameStore((s) => s.showBotHand);
+  const setShowBotHand = useGameStore((s) => s.setShowBotHand);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -2163,6 +2165,18 @@ function GameMenu() {
             No animations
             <span aria-hidden className="text-amber-300">
               {animations ? '' : '✓'}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={showBotHand}
+            onClick={() => setShowBotHand(!showBotHand)}
+            className="flex w-full items-center justify-between gap-2 border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
+          >
+            Show bot's hand
+            <span aria-hidden className="text-amber-300">
+              {showBotHand ? '✓' : ''}
             </span>
           </button>
         </div>
@@ -2742,6 +2756,7 @@ function TurnControls() {
         </div>
       )}
       <div className="flex flex-col items-stretch gap-2 self-stretch">{buttons}</div>
+      <BotHandPeek />
     </div>
   );
 }
@@ -3371,6 +3386,28 @@ function GameLog({ className }: { className: string }) {
         ))}
       </ol>
     </aside>
+  );
+}
+
+/** Testing aid (menu: "Show bot's hand"): the bot's hand face up, in the empty space right of the End Turn button. */
+function BotHandPeek() {
+  const show = useGameStore((s) => s.showBotHand);
+  const hand = useGameStore((s) => s.state.players.bot.hand);
+  if (!show) return null;
+  return (
+    <div
+      aria-label="Bot's hand"
+      className="ui-panel absolute left-full top-1/2 z-30 ml-4 w-max -translate-y-1/2 bg-surface/90 p-1.5"
+    >
+      <div className="ui-eyebrow mb-1 px-0.5">Bot's hand ({hand.length})</div>
+      <div className="grid grid-cols-3 gap-1">
+        {hand.map((cardId, i) => (
+          <div key={`${i}-${cardId}`} className="h-[63px] w-[45px]">
+            <CardFace cardId={cardId} />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
