@@ -16,7 +16,6 @@ import {
   rulesFor,
 } from './plan';
 import { targetEase } from './prizeMap';
-import { keyAttacker, keyAttackThisTurn } from './keyAttack';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { Purpose } from './strategy/types';
 
@@ -123,11 +122,6 @@ export function gustTarget(
  * their next attachment goes on retreating instead of attacking. The dearest retreat first. Null for none.
  */
 export function stallGust(state: GameState, me: PlayerId): number | null {
-  const X = ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}).EXP ?? '';
-  if (X.includes('setupgust')) {
-    const found = setupGust(state, me, X);
-    if (found !== null) return found;
-  }
   const plan = planFor(state, me);
   if (!plan?.gustToStall || settingUp(state, me)) return null;
   const opponent = other(me);
@@ -145,45 +139,6 @@ export function stallGust(state: GameState, me: PlayerId): number | null {
     )
     .sort((a, b) => b.cost - a.cost)[0];
   return found ? found.benchSlot : null;
-}
-
-/**
- * Experiment (the user's): gust a Benched Pokemon worth 2+ Prizes that the key attack can't Knock Out now but two
- * of them can (with Munkidori's 3 counters each), and that can't use its best attack next turn (one attachment
- * short), so it sits in front taking the first hit and falls with the bench next turn.
- */
-function setupGust(state: GameState, me: PlayerId, X: string): number | null {
-  const plan = planFor(state, me);
-  const key = plan?.keyAttack;
-  if (!plan || !key) return null;
-  const side = state.players[me];
-  const found = keyAttacker(state, me, plan);
-  const ready =
-    (found && keyAttackThisTurn(state, me, plan, found.pokemon)) ||
-    (X.includes('benchdive') &&
-      !state.turnFlags.retreated &&
-      side.bench.some((p) => p.card.name === key.pokemon && keyAttackThisTurn(state, me, plan, p)));
-  if (!ready) return null;
-  const damage = CARD_DB[side.deck.concat(side.hand, side.discard).find((id) => CARD_DB[id].name === key.pokemon) ?? '']?.attacks?.find((a) => a.name === key.attack)?.damage
-    ?? found?.pokemon.card.attacks?.find((a) => a.name === key.attack)?.damage ?? 200;
-  const follow = [side.active, ...side.bench].filter(
-    (p) => p?.card.name === 'Munkidori' && p.energyCards.some((id) => CARD_DB[id].name === 'Darkness Energy'),
-  ).length * 30;
-  const opponent = other(me);
-  const best = state.players[opponent].bench
-    .map((pokemon, benchSlot) => {
-      const hp = remainingHp(pokemon, state);
-      const strongest = (pokemon.card.attacks ?? []).reduce(
-        (top, a) => ((a.damage ?? 0) > (top?.damage ?? -1) ? a : top),
-        undefined as Attack | undefined,
-      );
-      const cost = strongest?.cost?.length ?? 0;
-      const stuck = pokemon.energyCards.length + 1 < cost || X.includes('anyenergy');
-      return { benchSlot, prizes: pokemon.card.prizeValue ?? 1, hp, stuck };
-    })
-    .filter((t) => t.prizes >= 2 && t.hp > damage && t.hp <= 2 * damage + follow && t.stuck)
-    .sort((a, b) => b.prizes - a.prizes || a.hp - b.hp)[0];
-  return best ? best.benchSlot : null;
 }
 
 /** Whether playing this card (every copy in hand: boosts add up) takes Prizes the bot wouldn't otherwise. */
@@ -236,10 +191,6 @@ export function trainerPriority(
       case 'gust':
         if (state.turnFlags.supporterPlayed) return [];
         if (gustTarget(state, me)) return [0];
-        {
-          const X = ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}).EXP ?? '';
-          if (X.includes('gustfirst') && setupGust(state, me, X) !== null) return [0];
-        }
         return stallGust(state, me) !== null ? [STALL_GUST] : [];
       case 'draw':
         return [building ? 1 : player.hand.length <= SMALL_HAND ? 3 : 6];

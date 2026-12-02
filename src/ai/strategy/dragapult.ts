@@ -56,9 +56,7 @@ export const dragapult: DeckStrategy = {
     // (Walls in front while no Dragapult ex can attack: neutral as a promotion rule, -3.3 with the retreat
     // restriction; not used. See docs/ai/dragapult-tuning.md.)
   },
-  ...((((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}).EXP ?? '').includes('nolead')
-    ? {}
-    : { earlyLead: { card: 'Budew', turns: 2, maxRetreat: (((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}).EXP ?? '').includes('free') ? 0 : 1 } }),
+  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
   // The user: the turn's one manual attachment comes just behind setting up 3 Drakloaks (board pieces 0-2).
   energyAfterBoard: 2,
   uses: [

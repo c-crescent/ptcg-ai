@@ -81,6 +81,15 @@ half going first, seats alternating, fixed seeds). Not part of `npm test`.
 | Never evolve the Active into a Dragapult ex that can't Phantom Dive this turn | 49.9 | - | **no, held back pending the user** (-1.9) |
 | Both | 46.9 | - | **no** (-4.9): Dragapult ex in front soaks Aura Jab (320 HP) where Drakloak, Dreepy or Budew give up a Prize |
 | Both, only when it could be Knocked Out next turn (`threatTo` +30) | 51.5-52.3 | - | not kept (neutral); pending the user |
+| **Round 6d: tempo and multi-Knock Out turns** (1000 games, fresh seeds 50000+, current 51.8; tempo.test.ts) | | | |
+| Phantom Dive on our turn 3 (the earliest without Rare Candy): 26% going first, 31% second; those games win 82% / 73%, the others 45% / 38%. By turn 4: 53% / 57% | - | - | analysis: the main gap |
+| Phantom Dives by Prizes taken: 0: 12%, 1: 47%, 2: 22%, 3: 10%, 4: 8% (of 2069) | - | - | analysis: 3-4 Prize turns already happen |
+| Rosa's Encouragement in hand with a Dragapult ex in play and Energy in the discard: blocked by its Prize condition 165 times, playable 106 | - | - | analysis |
+| Lillie's Determination for 8 (6 Prizes left): Dragapult 1422 of 1891, Lucario 843 of 1585. Holding Knock Outs back feeds Lucario's 8 | - | - | analysis |
+| Setup gust (the user's): Boss's Orders a benched 2+ Prize Pokemon that two Phantom Dives (+ Munkidori) Knock Out and that can't use its best attack next turn (Mega Lucario ex with no Energy), when Phantom Dive is ready | 51.7 | - | not kept (neutral): it fired on 23 turns in 500 games; 123 turns had a no-Energy Mega benched and Boss in hand, but Phantom Dive wasn't ready on most |
+| ... ranked ahead of the other Supporters (+ a benched Dragapult ex that can dive after a retreat) | 51.7 | - | not kept (neutral): 36 gusts on such a Mega in 500 games |
+| ... any Energy on the target | 50.6 | - | no |
+| Budew early lead off (the user's round 3 rule) / only for a free retreat | 49.3 / 49.3 | - | no: the lead is worth +2.5; turn-3 dives unchanged (137/155 vs 130/153), so the paid retreat isn't what holds them back |
 
 ## Behaviours learned (what the bot does now, and why)
 
