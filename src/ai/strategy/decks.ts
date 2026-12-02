@@ -23,6 +23,11 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   },
   dragapult,
   {
+    deck: "Ethan's Typhlosion",
+    board: [],
+    attackers: { main: [], secondary: [] },
+  },
+  {
     deck: 'Hydrapple',
     board: [],
     attackers: { main: [], secondary: [] },

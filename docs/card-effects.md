@@ -100,6 +100,26 @@ Every card in this deck is now implemented.
 | Risky Ruins                                               | ✅ `onPutOnBench` (passives.ts), called for every way a Pokémon reaches the Bench in the main phase                                                                                                                  |
 | Everything else (Crispin, Poké Pad, Night Stretcher, ...) | ✅ already built                                                                                                                                                                                                     |
 
+## Ethan's Typhlosion
+
+| Card                                                  | Status                                                                                                                        |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Ethan's Cyndaquil: Ember                              | ✅ 30, then its player picks an Energy on it to discard (`discardOwnEnergy`; asked only when there is a choice)               |
+| Ethan's Quilava: Bonded by the Journey                | ✅ deck search for 1 Ethan's Adventure (once per turn for each Quilava); Combustion is plain damage                           |
+| Ethan's Typhlosion: Buddy Blast, Steam Artillery      | ✅ 40 + 60 for each Ethan's Adventure in your discard pile · plain damage                                                     |
+| Ethan's Pichu: Zapping Draw                           | ✅ 30, draw a card                                                                                                            |
+| Victini: Victory Cheer                                | ✅ `damageBonus` (passives.ts): +10 to your Evolution [R] Pokémon's attacks on the opposing Active, from each working Victini |
+| Ethan's Adventure                                     | ✅ up to 3 of Ethan's Pokémon and Basic Fire Energy, any mix (`anyOf` filter)                                                 |
+| Redeemable Ticket                                     | ✅ Prize cards shuffled onto the bottom of the deck, as many taken from the top                                               |
+| Brave Bangle                                          | ✅ `damageBonus`: +30 against an Active Pokémon ex when its holder has no Rule Box; off under Jamming Tower                   |
+| Dreepy, Drakloak, Shaymin, Fezandipiti ex, all others | ✅ already built                                                                                                              |
+
+Rulings by the card text (the Pokégym compendium could not be reached, 2026-12-02): two Victini add +20 (the same
+Ability on two Pokémon applies twice; Victory Cheer has no "you can't use more than 1" clause). Victory Cheer and
+Brave Bangle count only against the opponent's Active Pokémon, so Benched targets of a chosen-damage attack get
+neither. The generic bot attaches no Tools without a deck plan, so it keeps Brave Bangle in hand until this deck gets
+its own AI.
+
 ## The play zone
 
 An Item or Supporter whose effect still needs a search or a choice stays in the play zone, to the right of the Active

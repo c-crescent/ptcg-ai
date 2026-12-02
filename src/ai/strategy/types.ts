@@ -44,7 +44,8 @@ export type Purpose =
   | 'switch' // moves your own Active
   | 'heal'
   | 'disruption'
-  | 'boost'; // more damage this turn
+  | 'boost' // more damage this turn
+  | 'prizes'; // changes which cards are your Prize cards (Redeemable Ticket)
 
 /** Which cards are meant: one by name, a group the deck names (`role`), or by what they are. */
 export type CardSelector =

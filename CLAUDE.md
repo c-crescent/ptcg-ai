@@ -24,7 +24,7 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 
 - `src/engine/`: the pure rules engine. `actions.ts` holds the rules and the `applyAction` reducer. `types.ts` has the game state. `effects.ts` has Trainer and attack effects. `abilities.ts` has Abilities and activated Stadiums. Other files: `search.ts`, `choice.ts`, `passives.ts`, `lasting.ts`, `tools.ts`, `legendary.ts`, `damage.ts`, `status.ts`, `rng.ts`. `helpers.ts` imports nothing from the engine, so anything may use it. `testUtils.ts` has the test builders.
 - `src/ai/`: the bot. `bot.ts` picks actions. `bot.worker.ts` and `botClient.ts` run it in a Web Worker (it falls back to the main thread). `plan.ts`, `koPlan.ts`, `situation.ts`, `threat.ts`, `needs.ts`, `outcome.ts`, `moves.ts` and `conditions.ts` are the heuristics. `strategy/` holds the per-deck plans (`megaLucario.ts` is the only deck-specific one so far, `general.ts` is the generic one, `validate.ts` checks plans).
-- `src/opponents/`: the 10 opponent decks as `decks/*.txt` plus `ai-profiles.json`.
+- `src/opponents/`: the 11 opponent decks as `decks/*.txt` plus `ai-profiles.json`.
 - `src/cards/`: card data (generated `cards.json`), deck-list parsing, deck rules, images.
 - `src/store/gameStore.ts`: Zustand store joining the engine, the bot and the UI.
 - `src/views/`, `src/ui/`: React views, drag and drop, animation queue, badges.
