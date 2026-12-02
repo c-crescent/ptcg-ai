@@ -134,6 +134,9 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `fez-race` + `own-first` + `judge-draw` + `rad-safe` | 60.8 | +0.6 ± 0.2 | candidate A3 |
 | ... with Judge as a draw at a hand of 4 or fewer (`judge-draw4`) | 61.0 | +0.8 ± 0.3 | candidate A3 |
 | `lead-dark`: Budew's early lead only when its retreat is paid without a Fire or Psychic (read game 100026) | 59.3 | -0.9 ± 0.4 | no: the turn-1/2 Item lock is worth a Phantom Dive Energy |
+| **Batch 21: on top of A2** | | | |
+| `eab1` / `eab3`: an Energy searched for the turn's attachment behind 1 or 3 board pieces (2 now) | 60.2 / 60.2 | 0.0 / 0.0 | no (5 games changed) |
+| `lead1`: Budew's early lead on turn 1 only (2 now) | 59.9 | -0.4 ± 0.4 | no |
 
 ## Analysis notes
 

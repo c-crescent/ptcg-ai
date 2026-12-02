@@ -75,11 +75,12 @@ export const dragapult: DeckStrategy = {
     // Meowth ex and Fezandipiti ex are promoted last of all; and a lone Active with no Basic in hand plays whatever
     // may find one, benching any Basic it gets.
   },
-  // Not from Munkidori, which survives a Fighting attack and attacks back (+0.6 against Mega Lucario).
-  earlyLead: { card: 'Budew', turns: exp('lead1') ? 1 : 2, maxRetreat: 1, except: ['Munkidori'] },
+  // Not from Munkidori, which survives a Fighting attack and attacks back (+0.6 against Mega Lucario). (Turn 1 only:
+  // -0.4; only when the retreat is paid without a Fire or Psychic: -0.9.)
+  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1, except: ['Munkidori'] },
   // The user: the turn's one manual attachment comes just behind setting up the first board pieces (0-2: the two
-  // lines and Munkidori).
-  energyAfterBoard: exp('eab1') ? 1 : exp('eab3') ? 3 : 2,
+  // lines and Munkidori). (1 or 3 changes next to nothing against Mega Lucario.)
+  energyAfterBoard: 2,
   uses: [
     {
       card: 'Ultra Ball',
