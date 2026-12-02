@@ -308,6 +308,11 @@ export interface DeckStrategy {
    */
   gustToStall?: boolean;
   /**
+   * Late in the game, a Pokemon worth the opponent's last Prizes is never benched for its Ability, whatever its
+   * draw may bring (Fezandipiti ex with 2 Prizes left to them: a gust ends the game).
+   */
+  guardLastPrizes?: boolean;
+  /**
    * The attack the deck is built around (Phantom Dive), and what serves it (see `keyAttack.ts`): its attacker is
    * evolved into only when it can use it that turn; `draws` (Recon Directive) keep the Energy that brings it this
    * turn first; `accelerators` (Crispin) take the missing type first; `keepOne` is the drawing Pokemon to keep one

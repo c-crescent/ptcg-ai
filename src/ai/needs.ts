@@ -1,5 +1,4 @@
 import { CARD_DB } from '../cards/data';
-import { exp } from './exp';
 import { abilitiesActive, hasRuleBox } from '../engine/passives';
 import { other } from '../engine/actions';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
@@ -119,9 +118,4 @@ export const mayBench = (
   state.players[me].bench.length === 0 ||
   (abilityNeeded(state, me, plan, card.name) &&
     !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length }) &&
-    // (Experiment `fez-race`: never a Pokemon worth the opponent's last Prizes, whatever its draw may bring.)
-    !(
-      exp('fez-race') &&
-      !!plan.keyAttack &&
-      state.players[other(me)].prizes.length <= (card.prizeValue ?? 1)
-    ));
+    !(plan.guardLastPrizes && state.players[other(me)].prizes.length <= (card.prizeValue ?? 1)));

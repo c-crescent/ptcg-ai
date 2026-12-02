@@ -18,7 +18,6 @@ import {
   type Action,
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { exp } from './exp';
 import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
@@ -886,9 +885,8 @@ function nextAbility(
         !(basicsComing && /search your deck for[^.]*Evolution/i.test(ability.effect)) &&
         (!onlyActive || worksOnlyActive(ability)) &&
         mayUseAbility(state, me, rulesFor(plan), pokemon!) &&
-        // (Experiment `rad-safe`: an Active that shuffles itself away with nothing on the Bench loses the game.)
+        // (An Active that shuffles itself away with nothing on the Bench loses the game: Dudunsparce's Run Away Draw.)
         !(
-          exp('rad-safe') &&
           target === 'active' &&
           player.bench.length === 0 &&
           /shuffle this Pok[eé]mon/i.test(ability.effect)

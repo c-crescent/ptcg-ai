@@ -1,5 +1,4 @@
 import { CARD_DB } from '../cards/data';
-import { exp } from './exp';
 import { isBasicPokemon } from '../engine/helpers';
 import { applyAction, attackUnavailableReason, canAttack, other } from '../engine/actions';
 import { holds, matches } from './conditions';
@@ -198,14 +197,18 @@ export function trainerPriority(
   // The deck's own rules for this card come first.
   const plan = planFor(state, me);
   const all = rulesFor(plan);
-  // Experiment `own-first`: the deck's own 'prefer' wins over a general 'only' (Judge into a small hand).
-  if (exp('own-first') && plan?.keyAttack) {
-    const own = (plan.uses ?? []).filter((rule) => matches(all, rule.card, cardId));
-    for (const rule of own) {
-      if (rule.use === 'only' && !holds(state, me, all, rule.when)) return null;
-      if (rule.use === 'never' && holds(state, me, all, rule.when)) return null;
-    }
-    if (own.some((rule) => rule.use === 'prefer' && holds(state, me, all, rule.when))) return 0.9;
+  // A deck's own 'prefer' wins over a general 'only' (Dragapult's Judge as a draw into a small hand, against the
+  // general "only into a hand of 6+"); its own 'only' and 'never' still hold.
+  const own = (plan?.uses ?? []).filter((rule) => matches(all, rule.card, cardId));
+  if (
+    own.some((rule) => rule.use === 'prefer' && holds(state, me, all, rule.when)) &&
+    own.every(
+      (rule) =>
+        (rule.use !== 'only' || holds(state, me, all, rule.when)) &&
+        (rule.use !== 'never' || !holds(state, me, all, rule.when)),
+    )
+  ) {
+    return 0.9;
   }
   const rules = (all.uses ?? []).filter((rule) => matches(all, rule.card, cardId));
   for (const rule of rules) {

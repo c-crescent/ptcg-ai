@@ -1,4 +1,3 @@
-import { exp } from '../exp';
 import type { Condition, DeckStrategy } from './types';
 
 /**
@@ -51,6 +50,9 @@ export const dragapult: DeckStrategy = {
   neverEvolveInto: ['Dudunsparce ex'],
   // Guide: Boss's Orders is "also used as an Energy denial card" (Boss up a Meowth ex to take their next attachment).
   gustToStall: true,
+  // Fezandipiti ex isn't benched for its draw when its 2 Prizes would be the opponent's last (part of +1.2 against
+  // Mega Lucario; read game 100038: benched at 3-2 and gusted for the game).
+  guardLastPrizes: true,
   // The user: retreat into Budew and get Itchy Pollen off very early, but not for more than 1 Energy.
   // The user: evolve into Dragapult ex only to Phantom Dive that turn; Recon Directive keeps the Energy that
   // brings Phantom Dive first, and Dragapult ex only if it can attack (else a Supporter); Crispin takes the
@@ -151,32 +153,22 @@ export const dragapult: DeckStrategy = {
     // (Unfair Stamp or Judge preferred late with Meowth ex or Fezandipiti ex in play, Judge into a hand of 6+, Stamp
     // into a hand of 4+: 0 to -0.2 against Mega Lucario. Stamp is already played whenever it can be, and Judge only
     // changes a few games.)
-    // Experiment `judge-draw` (with `own-first`): Judge as a draw when the hand is down to 3 cards, with no Lillie's.
-    ...(exp('judge-draw') || exp('judge-draw4') || exp('judge-draw5') || exp('judge-drawx')
-      ? [
-          {
-            card: 'Judge',
-            use: 'prefer' as const,
-            when: {
-              all: [
-                {
-                  handSize: {
-                    max: exp('judge-drawx') ? 99 : exp('judge-draw5') ? 5 : exp('judge-draw4') ? 4 : 3,
-                  },
-                },
-                { not: { count: "Lillie's Determination", in: 'hand' as const } },
-              ],
-            },
-          },
-        ]
-      : []),
+    // Judge as a draw when the hand is down to 5 cards and holds no Lillie's Determination (ahead of the general
+    // "only into a hand of 6+"): +1.2 against Mega Lucario (at 3 cards +0.6, at 4 +0.8, at any size +0.8).
+    {
+      card: 'Judge',
+      use: 'prefer',
+      when: {
+        all: [{ handSize: { max: 5 } }, { not: { count: "Lillie's Determination", in: 'hand' } }],
+      },
+    },
   ],
   priorities: {
     // The user's discard order (Ultra Ball and the like), most expendable first.
     discard: [
       { card: 'Ultra Ball' },
       { card: 'Buddy-Buddy Poffin', when: { not: { settingUp: true } } },
-      ...(exp('judge-keep2') ? [] : [{ card: 'Judge' }]),
+      { card: 'Judge' },
       { card: 'Dudunsparce ex' },
       {
         card: 'Budew',

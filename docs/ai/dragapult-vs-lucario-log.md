@@ -137,6 +137,13 @@ excels at long games), and look at subversive plays and hand disruption against 
 | **Batch 21: on top of A2** | | | |
 | `eab1` / `eab3`: an Energy searched for the turn's attachment behind 1 or 3 board pieces (2 now) | 60.2 / 60.2 | 0.0 / 0.0 | no (5 games changed) |
 | `lead1`: Budew's early lead on turn 1 only (2 now) | 59.9 | -0.4 ± 0.4 | no |
+| **Batch 22: Judge as a draw, by hand size** (with `fez-race`, `own-first`, `rad-safe`; on top of A2) | | | |
+| ... at a hand of 5 or fewer (`judge-draw5`) | **61.5** | **+1.2 ± 0.3** | **yes: candidate A3** |
+| ... at any hand size (still without Lillie's in hand) | 61.0 | +0.8 ± 0.4 | no |
+| ... at 4 or fewer, and Judge no longer among the first cards discarded (`judge-keep2`) | 61.1 | +0.9 ± 0.4 | no (same as without it) |
+| **A3 as committed** (`fez-race` as the plan's `guardLastPrizes`, `own-first` for every deck with its own Trainer rules, which only Dragapult has; `rad-safe`; Judge's rule at a hand of 5), dev seeds | 61.5 ± 0.8 (64.5 first / 58.4 second) | +1.2 ± 0.3 vs A2; all 4000 games identical to the switch run | |
+| **Held-out check of A3** (seeds 300000+, 4000 games) | **60.6 ± 0.8** (62.3 first / 59.0 second) | **+0.1 ± 0.3 vs A2 (60.5)**; +8.6 ± 0.8 vs the starting bot (52.0) | the dev gain does not hold: Judge's hand size was picked out of four variants on the dev seeds, so part of the +1.2 is selection |
+| **Fresh check, A3 vs A2** (seeds 700000+, 8000 games each) | A3 **59.0 ± 0.5** (61.3 first / 56.7 second); A2 58.5 ± 0.6 | **+0.5 ± 0.2** (flips +205 -169) | **A3 adopted**: about +0.4 over A2 on the 12000 games not used for tuning. Its true win rate is about 59.5% (60.6 held-out, 59.0 fresh), short of a safe 60 |
 
 ## Analysis notes
 
