@@ -1,4 +1,4 @@
-import type { GeneralStrategy } from './types';
+import type { Condition, GeneralStrategy } from './types';
 
 /** The game counts as late once either player has this many Prize cards left, or fewer. */
 export const LATE_GAME_PRIZES = 3;
@@ -6,12 +6,75 @@ export const LATE_GAME_PRIZES = 3;
 /** A Pokemon in `swapWhenDamaged` counts as damaged at this share of its HP left, or less. */
 export const DAMAGED_SHARE = 0.5;
 
+/** The early game, for what is done differently then: the bot's first 3 turns. */
+const early: Condition = { turn: { max: 3 } };
+
 /** The order of play and the preferences every deck follows. Filled in as the instructions are given. */
 export const GENERAL_STRATEGY: GeneralStrategy = {
   sequence: [],
-  priorities: {},
+  priorities: {
+    // "...what doesn't apply (Gravity Mountain against an enemy without a Stage 2)." Dead is dead for good: a
+    // Stage 2 that isn't out yet can still come, so it is the opponent's whole list that counts, not what is
+    // in play.
+    discard: [
+      {
+        card: 'Gravity Mountain',
+        when: {
+          all: [
+            { listKnown: true },
+            { not: { count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' } },
+          ],
+        },
+      },
+    ],
+  },
   attach: [],
-  uses: [],
+  uses: [
+    {
+      card: 'Lunatone',
+      use: 'only',
+      when: {
+        any: [
+          early,
+          { count: { kind: 'Basic Energy' }, in: 'hand', min: 2 },
+          { handSize: { max: 3 } },
+        ],
+      },
+      note: 'Draw more aggressively early game. Keep some energy later. With no plan for next turn, draw.',
+    },
+    {
+      card: 'Lunatone',
+      use: 'prefer',
+      when: early,
+      note: 'Setting up comes first: draw (after searching) even with the only Energy in hand. More cards, more options.',
+    },
+    { card: 'Premium Power Pro', use: 'forKnockOut', note: 'Only use it for KO.' },
+    {
+      card: 'Gravity Mountain',
+      use: 'only',
+      when: { count: { kind: 'Stage 2 Pokemon' }, in: 'play', of: 'opponent' },
+      note: 'Play it against a Stage 2 deck to help KO, otherwise fodder.',
+    },
+    {
+      card: "Wally's Compassion",
+      use: 'only',
+      when: { healWouldSave: true },
+      note: "When the Pokemon is low and the opponent can't KO it in 1 turn with what's on board.",
+    },
+    {
+      card: 'Judge',
+      use: 'only',
+      when: { handSize: { min: 6 }, of: 'opponent' },
+      note: "When no better Supporter presents itself and the opponent's hand is large.",
+    },
+    { card: 'Judge', use: 'fallback' },
+    {
+      card: "Ciphermaniac's Codebreaking",
+      use: 'only',
+      when: { drawComing: true },
+      note: 'Stacks the top of the deck for a draw: used in combo with any draw (Lunatone, a draw Ability or Item).',
+    },
+  ],
   // What each Trainer in the opponent decks does, from its text.
   purposes: {
     Dawn: ['search'],

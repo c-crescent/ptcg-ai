@@ -7,7 +7,14 @@ import { estimateAttackDamage } from '../engine/effects';
 import { borrowedAttacks, declaredAttack } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
-import { attackerEnergy, boardSlots, hasEnergyToAttack, attackerRank, planFor } from './plan';
+import {
+  attackerEnergy,
+  boardSlots,
+  hasEnergyToAttack,
+  attackerRank,
+  planFor,
+  rulesFor,
+} from './plan';
 import { targetEase } from './prizeMap';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { Purpose } from './strategy/types';
@@ -126,10 +133,11 @@ export function trainerPriority(
   const purposes = purposesOf(cardId);
   // The deck's own rules for this card come first.
   const plan = planFor(state, me);
-  const rules = (plan?.uses ?? []).filter((rule) => matches(plan!, rule.card, cardId));
+  const all = rulesFor(plan);
+  const rules = (all.uses ?? []).filter((rule) => matches(all, rule.card, cardId));
   for (const rule of rules) {
-    if (rule.use === 'only' && !holds(state, me, plan!, rule.when)) return null;
-    if (rule.use === 'never' && holds(state, me, plan!, rule.when)) return null;
+    if (rule.use === 'only' && !holds(state, me, all, rule.when)) return null;
+    if (rule.use === 'never' && holds(state, me, all, rule.when)) return null;
     if (rule.use === 'forKnockOut' && inHand) {
       return playingTakesPrizes(state, me, cardId) ? 4 : null;
     }

@@ -66,7 +66,11 @@ export interface Range {
   max?: number;
 }
 
-export type Zone = 'hand' | 'play' | 'active' | 'bench' | 'discard' | 'deck';
+/**
+ * Where to count cards. 'remaining' is the opponent's cards that could still matter, in play or not yet seen
+ * (see `threatCards`): a card of theirs that is not in it is gone for the rest of the game.
+ */
+export type Zone = 'hand' | 'play' | 'active' | 'bench' | 'discard' | 'deck' | 'remaining';
 
 /** A question about the game, true or false. "me" is the bot and is the default side. */
 export type Condition =
@@ -78,6 +82,10 @@ export type Condition =
   /** The number of the bot's own turn (1 is its first). */
   | { turn: Range }
   | { goingFirst: boolean }
+  /** Whether the opponent's deck list is open (what `remaining` is only reliable with). */
+  | { listKnown: boolean }
+  /** Whether a draw is to be had this turn: a draw Ability that can be used, or a draw Item to play. */
+  | { drawComing: boolean }
   | { prizesLeft: Range; of?: Side }
   | { handSize: Range; of?: Side }
   | { benchSpace: Range; of?: Side }

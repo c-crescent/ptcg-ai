@@ -30,8 +30,15 @@ const dummy = (hp: number, prizeValue = 1): PokemonInPlay =>
     attacks: [],
   } as CardDef);
 
-function game(active: PokemonInPlay, bench: PokemonInPlay[], hand: string[], theirs = dummy(990)) {
-  let state: GameState = structuredClone(advanceTo(mainState('bot'), 5));
+/** The bot's turn at game turn `at` (5 is its third: still early). */
+function game(
+  active: PokemonInPlay,
+  bench: PokemonInPlay[],
+  hand: string[],
+  theirs = dummy(990),
+  at = 5,
+) {
+  let state: GameState = structuredClone(advanceTo(mainState('bot'), at));
   while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
   state.deckNames = { bot: 'Mega Lucario' };
   state = withActive(state, 'bot', active);
@@ -73,16 +80,32 @@ describe('reading an Ability', () => {
 
 describe('sequencing a turn', () => {
   it('thins the deck with a search before drawing from it', () => {
-    const state = game(
-      mon('Solrock'),
-      [mon('Lunatone'), mon('Riolu')],
-      [ENERGY, ENERGY, id('Poké Pad')],
-    );
+    for (const at of [1, 5, 9]) {
+      const state = game(
+        mon('Solrock', 1),
+        [mon('Lunatone'), mon('Riolu')],
+        [ENERGY, ENERGY, id('Poké Pad')],
+        dummy(990),
+        at,
+      );
+      const moves = turn(state);
+      expect(moves.indexOf('UseTrainer:Poké Pad')).toBeGreaterThanOrEqual(0);
+      expect(moves.indexOf('ability:Lunatone')).toBeGreaterThan(
+        moves.indexOf('UseTrainer:Poké Pad'),
+      );
+    }
+  });
+
+  it('draws early even with its only Energy, after the search, and before attaching it', () => {
+    // Turn 1: it cannot attack, so the Energy is not needed for an attack.
+    const state = game(mon('Solrock'), [mon('Lunatone')], [ENERGY, id('Poké Pad')], dummy(990), 1);
     const moves = turn(state);
-    const search = moves.indexOf('UseTrainer:Poké Pad');
-    const draw = moves.indexOf('ability:Lunatone');
-    expect(search).toBeGreaterThanOrEqual(0);
-    expect(draw).toBeGreaterThan(search);
+    expect(moves[0]).toBe('UseTrainer:Poké Pad');
+    expect(moves).toContain('ability:Lunatone');
+    expect(moves.indexOf('ability:Lunatone')).toBeGreaterThan(moves.indexOf('UseTrainer:Poké Pad'));
+    expect(moves.slice(0, moves.indexOf('ability:Lunatone'))).not.toContain(
+      'AttachEnergy:Fighting Energy',
+    );
   });
 
   it('still draws when nothing is left to search with', () => {

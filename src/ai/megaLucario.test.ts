@@ -14,6 +14,9 @@ import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { actingPlayer, chooseAction, choosePromotion, chooseSetupAction, runBotSetup } from './bot';
 import { boardSlots } from './plan';
 import { megaLucario } from './strategy/megaLucario';
+import { holds } from './conditions';
+import { GENERAL_STRATEGY } from './strategy/general';
+import { cardNamed } from '../engine/testUtils';
 
 const RIOLU = 'MEG-76';
 const LUCARIO = 'MEG-77';
@@ -234,6 +237,126 @@ describe('cards', () => {
     state = applyAction(state, chooseAction(state, 'bot'));
     state = applyAction(state, chooseAction(state, 'bot'));
     expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseAbility' });
+  });
+
+  it('does not spend the last Bench spaces on Shaymin while the board still wants Pokemon', () => {
+    const shaymin = CARD_LIST.find((c) => c.name === 'Shaymin' && c.abilities?.length)!.id;
+    const sniper = () => makeMon(cardNamed('Cacturne', 'Linear Attack'));
+    const bench = (extra: PokemonInPlay[]) => {
+      const state = game({
+        active: mon(SOLROCK),
+        bench: [mon(LUNATONE), mon(RIOLU), ...extra],
+        hand: [shaymin],
+        theirs: sniper(),
+        turn: 1,
+      });
+      state.turnFlags.energyAttached = true;
+      return chooseAction(state, 'bot').type;
+    };
+    expect(bench([])).not.toBe('PlayBasicToBench'); // Makuhita and a second Riolu still to come
+    expect(bench([mon(RIOLU), mon(MAKUHITA)])).not.toBe('PlayBasicToBench'); // the last space stays open
+    expect(bench([mon(RIOLU)])).not.toBe('PlayBasicToBench');
+  });
+
+  it('does not fetch a Basic it has no room to bench', () => {
+    const state = game({
+      active: mon(SOLROCK),
+      bench: [mon(LUNATONE), mon(RIOLU), mon(RIOLU), mon(MAKUHITA), mon(SOLROCK)],
+      hand: [named('Fighting Gong')],
+      turn: 2,
+    });
+    state.turnFlags.energyAttached = true;
+    let next = applyAction(state, {
+      type: 'UseTrainer',
+      player: 'bot',
+      cardId: named('Fighting Gong'),
+    });
+    expect(next.pendingSearch).toBeTruthy();
+    next = applyAction(next, chooseAction(next, 'bot'));
+    const taken = next.players.bot.hand.map((id) => CARD_DB[id]);
+    expect(taken.some((card) => card.supertype === 'Pokemon' && !card.evolvesFrom)).toBe(false);
+  });
+
+  it('keeps the Energy attachment for last, unless a Supporter would shuffle it away', () => {
+    const GONG = named('Fighting Gong');
+    const setup = { active: mon(RIOLU), bench: [mon(SOLROCK)] };
+    expect(move({ ...setup, hand: [ENERGY, GONG] })).toMatchObject({ cardId: GONG });
+    expect(move({ ...setup, hand: [ENERGY, LILLIE] })).toMatchObject({ type: 'AttachEnergy' });
+    // ...and with nothing left to play it is attached before attacking or passing.
+    expect(move({ ...setup, hand: [ENERGY] })).toMatchObject({ type: 'AttachEnergy' });
+  });
+
+  it('Gravity Mountain is dead only against a deck with no Stage 2 left, not one not yet in play', () => {
+    const stage2 = (cards: string[]) =>
+      cards.some((id) => CARD_DB[id].subtypes?.includes('Stage 2'));
+    const [withStage2, without] = [true, false].map((has) =>
+      OPPONENT_DECKS.find((deck) => stage2(deck.cards) === has)!,
+    );
+    const dead = (deck: { cards: string[] }) => {
+      const state = game({ hand: [MOUNTAIN, ENERGY, ENERGY, ENERGY, ENERGY] });
+      state.deckLists = { player: deck.cards, bot: [] };
+      const rule = GENERAL_STRATEGY.priorities.discard![0];
+      return holds(state, 'bot', megaLucario, rule.when);
+    };
+    expect(dead(withStage2)).toBe(false); // none on the board does not make it dead
+    expect(dead(without)).toBe(true);
+  });
+
+  it('considers Meowth ex with Ultra Ball when no Supporter is in hand to set up with', () => {
+    const fetched = (hand: string[]) => {
+      let state = game({
+        active: mon(RIOLU, 1),
+        bench: [mon(SOLROCK), mon(LUNATONE), mon(MAKUHITA)],
+        hand,
+        turn: 2,
+      });
+      state.turnFlags.energyAttached = true;
+      state.turnFlags.supporterPlayed = true;
+      const inHand = new Set(hand);
+      state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === 'Mega Lucario')!.cards.filter(
+        (id) => !inHand.has(id),
+      );
+      state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: ULTRA });
+      state = applyAction(state, chooseAction(state, 'bot'));
+      state = applyAction(state, chooseAction(state, 'bot'));
+      return state.players.bot.hand.map((id) => CARD_DB[id].name);
+    };
+    const filler = [ENERGY, ENERGY, MOUNTAIN];
+    expect(fetched([ULTRA, LUCARIO, ...filler])).toContain('Meowth ex');
+    expect(fetched([ULTRA, LUCARIO, LILLIE, ...filler])).not.toContain('Meowth ex');
+  });
+
+  it('saves an Ultra Ball whose find it could not use this turn, unless Items may be locked', () => {
+    const locks = (deck: { cards: string[] }) =>
+      deck.cards.some((id) =>
+        CARD_DB[id].attacks?.some((attack) => /can't play any Item cards/.test(attack.text ?? '')),
+      );
+    const [locking, free] = [true, false].map((has) =>
+      OPPONENT_DECKS.find((d) => locks(d) === has)!,
+    );
+    const plays = (deck: { cards: string[] }) => {
+      const hand = [ULTRA, ENERGY, ENERGY, MOUNTAIN];
+      let state = game({
+        active: mon(RIOLU, 1),
+        bench: [mon(SOLROCK), mon(LUNATONE), mon(MAKUHITA), mon(RIOLU), mon(RIOLU)],
+        hand,
+        turn: 1,
+      });
+      state.turnFlags.energyAttached = true;
+      state.deckLists = { player: deck.cards, bot: [] };
+      const inHand = new Set(hand);
+      state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === 'Mega Lucario')!.cards.filter(
+        (id) => !inHand.has(id),
+      );
+      let action = chooseAction(state, 'bot');
+      while (action.type === 'UseAbility') {
+        state = applyAction(state, action); // (Lunar Cycle draws first; what is played after it is the question)
+        action = chooseAction(state, 'bot');
+      }
+      return action.type === 'UseTrainer' && action.cardId === ULTRA;
+    };
+    expect(plays(free)).toBe(false);
+    expect(plays(locking)).toBe(true);
   });
 
   it('uses Premium Power Pro only for a Knock Out', () => {

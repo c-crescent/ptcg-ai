@@ -58,3 +58,15 @@ export function threatCards(state: GameState, me: PlayerId): CardDef[] {
   if (unseen) return [...inPlay, ...unseen];
   return [...inPlay, ...side.discard.map((id) => CARD_DB[id]).filter(Boolean)];
 }
+
+/** Text that stops the other side from playing Items next turn (an attack) or while it is Active (an Ability). */
+const ITEM_LOCK = /can't play any Item cards/;
+
+/** Whether a card the opponent can still have locks the bot out of its Items. */
+export function itemLockLooms(state: GameState, me: PlayerId): boolean {
+  return threatCards(state, me).some(
+    (card) =>
+      card.attacks?.some((attack) => ITEM_LOCK.test(attack.text ?? '')) ||
+      card.abilities?.some((ability) => ITEM_LOCK.test(ability.effect)),
+  );
+}

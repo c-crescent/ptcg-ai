@@ -35,9 +35,11 @@ import {
   isLiability,
   noMoreOf,
   planFor,
+  rulesFor,
 } from './plan';
-import { abilityNeeded, mayBench } from './needs';
+import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
+import { itemLockLooms } from './knowledge';
 import { holds, matches } from './conditions';
 import { bestLine, knockOutNow, lineMove } from './koPlan';
 import {
@@ -55,6 +57,7 @@ import {
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
 import {
+  DISCARD_COST,
   gustTarget,
   purposesOf,
   trainerPriority,
@@ -73,6 +76,9 @@ import type { DeckStrategy } from './strategy/types';
 const BOT_HOLDS = new Set(['Switch', 'Energy Switch', "AZ's Tranquility", 'Surfer']);
 /** Abilities the bot leaves alone for now: it would switch out and Poison its own Pokemon every turn. */
 const BOT_HOLDS_ABILITIES = new Set(['Subjugating Chains']);
+
+/** Pokemon whose Ability is only worth it while they occupy a Bench space (the others work as they are played). */
+const HOLDS_A_SPACE = new Set(['Shaymin']);
 
 /** Who must act next: a player who has to choose a new Active Pokemon, otherwise whoever's turn it is. */
 export function actingPlayer(state: GameState): PlayerId {
@@ -123,6 +129,16 @@ function searchScore(
   // A copy already in hand does the job.
   if (inHand) return 250;
   const want = boardWant(boardSlots(plan, state, me), card);
+  // Meowth ex, to fetch the Supporter that sets up the next turn (after the board's key pieces).
+  if (toHand && card.name === 'Meowth ex' && meowthWorthFetching(state, me)) return 2.5;
+  // A Basic taken to the hand with no space on the Bench (counting the Basics already held) can't be played.
+  const side = state.players[me];
+  const homeless =
+    toHand &&
+    !card.evolvesFrom &&
+    side.bench.length + side.hand.filter((id) => isBasicPokemon(CARD_DB[id])).length >=
+      side.benchLimit;
+  if (homeless) return 400;
   if (want !== null) return want;
   const goal = growsInto(plan, card.name);
   return goal ? 100 + goal.rank : 300;
@@ -250,7 +266,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     return { type: 'ResolveChoice', player: me, picks: [index] };
   }
   const plan = planFor(state, me);
-  const planned = plan ? planPicks({ ...state, pendingChoice: null }, me, plan, choice) : null;
+  const planned = planPicks({ ...state, pendingChoice: null }, me, rulesFor(plan), choice);
   return { type: 'ResolveChoice', player: me, picks: planned ?? botChoicePicks(state, choice) };
 }
 
@@ -390,11 +406,16 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     })
     .sort((a, b) => a.want - b.want);
   if (wanted.length > 0) return wanted[0].id;
-  const needed = allowed.find((id) => abilityNeeded(state, me, plan, CARD_DB[id].name));
-  if (needed) return needed;
   const toFill = slots.filter((slot) => slot.occupant === null).length;
+  // A Pokemon whose Ability is only worth it while it sits there (Shaymin) must not take a space the board
+  // still wants, nor the last one open: that space is for whatever the game throws up.
+  const room = player.benchLimit - player.bench.length - toFill;
+  const fits = (id: string) =>
+    !HOLDS_A_SPACE.has(CARD_DB[id].name) || room >= 2 || player.bench.length === 0;
+  const needed = allowed.find((id) => abilityNeeded(state, me, plan, CARD_DB[id].name) && fits(id));
+  if (needed) return needed;
   const spare = player.benchLimit - player.bench.length > toFill;
-  return spare || player.bench.length === 0 ? allowed[0] : undefined;
+  return spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
 }
 
 /** Whether attaching this Energy to the Active would get it a Knock Out now. */
@@ -417,6 +438,57 @@ function evolutionOrder(state: GameState, me: PlayerId): string[] {
   return hand.slice().sort((a, b) => score(a) - score(b));
 }
 
+const lateSearches = new WeakMap<GameState, Map<string, boolean>>();
+
+/**
+ * Whether playing this search Item now would find only what can't be used this turn (Meowth ex that isn't
+ * wanted yet, an evolution on the first turn...): then it is saved for next turn, when the same search finds
+ * something it can play. Not against a deck that can lock Items out, where next turn's Ultra Ball may not
+ * be playable at all.
+ */
+function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | null, id: string) {
+  const card = CARD_DB[id];
+  if (!plan || !card.subtypes?.includes('Item') || !purposesOf(id).includes('search')) return false;
+  const known = lateSearches.get(state)?.get(id);
+  if (known !== undefined) return known;
+  const worked = (() => {
+    if (itemLockLooms(state, me)) return false;
+    let after = applyAction(state, { type: 'UseTrainer', player: me, cardId: id });
+    if (after === state) return false;
+    for (let guard = 0; guard < 8 && actingPlayer(after) === me; guard += 1) {
+      if (!after.pendingSearch && !after.pendingChoice && !after.pendingAttach) break;
+      const next = applyAction(after, chooseAction(after, me));
+      if (next === after) return false;
+      after = next;
+    }
+    const gained = after.players[me].hand.slice();
+    const before = state.players[me].hand.slice();
+    before.splice(before.indexOf(id), 1);
+    for (const kept of before) {
+      const index = gained.indexOf(kept);
+      if (index >= 0) gained.splice(index, 1);
+    }
+    return gained.length > 0 && !gained.some((found) => usableNow(after, me, plan, found));
+  })();
+  lateSearches.set(state, (lateSearches.get(state) ?? new Map()).set(id, worked));
+  return worked;
+}
+
+/** Whether a card just taken to the hand can be played (or used) this turn. */
+function usableNow(state: GameState, me: PlayerId, plan: DeckStrategy, id: string): boolean {
+  const card = CARD_DB[id];
+  const player = state.players[me];
+  if (card.supertype === 'Energy') return !!player.active && !state.turnFlags.energyAttached;
+  if (card.supertype === 'Trainer') return canPlayTrainer(state, me, id);
+  if (card.evolvesFrom) {
+    return ['active' as const, ...player.bench.map((_, index) => index)].some(
+      (target) => canEvolve(state, me, id, target) && mayEvolve(state, me, plan, id, target),
+    );
+  }
+  const bench = basicToBench(state, me);
+  return !!bench && CARD_DB[bench].name === card.name;
+}
+
 /**
  * The Trainers in hand the bot may play now: only ones the rules currently allow (Supporter/Stadium limits,
  * first-turn Supporter ban). Items and Supporters whose effect isn't implemented yet would just be thrown
@@ -434,7 +506,8 @@ function playableTrainers(
       return !set && !!plan && switchTarget(state, me, plan) !== null;
     }
     // A card that costs discards waits until that many can be spared.
-    if (plan && !canSpare(state, me, plan, id)) return false;
+    if (!canSpare(state, me, rulesFor(plan), id)) return false;
+    if (searchForLater(state, me, plan, id)) return false;
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
       (CARD_DB[id].name in TRAINER_EFFECTS && !BOT_HOLDS.has(CARD_DB[id].name))
@@ -481,7 +554,7 @@ function nextAbility(
       if (
         !BOT_HOLDS_ABILITIES.has(ability.name) &&
         (!onlyActive || worksOnlyActive(ability)) &&
-        (!plan || mayUseAbility(state, me, plan, pokemon!)) &&
+        mayUseAbility(state, me, rulesFor(plan), pokemon!) &&
         abilityUnavailableReason(state, me, target, index) === null
       ) {
         found.push({
@@ -497,7 +570,9 @@ function nextAbility(
   // Waiting for a search that will be played: an Item that searches, or the Supporter that will be played.
   const order = trainerOrder(state, me, plan, false);
   const supporter = order.find((id) => CARD_DB[id].subtypes?.includes('Supporter'));
-  const searches = (id: string) => purposesOf(id).includes('search');
+  // (A search that costs discards doesn't hold the draw back: the draw gives it more to pay with.)
+  const searches = (id: string) =>
+    purposesOf(id).includes('search') && !(CARD_DB[id].name in DISCARD_COST);
   const searching =
     order.some((id) => CARD_DB[id].subtypes?.includes('Item') && searches(id)) ||
     (!!supporter && searches(supporter));
@@ -594,22 +669,34 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     return { type: 'UseStadium', player: me };
   }
 
-  const heal = plan && !set ? forWally(state, me) : null;
+  const heal = !set ? forWally(state, me) : null;
   if (heal) return heal;
 
   const tool = plan ? toolToAttach(state, me, plan) : null;
   if (tool) return tool;
 
-  if (active && !state.turnFlags.energyAttached) {
+  // The turn's one manual attachment is kept for last, like the Supporter, so every other option is seen
+  // first. It goes early only when something depends on it: a Knock Out being set up, a retreat that needs it
+  // paid for, or a Supporter about to shuffle it away with the rest of the hand.
+  const attachment = (): Action | null => {
+    if (!active || state.turnFlags.energyAttached) return null;
     const toAttacker = plan
       ? attackerEnergy(state, me, plan, (cardId) => knockOutWith(state, me, cardId))
       : null;
     if (toAttacker) return { type: 'AttachEnergy', player: me, ...toAttacker };
     const energyCard = player.hand.find((id) => CARD_DB[id].supertype === 'Energy');
-    if (energyCard) {
-      return { type: 'AttachEnergy', player: me, cardId: energyCard, target: 'active' };
-    }
-  }
+    return energyCard
+      ? { type: 'AttachEnergy', player: me, cardId: energyCard, target: 'active' }
+      : null;
+  };
+  const swap = plan && state.turnNumber !== 1 ? wantedSwap(state, me, plan) : null;
+  const next = trainerOrder(state, me, plan, set)[0];
+  const attachNow =
+    set ||
+    (swap !== null && retreatUnavailableReason(state, me, swap) !== null) ||
+    (!!next && purposesOf(next).includes('shuffleDraw'));
+  const early = attachNow ? attachment() : null;
+  if (early) return early;
 
   const basic = basicToBench(state, me);
   if (basic) {
@@ -634,6 +721,9 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   // Nothing is left to wait for: a draw that was held back goes before the attack.
   const held = nextAbility(state, me, plan, { gated: false });
   if (held) return held;
+
+  const last = attachment();
+  if (last) return last;
 
   if (active && opponentActive && canAttack(state, me)) {
     // Its own attacks and any it can borrow (Memory Helix): the one that takes the most Prizes, then one the

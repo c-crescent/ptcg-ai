@@ -15,13 +15,7 @@ import type { DeckStrategy } from './strategy/types';
  * leaves it, and sequence everything toward the one card the turn needs.
  */
 
-export type AbilityKind = 'search' | 'draw' | null;
-
-/** What an Ability does for the deck: it searches it, or it draws from it (a search that also draws is a search). */
-export function abilityKind(ability: { effect: string }): AbilityKind {
-  if (/Search your deck/i.test(ability.effect)) return 'search';
-  return /\bdraws?\b/i.test(ability.effect) ? 'draw' : null;
-}
+export { abilityKind, type AbilityKind } from './abilityKind';
 
 /** "Once during your turn, if this Pokémon is in the Active Spot, you may use this Ability": moving it loses it. */
 export const worksOnlyActive = (ability: { effect: string }): boolean =>

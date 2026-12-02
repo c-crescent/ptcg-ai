@@ -46,56 +46,10 @@ export const megaLucario: DeckStrategy = {
       { card: { purpose: 'gust' }, when: late },
       { card: { kind: 'Basic Energy' }, when: late },
     ],
-    // "Discard extra pieces of setup (spare Lunatones etc), early energy, or what doesn't apply (Gravity
-    // Mountain against an enemy without a Stage 2)." (Spare pieces are discarded first by every deck.)
-    discard: [
-      {
-        card: 'Gravity Mountain',
-        when: { not: { count: { kind: 'Stage 2 Pokemon' }, in: 'play', of: 'opponent' } },
-      },
-      { card: { kind: 'Basic Energy' }, when: early, note: 'Aura Jab takes it back' },
-    ],
+    // "Discard extra pieces of setup (spare Lunatones etc), early energy, or what doesn't apply." (Spare pieces
+    // are discarded first by every deck; Gravity Mountain and the like are in the general strategy.)
+    discard: [{ card: { kind: 'Basic Energy' }, when: early, note: 'Aura Jab takes it back' }],
   },
-  uses: [
-    {
-      card: 'Lunatone',
-      use: 'only',
-      when: {
-        any: [
-          early,
-          { count: { kind: 'Basic Energy' }, in: 'hand', min: 2 },
-          { handSize: { max: 3 } },
-        ],
-      },
-      note: 'Draw more aggressively early game. Keep some energy later. With no plan for next turn, draw.',
-    },
-    { card: 'Premium Power Pro', use: 'forKnockOut', note: 'Only use it for KO.' },
-    {
-      card: 'Gravity Mountain',
-      use: 'only',
-      when: { count: { kind: 'Stage 2 Pokemon' }, in: 'play', of: 'opponent' },
-      note: 'Play it against a Stage 2 deck to help KO, otherwise fodder.',
-    },
-    {
-      card: "Wally's Compassion",
-      use: 'only',
-      when: { healWouldSave: true },
-      note: "When the Pokemon is low and the opponent can't KO it in 1 turn with what's on board.",
-    },
-    {
-      card: 'Judge',
-      use: 'only',
-      when: { handSize: { min: 6 }, of: 'opponent' },
-      note: "When no better Supporter presents itself and the opponent's hand is large.",
-    },
-    { card: 'Judge', use: 'fallback' },
-    {
-      card: "Ciphermaniac's Codebreaking",
-      use: 'only',
-      when: { abilityReady: 'Lunatone' },
-      note: 'Used in combo with Lunatone to find cards.',
-    },
-  ],
   attacks: [
     {
       pokemon: 'Mega Lucario ex',

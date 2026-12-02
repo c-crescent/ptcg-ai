@@ -1,8 +1,10 @@
 import { CARD_DB } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
-import { other } from '../engine/actions';
+import { canPlayTrainer, other } from '../engine/actions';
+import { abilityKind } from './abilityKind';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { benchNeedsEnergy, isLateGame } from './plan';
+import { listKnown, threatCards } from './knowledge';
 import { savedByHealing } from './threat';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { CardKind, CardSelector, Condition, DeckStrategy, Range } from './strategy/types';
@@ -55,7 +57,34 @@ export const SUPPORTED = [
   'handSize',
   'abilityReady',
   'healWouldSave',
+  'listKnown',
+  'drawComing',
 ];
+
+/**
+ * Whether a draw is to be had this turn that cards put on top of the deck would feed: a draw Ability that can
+ * be used, or a draw Item to play. (A Supporter can't join in with another, and one that shuffles the hand
+ * into the deck would scramble them.)
+ */
+export function drawComing(state: GameState, me: PlayerId): boolean {
+  const side = state.players[me];
+  const ability = [side.active, ...side.bench].some((pokemon, index) =>
+    (pokemon?.card.abilities ?? []).some(
+      (found, which) =>
+        abilityKind(found) === 'draw' &&
+        abilityUnavailableReason(state, me, index === 0 ? 'active' : index - 1, which) === null,
+    ),
+  );
+  return (
+    ability ||
+    side.hand.some(
+      (id) =>
+        CARD_DB[id].subtypes?.includes('Item') &&
+        GENERAL_STRATEGY.purposes[CARD_DB[id].name]?.includes('draw') &&
+        canPlayTrainer(state, me, id),
+    )
+  );
+}
 
 /** Whether a Pokemon of this name can use its activated Ability now. */
 function abilityReady(state: GameState, me: PlayerId, name: string): boolean {
@@ -90,6 +119,8 @@ export function holds(
   }
   if ('abilityReady' in when) return abilityReady(state, me, when.abilityReady);
   if ('healWouldSave' in when) return (savedByHealing(state, me) !== null) === when.healWouldSave;
+  if ('drawComing' in when) return drawComing(state, me) === when.drawComing;
+  if ('listKnown' in when) return listKnown(state, me) === when.listKnown;
   if ('count' in when) {
     const side = state.players[when.of === 'opponent' ? other(me) : me];
     const inPlay = [side.active, ...side.bench].flatMap((p) => (p ? [p.card.id] : []));
@@ -100,6 +131,7 @@ export function holds(
       play: inPlay,
       active: side.active ? [side.active.card.id] : [],
       bench: side.bench.map((p) => p.card.id),
+      remaining: when.of === 'opponent' ? threatCards(state, me).map((c) => c.id) : [],
     };
     const count = zones[when.in].filter((id) => matches(plan, when.count, id)).length;
     return within(count, { min: when.min ?? (when.max === undefined ? 1 : 0), max: when.max });

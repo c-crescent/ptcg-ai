@@ -61,6 +61,26 @@ const NEEDS: Record<string, Need> = {
   },
 };
 
+/**
+ * Whether taking Meowth ex to the hand is worth a search: the board is still being set up, no Supporter that
+ * sets up is in hand, one is in the deck for Last-Ditch Catch to fetch, and there is room to bench it. It
+ * won't always be the best pick (the board's key pieces come first); it is one to weigh.
+ */
+export function meowthWorthFetching(state: GameState, me: PlayerId): boolean {
+  const { hand, deck, bench, benchLimit } = state.players[me];
+  const basics = hand.filter(
+    (id) => CARD_DB[id].supertype === 'Pokemon' && !CARD_DB[id].evolvesFrom,
+  );
+  return (
+    settingUp(state, me) &&
+    !inPlayNamed(state, me, 'Meowth ex') &&
+    !hand.some((id) => CARD_DB[id].name === 'Meowth ex') &&
+    !hand.some(setsUp) &&
+    deck.some(setsUp) &&
+    bench.length + basics.length < benchLimit
+  );
+}
+
 /** Whether playing this Pokemon from the hand now gets an Ability the plan needs. */
 export function abilityNeeded(
   state: GameState,

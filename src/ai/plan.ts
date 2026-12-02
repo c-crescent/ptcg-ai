@@ -12,7 +12,7 @@ import type {
 } from '../engine/types';
 import { isExposed } from './prizeMap';
 import { strategyFor } from './strategy/decks';
-import { DAMAGED_SHARE, LATE_GAME_PRIZES } from './strategy/general';
+import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
 
 /**
@@ -26,6 +26,33 @@ export function planFor(state: GameState, me: PlayerId): DeckStrategy | null {
   if (!strategy) return null;
   const written = (strategy.board?.length ?? 0) + (strategy.attackers?.main.length ?? 0);
   return written > 0 ? strategy : null;
+}
+
+const PLAIN: DeckStrategy = { deck: '' };
+const merged = new WeakMap<DeckStrategy, DeckStrategy>();
+
+/**
+ * What the bot follows when it reads its rules for using cards and for discarding: its deck's strategy (or
+ * none, for a deck that plays plainly) with the general strategy's rules after its own.
+ */
+export function rulesFor(plan: DeckStrategy | null): DeckStrategy {
+  const base = plan ?? PLAIN;
+  const found = merged.get(base);
+  if (found) return found;
+  const rules: DeckStrategy = {
+    ...base,
+    uses: [...(base.uses ?? []), ...GENERAL_STRATEGY.uses],
+    priorities: {
+      ...base.priorities,
+      // (General discards are dead cards, which go before a deck's own preferences.)
+      discard: [
+        ...(GENERAL_STRATEGY.priorities.discard ?? []),
+        ...(base.priorities?.discard ?? []),
+      ],
+    },
+  };
+  merged.set(base, rules);
+  return rules;
 }
 
 /** Late in the game: either player is close enough to winning. */

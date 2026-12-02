@@ -1,7 +1,9 @@
 import { cloneState } from '../engine/clone';
+import { abilityKind } from './abilityKind';
 import { CARD_DB } from '../cards/data';
 import {
   canAttachTool,
+  canAttack,
   canPlayTrainer,
   retreatUnavailableReason,
   type Action,
@@ -164,8 +166,13 @@ export function mayUseAbility(
     return rule.use !== 'never' || !holds(state, me, plan, rule.when);
   });
   if (!allowed) return false;
-  // Used after the Supporter that stacks the top of the deck for it, when that is what's about to be played.
-  if (pokemon.card.name === 'Lunatone' && comboComing(state, me)) return false;
+  // A draw is used after the Supporter that stacks the top of the deck for it, when that is what's about to be played.
+  if (
+    pokemon.card.abilities?.some((found) => abilityKind(found) === 'draw') &&
+    comboComing(state, me)
+  ) {
+    return false;
+  }
   // Lunar Cycle must not throw away the Energy this turn's attachment is waiting for.
   if (pokemon.card.name !== 'Lunatone' || state.turnFlags.energyAttached) return true;
   const energy = state.players[me].hand.filter((id) => isBasicEnergyOfType(id, 'Fighting'));
@@ -173,13 +180,31 @@ export function mayUseAbility(
     (p) => p && (energyGoal(state, plan, p)?.short ?? 0) > 0,
   );
   if (energy.length !== 1 || !waiting) return true;
-  // With little else to do, three new cards are worth more than that Energy, unless it gets an attack now.
   const { active, hand } = state.players[me];
   const armsActive =
     !!active &&
+    canAttack(state, me) &&
     !hasEnergyToAttack(state, active) &&
     hasEnergyToAttack(state, { ...active, energyCards: [...active.energyCards, energy[0]] });
+  // A preferred draw is worth that Energy (unless it gets an attack now): it widens everything after it.
+  if (preferred(state, me, plan, pokemon)) return !armsActive;
+  // With little else to do, three new cards are worth more than that Energy, unless it gets an attack now.
   return hand.length <= SMALL_HAND && !armsActive;
+}
+
+/** Whether the plan prefers this Pokemon's Ability just now (a `prefer` use rule that holds). */
+export function preferred(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+): boolean {
+  return (plan.uses ?? []).some(
+    (rule) =>
+      rule.use === 'prefer' &&
+      matches(plan, rule.card, pokemon.card.id) &&
+      holds(state, me, plan, rule.when),
+  );
 }
 
 /**
