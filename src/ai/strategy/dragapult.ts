@@ -15,6 +15,11 @@ const fezandipitiBack: Condition = {
   ],
 };
 
+/** Late in the game with Meowth ex or Fezandipiti ex in play: a gust on it could decide the game. */
+const gustExposed: Condition = {
+  all: [{ late: true }, { count: ['Meowth ex', 'Fezandipiti ex'], in: 'play' }],
+};
+
 /**
  * Dragapult, v2: learned from self-play against Mega Lucario and Mega Excadrill (see docs/ai/dragapult-tuning.md),
  * then tuned against Mega Lucario over 4000-game paired runs (docs/ai/dragapult-vs-lucario-log.md). Two Dreepy
@@ -142,6 +147,10 @@ export const dragapult: DeckStrategy = {
       use: 'only',
       when: { any: [{ settingUp: true }, { turn: { min: 4 } }] },
     },
+    // Experiments (`stamp-gust`, `judge-gust`): late in the game, with a 2-Prize Pokemon on the Bench the opponent
+    // could gust up to win, their hand is shuffled away first (their Boss's Orders with it).
+    ...(exp('stamp-gust') ? [{ card: 'Unfair Stamp', use: 'prefer' as const, when: gustExposed }] : []),
+    ...(exp('judge-gust') ? [{ card: 'Judge', use: 'prefer' as const, when: gustExposed }] : []),
   ],
   priorities: {
     // The user's discard order (Ultra Ball and the like), most expendable first.

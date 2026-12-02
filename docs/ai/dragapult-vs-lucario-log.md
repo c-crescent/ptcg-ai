@@ -102,6 +102,10 @@ excels at long games), and look at subversive plays and hand disruption against 
 | `munk-main`: Munkidori a main attacker alongside Dragapult ex | 56.6 | -1.4 ± 0.5 | no |
 | `sec-fez`: Fezandipiti ex a secondary attacker too (Cruel Arrow) | 57.7 | -0.3 ± 0.2 | no |
 | **Held-out check of A1** (seeds 300000+, 4000 games, never used for tuning) | **58.7 ± 0.8** (60.8 first / 56.7 second) | **+6.7 ± 0.8 vs the starting bot on the same seeds (52.0)** | the gain holds |
+| **Batch 14: on top of A1** | | | |
+| `lead-munk`: no early Budew lead while Munkidori is in front (it survives Fighting attacks and attacks back) | 58.7 | +0.6 ± 0.4 | yes |
+| `meowth-t1`: Ultra Ball for Meowth ex on turn 1 only | 57.8 | -0.3 ± 0.3 | no |
+| `ex-last`: Meowth ex and Fezandipiti ex promoted last | 58.5 | +0.4 ± 0.2 | yes |
 
 ## Analysis notes
 

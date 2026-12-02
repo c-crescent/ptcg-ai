@@ -125,6 +125,8 @@ export function earlyLead(
   if (!lead || active.card.name === lead.card) return null;
   // Experiment (`lead-munk`): no early lead while Munkidori, which survives Fighting attacks, is in front.
   if (exp('lead-munk') && active.card.name === 'Munkidori') return null;
+  // Experiment (`lead-wall`): no early lead while the Active survives the opponent's next attack.
+  if (exp('lead-wall') && threatTo(state, me, active) < remainingHp(active, state)) return null;
   if (!holds(state, me, plan, { turn: { max: lead.turns } })) return null;
   if (retreatCostOf(state, me, active).cost > lead.maxRetreat) return null;
   const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);
