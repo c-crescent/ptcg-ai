@@ -4,12 +4,12 @@ import { canPlayTrainer, other } from '../engine/actions';
 import { abilityKind } from './abilityKind';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { retreatShortfall } from './moves';
-import { benchNeedsEnergy, isLateGame } from './plan';
+import { benchNeedsEnergy, boardRecovery, isLateGame } from './plan';
 import { settingUp, usableAttacks } from './situation';
 import { attackOutcome } from './outcome';
 import { listKnown, threatCards } from './knowledge';
 import { couldKnockOut, savedByHealing } from './threat';
-import { accelerationAttacks } from './keyAttack';
+import { accelerationAttacks, keyRecovery } from './keyAttack';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { CardKind, CardSelector, Condition, DeckStrategy, Range } from './strategy/types';
 
@@ -76,6 +76,8 @@ export const SUPPORTED = [
   'drawComing',
   'knockedOutLastTurn',
   'accelerationAttacks',
+  'recoveryAttacks',
+  'recoveryBuilds',
   'attackTakes',
 ];
 
@@ -167,6 +169,8 @@ export function holds(
   if ('accelerationAttacks' in when) {
     return accelerationAttacks(state, me, plan) === when.accelerationAttacks;
   }
+  if ('recoveryAttacks' in when) return (keyRecovery(state, me, plan) !== null) === when.recoveryAttacks;
+  if ('recoveryBuilds' in when) return (boardRecovery(state, me, plan) !== null) === when.recoveryBuilds;
   if ('knockedOutLastTurn' in when) {
     const last = state.knockedOutTurn[me];
     return (last !== null && last === state.turnNumber - 1) === when.knockedOutLastTurn;

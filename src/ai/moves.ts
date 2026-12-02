@@ -18,11 +18,12 @@ import { other } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
-import { keyAttackThisTurn, keyEvolutionAllowed, keyReady, keySwapAllowed } from './keyAttack';
+import { keyAttackThisTurn, keyEvolutionAllowed, keyReady, keyRecovery, keySwapAllowed } from './keyAttack';
 import { attackOutcome } from './outcome';
 import {
   attackerEnergy,
   attackerRank,
+  boardRecovery,
   boardSlots,
   boardWant,
   energyGoal,
@@ -630,8 +631,11 @@ function adrenaSourcePick(state: GameState, me: PlayerId, choice: PendingChoice)
 }
 
 /**
- * What to take back from the discard pile (Night Stretcher): the Energy an attacker is waiting on when none is in
- * hand for the turn's attachment, else the Pokemon the board wants most, else any Energy an attacker can use.
+ * What to take back from the discard pile (Night Stretcher): the card that brings the key attack this turn
+ * (`keyRecovery`), then a search preference that names this card in `from` (Fezandipiti ex after a Knock Out), then
+ * a Pokemon that fills a place on the board this turn (`boardRecovery`). Otherwise: the Energy an attacker is
+ * waiting on when none is in hand for the turn's attachment, else the Pokemon the board wants most, else any
+ * Energy an attacker can use.
  */
 function recoverPick(
   state: GameState,
@@ -640,6 +644,21 @@ function recoverPick(
   choice: PendingChoice,
 ): number[] | null {
   const player = state.players[me];
+  const optionFor = (pick: (cardId: string) => boolean) =>
+    choice.options.findIndex((option) => option.kind === 'discard' && pick(player.discard[option.index]));
+  const key = keyRecovery(state, me, plan);
+  const named = (plan.priorities?.search ?? []).filter(
+    (entry) => entry.from?.includes(choice.source) && holds(state, me, plan, entry.when),
+  );
+  const board = boardRecovery(state, me, plan);
+  for (const pick of [
+    (id: string) => !!key && CARD_DB[id].name === CARD_DB[key].name,
+    ...named.map((entry) => (id: string) => matches(plan, entry.card, id)),
+    (id: string) => !!board && CARD_DB[id].name === CARD_DB[board].name,
+  ]) {
+    const index = optionFor(pick);
+    if (index >= 0) return [index];
+  }
   const energyInHand = player.hand.some((id) => CARD_DB[id].supertype === 'Energy');
   const slots = boardSlots(plan, state, me);
   const helps = (cardId: string) =>

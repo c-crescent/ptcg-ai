@@ -96,6 +96,13 @@ export type Condition =
   | { settingUp: boolean }
   /** The deck's key attack (`keyAttack`) is out of reach this turn, and an Energy-acceleration Supporter brings it. */
   | { accelerationAttacks: boolean }
+  /**
+   * The deck's key attack (`keyAttack`) is out of reach this turn, and a card taken back from the discard pile
+   * (Night Stretcher) brings it: an Energy for the attachment, or the key attacker to evolve into.
+   */
+  | { recoveryAttacks: boolean }
+  /** A Pokemon taken back from the discard pile would fill a place on the `board` this turn (see `boardRecovery`). */
+  | { recoveryBuilds: boolean }
   /** The Prizes the Active's best attack takes now, with the Energy already attached (nothing from the hand). */
   | { attackTakes: Range }
   /** Whether the bot's Bench has a free space. */

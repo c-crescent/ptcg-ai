@@ -1,7 +1,7 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { attackCostOf, effectiveHp, energyFrom, energyOn, ownerOf } from '../engine/passives';
 import { remainingHp } from '../engine/damage';
-import { canPayCost } from '../engine/actions';
+import { canEvolve, canPayCost } from '../engine/actions';
 import type {
   CardDef,
   EnergyType,
@@ -13,6 +13,7 @@ import type {
 import { isExposed } from './prizeMap';
 import { strategyFor } from './strategy/decks';
 import { holds } from './conditions';
+import { keyEvolutionAllowed } from './keyAttack';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
 
@@ -171,6 +172,35 @@ export function boardWant(slots: Slot[], card: CardDef, taken = 0): number | nul
   // (`taken` copies are spoken for already: the next one fills the next place, so a second Beldum ranks where
   // the third Metang does and a Drilbur can come before it.)
   return wanted.length > 0 ? wanted[Math.min(taken, wanted.length - 1)] : null;
+}
+
+/**
+ * The Pokemon in the discard pile that, taken back to the hand (Night Stretcher), fills a place on the board
+ * this turn: a Basic with room on the Bench, or the next stage of a Pokemon in play that can evolve now. Not when
+ * a copy in hand does the job already. The one the board wants most, or null.
+ */
+export function boardRecovery(state: GameState, me: PlayerId, plan: DeckStrategy): string | null {
+  const side = state.players[me];
+  const slots = boardSlots(plan, state, me);
+  let best: { id: string; want: number } | null = null;
+  for (const id of side.discard) {
+    const card = CARD_DB[id];
+    if (card.supertype !== 'Pokemon') continue;
+    if (side.hand.some((held) => CARD_DB[held].name === card.name)) continue;
+    const want = boardWant(slots, card);
+    if (want === null || (best && best.want <= want)) continue;
+    const playable = card.evolvesFrom
+      ? [side.active, ...side.bench].some((p, index) => {
+          if (!p || p.card.name !== card.evolvesFrom) return false;
+          const taken = { ...state, players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } } };
+          const target = index === 0 ? 'active' : index - 1;
+          // (Not the key attacker onto the last drawing Pokemon unless it attacks: `evolveOnlyToAttack`.)
+          return canEvolve(taken, me, id, target) && keyEvolutionAllowed(taken, me, plan, id, target);
+        })
+      : side.bench.length < side.benchLimit;
+    if (playable) best = { id, want };
+  }
+  return best?.id ?? null;
 }
 
 /** How much of an attack's cost these Energy leave unpaid. */

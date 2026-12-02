@@ -62,6 +62,25 @@ half going first, seats alternating, fixed seeds). Not part of `npm test`.
 | B: with a key attack, Energy completes the attacker closest to its dearest attack before starting another (no Fire on one Drakloak and Psychic on the other); C: no Fire/Psychic on a non-attacker Active (Budew, Dunsparce, Meowth ex), it waits in hand | 49.8 | - | yes (neutral; stops the misplays seen) |
 | Rosa's Encouragement picks (had none: first Energy, first Stage 2): the pair of discarded Energy and the Stage 2 that leave an attacker closest to its dearest attack, the Active first; Trading Places never used (the user: it wastes the attachment) | 50.8 | - | yes (+1.0); Rosa played in ~16% of games, always onto a Dragapult ex |
 | Hand disruption (the user's): early Unfair Stamp only while the opponent has no evolved ex in play; from turn 4, Unfair Stamp only and Judge preferred when the Active takes 2+ Prizes with what is attached (new `attackTakes` condition) | 46.7 | - | **undone at the user's request**: Stamp early part 48.5, late part 49.1, Judge part no change |
+| **Round 6: analysis** (500 games, tuning seeds 1000+; standout.test.ts, kos.test.ts) | | | |
+| Baseline on the tuning seeds | 52.2 | - | (54.4 first / 50.0 second) |
+| No Ultra Ball for Fezandipiti ex after a Knock Out (benched in 171 games, won 39.2%, Knocked Out for 2 Prizes in ~68% of them) | 53.2 | - | no change made (+1.0, noise): the 39% is a symptom (benched when behind) |
+| ... and Fezandipiti ex never benched | 51.8 | - | no change made (-0.4) |
+| No Ultra Ball for Meowth ex on turns 1-2 (Knocked Out for 2 Prizes in ~75% of the games it is benched) | 50.2 | - | no change made (-2.0): its Lillie's is worth the 2 Prizes |
+| A damaged Active Dragapult ex in Knock Out range (`threatTo`, +30 for Premium Power Pro) steps back for a healthy benched one | 52.2-52.6 | - | no change made: only 14 such turns in 500 games had a healthy one with Fire and Psychic |
+| **Round 6b: Night Stretcher** (the user's; 1000 games, fresh seeds 50000+; committed code 51.3, Excadrill 58.0 on 500) | | | |
+| Before: played whenever the discard pile held anything (~1.6 a game), first-Energy-else-board pick; 166 of 253 Fire/Psychic taken back sat in hand at the end of the turn, Dudunsparce ex taken 17 times, Fezandipiti ex 17 | - | - | analysis (stretcher.test.ts) |
+| Picks (new `keyRecovery`, `boardRecovery`, search preferences with `from: ['Night Stretcher']`): what brings Phantom Dive this turn (the Energy, or the Dragapult ex just Knocked Out onto a ready Drakloak), then Fezandipiti ex after a Knock Out, then a board piece playable this turn | 51.5 | - | yes (neutral) |
+| Night Stretcher `only` for Phantom Dive this turn (`recoveryAttacks`), a board piece while setting up (`recoveryBuilds`), or Fezandipiti ex after a Knock Out with a small hand | 51.8 | 57.8 | yes (neutral, the user's rule): played ~0.8 a game; Dragapult ex taken back is played that turn 42 of 46 times, Fezandipiti ex 16 of 20 |
+| ... "early" as turns 1-3 instead of setting up | 51.6 (n=500) | - | no |
+| ... Fezandipiti ex with any hand size | 53.4 (n=500, vs 53.6) | - | no (it isn't benched with a big hand anyway) |
+| (Fix: `boardRecovery` doesn't count a Dragapult ex for the last Drakloak while `evolveOnlyToAttack` holds it back: before, 30 of 55 sat in hand) | | | |
+| **Round 6c: Jet Headbutt** (the user: it exposes Dragapult ex where holding for Phantom Dive is stronger) | | | |
+| Jet Headbutt ~0.4 a game: after a retreat into Dragapult ex 90 times in 500, evolved Active 45, already Active 60; nearly always with one Fire or Psychic. Knocked Out on the next turn only 24 of 196 times | - | - | analysis (headbutt.test.ts) |
+| Never retreat into a Dragapult ex that can't Phantom Dive this turn | 49.4 | - | **no, held back pending the user** (-2.4) |
+| Never evolve the Active into a Dragapult ex that can't Phantom Dive this turn | 49.9 | - | **no, held back pending the user** (-1.9) |
+| Both | 46.9 | - | **no** (-4.9): Dragapult ex in front soaks Aura Jab (320 HP) where Drakloak, Dreepy or Budew give up a Prize |
+| Both, only when it could be Knocked Out next turn (`threatTo` +30) | 51.5-52.3 | - | not kept (neutral); pending the user |
 
 ## Behaviours learned (what the bot does now, and why)
 
@@ -74,7 +93,7 @@ half going first, seats alternating, fixed seeds). Not part of `npm test`.
 - **Risky Ruins is played** (never playing it cost 7 to 8 points), as the guide says.
 
 - **Munkidori** moves counters to Knock Outs, counting the attack still to come on the Active.
-- **Night Stretcher** brings back the Energy the attacker waits on, else the board's next Pokemon.
+- **Night Stretcher** (the user's) is kept for Phantom Dive this turn (the missing Energy, or the Dragapult ex just Knocked Out), a board piece while setting up, or Fezandipiti ex after a Knock Out to draw again.
 - **Crushing Hammer** goes first in the turn and hits the Energy that stops an attack.
 - **Boss's Orders** strands a Pokemon that can't pay its retreat when there is no Prize to gust for (guide).
 

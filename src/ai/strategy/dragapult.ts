@@ -1,4 +1,18 @@
-import type { DeckStrategy } from './types';
+import type { Condition, DeckStrategy } from './types';
+
+/**
+ * The user: Night Stretcher can bring Fezandipiti ex back after a Knock Out to draw off it. Benched only with a
+ * small hand (Fezandipiti ex's `needed` rule: 3 cards or fewer besides it), so the hand counts Night Stretcher too.
+ */
+const fezandipitiBack: Condition = {
+  all: [
+    { knockedOutLastTurn: true },
+    { count: 'Fezandipiti ex', in: 'discard' },
+    { not: { count: 'Fezandipiti ex', in: 'play' } },
+    { benchHasRoom: true },
+    { handSize: { max: 4 } },
+  ],
+};
 
 /**
  * Dragapult, v1: learned from self-play against Mega Lucario and Mega Excadrill (see docs/ai/dragapult-tuning.md).
@@ -42,7 +56,9 @@ export const dragapult: DeckStrategy = {
     // (Walls in front while no Dragapult ex can attack: neutral as a promotion rule, -3.3 with the retreat
     // restriction; not used. See docs/ai/dragapult-tuning.md.)
   },
-  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
+  ...((((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}).EXP ?? '').includes('nolead')
+    ? {}
+    : { earlyLead: { card: 'Budew', turns: 2, maxRetreat: (((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}).EXP ?? '').includes('free') ? 0 : 1 } }),
   // The user: the turn's one manual attachment comes just behind setting up 3 Drakloaks (board pieces 0-2).
   energyAfterBoard: 2,
   uses: [
@@ -93,6 +109,20 @@ export const dragapult: DeckStrategy = {
         all: [
           { count: 'Dragapult ex', in: 'play' },
           { count: { kind: 'Basic Energy' }, in: 'discard' },
+        ],
+      },
+    },
+    // The user: Night Stretcher is reserved for important setup early on, or for Phantom Dive (the Energy, or the
+    // Dragapult ex just Knocked Out), and can bring Fezandipiti ex back to draw. (It was played whenever the discard
+    // pile held anything: 166 of 253 Fire and Psychic Energy taken back sat in hand at the end of the turn.)
+    {
+      card: 'Night Stretcher',
+      use: 'only',
+      when: {
+        any: [
+          { recoveryAttacks: true },
+          { all: [{ settingUp: true }, { recoveryBuilds: true }] },
+          fezandipitiBack,
         ],
       },
     },
@@ -173,6 +203,8 @@ export const dragapult: DeckStrategy = {
         first: true,
         when: { settingUp: true },
       },
+      // Night Stretcher's pick (`from` names it): Fezandipiti ex, after Phantom Dive's own card (see recoverPick).
+      { card: 'Fezandipiti ex', from: ['Night Stretcher'], when: fezandipitiBack },
       // The user: after a Knock Out, Ultra Ball finds Fezandipiti ex to draw and keep setting up.
       {
         card: 'Fezandipiti ex',

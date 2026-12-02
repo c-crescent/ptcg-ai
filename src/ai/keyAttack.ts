@@ -1,6 +1,6 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { canEvolve } from '../engine/actions';
-import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
+import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { matches } from './conditions';
 import { shortfall } from './plan';
@@ -96,6 +96,44 @@ export function accelerationAttacks(state: GameState, me: PlayerId, plan: DeckSt
   if (short === 0 || keyAttackThisTurn(state, me, plan, found.pokemon)) return false;
   if (short > (state.turnFlags.energyAttached ? 1 : 2)) return false;
   return drawerLeft(state, me, plan, found.evolve ? 'active' : null);
+}
+
+/**
+ * The card in the discard pile that, taken back to the hand (Night Stretcher), brings the key attack this turn
+ * when it is out of reach without it: an Energy for the turn's attachment, or the key attacker itself to evolve
+ * the Active into (a Dragapult ex just Knocked Out, onto a Drakloak that has the Energy). Also onto a Benched
+ * one that has all its Energy, when the Active retreats for what it has attached. Null when there is none.
+ */
+export function keyRecovery(state: GameState, me: PlayerId, plan: DeckStrategy): string | null {
+  const card = keyCard(plan);
+  if (!card) return null;
+  const side = state.players[me];
+  const reach = (at: GameState) => {
+    const found = keyAttacker(at, me, plan);
+    if (found && keyAttackThisTurn(at, me, plan, found.pokemon)) return true;
+    // A Benched one, ready as it is, behind an Active that can pay its retreat already.
+    const active = at.players[me].active;
+    if (!active || at.turnFlags.retreated) return false;
+    if (retreatCostOf(at, me, active).cost > energyOn(at, active).length) return false;
+    const evolveId = at.players[me].hand.find((id) => CARD_DB[id].name === card.name);
+    return at.players[me].bench.some((pokemon, index) => {
+      if (pokemon.card.name === card.name) return keyShort(at, me, plan, [], pokemon) === 0;
+      if (!evolveId || pokemon.card.name !== card.evolvesFrom || !canEvolve(at, me, evolveId, index)) return false;
+      return keyShort(at, me, plan, [], { ...pokemon, card: CARD_DB[evolveId] }) === 0;
+    });
+  };
+  if (reach(state)) return null;
+  const tried = new Set<string>();
+  for (const id of side.discard) {
+    const found = CARD_DB[id];
+    if (tried.has(found.name)) continue;
+    tried.add(found.name);
+    const basicEnergy = found.supertype === 'Energy' && !!found.subtypes?.includes('Basic');
+    if (!basicEnergy && found.name !== card.name) continue;
+    const taken = { ...state, players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } } };
+    if (reach(taken)) return id;
+  }
+  return null;
 }
 
 /** At least one of the plan's drawing Pokemon (`keepOne`) is left in play after evolving the one at `slot`. */
