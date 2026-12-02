@@ -118,7 +118,14 @@ export type Condition =
   /** The game is late (see `LATE_GAME_PRIZES`). */
   | { late: boolean }
   /** A Benched attacker, or one on the way to being, is short of Energy. */
-  | { benchNeedsEnergy: boolean };
+  | { benchNeedsEnergy: boolean }
+  /**
+   * A set-up attacker waits on the Bench for the Active to step aside, and the Active can't pay the retreat for
+   * want of Energy (`retreatShortfall`).
+   */
+  | { attackerWaiting: boolean }
+  /** Something the opponent can have (in play, or in their open deck list and not yet seen) could Knock Out a new one of these in one attack, Energy aside. */
+  | { opponentKnocksOut: CardName };
 
 /** The kinds of move a turn is made of. Ending the turn is what happens when none is left. */
 export type MoveKind =
@@ -139,6 +146,8 @@ export interface Step {
   move: MoveKind;
   /** Only these cards (for an Ability, the Pokemon that has it; for an attack, the attacker). */
   cards?: CardSelector;
+  /** For an Energy attachment: where it goes. */
+  to?: 'active' | 'bench';
   when?: Condition;
   note?: string;
 }
@@ -225,6 +234,8 @@ export interface GeneralStrategy {
   priorities: Priorities;
   attach: AttachRule[];
   uses: UseRule[];
+  /** Sequences of moves that hold for every deck (a deck's own come first). */
+  lines: Line[];
   /** What each card is for (for `{ purpose }` selectors). */
   purposes: Partial<Record<CardName, Purpose[]>>;
 }
@@ -234,6 +245,8 @@ export interface BoardPiece {
   card: CardName;
   /** 1 when left out. */
   count?: number;
+  /** The piece is on the board only while this holds (a second Drilbur ahead of the third Beldum, say). */
+  when?: Condition;
   note?: string;
 }
 
@@ -255,6 +268,12 @@ export interface DeckStrategy {
    * `when` holds): its attack costs are the least it asks for, this is what it asks for beyond them.
    */
   energyBenchmarks?: { pokemon: CardName; total: number; when?: Condition; note?: string }[];
+  /**
+   * The order a search that takes Evolution Pokemon to the hand (Genesect ex's Ability) wants them, a name once per
+   * copy: ["Metang", "Mega Excadrill ex", "Metang"] is a first Metang, a first Excadrill, then a second Metang.
+   * What is already in hand or in play fills its places in the order, so the search moves on to the next.
+   */
+  evolutionSearch?: CardName[];
   /** Basics held back from the Bench until `when` holds (or their Ability is `needed`, see `needs.ts`). */
   benchOnly?: { card: CardName; when?: Condition; needed?: boolean; note?: string }[];
   /** The ideal board by early to mid game, most important first (final forms: their lines are worked out). */

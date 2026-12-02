@@ -48,6 +48,7 @@ function condition(scope: Scope, when: Condition | undefined, at: string): void 
   if ('all' in when) when.all.forEach((part) => condition(scope, part, at));
   else if ('any' in when) when.any.forEach((part) => condition(scope, part, at));
   else if ('not' in when) condition(scope, when.not, at);
+  else if ('opponentKnocksOut' in when) card(scope, when.opponentKnocksOut, at);
   else if ('count' in when) card(scope, when.count, at, when.of === 'opponent');
   else if ('energyOn' in when) card(scope, when.energyOn, at, when.of === 'opponent');
   else if ('damageOn' in when) card(scope, when.damageOn, at, when.of === 'opponent');
@@ -93,6 +94,10 @@ export function generalProblems(general: GeneralStrategy): string[] {
   steps(scope, general.sequence, 'sequence');
   priorities(scope, general.priorities);
   attach(scope, general.attach);
+  general.lines.forEach((line) => {
+    condition(scope, line.when, `line "${line.name}"`);
+    steps(scope, line.steps, `line "${line.name}"`);
+  });
   uses(scope, general.uses);
   for (const name of Object.keys(general.purposes)) card(scope, name, 'purposes', true);
   return scope.problems;
@@ -108,7 +113,10 @@ export function deckProblems(strategy: DeckStrategy, deckCards: Iterable<string>
   for (const [role, names] of Object.entries(strategy.roles ?? {})) {
     card(scope, names, `roles.${role}`);
   }
-  strategy.board?.forEach((piece, i) => card(scope, piece.card, `board[${i}]`));
+  strategy.board?.forEach((piece, i) => {
+    card(scope, piece.card, `board[${i}]`);
+    condition(scope, piece.when, `board[${i}]`);
+  });
   card(scope, strategy.attackers?.main, 'attackers.main');
   card(scope, strategy.attackers?.secondary, 'attackers.secondary');
   card(scope, strategy.liabilities, 'liabilities');
@@ -128,6 +136,7 @@ export function deckProblems(strategy: DeckStrategy, deckCards: Iterable<string>
     steps(scope, line.steps, `line "${line.name}"`);
   });
   steps(scope, strategy.sequence, 'sequence');
+  card(scope, strategy.evolutionSearch, 'evolutionSearch');
   priorities(scope, strategy.priorities);
   attach(scope, strategy.attach);
   uses(scope, strategy.uses);

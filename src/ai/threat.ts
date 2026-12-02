@@ -1,7 +1,8 @@
 import { other } from '../engine/actions';
 import { estimateAttackDamage } from '../engine/effects';
 import { attackCostOf, effectiveHp, energyOn } from '../engine/passives';
-import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { threatCards } from './knowledge';
 import { isDamaged, shortfall } from './plan';
 
 /** What the opponent's board could do back. */
@@ -47,4 +48,18 @@ export function savedByHealing(state: GameState, me: PlayerId): 'active' | numbe
       threatTo(state, me, pokemon) < effectiveHp(state, pokemon),
   );
   return index < 0 ? null : index === 0 ? 'active' : index - 1;
+}
+
+/**
+ * Whether the opponent could Knock Out a fresh one of this card in one attack, with any card they can still
+ * have: in play, or not yet seen in their (open) deck list. Energy is not counted: over a game it will come.
+ * Weakness doubles the damage, as the game does; effects that add damage are not counted.
+ */
+export function couldKnockOut(state: GameState, me: PlayerId, card: CardDef): boolean {
+  const hp = card.hp ?? 0;
+  return threatCards(state, me).some((theirs) =>
+    (theirs.attacks ?? []).some(
+      (attack) => attack.damage * (card.weakness && theirs.type === card.weakness ? 2 : 1) >= hp,
+    ),
+  );
 }

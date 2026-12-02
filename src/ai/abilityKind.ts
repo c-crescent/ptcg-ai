@@ -1,7 +1,13 @@
 export type AbilityKind = 'search' | 'draw' | null;
 
-/** What an Ability does for the deck: it searches it, or it draws from it (a search that also draws is a search). */
+/**
+ * What an Ability does for the deck: it searches it, or it draws from it (a search that also draws is a search).
+ * Looking at the top cards of the deck (Metal Maker, Recon Directive) is a draw: it takes what chance deals, so
+ * it waits until the searches have thinned the deck.
+ */
 export function abilityKind(ability: { effect: string }): AbilityKind {
   if (/Search your deck/i.test(ability.effect)) return 'search';
-  return /\bdraws?\b/i.test(ability.effect) ? 'draw' : null;
+  return /\bdraws?\b|\blook at the top \d+ cards? of your deck/i.test(ability.effect)
+    ? 'draw'
+    : null;
 }

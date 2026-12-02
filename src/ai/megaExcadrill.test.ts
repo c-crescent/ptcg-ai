@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction } from '../engine/actions';
+import { applyAction, createInitialState } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { OPPONENT_DECKS } from '../opponents';
 import {
@@ -11,7 +11,7 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
-import { chooseAction } from './bot';
+import { chooseAction, chooseSetupAction } from './bot';
 import { energyGoal, planFor } from './plan';
 import { megaExcadrill } from './strategy/megaExcadrill';
 import { usableAttacks } from './situation';
@@ -144,6 +144,256 @@ describe('the Mega Excadrill plan', () => {
     });
     const found = taken(state, ['Mega Excadrill ex', 'Metang', 'Metagross']);
     expect(found.hand.sort()).toEqual(['Mega Excadrill ex', 'Metang']);
+  });
+
+  describe('Metal Maker pays the retreat', () => {
+    const METAL = named('Metal Energy');
+    /** Genesect ex in the way (no Energy), a ready Mega Excadrill ex and a Metang on the Bench; the top 4 are Energy. */
+    const blocked = (hp = 150) => {
+      const state = game(mon('Genesect ex'), [mon('Mega Excadrill ex', 3), mon('Metang')], [], {
+        turn: 3,
+        theirs: dummy(hp),
+      });
+      state.players.bot.deck = [METAL, METAL, METAL, METAL, ...state.players.bot.deck];
+      return state;
+    };
+
+    it('puts the Energy it finds on the Active, to pay the retreat, and then retreats', () => {
+      const used = applyAction(blocked(), {
+        type: 'UseAbility',
+        player: 'bot',
+        target: 1,
+        abilityIndex: 0,
+      });
+      let now = used;
+      for (let i = 0; i < 8 && now.pendingAttach; i += 1)
+        now = applyAction(now, chooseAction(now, 'bot'));
+      expect(now.players.bot.active!.energyCards.length).toBe(2); // Genesect ex retreats for 2
+      expect(
+        now.players.bot.bench.find((p) => p.card.name === 'Mega Excadrill ex')!.energyCards,
+      ).toHaveLength(3);
+      expect(chooseAction(now, 'bot')).toMatchObject({ type: 'Retreat', benchIndex: 0 });
+    });
+
+    it("pays the retreat with the turn's Energy when it is the last one needed", () => {
+      const state = game(mon('Genesect ex', 1), [mon('Mega Excadrill ex', 3)], [METAL], {
+        turn: 3,
+        theirs: dummy(990),
+      });
+      expect(chooseAction(state, 'bot')).toMatchObject({
+        type: 'AttachEnergy',
+        cardId: METAL,
+        target: 'active',
+      });
+    });
+
+    it('sets the attacker up first, and pays the retreat with what is left', () => {
+      const state = game(mon('Genesect ex'), [mon('Mega Excadrill ex', 1), mon('Metang')], [], {
+        turn: 3,
+        theirs: dummy(990),
+      });
+      state.players.bot.deck = [METAL, METAL, METAL, METAL, ...state.players.bot.deck];
+      let now = applyAction(state, {
+        type: 'UseAbility',
+        player: 'bot',
+        target: 1,
+        abilityIndex: 0,
+      });
+      for (let i = 0; i < 8 && now.pendingAttach; i += 1) {
+        now = applyAction(now, chooseAction(now, 'bot'));
+      }
+      const excadrill = now.players.bot.bench.find((p) => p.card.name === 'Mega Excadrill ex')!;
+      expect(excadrill.energyCards.length).toBeGreaterThanOrEqual(2); // ready to attack
+      expect(now.players.bot.active!.energyCards).toHaveLength(2); // the retreat
+    });
+  });
+
+  describe('thinning before Metal Maker', () => {
+    const METAL = named('Metal Energy');
+
+    it('plays the searches before looking at the top of the deck with Metal Maker', () => {
+      const state = game(mon('Beldum'), [mon('Metang'), mon('Genesect ex')], [TROLLEY, PETREL]);
+      // The Item that searches goes first; Metal Maker (bench 0) is not used while it is in hand.
+      expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: TROLLEY });
+    });
+
+    it('uses Metal Maker once nothing is left to search with', () => {
+      const state = game(mon('Beldum'), [mon('Metang'), mon('Genesect ex')], [METAL]);
+      expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseAbility', target: 0 });
+    });
+  });
+
+  describe('Kieran, with both choices weighed', () => {
+    const KIERAN = named('Kieran');
+    const play = (state: GameState) => {
+      let now = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: KIERAN });
+      for (let i = 0; i < 4 && now.pendingChoice; i += 1)
+        now = applyAction(now, chooseAction(now, 'bot'));
+      return now;
+    };
+
+    it('switches into a set-up Excadrill that waits behind a Metang that cannot retreat', () => {
+      const state = game(mon('Metang'), [mon('Mega Excadrill ex', 3)], [KIERAN], {
+        turn: 3,
+        theirs: dummy(150),
+      });
+      expect(play(state).players.bot.active!.card.name).toBe('Mega Excadrill ex');
+    });
+
+    it('takes the damage when the Active is the one attacking', () => {
+      const state = game(mon('Mega Excadrill ex', 3), [mon('Metang')], [KIERAN], {
+        turn: 3,
+        theirs: dummy(150),
+      });
+      const now = play(state);
+      expect(now.players.bot.active!.card.name).toBe('Mega Excadrill ex');
+    });
+  });
+
+  describe('a second Drilbur when the opponent can Knock Out one', () => {
+    // One place left on the Bench: the third Beldum or the second Drilbur.
+    const pick = (theirs: PokemonInPlay, list?: string[]) => {
+      const state = game(
+        mon('Genesect ex'),
+        [mon('Beldum'), mon('Drilbur'), mon('Beldum'), mon('Fezandipiti ex')],
+        [POFFIN],
+        { turn: 2, theirs },
+      );
+      // (The opponent's open list: Energy only, when nothing of theirs should be a threat.)
+      if (list) state.deckLists = { ...state.deckLists!, player: list };
+      const used = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: POFFIN });
+      const out = taken(used, ['Beldum', 'Drilbur']).state.players.bot.bench.map(
+        (p) => p.card.name,
+      );
+      return out;
+    };
+
+    it('takes the second Drilbur when their deck could Knock a Drilbur Out', () => {
+      expect(pick(dummy()).filter((name) => name === 'Drilbur')).toHaveLength(2);
+    });
+
+    it('takes the third Beldum when nothing in their deck could Knock a Drilbur Out', () => {
+      expect(
+        pick(dummy(), Array(40).fill(ENERGY)).filter((name) => name === 'Beldum'),
+      ).toHaveLength(3);
+    });
+  });
+
+  describe('the starting Active', () => {
+    const active = (hand: string[]) => {
+      let state = createInitialState(7, {
+        playerDeck: deckOf('Hydrapple'),
+        botDeck: deckOf('Mega Excadrill'),
+        deckNames: { player: 'Hydrapple', bot: 'Mega Excadrill' },
+      });
+      state = withHand(state, 'bot', hand.map(named));
+      state.players.bot.active = null;
+      const action = chooseSetupAction({ ...state, firstPlayer: 'bot' }, 'bot');
+      return action?.type === 'SetActive' ? CARD_DB[action.cardId].name : null;
+    };
+
+    it('is Drilbur over the other Basics', () => {
+      expect(active(['Beldum', 'Genesect ex', 'Drilbur', 'Fezandipiti ex'])).toBe('Drilbur');
+    });
+
+    it('is Beldum when there is no Drilbur', () => {
+      expect(active(['Genesect ex', 'Beldum', 'Mega Skarmory ex'])).toBe('Beldum');
+    });
+
+    it('is an ex Pokemon only when nothing else is in the hand', () => {
+      expect(active(['Genesect ex', 'Mega Skarmory ex'])).not.toBeNull();
+    });
+  });
+
+  describe('thinning with free searches', () => {
+    it("takes two cards with Genesect ex's search even when the board has no place for them", () => {
+      // One Beldum and a Metang already held: both Metang places are taken, but the deck is thinned all the same.
+      const state = game(mon('Genesect ex'), [mon('Beldum')], [named('Metang')]);
+      // (Only Metang left to find among the evolutions.)
+      state.players.bot.deck = state.players.bot.deck.filter(
+        (id) => !['Mega Excadrill ex', 'Metagross'].includes(CARD_DB[id].name),
+      );
+      const before = state.players.bot.deck.length;
+      const used = applyAction(state, {
+        type: 'UseAbility',
+        player: 'bot',
+        target: 'active',
+        abilityIndex: 0,
+      });
+      const after = taken(used, []).state;
+      expect(after.players.bot.hand).toHaveLength(3);
+      expect(after.players.bot.deck).toHaveLength(before - 2);
+    });
+  });
+
+  describe('the Basics, in the order of the evolutions', () => {
+    it('takes a Beldum and a Drilbur with Poffin, not two Beldum', () => {
+      const state = applyAction(game(mon('Genesect ex'), [], [POFFIN]), {
+        type: 'UseTrainer',
+        player: 'bot',
+        cardId: POFFIN,
+      });
+      expect(taken(state, ['Beldum', 'Drilbur']).bench.sort()).toEqual(['Beldum', 'Drilbur']);
+    });
+
+    it('takes the Basics before using Genesect ex to search for what evolves from them', () => {
+      const state = game(mon('Genesect ex'), [], [POFFIN]);
+      expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: POFFIN });
+    });
+
+    it('searches for the evolutions once the Basics are out', () => {
+      const state = game(mon('Genesect ex'), [mon('Beldum'), mon('Drilbur')], [POFFIN]);
+      state.players.bot.benchLimit = 2;
+      expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseAbility' });
+    });
+  });
+
+  describe("Genesect ex's search order", () => {
+    const search = (hand: string[], inPlay: PokemonInPlay[] = []) => {
+      const state = game(
+        mon('Drilbur'),
+        [mon('Genesect ex'), mon('Beldum'), mon('Beldum'), mon('Beldum'), ...inPlay],
+        hand.map(named),
+      );
+      const used = applyAction(state, {
+        type: 'UseAbility',
+        player: 'bot',
+        target: 0,
+        abilityIndex: 0,
+      });
+      const before = hand.slice();
+      const after = taken(used, [
+        'Mega Excadrill ex',
+        'Metang',
+        'Metagross',
+      ]).state.players.bot.hand.map((id) => CARD_DB[id].name);
+      for (const name of before) after.splice(after.indexOf(name), 1);
+      return after
+        .filter((name) => ['Mega Excadrill ex', 'Metang', 'Metagross'].includes(name))
+        .sort();
+    };
+
+    it("takes Basics with Brock's Scouting, not an evolution with nothing to evolve from", () => {
+      const state = applyAction(game(mon('Genesect ex'), [], [BROCK]), {
+        type: 'UseTrainer',
+        player: 'bot',
+        cardId: BROCK,
+      });
+      const found = taken(state, ['Beldum', 'Drilbur', 'Metang', 'Metagross', 'Mega Excadrill ex']);
+      expect([...found.hand, ...found.bench].sort()).toEqual(['Beldum', 'Drilbur']);
+    });
+
+    it('takes the first Metang and the first Excadrill from an empty hand', () => {
+      expect(search([])).toEqual(['Mega Excadrill ex', 'Metang']);
+    });
+
+    it('moves on to the Excadrill and a second Metang when a Metang is held', () => {
+      expect(search(['Metang'])).toEqual(['Mega Excadrill ex', 'Metang']);
+    });
+
+    it('takes the second and third Metang when the first of each is held', () => {
+      expect(search(['Metang', 'Mega Excadrill ex'])).toEqual(['Metang', 'Metang']);
+    });
   });
 
   it('evolves Beldum into Metang, then sends Metal Maker Energy to Excadrill', () => {

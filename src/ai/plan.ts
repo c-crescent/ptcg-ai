@@ -43,6 +43,7 @@ export function rulesFor(plan: DeckStrategy | null): DeckStrategy {
   const rules: DeckStrategy = {
     ...base,
     uses: [...(base.uses ?? []), ...GENERAL_STRATEGY.uses],
+    lines: [...(base.lines ?? []), ...GENERAL_STRATEGY.lines],
     priorities: {
       ...base.priorities,
       // (General discards are dead cards, which go before a deck's own preferences.)
@@ -136,6 +137,7 @@ export function boardSlots(plan: DeckStrategy, state: GameState, me: PlayerId): 
     p && !(isDamaged(state, p) && plan.swapWhenDamaged?.includes(p.card.name)) ? [p.card.name] : [],
   );
   const slots: Slot[] = (plan.board ?? []).flatMap((piece, rank) => {
+    if (!holds(state, me, plan, piece.when)) return [];
     // (One already in play keeps its place; no new one is looked for.)
     const spent =
       noMoreOf(state, me, plan, piece.card) && !free.includes(piece.card) ? 0 : (piece.count ?? 1);
@@ -157,13 +159,18 @@ export function boardSlots(plan: DeckStrategy, state: GameState, me: PlayerId): 
  * How much the board wants this Pokemon card now (lower is more), or null if it doesn't: it starts an empty
  * slot's line, or is the next stage for a slot's occupant.
  */
-export function boardWant(slots: Slot[], card: CardDef): number | null {
-  const wanted = slots.filter((slot) => {
-    const line = [slot.card, ...preEvolutions(slot.card)];
-    if (!line.includes(card.name)) return false;
-    return card.evolvesFrom ? slot.occupant === card.evolvesFrom : slot.occupant === null;
-  });
-  return wanted.length > 0 ? Math.min(...wanted.map((slot) => slot.rank)) : null;
+export function boardWant(slots: Slot[], card: CardDef, taken = 0): number | null {
+  const wanted = slots
+    .filter((slot) => {
+      const line = [slot.card, ...preEvolutions(slot.card)];
+      if (!line.includes(card.name)) return false;
+      return card.evolvesFrom ? slot.occupant === card.evolvesFrom : slot.occupant === null;
+    })
+    .map((slot) => slot.rank)
+    .sort((a, b) => a - b);
+  // (`taken` copies are spoken for already: the next one fills the next place, so a second Beldum ranks where
+  // the third Metang does and a Drilbur can come before it.)
+  return wanted.length > 0 ? wanted[Math.min(taken, wanted.length - 1)] : null;
 }
 
 /** How much of an attack's cost these Energy leave unpaid. */

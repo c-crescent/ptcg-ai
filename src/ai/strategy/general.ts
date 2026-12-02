@@ -44,6 +44,22 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     ],
   },
   attach: [],
+  lines: [
+    {
+      name: 'Pay the retreat to bring up a set-up attacker',
+      when: { attackerWaiting: true },
+      steps: [
+        {
+          move: 'attachEnergy',
+          to: 'active',
+          note: "An attacker with all it needs is on the Bench behind a Pokemon that cannot pay to retreat: the Energy (the turn's attachment, an Ability's like Metal Maker) goes to the Active, so far as it completes the retreat.",
+        },
+        { move: 'retreat', note: 'The attacker comes up' },
+        { move: 'attack' },
+      ],
+      note: 'Energy spent on the retreat is cheaper than a turn without the attack.',
+    },
+  ],
   uses: [
     {
       card: 'Lunatone',

@@ -1,6 +1,8 @@
-import type { DeckStrategy } from './types';
+import type { Condition, DeckStrategy } from './types';
 
 const late = { late: true };
+/** Something in the opponent's deck could Knock Out a Drilbur (70 HP) in one attack: true against most decks. */
+const threatensDrilbur: Condition = { opponentKnocksOut: 'Drilbur' };
 
 /**
  * Mega Excadrill, as described (the notes are the instructions' own words).
@@ -15,6 +17,15 @@ export const megaExcadrill: DeckStrategy = {
   // and Drilbur's Call for Family attack to set up the ideal bench."
   opening: ['Precious Trolley', 'Buddy-Buddy Poffin', "Brock's Scouting"],
   priorities: {
+    // Drilbur starts Active: its Call for Family finds more Basics, and it is the one that evolves into Mega
+    // Excadrill by turn 2. Then Beldum (the Metang line); the rest follow the general order.
+    setupActive: [
+      {
+        card: 'Drilbur',
+        note: 'Call for Family searches for more Basics; evolves into the main attacker',
+      },
+      { card: 'Beldum' },
+    ],
     // "Brock's Scouting (prefers to find Genesect +1)": Genesect ex first while it is not out, even before the
     // Excadrill the turn would otherwise be waiting on: it finds that one itself next turn.
     search: [
@@ -25,6 +36,16 @@ export const megaExcadrill: DeckStrategy = {
       },
     ],
   },
+  // Genesect ex's search: the first Metang (to start Metal Maker), the first Excadrill, the second and third Metang,
+  // the second Excadrill, then Metagross. A copy already in hand or in play takes its place, and the rest move up.
+  evolutionSearch: [
+    'Metang',
+    'Mega Excadrill ex',
+    'Metang',
+    'Metang',
+    'Mega Excadrill ex',
+    'Metagross',
+  ],
   // "3 Beldums, 1 Genesect, 1-2 Drilburs." Genesect first: it is what finds the evolutions, and what Brock's
   // Scouting is for.
   // (Final forms, as in the other decks: each claims its own line, so a Beldum is looked for and evolved into
@@ -33,9 +54,16 @@ export const megaExcadrill: DeckStrategy = {
     { card: 'Genesect ex' },
     { card: 'Metang', note: 'from Beldum: evolve as fast as possible, to start Metal Maker' },
     { card: 'Mega Excadrill ex', note: 'from Drilbur' },
-    { card: 'Metang', count: 2, note: 'the other two Beldum' },
+    { card: 'Metang', note: 'the second Beldum' },
     {
       card: 'Mega Excadrill ex',
+      when: threatensDrilbur,
+      note: 'The opponent can Knock Out a Drilbur: a second one ahead of the third Beldum (or both, with room)',
+    },
+    { card: 'Metang', note: 'the third Beldum' },
+    {
+      card: 'Mega Excadrill ex',
+      when: { not: threatensDrilbur },
       note: 'a second Drilbur when there is room; Call for Family fills the Bench too',
     },
   ],
@@ -70,6 +98,25 @@ export const megaExcadrill: DeckStrategy = {
   // Not yet built: choosing the target of Cruel Arrow and Sonic Ripper. "Fezandipiti: early game important Bench
   // pieces it can kill in 1 hit, like Drakloak. Skarmory: to take the last Prizes." Both currently take the
   // weakest target (see `weakestFirst` in the engine's choice handlers).
+  lines: [
+    {
+      name: 'Metal Maker pays the retreat',
+      // The general line (pay the retreat to bring up a set-up attacker), with Metal Maker as its source: once
+      // Excadrill has the Energy to Knock Out the opponent's Active but Genesect ex or Metang is in the way.
+      when: { attackerWaiting: true },
+      steps: [
+        { move: 'useAbility', cards: 'Metang', note: 'Metal Maker: look at the top 4 cards' },
+        {
+          move: 'attachEnergy',
+          to: 'active',
+          note: 'The Metal Energy found goes to the current Active, up to its retreat cost, to be discarded',
+        },
+        { move: 'retreat', note: 'Mega Excadrill ex comes up' },
+        { move: 'attack', note: 'and Knocks Out' },
+      ],
+      note: 'Energy for the retreat comes from Metal Maker, so Excadrill keeps all of its own.',
+    },
+  ],
   attacks: [
     {
       pokemon: 'Genesect ex',

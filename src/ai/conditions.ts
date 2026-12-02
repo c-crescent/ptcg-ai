@@ -1,12 +1,13 @@
-import { CARD_DB } from '../cards/data';
+import { CARD_DB, CARD_LIST } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
 import { canPlayTrainer, other } from '../engine/actions';
 import { abilityKind } from './abilityKind';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
+import { retreatShortfall } from './moves';
 import { benchNeedsEnergy, isLateGame } from './plan';
 import { settingUp } from './situation';
 import { listKnown, threatCards } from './knowledge';
-import { savedByHealing } from './threat';
+import { couldKnockOut, savedByHealing } from './threat';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { CardKind, CardSelector, Condition, DeckStrategy, Range } from './strategy/types';
 
@@ -60,6 +61,8 @@ export const SUPPORTED = [
   'turn',
   'late',
   'benchNeedsEnergy',
+  'attackerWaiting',
+  'opponentKnocksOut',
   'handSize',
   'abilityReady',
   'healWouldSave',
@@ -134,6 +137,15 @@ export function holds(
   if ('late' in when) return isLateGame(state) === when.late;
   if ('benchNeedsEnergy' in when) {
     return benchNeedsEnergy(state, me, plan) === when.benchNeedsEnergy;
+  }
+  if ('opponentKnocksOut' in when) {
+    const card = CARD_LIST.find(
+      (c) => c.name === when.opponentKnocksOut && c.supertype === 'Pokemon',
+    );
+    return !!card && couldKnockOut(state, me, card);
+  }
+  if ('attackerWaiting' in when) {
+    return retreatShortfall(state, me, plan) > 0 === when.attackerWaiting;
   }
   if ('handSize' in when) {
     const side = when.of === 'opponent' ? other(me) : me;

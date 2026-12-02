@@ -17,7 +17,7 @@ import {
   retreatUnavailableReason,
   type Action,
 } from '../engine/actions';
-import { CARD_DB } from '../cards/data';
+import { CARD_DB, CARD_LIST } from '../cards/data';
 import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyOn } from '../engine/passives';
 import { heldAttachable } from '../engine/choice';
@@ -49,6 +49,7 @@ import {
   mayEvolve,
   mayUseAbility,
   planPicks,
+  retreatShortfall,
   retreatsFree,
   shouldStepBack,
   switchTarget,
@@ -67,6 +68,7 @@ import {
 } from './situation';
 import {
   abilityKind,
+  canFetch,
   neededCard,
   orderForNeed,
   worksOnlyActive,
@@ -113,6 +115,7 @@ function searchScore(
   plan: DeckStrategy,
   cardId: string,
   toHand: boolean,
+  copy = 0,
 ): number {
   const card = CARD_DB[cardId];
   const held = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
@@ -124,6 +127,24 @@ function searchScore(
   if (first >= 0 && !held) return first - 400;
   // The one card the turn is waiting on comes before everything else.
   if (neededCard(state, me, plan)?.finds(cardId)) return -300;
+  // Evolutions in the plan's order, each copy in hand or in play filling one of its places. Only once what it
+  // evolves from is in play or in hand: otherwise the Basics come first and the evolution has nowhere to go.
+  const side = state.players[me];
+  const base = card.evolvesFrom;
+  const hasBase =
+    !!base &&
+    (side.hand.some((id) => CARD_DB[id].name === base) ||
+      [side.active, ...side.bench].some((p) => p?.card.name === base));
+  if (toHand && hasBase && plan.evolutionSearch) {
+    const have =
+      side.hand.filter((id) => CARD_DB[id].name === card.name).length +
+      [side.active, ...side.bench].filter((p) => p?.card.name === card.name).length;
+    let seen = 0;
+    const place = plan.evolutionSearch.findIndex(
+      (name) => name === card.name && ++seen > have + copy,
+    );
+    if (place >= 0) return place - 200;
+  }
   const preferred = (plan.priorities?.search ?? []).findIndex(
     (entry) => matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
   );
@@ -135,11 +156,13 @@ function searchScore(
   if (isLateGame(state) && isLiability(plan, card) && givesUpTheGame(state, me, card)) return 1000;
   // A copy already in hand does the job.
   if (inHand) return 250;
-  const want = boardWant(boardSlots(plan, state, me), card);
+  const heldCopies = toHand
+    ? state.players[me].hand.filter((id) => CARD_DB[id].name === card.name).length
+    : 0;
+  const want = boardWant(boardSlots(plan, state, me), card, copy + heldCopies);
   // Meowth ex, to fetch the Supporter that sets up the next turn (after the board's key pieces).
   if (toHand && card.name === 'Meowth ex' && meowthWorthFetching(state, me)) return 2.5;
   // A Basic taken to the hand with no space on the Bench (counting the Basics already held) can't be played.
-  const side = state.players[me];
   const homeless =
     toHand &&
     !card.evolvesFrom &&
@@ -218,16 +241,29 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   const plan = planFor(state, me);
   const choices = searchChoices(state, search);
   const toHand = search.destination === 'hand';
+  // A free search (an Ability, with no cost but its use) takes all it may even for cards the board has no place
+  // for yet: what leaves the deck is a dead card the next draw can't hit.
+  const free = toHand && CARD_LIST.some((c) => c.abilities?.some((a) => a.name === search.source));
   // Last-Ditch Catch fetching the Boss the turn's Knock Out needs.
   const bossWanted =
     search.source === 'Last-Ditch Catch' &&
     bestLine(state, me, { fetching: true })?.source === 'boss';
-  const score = (cardId: string) => {
+  // The nth copy of a card among the choices (the plan's order counts copies).
+  const copies = new Map<string, number>();
+  const copyOf = new Map<number, number>();
+  for (const choice of choices) {
+    const n = copies.get(CARD_DB[choice.cardId].name) ?? 0;
+    copies.set(CARD_DB[choice.cardId].name, n + 1);
+    copyOf.set(choice.index, n);
+  }
+  const score = (cardId: string, copy = 0) => {
     if (bossWanted && CARD_DB[cardId].name === "Boss's Orders") return -1000;
-    if (plan) return searchScore(state, me, plan, cardId, toHand);
+    if (plan) return searchScore(state, me, plan, cardId, toHand, copy);
     return CARD_DB[cardId].supertype === 'Pokemon' ? 204.5 : otherScore(state, me, cardId);
   };
-  choices.sort((a, b) => score(a.cardId) - score(b.cardId));
+  choices.sort(
+    (a, b) => score(a.cardId, copyOf.get(a.index)) - score(b.cardId, copyOf.get(b.index)),
+  );
   for (const choice of choices) {
     if (picks.length >= max) break;
     if (!choice.valid) continue;
@@ -240,6 +276,7 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
     if (unwanted) continue;
     if (
       plan &&
+      !free &&
       picks.length >= searchLimits(state, search).min &&
       overfilled(state, me, plan, choice.cardId, picks, search.destination)
     ) {
@@ -276,6 +313,26 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
 }
 
 /**
+ * How many Energy a line of the rules (see `lines`) still wants on the Active to pay its retreat, for a set-up
+ * attacker on the Bench to come up; 0 when no line applies.
+ */
+function retreatEnergyWanted(state: GameState, me: PlayerId, plan: DeckStrategy | null): number {
+  if (!plan) return 0;
+  const rules = rulesFor(plan);
+  const applies = (rules.lines ?? []).some((line) => {
+    const attach = line.steps.findIndex(
+      (step) => step.move === 'attachEnergy' && step.to === 'active',
+    );
+    return (
+      attach >= 0 &&
+      line.steps.slice(attach + 1).some((step) => step.move === 'retreat') &&
+      holds(state, me, plan, line.when)
+    );
+  });
+  return applies ? retreatShortfall(state, me, plan) : 0;
+}
+
+/**
  * Where a held Energy (Metal Maker's, in any way you like) goes: toward an attacker, as the turn's own
  * attachment would, otherwise the Active.
  */
@@ -283,6 +340,7 @@ function attachTarget(state: GameState, me: PlayerId, cardId: string): 'active' 
   const plan = planFor(state, me);
   if (!plan) return 'active';
   const side = state.players[me];
+  if (retreatEnergyWanted(state, me, plan) > 0) return 'active';
   const probe: GameState = {
     ...state,
     pendingAttach: null,
@@ -660,6 +718,21 @@ function nextAbility(
 ): Action | null {
   const player = state.players[me];
   const found: { action: Action; kind: AbilityKind }[] = [];
+  // An Evolution search waits for the Basics it evolves from (Poffin, Trolley, a Basic in hand), so it sees them.
+  const basicsComing =
+    gated &&
+    player.bench.length < player.benchLimit &&
+    (basicToBench(state, me) !== null ||
+      player.hand.some(
+        (id) =>
+          CARD_DB[id].subtypes?.includes('Item') &&
+          player.deck.some(
+            (target) =>
+              isBasicPokemon(CARD_DB[target]) &&
+              canFetch(id, target) &&
+              /onto your Bench/i.test(CARD_DB[id].text ?? ''),
+          ),
+      ));
   const targets: ('active' | number)[] = ['active', ...player.bench.map((_, index) => index)];
   for (const target of targets) {
     if (onlyActive && target !== 'active') continue;
@@ -668,6 +741,7 @@ function nextAbility(
       const ability = pokemon!.card.abilities![index];
       if (
         !BOT_HOLDS_ABILITIES.has(ability.name) &&
+        !(basicsComing && /search your deck for[^.]*Evolution/i.test(ability.effect)) &&
         (!onlyActive || worksOnlyActive(ability)) &&
         mayUseAbility(state, me, rulesFor(plan), pokemon!) &&
         abilityUnavailableReason(state, me, target, index) === null
@@ -795,6 +869,11 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   // paid for, or a Supporter about to shuffle it away with the rest of the hand.
   const attachment = (): Action | null => {
     if (!active || state.turnFlags.energyAttached) return null;
+    // The turn's Energy pays the retreat when it is the last one needed, so a set-up attacker can come up.
+    const toRetreat = player.hand.find((id) => CARD_DB[id].supertype === 'Energy');
+    if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
+      return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
+    }
     const toAttacker = plan
       ? attackerEnergy(state, me, plan, (cardId) => knockOutWith(state, me, cardId))
       : null;

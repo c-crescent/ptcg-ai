@@ -11,7 +11,7 @@ import {
 import { isDeadCard } from './fodder';
 import { savedByHealing } from './threat';
 import { isBasicEnergyOfType } from '../engine/helpers';
-import { retreatCostOf } from '../engine/passives';
+import { energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
 import { attackOutcome } from './outcome';
@@ -95,6 +95,18 @@ export function wantedSwap(
     })
     .sort((a, b) => a.rank - b.rank);
   return options[0]?.index ?? null;
+}
+
+/**
+ * How many more Energy the Active needs to retreat into the Pokemon the plan wants up (a set-up attacker), when
+ * that is the only thing in the way; 0 otherwise.
+ */
+export function retreatShortfall(state: GameState, me: PlayerId, plan: DeckStrategy): number {
+  const active = state.players[me].active;
+  if (!active || state.turnFlags.retreated) return 0;
+  const to = wantedSwap(state, me, plan);
+  if (to === null || !retreatUnavailableReason(state, me, to)?.startsWith('Needs')) return 0;
+  return Math.max(0, retreatCostOf(state, me, active).cost - energyOn(state, active).length);
 }
 
 /** An effect or Special Condition holds the Active in place (not just a lack of Energy). */
@@ -370,7 +382,20 @@ export function planPicks(
     );
     return index >= 0 ? [index] : null;
   }
-  if (choice.handler === 'switchOwn' && choice.source === 'Switch') {
+  if (choice.handler === 'kieran') {
+    // Both modes weighed: the switch when a Pokemon the plan wants Active waits on the Bench (the retreat having
+    // failed, or Kieran would not be played), otherwise the damage, which only counts if the Active can attack.
+    const labels = choice.options.map((option) => (option.kind === 'mode' ? option.label : ''));
+    const switchAt = labels.findIndex((label) => /^Switch/.test(label));
+    const boostAt = labels.findIndex((label) => /damage/.test(label));
+    const wanted = wantedSwap(state, me, plan, { trapped: isTrapped(state, me) });
+    if (switchAt >= 0 && wanted !== null) return [switchAt];
+    return [boostAt >= 0 ? boostAt : 0];
+  }
+  if (
+    choice.handler === 'switchOwn' &&
+    (choice.source === 'Switch' || choice.source === 'Kieran')
+  ) {
     const target =
       wantedSwap(state, me, plan, { trapped: isTrapped(state, me) }) ??
       switchTarget(state, me, plan);
