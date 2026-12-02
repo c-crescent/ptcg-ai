@@ -31,6 +31,9 @@ interface GameStore {
   /** Board animations and the bot's pauses between actions (the menu's "No animations" turns both off). */
   animations: boolean;
   setAnimations: (on: boolean) => void;
+  /** Testing aid: show the bot's hand face up on the board (the menu's "Show bot's hand"). */
+  showBotHand: boolean;
+  setShowBotHand: (on: boolean) => void;
   view: View;
   deck: string[];
   deckName: string;
@@ -146,6 +149,15 @@ export const BOT_ACTION_DELAY_MS = 1000;
 let gameGeneration = 0;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+const SHOW_BOT_HAND_KEY = 'ptcg-show-bot-hand';
+function loadShowBotHand(): boolean {
+  try {
+    return localStorage.getItem(SHOW_BOT_HAND_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+
 const ANIMATIONS_KEY = 'ptcg-animations';
 function loadAnimations(): boolean {
   try {
@@ -197,6 +209,15 @@ export const useGameStore = create<GameStore>((set, get) => {
     state: createInitialState(newSeed()),
     busy: false,
     animations: loadAnimations(),
+    showBotHand: loadShowBotHand(),
+    setShowBotHand: (on) => {
+      try {
+        localStorage.setItem(SHOW_BOT_HAND_KEY, on ? 'on' : 'off');
+      } catch {
+        // storage blocked: the choice just lasts for this session
+      }
+      set({ showBotHand: on });
+    },
     setAnimations: (on) => {
       try {
         localStorage.setItem(ANIMATIONS_KEY, on ? 'on' : 'off');
