@@ -263,9 +263,13 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
   const where = (when: Parameters<typeof holds>[3]) =>
     decks.filter((deck) => holds(against(deck), 'bot', alakazam, when));
 
-  it('benches Clefairy ex early against big Dragon decks', () => {
+  it('benches Clefairy ex early against big Pokemon Weak to [P]: Dragons (Fairy Zone), Mega Lucario ex, Annihilape', () => {
     expect(where(benchRule("Lillie's Clefairy ex"))).toContain('Dragapult');
-    expect(where(benchRule("Lillie's Clefairy ex"))).not.toContain('Mega Lucario');
+    expect(where(benchRule("Lillie's Clefairy ex")).sort()).toEqual([
+      'Dragapult',
+      'Mega Lucario',
+      'Slowking',
+    ]);
   });
 
   it('plays Nighttime Mine against Tera decks', () => {
@@ -326,7 +330,7 @@ describe("Lillie's Clefairy ex with Lillie's Pearl (Alakazam Dudunsparce)", () =
   const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
   const turn = (hand: string[], hp: number) => {
     const state = game(mon('Alakazam', 1), [mon('Abra')], hand, hp);
-    state.deckLists = { player: deckOf('Mega Lucario'), bot: deckOf(DECK) };
+    state.deckLists = { player: deckOf('Mega Excadrill'), bot: deckOf(DECK) };
     state.turnFlags.energyAttached = true;
     return state;
   };
@@ -351,7 +355,7 @@ describe("Lillie's Clefairy ex with Lillie's Pearl (Alakazam Dudunsparce)", () =
     expect(benches(turn([CLEFAIRY, PEARL, ...Array(6).fill(PSYCHIC)], 160))).toBe(false);
   });
 
-  it('is held without a Pearl (against a deck that is not Dragon)', () => {
+  it('is held without a Pearl (against a deck not Weak to [P])', () => {
     expect(benches(turn([CLEFAIRY, ...Array(7).fill(PSYCHIC)], 100))).toBe(false);
   });
 });

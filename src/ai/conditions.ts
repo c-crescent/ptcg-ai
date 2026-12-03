@@ -51,7 +51,8 @@ export function matches(plan: DeckStrategy, selector: CardSelector, cardId: stri
         (selector.hp.min === undefined || card.hp >= selector.hp.min) &&
         (selector.hp.max === undefined || card.hp <= selector.hp.max))) &&
     (selector.ability === undefined || !!card.abilities?.length === selector.ability) &&
-    (selector.tera === undefined || isTera(card) === selector.tera)
+    (selector.tera === undefined || isTera(card) === selector.tera) &&
+    (selector.weakness === undefined || card.weakness === selector.weakness)
   );
 }
 

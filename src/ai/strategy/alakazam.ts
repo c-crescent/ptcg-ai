@@ -1,11 +1,26 @@
 import type { Condition, DeckStrategy } from './types';
 
-/** A big Dragon deck: a Dragon Pokemon ex or Stage 2 in the opponent's cards (Fairy Zone makes it Weak to [P]). */
-const dragonDeck: Condition = {
-  any: [
-    { count: { kind: 'Stage 2 Pokemon', type: 'Dragon' }, in: 'remaining', of: 'opponent' },
-    { count: { kind: 'Pokemon', type: 'Dragon', ex: true }, in: 'remaining', of: 'opponent' },
-  ],
+/**
+ * The opponent's big Pokemon (ex or Stage 2) are Weak to [P], so Full Moon Rondo does double: Dragons by Fairy Zone
+ * (Dragapult ex), or by their own Weakness (Mega Lucario ex, Annihilape). Powerful Hand places damage counters, which
+ * Weakness doesn't change: there Lillie's Clefairy ex is the better attacker.
+ */
+const weakToClefairy: Condition = {
+  any: (['Stage 2 Pokemon', 'Pokemon'] as const).flatMap((kind) => {
+    const ex = kind === 'Pokemon' ? { ex: true } : {};
+    return [
+      {
+        count: { kind, type: 'Dragon' as const, ...ex },
+        in: 'remaining' as const,
+        of: 'opponent' as const,
+      },
+      {
+        count: { kind, weakness: 'Psychic' as const, ...ex },
+        in: 'remaining' as const,
+        of: 'opponent' as const,
+      },
+    ];
+  }),
 };
 /** A Tera Pokemon in the opponent's cards (Nighttime Mine makes its attacks cost [C] more). */
 const teraDeck: Condition = {
@@ -57,8 +72,8 @@ export const alakazam: DeckStrategy = {
     { card: 'Genesect', note: 'always early, with a Tool for ACE Nullifier' },
     {
       card: "Lillie's Clefairy ex",
-      when: { any: [dragonDeck, { count: "Lillie's Pearl", in: 'hand' }] },
-      note: 'Against big Dragon decks, or with a Pearl to attach (then worth 1 Prize)',
+      when: { any: [weakToClefairy, { count: "Lillie's Pearl", in: 'hand' }] },
+      note: 'Against big Pokemon Weak to [P] (Dragons by Fairy Zone), or with a Pearl to attach (then worth 1 Prize)',
     },
     { card: 'Alakazam', note: 'more Abra: Dudunsparce frees Bench space' },
   ],
@@ -116,14 +131,14 @@ export const alakazam: DeckStrategy = {
       card: "Lillie's Clefairy ex",
       when: {
         any: [
-          dragonDeck,
+          weakToClefairy,
           { all: [{ count: 'Alakazam', in: 'play' }, { handShortOfKnockOut: true }] },
           // With Lillie's Pearl to attach, it is worth only 1 Prize. (The hand floor keeps both the Clefairy and the
           // Pearl in hand when playing them would cost a Powerful Hand Knock Out: see handAttack.ts.)
           { count: "Lillie's Pearl", in: 'hand' },
         ],
       },
-      note: 'Early against big Dragon decks (Fairy Zone), with a Pearl to attach, or once Alakazam falls short of the Knock Out',
+      note: 'Early against big Pokemon Weak to [P] (Dragons by Fairy Zone), with a Pearl to attach, or once Alakazam falls short of the Knock Out',
     },
     { card: 'Shaymin', when: { benchSnipers: true }, note: 'Flower Curtain against Bench damage' },
     {

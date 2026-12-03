@@ -65,6 +65,8 @@ export type CardSelector =
       ability?: boolean;
       /** A Tera Pokemon, or not. */
       tera?: boolean;
+      /** A Pokemon with this printed Weakness. */
+      weakness?: EnergyType;
     };
 
 /** Inclusive; a missing end is open. */
