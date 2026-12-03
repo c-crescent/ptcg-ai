@@ -737,6 +737,9 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     !HOLDS_A_SPACE.has(CARD_DB[id].name) || room >= 2 || player.bench.length === 0;
   const needed = allowed.find((id) => abilityNeeded(state, me, plan, CARD_DB[id].name) && fits(id));
   if (needed) return needed;
+  // A deck that sets up all game benches these whenever there is room (see `keepBenching`).
+  const restock = allowed.find((id) => plan.keepBenching?.includes(CARD_DB[id].name));
+  if (restock) return restock;
   const spare = player.benchLimit - player.bench.length > toFill;
   const found = spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
   // A key-attack deck's lone Active: any Basic is benched rather than lose the game to one Knock Out, the fewest

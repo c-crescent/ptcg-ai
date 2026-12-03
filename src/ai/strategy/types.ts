@@ -362,6 +362,11 @@ export interface DeckStrategy {
    * in play the hand is hoarded down to the cards a Knock Out needs (see `handAttack.ts`).
    */
   handAttack?: { pokemon: CardName; attack: string; perCard: number };
+  /**
+   * Basics benched whenever there is room, beyond what the board asks for: the deck sets up all game (Alakazam:
+   * Abra and Dunsparce, since Run Away Draw and Teleporter keep freeing the Bench). The hand floor still applies.
+   */
+  keepBenching?: CardName[];
   /** Energy goes to preparing a main attacker before arming a secondary one, unless that gets a Knock Out. */
   buildMainFirst?: boolean;
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */

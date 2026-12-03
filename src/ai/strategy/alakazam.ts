@@ -152,6 +152,9 @@ export const alakazam: DeckStrategy = {
     { card: 'Alakazam', note: 'more Abra: Dudunsparce frees Bench space' },
   ],
   attackers: { main: ['Alakazam'], secondary: ["Lillie's Clefairy ex"] },
+  // Setting up never ends: Run Away Draw and Teleporter keep freeing the Bench, and more Abra and Dunsparce mean
+  // more Psychic Draw and Run Away Draw (more cards, more damage). Benched whenever there is room.
+  keepBenching: ['Abra', 'Dunsparce'],
   // Hoard the hand for Powerful Hand: play only what setup or the Knock Out needs (see handAttack.ts).
   handAttack: { pokemon: 'Alakazam', attack: 'Powerful Hand', perCard: 20 },
   // Alakazam stays the main attacker: Clefairy ex is charged with what is spare.

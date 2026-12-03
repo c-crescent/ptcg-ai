@@ -74,6 +74,23 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 ## Missing features to build
 1. Matchup conditions: the opponent has [N] / Tera / snipe or counter-placement cards.
 
+## Setting up all game (2026-12-03)
+User's instruction: Run Away Draw, Teleporter and recovery keep freeing the Bench, so the deck is always setting up, to draw more and do more damage.
+- **Setup flag:** `settingUp` was already on for 100% of the bot's turns through turn 10 (probe over 180 games). The board (3 Alakazam lines, 2 Dudunsparce, Genesect, sometimes Clefairy ex) is rarely all in play, and Run Away Draw keeps reopening Dudunsparce's places. So nothing that keys on it turns off.
+- **Where building did stop:** on 22% of turns the bot ended with Bench room and an Abra or Dunsparce in hand. The hand floor accounted for only some of those; 182 holds had no floor reason. They were all Dunsparce, kept off the Bench by two general rules:
+  1. Open places are reserved for missing board pieces, so no "extra" Dunsparce goes down.
+  2. Late in the game, a 70-HP non-attacker is a liability (an easy gust target).
+- **`keepBenching: ['Abra', 'Dunsparce']`:** these are benched whenever there's room, under the hand floor, beyond what the board asks for. This handles (1).
+- **Late-game Dunsparce, (2), not changed yet:** bypassing the liability rule cut the unexplained holds from 182 to 2 and raised the average Bench from 3.75 to 4.08. 1,000 games:
+
+  | Variant | Mega Excadrill | Mega Lucario | Dragapult |
+  |---|---|---|---|
+  | Before | 37.9 | 48.5 | 42.0 |
+  | `keepBenching` only (committed) | 38.7 | 47.7 | 42.8 |
+  | plus late-game Dunsparce | 36.2 | 46.7 | 42.5 |
+
+  The late-game part costs about 2 points against Mega Excadrill and Mega Lucario. That's within noise, but it matches the liability rule's reason. Waiting for the user to decide.
+
 ## Digging for the KO (built 2026-12-03)
 - `drawsToCome` counts the cards the hand can still gain this turn, net of what's played for them:
   - Run Away Draw: +3 each;

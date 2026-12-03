@@ -675,3 +675,22 @@ describe("Abra's Teleporter as a pivot (Alakazam Dudunsparce)", () => {
     expect(after.players.bot.prizes.length).toBeLessThan(state.players.bot.prizes.length);
   });
 });
+
+describe('setting up all game (Alakazam Dudunsparce)', () => {
+  it('benches Dunsparce with room to spare even when the board has no place left for it', () => {
+    // The board's two Dudunsparce places are filled; a third Dunsparce still goes down.
+    const dud = byId('TEF-129');
+    let state = game(mon('Alakazam', 1), [dud, dud], [DUNSPARCE, ...Array(6).fill(PSYCHIC)], 30);
+    state.turnFlags.energyAttached = true;
+    state.players.bot.deck = []; // (No Run Away Draw to free a board place first.)
+    let benched = false;
+    for (let i = 0; i < 12 && state.turn === 'bot' && !benched; i += 1) {
+      const action =
+        state.phase === 'promotion' ? choosePromotion(state, 'bot')! : chooseAction(state, 'bot');
+      benched = action.type === 'PlayBasicToBench' && action.cardId === DUNSPARCE;
+      if (action.type === 'Attack' || action.type === 'EndTurn') break;
+      state = applyAction(state, action);
+    }
+    expect(benched).toBe(true);
+  });
+});
