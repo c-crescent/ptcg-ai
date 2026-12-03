@@ -55,6 +55,11 @@ export const alakazam: DeckStrategy = {
     { card: 'Alakazam', note: 'the second Abra line' },
     { card: 'Dudunsparce', note: 'the second Dunsparce' },
     { card: 'Genesect', note: 'always early, with a Tool for ACE Nullifier' },
+    {
+      card: "Lillie's Clefairy ex",
+      when: { any: [dragonDeck, { count: "Lillie's Pearl", in: 'hand' }] },
+      note: 'Against big Dragon decks, or with a Pearl to attach (then worth 1 Prize)',
+    },
     { card: 'Alakazam', note: 'more Abra: Dudunsparce frees Bench space' },
   ],
   attackers: { main: ['Alakazam'], secondary: ["Lillie's Clefairy ex"] },
@@ -113,9 +118,12 @@ export const alakazam: DeckStrategy = {
         any: [
           dragonDeck,
           { all: [{ count: 'Alakazam', in: 'play' }, { handShortOfKnockOut: true }] },
+          // With Lillie's Pearl to attach, it is worth only 1 Prize. (The hand floor keeps both the Clefairy and the
+          // Pearl in hand when playing them would cost a Powerful Hand Knock Out: see handAttack.ts.)
+          { count: "Lillie's Pearl", in: 'hand' },
         ],
       },
-      note: 'Early against big Dragon decks (Fairy Zone); otherwise once Alakazam falls short of the Knock Out',
+      note: 'Early against big Dragon decks (Fairy Zone), with a Pearl to attach, or once Alakazam falls short of the Knock Out',
     },
     { card: 'Shaymin', when: { benchSnipers: true }, note: 'Flower Curtain against Bench damage' },
     {

@@ -319,3 +319,39 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
     ).toBe(false);
   });
 });
+
+describe("Lillie's Clefairy ex with Lillie's Pearl (Alakazam Dudunsparce)", () => {
+  const CLEFAIRY = named("Lillie's Clefairy ex");
+  const PEARL = named("Lillie's Pearl");
+  const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
+  const turn = (hand: string[], hp: number) => {
+    const state = game(mon('Alakazam', 1), [mon('Abra')], hand, hp);
+    state.deckLists = { player: deckOf('Mega Lucario'), bot: deckOf(DECK) };
+    state.turnFlags.energyAttached = true;
+    return state;
+  };
+  const benches = (state: GameState) => {
+    let now = state;
+    for (let i = 0; i < 12 && now.turn === 'bot'; i += 1) {
+      const action = chooseAction(now, 'bot');
+      if (action.type === 'PlayBasicToBench' && action.cardId === CLEFAIRY) return true;
+      if (action.type === 'Attack' || action.type === 'EndTurn') return false;
+      now = applyAction(now, action);
+    }
+    return false;
+  };
+
+  it('is benched with a Pearl in hand when the hand has cards to spare', () => {
+    // 8 cards for 100 HP (5 needed): room for the Clefairy and the Pearl.
+    expect(benches(turn([CLEFAIRY, PEARL, ...Array(6).fill(PSYCHIC)], 100))).toBe(true);
+  });
+
+  it('is not benched when that would cost the Powerful Hand Knock Out', () => {
+    // 8 cards for 160 HP (8 needed): nothing to spare.
+    expect(benches(turn([CLEFAIRY, PEARL, ...Array(6).fill(PSYCHIC)], 160))).toBe(false);
+  });
+
+  it('is held without a Pearl (against a deck that is not Dragon)', () => {
+    expect(benches(turn([CLEFAIRY, ...Array(7).fill(PSYCHIC)], 100))).toBe(false);
+  });
+});
