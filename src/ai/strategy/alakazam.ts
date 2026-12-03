@@ -111,6 +111,14 @@ const theirStadium: Condition = {
  * Alakazam Dudunsparce, from the bootstrap Q&A (see docs/ai/alakazam-dudunsparce.md, which also lists the rules the
  * schema cannot express yet: the hand-size KO model above all).
  */
+/**
+ * The deck sizes Run Away Draw needs: to set up, and for a Knock Out (see the Dudunsparce `uses` rule). Swept at
+ * 1000 games a matchup (2026-12-03): 20 for setup cut the deck-out losses most (53 to 10 against Dragapult); the
+ * Knock Out size made no difference between 3 and 10.
+ */
+const SETUP_DECK = 20;
+const SHORT_DECK = 6;
+
 export const alakazam: DeckStrategy = {
   deck: 'Alakazam Dudunsparce',
   plan:
@@ -306,8 +314,14 @@ export const alakazam: DeckStrategy = {
     {
       card: 'Dudunsparce',
       use: 'only',
-      when: { any: [{ settingUp: true }, { handShortOfKnockOut: true }] },
-      note: 'Run Away Draw only when the hand is short of the Knock Out, or pieces are missing in setup',
+      // (Not into a deck-out: a smaller deck draws only for the Knock Out, and a nearly empty one not at all.)
+      when: {
+        any: [
+          { all: [{ settingUp: true }, { count: {}, in: 'deck', min: SETUP_DECK }] },
+          { all: [{ handShortOfKnockOut: true }, { count: {}, in: 'deck', min: SHORT_DECK }] },
+        ],
+      },
+      note: 'Run Away Draw only when the hand is short of the Knock Out, or pieces are missing in setup, and not into a deck-out',
     },
   ],
   benchOnly: [

@@ -922,3 +922,23 @@ describe('Kadabra stays back (Alakazam Dudunsparce)', () => {
     expect(turn([mon('Abra')], 300).seen).not.toContain('Retreat');
   });
 });
+
+describe('Run Away Draw and the deck (Alakazam Dudunsparce)', () => {
+  const rule = alakazam.uses!.find((u) => u.card === 'Dudunsparce')!.when;
+  const at = (deck: number) => {
+    const state = game(
+      mon('Alakazam', 1),
+      [mon('Dudunsparce')],
+      Array(10).fill(named("Boss's Orders")),
+      100, // (a hand of 10 covers this Knock Out: only the setup draw is asked)
+    );
+    state.players.bot.deck = state.players.bot.deck.slice(0, deck);
+    return state;
+  };
+
+  it('draws to set up only with 20 cards or more in the deck', () => {
+    expect(holds(at(30), 'bot', alakazam, { settingUp: true })).toBe(true);
+    expect(holds(at(30), 'bot', alakazam, rule)).toBe(true);
+    expect(holds(at(19), 'bot', alakazam, rule)).toBe(false);
+  });
+});
