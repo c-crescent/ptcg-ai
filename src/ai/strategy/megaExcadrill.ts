@@ -1,4 +1,5 @@
 import type { Condition, DeckStrategy } from './types';
+import { exp } from '../exp';
 
 const late = { late: true };
 /** Something in the opponent's deck could Knock Out a Drilbur (70 HP) in one attack: true against most decks. */
@@ -38,14 +39,10 @@ export const megaExcadrill: DeckStrategy = {
   },
   // Genesect ex's search: the first Metang (to start Metal Maker), the first Excadrill, the second and third Metang,
   // the second Excadrill, then Metagross. A copy already in hand or in play takes its place, and the rest move up.
-  evolutionSearch: [
-    'Metang',
-    'Mega Excadrill ex',
-    'Metang',
-    'Metang',
-    'Mega Excadrill ex',
-    'Metagross',
-  ],
+  // Genesect ex finds Metagross right after the second Metang, ahead of the third Metang and second Excadrill
+  evolutionSearch: exp('excaMetagrossSooner')
+    ? ['Metang', 'Mega Excadrill ex', 'Metang', 'Metagross', 'Metang', 'Mega Excadrill ex']
+    : ['Metang', 'Mega Excadrill ex', 'Metang', 'Metang', 'Mega Excadrill ex', 'Metagross'],
   // "3 Beldums, 1 Genesect, 1-2 Drilburs." Genesect first: it is what finds the evolutions, and what Brock's
   // Scouting is for.
   // (Final forms, as in the other decks: each claims its own line, so a Beldum is looked for and evolved into
@@ -93,7 +90,8 @@ export const megaExcadrill: DeckStrategy = {
   // setup piece" (to take the last Prizes).
   benchOnly: [
     { card: 'Fezandipiti ex', needed: true },
-    { card: 'Mega Skarmory ex', when: late },
+    // Mega Skarmory ex may be benched any time, not held back for the late game
+    { card: 'Mega Skarmory ex', when: exp('excaSkarmoryEarly') ? undefined : late },
   ],
   // Not yet built: choosing the target of Cruel Arrow and Sonic Ripper. "Fezandipiti: early game important Bench
   // pieces it can kill in 1 hit, like Drakloak. Skarmory: to take the last Prizes." Both currently take the
@@ -128,8 +126,11 @@ export const megaExcadrill: DeckStrategy = {
     {
       pokemon: 'Drilbur',
       attack: 'Call for Family',
-      use: 'prefer',
-      when: { all: [{ settingUp: true }, { benchHasRoom: true }] },
+      // Drilbur never uses Call for Family (it attacks with Dig Claws instead)
+      use: exp('excaNoCallForFamily') ? 'never' : 'prefer',
+      when: exp('excaNoCallForFamily')
+        ? undefined
+        : { all: [{ settingUp: true }, { benchHasRoom: true }] },
       note: 'Fills the Bench when the cards to do it are missing.',
     },
   ],

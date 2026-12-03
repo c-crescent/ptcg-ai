@@ -74,15 +74,11 @@ function readSwitches() {
       for (const match of line.matchAll(/\bexp\(\s*['"]([A-Za-z0-9_]+)['"]\s*\)/g)) {
         const name = match[1];
         if (found.has(name)) continue;
-        // A comment on the lines just above explains the switch: whole comment lines, or one that ends the line
-        // above (as in a ternary chain: `: // what the next switch does`).
-        const notes = [];
-        for (let k = i - 1; k >= 0 && /^\s*(\/\/|\*|\/\*\*)/.test(lines[k]); k--)
-          notes.unshift(lines[k].trim().replace(/^(\/\/+|\/\*\*|\*\/?)\s*/, ''));
-        if (notes.length === 0 && i > 0) {
-          const trailing = lines[i - 1].match(/\/\/\s*(.+)$/);
-          if (trailing) notes.push(trailing[1].trim());
-        }
+        // The `//` comment on the line just above explains the switch: a comment line of its own, or one that ends
+        // the line above (as in a ternary chain: `: // what the next switch does`). Only that one line, so a longer
+        // comment above it (the rule's own history) isn't mixed in.
+        const above = i > 0 ? (lines[i - 1].match(/\/\/\s*(.+)$/)?.[1] ?? '') : '';
+        const notes = above ? [above.trim()] : [];
         found.set(name, {
           name,
           deck,

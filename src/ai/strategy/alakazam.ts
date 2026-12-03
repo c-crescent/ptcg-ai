@@ -76,6 +76,8 @@ const pearlForGenesect: Condition = {
  */
 const genesectWorks: Condition = {
   all: [
+    // Genesect is never benched (no ACE Nullifier): its Bench place goes to the Abra and Dunsparce lines
+    ...(exp('alakNoGenesect') ? [{ turn: { max: 0 } } as Condition] : []),
     { opponentAceSpecUsed: false },
     {
       any: [
@@ -142,6 +144,10 @@ const SHORT_DECK = 6;
  * matchup (2026-12-03): 10 took the deck-out losses from 27/7/10 to 2/1/0 with no loss in wins; 15 and 20 cost wins.
  */
 const DRAW_DECK = 10;
+// Sacred Ash once 2 Alakazam-line pieces are in the discard pile (not 3)
+const SACRED_ASH_PIECES = exp('alakSacredAsh2') ? 2 : 3;
+// Special Red Card only into a hand of 6 or more, not 4
+const RED_CARD_HAND = exp('alakRedCardHand6') ? 6 : 4;
 const drawsLeft = (min: number): Condition => ({ count: {}, in: 'deck', min });
 /** A draw that is not into a deck-out: a deck of DRAW_DECK, or for the Knock Out a deck of SHORT_DECK. */
 const drawSafe: Condition = {
@@ -412,7 +418,11 @@ export const alakazam: DeckStrategy = {
     {
       card: 'Sacred Ash',
       use: 'only',
-      when: { count: ['Abra', 'Kadabra', 'Alakazam'], in: 'discard', min: 3 },
+      when: {
+        count: ['Abra', 'Kadabra', 'Alakazam'],
+        in: 'discard',
+        min: SACRED_ASH_PIECES,
+      },
       note: 'Once 3 or more Alakazam-line pieces are in the discard pile',
     },
     {
@@ -446,7 +456,10 @@ export const alakazam: DeckStrategy = {
       when: {
         all: [
           { prizesLeft: { max: 3 }, of: 'opponent' },
-          { handSize: { min: 4 }, of: 'opponent' },
+          {
+            handSize: { min: RED_CARD_HAND },
+            of: 'opponent',
+          },
         ],
       },
       note: 'Late-game disruption: the opponent trades their hand for 3 cards',
@@ -483,20 +496,23 @@ export const alakazam: DeckStrategy = {
     },
     {
       card: "Lillie's Clefairy ex",
-      when: {
-        all: [
-          { not: metalDeck },
-          {
-            any: [
-              weakToClefairy,
-              { all: [{ count: 'Alakazam', in: 'play' }, { handShortOfKnockOut: true }] },
-              // With Lillie's Pearl to attach, it is worth only 1 Prize. (The hand floor keeps both the Clefairy and the
-              // Pearl in hand when playing them would cost a Powerful Hand Knock Out: see handAttack.ts.)
-              { count: "Lillie's Pearl", in: 'hand' },
+      // Clefairy ex benched freely (except against Metal decks), not held for Weakness, a Pearl or a short hand
+      when: exp('alakClefairyFree')
+        ? { not: metalDeck }
+        : {
+            all: [
+              { not: metalDeck },
+              {
+                any: [
+                  weakToClefairy,
+                  { all: [{ count: 'Alakazam', in: 'play' }, { handShortOfKnockOut: true }] },
+                  // With Lillie's Pearl to attach, it is worth only 1 Prize. (The hand floor keeps both the Clefairy and the
+                  // Pearl in hand when playing them would cost a Powerful Hand Knock Out: see handAttack.ts.)
+                  { count: "Lillie's Pearl", in: 'hand' },
+                ],
+              },
             ],
           },
-        ],
-      },
       note: 'Early against big Pokemon Weak to [P] (Dragons by Fairy Zone), with a Pearl to attach, or once Alakazam falls short of the Knock Out',
     },
     {

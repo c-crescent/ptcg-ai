@@ -1,4 +1,5 @@
-import type { Condition, DeckStrategy } from './types';
+import type { BoardPiece, Condition, DeckStrategy } from './types';
+import { exp } from '../exp';
 
 /** A Zoroark ex with the 2 Energy for Night Joker, or one short with an Energy in hand. */
 const zoroarkReady: Condition = {
@@ -92,6 +93,15 @@ const budewDuel: Condition = {
   ],
 };
 
+const zekromPiece: BoardPiece = {
+  card: "N's Zekrom",
+  when: zekromWanted,
+  note: 'the user: only when ready to attack; the guide: from Poké Pad on turn 1 (kept against Alakazam only)',
+};
+const thirdZoroark: BoardPiece = { card: "N's Zoroark ex", note: 'the user: at least 3 Zoroarks' };
+// Zekrom's board place comes after the third Zoroark ex, not before it
+const zekromAndThird = exp('zoroZekromAfterThird') ? [thirdZoroark, zekromPiece] : [zekromPiece, thirdZoroark];
+
 /**
  * N's Zoroark, as described by the user (2026-12-03).
  *
@@ -111,12 +121,7 @@ export const nZoroark: DeckStrategy = {
   board: [
     { card: "N's Zoroark ex", note: 'the first attacker and Trade' },
     { card: "N's Zoroark ex", note: 'the second' },
-    {
-      card: "N's Zekrom",
-      when: zekromWanted,
-      note: 'the user: only when ready to attack; the guide: from Poké Pad on turn 1 (kept against Alakazam only)',
-    },
-    { card: "N's Zoroark ex", note: 'the user: at least 3 Zoroarks' },
+    ...zekromAndThird,
     { card: 'Budew', when: { turn: { max: 2 } }, note: 'the user: Budew if possible' },
     {
       card: 'Munkidori',
@@ -132,7 +137,8 @@ export const nZoroark: DeckStrategy = {
   attackers: { main: ["N's Zoroark ex"], secondary: ['Pecharunt ex', 'Budew'] },
   buildMainFirst: true,
   // The user: Budew attacks before Zoroark is set up (Itchy Pollen).
-  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
+  // Never retreat into Budew early for Itchy Pollen
+  earlyLead: exp('zoroNoBudewLead') ? undefined : { card: 'Budew', turns: 2, maxRetreat: 1 },
   benchOnly: [
     { card: "N's Zekrom", when: zekromWanted },
     { card: 'Fezandipiti ex', needed: true },
@@ -189,7 +195,8 @@ export const nZoroark: DeckStrategy = {
     {
       card: "N's Castle",
       use: 'only',
-      when: {
+      // N's Castle whenever it isn't in play, not only for the Thunder reset
+      when: exp('zoroCastleFree') ? { not: { stadium: "N's Castle" } } : {
         all: [
           { not: { stadium: "N's Castle" } },
           { count: "N's Zoroark ex", in: 'play' },
@@ -201,7 +208,8 @@ export const nZoroark: DeckStrategy = {
     { card: 'Gravity Mountain', use: 'forKnockOut' },
     // The user: Judge and Special Red Card right before taking a Prize, to stop the opponent's recovery.
     { card: 'Judge', use: 'only', when: { any: [{ canKnockOut: 'any' }, { settingUp: true }, handAttackerLoaded] } },
-    { card: 'Special Red Card', use: 'only', when: { any: [{ canKnockOut: 'any' }, handAttackerLoaded] } },
+    // Special Red Card whenever it can be played (opponent at 3 Prizes or fewer), not only before a Knock Out
+    ...(exp('zoroRedCardFree') ? [] : [{ card: 'Special Red Card', use: 'only' as const, when: { any: [{ canKnockOut: 'any' as const }, handAttackerLoaded] } }]),
     // Against a hand attacker (Alakazam's Powerful Hand) with a big hand, shrinking it comes first.
     { card: 'Judge', use: 'prefer', when: handAttackerLoaded },
     { card: 'Special Red Card', use: 'prefer', when: handAttackerLoaded },
@@ -262,6 +270,8 @@ export const nZoroark: DeckStrategy = {
   ],
   priorities: {
     setupActive: [
+      // Pecharunt ex starts Active ahead of Budew (the pivot first, Itchy Pollen second)
+      ...(exp('zoroPecharuntLead') ? [{ card: 'Pecharunt ex' }] : []),
       { card: 'Budew', note: 'Itchy Pollen while the Zoroarks come' },
       { card: 'Pecharunt ex', note: 'the pivot: Chains brings a set-up Zoroark in' },
       { card: "N's Zorua" },
