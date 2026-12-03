@@ -13,7 +13,7 @@ import {
 import { abilitiesActive } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
-import { isLateGame } from './plan';
+import { isLateGame, planFor, preEvolutions } from './plan';
 import { OFF_ROUTE, targetEase } from './prizeMap';
 import { purposesOf, usableAttacks } from './situation';
 
@@ -261,6 +261,17 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     log: [],
   };
   const ease = targetEase(state, me);
+  // A key-attack deck (Dragapult) doesn't move a Pokemon on the way to its key attacker (Dreepy, Drakloak) into the
+  // Active Spot for a Knock Out short of the game: the opponent Knocks it Out back, and the line and the Energy on
+  // it are lost (the user's game, seed 98192930: Drakloak retreated into for Dragon Headbutt on a Dunsparce). The
+  // same rule as promotion's `lineGuard`.
+  const plan = planFor(state, me);
+  const guarded = plan?.keyAttack ? preEvolutions(plan.keyAttack.pokemon) : [];
+  const before = state.players[me].active?.instanceId;
+  const exposes = (at: GameState) => {
+    const front = at.players[me].active;
+    return !!front && front.instanceId !== before && guarded.includes(front.card.name);
+  };
   let found: Line | null = null;
   let plain = 0; // the most without gusting
   const gusting: Line[] = [];
@@ -289,6 +300,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     for (const { position: at, results } of tried) {
       for (const { slot, prizes, wins } of results) {
         if (prizes === 0) continue;
+        if (!wins && exposes(at.state)) continue;
         const used: (GustSource | null)[] = slot === 'active' ? [null] : sources;
         for (const source of used) {
           const line: Line = {

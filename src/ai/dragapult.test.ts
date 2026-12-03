@@ -101,3 +101,38 @@ describe('Dragapult: Night Stretcher (the user: setup early on, Phantom Dive, Fe
     expect(CARD_DB[boardRecovery(two, 'bot', planFor(two, 'bot')!)!].name).toBe('Dragapult ex');
   });
 });
+
+describe('Dragapult: no Dreepy or Drakloak moved Active for a Knock Out (the user, seed 98192930)', () => {
+  /** The bot's moves this turn, up to the attack or the end of the turn. */
+  function turn(state: GameState) {
+    const moves = [];
+    for (let i = 0; i < 40; i += 1) {
+      const action = chooseAction(state, 'bot');
+      moves.push(action);
+      if (action.type === 'Attack' || action.type === 'EndTurn') break;
+      const next = applyAction(state, action);
+      if (next === state) break;
+      state = next;
+    }
+    return { moves, active: state.players.bot.active!.card.name };
+  }
+  const board = () => {
+    const state = game(mon('Munkidori', [DARKNESS]), [mon('Drakloak', [FIRE, PSYCHIC]), mon('Budew')], [], []);
+    const opponent = withActive(state, 'player', mon('Dunsparce'));
+    return withBench(opponent, 'player', [mon('Abra')]);
+  };
+
+  it('keeps the Drakloak with Fire and Psychic on the Bench rather than Dragon Headbutt a Dunsparce', () => {
+    const { moves, active } = turn(board());
+    expect(moves.some((m) => m.type === 'Retreat' && m.benchIndex === 0)).toBe(false);
+    expect(active).not.toBe('Drakloak');
+  });
+
+  it('still does it for the last Prize', () => {
+    const state = board();
+    state.players.bot.prizes = state.players.bot.prizes.slice(0, 1);
+    const { moves, active } = turn(state);
+    expect(active).toBe('Drakloak');
+    expect(moves.at(-1)!.type).toBe('Attack');
+  });
+});
