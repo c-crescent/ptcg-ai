@@ -993,8 +993,19 @@ describe("Lillie's Clefairy ex against Metal (Alakazam Dudunsparce)", () => {
 
 describe("Dawn's Basic (Alakazam Dudunsparce)", () => {
   /** The Basic Dawn takes, with this board and whether a Pokemon was Knocked Out last turn. */
-  const basic = (active: PokemonInPlay, bench: PokemonInPlay[], knockedOut: boolean) => {
+  const basic = (
+    active: PokemonInPlay,
+    bench: PokemonInPlay[],
+    knockedOut: boolean,
+    opponent?: string,
+  ) => {
     let state = game(active, bench, [named('Dawn')], 300);
+    if (opponent) {
+      state.deckLists = {
+        player: OPPONENT_DECKS.find((d) => d.name === opponent)!.cards,
+        bot: OPPONENT_DECKS.find((d) => d.name === DECK)!.cards,
+      };
+    }
     state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === DECK)!.cards.slice();
     state.knockedOutTurn = {
       ...state.knockedOutTurn,
@@ -1015,6 +1026,12 @@ describe("Dawn's Basic (Alakazam Dudunsparce)", () => {
   it('takes Fezandipiti ex over a 3rd Abra or 2nd Dunsparce when Flip the Script works', () => {
     expect(basic(mon('Dunsparce'), [mon('Abra'), mon('Kadabra')], true)).toEqual([
       'Fezandipiti ex',
+    ]);
+  });
+
+  it('takes the 2nd Dunsparce first against Fighting (Aura Jab Knocks Fezandipiti ex Out)', () => {
+    expect(basic(mon('Dunsparce'), [mon('Abra'), mon('Kadabra')], true, 'Mega Lucario')).toEqual([
+      'Dunsparce',
     ]);
   });
 

@@ -94,6 +94,15 @@ const metalDeck: Condition = {
   in: 'remaining',
   of: 'opponent',
 };
+/**
+ * A Fighting deck, by its Fighting Pokemon ex (Mega Lucario ex): Fezandipiti ex is Weak to Fighting (Aura Jab Knocks
+ * it Out in one hit), so Dawn takes it later there.
+ */
+const fightingDeck: Condition = {
+  count: { kind: 'Pokemon', type: 'Fighting', ex: true },
+  in: 'remaining',
+  of: 'opponent',
+};
 const teraDeck: Condition = {
   count: { kind: 'Pokemon', tera: true },
   in: 'remaining',
@@ -179,6 +188,7 @@ export const alakazam: DeckStrategy = {
         from: ['Dawn'],
         when: {
           all: [
+            { not: fightingDeck },
             { knockedOutLastTurn: true },
             { count: 'Fezandipiti ex', in: 'play', max: 0 },
             { count: 'Fezandipiti ex', in: 'hand', max: 0 },
@@ -199,6 +209,21 @@ export const alakazam: DeckStrategy = {
         },
       },
       { card: 'Abra', first: true, from: ['Dawn'] },
+      {
+        card: 'Fezandipiti ex',
+        first: true,
+        from: ['Dawn'],
+        when: {
+          all: [
+            fightingDeck,
+            { knockedOutLastTurn: true },
+            { count: 'Fezandipiti ex', in: 'play', max: 0 },
+            { count: 'Fezandipiti ex', in: 'hand', max: 0 },
+            drawSafe,
+          ],
+        },
+        note: 'Against Fighting it is lower: Weak to Fighting, Aura Jab Knocks it Out in one hit',
+      },
       { card: 'Dunsparce', first: true, from: ['Dawn'] },
       { card: { kind: 'Pokemon', ex: false }, first: true, from: ['Dawn'] },
       // Night Stretcher: Psychic Energy for an Alakazam without its [P], else the next Alakazam piece.
