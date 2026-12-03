@@ -1,6 +1,6 @@
 // Screening a bot change against the last commit (or another git ref), game for game on the same seeds:
 //   1. screen: the working tree plays N1 games (default 300) on the target matchup; a change that is likely worse
-//      (z <= -1 against the baseline's same games) stops here;
+//      (z <= -1 and at least 1 point down against the baseline's same games) stops here;
 //   2. confirm: otherwise it plays N2 games (default 1000) on every matchup, with the paired verdict for each.
 // The baseline is played once per commit and matchup, in a git worktree, and cached in .tune/.
 //   node scripts/screen.mjs [--target "Mega Excadrill"] [--opps "A,B,C"] [--base HEAD] [--n1 300] [--n2 1000]
@@ -40,7 +40,9 @@ function run(cwd, n, opp, name, env) {
       stdio: ['ignore', 'pipe', 'inherit'],
     });
     child.on('close', (code) =>
-      code === 0 ? done(resolve(cwd, '.tune', `${name}.jsonl`)) : fail(new Error(`${name}: exit ${code}`)),
+      code === 0
+        ? done(resolve(cwd, '.tune', `${name}.jsonl`))
+        : fail(new Error(`${name}: exit ${code}`)),
     );
   });
 }
@@ -82,8 +84,9 @@ const screenBase = await baseline(target, n2);
 const screenFile = await run(root, n1, target, `${label}-screen-${slug(target)}`, process.env);
 console.log('screen:');
 const first = report(target, screenBase, screenFile, n1);
-if (first.z <= -1 || screenOnly) {
-  console.log(first.z <= -1 ? 'stopped: likely worse at the screen.' : 'screen only.');
+const worse = first.z <= -1 && first.diff <= -1;
+if (worse || screenOnly) {
+  console.log(worse ? 'stopped: likely worse at the screen.' : 'screen only.');
   console.log(`(${Math.round((Date.now() - t0) / 1000)}s)`);
   process.exit(0);
 }

@@ -302,7 +302,12 @@ export const alakazam: DeckStrategy = {
     },
     {
       card: "Lillie's Clefairy ex",
-      when: { any: [weakToClefairy, { count: "Lillie's Pearl", in: 'hand' }] },
+      when: {
+        all: [
+          { not: metalDeck },
+          { any: [weakToClefairy, { count: "Lillie's Pearl", in: 'hand' }] },
+        ],
+      },
       note: 'Against big Pokemon Weak to [P] (Dragons by Fairy Zone), or with a Pearl to attach (then worth 1 Prize)',
     },
     { card: 'Alakazam', note: 'more Abra: Dudunsparce frees Bench space' },
@@ -418,9 +423,20 @@ export const alakazam: DeckStrategy = {
       use: 'only',
       // (Not into a deck-out: a smaller deck draws only for the Knock Out, and a nearly empty one not at all.)
       when: {
-        any: [
-          { all: [{ settingUp: true }, { count: {}, in: 'deck', min: SETUP_DECK }] },
-          { all: [{ handShortOfKnockOut: true }, { count: {}, in: 'deck', min: SHORT_DECK }] },
+        all: [
+          {
+            any: [
+              { all: [{ settingUp: true }, { count: {}, in: 'deck', min: SETUP_DECK }] },
+              { all: [{ handShortOfKnockOut: true }, { count: {}, in: 'deck', min: SHORT_DECK }] },
+            ],
+          },
+          // From the Active Spot, only with a 1-Prize Pokemon on the Bench to come up (not Fezandipiti ex alone).
+          {
+            any: [
+              { count: 'Dudunsparce', in: 'active', max: 0 },
+              { count: { kind: 'Pokemon', ex: false }, in: 'bench', min: 1 },
+            ],
+          },
         ],
       },
       note: 'Run Away Draw only when the hand is short of the Knock Out, or pieces are missing in setup, and not into a deck-out',

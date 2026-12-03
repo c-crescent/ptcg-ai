@@ -63,6 +63,17 @@ function refills(cardId: string): boolean {
 }
 
 /**
+ * 1 when the Active hand attacker still needs its Energy and this turn's attachment (from the hand) is to give it,
+ * else 0: that card leaves the hand before the attack.
+ */
+function energyFromHand(state: GameState, me: PlayerId, plan: DeckStrategy): number {
+  const active = state.players[me].active;
+  if (!active || active.card.name !== plan.handAttack!.pokemon || state.turnFlags.energyAttached)
+    return 0;
+  return active.energyCards.length < line(plan).cost ? 1 : 0;
+}
+
+/**
  * Whether this card may leave the hand now. `needed` plays (the Energy that lets the Active attack at all)
  * always may.
  */
@@ -74,8 +85,10 @@ export function maySpend(
   needed = false,
 ): boolean {
   if (!plan?.handAttack || needed || refills(cardId) || !hoarding(state, me, plan)) return true;
-  const count = knockOutCount(state, me, plan);
-  if (count === null) return true;
+  const known = knockOutCount(state, me, plan);
+  if (known === null) return true;
+  // The attacker's Energy still to come from the hand this turn leaves the hand too: one card more to hold.
+  const count = known + energyFromHand(state, me, plan);
   const held = state.players[me].hand.length;
   // Digging: the draws to come this turn reach the Knock Out, so nothing else is spent on the way.
   return held - 1 >= (digging(state, me, plan) ? count : handFloor(held, count));

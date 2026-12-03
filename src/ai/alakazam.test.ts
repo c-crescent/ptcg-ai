@@ -1039,3 +1039,15 @@ describe("Dawn's Basic (Alakazam Dudunsparce)", () => {
     expect(basic(mon('Dunsparce'), [mon('Abra'), mon('Kadabra')], false)).toEqual(['Dunsparce']);
   });
 });
+
+describe('the hand floor and the Energy still to attach (Alakazam Dudunsparce)', () => {
+  it("holds one card more while Alakazam's Energy is still to come from the hand", () => {
+    // 340 HP: 17 cards. With 18 in hand and the [P] still to attach, nothing else may be spent.
+    const hand = [PSYCHIC, named('Nighttime Mine'), ...Array(16).fill(named("Boss's Orders"))];
+    const bare = game(mon('Alakazam'), [], hand, 340);
+    expect(maySpend(bare, 'bot', alakazam, named('Nighttime Mine'))).toBe(false);
+    // Already powered: the 18th card is spare.
+    const powered = game(mon('Alakazam', 1), [], hand, 340);
+    expect(maySpend(powered, 'bot', alakazam, named('Nighttime Mine'))).toBe(true);
+  });
+});
