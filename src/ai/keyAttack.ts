@@ -119,12 +119,7 @@ export function keyRecovery(state: GameState, me: PlayerId, plan: DeckStrategy):
     const evolveId = at.players[me].hand.find((id) => CARD_DB[id].name === card.name);
     return at.players[me].bench.some((pokemon, index) => {
       if (pokemon.card.name === card.name) return keyShort(at, me, plan, [], pokemon) === 0;
-      if (
-        !evolveId ||
-        pokemon.card.name !== card.evolvesFrom ||
-        !canEvolve(at, me, evolveId, index)
-      )
-        return false;
+      if (!evolveId || pokemon.card.name !== card.evolvesFrom || !canEvolve(at, me, evolveId, index)) return false;
       return keyShort(at, me, plan, [], { ...pokemon, card: CARD_DB[evolveId] }) === 0;
     });
   };
@@ -136,10 +131,7 @@ export function keyRecovery(state: GameState, me: PlayerId, plan: DeckStrategy):
     tried.add(found.name);
     const basicEnergy = found.supertype === 'Energy' && !!found.subtypes?.includes('Basic');
     if (!basicEnergy && found.name !== card.name) continue;
-    const taken = {
-      ...state,
-      players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } },
-    };
+    const taken = { ...state, players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } } };
     if (reach(taken)) return id;
   }
   return null;
