@@ -433,3 +433,29 @@ describe('digging for the Powerful Hand Knock Out (Alakazam Dudunsparce)', () =>
     expect(knocksOut(state)).toBe(true);
   });
 });
+
+describe('Hilda (Alakazam Dudunsparce)', () => {
+  const HILDA = named('Hilda');
+  /** What Hilda takes, by name. */
+  const found = (active: PokemonInPlay, bench: PokemonInPlay[]) => {
+    let state = game(active, bench, [HILDA], 300);
+    state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === DECK)!.cards.slice();
+    const before = state.players.bot.hand.length;
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: HILDA });
+    state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.hand.length).toBe(before + 1);
+    return state.players.bot.hand.map((id) => CARD_DB[id].name).sort();
+  };
+
+  it('takes Enriching Energy once an Alakazam has its Energy', () => {
+    expect(found(mon('Alakazam', 1), [byId('JTG-120')])).toContain('Enriching Energy');
+  });
+
+  it('takes Dudunsparce for a Dunsparce in play', () => {
+    expect(found(mon('Alakazam', 1), [byId('JTG-120')])).toContain('Dudunsparce');
+  });
+
+  it('takes other Energy while no Alakazam has any', () => {
+    expect(found(mon('Abra'), [byId('JTG-120')])).not.toContain('Enriching Energy');
+  });
+});

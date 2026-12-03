@@ -56,6 +56,21 @@ export const alakazam: DeckStrategy = {
     'and hold a big hand for Powerful Hand. Dudunsparce draws and clears itself away.',
   opening: ['Buddy-Buddy Poffin', 'Dawn', 'Poké Pad'],
   priorities: {
+    // Hilda: Enriching Energy first once an Alakazam already has its Energy (it draws 4 as the turn's attachment);
+    // the Evolution beside it follows the board (Dudunsparce, Kadabra, Alakazam: whatever sets up fastest).
+    search: [
+      {
+        card: 'Enriching Energy',
+        first: true,
+        from: ['Hilda'],
+        when: {
+          all: [
+            { energyOn: 'Alakazam', min: 1 },
+            { count: 'Enriching Energy', in: 'hand', max: 0 },
+          ],
+        },
+      },
+    ],
     setupActive: [
       {
         card: 'Dunsparce',

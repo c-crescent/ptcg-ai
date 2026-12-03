@@ -23,7 +23,7 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 - Telepathic Psychic Energy goes on Abra on turn 1 and fetches 2 Abra. ✅ attach
 - Mist Energy goes on Alakazam. ✅ attach
 - Enriching Energy goes on Dunsparce/Dudunsparce to draw 4, especially once an Alakazam already has its [P]. Run Away Draw shuffles Enriching back into the deck, so it can be drawn and played again. ✅ attach (partly)
-- Hilda fetches Enriching early for the draw when an Alakazam already has Energy. ⚠️
+- Hilda fetches Enriching early for the draw when an Alakazam already has Energy. ✅ search priority `first` from Hilda, using the `energyOn` condition (now evaluated). The Evolution beside it follows the board, so it takes Dudunsparce when a Dunsparce is in play. 200-game results: Mega Excadrill 30.0, Mega Lucario 37.5, Dragapult 34.5, within noise of the baseline.
 - Night Stretcher is for getting an Energy back. ⚠️
 
 ## Supporters and Items

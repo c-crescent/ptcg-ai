@@ -72,6 +72,7 @@ export const SUPPORTED = [
   'opponentKnocksOut',
   'handSize',
   'prizesLeft',
+  'energyOn',
   'benchSnipers',
   'benchCountersThreaten',
   'handShortOfKnockOut',
@@ -171,6 +172,17 @@ export function holds(
   if ('benchSnipers' in when) return benchSnipers(state, me) === when.benchSnipers;
   if ('benchCountersThreaten' in when) {
     return benchCountersThreaten(state, me) === when.benchCountersThreaten;
+  }
+  if ('energyOn' in when) {
+    // Some such Pokemon in play has Energy in the range (by cards attached, or of the type asked).
+    const side = state.players[when.of === 'opponent' ? other(me) : me];
+    return [side.active, ...side.bench].some((pokemon) => {
+      if (!pokemon || !matches(plan, when.energyOn, pokemon.card.id)) return false;
+      const energy = pokemon.energyCards.filter(
+        (id) => !when.type || (CARD_DB[id].provides ?? CARD_DB[id].type) === when.type,
+      ).length;
+      return within(energy, { min: when.min ?? 1, max: when.max });
+    });
   }
   if ('prizesLeft' in when) {
     const side = when.of === 'opponent' ? other(me) : me;
