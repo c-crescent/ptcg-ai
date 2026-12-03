@@ -93,6 +93,8 @@ export type Condition =
   /** The number of the bot's own turn (1 is its first). */
   | { turn: Range }
   | { goingFirst: boolean }
+  /** Our Items can't be played this turn (Budew's Itchy Pollen). */
+  | { itemsLocked: boolean }
   /** Whether the opponent's deck list is open (what `remaining` is only reliable with). */
   | { listKnown: boolean }
   /** Whether a draw is to be had this turn: a draw Ability that can be used, or a draw Item to play. */

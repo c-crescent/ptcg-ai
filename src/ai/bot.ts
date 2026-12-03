@@ -523,6 +523,13 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
       const prizes = line ? line.prizes + (line.wins ? 10 : 0) : 0;
       if (prizes > most) [pick, most] = [index, prizes];
     });
+    // No Knock Out either way: the Pokemon the plan wants Active (see `planRetreat`).
+    const plan = planFor(state, me);
+    const wanted = most <= 0 && plan ? wantedSwap({ ...state, pendingChoice: null }, me, plan) : null;
+    if (wanted !== null) {
+      const index = choice.options.findIndex((option) => option.kind === 'pokemon' && option.slot === wanted);
+      if (index >= 0) pick = index;
+    }
     return { type: 'ResolveChoice', player: me, picks: [pick] };
   }
   const plan = planFor(state, me);
@@ -1034,9 +1041,28 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
     return { type: 'UseAbility', player: me, target: 'active', abilityIndex: teleport };
   }
   const benchIndex = wantedSwap(state, me, plan);
-  return benchIndex !== null && retreatUnavailableReason(state, me, benchIndex) === null
-    ? { type: 'Retreat', player: me, benchIndex }
-    : null;
+  if (benchIndex === null) return null;
+  // Subjugating Chains (Pecharunt ex) swaps a Benched Darkness Pokemon in for free: used for the swap the plan
+  // wants when a retreat would cost Energy or can't be paid. (The choice then takes the same Pokemon.)
+  const chains = chainsAction(state, me, benchIndex);
+  const canRetreat = retreatUnavailableReason(state, me, benchIndex) === null;
+  if (chains && (!canRetreat || retreatCostOf(state, me, active!).cost > 0)) return chains;
+  return canRetreat ? { type: 'Retreat', player: me, benchIndex } : null;
+}
+
+/** Subjugating Chains from a Benched Pecharunt ex, when it can bring that Benched Pokemon in. */
+function chainsAction(state: GameState, me: PlayerId, benchIndex: number): Action | null {
+  const { bench } = state.players[me];
+  const target = bench[benchIndex];
+  if (!target || target.card.type !== 'Darkness' || target.card.name === 'Pecharunt ex') return null;
+  for (let slot = 0; slot < bench.length; slot += 1) {
+    if (slot === benchIndex) continue;
+    const index = bench[slot].card.abilities?.findIndex((a) => a.name === 'Subjugating Chains') ?? -1;
+    if (index >= 0 && abilityUnavailableReason(state, me, slot, index) === null) {
+      return { type: 'UseAbility', player: me, target: slot, abilityIndex: index };
+    }
+  }
+  return null;
 }
 
 /**

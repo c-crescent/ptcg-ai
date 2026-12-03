@@ -58,6 +58,29 @@ const zoruaWaiting: Condition = {
   })),
 };
 
+/** An opposing Alakazam (Powerful Hand: damage by the cards in their hand) and a big hand to fuel it. (7+ cards: +7.0 ± 1.9 against Alakazam;
+ * 5+: +6.7, 9+: see the deck doc) */
+const handAttackerLoaded: Condition = {
+  all: [
+    { count: 'Alakazam', in: 'play', of: 'opponent' },
+    { handSize: { min: 7 }, of: 'opponent' },
+  ],
+};
+
+/** The opponent's deck has Alakazam: Zekrom is wanted early (Shred Knocks Alakazam Out through its Weakness). */
+const againstAlakazam: Condition = { count: 'Alakazam', in: 'remaining', of: 'opponent' };
+/**
+ * The user: against a big Stage 2 (Dragapult ex, 320) Night Joker builds one-hit Knock Outs: Rampaging Thunder 250,
+ * +40 (Black Belt's Training, or Binding Mochi on a Poisoned Zoroark), +30 (Gravity Mountain, or Adrena-Brain). The
+ * pieces are kept through discards once a Zoroark ex is (nearly) ready (searching them first measured −1.3).
+ */
+const comboWanted: Condition = {
+  all: [{ count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' }, zoroarkReady],
+};
+const COMBO = ["Black Belt's Training", 'Gravity Mountain', 'Binding Mochi'];
+
+const zekromWanted: Condition = { any: [againstAlakazam, zoroarkReady] };
+
 /**
  * Budew against Budew: both sides lock Items with Itchy Pollen, 10 a turn. Munkidori's Adrena-Brain moves the
  * damage from ours onto theirs (30 HP), so ours wins the race and keeps the lock.
@@ -88,6 +111,11 @@ export const nZoroark: DeckStrategy = {
   board: [
     { card: "N's Zoroark ex", note: 'the first attacker and Trade' },
     { card: "N's Zoroark ex", note: 'the second' },
+    {
+      card: "N's Zekrom",
+      when: zekromWanted,
+      note: 'the user: only when ready to attack; the guide: from Poké Pad on turn 1 (kept against Alakazam only)',
+    },
     { card: "N's Zoroark ex", note: 'the user: at least 3 Zoroarks' },
     { card: 'Budew', when: { turn: { max: 2 } }, note: 'the user: Budew if possible' },
     {
@@ -95,7 +123,6 @@ export const nZoroark: DeckStrategy = {
       when: budewDuel,
       note: "the user: Adrena-Brain helps our Budew beat theirs and keep the Item lock",
     },
-    { card: "N's Zekrom", when: zoroarkReady, note: 'the user: Zekrom only when ready to attack' },
     {
       card: 'Munkidori',
       when: { count: "N's Zoroark ex", in: 'play', min: 2 },
@@ -107,16 +134,20 @@ export const nZoroark: DeckStrategy = {
   // The user: Budew attacks before Zoroark is set up (Itchy Pollen).
   earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
   benchOnly: [
-    { card: "N's Zekrom", when: zoroarkReady },
+    { card: "N's Zekrom", when: zekromWanted },
     { card: 'Fezandipiti ex', needed: true },
     { card: 'Pecharunt ex', when: { any: [{ late: true }, { count: "N's Zoroark ex", in: 'play' }] } },
   ],
   guardLastPrizes: true,
+
   // Zekrom is the copy source on the Bench: never powered by hand. Night Joker needs 2.
   energyBenchmarks: [{ pokemon: "N's Zoroark ex", total: 2 }],
   attach: [
     // The user: Binding Mochi always goes on the attacking Zoroark ex.
     { card: 'Binding Mochi', to: "N's Zoroark ex", upTo: 1 },
+    // The Active can't attack (a Zoroark ex locked by Rampaging Thunder): the next Zoroark ex is readied first, to
+    // come up and attack this turn.
+    { card: { kind: 'Basic Energy' }, to: "N's Zoroark ex", upTo: 2, when: { canAttack: false } },
     // The user: late game, Pecharunt ex for an alternate attacker.
     { card: { kind: 'Basic Energy' }, to: 'Pecharunt ex', upTo: 2, when: { late: true } },
     {
@@ -130,6 +161,14 @@ export const nZoroark: DeckStrategy = {
   ],
   uses: [
     ...keepTheirs,
+    // Trade draws 2 a turn from every Zoroark ex: past a point it decks the bot out. A floor of 5 measured +5.0 ± 1.3
+    // against Mega Excadrill (10: +3.7, 15: -1.0, 20: -5.0; 3: +3.7)
+    {
+      card: "N's Zoroark ex",
+      use: 'only',
+      when: { count: {}, in: 'deck', min: 5 },
+      note: 'Trade only while the deck holds enough cards',
+    },
     // Never for nothing: only while the deck still holds a Basic of 70 HP or less (Zorua, Budew).
     {
       card: 'Buddy-Buddy Poffin',
@@ -137,11 +176,14 @@ export const nZoroark: DeckStrategy = {
       when: { all: [{ benchHasRoom: true }, { count: { kind: 'Basic Pokemon', hp: { max: 70 } }, in: 'deck' }] },
     },
     // The user: Watchtower early against Colorless Ability decks, but not while Meowth ex still has a Supporter
-    // to fetch this turn.
+    // to fetch this turn. Against a deck that relies on them, as early as possible: first in the turn, after the
+    // Red Card below when there is one, before a Judge (which shuffles it away) (their new hand can't dig with Abilities).
     {
       card: "Team Rocket's Watchtower",
       use: 'only',
-      when: { all: [colorlessAbilities, { not: meowthWanted }] },
+      when: {
+        all: [colorlessAbilities, { not: meowthWanted }, { not: { stadium: "Team Rocket's Watchtower" } }],
+      },
     },
     // The user: N's Castle for the Thunder reset (the retreat is free).
     {
@@ -158,12 +200,65 @@ export const nZoroark: DeckStrategy = {
     // The user: Gravity Mountain only when it makes a Knock Out on a Stage 2 (the Knock Out search tries it).
     { card: 'Gravity Mountain', use: 'forKnockOut' },
     // The user: Judge and Special Red Card right before taking a Prize, to stop the opponent's recovery.
-    { card: 'Judge', use: 'only', when: { any: [{ canKnockOut: 'any' }, { settingUp: true }] } },
-    { card: 'Special Red Card', use: 'only', when: { canKnockOut: 'any' } },
+    { card: 'Judge', use: 'only', when: { any: [{ canKnockOut: 'any' }, { settingUp: true }, handAttackerLoaded] } },
+    { card: 'Special Red Card', use: 'only', when: { any: [{ canKnockOut: 'any' }, handAttackerLoaded] } },
+    // Against a hand attacker (Alakazam's Powerful Hand) with a big hand, shrinking it comes first.
+    { card: 'Judge', use: 'prefer', when: handAttackerLoaded },
+    { card: 'Special Red Card', use: 'prefer', when: handAttackerLoaded },
+
     // The user: Black Belt's Training when it turns an attack into a Knock Out.
     { card: "Black Belt's Training", use: 'forKnockOut' },
     // The user: Cyrano for the ex early.
     { card: 'Cyrano', use: 'prefer', when: { settingUp: true } },
+    // The user: Cyrano takes as many Zoroark ex as there are Zorua, so it waits for Poffin and Poké Pad (which bring
+    // the Zorua) to be played first, unless they can't be.
+    {
+      card: 'Cyrano',
+      use: 'only',
+      when: {
+        not: {
+          all: [
+            { count: ['Buddy-Buddy Poffin', 'Poké Pad'], in: 'hand' },
+            { count: "N's Zorua", in: 'deck' },
+            { benchHasRoom: true },
+            { itemsLocked: false },
+          ],
+        },
+      },
+    },
+    // The user: Night Stretcher is not spent too early (it took back a Pecharunt ex Trade had just discarded, with
+    // one already benched). Only to fill a place on the board this turn (a Zorua, a Zoroark ex to evolve into, the
+    // Zekrom once wanted), or for a Darkness Energy when no Zoroark ex is ready and none is in hand.
+    {
+      card: 'Night Stretcher',
+      use: 'only',
+      when: {
+        any: [
+          { recoveryBuilds: true },
+          {
+            all: [
+              { not: { energyOn: "N's Zoroark ex", min: 2 } },
+              { energyOn: "N's Zoroark ex", min: 0, max: 1 },
+              { not: { count: { kind: 'Basic Energy' }, in: 'hand' } },
+              { count: 'Darkness Energy', in: 'discard' },
+            ],
+          },
+        ],
+      },
+    },
+    // The user: Secret Box is the key setup card: played first while setting up, discarding anything the plan
+    // doesn't keep (see `canSpare`).
+    { card: 'Secret Box', use: 'prefer', when: { settingUp: true } },
+  ],
+  // The user: Zoroark should basically never copy Scratch, or nothing. Night Joker only with a Zekrom on the Bench
+  // (benched first when it is in hand: see `benchOnly`).
+  attacks: [
+    {
+      pokemon: "N's Zoroark ex",
+      attack: 'Night Joker',
+      use: 'only',
+      when: { count: "N's Zekrom", in: 'bench' },
+    },
   ],
   priorities: {
     setupActive: [
@@ -176,6 +271,18 @@ export const nZoroark: DeckStrategy = {
     search: [
       // The early goal: 3 Zoroark ex on turn 2. With a Zorua waiting, Ultra Ball takes its Zoroark ex, and a search
       // for Items (Secret Box) takes the Ultra Ball that finds it.
+      {
+        card: "N's Zekrom",
+        first: true,
+        from: ['Poké Pad'],
+        when: { all: [againstAlakazam, { turn: { max: 1 } }, { not: { count: "N's Zekrom", in: 'play' } }] },
+      },
+      // A Zoroark ex ready to attack and no Zekrom to copy: Night Joker does nothing (or Scratch's 20) without it.
+      {
+        card: "N's Zekrom",
+        first: true,
+        when: { all: [zoroarkReady, { not: { count: "N's Zekrom", in: 'play' } }, { not: { count: "N's Zekrom", in: 'hand' } }] },
+      },
       // The user: on turn 2, an Ultra Ball that would leave 2 cards or fewer besides the Zoroark ex (the hand as
       // the search asks: the Ball and its 2 discards are gone) finds Meowth ex instead, for Lillie's Determination.
       {
@@ -208,13 +315,67 @@ export const nZoroark: DeckStrategy = {
           ],
         },
       },
-      { card: 'Ultra Ball', first: true, from: ['Secret Box'], when: zoruaWaiting },
+      // The user: Cyrano takes N's Zoroark ex (up to 3) while fewer than 3 are out: the Zoruas evolve next turn,
+      // while Pecharunt ex does nothing yet.
+      {
+        card: "N's Zoroark ex",
+        first: true,
+        from: ['Cyrano'],
+        when: { count: "N's Zoroark ex", in: 'play', max: 2 },
+      },
+      // The user: in the mid game, Secret Box sets up the one-hit Knock Outs: once a Zoroark ex is
+      // (nearly) ready against a Stage 2 deck (see `comboWanted`), ahead of the setup picks below: Binding Mochi,
+      // Black Belt's Training and Gravity Mountain.
+      ...COMBO.map((card) => ({
+        card,
+        first: true,
+        from: ['Secret Box'],
+        when: { all: [comboWanted, { not: { count: card, in: 'hand' as const } }] },
+      })),
+      // The user's Secret Box targets in the early game:
+      // - Item: Buddy-Buddy Poffin while fewer than 3 Zorua lines are out (it finds the Zoruas), else Poké Pad.
+      // - Supporter: Cyrano going first (Zoroark ex for next turn), Lillie's Determination going second (a fresh hand).
+      // - Stadium: N's Castle, for the early retreat.
+      ...([
+        {
+          card: 'Buddy-Buddy Poffin',
+          when: { all: [{ benchHasRoom: true }, { count: ["N's Zorua", "N's Zoroark ex"], in: 'play', max: 2 }] },
+        },
+        { card: 'Poké Pad' },
+        { card: 'Cyrano', when: { goingFirst: true } },
+        { card: "Lillie's Determination", when: { goingFirst: false } },
+        { card: "N's Castle" },
+      ] as { card: string; when?: Condition }[]).map(({ card, when }) => ({
+        card,
+        first: true,
+        from: ['Secret Box'],
+        when: { all: [{ settingUp: true }, ...(when ? [when] : [])] },
+      })),
       // The user: Meowth ex finds Boss's Orders for the game, or Lillie's Determination for early setup.
+      // The user: with 2-3 Zorua on the Bench, Meowth ex fetches Cyrano for their Zoroark ex during setup, falling
+      // back on Lillie's Determination.
+      {
+        card: 'Cyrano',
+        from: ['Meowth ex'],
+        when: {
+          all: [
+            { settingUp: true },
+            { count: "N's Zorua", in: 'bench', min: 2 },
+            { count: "N's Zoroark ex", in: 'deck' },
+          ],
+        },
+      },
       { card: "Lillie's Determination", from: ['Meowth ex'], when: { settingUp: true } },
       { card: "Boss's Orders", from: ['Meowth ex'] },
     ],
     // Kept through discards while setting up: the Zoroark ex a Zorua waits for, and one Lillie's Determination.
     keep: [
+      ...COMBO.map((card) => ({ card, when: comboWanted })),
+      // The only Zekrom: Night Joker's copy source (Trade threw it away).
+      {
+        card: "N's Zekrom",
+        when: { all: [{ not: { count: "N's Zekrom", in: 'play' } }, { count: "N's Zekrom", in: 'hand', max: 1 }] },
+      },
       { card: "N's Zoroark ex", when: { count: "N's Zorua", in: 'play' } },
       { card: "Lillie's Determination", when: { all: [{ settingUp: true }, { count: "Lillie's Determination", in: 'hand', max: 1 }] } },
     ],

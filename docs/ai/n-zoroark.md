@@ -86,3 +86,248 @@ Changes (none moved the win rate clearly at 300 games):
   instead, for Lillie's Determination (tested in `nZoroark.test.ts`). 300 games against each of the four decks:
   identical results. Of 300 turn-2 hands against Dragapult, only 12 hold an Ultra Ball with 5 cards or fewer, no
   Lillie's and no Meowth ex already out.
+
+## Iteration vs Mega Excadrill (2026-12-03)
+
+Target: Mega Excadrill only, 300 games, paired on the same seeds.
+
+| Change | Win | Paired diff | Kept |
+|---|---|---|---|
+| Baseline | 31.0 | | |
+| Trade only while the deck holds 5+ cards | 36.0 | +5.0 ± 1.3 | yes |
+| (floors 3 / 4 / 6 / 7 / 10 / 12 / 15 / 20) | | +3.7 / +3.0 / +4.3 / +4.3 / +3.7 / −0.7 / −1.0 / −5.0 | |
+| No Budew lead or board slot | 34.3 | −1.7 ± 1.6 | no |
+| Promote Budew / Munkidori / Zekrom before Zorua (bot support added for it) | 35.7 | −0.3 ± 1.5 | no, reverted |
+| Search N's Zekrom first when a Zoroark is ready and none is out | 36.0 | 0.0 ± 1.2 | yes (harmless) |
+
+Findings:
+- 45 of 207 baseline losses were deck-outs: Trade was used 10.4 times a game. With the floor at 5: 14.
+- What Night Joker copies (100 games): Rampaging Thunder 198, Shred 22, Scratch 14, nothing 28. About 16% of
+  attacks have no Zekrom to copy.
+- Typical losses: Mega Excadrill ex (Maximum Drilling 200–230) and Metagross (Metallic Hammer 300) Knock Out a
+  Zoroark ex every turn; 91 of 192 losses saw N Zoroark take 2 Prizes or fewer.
+| The user: Night Joker only with a Zekrom on the Bench (never Scratch or nothing) | 36.7 | +0.7 ± 0.7 | yes |
+
+With it, Night Joker copied Rampaging Thunder 199 times and Shred 24 in 100 games: no Scratch, no empty copies.
+
+## Iteration vs Alakazam Dudunsparce (2026-12-03)
+
+Target switched to Alakazam Dudunsparce. 300 games, paired.
+
+| Change | Win | Paired diff | Kept |
+|---|---|---|---|
+| Baseline (with everything above) | 36.7 | | |
+| Judge and Special Red Card also (and first) when an opposing Alakazam is in play and their hand is 7+ | 43.7 | +7.0 ± 1.9 | yes |
+| (hand 5+ / 9+) | | +6.7 / +6.7 | |
+| Prefer a copy without the lock when both Knock Out | 43.7 | 0.0 | no, reverted (it already happens: overkill doesn't count) |
+| Meowth ex held back against Alakazam | 41.0 | −2.7 ± 2.1 | no (Powerful Hand only hits the Active anyway) |
+| On tied copies, a Zekrom attack before Zorua's Scratch | 43.7 | 0.0 | yes (removes the last Scratch copies) |
+
+What Night Joker copies against Alakazam (100 games): Shred on Alakazam 150 times, all Knock Outs (70 doubled by
+the Darkness Weakness is its 140 HP), never Rampaging Thunder on it. Shred also takes Kadabra (40) and Dunsparce
+(49). Rampaging Thunder goes to Lillie's Clefairy ex, Fezandipiti ex and Genesect.
+
+## The written guide, reviewed with the user (2026-12-03)
+
+Tatsugiri and N's Reshiram (Virtuous Flame) aren't in this list: ignored. Against Alakazam unless noted, 300 games.
+
+| Change | Alakazam | Excadrill | Kept |
+|---|---|---|---|
+| Turn's Energy to a Benched Zorua before the Active Zorua | −1.0 ± 0.9 | | no |
+| Zekrom from Poké Pad on turn 1 (the guide), for every matchup | +3.0 ± 2.7, +5.7 ± 2.8 on seeds 2000 | −3.0 ± 2.7 | no |
+| … only when the opponent's deck has Alakazam (else "only when ready") | +3.0 ± 2.7 | −0.3 ± 0.6 | yes |
+| Special Red Card whenever it can be played (the guide) | +0.3 ± 0.7 | −0.7 ± 1.2 | no |
+| N's PP Up to an attacker short of Energy (or a Zorua), never Zekrom; Trade keeps the only Zekrom | **+6.3 ± 1.8** (53.0%) | **+4.0 ± 1.6** (40.3%) | yes |
+
+The attacking-turn order of the guide (Trade, Mochi, PP Up and the attachment, Chains, Boss or Black Belt, Night
+Joker) is mostly what the bot does. Reading those turns found the two real mistakes fixed in the last row: PP Up
+was putting Energy on the Zekrom, and Trade discarded the only Zekrom.
+
+## Team Rocket's Watchtower early (2026-12-03, reverted)
+
+The user: against decks that rely on Colorless Abilities (Alakazam's Dudunsparce, Basic Box, Mega Rayquaza), play
+Watchtower early, right after a Judge or Red Card. Built as `reliesOnColorless` (by the opponent's list): Watchtower
+is allowed from turn 1 and preferred, after a Special Red Card that shrinks a loaded hand. It goes **before** Judge,
+because Judge shuffles our own hand (Watchtower with it) into the deck. Tested in `nZoroark.test.ts`.
+
+| Change (300 games) | Alakazam | Excadrill |
+|---|---|---|
+| Allowed early and preferred | −3.7 ± 2.7 (49.3%) | 0.0 |
+| Allowed early, not preferred | −3.0 ± 2.6 | |
+
+Basic Box and Mega Rayquaza have no bot plan, so they weren't tested.
+
+Reverted at the user's request.
+
+## Iteration vs Dragapult (2026-12-03)
+
+Target: Dragapult. 300 games, paired. `record.ts` now also records `hit`: each of our attacks as
+`attack>Defending Pokémon:KO` or `:+damage`.
+
+Baseline 28.7%. What the records showed:
+- Rampaging Thunder hits a fresh Dragapult ex for 250 (of 320) 168 times without a Knock Out.
+- We attack in only about half our turns.
+- Pecharunt ex is Knocked Out on the Bench 151 times (2 Prizes each).
+
+| Change | Dragapult | Alakazam | Excadrill | Kept |
+|---|---|---|---|---|
+| Pecharunt ex benched only late | −3.0 ± 1.6 | | | no (Chains needs it) |
+| Boss's Orders for a 1-Prize Knock Out when the Active can't be Knocked Out | −3.7 ± 1.5 | | | no |
+| An Active under "can't attack" (Thunder's lock) isn't ready: the plan swaps (`moves.ts`), and the turn's Energy readies the next Zoroark ex first (`canAttack: false`) | +2.0 ± 1.8 | −0.3 ± 0.7 | **+9.3 ± 2.3** | yes |
+| Zekrom's board slot always held (benched only when ready) | +0.7 ± 2.0 | | | no |
+| Subjugating Chains for the swap the plan wants when a retreat costs Energy or can't be paid (`bot.ts`) | −0.7 ± 0.8 | 0.0 | **+3.0 ± 1.4** | yes |
+| **Iteration total** | +1.3 ± 1.8 (30.0%) | −0.3 ± 0.7 (52.7%) | **+12.3 ± 2.2 (52.7%)** | |
+
+Before the fix, a locked Zoroark ex stayed Active with 2 Energy (it counted as "ready"). The Energy then went to
+Pecharunt ex or Munkidori, and the turn ended without an attack. Still open against Dragapult:
+- Munkidori is promoted after a Poison Knock Out, then can't pay its retreat once the Energy readies a Zoroark ex.
+- Sometimes the Bench is full (Meowth ex, Budew, Munkidori) with a Zekrom left in hand.
+
+## One-hit Knock Outs on Dragapult ex (2026-12-03)
+
+The user: the combo is Rampaging Thunder 250 + 40 (Black Belt's Training, or Binding Mochi on a Poisoned Zoroark ex)
++ 30 (Gravity Mountain's −30 HP on a Stage 2, or Adrena-Brain); a 40 can stand in for the 30. Against Dragapult,
+Zoroark should build reliable one-hit Knock Outs.
+
+- **Found a bug:** the Knock Out search (`koPlan.ts`) only tried boost Items, so Black Belt's Training (a Supporter)
+  was never part of a line. Now one boost Supporter is tried too. It was played 12 times in 300 games, now 76.
+  `nZoroark.test.ts` checks all five combos against a full-HP Dragapult ex.
+- Thunders on a full-HP Dragapult ex that didn't Knock Out (300 games): a Supporter had already been played in 151
+  of 209. Mochi was on the attacker in 91, but Poisoned in only 50. Munkidori had Energy in 102 but often no damage
+  on our side to move. Gravity Mountain was in hand or in play only 38 times (the list has 1 of it, 1 Black Belt,
+  2 Mochi).
+
+| Change (300 games) | Dragapult | Kept |
+|---|---|---|
+| Black Belt's Training in the Knock Out search | +2.7 ± 1.5 | yes |
+| Combo pieces searched first and kept once a Zoroark ex is ready (vs a Stage 2 deck) | −1.3 ± 1.6 | no |
+| … kept only | −0.7 ± 1.4 | yes (the user's intent, neutral) |
+| Munkidori powered once a Zoroark ex is ready, not just with damage on board | 0.0 ± 0.5 | no |
+
+All of the above, against the previous state: Dragapult +2.0 ± 1.9 (32.0%), Alakazam −1.3 ± 1.2 (51.3%), Excadrill
+0.0 ± 1.4 (52.7%).
+
+## Letting Dragapult ex attack first (2026-12-03, reverted)
+
+Both ideas were the user's. Measured against the state above (Dragapult 32.0%), 300 games:
+
+| Change | Dragapult | Kept |
+|---|---|---|
+| No Night Joker into a Dragapult ex it doesn't Knock Out (let it attack first, so Adrena-Brain has damage to move) | −10.0 ± 1.9 | no |
+| … only while nothing on our side has 30+ damage and a Munkidori is in play | −1.7 ± 0.7 | no |
+| Copy Shred (70, no lock) instead of Rampaging Thunder when it doesn't Knock Out; next turn's Thunder makes 320 | −2.7 ± 1.3 | no |
+| … only on a full-HP Dragapult ex | −2.0 ± 1.2 | no |
+
+With Shred, Knock Outs on Dragapult ex went up (134 → 163 in 300 games), but the games were lost more often.
+Shred's 70 left Dragapult ex at 250, in range of Thunder alone. In these self-play games, the 250 from Thunder
+(which leaves 70, in reach of Shred, Adrena-Brain or Phantom Dive's own spread) still came out ahead.
+
+## Iteration vs Dragapult, 1000-game baseline (2026-12-03)
+
+The 1000-game baselines (seeds from 1000): Alakazam 53.1, Mega Excadrill 49.2, Dragapult 36.5, Mega Lucario 22.8.
+`record.ts` now also records:
+- `atk1`: the turn each attack is first used.
+- `gap`: what's missing on turns 1–3. Turn 1: playable Items left in hand. Turns 2–3: why there was no Night Joker.
+- `box`: Secret Box's turn, what it discarded and what it fetched.
+
+**First Night Joker against Dragapult:** our turn 4.0 on average. Win rate by the turn of the first Night Joker:
+
+| Turn 2 | Turn 3 | Turn 4 | Turn 5 | Turn 6+ | Never |
+|---|---|---|---|---|---|
+| 73.9% (115 games) | 54.6% | 38.7% | 31.1% | 17.2% | 0.6% (164 games) |
+
+**What's missing on turns 2–3 without a Night Joker** (turn 2 / turn 3; most turns miss more than one):
+
+| Missing | Turn 2 | Turn 3 |
+|---|---|---|
+| No Zekrom on the Bench | 52% | 49% |
+| … with a Zekrom in hand | 118 turns | 101 turns |
+| Zoroark ex 1 Energy short | 49% | 44% |
+| Items locked by their Budew | 47% | 39% |
+| Bench full | 17% | 42% |
+
+**Turn 1:** in 917 of 1000 games, every playable Item is used before the lock. The Items that can't be played yet
+are N's PP Up (321 games: no Energy in the discard), Night Stretcher (142) and Special Red Card (79).
+
+### Secret Box
+
+- It's played in only 390 of 1000 games (1 copy, and nothing in the list searches for it).
+- When it's in the turn-1 hand it was held past turn 1 in 23 of 119 games. The discard rule wanted 3 cards it was
+  willing to lose.
+- It fetched Binding Mochi 270, Ultra Ball 195, Cyrano 160, Team Rocket's Watchtower 145, Buddy-Buddy Poffin 141,
+  Lillie's Determination 98, Gravity Mountain 92.
+
+| Change (300 games, against the 1000-game baseline's first 300) | Dragapult | Kept |
+|---|---|---|
+| Secret Box first during setup, discarding anything the plan doesn't keep (the user) | −1.0 ± 1.5 | yes (held past turn 1: 5 → 0 of 300 games) |
+| Its Supporter: Cyrano while fewer than 3 Zoroark ex are out | +0.3 ± 0.7 | yes |
+| Its Stadium: Gravity Mountain against a Stage 2 deck | −1.3 ± 1.4 | no |
+| Secret Box first without the looser discard rule, + Cyrano | 0.0 ± 0.5 | no (still held 4 times) |
+| Kept together | −1.0 ± 1.5 | |
+
+**The user's Secret Box targets** for the early game (while setting up), replacing the picks above:
+- Item: Buddy-Buddy Poffin while fewer than 3 Zorua lines are out, else Poké Pad.
+- Supporter: Cyrano going first, Lillie's Determination going second.
+- Stadium: N's Castle.
+
+Results (300 games, against the 1000-game baselines' first 300):
+
+| | Dragapult | Alakazam | Excadrill |
+|---|---|---|---|
+| Change | +0.7 ± 2.1 (+1.7 ± 1.9 against the previous picks) | 0.0 ± 1.9 | +2.0 ± 2.1 |
+
+Kept. What Secret Box fetched against Dragapult (300 games): Binding Mochi 111, N's Castle 80, Poffin 68, Lillie's 68,
+Poké Pad 57, Cyrano 39.
+
+**The user: in the mid game, Secret Box sets up the one-hit Knock Outs.**
+- Built as: once a Zoroark ex is (nearly) ready against a Stage 2 deck, it takes Binding Mochi, Black Belt's
+  Training and Gravity Mountain (those not in hand), ahead of the early-game picks.
+- Gated on "not setting up" it never fired: the bot still counts as setting up when it plays Secret Box.
+- With the change, against Dragapult (300 games): Black Belt picks 32 → 45, Gravity Mountain 19 → 36, win rate
+  0.0 ± 1.1. Kept. Secret Box is still mostly played on turn 1, so this rarely comes up.
+
+**Night Stretcher** (the user, reviewing a 2-turn simulation):
+- On turn 2 it took back a Pecharunt ex that Trade had just discarded, with another Pecharunt ex already on the
+  Bench. Too early.
+- Now only when it fills a place on the board this turn (`recoveryBuilds`: a Zorua, the Zoroark ex to evolve into, the
+  Zekrom once wanted), or for a Darkness Energy when no Zoroark ex is ready and none is in hand.
+- 300 games: Dragapult +0.3 ± 1.4, Excadrill −1.0 ± 2.1, Alakazam +0.7 ± 1.6. Kept, with a test.
+
+**Cyrano takes 3 N's Zoroark ex** (the user, same simulation):
+- It took 1 Zoroark ex and 2 Pecharunt ex. The search caps an evolution at the Pokémon in play to evolve from (1 Zorua
+  then), and Poffin brought 2 more Zorua later that turn.
+- Now a Pokémon the plan names for a search (`from`: Cyrano → Zoroark ex, while fewer than 3 are out) is taken for
+  every board place it has (`beyondBoard` in `bot.ts`). In the simulation: 3 Zoroark ex, then Night Joker on turn 2.
+- 300 games: Dragapult −1.0 ± 1.3, Excadrill −1.0 ± 1.2, Alakazam −1.3 ± 1.9 (no clear change). Kept, with a test.
+
+**Meowth ex fetches Cyrano** (the user):
+- With 2–3 Zorua on the Bench during setup, Last-Ditch Catch takes Cyrano, falling back on Lillie's Determination.
+  Added as an explicit rule, with a test for both cases.
+- 300 games: identical results on all three matchups. The bot already did this: over 300 games against Dragapult,
+  Meowth ex fetched Cyrano 58 times (40 on turn 1) and Lillie's 16 (now recorded in `box` as `meowth:T<turn>:<card>`).
+
+## Iteration vs Dragapult, bisecting the recent changes (2026-12-03)
+
+1000 games with everything so far: 33.9% (−2.6 ± 1.4 against the 1000-game baseline of 36.5%, before the Secret Box
+work). Each change removed on its own (1000 games, against the current tree):
+
+| Removed | Win | Paired diff |
+|---|---|---|
+| Night Stretcher rule | 34.7 | +0.8 ± 0.8 |
+| Secret Box first + looser discards | 34.7 | +0.8 ± 0.7 |
+| Secret Box early targets | 34.0 | +0.1 ± 0.9 |
+| Secret Box mid-game combo targets | 34.1 | +0.2 ± 0.5 |
+| Cyrano takes 3 Zoroark ex | 35.0 | +1.1 ± 0.7 |
+| **All five** | **36.4** | **+2.5 ± 1.3** (−0.1 ± 0.8 against the old baseline) |
+
+Each is small and none is clear alone; together they cost about 2.5 points. First Night Joker is still our turn 3.97.
+Not reverted: they are the user's rules. The simulation showed each one doing what was asked.
+
+**Cyrano takes as many Zoroark ex as there are Zorua, played after Poffin / Poké Pad** (the user):
+- Before, Cyrano was played ahead of Poffin (the shared "fetch what's needed" order puts a fetcher first), so it counted
+  only the Zorua already out. Now an `only` rule holds Cyrano until Poffin / Poké Pad are played (unless they can't
+  be: no Bench room, no Zorua left, or Items locked: new condition `itemsLocked`).
+- The earlier exemption that let it take 3 regardless of Zorua was removed: the plain cap (Zoroark ex ≤ Zorua in play)
+  now gives the same count, measured after Poffin. In the simulation: Poffin, then Cyrano takes 3, Night Joker turn 2.
+- 1000 games vs Dragapult 34.1% (+0.2 ± 0.8 vs the last run; −2.4 ± 1.4 vs the old 36.5% baseline); Excadrill +1.3 ±
+  1.3, Alakazam −1.0 ± 2.1 (300 games).

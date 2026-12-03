@@ -132,8 +132,15 @@ export function bestCopy(
   const outcomes = options.map(({ cardId, attackIndex }) =>
     directOutcome(state, me, CARD_DB[cardId].name, CARD_DB[cardId].attacks![attackIndex]),
   );
-  return outcomes.reduce(
-    (found, next, index) => (compareOutcomes(next, outcomes[found]) > 0 ? index : found),
-    0,
+  // On a tie, the copy listed later is not taken: the list's order stands. N's Zoroark ex lists every Benched N's
+  // Pokemon; a Zekrom attack goes first so that Scratch is never copied over Shred for the same result.
+  const order = options
+    .map((_, index) => index)
+    .sort((a, b) => Number(isZorua(options[a].cardId)) - Number(isZorua(options[b].cardId)));
+  return order.reduce(
+    (found, index) => (compareOutcomes(outcomes[index], outcomes[found]) > 0 ? index : found),
+    order[0],
   );
 }
+
+const isZorua = (cardId: string): boolean => CARD_DB[cardId].name === "N's Zorua";

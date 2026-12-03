@@ -14,6 +14,7 @@ import { isDeadCard } from './fodder';
 import { savedByHealing, threatTo } from './threat';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
+import { attackBlock } from '../engine/lasting';
 import { other } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, isTera, retreatCostOf } from '../engine/passives';
 import { disarmIndex } from './matchup';
@@ -40,6 +41,7 @@ import {
   isLiability,
   shortfall,
   noMoreOf,
+  preEvolutions,
 } from './plan';
 import { isExposed } from './prizeMap';
 import {
@@ -93,7 +95,8 @@ export function wantedSwap(
   const lead = earlyLead(state, me, plan, active);
   if (lead !== null) return lead;
   const stepBack = shouldStepBack(state, me, plan, active);
-  if (ready(state, plan, active) && !stepBack) return null;
+  // (An Active that can't attack this turn, like a Zoroark ex after Rampaging Thunder, isn't ready.)
+  if (ready(state, plan, active) && !stepBack && attackBlock(state, active) === null) return null;
   const liability = isLiability(plan, active.card);
   const unready = attackerRank(plan, active.card.name) !== null;
   const mustLeave = isExposed(state, me, plan, active) || (trapped && (liability || unready));
@@ -410,7 +413,12 @@ export function canSpare(
   others.splice(others.indexOf(cardId), 1);
   // Stranded (a lone Active, no Basic in hand): anything is spared for a search that may find a Basic.
   if (stranded(state, me)) return others.length >= cost;
-  return others.filter((id) => discardScore(state, me, plan, id) >= 0).length >= cost;
+  // A search the plan prefers just now (Secret Box during setup) gives up anything but what the plan keeps.
+  const preferred = (plan.uses ?? []).some(
+    (rule) => rule.use === 'prefer' && matches(plan, rule.card, cardId) && holds(state, me, plan, rule.when),
+  );
+  const floor = preferred ? -99 : 0;
+  return others.filter((id) => discardScore(state, me, plan, id) >= floor).length >= cost;
 }
 
 const DISCARD_CHOICES = ['ultraBallDiscard', 'secretBoxDiscard', 'tradeDiscard'];
@@ -493,7 +501,10 @@ export function planPicks(
   if (choice.handler === 'discardToHand') return recoverPick(state, me, plan, choice);
   if (choice.handler === 'adrenaTarget') return adrenaPick(state, me, plan, choice);
   if (choice.handler === 'adrenaSource') return adrenaSourcePick(state, me, choice);
-  if (choice.handler === 'attachFromDiscard' && choice.source === 'Wondrous Patch') {
+  if (
+    choice.handler === 'attachFromDiscard' &&
+    (choice.source === 'Wondrous Patch' || choice.source === "N's PP Up")
+  ) {
     // To an attacker already evolved and short of Energy (Alakazam before Clefairy ex), not one still on the way.
     const ready = choice.options
       .map((option, index) => {
@@ -506,6 +517,17 @@ export function planPicks(
       .filter((entry): entry is { index: number; rank: 0 | 1 } => entry !== null)
       .sort((a, b) => a.rank - b.rank);
     if (ready.length > 0) return [ready[0].index];
+    // Otherwise to one on the way to an attacker (Zorua), not to a Pokemon that never attacks (N's Zekrom, the copy
+    // source of Night Joker).
+    // (N's PP Up only: Wondrous Patch keeps its own order.)
+    const onTheWay = choice.options.findIndex((option) => {
+      if (option.kind !== 'pokemon' || typeof option.slot !== 'number') return false;
+      const name = state.players[me].bench[option.slot].card.name;
+      return [...(plan.attackers?.main ?? []), ...(plan.attackers?.secondary ?? [])].some(
+        (attacker) => attacker === name || preEvolutions(attacker).includes(name),
+      );
+    });
+    if (onTheWay >= 0 && choice.source === "N's PP Up") return [onTheWay];
   }
   if (choice.handler === 'auraJab') {
     // To attackers short of Energy, main ones first.

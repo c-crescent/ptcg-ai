@@ -97,6 +97,7 @@ export const SUPPORTED = [
   'stadiumOwner',
   'damageOn',
   'canAttack',
+  'itemsLocked',
 ];
 
 /**
@@ -251,6 +252,7 @@ export function holds(
   if ('stadium' in when)
     return (state.stadium ? CARD_DB[state.stadium].name : null) === when.stadium;
   if ('attacksTwice' in when) return attacksTwice(state, me) === when.attacksTwice;
+  if ('itemsLocked' in when) return (state.itemLockTurn?.[me] === state.turnNumber) === when.itemsLocked;
   if ('goingFirst' in when) return (state.firstPlayer === me) === when.goingFirst;
   if ('drawComing' in when) return drawComing(state, me) === when.drawComing;
   if ('listKnown' in when) return listKnown(state, me) === when.listKnown;

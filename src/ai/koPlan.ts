@@ -267,7 +267,11 @@ function extras(state: GameState, me: PlayerId): Action[] {
   const boosts = hand.filter(
     (id) => purposesOf(id).includes('boost') && !!CARD_DB[id].subtypes?.includes('Item'),
   );
-  const moves: Action[] = [...stadiums.slice(0, 1), ...boosts].map(play);
+  // A boost Supporter too (Black Belt's Training), one: it takes the turn's Supporter, so not after a Boss's Orders.
+  const supporter = hand.find(
+    (id) => purposesOf(id).includes('boost') && !!CARD_DB[id].subtypes?.includes('Supporter'),
+  );
+  const moves: Action[] = [...stadiums.slice(0, 1), ...boosts, ...(supporter ? [supporter] : [])].map(play);
   // Munkidori's Adrena-Brain: up to 3 damage counters from one of ours onto their Active (the user's finisher).
   spots(state, me).forEach((target) => {
     const side = state.players[me];

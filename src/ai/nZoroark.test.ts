@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { applyAction, type Action } from '../engine/actions';
-import { advanceTo, mainState, makeMon, withActive, withBench, withHand } from '../engine/testUtils';
+import {
+  advanceTo,
+  mainState,
+  makeMon,
+  withActive,
+  withBench,
+  withHand,
+} from '../engine/testUtils';
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction } from './bot';
 import { holds } from './conditions';
@@ -9,8 +16,11 @@ import { bestLine } from './koPlan';
 import { nZoroark } from './strategy/nZoroark';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
-const DARK = CARD_LIST.find((c) => c.name === 'Darkness Energy' && c.subtypes?.includes('Basic'))!.id;
-const mon = (name: string, energy = 0) => makeMon(named(name), { energyCards: Array(energy).fill(DARK) });
+const DARK = CARD_LIST.find(
+  (c) => c.name === 'Darkness Energy' && c.subtypes?.includes('Basic'),
+)!.id;
+const mon = (name: string, energy = 0) =>
+  makeMon(named(name), { energyCards: Array(energy).fill(DARK) });
 const target = (hp: number): PokemonInPlay =>
   makeMon({
     ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
@@ -31,7 +41,12 @@ function locked(hand: string[] = []): GameState {
   state.deckNames = { bot: 'N Zoroark' };
   const zoroark = mon("N's Zoroark ex", 2);
   zoroark.effects = [
-    { kind: 'cantAttack', source: 'Rampaging Thunder', from: state.turnNumber, until: state.turnNumber },
+    {
+      kind: 'cantAttack',
+      source: 'Rampaging Thunder',
+      from: state.turnNumber,
+      until: state.turnNumber,
+    },
   ];
   state = withActive(state, 'bot', zoroark);
   state = withBench(state, 'bot', [mon("N's Zekrom"), mon('Pecharunt ex')]);
@@ -71,6 +86,230 @@ describe("N's Zoroark plan", () => {
     expect(bestLine(locked(), 'bot')).toBeNull();
   });
 
+  it('with the Active locked and no Knock Out, readies the next Zoroark ex and brings it in with Chains', () => {
+    // Against a 400 HP Active nothing Knocks Out: the turn's Energy goes to the Benched Zoroark ex (not Pecharunt
+    // or Munkidori), and Subjugating Chains swaps it in for free to attack.
+    let state = locked([DARK]);
+    state = withBench(state, 'bot', [
+      mon("N's Zekrom"),
+      mon('Pecharunt ex'),
+      mon("N's Zoroark ex", 1),
+    ]);
+    state = withActive(state, 'player', target(400));
+    state.players.bot.deck = state.players.bot.deck.slice(0, 4); // (Below Trade's floor: no draws in the way.)
+    const { moves, state: after } = play(state);
+    expect(moves.find((m) => m.type === 'AttachEnergy')).toMatchObject({ target: 2 });
+    expect(moves.some((m) => m.type === 'UseAbility')).toBe(true);
+    expect(moves.at(-1)?.type).toBe('Attack');
+    expect(after.players.bot.active!.effects ?? []).not.toContainEqual(
+      expect.objectContaining({ kind: 'cantAttack' }),
+    );
+  });
+
+  it.each([
+    ['going first', 'bot', 'Cyrano'],
+    ['going second', 'player', "Lillie's Determination"],
+  ] as const)(
+    "Secret Box goes first during setup, %s: Poffin, %s and N's Castle",
+    (_, firstPlayer, supporter) => {
+      let state = structuredClone(advanceTo(mainState('bot'), 3));
+      while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+      state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
+      state.firstPlayer = firstPlayer;
+      state = withActive(state, 'bot', mon("N's Zorua"));
+      state = withBench(state, 'bot', []);
+      const ids = (names: string[]) => names.map((n) => named(n).id);
+      // (A hand it would otherwise keep: Secret Box still goes first.)
+      state = withHand(
+        state,
+        'bot',
+        ids(['Secret Box', "Boss's Orders", 'Judge', 'Night Stretcher']),
+      );
+      state.players.bot.deck = ids([
+        'Cyrano',
+        "Lillie's Determination",
+        'Ultra Ball',
+        'Buddy-Buddy Poffin',
+        'Poké Pad',
+        'Binding Mochi',
+        "N's Castle",
+        'Gravity Mountain',
+        "N's Zoroark ex",
+        "N's Zorua",
+        'Budew',
+      ]);
+      const first = chooseAction(state, 'bot');
+      expect(first.type === 'UseTrainer' && CARD_DB[first.cardId].name).toBe('Secret Box');
+      let next = applyAction(state, first);
+      while (next.pendingChoice) next = applyAction(next, chooseAction(next, 'bot'));
+      const search = chooseAction(next, 'bot');
+      const got =
+        search.type === 'ResolveSearch'
+          ? search.picks.map((i) => CARD_DB[next.players.bot.deck[i]].name)
+          : [];
+      expect(got).toEqual(expect.arrayContaining(['Buddy-Buddy Poffin', supporter, "N's Castle"]));
+    },
+  );
+
+  it('Secret Box in the mid game against Dragapult fetches the one-hit Knock Out pieces', () => {
+    let state = structuredClone(advanceTo(mainState('bot'), 7));
+    while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+    state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
+    state = withActive(state, 'bot', mon("N's Zoroark ex", 2));
+    state = withBench(state, 'bot', [
+      mon("N's Zekrom"),
+      mon("N's Zoroark ex"),
+      mon("N's Zoroark ex"),
+    ]);
+    const ids = (names: string[]) => names.map((n) => named(n).id);
+    state = withHand(
+      state,
+      'bot',
+      ids(['Secret Box', 'Ultra Ball', 'Night Stretcher', 'Buddy-Buddy Poffin']),
+    );
+    state.players.bot.deck = ids([
+      'Cyrano',
+      "Lillie's Determination",
+      "Black Belt's Training",
+      'Poké Pad',
+      'Binding Mochi',
+      "N's Castle",
+      'Gravity Mountain',
+      "N's Zorua",
+      'Budew',
+    ]);
+    state = withActive(state, 'player', makeMon(named('Dragapult ex')));
+    let next = applyAction(state, {
+      type: 'UseTrainer',
+      player: 'bot',
+      cardId: named('Secret Box').id,
+    });
+    while (next.pendingChoice) next = applyAction(next, chooseAction(next, 'bot'));
+    const search = chooseAction(next, 'bot');
+    const got =
+      search.type === 'ResolveSearch'
+        ? search.picks.map((i) => CARD_DB[next.players.bot.deck[i]].name)
+        : [];
+    expect(got).toEqual(
+      expect.arrayContaining(["Black Belt's Training", 'Gravity Mountain', 'Binding Mochi']),
+    );
+  });
+
+  it('Night Stretcher waits: not for a Pecharunt ex the board already has', () => {
+    let state = structuredClone(advanceTo(mainState('bot'), 3));
+    while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+    state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
+    state = withActive(state, 'bot', mon("N's Zoroark ex", 2));
+    state = withBench(state, 'bot', [mon('Pecharunt ex'), mon("N's Zorua"), mon("N's Zorua")]);
+    state = withHand(state, 'bot', [named('Night Stretcher').id]);
+    state.players.bot.discard = [named('Pecharunt ex').id];
+    state.players.bot.deck = state.players.bot.deck.slice(0, 4); // (No Trade draws in the way.)
+    const { moves } = play(state);
+    expect(
+      moves.some((m) => m.type === 'UseTrainer' && CARD_DB[m.cardId].name === 'Night Stretcher'),
+    ).toBe(false);
+  });
+
+  it.each([
+    [1, 1],
+    [3, 3],
+  ])(
+    "Cyrano takes as many N's Zoroark ex as there are Zorua in play (%i Zorua: %i)",
+    (zorua, taken) => {
+      let state = structuredClone(advanceTo(mainState('bot'), 3));
+      while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+      state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
+      state = withActive(state, 'bot', mon("N's Zorua", 1));
+      state = withBench(
+        state,
+        'bot',
+        Array.from({ length: zorua - 1 }, () => mon("N's Zorua")),
+      );
+      const ids = (names: string[]) => names.map((n) => named(n).id);
+      state = withHand(state, 'bot', ids(['Cyrano']));
+      state.players.bot.deck = ids([
+        "N's Zoroark ex",
+        "N's Zoroark ex",
+        "N's Zoroark ex",
+        'Pecharunt ex',
+        'Pecharunt ex',
+        'Fezandipiti ex',
+        'Budew',
+      ]);
+      let next = applyAction(state, {
+        type: 'UseTrainer',
+        player: 'bot',
+        cardId: named('Cyrano').id,
+      });
+      while (next.pendingChoice) next = applyAction(next, chooseAction(next, 'bot'));
+      const search = chooseAction(next, 'bot');
+      const got =
+        search.type === 'ResolveSearch'
+          ? search.picks.map((i) => CARD_DB[next.players.bot.deck[i]].name)
+          : [];
+      expect(got.filter((name) => name === "N's Zoroark ex")).toHaveLength(taken);
+    },
+  );
+
+  it('Cyrano waits for Buddy-Buddy Poffin, so it counts the Zorua it brings', () => {
+    let state = structuredClone(advanceTo(mainState('bot'), 3));
+    while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+    state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
+    state = withActive(state, 'bot', mon("N's Zorua", 1));
+    state = withBench(state, 'bot', []);
+    const ids = (names: string[]) => names.map((n) => named(n).id);
+    state = withHand(state, 'bot', ids(['Cyrano', 'Buddy-Buddy Poffin']));
+    state.players.bot.deck = ids([
+      "N's Zorua",
+      "N's Zorua",
+      "N's Zoroark ex",
+      "N's Zoroark ex",
+      "N's Zoroark ex",
+    ]);
+    const { moves } = play(state);
+    const names = moves.flatMap((m) => (m.type === 'UseTrainer' ? [CARD_DB[m.cardId].name] : []));
+    expect(names.indexOf('Buddy-Buddy Poffin')).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf('Buddy-Buddy Poffin')).toBeLessThan(names.indexOf('Cyrano'));
+  });
+
+  it.each([
+    ['Cyrano in the deck', ['Cyrano', "Lillie's Determination", "Boss's Orders"], 'Cyrano'],
+    ['no Cyrano left', ["Lillie's Determination", "Boss's Orders"], "Lillie's Determination"],
+  ])(
+    "Meowth ex with 2 Zorua on the Bench fetches Cyrano, else Lillie's (%s)",
+    (_, supporters, wanted) => {
+      let state = structuredClone(advanceTo(mainState('bot'), 3));
+      while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+      state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
+      state = withActive(state, 'bot', mon('Budew'));
+      state = withBench(state, 'bot', [mon("N's Zorua"), mon("N's Zorua")]);
+      const ids = (names: string[]) => names.map((n) => named(n).id);
+      state = withHand(state, 'bot', ids(['Meowth ex']));
+      state.players.bot.deck = ids([
+        ...supporters,
+        "N's Zoroark ex",
+        "N's Zoroark ex",
+        "N's Zekrom",
+        'Darkness Energy',
+      ]);
+      let next = applyAction(state, {
+        type: 'PlayBasicToBench',
+        player: 'bot',
+        cardId: named('Meowth ex').id,
+      });
+      // (Last-Ditch Catch: the bot uses it once Meowth ex is on the Bench.)
+      for (let i = 0; i < 5 && !next.pendingSearch; i += 1)
+        next = applyAction(next, chooseAction(next, 'bot'));
+      expect(next.pendingSearch?.source).toBe('Last-Ditch Catch');
+      const search = chooseAction(next, 'bot');
+      const got =
+        search.type === 'ResolveSearch'
+          ? search.picks.map((i) => CARD_DB[next.players.bot.deck[i]].name)
+          : [];
+      expect(got).toEqual([wanted]);
+    },
+  );
+
   describe("the opponent's Stadium", () => {
     const withStadium = (name: string, owner: 'player' | 'bot') => {
       const state = locked([named("N's Castle").id]);
@@ -80,7 +319,10 @@ describe("N's Zoroark plan", () => {
     };
     const castleBanned = (state: GameState) =>
       nZoroark.uses!.some(
-        (rule) => rule.card === "N's Castle" && rule.use === 'never' && holds(state, 'bot', nZoroark, rule.when),
+        (rule) =>
+          rule.card === "N's Castle" &&
+          rule.use === 'never' &&
+          holds(state, 'bot', nZoroark, rule.when),
       );
 
     it('is kept when it does nothing to this deck, even for the Thunder reset', () => {
@@ -159,5 +401,85 @@ describe("N's Zoroark plan", () => {
       const more = [named("N's PP Up").id, named("Boss's Orders").id, named('Binding Mochi').id];
       expect(fetched(turnTwo([ball, junk, junk, ...more]))).toBe("N's Zoroark ex");
     });
+  });
+
+  describe('Night Joker', () => {
+    const ready = (bench: PokemonInPlay[], hand: string[] = []) => {
+      let state = structuredClone(advanceTo(mainState('bot'), 5));
+      while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+      state.deckNames = { bot: 'N Zoroark' };
+      state = withActive(state, 'bot', mon("N's Zoroark ex", 2));
+      state = withBench(state, 'bot', bench);
+      state = withHand(state, 'bot', hand);
+      return withActive(state, 'player', target(300));
+    };
+
+    it('never copies Scratch: with only a Zorua on the Bench, no attack', () => {
+      const { moves } = play(ready([mon("N's Zorua")]));
+      expect(moves.some((m) => m.type === 'Attack')).toBe(false);
+    });
+
+    it('benches the Zekrom from the hand first, then copies Rampaging Thunder', () => {
+      const junk = named('Gravity Mountain').id;
+      const { moves, state: attacked } = play(
+        ready([mon("N's Zorua")], [named("N's Zekrom").id, junk, junk, junk]),
+      );
+      expect(moves.at(-1)?.type).toBe('Attack');
+      // The copy is chosen next.
+      const state = applyAction(attacked, chooseAction(attacked, 'bot'));
+      expect(state.log).toContain("N's Zoroark ex used Rampaging Thunder for 250 damage.");
+    });
+  });
+
+  it("N's PP Up powers a Zoroark ex, never the Zekrom it copies", () => {
+    let state = structuredClone(advanceTo(mainState('bot'), 5));
+    while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+    state.deckNames = { bot: 'N Zoroark' };
+    state = withActive(state, 'bot', mon('Budew'));
+    state = withBench(state, 'bot', [mon("N's Zekrom"), mon("N's Zoroark ex", 1)]);
+    state = withHand(state, 'bot', [named("N's PP Up").id]);
+    state.players.bot.discard = [DARK];
+    state = withActive(state, 'player', target(300));
+    let after = applyAction(state, {
+      type: 'UseTrainer',
+      player: 'bot',
+      cardId: named("N's PP Up").id,
+    });
+    while (after.pendingChoice) after = applyAction(after, chooseAction(after, 'bot'));
+    expect(after.players.bot.bench[0].energyCards).toEqual([]);
+    expect(after.players.bot.bench[1].energyCards).toEqual([DARK, DARK]);
+  });
+});
+
+describe('one-hit Knock Outs on Dragapult ex (320): Thunder 250 + 40 + 30', () => {
+  const setup = (hand: string[], bench: ReturnType<typeof mon>[], mochi = false) => {
+    let state = structuredClone(advanceTo(mainState('bot'), 5));
+    while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+    state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
+    const z = mon("N's Zoroark ex", 2);
+    if (mochi) z.tools = [named('Binding Mochi').id];
+    state = withActive(state, 'bot', mochi ? mon("N's Zorua") : z);
+    state = withBench(state, 'bot', [mon("N's Zekrom"), ...bench, ...(mochi ? [z] : [])]);
+    state = withHand(
+      state,
+      'bot',
+      hand.map((n) => named(n).id),
+    );
+    state = withActive(state, 'player', makeMon(named('Dragapult ex')));
+    return state;
+  };
+  const hurt = (m: ReturnType<typeof mon>) => ((m.damageCounters = 3), m);
+  it.each([
+    ['Black Belt + Gravity', ["Black Belt's Training", 'Gravity Mountain'], [], false],
+    ['Black Belt + Adrena', ["Black Belt's Training"], ['munk'], false],
+    ['Mochi(Chains) + Gravity', ['Gravity Mountain'], ['pech'], true],
+    ['Mochi(Chains) + Adrena', [], ['pech', 'munk'], true],
+    ['Black Belt + Mochi(Chains)', ["Black Belt's Training"], ['pech'], true],
+  ])('%s', (_, hand, bench, mochi) => {
+    const b = (bench as string[]).map((x) =>
+      x === 'munk' ? hurt(mon('Munkidori', 1)) : mon('Pecharunt ex'),
+    );
+    const line = bestLine(setup(hand as string[], b, mochi as boolean), 'bot');
+    expect(line?.prizes).toBe(2);
   });
 });
