@@ -1,6 +1,7 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
 import {
+  applyAction,
   canAttachEnergy,
   canEvolve,
   other,
@@ -13,6 +14,7 @@ import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
 import { disarmer } from './matchup';
 import { holds } from './conditions';
+import { attackerRank } from './plan';
 
 /**
  * Decks whose attack grows with the hand (Alakazam's Powerful Hand: 2 damage counters per card in hand). The
@@ -163,6 +165,9 @@ export function digAttachment(
     (p) => p?.card.name === attacker && p.energyCards.length < line(plan).cost,
   );
   if (!dig && (unpowered || !holds(state, me, plan, { settingUp: true }))) return null;
+  // The Active attacker without its Energy needs this turn's attachment to attack at all: no dig with it.
+  if (side.active?.card.name === attacker && side.active.energyCards.length < line(plan).cost)
+    return null;
   const enriching = side.hand.find((id) => CARD_DB[id].name === 'Enriching Energy');
   if (!enriching) return null;
   const spots: ('active' | number)[] = [...side.bench.map((_, index) => index), 'active'];
@@ -334,15 +339,21 @@ export function stepAside(
 }
 
 /**
- * The hand attacker's Stage 1 (Kadabra) in the Active Spot, with no Knock Out of its own this turn (asked after the
- * Knock Out search): it retreats to a pivot when the Energy already on it pays, to stay safe on the Bench and evolve.
+ * Out of the Active Spot when there is no Knock Out this turn (asked after the Knock Out search), to a pivot:
+ * - the hand attacker's Stage 1 (Kadabra), to stay safe on the Bench and evolve, when the Energy on it pays;
+ * - a 2-Prize Pokemon that is not one of the plan's attackers (Fezandipiti ex, left Active from the start), when
+ *   the Energy on it pays or this turn's attachment completes the retreat (Enriching Energy first: it draws 4
+ *   before the retreat discards it).
  * The pivot: the Dunsparce line, then Teleporter Abra, then another 1-Prize Pokemon outside the attacker's line.
  */
 export function shelter(state: GameState, me: PlayerId, plan: DeckStrategy | null): Action | null {
   const side = state.players[me];
   if (!plan?.handAttack || !side.active) return null;
   const { stage1, stage2 } = line(plan);
-  if (side.active.card.name !== stage1?.name) return null;
+  const active = side.active;
+  const liability =
+    (active.card.prizeValue ?? 1) >= 2 && attackerRank(plan, active.card.name) === null;
+  if (active.card.name !== stage1?.name && !liability) return null;
   const lineNames = [stage1?.evolvesFrom, stage1?.name, stage2?.name];
   const rank = (pokemon: PokemonInPlay) => {
     if (/Dunsparce/.test(pokemon.card.name)) return 0;
@@ -354,6 +365,24 @@ export function shelter(state: GameState, me: PlayerId, plan: DeckStrategy | nul
     .map((pokemon, index) => ({ index, rank: rank(pokemon) }))
     .filter((entry): entry is { index: number; rank: number } => entry.rank !== null)
     .sort((a, b) => a.rank - b.rank);
+  if (pivots.length === 0) return null;
   const pivot = pivots.find((entry) => retreatUnavailableReason(state, me, entry.index) === null);
-  return pivot ? { type: 'Retreat', player: me, benchIndex: pivot.index } : null;
+  if (pivot) return { type: 'Retreat', player: me, benchIndex: pivot.index };
+  if (!liability || state.turnFlags.energyAttached) return null;
+  // This turn's Energy onto it, when that completes the retreat.
+  const energy = side.hand
+    .filter((id) => CARD_DB[id].supertype === 'Energy')
+    .sort(
+      (a, b) =>
+        Number(CARD_DB[b].name === 'Enriching Energy') -
+        Number(CARD_DB[a].name === 'Enriching Energy'),
+    );
+  for (const cardId of energy) {
+    const attach: Action = { type: 'AttachEnergy', player: me, cardId, target: 'active' };
+    const after = applyAction(state, attach);
+    if (after === state || after.pendingSearch || after.pendingChoice) continue;
+    if (pivots.some((entry) => retreatUnavailableReason(after, me, entry.index) === null))
+      return attach;
+  }
+  return null;
 }

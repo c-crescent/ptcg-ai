@@ -30,7 +30,14 @@ import {
 } from './handAttack';
 import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
-import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
+import {
+  attackCostOf,
+  energyFrom,
+  energyOn,
+  paysEnergyCost,
+  retreatCostOf,
+} from '../engine/passives';
+import { isBasicEnergy, isBasicEnergyOfType } from '../engine/helpers';
 import { heldAttachable } from '../engine/choice';
 import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
 import { distinctKey, picksFitModes, searchChoices, searchLimits } from '../engine/search';
@@ -1018,6 +1025,38 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
  * Deterministic given the state, so it is easy to test and can later be swapped for a searching AI.
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
+  const action = pickAction(state, me);
+  return action.type === 'Retreat' && !action.discardEnergy ? payRetreat(state, action) : action;
+}
+
+/**
+ * A retreat pays with Basic Energy first, Psychic before the other types (Night Stretcher and the like get it back
+ * later), and keeps Special Energy on when it can.
+ */
+export function payRetreat(state: GameState, action: Action & { type: 'Retreat' }): Action {
+  const active = state.players[action.player].active;
+  if (!active) return action;
+  const cost = retreatCostOf(state, action.player, active).cost;
+  if (cost <= 0) return action;
+  const rank = (cardId: string) => {
+    if (!isBasicEnergy(cardId)) return 2;
+    return isBasicEnergyOfType(cardId, 'Psychic') ? 0 : 1;
+  };
+  const order = active.energyCards
+    .map((_, index) => index)
+    .sort((a, b) => rank(active.energyCards[a]) - rank(active.energyCards[b]) || a - b);
+  const chosen: number[] = [];
+  let total = 0;
+  for (const index of order) {
+    if (total >= cost) break;
+    chosen.push(index);
+    total += energyFrom(state, active, active.energyCards[index]).length;
+  }
+  if (!paysEnergyCost(state, active, chosen, cost)) return action;
+  return { ...action, discardEnergy: chosen };
+}
+
+function pickAction(state: GameState, me: PlayerId): Action {
   if (state.pendingSearch || state.pendingChoice || state.pendingAttach || state.pendingConfirm) {
     return (
       chooseConfirmAction(state, me) ??

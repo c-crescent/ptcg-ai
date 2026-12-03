@@ -11,10 +11,10 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
-import { chooseAction, choosePromotion } from './bot';
+import { chooseAction, choosePromotion, payRetreat } from './bot';
 import { mayBench } from './needs';
 import { holds } from './conditions';
-import { candyTarget, knockOutCount, mayCandy, maySpend } from './handAttack';
+import { candyTarget, knockOutCount, mayCandy, maySpend, shelter } from './handAttack';
 import { alakazam } from './strategy/alakazam';
 import { disarmer } from './matchup';
 
@@ -1049,5 +1049,27 @@ describe('the hand floor and the Energy still to attach (Alakazam Dudunsparce)',
     // Already powered: the 18th card is spare.
     const powered = game(mon('Alakazam', 1), [], hand, 340);
     expect(maySpend(powered, 'bot', alakazam, named('Nighttime Mine'))).toBe(true);
+  });
+});
+
+describe('retreats', () => {
+  it('pays a retreat with Basic Psychic Energy before Special Energy', () => {
+    const fez = makeMon(CARD_DB[named('Fezandipiti ex')], {
+      energyCards: [named('Enriching Energy'), PSYCHIC],
+    });
+    const state = game(fez, [mon('Dunsparce')], [], 990);
+    const action = payRetreat(state, { type: 'Retreat', player: 'bot', benchIndex: 0 });
+    expect(action).toMatchObject({ discardEnergy: [1] });
+  });
+
+  it('gets a 2-Prize Fezandipiti ex out of the Active Spot, attaching the Energy it needs first', () => {
+    const fez = mon('Fezandipiti ex');
+    const state = game(fez, [mon('Dunsparce')], [named('Enriching Energy')], 990);
+    expect(shelter(state, 'bot', alakazam)).toMatchObject({
+      type: 'AttachEnergy',
+      target: 'active',
+    });
+    const paid = game(mon('Fezandipiti ex', 1), [mon('Dunsparce')], [], 990);
+    expect(shelter(paid, 'bot', alakazam)).toMatchObject({ type: 'Retreat', benchIndex: 0 });
   });
 });
