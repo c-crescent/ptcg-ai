@@ -9,10 +9,10 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 |---|---|---|
 | 1 | Main attacker: Alakazam (Powerful Hand, 20 per card in hand). Secondary attacker: Lillie's Clefairy ex. | ✅ |
 | 2 | Turn-2 board: 2 Abra lines + 2 Dunsparce, but keep benching Abra past 2. Dudunsparce clears itself off the Bench (Run Away Draw), so the room comes back. | ✅ board |
-| 3 | **Hoard the hand**: play only what setup or the Knock Out needs. There is no hand-size floor during setup, because the Psychic Draw evolutions refill the hand. | ❌ needs a hand-size (KO count) model |
+| 3 | **Hoard the hand**: play only what setup or the Knock Out needs. There is no hand-size floor during setup, because the Psychic Draw evolutions refill the hand. | ✅ `handAttack` + `handAttack.ts`: the floor holds once an Alakazam is in play **and** the hand already reaches the KO count (see below) |
 | 4 | Rare Candy: use it right away, but only if the hand left afterwards still takes a KO. Prefer Kadabra when Kadabra's Super Psy Bolt (30) takes the KO itself (on Budew, for example). | ❌ |
-| 5 | Run Away Draw: use it only when the hand is short of the KO count. | ❌ (depends on 3) |
-| 6 | No KO this turn: dig with draw (Run Away Draw, Enriching, Psychic Draw) to reach the KO count, then attack. | ❌ (depends on 3) |
+| 5 | Run Away Draw: use it only when the hand is short of the KO count. | ✅ `handShortOfKnockOut` (also allowed while setting up) |
+| 6 | No KO this turn: dig with draw (Run Away Draw, Enriching, Psychic Draw) to reach the KO count, then attack. | ⚠️ held draws already go before the attack; no extra digging logic |
 | 7 | Dudunsparce never attacks (Land Crush). | ✅ |
 
 ## Starting Active and pivoting
@@ -28,7 +28,7 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 
 ## Supporters and Items
 - Dawn and Hilda are both setup cards: each fetches whatever is missing. Dawn gets Alakazam-line pieces and Fezandipiti ex. Hilda gets Dudunsparce plus Enriching (or other Energy). Pick the targets that complete the setup fastest. ⚠️ generic search
-- Boss's Orders: gust Prize-efficient targets (a 2-Prize ex, or a setup piece such as Budew, Dreepy or Drakloak), but only when the KO still happens after playing Boss (it costs 1 card, so 20 damage). ❌ (depends on 3)
+- Boss's Orders: gust Prize-efficient targets (a 2-Prize ex, or a setup piece such as Budew, Dreepy or Drakloak), but only when the KO still happens after playing Boss (it costs 1 card, so 20 damage). ✅ the Knock Out search (`koPlan.ts`) plays Boss on a copy of the game, so the smaller hand is counted. Prize-efficient target choice is the general one
 - Sacred Ash: play it when 3 or more Alakazam-line pieces are in the discard pile. ❌ condition (count on discard exists, needs a selector for the line)
 - Special Red Card: play it when the opponent has 3 or fewer Prizes left. ❌ (the `prizesLeft` condition isn't evaluated by the bot yet)
 
@@ -40,8 +40,12 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 - Shaymin, Battle Cage and Nighttime Mine are matchup-gated: Shaymin vs damage snipers, Cage vs counter-placers, Mine vs Tera decks. Otherwise they stay in hand for size. ❌ needs matchup conditions
 - Elgyem and Handheld Fan: no special rule given (Fan works as Genesect's Tool).
 
+## Hand-size KO count (built 2026-12-03)
+- KO count = HP left on the opponent's Active ÷ 20, rounded up. Damage counters ignore Weakness, Resistance and reduction.
+- Once an Alakazam is in play, a card that doesn't refill the hand is played only if the hand stays at or above the KO count. That covers Basics, Items, Tools, Energy and evolutions without Psychic Draw. Always allowed: draw and search-to-hand Trainers, Enriching Energy, Psychic Draw evolutions, and the Energy the Active can't attack without.
+- **Tuning finding:** gating while the hand is *below* the count lost games against Mega Lucario (27 → 17 wins of 80 in self-play). Its 340 HP needs 17 cards, so the bot stopped developing. Now the floor holds only while the KO is in hand. Self-play results, 80 games each, before → after: Mega Lucario 27 → 26, Dragapult 28 → 33, Mega Excadrill 24 → 26, Basic Box 63 → 64.
+
 ## Missing features to build
-1. A **hand-size KO model**: the number of cards Powerful Hand needs (target HP ÷ 20, rounded up), with plays gated so the hand stays at or above it (rules 3–6 and Boss).
-2. Matchup conditions: the opponent has [N] / Tera / snipe or counter-placement cards.
+1. Matchup conditions: the opponent has [N] / Tera / snipe or counter-placement cards.
 3. Evaluating `prizesLeft` (Special Red Card).
 4. A Rare Candy vs Kadabra check (rule 4).

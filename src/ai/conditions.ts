@@ -8,6 +8,7 @@ import { benchNeedsEnergy, boardRecovery, isLateGame } from './plan';
 import { settingUp, usableAttacks } from './situation';
 import { attackOutcome } from './outcome';
 import { listKnown, threatCards } from './knowledge';
+import { handShort } from './handAttack';
 import { couldKnockOut, savedByHealing } from './threat';
 import { accelerationAttacks, keyRecovery } from './keyAttack';
 import { GENERAL_STRATEGY } from './strategy/general';
@@ -66,6 +67,7 @@ export const SUPPORTED = [
   'attackerWaiting',
   'opponentKnocksOut',
   'handSize',
+  'handShortOfKnockOut',
   'abilityReady',
   'healWouldSave',
   'listKnown',
@@ -159,6 +161,7 @@ export function holds(
     const side = when.of === 'opponent' ? other(me) : me;
     return within(state.players[side].hand.length, when.handSize);
   }
+  if ('handShortOfKnockOut' in when) return handShort(state, me, plan) === when.handShortOfKnockOut;
   if ('attackTakes' in when) {
     // The Prizes the Active's best attack takes now, with the Energy already attached (nothing from the hand).
     const prizes = Math.max(

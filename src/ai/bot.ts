@@ -18,6 +18,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
+import { maySpend } from './handAttack';
 import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
@@ -993,7 +994,8 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     )) {
       if (
         canEvolve(state, me, cardId, target) &&
-        (!plan || mayEvolve(state, me, plan, cardId, target))
+        (!plan || mayEvolve(state, me, plan, cardId, target)) &&
+        maySpend(state, me, plan, cardId)
       ) {
         return { type: 'Evolve', player: me, cardId, target };
       }
@@ -1019,12 +1021,19 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   if (heal) return heal;
 
   const tool = plan ? toolToAttach(state, me, plan) : null;
-  if (tool) return tool;
+  if (tool && tool.type === 'AttachTool' && maySpend(state, me, plan, tool.cardId)) return tool;
 
   // The turn's one manual attachment is kept for last, like the Supporter, so every other option is seen
   // first. It goes early only when something depends on it: a Knock Out being set up, a retreat that needs it
   // paid for, or a Supporter about to shuffle it away with the rest of the hand.
+  // The hand is hoarded for a hand attack (see handAttack.ts), except for the Energy the Active can't attack without.
   const attachment = (): Action | null => {
+    const found = attachmentFor();
+    if (!found || found.type !== 'AttachEnergy' || !active) return found;
+    const needed = found.target === 'active' && !hasEnergyToAttack(state, active);
+    return maySpend(state, me, plan, found.cardId, needed) ? found : null;
+  };
+  const attachmentFor = (): Action | null => {
     if (!active || state.turnFlags.energyAttached) return null;
     // The turn's Energy pays the retreat when it is the last one needed, so a set-up attacker can come up.
     const toRetreat = player.hand.find((id) => CARD_DB[id].supertype === 'Energy');
@@ -1061,7 +1070,10 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
       : null;
   };
   const swap = plan && state.turnNumber !== 1 ? wantedSwap(state, me, plan) : null;
-  const next = trainerOrder(state, me, plan, set)[0];
+  const spendable = trainerOrder(state, me, plan, set).filter((id) =>
+    maySpend(state, me, plan, id),
+  );
+  const next = spendable[0];
   const attachNow =
     set ||
     (swap !== null && retreatUnavailableReason(state, me, swap) !== null) ||
@@ -1070,7 +1082,7 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   if (early) return early;
 
   const basic = basicToBench(state, me);
-  if (basic) {
+  if (basic && maySpend(state, me, plan, basic)) {
     return { type: 'PlayBasicToBench', player: me, cardId: basic };
   }
 
@@ -1078,13 +1090,14 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   const retreat = set ? null : planRetreat(state, me);
   if (retreat) return beforeLeaving(state, me, retreat);
 
-  const trainer = trainerOrder(state, me, plan, set)[0];
+  const trainer = spendable[0];
   // A dead Item is burned before a Supporter that might shuffle the hand away (or when nothing else is left).
   const burn =
     !trainer || CARD_DB[trainer].subtypes?.includes('Supporter')
       ? cardToBurn(state, me, plan)
       : null;
-  if (burn) return { type: 'UseTrainer', player: me, cardId: burn };
+  if (burn && maySpend(state, me, plan, burn))
+    return { type: 'UseTrainer', player: me, cardId: burn };
   if (trainer) {
     return beforeLeaving(state, me, { type: 'UseTrainer', player: me, cardId: trainer });
   }

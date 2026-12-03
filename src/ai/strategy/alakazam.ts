@@ -25,6 +25,16 @@ export const alakazam: DeckStrategy = {
     { card: 'Alakazam', note: 'more Abra: Dudunsparce frees Bench space' },
   ],
   attackers: { main: ['Alakazam'], secondary: ["Lillie's Clefairy ex"] },
+  // Hoard the hand for Powerful Hand: play only what setup or the Knock Out needs (see handAttack.ts).
+  handAttack: { pokemon: 'Alakazam', attack: 'Powerful Hand', perCard: 20 },
+  uses: [
+    {
+      card: 'Dudunsparce',
+      use: 'only',
+      when: { any: [{ settingUp: true }, { handShortOfKnockOut: true }] },
+      note: 'Run Away Draw only when the hand is short of the Knock Out, or pieces are missing in setup',
+    },
+  ],
   benchOnly: [{ card: 'Fezandipiti ex', when: { knockedOutLastTurn: true }, note: 'draw only, never attacks' }],
   attach: [
     { card: 'Telepathic Psychic Energy', to: 'Abra', note: 'Turn 1: fetches 2 more Abra' },

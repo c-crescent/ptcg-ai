@@ -137,7 +137,9 @@ export type Condition =
    */
   | { attackerWaiting: boolean }
   /** Something the opponent can have (in play, or in their open deck list and not yet seen) could Knock Out a new one of these in one attack, Energy aside. */
-  | { opponentKnocksOut: CardName };
+  | { opponentKnocksOut: CardName }
+  /** The hand is short of the cards the deck's `handAttack` needs to Knock Out the opponent's Active. */
+  | { handShortOfKnockOut: boolean };
 
 /** The kinds of move a turn is made of. Ending the turn is what happens when none is left. */
 export type MoveKind =
@@ -347,6 +349,11 @@ export interface DeckStrategy {
   energyAfterBoard?: number;
   /** Evolution cards never played onto a Pokemon (a 2-Prize evolution where a 1-Prize one does the job). */
   neverEvolveInto?: CardName[];
+  /**
+   * An attack that grows with the hand (Alakazam's Powerful Hand: `perCard` damage per card). Once its Pokemon is
+   * in play the hand is hoarded down to the cards a Knock Out needs (see `handAttack.ts`).
+   */
+  handAttack?: { pokemon: CardName; attack: string; perCard: number };
   /** Energy goes to preparing a main attacker before arming a secondary one, unless that gets a Knock Out. */
   buildMainFirst?: boolean;
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */
