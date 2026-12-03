@@ -18,6 +18,7 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 | `npm run fetch-cards` / `fetch-card-extras` | Re-download card data into `data/` (network) |
 | `PAR_DECK=… PAR_OPP=… node scripts/tune-par.mjs 1000 1000 4 <label>` | Self-play: 1000 games on 4 cores, written to `.tune/<label>.jsonl` (about 1 min) |
 | `node scripts/compare-par.mjs <labelA> <labelB>` | Paired comparison of two runs on the same seeds: the difference with its paired error at 100/200/300/500/1000 games. About half the error of comparing the two win rates, so screen a change at 200–300 games |
+| `node scripts/screen.mjs --target "Mega Excadrill"` | Screens the working tree against the last commit: 300 games on the target (stops if likely worse), then 1000 on each matchup with the paired verdict. Baselines are played once per commit in a git worktree and cached in `.tune/` |
 | `node scripts/replay.mjs <exported-log.txt> [turn]` | Plays back a game exported from the board (its `Replay:` line) to the start of a turn, prints the position and what the current bot does from there |
 | `npm run sync` | Adds a placeholder entry to `src/opponents/ai-profiles.json` for each deck in `src/opponents/decks/` that lacks one |
 
