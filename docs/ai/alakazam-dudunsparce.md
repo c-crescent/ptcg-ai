@@ -60,3 +60,23 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 
 ## Missing features to build
 1. Matchup conditions: the opponent has [N] / Tera / snipe or counter-placement cards.
+
+## Matchup checks (built 2026-12-03)
+- **Clefairy ex:** benched early when the opponent's cards include a Dragon Pokémon ex or Dragon Stage 2 (only Dragapult among the 11 decks), or once an Alakazam is in play and the hand is short of the KO. `buildMainFirst` keeps Alakazam the main attacker.
+- **Shaymin:** benched when an opposing attack damages Benched Pokémon without a Rule Box (`benchSnipers`: Ogerpon ex, Cacturne, Kyurem, Skarmory ex). Fezandipiti ex counts only once it is in play with Energy. Zeraora doesn't count, because it only hits Benched Pokémon ex.
+- **Nighttime Mine:** played against Tera decks (Dragapult, Basic Box, Hydrapple), or to replace Pyroduct, Watchtower, Risky Ruins, Forest of Vitality, Area Zero Underdepths, Academy at Night or N's Castle. Gravity Mountain was not picked, so it isn't replaced.
+- **Battle Cage:** played when Phantom Dive or Adrena-Brain could knock out a Benched Pokémon next turn (`benchCountersThreaten`), but not against Tera decks ("Mine always vs Tera"). Also played to replace a harmful Stadium when no Mine is in hand.
+
+### Self-play: the holding-back rules cost games
+80 games per matchup, wins (before matchup rules → with all of them):
+
+| Opponent | Before | All rules | Clefairy + Shaymin benched freely (Stadium rules kept) |
+|---|---|---|---|
+| Mega Lucario | 27 | 24 | 30 |
+| Dragapult | 32 | 25 | 28 |
+| Mega Excadrill | 29 | 21 | 26 |
+| Basic Box | 66 | 67 | 66 |
+| N Zoroark | 66 | 65 | 70 |
+| Hydrapple | 43 | 40 | 42 |
+
+Ablation: removing only the Clefairy hold recovers Mega Excadrill (21 → 26) and Mega Lucario (24 → 30). Removing only the Shaymin hold recovers Dragapult by about 3. The Stadium rules and `buildMainFirst` alone change nothing against Dragapult. Holding Clefairy ex back is what loses, not benching it. Likely reasons: it's a 190 HP Basic that can attack, and it carries Lillie's Pearl. Pending a decision from the user, the plan keeps the rules as they were asked for.
