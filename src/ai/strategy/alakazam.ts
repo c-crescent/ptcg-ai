@@ -148,11 +148,14 @@ const drawSafe: Condition = {
   any: [drawsLeft(DRAW_DECK), { all: [{ handShortOfKnockOut: true }, drawsLeft(SHORT_DECK)] }],
 };
 
+// Boss's Orders only once the board is set up (bossA/B/C exclude each other; the first one on wins)
 const bossWhen: Condition | null = exp('bossA')
   ? { settingUp: false }
-  : exp('bossB')
+  : // Boss's Orders once set up, or at any time against a deck without Metal Pokemon ex
+    exp('bossB')
     ? { any: [{ settingUp: false }, { not: metalDeck }] }
-    : exp('bossC')
+    : // Boss's Orders only against a deck without Metal Pokemon ex
+      exp('bossC')
       ? { not: metalDeck }
       : null;
 const bossRules: UseRule[] = bossWhen

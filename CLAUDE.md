@@ -19,6 +19,8 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 | `PAR_DECK=… PAR_OPP=… node scripts/tune-par.mjs 300 1000 10 <label>` | Self-play: 300 games in 10 worker threads, written to `.tune/<label>.jsonl` (about 11s; 100 games about 4s). Builds `src/ai/tune/record.ts` with Vite into `.tune/build/` first, again only when `src/` changed |
 | `node scripts/compare-par.mjs <labelA> <labelB>` | Paired comparison of two runs on the same seeds: the difference with its paired error at 100/200/300/500/1000 games. About half the error of comparing the two win rates, so screen a change at 200–300 games |
 | `node scripts/screen.mjs --target "Mega Excadrill"` | Screens the working tree against the last commit: 300 games on the target (stops if likely worse), then 1000 on each matchup with the paired verdict. Baselines are played once per commit in a git worktree and cached in `.tune/` |
+| `nohup node scripts/auto-tune.mjs > .tune/auto.log 2>&1 &` | Owner-run (see "Experiment switches"). Unattended: plays each experiment switch (`src/ai/exp.ts`) against the baseline on each opponent, ranks them by paired verdict, writes `.tune/auto-report-*.md`. Deck, opponents, switches and games are set in the `SETTINGS` block at the top of the script |
+| `npm run tune-gui` | Owner-run. Page at http://localhost:5179 for auto-tune: deck and opponent pickers, every `exp('…')` switch found in `src/` (Off / Try / Always on), start and stop, live log and reports. A run logs to `.tune/auto.log` and outlives the page, but stopping the server (Ctrl+C, kill, crash, even `kill -9`) stops it and its workers |
 | `node scripts/replay.mjs <exported-log.txt> [turn]` | Plays back a game exported from the board (its `Replay:` line) to the start of a turn, prints the position and what the current bot does from there |
 | `npm run sync` | Adds a placeholder entry to `src/opponents/ai-profiles.json` for each deck in `src/opponents/decks/` that lacks one |
 
@@ -43,6 +45,20 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 - Before adding a card effect, read `docs/effects-cookbook.md`. It lists which mechanism to use for each kind of effect. If a card needs a mechanism that doesn't exist, record it in the "missing features" table in `docs/card-effects.md` instead of bending an existing one.
 - Every new bot choice must give a legal answer. Bot-vs-bot tests (`games.test.ts`, `plan.test.ts`, `megaLucario.test.ts`) play whole games and fail on any action the engine rejects. Run them after engine or bot changes.
 - New effects need tests next to them (`effects.test.ts` and similar), built with the helpers in `engine/testUtils.ts`.
+
+## Experiment switches (for the tune GUI)
+
+**The owner runs the tuning; agents manage the switches.** The owner runs self-play with `npm run tune-gui`, which lists every `exp('name')` call in `src/` as a switch they can try. Agents don't start tuning runs (`tune-gui`, `auto-tune.mjs`, `screen.mjs`, or `tune-par.mjs` / `compare-par.mjs` beyond the 20-game smoke check below) unless the owner asks for one in that conversation. They use a lot of CPU and the owner reads the results in the GUI. When a question needs measuring, add or adjust the switches and end with a reminder for the owner to run them, naming the switches, the deck and the opponents to pick.
+
+Agents do the rest: adding switches, keeping their comments accurate, reading reports the owner points them to (`.tune/auto-report-*.md`), and removing switches once decided. When you write a bot strategy change whose effect on win rate isn't certain, put it behind a switch so it shows up in the GUI:
+
+- **Off is the committed behaviour.** `exp('name')` is false unless the switch is on, so the code with it off must play exactly as before. Put the new behaviour in the `true` branch.
+- **Put it in the deck's strategy file** (`src/ai/strategy/<deck>.ts`, the file with `deck: '…'`). The GUI lists it under that deck. A switch in shared code (`bot.ts`, `plan.ts`, …) is listed for every deck.
+- **Write a `//` comment on the line directly above the `exp(...)` line** saying what the switch changes, e.g. `// Boss's Orders only once the board is set up`. The GUI shows that comment as the description, with the line itself and the next one. In a ternary chain, end the line above with the comment instead (`: // what the next switch does`, as in `alakazam.ts`). Mentions inside comments are not counted as switches.
+- **Names:** short camelCase, unique across `src/`, descriptive (`bossAfterSetup`, not `test1`). Alternatives of one idea can share a stem (`bossA`, `bossB`, `bossC`). The GUI can turn several on at once (`a,b`), so switches should either combine sensibly or say in their comment that they exclude each other.
+- **Check it builds and plays:** run `npm run check`, and a short self-play with the switch on: `EXP=name PAR_DECK="…" PAR_OPP="…" node scripts/tune-par.mjs 20 1000 10 smoke`.
+- **Hand it over:** finish with a short "to run in the tune GUI" note: deck, opponents, which switches to set to Try or Always on, and a suggested number of games (300 to screen, 1000 to confirm a small difference).
+- **When the owner settles one:** make the winner the plain code and delete the switch and its losing branch. Don't leave decided switches behind.
 
 ## Docs
 
