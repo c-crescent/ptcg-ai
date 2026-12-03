@@ -22,6 +22,34 @@ const weakToClefairy: Condition = {
     ];
   }),
 };
+/** Abra lines in play (Abra, Kadabra, Alakazam). */
+const abraLine = ['Abra', 'Kadabra', 'Alakazam'];
+/** Enough Abra are out: 3, or fewer when the deck has no more to make 3. */
+const abrasOut: Condition = {
+  any: [
+    { count: abraLine, in: 'play', min: 3 },
+    {
+      all: [
+        { count: abraLine, in: 'play', min: 2 },
+        { count: 'Abra', in: 'deck', max: 0 },
+      ],
+    },
+    {
+      all: [
+        { count: abraLine, in: 'play', min: 1 },
+        { count: 'Abra', in: 'deck', max: 1 },
+      ],
+    },
+  ],
+};
+/** An Alakazam is in play or on the way: a Kadabra to evolve, or Rare Candy in hand. */
+const reachesAlakazam: Condition = {
+  any: [
+    { count: 'Alakazam', in: 'play' },
+    { count: 'Kadabra', in: 'play' },
+    { count: 'Rare Candy', in: 'hand' },
+  ],
+};
 /** A Tera Pokemon in the opponent's cards (Nighttime Mine makes its attacks cost [C] more). */
 const teraDeck: Condition = {
   count: { kind: 'Pokemon', tera: true },
@@ -56,16 +84,23 @@ export const alakazam: DeckStrategy = {
     'and hold a big hand for Powerful Hand. Dudunsparce draws and clears itself away.',
   opening: ['Buddy-Buddy Poffin', 'Dawn', 'Poké Pad'],
   priorities: {
-    // Hilda: Enriching Energy first once an Alakazam already has its Energy (it draws 4 as the turn's attachment);
-    // the Evolution beside it follows the board (Dudunsparce, Kadabra, Alakazam: whatever sets up fastest).
+    // Hilda's Energy. With no way to an Alakazam (none in play, no Kadabra to evolve, no Rare Candy), Telepathic
+    // Psychic Energy, to bench more Abra; once enough Abra are out, Enriching Energy, to draw into the rest of the
+    // board (also once an Alakazam has its Energy). The Evolution beside it follows the board.
     search: [
+      {
+        card: 'Telepathic Psychic Energy',
+        first: true,
+        from: ['Hilda'],
+        when: { all: [{ not: reachesAlakazam }, { not: abrasOut }] },
+      },
       {
         card: 'Enriching Energy',
         first: true,
         from: ['Hilda'],
         when: {
           all: [
-            { energyOn: 'Alakazam', min: 1 },
+            { any: [{ energyOn: 'Alakazam', min: 1 }, abrasOut] },
             { count: 'Enriching Energy', in: 'hand', max: 0 },
           ],
         },

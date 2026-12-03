@@ -455,7 +455,35 @@ describe('Hilda (Alakazam Dudunsparce)', () => {
     expect(found(mon('Alakazam', 1), [byId('JTG-120')])).toContain('Dudunsparce');
   });
 
-  it('takes other Energy while no Alakazam has any', () => {
-    expect(found(mon('Abra'), [byId('JTG-120')])).not.toContain('Enriching Energy');
+  it('takes Telepathic Psychic Energy with no way to an Alakazam and fewer than 3 Abra', () => {
+    const names = found(mon('Abra'), [byId('JTG-120')]);
+    expect(names).toContain('Telepathic Psychic Energy');
+    expect(names).not.toContain('Enriching Energy');
+  });
+
+  it('takes Enriching Energy once 3 Abra are out', () => {
+    expect(found(mon('Abra'), [mon('Abra'), mon('Abra')])).toContain('Enriching Energy');
+  });
+
+  it('counts fewer Abra as enough when the deck has no more', () => {
+    let state = game(mon('Abra'), [mon('Abra')], [named('Hilda')], 300);
+    state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === DECK)!.cards.filter(
+      (id) => CARD_DB[id].name !== 'Abra',
+    );
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: named('Hilda') });
+    state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.hand.map((id) => CARD_DB[id].name)).toContain('Enriching Energy');
+  });
+
+  it('does not put Telepathic first once an Alakazam is on the way', () => {
+    const rule = alakazam.priorities!.search!.find(
+      (p) => p.card === 'Telepathic Psychic Energy',
+    )!.when;
+    const at = (hand: string[], bench: PokemonInPlay[] = [byId('JTG-120')]) =>
+      holds(game(mon('Abra'), bench, hand, 300), 'bot', alakazam, rule);
+    expect(at([])).toBe(true);
+    expect(at([CANDY])).toBe(false); // Rare Candy in hand
+    expect(at([], [mon('Kadabra')])).toBe(false); // a Kadabra to evolve
+    expect(at([], [mon('Abra'), mon('Abra')])).toBe(false); // 3 Abra out
   });
 });
