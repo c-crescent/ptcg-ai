@@ -189,11 +189,15 @@ describe('dropping a Basic Pokemon', () => {
     const basicCount = (s: ReturnType<typeof createInitialState>) =>
       s.players.player.hand.filter((id) => isBasicPokemon(CARD_LIST.find((c) => c.id === id)!))
         .length;
+    // (The hands are drawn once who goes first is chosen.)
+    const dealt = (seed: number) => {
+      const fresh = createInitialState(seed);
+      return apply(fresh, { type: 'ChooseFirst', player: fresh.setup!.coinWinner, first: 'player' });
+    };
     let seed = 11;
-    while (basicCount(createInitialState(seed)) < 2) seed += 1;
-    let state = createInitialState(seed);
-    const winner = state.setup!.coinWinner;
-    state = apply(state, { type: 'ChooseFirst', player: winner, first: 'player' });
+    while (basicCount(dealt(seed)) < 2 && seed < 1000) seed += 1;
+    const state = dealt(seed);
+    expect(basicCount(state)).toBeGreaterThanOrEqual(2);
     const basic = state.players.player.hand.find((id) =>
       isBasicPokemon(CARD_LIST.find((c) => c.id === id)!),
     )!;
@@ -212,8 +216,10 @@ describe('dropping a Basic Pokemon', () => {
   });
 
   it('during setup nothing is accepted before the first-player choice, or once ready', () => {
+    // (No hand is drawn before the choice: a Basic from the deck stands in for one.)
     const fresh = createInitialState(11);
-    const basic = fresh.players.player.hand.find((id) =>
+    expect(fresh.players.player.hand).toEqual([]);
+    const basic = fresh.players.player.deck.find((id) =>
       isBasicPokemon(CARD_LIST.find((c) => c.id === id)!),
     )!;
     expect(dropOnBench(fresh, basic)).toBeNull();

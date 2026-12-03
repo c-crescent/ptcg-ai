@@ -1434,7 +1434,8 @@ function TurnBanner() {
 }
 
 /**
- * The start of a game: the opening coin toss says who won it, then a banner for every mulligan. (The hands are dealt,
+ * The start of a game: the opening coin toss says who won it, then (once who goes first is chosen and the hands
+ * are drawn) a banner for every mulligan. (The hands are dealt,
  * the Pokemon placed and the Prize cards dealt by their own animations.)
  */
 function SetupIntro() {
@@ -1467,6 +1468,15 @@ function SetupIntro() {
         );
       },
     });
+  }, [seed, setup, phase, animations]);
+  // The mulligans come once the hands are drawn: after the coin flip's winner has chosen who goes first.
+  const firstPlayer = useGameStore((s) => s.state.firstPlayer);
+  const dealt = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const key = `${seed}|${firstPlayer}`;
+    if (firstPlayer === null || dealt.current === key) return;
+    dealt.current = key;
+    if (!animations || !setup || phase !== 'setup') return;
     const mulligans = setup.mulligans;
     const lines: [string, string][] = [];
     if (mulligans.player > 0)
@@ -1488,7 +1498,7 @@ function SetupIntro() {
         },
       });
     });
-  }, [seed, setup, phase, animations]);
+  }, [seed, firstPlayer, setup, phase, animations]);
   return (
     <>
       {coin ? (

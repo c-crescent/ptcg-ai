@@ -25,10 +25,18 @@ function chosen(seed = 1): GameState {
 }
 
 describe('setup: opening', () => {
-  it('flips a coin, deals 7 cards each and waits for the first-player choice', () => {
-    const state = createInitialState(7);
-    expect(state.phase).toBe('setup');
-    expect(state.firstPlayer).toBeNull();
+  it('flips a coin and waits for the first-player choice before drawing (rulebook p.18)', () => {
+    const fresh = createInitialState(7);
+    expect(fresh.phase).toBe('setup');
+    expect(fresh.firstPlayer).toBeNull();
+    for (const id of ['player', 'bot'] as const) {
+      expect(fresh.players[id].hand).toHaveLength(0);
+      expect(fresh.players[id].deck).toHaveLength(60);
+    }
+  });
+
+  it('deals 7 cards each, with a Basic Pokemon, once who goes first is chosen', () => {
+    const state = chosen(7);
     for (const id of ['player', 'bot'] as const) {
       const player = state.players[id];
       expect(player.hand).toHaveLength(7);
@@ -43,7 +51,7 @@ describe('setup: opening', () => {
     const state = createInitialState(7);
     const winner = state.setup!.coinWinner;
 
-    const cardId = basicInHand(state, winner);
+    const cardId = state.players[winner].deck.find((id) => isBasicPokemon(CARD_DB[id]))!;
     expect(apply(state, { type: 'SetActive', player: winner, cardId })).toBe(state);
     expect(apply(state, { type: 'ChooseFirst', player: other(winner), first: other(winner) })).toBe(
       state,
@@ -172,7 +180,9 @@ describe('setup: mulligans', () => {
 
   function thinState(): GameState {
     for (let seed = 1; seed < 200; seed += 1) {
-      const state = createInitialState(seed, { playerDeck: thinDeck });
+      const fresh = createInitialState(seed, { playerDeck: thinDeck });
+      const winner = fresh.setup!.coinWinner;
+      const state = apply(fresh, { type: 'ChooseFirst', player: winner, first: winner });
       if (state.setup!.mulligans.player > 0 && state.setup!.mulligans.bot === 0) return state;
     }
     throw new Error('no seed produced a one-sided mulligan');
@@ -181,8 +191,9 @@ describe('setup: mulligans', () => {
   it('redraws until a Basic Pokemon is in hand and offers the opponent bonus draws', () => {
     const state = thinState();
     const { mulligans, bonusDraws } = state.setup!;
-    expect(state.players.player.hand).toHaveLength(7);
-    expect(state.players.player.hand).toContain(basicPokemon.id);
+    // (The hand's one Basic is placed as the Active at once: 7 cards drawn.)
+    expect(state.players.player.hand).toHaveLength(6);
+    expect(state.players.player.active?.card.id).toBe(basicPokemon.id);
     expect(state.players.player.deck).toHaveLength(53);
     expect(bonusDraws.bot).toBe(mulligans.player);
     expect(bonusDraws.player).toBe(0);
@@ -191,8 +202,6 @@ describe('setup: mulligans', () => {
   it('gives the other player a bonus stage: draw after prizes, then bench drawn Basics', () => {
     let state = thinState();
     const extra = state.setup!.bonusDraws.bot;
-    const winner = state.setup!.coinWinner;
-    state = apply(state, { type: 'ChooseFirst', player: winner, first: winner });
 
     // Bonus draws are not available before the bot has set up its Active and prizes.
     expect(apply(state, { type: 'DrawMulliganBonus', player: 'bot', count: 1 })).toBe(state);
@@ -224,7 +233,9 @@ describe('setup: mulligans', () => {
 
   it('cancels out when both players need a mulligan', () => {
     for (let seed = 1; seed < 300; seed += 1) {
-      const state = createInitialState(seed, { playerDeck: thinDeck, botDeck: thinDeck });
+      const fresh = createInitialState(seed, { playerDeck: thinDeck, botDeck: thinDeck });
+      const winner = fresh.setup!.coinWinner;
+      const state = apply(fresh, { type: 'ChooseFirst', player: winner, first: winner });
       const { mulligans, bonusDraws } = state.setup!;
       expect(bonusDraws.player).toBe(Math.max(0, mulligans.bot - mulligans.player));
       expect(bonusDraws.bot).toBe(Math.max(0, mulligans.player - mulligans.bot));
@@ -240,9 +251,10 @@ describe('a lone Basic Pokémon in the opening hand', () => {
     let found = 0;
     for (let seed = 1; seed < 400 && found < 3; seed += 1) {
       const fresh = createInitialState(seed);
-      const count = basicsIn(fresh.players.player.hand);
       const winner = fresh.setup!.coinWinner;
       const state = applyAction(fresh, { type: 'ChooseFirst', player: winner, first: 'player' });
+      // (The Basics drawn: the ones still in hand and an Active placed automatically.)
+      const count = basicsIn(state.players.player.hand) + (state.players.player.active ? 1 : 0);
       if (count === 1) {
         found += 1;
         expect(state.players.player.active).not.toBeNull();

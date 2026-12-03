@@ -237,24 +237,22 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
   const coinWinner: PlayerId = flip < 0.5 ? 'player' : 'bot';
   log(state, `${coinWinner} won the coin flip.`);
 
-  // 2) Shuffle and draw 7; players without a Basic Pokemon take mulligans.
+  // 2) The decks are set down; the hands are drawn once the coin flip's winner has chosen who goes first
+  //    (rulebook p.18: flip, choose, then shuffle and draw 7). See ChooseFirst and dealOpeningHands.
   const decks: Record<PlayerId, string[]> = {
     player: resolveDeck(options.playerDeck),
     bot: resolveDeck(options.botDeck),
   };
   if (options.openDeckLists !== false)
     state.deckLists = { player: [...decks.player], bot: [...decks.bot] };
-  const mulligans = dealOpeningHands(state, decks);
+  state.players.player.deck = decks.player;
+  state.players.bot.deck = decks.bot;
 
-  // The player with fewer mulligans may draw one extra card per mulligan the opponent took more.
   state.setup = {
     coinWinner,
-    mulligans,
+    mulligans: { player: 0, bot: 0 },
     stage: { player: 'place', bot: 'place' },
-    bonusDraws: {
-      player: Math.max(0, mulligans.bot - mulligans.player),
-      bot: Math.max(0, mulligans.player - mulligans.bot),
-    },
+    bonusDraws: { player: 0, bot: 0 },
   };
   return state;
 }
@@ -286,15 +284,12 @@ function hasBasicInHand(player: PlayerState): boolean {
  * When both players need a mulligan they simply both start over, so only the difference between
  * their counts matters for the bonus draw.
  */
-function dealOpeningHands(
-  state: GameState,
-  decks: Record<PlayerId, string[]>,
-): Record<PlayerId, number> {
+function dealOpeningHands(state: GameState): Record<PlayerId, number> {
   const ids: PlayerId[] = ['player', 'bot'];
   const mulligans: Record<PlayerId, number> = { player: 0, bot: 0 };
   for (const id of ids) {
     const player = state.players[id];
-    player.deck = shuffle(decks[id], state);
+    player.deck = shuffle(player.deck, state);
     player.hand = player.deck.splice(0, HAND_SIZE);
   }
   // resolveDeck guarantees a Basic Pokemon, so this ends; the cap only guards against bad data.
@@ -1612,6 +1607,17 @@ export function applyAction(state: GameState, action: Action): GameState {
         next,
         `${action.player} chose to go ${action.first === action.player ? 'first' : 'second'}.`,
       );
+      // Then both players shuffle and draw 7, with mulligans. The player with fewer mulligans may draw one extra
+      // card per mulligan the opponent took more.
+      const mulligans = dealOpeningHands(next);
+      next.setup = {
+        ...next.setup,
+        mulligans,
+        bonusDraws: {
+          player: Math.max(0, mulligans.bot - mulligans.player),
+          bot: Math.max(0, mulligans.player - mulligans.bot),
+        },
+      };
       autoPlaceOnlyBasic(next, 'player');
       break;
     }
