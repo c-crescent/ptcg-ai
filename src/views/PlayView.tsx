@@ -3,6 +3,7 @@ import { useGameStore, type SavedDeck } from '../store/gameStore';
 import { deckListText, parseDeckList } from '../cards/decklist';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
+import { useNarrow } from '../ui/usePortrait';
 
 /** Which decks the left column offers the player: their saved ones, or the bot decks. */
 type DeckTab = 'mine' | 'bot';
@@ -168,12 +169,23 @@ export function PlayView() {
     }
   };
 
+  const narrow = useNarrow();
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-3 lg:h-[calc(100vh-4rem)]">
-      <header>
-        <div className="ui-eyebrow text-amber-300">Play</div>
-        <h1 className="text-lg font-bold text-slate-100">Pick your deck and an opponent</h1>
-      </header>
+      {narrow ? (
+        // Phones: the tagline shares the top row with the menu button.
+        <header className="-mt-11 flex h-9 items-center pl-10">
+          <h1 className="truncate text-sm font-bold text-slate-100">
+            Pick your deck and an opponent
+          </h1>
+        </header>
+      ) : (
+        <header>
+          <div className="ui-eyebrow text-amber-300">Play</div>
+          <h1 className="text-lg font-bold text-slate-100">Pick your deck and an opponent</h1>
+        </header>
+      )}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         {/* Left: the player's deck, one of their own or a bot deck */}
