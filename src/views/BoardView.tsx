@@ -2300,9 +2300,13 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
             </div>
           </>
         ) : (
-          <div className="flex flex-col gap-1">
-            <Deck cards={player.deck} owner={id} />
-            <Discard cards={player.discard} owner={id} />
+          // Upright phones stack the column, so the count goes above the piles: the bot's row mirrored.
+          <div className={`flex items-center gap-1 ${portrait ? 'flex-col-reverse' : ''}`}>
+            <div className="flex flex-col gap-1">
+              <Deck cards={player.deck} owner={id} />
+              <Discard cards={player.discard} owner={id} />
+            </div>
+            <HandCount n={player.hand.length} />
           </div>
         )}
       </SideStack>

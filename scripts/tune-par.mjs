@@ -7,7 +7,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 const [n = 1000, seed = 1000, jobs = 4, label = `run-${Date.now()}`] = process.argv.slice(2);
 const N = Number(n);
-const J = Number(jobs);
+// Hard cap: never more than 10 cores.
+const J = Math.min(10, Math.max(1, Number(jobs)));
 const per = Math.ceil(N / J);
 
 function shard(from, to) {

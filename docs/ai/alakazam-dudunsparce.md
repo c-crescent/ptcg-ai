@@ -141,6 +141,24 @@ Ablation: removing only the Clefairy hold recovers Mega Excadrill (21 → 26) an
 
 Clefairy ex against Psychic Weakness (user's addition): the early bench now covers any opponent whose big Pokémon (ex or Stage 2) are Weak to [P], not just Dragons. That means Dragons through Fairy Zone (Dragapult ex), plus Mega Lucario ex and Annihilape (Slowking) through their own Weakness. Full Moon Rondo is attack damage, so it doubles. Powerful Hand places damage counters, which ignore Weakness. A new card selector, `weakness`, makes this possible. Self-play, 80 games each: Mega Lucario 31 (was 23; free benching gave 30), Dragapult 26, Mega Excadrill 23, Basic Box 68, N Zoroark 66, Hydrapple 41, Slowking 69 (no earlier measurement).
 
+## Q&A from the user's game against Dragapult (2026-12-03, seed 3202539158, `logs/alakazam/`)
+The bot replayed every decision of the user's won game. It disagreed with 29 of 50. About 17 of those were only a different order, which leaves 12 differences in strategy. The user's reasons:
+
+1. **Holding the second Buddy-Buddy Poffin on turn 1:** against a slow opponent, a Poffin is worth more later. Played then, it would have brought out only 1 more Basic, or else been 20 damage kept in hand.
+2. **The order of the Stadium, Telepathic and Hilda:** both are searches, so the order doesn't matter.
+3. **Hilda for Dudunsparce + Psychic Energy:** to Run Away Draw that turn. A Rare Candy + Alakazam off it attacks that turn.
+4. **Promoting Abra over Dunsparce:** more draws are still to come to find Candy + Alakazam, and Teleporter gets Abra out of the Active Spot.
+5. **Holding Poké Pad:** it is a flexible search for whichever of Dudunsparce and Alakazam isn't drawn.
+6. **Genesect + Lillie's Pearl:** to play around Unfair Stamp, which would have crippled the position (ACE Nullifier).
+7. **Run Away Draw with Alakazam ready:** the bot's play (keeping Dudunsparce) was probably better.
+8. **Poffin for one Basic:** probably the Bench was full.
+9. **Boss's Orders on Fezandipiti ex:** another Knock Out would give the opponent 3 more draws (Flip the Script), so Fezandipiti ex is a priority. Meowth ex would be left alone. **The Benched Kadabra is kept unevolved** in case the opponent plays Judge: the Alakazam evolution and its Psychic Draw rebuild the hand next turn.
+10. **Lillie's Clefairy ex with Energy:** the backup attacker in case of Judge.
+11. **Evolving the Dunsparce with 20 damage:** a misplay. The one with 40 should evolve (the bot was right).
+12. **Not evolving the second Alakazam on turn 11:** the same as 9.
+
+**Bug found from item 9:** the bot never played Boss's Orders for a Powerful Hand Knock Out. Its damage estimate (`estimateAttackDamage`) counted only attack damage, and Powerful Hand places counters in an `after` hook, so every gusted target read as 0. Fixed with an `AttackEffect.counters` estimate, and `koPlan` takes the gust card out of the hand for gust lines. Screened at 1000 games: Mega Lucario 56.4 → 58.7 (better), Mega Excadrill 61.4 → 59.2 (worse), Dragapult 49.9 → 50.7 (no clear change).
+
 ## Testing
 Focus on the three built opponents: Mega Excadrill, Mega Lucario and Dragapult. The standard check is **1,000 games each** on the same seeds (1000+), in parallel:
 

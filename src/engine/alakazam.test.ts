@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction } from './actions';
+import { attackCounterDamage } from './effects';
 import {
   aceSpecLocked,
   attackCostOf,
@@ -268,6 +269,17 @@ describe('damage counters (Powerful Hand, Battle Cage)', () => {
     const after = attackWith(4, defender);
     expect(after.players.bot.active?.damageCounters).toBe(8);
     expect(after.log.some((line) => line.includes('placed 8 damage counters'))).toBe(true);
+  });
+
+  it('shows its counters as damage: 20 per card in hand, null for an attack without counters', () => {
+    const state = structuredClone(turnState());
+    const alakazam = mon('Alakazam');
+    state.players.player.hand = Array.from({ length: 6 }, () => named('Shaymin').id);
+    expect(attackCounterDamage(state, 'player', alakazam, alakazam.card.attacks![0])).toBe(120);
+    state.players.player.hand = [];
+    expect(attackCounterDamage(state, 'player', alakazam, alakazam.card.attacks![0])).toBe(0);
+    const solrock = mon('Solrock');
+    expect(attackCounterDamage(state, 'player', solrock, solrock.card.attacks![0])).toBeNull();
   });
 
   it('places none with an empty hand, and can Knock Out', () => {

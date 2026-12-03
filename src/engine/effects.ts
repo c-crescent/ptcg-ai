@@ -1031,6 +1031,11 @@ export interface AttackEffect {
   chosen?: ChosenDamage;
   /** The attack's damage when it is not simply the printed number (before Weakness / Resistance). */
   damage?: (ctx: AttackContext) => number;
+  /**
+   * Damage counters the attack places on the Defending Pokemon, described for the bot's estimates (`after` places
+   * them): no Weakness or Resistance, and nothing when an effect prevents counters.
+   */
+  counters?: (ctx: AttackContext) => number;
   /** Everything else the attack does, after its damage (and before Knock Outs are resolved). */
   after?: (ctx: AttackContext) => void;
 }
@@ -1084,7 +1089,7 @@ export function estimateAttackDamage(
   const effect = ATTACK_EFFECTS[`${entry.source.card.name}|${attack.name}`];
   let copy = gustedView(state, player, target);
   // Only an effect's own code could change anything, so only then is the game copied.
-  if (effect?.damage || effect?.addon) copy = cloneState({ ...copy, log: [] });
+  if (effect?.damage || effect?.addon || effect?.counters) copy = cloneState({ ...copy, log: [] });
   const opponent = copy.players[other(player)];
   const attacker = copy.players[player].active;
   const defender = opponent.active;
@@ -1115,7 +1120,31 @@ export function estimateAttackDamage(
       ? { ignoreWeakness: true, ignoreResistance: true }
       : {}),
   };
-  return computeAttackDamage(base, attacker, defender, copy);
+  const dealt = computeAttackDamage(base, attacker, defender, copy);
+  if (!effect?.counters) return dealt;
+  const context: AttackContext = { state: copy, player, opponent: other(player), attacker, defender, attack };
+  const blocked = countersPreventedReason(copy, player, other(player), 'active', defender, attacker) !== null;
+  return dealt + (blocked ? 0 : 10 * effect.counters(context));
+}
+
+/**
+ * The damage, in HP, of the counters an attack places on the Defending Pokemon as things stand (Powerful Hand: 2 per
+ * card in hand), for showing next to the attack; null for an attack that places none. `sourceName` is the card the
+ * attack is printed on. Read on a copy, since an effect's code only describes.
+ */
+export function attackCounterDamage(
+  state: GameState,
+  player: PlayerId,
+  attacker: PokemonInPlay,
+  attack: Attack,
+  sourceName: string = attacker.card.name,
+): number | null {
+  const effect = ATTACK_EFFECTS[`${sourceName}|${attack.name}`];
+  if (!effect?.counters) return null;
+  const copy = cloneState({ ...state, log: [] });
+  // Before the opponent has an Active (setup), the count still reads off the attacker's side.
+  const defender = copy.players[other(player)].active ?? attacker;
+  return 10 * effect.counters({ state: copy, player, opponent: other(player), attacker, defender, attack });
 }
 
 /**
@@ -1734,6 +1763,7 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   'Dudunsparce ex|Destructive Drill': { ignoreDefenderEffects: true },
 
   'Alakazam|Powerful Hand': {
+    counters: ({ state, player }) => 2 * state.players[player].hand.length,
     // "Place 2 damage counters on your opponent's Active Pokemon for each card in your hand." Counters are
     // not attack damage: no Weakness / Resistance, but an effect that stops the attack's effects stops them.
     after: ({ state, player, opponent, attacker, defender, attack }) =>

@@ -7,6 +7,7 @@ import { abilityUnavailableReason } from '../engine/abilities';
 import { attackUnavailableReason, retreatUnavailableReason } from '../engine/actions';
 import { CARD_DB, damageLabel } from '../cards/data';
 import { remainingHp } from '../engine/damage';
+import { attackCounterDamage } from '../engine/effects';
 import {
   borrowedAttacks,
   effectiveHp,
@@ -21,7 +22,23 @@ import { PeekModal } from '../ui/PeekModal';
 import { usePortrait } from '../ui/usePortrait';
 import { attackCostOf } from '../engine/passives';
 import { toolsActive } from '../engine/tools';
-import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import type { Attack, CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+
+/**
+ * The number shown next to an attack: its printed damage, or for one that places damage counters (Powerful Hand)
+ * what they come to right now, as damage.
+ */
+function attackLabel(
+  state: GameState,
+  owner: PlayerId,
+  pokemon: PokemonInPlay,
+  attack: Attack,
+  sourceName?: string,
+): string | undefined {
+  const counters = attackCounterDamage(state, owner, pokemon, attack, sourceName);
+  if (counters === null) return damageLabel(attack);
+  return `${attack.damage + counters}`;
+}
 
 export interface PopupTarget {
   owner: PlayerId;
@@ -633,7 +650,7 @@ export function PokemonPopup({
                   {attack.name}
                 </span>
               }
-              right={damageLabel(attack)}
+              right={attackLabel(state, popup.owner, pokemon, attack)}
               reason={
                 !mine
                   ? undefined
@@ -664,7 +681,7 @@ export function PokemonPopup({
                   </span>
                 </span>
               }
-              right={damageLabel(attack)}
+              right={attackLabel(state, popup.owner, pokemon, attack, source.card.name)}
               reason={
                 !mine
                   ? undefined

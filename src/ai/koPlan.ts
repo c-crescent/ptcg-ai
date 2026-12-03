@@ -16,6 +16,7 @@ import { attackOutcome } from './outcome';
 import { isLateGame, planFor, preEvolutions } from './plan';
 import { OFF_ROUTE, targetEase } from './prizeMap';
 import { purposesOf, usableAttacks } from './situation';
+import { holds, matches } from './conditions';
 
 /**
  * The best Knock Out the bot can get this turn, looked for before anything else is spent: evolving,
@@ -207,13 +208,29 @@ const winsBy = (state: GameState, me: PlayerId, prizes: number, slot: Target): b
   );
 };
 
+/**
+ * The game after a gust from the hand: Boss's Orders (or Meowth ex, which fetches it) leaves the hand, which a hand
+ * attack (Powerful Hand) counts. Heave-Ho Catcher costs no card.
+ */
+function afterGustCard(state: GameState, me: PlayerId, sources: GustSource[]): GameState {
+  if (sources.length === 0 || sources.includes('heave')) return state;
+  const side = state.players[me];
+  const card = find(side.hand, BOSS) ?? find(side.hand, 'Meowth ex');
+  if (!card) return state;
+  const hand = side.hand.slice();
+  hand.splice(hand.indexOf(card), 1);
+  return { ...state, players: { ...state.players, [me]: { ...side, hand } } };
+}
+
 /** The most this position can take, without a gust and with each gust it has. */
-function outcomes(state: GameState, me: PlayerId, slots: Target[]) {
+function outcomes(state: GameState, me: PlayerId, slots: Target[], sources: GustSource[]) {
   const attacks = usableAttacks(state, me);
+  const gusted = afterGustCard(state, me, sources);
   return slots.map((slot) => {
+    const at = slot === 'active' ? state : gusted;
     const prizes = Math.max(
       0,
-      ...attacks.map((entry) => attackOutcome(state, me, entry, slot).prizes),
+      ...attacks.map((entry) => attackOutcome(at, me, entry, slot).prizes),
     );
     return { slot, prizes: Math.floor(prizes), wins: winsBy(state, me, Math.floor(prizes), slot) };
   });
@@ -282,7 +299,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
       'active',
       ...(sources.length > 0 ? position.state.players[other(me)].bench.map((_, i) => i) : []),
     ];
-    const bare = outcomes(position.state, me, slots);
+    const bare = outcomes(position.state, me, slots, sources);
     // Everything that adds damage, one more at a time: only kept where it takes more.
     let boosted = position;
     const tried = [{ position, results: bare }];
@@ -295,7 +312,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
         steps: [...boosted.steps, action],
         cost: boosted.cost + 1,
       };
-      tried.push({ position: boosted, results: outcomes(next, me, slots) });
+      tried.push({ position: boosted, results: outcomes(next, me, slots, sources) });
     }
     for (const { position: at, results } of tried) {
       for (const { slot, prizes, wins } of results) {
@@ -326,7 +343,20 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
   // map doesn't go through, to a Pokemon it does (a liability, easier to Knock Out than the main attacker).
   const late = isLateGame(state);
   const aside = ease('active') >= OFF_ROUTE;
+  // The plan's use rules for Boss's Orders hold for a gust short of the game.
+  const bossId = find(state.players[me].hand, BOSS);
+  const bossRuled =
+    !!plan &&
+    !!bossId &&
+    (plan.uses ?? []).some(
+      (rule) =>
+        matches(plan, rule.card, bossId) &&
+        (rule.use === 'only'
+          ? !holds(state, me, plan, rule.when)
+          : rule.use === 'never' && holds(state, me, plan, rule.when)),
+    );
   for (const line of gusting) {
+    if (line.source === 'boss' && bossRuled && !line.wins) continue;
     const sameButEasier =
       line.prizes >= 2 &&
       line.prizes === plain &&

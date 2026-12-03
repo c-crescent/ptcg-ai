@@ -320,6 +320,13 @@ export function mayEvolve(
   const card = CARD_DB[cardId];
   if (noMoreOf(state, me, plan, card.name)) return false;
   if (plan.neverEvolveInto?.includes(card.name)) return false;
+  if (
+    target !== 'active' &&
+    plan.holdBenchEvolution?.some(
+      (rule) => rule.card === card.name && holds(state, me, plan, rule.when),
+    )
+  )
+    return false;
   // The user: Dragapult ex only when it can use Phantom Dive that turn (see keyAttack.ts).
   if (!keyEvolutionAllowed(state, me, plan, cardId, target)) return false;
   const kept = plan.board?.some((piece) => piece.card === card.evolvesFrom);

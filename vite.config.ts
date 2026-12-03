@@ -8,6 +8,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     isolate: false,
+    // Hard cap: never more than 10 cores.
+    maxWorkers: 10,
+    minWorkers: 1,
     include: ['src/**/*.test.ts'],
   },
 });

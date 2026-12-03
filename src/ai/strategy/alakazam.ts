@@ -1,4 +1,5 @@
-import type { Condition, DeckStrategy } from './types';
+import type { Condition, DeckStrategy, UseRule } from './types';
+import { exp } from '../exp';
 
 /**
  * The opponent's big Pokemon (ex or Stage 2) are Weak to [P], so Full Moon Rondo does double: Dragons by Fairy Zone
@@ -146,6 +147,17 @@ const drawsLeft = (min: number): Condition => ({ count: {}, in: 'deck', min });
 const drawSafe: Condition = {
   any: [drawsLeft(DRAW_DECK), { all: [{ handShortOfKnockOut: true }, drawsLeft(SHORT_DECK)] }],
 };
+
+const bossWhen: Condition | null = exp('bossA')
+  ? { settingUp: false }
+  : exp('bossB')
+    ? { any: [{ settingUp: false }, { not: metalDeck }] }
+    : exp('bossC')
+      ? { not: metalDeck }
+      : null;
+const bossRules: UseRule[] = bossWhen
+  ? [{ card: "Boss's Orders", use: 'only', when: bossWhen, note: 'experiment' }]
+  : [];
 
 export const alakazam: DeckStrategy = {
   deck: 'Alakazam Dudunsparce',
@@ -313,6 +325,23 @@ export const alakazam: DeckStrategy = {
     { card: 'Alakazam', note: 'more Abra: Dudunsparce frees Bench space' },
   ],
   attackers: { main: ['Alakazam'], secondary: ["Lillie's Clefairy ex"] },
+  // The user: a Benched Kadabra stays unevolved while the Active Alakazam has the Knock Out in hand and the
+  // opponent's Bench counters (Phantom Dive with Munkidori) can't Knock the Kadabra Out next turn. After a Judge,
+  // that Alakazam evolution and its Psychic Draw rebuild the hand.
+  holdBenchEvolution: [
+    {
+      card: 'Alakazam',
+      when: {
+        all: [
+          { count: 'Alakazam', in: 'active' },
+          { energyOn: 'Alakazam', type: 'Psychic', min: 1 },
+          { not: { handShortOfKnockOut: true } },
+          { not: { benchCountersThreaten: true } },
+        ],
+      },
+      note: 'Kadabra and the Alakazam in hand are the answer to Judge',
+    },
+  ],
   // Setting up never ends: Run Away Draw and Teleporter keep freeing the Bench, and more Abra and Dunsparce mean
   // more Psychic Draw and Run Away Draw (more cards, more damage). Benched whenever there is room.
   keepBenching: ['Abra', 'Dunsparce'],
@@ -333,6 +362,7 @@ export const alakazam: DeckStrategy = {
   // Alakazam stays the main attacker: Clefairy ex is charged with what is spare.
   buildMainFirst: true,
   uses: [
+    ...bossRules,
     {
       card: ['Kadabra', 'Alakazam', 'Fezandipiti ex'],
       use: 'only',

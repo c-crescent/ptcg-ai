@@ -25,4 +25,5 @@ data/*.db
 data/*.db-shm
 data/*.db-wal
 data/*.failures.json
+logs/*
 .tune

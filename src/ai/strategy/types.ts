@@ -364,6 +364,11 @@ export interface DeckStrategy {
   /** Evolution cards never played onto a Pokemon (a 2-Prize evolution where a 1-Prize one does the job). */
   neverEvolveInto?: CardName[];
   /**
+   * Evolution cards kept in hand rather than played onto a Benched Pokemon while `when` holds (an unevolved
+   * Kadabra and the Alakazam in hand rebuild the hand after a Judge).
+   */
+  holdBenchEvolution?: { card: CardName; when: Condition; note?: string }[];
+  /**
    * An attack that grows with the hand (Alakazam's Powerful Hand: `perCard` damage per card). Once its Pokemon is
    * in play the hand is hoarded down to the cards a Knock Out needs (see `handAttack.ts`).
    */
