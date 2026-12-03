@@ -48,7 +48,12 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 ## Lillie's Clefairy ex and techs
 - Clefairy ex: bench it early against [N] decks (Fairy Zone). Otherwise it's the backup attacker when Alakazam falls short. ✅ see Matchup checks. Clefairy ex is Weak to Metal, so it stays off the Bench against Mega Excadrill unless there's a Pearl to attach (user's ruling).
 - Lillie's Pearl goes on Clefairy ex. Genesect also takes a Tool (Pearl or Fan) to turn on ACE Nullifier. ✅ attach
-- Genesect is always benched early. ✅ board
+- Genesect (user's rules, 2026-12-03). ✅ It's benched, and kept on the board, only while ACE Nullifier can work:
+  - **The opponent hasn't used their ACE SPEC.** The `opponentAceSpecUsed` condition looks for an ACE SPEC in their discard pile or attached in play.
+  - **There's a Tool it can take:** Handheld Fan, or a Pearl it may take.
+  - **Tools:** Handheld Fan goes on Genesect first. A Pearl goes on it only where Clefairy ex won't attack (no big Pokémon Weak to [P]: so not Dragapult, Mega Lucario or Slowking), or when there's another Pearl for Clefairy (two in hand, or one already on it).
+  - **Engine change:** the `count` condition's "in play" zone now includes attached Tools.
+  - **1,000 games:** Mega Excadrill 42.5 (from 38.7), Mega Lucario 48.2 (47.7), Dragapult 43.9 (42.8). Mega Excadrill's +3.8 is at the threshold.
 - Fezandipiti ex is benched only after a KO, for the draw. It never attacks. ✅
 - Shaymin, Battle Cage and Nighttime Mine are matchup-gated: Shaymin vs damage snipers, Cage vs counter-placers, Mine vs Tera decks. Otherwise they stay in hand for size. ✅ see Matchup checks
 - Elgyem and Handheld Fan: no special rule given (Fan works as Genesect's Tool).

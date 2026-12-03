@@ -694,3 +694,89 @@ describe('setting up all game (Alakazam Dudunsparce)', () => {
     expect(benched).toBe(true);
   });
 });
+
+describe("Lillie's Pearl on Genesect (Alakazam Dudunsparce)", () => {
+  const PEARL = named("Lillie's Pearl");
+  const FAN = named('Handheld Fan');
+  const genesect = () => makeMon(CARD_DB[named('Genesect')]);
+  const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
+  /** The Tool attached to Genesect this turn, or null. */
+  const onGenesect = (against: string, hand: string[], bench: PokemonInPlay[] = []) => {
+    let state = game(mon('Alakazam', 1), [genesect(), ...bench], hand, 300);
+    state.deckLists = { player: deckOf(against), bot: deckOf(DECK) };
+    state.turnFlags.energyAttached = true;
+    for (let i = 0; i < 12 && state.turn === 'bot'; i += 1) {
+      const action = chooseAction(state, 'bot');
+      if (action.type === 'AttachTool' && action.target === 0) return CARD_DB[action.cardId].name;
+      if (action.type === 'Attack' || action.type === 'EndTurn') return null;
+      state = applyAction(state, action);
+    }
+    return null;
+  };
+
+  it('goes on Genesect where Clefairy ex will not attack', () => {
+    expect(onGenesect('Mega Excadrill', [PEARL])).toBe("Lillie's Pearl");
+  });
+
+  it('is kept for Clefairy ex against Mega Lucario and Dragapult', () => {
+    expect(onGenesect('Mega Lucario', [PEARL])).toBe(null);
+    expect(onGenesect('Dragapult', [PEARL])).toBe(null);
+  });
+
+  it('goes on Genesect there with a second Pearl, or one already on Clefairy ex', () => {
+    expect(onGenesect('Mega Lucario', [PEARL, PEARL])).toBe("Lillie's Pearl");
+    const clefairy = makeMon(CARD_DB[named("Lillie's Clefairy ex")], { tools: [PEARL] });
+    expect(onGenesect('Mega Lucario', [PEARL], [clefairy])).toBe("Lillie's Pearl");
+  });
+
+  it('takes Handheld Fan before a Pearl', () => {
+    expect(onGenesect('Mega Excadrill', [PEARL, FAN])).toBe('Handheld Fan');
+  });
+});
+
+describe('Genesect and the ACE SPEC (Alakazam Dudunsparce)', () => {
+  const GENESECT = named('Genesect');
+  const ace = CARD_LIST.find((c) => c.tags?.includes('ACE SPEC') && c.supertype === 'Trainer')!.id;
+  const benches = (discard: string[], hand = [named('Handheld Fan')]) => {
+    let state = game(mon('Alakazam', 1), [], [GENESECT, ...hand, ...Array(8).fill(PSYCHIC)], 300);
+    state.players.player.discard = discard;
+    state.turnFlags.energyAttached = true;
+    for (let i = 0; i < 12 && state.turn === 'bot'; i += 1) {
+      const action = chooseAction(state, 'bot');
+      if (action.type === 'PlayBasicToBench' && action.cardId === GENESECT) return true;
+      if (action.type === 'Attack' || action.type === 'EndTurn') return false;
+      state = applyAction(state, action);
+    }
+    return false;
+  };
+
+  it('is benched while the opponent has not used their ACE SPEC', () => {
+    expect(benches([])).toBe(true);
+  });
+
+  it('is held once their ACE SPEC is in the discard pile', () => {
+    expect(benches([ace])).toBe(false);
+  });
+
+  it('is held without a Tool it can take', () => {
+    expect(benches([], [])).toBe(false);
+    // A lone Pearl against Mega Lucario is Clefairy ex's.
+    const state = game(mon('Alakazam', 1), [], [named("Lillie's Pearl")], 300);
+    state.deckLists = {
+      player: OPPONENT_DECKS.find((d) => d.name === 'Mega Lucario')!.cards,
+      bot: [],
+    };
+    const rule = alakazam.benchOnly!.find((r) => r.card === 'Genesect')!.when;
+    expect(holds(state, 'bot', alakazam, rule)).toBe(false);
+  });
+
+  it('is benched with a Pearl it may take', () => {
+    expect(benches([], [named("Lillie's Pearl")])).toBe(true);
+  });
+
+  it('counts an ACE SPEC attached in play as used', () => {
+    const state = game(mon('Alakazam', 1), [], [], 300);
+    state.players.player.active!.tools = [ace];
+    expect(holds(state, 'bot', alakazam, { opponentAceSpecUsed: true })).toBe(true);
+  });
+});

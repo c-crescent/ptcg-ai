@@ -147,7 +147,9 @@ export type Condition =
   /** The opponent has a Pokemon whose attack damages Benched Pokemon without a Rule Box (see `matchup.ts`). */
   | { benchSnipers: boolean }
   /** Damage counters the opponent can place on the Bench next turn would Knock Out one of the bot's. */
-  | { benchCountersThreaten: boolean };
+  | { benchCountersThreaten: boolean }
+  /** The opponent has used their ACE SPEC: it is in their discard pile or attached in play. */
+  | { opponentAceSpecUsed: boolean };
 
 /** The kinds of move a turn is made of. Ending the turn is what happens when none is left. */
 export type MoveKind =

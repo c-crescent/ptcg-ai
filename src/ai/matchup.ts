@@ -1,6 +1,7 @@
 import { canAttachEnergy, other, type Action } from '../engine/actions';
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
+import { hasTag } from '../engine/helpers';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { threatCards } from './knowledge';
 import { growsInto } from './plan';
@@ -88,4 +89,18 @@ export function mistGuard(
         remainingHp(b.pokemon, state) - remainingHp(a.pokemon, state),
     );
   return best ? { type: 'AttachEnergy', player: me, cardId: mist, target: best.index } : null;
+}
+
+/**
+ * The opponent has used their ACE SPEC (one per deck): one is in their discard pile, or attached in play (a Tool or
+ * a Special Energy). Genesect's ACE Nullifier has nothing left to stop.
+ */
+export function opponentAceSpecUsed(state: GameState, me: PlayerId): boolean {
+  const side = state.players[other(me)];
+  const attached = [side.active, ...side.bench].flatMap((p) =>
+    p ? [...p.tools, ...p.energyCards] : [],
+  );
+  return [...side.discard, ...attached].some(
+    (id) => !!CARD_DB[id] && hasTag(CARD_DB[id], 'ACE SPEC'),
+  );
 }

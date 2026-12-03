@@ -9,7 +9,7 @@ import { settingUp, usableAttacks } from './situation';
 import { attackOutcome } from './outcome';
 import { listKnown, threatCards } from './knowledge';
 import { handShort } from './handAttack';
-import { benchCountersThreaten, benchSnipers } from './matchup';
+import { benchCountersThreaten, benchSnipers, opponentAceSpecUsed } from './matchup';
 import { isTera } from '../engine/passives';
 import { couldKnockOut, savedByHealing } from './threat';
 import { accelerationAttacks, keyRecovery } from './keyAttack';
@@ -74,6 +74,7 @@ export const SUPPORTED = [
   'prizesLeft',
   'energyOn',
   'benchSnipers',
+  'opponentAceSpecUsed',
   'benchCountersThreaten',
   'handShortOfKnockOut',
   'abilityReady',
@@ -169,6 +170,8 @@ export function holds(
     const side = when.of === 'opponent' ? other(me) : me;
     return within(state.players[side].hand.length, when.handSize);
   }
+  if ('opponentAceSpecUsed' in when)
+    return opponentAceSpecUsed(state, me) === when.opponentAceSpecUsed;
   if ('benchSnipers' in when) return benchSnipers(state, me) === when.benchSnipers;
   if ('benchCountersThreaten' in when) {
     return benchCountersThreaten(state, me) === when.benchCountersThreaten;
@@ -223,7 +226,8 @@ export function holds(
   if ('listKnown' in when) return listKnown(state, me) === when.listKnown;
   if ('count' in when) {
     const side = state.players[when.of === 'opponent' ? other(me) : me];
-    const inPlay = [side.active, ...side.bench].flatMap((p) => (p ? [p.card.id] : []));
+    // (In play: the Pokemon and the Tools attached to them.)
+    const inPlay = [side.active, ...side.bench].flatMap((p) => (p ? [p.card.id, ...p.tools] : []));
     const zones = {
       hand: side.hand,
       discard: side.discard,

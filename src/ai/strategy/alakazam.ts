@@ -50,6 +50,32 @@ const reachesAlakazam: Condition = {
     { count: 'Rare Candy', in: 'hand' },
   ],
 };
+/**
+ * A Pearl may go on Genesect: Clefairy ex won't attack in this matchup (no big Pokemon Weak to [P]), or there is
+ * another Pearl for it (two in hand, or one already on it).
+ */
+const pearlForGenesect: Condition = {
+  any: [
+    { not: weakToClefairy },
+    { count: "Lillie's Pearl", in: 'hand', min: 2 },
+    { count: "Lillie's Pearl", in: 'play' },
+  ],
+};
+/**
+ * Genesect is worth its Bench place only for ACE Nullifier: while the opponent hasn't used their ACE SPEC, and with a
+ * Tool to attach (Handheld Fan, or a Pearl it may take). Otherwise it does nothing but take up the space.
+ */
+const genesectWorks: Condition = {
+  all: [
+    { opponentAceSpecUsed: false },
+    {
+      any: [
+        { count: 'Handheld Fan', in: 'hand' },
+        { all: [{ count: "Lillie's Pearl", in: 'hand' }, pearlForGenesect] },
+      ],
+    },
+  ],
+};
 /** A Tera Pokemon in the opponent's cards (Nighttime Mine makes its attacks cost [C] more). */
 const teraDeck: Condition = {
   count: { kind: 'Pokemon', tera: true },
@@ -143,7 +169,11 @@ export const alakazam: DeckStrategy = {
     { card: 'Dudunsparce' },
     { card: 'Alakazam', note: 'the second Abra line' },
     { card: 'Dudunsparce', note: 'the second Dunsparce' },
-    { card: 'Genesect', note: 'always early, with a Tool for ACE Nullifier' },
+    {
+      card: 'Genesect',
+      when: genesectWorks,
+      note: 'Early, with a Tool for ACE Nullifier, while the opponent has not used their ACE SPEC',
+    },
     {
       card: "Lillie's Clefairy ex",
       when: { any: [weakToClefairy, { count: "Lillie's Pearl", in: 'hand' }] },
@@ -248,6 +278,11 @@ export const alakazam: DeckStrategy = {
   ],
   benchOnly: [
     {
+      card: 'Genesect',
+      when: genesectWorks,
+      note: 'Only with a Tool to attach, and until the opponent has used their ACE SPEC',
+    },
+    {
       card: "Lillie's Clefairy ex",
       when: {
         any: [
@@ -301,8 +336,15 @@ export const alakazam: DeckStrategy = {
       when: { any: [{ settingUp: true }, { handSize: { max: 3 } }] },
     })),
     { card: "Lillie's Pearl", to: "Lillie's Clefairy ex" },
-    { card: "Lillie's Pearl", to: 'Genesect', note: 'Any Tool turns on ACE Nullifier' },
+    // Genesect's ACE Nullifier needs a Tool: Handheld Fan first; a Pearl only where Clefairy ex won't attack (not
+    // against Pokemon Weak to [P]), or with another Pearl for Clefairy (two in hand, or one already on it).
     { card: 'Handheld Fan', to: 'Genesect' },
+    {
+      card: "Lillie's Pearl",
+      to: 'Genesect',
+      when: pearlForGenesect,
+      note: 'Any Tool turns on ACE Nullifier',
+    },
   ],
   attacks: [
     { pokemon: 'Dudunsparce', attack: 'Land Crush', use: 'never', note: 'A draw engine only' },
