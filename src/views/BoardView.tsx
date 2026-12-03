@@ -2080,19 +2080,14 @@ function ChoiceBar() {
  * asks for a second click first.
  */
 function GameMenu() {
-  const gameOver = useGameStore((s) => s.state.phase === 'game-over');
   const playAgain = useGameStore((s) => s.playAgain);
   const animations = useGameStore((s) => s.animations);
   const setAnimations = useGameStore((s) => s.setAnimations);
   const showBotHand = useGameStore((s) => s.showBotHand);
   const setShowBotHand = useGameStore((s) => s.setShowBotHand);
   const [open, setOpen] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => {
-    setOpen(false);
-    setConfirming(false);
-  }, []);
+  const close = useCallback(() => setOpen(false), []);
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
@@ -2108,11 +2103,8 @@ function GameMenu() {
       window.removeEventListener('keydown', onKey);
     };
   }, [open, close]);
+  // No confirmation: the menu is already two clicks away.
   const onPlayAgain = () => {
-    if (!gameOver && !confirming) {
-      setConfirming(true);
-      return;
-    }
     close();
     playAgain();
   };
@@ -2149,11 +2141,9 @@ function GameMenu() {
             type="button"
             role="menuitem"
             onClick={onPlayAgain}
-            className={`block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-white/10 ${
-              confirming ? 'font-semibold text-red-400' : 'text-slate-200'
-            }`}
+            className="block w-full px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
           >
-            {confirming ? 'Abandon game? Click to confirm' : 'Play again'}
+            Play again
           </button>
           <button
             type="button"
