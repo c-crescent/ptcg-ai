@@ -16,6 +16,7 @@ import { mayBench } from './needs';
 import { holds } from './conditions';
 import { candyTarget, knockOutCount, mayCandy, maySpend } from './handAttack';
 import { alakazam } from './strategy/alakazam';
+import { disarmer } from './matchup';
 
 const DECK = 'Alakazam Dudunsparce';
 const named = (name: string) =>
@@ -809,5 +810,53 @@ describe('Dunsparce late in the game (Alakazam Dudunsparce)', () => {
   it('is held with 2 or fewer', () => {
     expect(late(2)).toBe(false);
     expect(late(1)).toBe(false);
+  });
+});
+
+describe('Elgyem and Nighttime Mine against a Tera attacker', () => {
+  const FIRE = CARD_LIST.find((c) => c.supertype === 'Energy' && c.name === 'Fire Energy')!.id;
+  const dragapult = (energy: string[]) =>
+    makeMon(CARD_DB[CARD_LIST.find((c) => c.name === 'Dragapult ex')!.id], { energyCards: energy });
+  function mined(energy: string[]): GameState {
+    // TWM Abra: Teleporter is the way out of the Active Spot.
+    const state = game(makeMon(CARD_DB['TWM-80']), [mon('Elgyem', 1), mon('Alakazam', 1)], [], 320);
+    state.players.player.active = dragapult(energy);
+    state.stadium = named('Nighttime Mine');
+    state.stadiumOwner = 'bot';
+    return state;
+  }
+
+  it('brings Elgyem up and Slight Shifts the Energy that pays for Phantom Dive', () => {
+    let state = mined([FIRE, PSYCHIC, PSYCHIC]);
+    const seen: string[] = [];
+    for (let step = 0; step < 12 && state.turn === 'bot'; step += 1) {
+      const action = chooseAction(state, 'bot');
+      seen.push(action.type);
+      const next = applyAction(state, action);
+      expect(next).not.toBe(state);
+      state = next;
+      if (action.type === 'Attack') break;
+    }
+    expect(seen).toContain('Attack');
+    // Elgyem attacked; any further choice is answered, then Dragapult ex is left with 2 Energy for a 3-Energy cost.
+    for (let step = 0; step < 4 && state.pendingChoice; step += 1)
+      state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.active!.card.name).toBe('Elgyem');
+    expect(state.players.player.active!.energyCards).toHaveLength(2);
+  });
+
+  it('does not bother when any one Energy less still pays Phantom Dive (2 Fire, 2 Psychic)', () => {
+    expect(disarmer(mined([FIRE, FIRE, PSYCHIC, PSYCHIC]), 'bot')).toBeNull();
+    expect(disarmer(mined([FIRE, PSYCHIC, PSYCHIC]), 'bot')).toBe(0);
+  });
+
+  it('benches Elgyem only against Tera decks', () => {
+    const benched = (tera: boolean) => {
+      const state = game(mon('Alakazam', 1), [], [named('Elgyem')], 320);
+      if (tera) state.players.player.bench = [dragapult([])];
+      return chooseAction(state, 'bot').type === 'PlayBasicToBench';
+    };
+    expect(benched(true)).toBe(true);
+    expect(benched(false)).toBe(false);
   });
 });

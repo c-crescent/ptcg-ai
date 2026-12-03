@@ -307,6 +307,11 @@ export const alakazam: DeckStrategy = {
       },
       note: 'Early against big Pokemon Weak to [P] (Dragons by Fairy Zone), with a Pearl to attach, or once Alakazam falls short of the Knock Out',
     },
+    {
+      card: 'Elgyem',
+      when: teraDeck,
+      note: 'Only against Tera attackers: Slight Shift with Nighttime Mine leaves them short of Energy',
+    },
     { card: 'Shaymin', when: { benchSnipers: true }, note: 'Flower Curtain against Bench damage' },
     {
       card: 'Fezandipiti ex',
@@ -348,6 +353,13 @@ export const alakazam: DeckStrategy = {
       when: { any: [{ settingUp: true }, { handSize: { max: 3 } }] },
     })),
     { card: "Lillie's Pearl", to: "Lillie's Clefairy ex" },
+    {
+      card: 'Psychic Energy',
+      to: 'Elgyem',
+      upTo: 1,
+      when: { all: [teraDeck, { energyOn: 'Alakazam', type: 'Psychic', min: 1 }] },
+      note: 'For Slight Shift, once an Alakazam has its [P]',
+    },
     // Genesect's ACE Nullifier needs a Tool: Handheld Fan first; a Pearl only where Clefairy ex won't attack (not
     // against Pokemon Weak to [P]), or with another Pearl for Clefairy (two in hand, or one already on it).
     { card: 'Handheld Fan', to: 'Genesect' },

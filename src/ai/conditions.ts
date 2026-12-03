@@ -9,7 +9,7 @@ import { settingUp, usableAttacks } from './situation';
 import { attackOutcome } from './outcome';
 import { listKnown, threatCards } from './knowledge';
 import { handShort } from './handAttack';
-import { benchCountersThreaten, benchSnipers, opponentAceSpecUsed } from './matchup';
+import { benchCountersThreaten, benchSnipers, disarms, opponentAceSpecUsed } from './matchup';
 import { isTera } from '../engine/passives';
 import { couldKnockOut, savedByHealing } from './threat';
 import { accelerationAttacks, keyRecovery } from './keyAttack';
@@ -76,6 +76,7 @@ export const SUPPORTED = [
   'benchSnipers',
   'opponentAceSpecUsed',
   'benchCountersThreaten',
+  'disarms',
   'handShortOfKnockOut',
   'abilityReady',
   'healWouldSave',
@@ -172,6 +173,7 @@ export function holds(
   }
   if ('opponentAceSpecUsed' in when)
     return opponentAceSpecUsed(state, me) === when.opponentAceSpecUsed;
+  if ('disarms' in when) return disarms(state, me) === when.disarms;
   if ('benchSnipers' in when) return benchSnipers(state, me) === when.benchSnipers;
   if ('benchCountersThreaten' in when) {
     return benchCountersThreaten(state, me) === when.benchCountersThreaten;

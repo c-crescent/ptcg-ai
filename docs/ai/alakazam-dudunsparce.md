@@ -56,7 +56,15 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
   - **1,000 games:** Mega Excadrill 42.5 (from 38.7), Mega Lucario 48.2 (47.7), Dragapult 43.9 (42.8). Mega Excadrill's +3.8 is at the threshold.
 - Fezandipiti ex is benched only after a KO, for the draw. It never attacks. ✅
 - Shaymin, Battle Cage and Nighttime Mine are matchup-gated: Shaymin vs damage snipers, Cage vs counter-placers, Mine vs Tera decks. Otherwise they stay in hand for size. ✅ see Matchup checks
-- Elgyem and Handheld Fan: no special rule given (Fan works as Genesect's Tool).
+- Handheld Fan: no special rule given (it works as Genesect's Tool).
+- Elgyem (built 2026-12-03): benched only against Tera decks, and it gets 1 Psychic Energy once an Alakazam has its
+  own. With Nighttime Mine in play, Tera attacks cost [C] more. When Alakazam and Clefairy ex have no Knock Out,
+  and moving one Energy off the opponent's Tera Active takes away the strongest attack it can pay for (Phantom Dive
+  down to Jet Headbutt, or Jet Headbutt down to nothing), Elgyem comes up and uses Slight Shift. It comes up
+  through Teleporter, Run Away Draw or a retreat, and the promotion picks it in the middle of the bot's own turn.
+  It does nothing through Mist Energy. The Energy goes to the Pokemon least able to use it. Self-play against
+  Dragapult: 41.9 (was 42.3, within noise). It came up in only 6 of 1000 games, because it needs the Mine in
+  play, a charged Elgyem on the Bench, and a disarmable Active together.
 
 ## Hand-size KO count (built 2026-12-03)
 - KO count = HP left on the opponent's Active ÷ 20, rounded up. Damage counters ignore Weakness, Resistance and reduction.

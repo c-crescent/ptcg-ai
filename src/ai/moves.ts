@@ -15,7 +15,8 @@ import { savedByHealing, threatTo } from './threat';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { other } from '../engine/actions';
-import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
+import { attackCostOf, energyFrom, energyOn, isTera, retreatCostOf } from '../engine/passives';
+import { disarmIndex } from './matchup';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
 import {
@@ -450,6 +451,38 @@ export function planPicks(
   if (choice.handler === 'rosaEnergy') return rosaPick(state, me, choice).energy;
   if (choice.handler === 'rosaTarget') return rosaPick(state, me, choice).target;
   if (choice.handler === 'crushingHammer') return hammerPick(state, me, choice);
+  if (choice.handler === 'slightShiftEnergy') {
+    // The Energy that leaves the Tera Active unable to attack under Nighttime Mine, else as Crushing Hammer.
+    const at = disarmIndex(state, me);
+    const index = choice.options.findIndex(
+      (option) => option.kind === 'energy' && option.slot === 'active' && option.index === at,
+    );
+    return index >= 0 ? [index] : hammerPick(state, me, choice);
+  }
+  if (choice.handler === 'slightShiftTarget') {
+    // To the Pokemon least able to use it: no attack it then pays, not Tera, fewest Energy.
+    const side = state.players[other(me)];
+    const scored = choice.options.flatMap((option, index) => {
+      if (option.kind !== 'pokemon') return [];
+      const pokemon = option.slot === 'active' ? side.active : side.bench[option.slot as number];
+      if (!pokemon) return [];
+      return [
+        {
+          index,
+          key: [
+            bestPayable(state, pokemon),
+            Number(isTera(pokemon.card)),
+            pokemon.energyCards.length,
+          ],
+        },
+      ];
+    });
+    scored.sort((a, b) => {
+      const at = a.key.findIndex((value, i) => value !== b.key[i]);
+      return at < 0 ? 0 : a.key[at] - b.key[at];
+    });
+    if (scored.length > 0) return [scored[0].index];
+  }
   if (choice.handler === 'discardToHand') return recoverPick(state, me, plan, choice);
   if (choice.handler === 'adrenaTarget') return adrenaPick(state, me, plan, choice);
   if (choice.handler === 'adrenaSource') return adrenaSourcePick(state, me, choice);

@@ -193,10 +193,15 @@ export function boardRecovery(state: GameState, me: PlayerId, plan: DeckStrategy
     const playable = card.evolvesFrom
       ? [side.active, ...side.bench].some((p, index) => {
           if (!p || p.card.name !== card.evolvesFrom) return false;
-          const taken = { ...state, players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } } };
+          const taken = {
+            ...state,
+            players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } },
+          };
           const target = index === 0 ? 'active' : index - 1;
           // (Not the key attacker onto the last drawing Pokemon unless it attacks: `evolveOnlyToAttack`.)
-          return canEvolve(taken, me, id, target) && keyEvolutionAllowed(taken, me, plan, id, target);
+          return (
+            canEvolve(taken, me, id, target) && keyEvolutionAllowed(taken, me, plan, id, target)
+          );
         })
       : side.bench.length < side.benchLimit;
     if (playable) best = { id, want };
@@ -277,7 +282,12 @@ export const benchNeedsEnergy = (state: GameState, me: PlayerId, plan: DeckStrat
  * turn, as it doesn't bring the key attack this turn (the Active evolved into the key attacker from the hand
  * counts). It waits in hand instead.
  */
-export function wastedOnActive(state: GameState, me: PlayerId, plan: DeckStrategy, cardId: string): boolean {
+export function wastedOnActive(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+): boolean {
   if (!plan.keyAttack) return false;
   const active = state.players[me].active;
   if (!active || threatTo(state, me, active) < remainingHp(active, state)) return false;

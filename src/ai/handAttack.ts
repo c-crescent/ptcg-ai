@@ -11,6 +11,7 @@ import { remainingHp } from '../engine/damage';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
+import { disarmer } from './matchup';
 
 /**
  * Decks whose attack grows with the hand (Alakazam's Powerful Hand: 2 damage counters per card in hand). The
@@ -270,6 +271,23 @@ export const mayCandy = (state: GameState, me: PlayerId, plan: DeckStrategy | nu
  * A hand attacker set up on the Bench (Candied there) comes up when its hand Knocks Out: the Active steps aside
  * (see `escape`), then the promotion brings it up.
  */
+/**
+ * Elgyem + Nighttime Mine against a Tera attacker the main attackers can't Knock Out: a Benched Elgyem that can
+ * Slight Shift the Active's Energy away comes up (the free escape first, see `escape`). Asked after the Knock Out
+ * search found nothing; the promotion then picks Elgyem (`disarmer`).
+ */
+export function disarmStep(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+): Action | null {
+  if (!plan?.handAttack) return null;
+  const active = state.players[me].active;
+  if (!active || active.card.name === 'Elgyem') return null;
+  const index = disarmer(state, me);
+  return index === null ? null : (escape(state, me, index)?.action ?? null);
+}
+
 export function stepAside(
   state: GameState,
   me: PlayerId,

@@ -1,8 +1,9 @@
-import { canAttachEnergy, other, type Action } from '../engine/actions';
+import { canAttachEnergy, canPayCost, other, type Action } from '../engine/actions';
+import { attackCostOf, energyOn, isTera } from '../engine/passives';
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
-import { hasTag } from '../engine/helpers';
-import type { CardDef, GameState, PlayerId } from '../engine/types';
+import { hasTag, stadiumName } from '../engine/helpers';
+import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { threatCards } from './knowledge';
 import { growsInto } from './plan';
 import type { DeckStrategy } from './strategy/types';
@@ -103,4 +104,63 @@ export function opponentAceSpecUsed(state: GameState, me: PlayerId): boolean {
   return [...side.discard, ...attached].some(
     (id) => !!CARD_DB[id] && hasTag(CARD_DB[id], 'ACE SPEC'),
   );
+}
+
+/** The most damage among the attacks `pokemon` can pay for with `energyCards` (the Mine's [C] counted), or -1. */
+function strongest(state: GameState, pokemon: PokemonInPlay, energyCards: string[]): number {
+  const energy = energyOn(state, { ...pokemon, energyCards });
+  return Math.max(
+    -1,
+    ...(pokemon.card.attacks ?? []).map((attack) =>
+      canPayCost(energy, attackCostOf(state, pokemon, attack)) ? attack.damage : -1,
+    ),
+  );
+}
+
+/**
+ * Elgyem's Slight Shift with Nighttime Mine in play: the index of an Energy on the opponent's Tera Active whose
+ * move takes away its strongest attack it can pay for (Phantom Dive down to Jet Headbutt, or Jet Headbutt to
+ * nothing), or null. Not through Mist Energy, and only with another Pokemon of theirs to move it to.
+ */
+export function disarmIndex(state: GameState, me: PlayerId): number | null {
+  if (stadiumName(state) !== 'Nighttime Mine') return null;
+  const side = state.players[other(me)];
+  const target = side.active;
+  if (!target || !isTera(target.card) || side.bench.length === 0) return null;
+  if (target.energyCards.some((id) => CARD_DB[id].name === 'Mist Energy')) return null;
+  const now = strongest(state, target, target.energyCards);
+  if (now < 0) return null;
+  const index = target.energyCards.findIndex(
+    (_, at) => strongest(state, target, target.energyCards.filter((__, i) => i !== at)) < now,
+  );
+  return index < 0 ? null : index;
+}
+
+/** The `disarms` condition: the bot's Active is an Elgyem that can Slight Shift the opponent's attacker dry. */
+export function disarms(state: GameState, me: PlayerId): boolean {
+  const active = state.players[me].active;
+  return (
+    active?.card.name === 'Elgyem' &&
+    disarmIndex(state, me) !== null &&
+    (active.card.attacks ?? []).some(
+      (attack) =>
+        attack.name === 'Slight Shift' &&
+        canPayCost(energyOn(state, active), attackCostOf(state, active, attack)),
+    )
+  );
+}
+
+/** A Benched Elgyem that could Slight Shift the opponent's Tera Active dry once Active, or null. */
+export function disarmer(state: GameState, me: PlayerId): number | null {
+  if (disarmIndex(state, me) === null) return null;
+  const index = state.players[me].bench.findIndex(
+    (pokemon) =>
+      pokemon.card.name === 'Elgyem' &&
+      (pokemon.card.attacks ?? []).some(
+        (attack) =>
+          attack.name === 'Slight Shift' &&
+          canPayCost(energyOn(state, pokemon), attackCostOf(state, pokemon, attack)),
+      ),
+  );
+  return index < 0 ? null : index;
 }

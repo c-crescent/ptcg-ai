@@ -18,8 +18,15 @@ import {
   type Action,
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { mistGuard } from './matchup';
-import { candyTarget, digAttachment, mayCandy, maySpend, stepAside } from './handAttack';
+import { disarmer, mistGuard } from './matchup';
+import {
+  candyTarget,
+  digAttachment,
+  disarmStep,
+  mayCandy,
+  maySpend,
+  stepAside,
+} from './handAttack';
 import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
@@ -666,6 +673,9 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
   if (state.phase !== 'promotion' || !state.pendingPromotions.includes(me)) return null;
   const bench = state.players[me].bench;
   if (bench.length === 0) return null;
+  // In the middle of its own turn, an Elgyem that came up to Slight Shift the opponent's attacker dry.
+  const elgyem = state.turn === me ? disarmer(state, me) : null;
+  if (elgyem !== null) return { type: 'Promote', player: me, benchIndex: elgyem };
   let best = 0;
   bench.forEach((_, index) => {
     if (promotionScore(state, me, index) > promotionScore(state, me, best)) best = index;
@@ -1134,7 +1144,13 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   }
 
   // A retreat comes first, so what a gust or a boost is for is judged with the Pokemon that will attack.
-  const retreat = set ? null : planRetreat(state, me);
+  // Elgyem + Nighttime Mine: with no Knock Out to set up, Elgyem comes up (or stays) to Slight Shift the
+  // opponent's Tera attacker out of Energy for its attack.
+  const disarm = set ? null : disarmStep(state, me, plan);
+  if (disarm) return disarm;
+  const holding =
+    active?.card.name === 'Elgyem' && !!plan && holds(state, me, plan, { disarms: true });
+  const retreat = set || holding ? null : planRetreat(state, me);
   if (retreat) return beforeLeaving(state, me, retreat);
 
   const trainer = spendable[0];

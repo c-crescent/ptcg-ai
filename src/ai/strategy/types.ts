@@ -148,6 +148,8 @@ export type Condition =
   | { benchSnipers: boolean }
   /** Damage counters the opponent can place on the Bench next turn would Knock Out one of the bot's. */
   | { benchCountersThreaten: boolean }
+  /** The Active Elgyem's Slight Shift leaves the opponent's Tera Active unable to attack under Nighttime Mine. */
+  | { disarms: boolean }
   /** The opponent has used their ACE SPEC: it is in their discard pile or attached in play. */
   | { opponentAceSpecUsed: boolean };
 
