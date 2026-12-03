@@ -2216,6 +2216,7 @@ function useBenchSpace() {
 }
 
 function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
+  const showBotHand = useGameStore((s) => s.showBotHand);
   const portrait = usePortrait();
   const player = useGameStore((s) => s.state.players[id]);
   const inSetup = useGameStore((s) => s.state.phase === 'setup');
@@ -2286,7 +2287,8 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
               <Deck cards={player.deck} owner={id} />
             </div>
             <div className="flex flex-col items-center gap-2">
-              <HandCount n={player.hand.length} />
+              {/* With "Show bot's hand" on, its panel heading already gives the count. */}
+              {!showBotHand && <HandCount n={player.hand.length} />}
               <GameMenu />
             </div>
           </>
