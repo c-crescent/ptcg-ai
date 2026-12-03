@@ -12,6 +12,7 @@ import {
 } from '../engine/testUtils';
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction, choosePromotion } from './bot';
+import { mayBench } from './needs';
 import { holds } from './conditions';
 import { candyTarget, knockOutCount, mayCandy, maySpend } from './handAttack';
 import { alakazam } from './strategy/alakazam';
@@ -778,5 +779,24 @@ describe('Genesect and the ACE SPEC (Alakazam Dudunsparce)', () => {
     const state = game(mon('Alakazam', 1), [], [], 300);
     state.players.player.active!.tools = [ace];
     expect(holds(state, 'bot', alakazam, { opponentAceSpecUsed: true })).toBe(true);
+  });
+});
+
+describe('Dunsparce late in the game (Alakazam Dudunsparce)', () => {
+  /** Whether Dunsparce may be benched late, with the opponent at this many Prizes. */
+  const late = (theirPrizes: number) => {
+    const state = game(mon('Alakazam', 1), [mon('Abra')], [DUNSPARCE], 300);
+    state.players.bot.prizes = state.players.bot.prizes.slice(0, 2); // late: the bot is close too
+    state.players.player.prizes = state.players.player.prizes.slice(0, theirPrizes);
+    return mayBench(state, 'bot', alakazam, CARD_DB[DUNSPARCE]);
+  };
+
+  it('is benched while the opponent has more than 2 Prizes left', () => {
+    expect(late(3)).toBe(true);
+  });
+
+  it('is held with 2 or fewer', () => {
+    expect(late(2)).toBe(false);
+    expect(late(1)).toBe(false);
   });
 });

@@ -369,6 +369,11 @@ export interface DeckStrategy {
    * Abra and Dunsparce, since Run Away Draw and Teleporter keep freeing the Bench). The hand floor still applies.
    */
   keepBenching?: CardName[];
+  /**
+   * Late in the game, `keepBenching` cards that are liabilities (an easy gust for Prizes) are still benched while the
+   * opponent has more than this many Prizes left. Left out: not late.
+   */
+  keepBenchingLateAbove?: number;
   /** Energy goes to preparing a main attacker before arming a secondary one, unless that gets a Knock Out. */
   buildMainFirst?: boolean;
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */

@@ -115,6 +115,12 @@ export const mayBench = (
 ): boolean =>
   !isLateGame(state) ||
   !isLiability(plan, card) ||
+  // A deck that sets up all game (`keepBenching`) still benches these late while the opponent is far enough from
+  // their last Prizes (`keepBenchingLateAbove`), unless that loses the game.
+  (!!plan.keepBenching?.includes(card.name) &&
+    plan.keepBenchingLateAbove !== undefined &&
+    state.players[other(me)].prizes.length > plan.keepBenchingLateAbove &&
+    !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length })) ||
   state.players[me].bench.length === 0 ||
   (abilityNeeded(state, me, plan, card.name) &&
     !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length }) &&
