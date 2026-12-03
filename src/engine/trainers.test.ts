@@ -296,3 +296,41 @@ describe("cards that could do nothing can't be played", () => {
     expect(reason('Crushing Hammer', bare)).toBe("Your opponent's Pokémon have no Energy");
   });
 });
+
+describe("Janine's Secret Art", () => {
+  const dark = basicEnergyOf('Darkness')!;
+  const darkMon = () => makeMon(pokemonWhere((c) => basic(c) && c.type === 'Darkness'));
+  const prepare = (deck: string[], bench = [darkMon(), darkMon(), makeMon(plain)]) => {
+    const { state, id } = setup("Janine's Secret Art", { deck });
+    state.players.player.active = darkMon();
+    state.players.player.bench = bench;
+    return { state, id };
+  };
+
+  it('attaches a Basic Darkness Energy from the deck to up to 2 Darkness Pokémon', () => {
+    const { state, id } = prepare([dark.id, dark.id, dark.id, fire.id]);
+    const asked = play(state, id);
+    expect(asked.pendingChoice!.options).toHaveLength(3); // the Active and 2 Benched [D]; not the Fire one
+    const done = choose(asked, [1, 2]);
+    expect(done.players.player.bench[0].energyCards).toEqual([dark.id]);
+    expect(done.players.player.bench[1].energyCards).toEqual([dark.id]);
+    expect(done.players.player.deck).toHaveLength(2);
+    expect(done.players.player.active!.status).not.toContain('Poisoned');
+  });
+
+  it('Poisons the Active Pokémon when it gets the Energy', () => {
+    const { state, id } = prepare([dark.id, dark.id]);
+    const done = choose(play(state, id), [0]);
+    expect(done.players.player.active!.energyCards).toEqual([dark.id]);
+    expect(done.players.player.active!.status).toContain('Poisoned');
+  });
+
+  it('cannot be played with no Darkness Pokémon or no Basic Darkness Energy in the deck', () => {
+    const none = prepare([dark.id]);
+    none.state.players.player.active = makeMon(plain);
+    none.state.players.player.bench = [makeMon(plain)];
+    expect(trainerUnavailableReason(none.state, 'player', none.id)).not.toBeNull();
+    const noEnergy = prepare([fire.id]);
+    expect(trainerUnavailableReason(noEnergy.state, 'player', noEnergy.id)).not.toBeNull();
+  });
+});

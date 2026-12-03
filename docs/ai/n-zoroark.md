@@ -349,41 +349,16 @@ soon as any Zoroark ex is in play, not only once one is ready to attack. The swi
 - `zoroPoffinCap` (20): Buddy-Buddy Poffin only while fewer than 3 Zorua lines are out. **Decided by the user:** now the
   plain code, switch removed.
 
-## Reply lookahead (2026-12-03, switch `zoroReplyLook`)
+## Reply lookahead (2026-12-03, removed 2026-12-04)
 
-First use of search in the bot (`src/ai/lookahead.ts`): before benching a Basic against a deck that spreads damage
-onto the Bench (Phantom Dive), the bot plays the decision both ways. Each is played on with the bot's own rules to the
-start of its next turn (the rest of this turn, then the opponent's whole turn by their plan); the hidden cards (the
-opponent's hand, deck and Prizes, the bot's own deck and Prizes) are dealt again each time, the same deals for both
-choices (4 deals). Score: Prizes taken less Prizes lost, plus 0.6 of the Prizes of the best Knock Out line
-(`bestLine`) at the start of the next turn; a Basic stays in the hand when leaving it is better by more than 0.15. One
-choice a turn for each name. Inside a rollout the lookahead is off, so there is no recursion.
-- Only decks with `replyLook` in their plan use it (N Zoroark, behind the switch). The gate is a deck that can spread
-  (Phantom Dive and its like, not a single snipe such as Cruel Arrow) and a Pokemon already on the Bench.
-- 20 games vs Dragapult: 113 choices asked (5.6 a game), 30 left in hand, 0 failed rollouts; 10 of 20 games differ
-  from the baseline. 6 s for 20 games on 10 threads, about 5 minutes for 1000.
-- The recorder writes `look` (asked, skipped, played, failed) and, for fitting an evaluation, `rows` and `cols` (see
-  `scripts/fit-eval.mjs`). The position score is hand-set for now; a fitted model can replace it.
-- Not measured yet: the owner runs it.
+A search in the bot (`lookahead.ts`) tried two decisions both ways and played each through the opponent's reply: benching a Basic against a damage spreader, and where the turn's Energy goes. Scored by a fitted win chance, it measured 38.4% → 44% (+6.0 ± 1.3) against Dragapult over 1000 games, but made N Zoroark about 8 times slower (20 games: 8–10 s against 1 s) and the test suite about 13 s slower. **Decided by the user: not worth the cost.** The lookahead, its fitted model (`evalModel.*`), the feature recorder (`tune/features.ts`, `rows`/`cols`/`look` in the game record) and `scripts/fit-eval.mjs` are deleted; they are in git history (c071758). N Zoroark plays by its plan alone, as before.
 
-### Fitted score and the Energy decision (2026-12-03)
+## List change (2026-12-04): N's Reshiram, Janine's Secret Art
 
-First `zoroReplyLook` run (2000 games vs Dragapult): 38% → 39% (+0.5 ± 0.7), no clear change. It left 18% of the Basics
-it was asked about in hand and Budew / Pecharunt losses fell (0.69 → 0.60, 0.44 → 0.37), but the Prizes the opponent
-took stayed 4.49 → 4.48. The fit (`scripts/fit-eval.mjs`, 2000 games, held-out AUC 0.822 against 0.743 for Prizes
-alone) agrees: our bench size and the Energy on it count for us, our small bench Pokemon against us (less), and the
-Energy on their Active hurts.
+Out/in: Pecharunt ex 2→1, Judge 2→1, N's PP Up 4→3, Cyrano 1→2, +N's Reshiram, +Janine's Secret Art. Engine: Janine's Secret Art (up to 2 [D] Pokémon each take a Basic Darkness Energy from the deck; the Active one is Poisoned) and N's Reshiram's Powerful Rage (20 per damage counter; Virtuous Flame is a plain 170).
 
-The lookahead now scores positions with that fit (`src/ai/evalModel.ts`, weights in `evalModel.json`: the bot's chance
-of winning at the start of its next turn) instead of the hand-set Prizes score, with a margin of 0.02. New decision,
-switch `zoroLookAttach`: the turn's Energy is tried on the Active and up to 3 other Pokemon (the bot's usual choice
-first), each played through the opponent's reply, and the best is kept if it beats the usual by the margin.
-20 games: 76 choices, 9 moved. Refit with `node scripts/fit-eval.mjs <log>` and copy `.tune/eval-model.json` over
-`src/ai/evalModel.json`. Not measured yet.
-
-**Decided by the user:** `zoroReplyLook` and `zoroLookAttach` together measured 38.4% → 44% (+6.0 ± 1.3 against
-Dragapult, 1000 games; alone: Attach +3.8 ± 1.0, Bench +2.4 ± 1.0). Both are now plain code (`replyLook: true`,
-`lookAttach: true` in the plan) and the switches are removed. Only Dragapult is measured: the Energy decision runs
-against every opponent, the bench decision only against a deck that spreads damage onto the Bench. 20-game smoke runs
-against Alakazam, Excadrill and Lucario played without errors. The whole test suite takes about 40 s instead of 27 s,
-as the bot-vs-bot games now run the lookahead.
+The user's rules (plain code, not measured yet):
+- **N's Reshiram** is benched once a Zoroark ex is in play, against Dragapult (Powerful Rage, copied by Night Joker: the Zoroark's own counters count) and against small decks (no Pokémon of 250 HP or more in their list: the Alakazam and Typhlosion decks; Virtuous Flame 170, no lock). Night Joker is used with a Zekrom or a Reshiram on the Bench. Which attack is copied is the usual best outcome (Knock Outs, then damage).
+- **N's Zekrom** against Dragapult only with a piece of the 250 combo at hand (Black Belt's Training or Binding Mochi in hand, Gravity Mountain out or in hand); otherwise Reshiram is the copy there. Still wanted against Alakazam and elsewhere as before.
+- **Janine's Secret Art** is played when the Knock Out search's best line plays it (`lineUses` condition; `koPlan.ts` tries it as a way to Energy, with the Active Poisoned for Binding Mochi's +40), or for Night Joker's Energy when no Energy is in hand. Its choice (`janinePicks` in `bot.ts`): the pair that gives the best Knock Out, else the attackers short of Energy, the Active only when it can't attack without it. Not done: a play for a +40 breakpoint next turn (no way to see it yet).
+- **Pecharunt ex**, the only copy, is kept through discards; the one **Judge** is a finisher only (no setup play).

@@ -229,6 +229,8 @@ export function setEvolveHook(hook: typeof evolveHook): void {
 }
 
 /** A card can't be played when it could do nothing: no deck to search or draw from, no room to fill. */
+/** A [D] Pokemon (Janine's Secret Art). */
+const isDarkness = (pokemon: PokemonInPlay): boolean => pokemon.card.type === 'Darkness';
 const needsDeck = (state: GameState, player: PlayerId): string | null =>
   state.players[player].deck.length > 0 ? null : 'Your deck is empty';
 const needsBenchRoom = (state: GameState, player: PlayerId): string | null => {
@@ -348,6 +350,30 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
           reveal: true,
         }),
       ),
+  },
+
+  "Janine's Secret Art": {
+    // Up to 2 of your [D] Pokemon each get a Basic [D] Energy from the deck; the Active one is Poisoned.
+    unavailable: (state, player) => {
+      const side = state.players[player];
+      if (!side.deck.some((id) => isBasicEnergyOfType(id, 'Darkness')))
+        return 'There is no Basic Darkness Energy in your deck';
+      return pokemonOptions(state, player, isDarkness).length > 0
+        ? null
+        : 'You have no Darkness Pokémon in play';
+    },
+    play: (state, player, source) =>
+      startChoice(state, {
+        player,
+        source,
+        prompt:
+          'Choose up to 2 of your Darkness Pokémon to attach a Basic Darkness Energy from your deck to.',
+        options: pokemonOptions(state, player, isDarkness),
+        min: 0,
+        max: 2,
+        handler: 'janineSecretArt',
+        doneLabel: 'Done',
+      }),
   },
 
   "Brock's Scouting": {
@@ -1122,8 +1148,16 @@ export function estimateAttackDamage(
   };
   const dealt = computeAttackDamage(base, attacker, defender, copy);
   if (!effect?.counters) return dealt;
-  const context: AttackContext = { state: copy, player, opponent: other(player), attacker, defender, attack };
-  const blocked = countersPreventedReason(copy, player, other(player), 'active', defender, attacker) !== null;
+  const context: AttackContext = {
+    state: copy,
+    player,
+    opponent: other(player),
+    attacker,
+    defender,
+    attack,
+  };
+  const blocked =
+    countersPreventedReason(copy, player, other(player), 'active', defender, attacker) !== null;
   return dealt + (blocked ? 0 : 10 * effect.counters(context));
 }
 
@@ -1144,7 +1178,10 @@ export function attackCounterDamage(
   const copy = cloneState({ ...state, log: [] });
   // Before the opponent has an Active (setup), the count still reads off the attacker's side.
   const defender = copy.players[other(player)].active ?? attacker;
-  return 10 * effect.counters({ state: copy, player, opponent: other(player), attacker, defender, attack });
+  return (
+    10 *
+    effect.counters({ state: copy, player, opponent: other(player), attacker, defender, attack })
+  );
 }
 
 /**
@@ -1412,6 +1449,11 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
     // "If this Pokemon moved from your Bench to the Active Spot this turn, ... 170 more damage."
     damage: ({ state, attacker, attack }) =>
       attack.damage + (attacker.movedActiveTurn === state.turnNumber ? 170 : 0),
+  },
+
+  "N's Reshiram|Powerful Rage": {
+    // "20 damage for each damage counter on this Pokemon."
+    damage: ({ attacker, attack }) => attack.damage * attacker.damageCounters,
   },
 
   'Cacturne|Linear Attack': {
@@ -2547,6 +2589,45 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
         `${choice.player} attached ${CARD_DB[cardId].name} to ${target.card.name} and healed ${healed} damage.`,
       );
     },
+  },
+
+  janineSecretArt: {
+    resolve: (state, choice, picks) => {
+      const owner = state.players[choice.player];
+      for (const pick of picks) {
+        const target = optionPokemon(state, pick);
+        const index = owner.deck.findIndex((id) => isBasicEnergyOfType(id, 'Darkness'));
+        if (!target || index < 0) continue;
+        const [cardId] = owner.deck.splice(index, 1);
+        target.energyCards.push(cardId);
+        log(
+          state,
+          `${choice.player} attached ${CARD_DB[cardId].name} from their deck to ${target.card.name}.`,
+        );
+        if (
+          pick.kind === 'pokemon' &&
+          pick.slot === 'active' &&
+          inflictStatus(state, choice.player, 'Poisoned')
+        ) {
+          log(state, `${target.card.name} is now Poisoned.`);
+        }
+      }
+      owner.deck = shuffle(owner.deck, state);
+    },
+    // The Bench first (the Active is Poisoned), the one with the least Energy first.
+    bot: (state, choice) =>
+      choice.options
+        .map((option, index) => ({
+          index,
+          cost:
+            (option.kind === 'pokemon' && option.slot === 'active' ? 100 : 0) +
+            (option.kind === 'pokemon'
+              ? (optionPokemon(state, option)?.energyCards.length ?? 0)
+              : 0),
+        }))
+        .sort((a, b) => a.cost - b.cost)
+        .slice(0, 2)
+        .map((entry) => entry.index),
   },
 
   subjugatingChains: {

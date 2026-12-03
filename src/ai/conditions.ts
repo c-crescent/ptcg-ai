@@ -77,6 +77,7 @@ export const SUPPORTED = [
   'benchSnipers',
   'opponentAceSpecUsed',
   'benchCountersThreaten',
+  'lineUses',
   'disarms',
   'handShortOfKnockOut',
   'abilityReady',
@@ -181,6 +182,14 @@ export function holds(
     return opponentAceSpecUsed(state, me) === when.opponentAceSpecUsed;
   if ('disarms' in when) return disarms(state, me) === when.disarms;
   if ('benchSnipers' in when) return benchSnipers(state, me) === when.benchSnipers;
+  if ('lineUses' in when) {
+    // The Knock Out search's best line plays this card (a Trainer).
+    return (
+      bestLine(state, me)?.steps.some(
+        (step) => step.type === 'UseTrainer' && CARD_DB[step.cardId].name === when.lineUses,
+      ) ?? false
+    );
+  }
   if ('benchCountersThreaten' in when) {
     return benchCountersThreaten(state, me) === when.benchCountersThreaten;
   }
@@ -226,7 +235,7 @@ export function holds(
     return side.bench.length < side.benchLimit === when.benchHasRoom;
   }
   if ('settingUp' in when) return settingUp(state, me) === when.settingUp;
-  if ('canAttack' in when) return (usableAttacks(state, me).length > 0) === when.canAttack;
+  if ('canAttack' in when) return usableAttacks(state, me).length > 0 === when.canAttack;
   if ('canKnockOut' in when) {
     // A Knock Out this turn by the best line (see koPlan.ts): on the Active, or on a Benched Pokemon gusted up.
     const line = bestLine(state, me);
@@ -252,7 +261,8 @@ export function holds(
   if ('stadium' in when)
     return (state.stadium ? CARD_DB[state.stadium].name : null) === when.stadium;
   if ('attacksTwice' in when) return attacksTwice(state, me) === when.attacksTwice;
-  if ('itemsLocked' in when) return (state.itemLockTurn?.[me] === state.turnNumber) === when.itemsLocked;
+  if ('itemsLocked' in when)
+    return (state.itemLockTurn?.[me] === state.turnNumber) === when.itemsLocked;
   if ('goingFirst' in when) return (state.firstPlayer === me) === when.goingFirst;
   if ('drawComing' in when) return drawComing(state, me) === when.drawComing;
   if ('listKnown' in when) return listKnown(state, me) === when.listKnown;

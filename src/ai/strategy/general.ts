@@ -129,6 +129,7 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     'Night Stretcher': ['recovery'],
     'Special Red Card': ['disruption'],
     Crispin: ['energy', 'search'],
+    "Janine's Secret Art": ['energy'],
     Cyrano: ['search'],
     "Ciphermaniac's Codebreaking": ['search'],
     Judge: ['shuffleDraw', 'disruption'],

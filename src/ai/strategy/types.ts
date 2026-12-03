@@ -154,6 +154,8 @@ export type Condition =
   | { benchSnipers: boolean }
   /** Damage counters the opponent can place on the Bench next turn would Knock Out one of the bot's. */
   | { benchCountersThreaten: boolean }
+  /** The Knock Out search's best line this turn plays this Trainer (see `koPlan.ts`). */
+  | { lineUses: CardName }
   /** The Active Elgyem's Slight Shift leaves the opponent's Tera Active unable to attack under Nighttime Mine. */
   | { disarms: boolean }
   /** The opponent has used their ACE SPEC: it is in their discard pile or attached in play. */
@@ -321,10 +323,6 @@ export interface DeckStrategy {
   liabilities?: CardName[];
   /** Attackers to get out of the way once badly damaged, when a healthy copy can take over. */
   swapWhenDamaged?: CardName[];
-  /** Look at the opponent's reply before benching a Basic against a deck that spreads damage (see lookahead.ts). */
-  replyLook?: boolean;
-  /** Look at the opponent's reply before choosing where the turn's Energy goes (see lookahead.ts). */
-  lookAttach?: boolean;
   /** "Don't bother with a third": no more of these are set up once this many are or have been Knocked Out. */
   setUpAtMost?: Partial<Record<CardName, number>>;
   /**

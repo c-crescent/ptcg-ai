@@ -53,7 +53,10 @@ const find = (ids: string[], name: string) => ids.find((id) => CARD_DB[id].name 
 function forbidden(state: GameState, me: PlayerId, cardId: string): boolean {
   const plan = planFor(state, me);
   return (plan?.uses ?? []).some(
-    (rule) => rule.use === 'never' && matches(plan!, rule.card, cardId) && holds(state, me, plan!, rule.when),
+    (rule) =>
+      rule.use === 'never' &&
+      matches(plan!, rule.card, cardId) &&
+      holds(state, me, plan!, rule.when),
   );
 }
 
@@ -121,7 +124,38 @@ function positions(
     return found;
   });
 
-  return charged.flatMap((position) => {
+  // Janine's Secret Art: Energy from the deck onto the Active (Poisoned, which turns Binding Mochi on) and/or one
+  // Benched Darkness Pokemon. (The Active alone, a Benched one alone, or the Active and one Benched.)
+  const janined = charged.flatMap((position) => {
+    const janine = find(position.state.players[me].hand, "Janine's Secret Art");
+    if (!janine || !canPlayTrainer(position.state, me, janine)) return [position];
+    const play: Action = { type: 'UseTrainer', player: me, cardId: janine };
+    const asked = after(position.state, play);
+    const options = asked?.pendingChoice?.options ?? [];
+    if (!asked || options.length === 0) return [position];
+    const active = options.findIndex((o) => o.kind === 'pokemon' && o.slot === 'active');
+    const sets = [
+      ...(active >= 0 ? [[active]] : []),
+      ...options.flatMap((_, k) =>
+        k === active ? [] : [[k], ...(active >= 0 ? [[active, k]] : [])],
+      ),
+    ];
+    const found = [position];
+    for (const picks of sets) {
+      const pick: Action = { type: 'ResolveChoice', player: me, picks };
+      const next = after(asked, pick);
+      if (!next || next.pendingChoice || next.pendingSearch) continue;
+      found.push({
+        ...position,
+        state: next,
+        steps: [...position.steps, play, pick],
+        cost: position.cost + 1.2,
+      });
+    }
+    return found;
+  });
+
+  return janined.flatMap((position) => {
     // (As it stands: not for Energy on the Bench, which changes nothing there.)
     const found = typeof position.charged === 'number' ? [] : [position];
     const at = position.state;
@@ -178,17 +212,28 @@ function positions(
         if (typeof position.charged === 'number' && position.charged !== benchIndex) return;
         const retreat: Action = { type: 'Retreat', player: me, benchIndex };
         const leaving = placed.players[me].active!;
-        if (leaving.energyCards.length > 0 && retreatUnavailableReason(at, me, benchIndex) === null) {
+        if (
+          leaving.energyCards.length > 0 &&
+          retreatUnavailableReason(at, me, benchIndex) === null
+        ) {
           // (Only worth the Stadium when it saves Energy the plain retreat would pay.)
           const plainCost = after(at, retreat);
-          const kept = plainCost?.players[me].bench.find((p) => p.instanceId === leaving.instanceId);
+          const kept = plainCost?.players[me].bench.find(
+            (p) => p.instanceId === leaving.instanceId,
+          );
           if (kept && kept.energyCards.length === leaving.energyCards.length) return;
         }
-        const gone = retreatUnavailableReason(placed, me, benchIndex) === null && after(placed, retreat);
+        const gone =
+          retreatUnavailableReason(placed, me, benchIndex) === null && after(placed, retreat);
         if (!gone) return;
         const kept = gone.players[me].bench.find((p) => p.instanceId === leaving.instanceId);
         if (kept && kept.energyCards.length < leaving.energyCards.length) return;
-        found.push({ ...position, state: gone, steps: [...position.steps, play, retreat], cost: position.cost + 1 });
+        found.push({
+          ...position,
+          state: gone,
+          steps: [...position.steps, play, retreat],
+          cost: position.cost + 1,
+        });
       });
     }
     // Subjugating Chains (Pecharunt ex) brings a Benched Darkness Pokemon in, Poisoned (Binding Mochi then adds
@@ -199,7 +244,10 @@ function positions(
 }
 
 /** The positions Subjugating Chains reaches from this one: its UseAbility, then the choice of who comes in. */
-function chained(position: Position & { heave: boolean }, me: PlayerId): (Position & { heave: boolean })[] {
+function chained(
+  position: Position & { heave: boolean },
+  me: PlayerId,
+): (Position & { heave: boolean })[] {
   const at = position.state;
   const side = at.players[me];
   const found: (Position & { heave: boolean })[] = [];
@@ -214,7 +262,12 @@ function chained(position: Position & { heave: boolean }, me: PlayerId): (Positi
     if (!choice) {
       // (A single Pokemon to bring in is chosen by itself.)
       if (!asked.pendingSearch) {
-        found.push({ ...position, state: asked, steps: [...position.steps, use], cost: position.cost + 0.6 });
+        found.push({
+          ...position,
+          state: asked,
+          steps: [...position.steps, use],
+          cost: position.cost + 0.6,
+        });
       }
       break;
     }
@@ -222,7 +275,12 @@ function chained(position: Position & { heave: boolean }, me: PlayerId): (Positi
       const pickAction: Action = { type: 'ResolveChoice', player: me, picks: [pick] };
       const next = after(asked, pickAction);
       if (!next || next.pendingChoice || next.pendingSearch) return;
-      found.push({ ...position, state: next, steps: [...position.steps, use, pickAction], cost: position.cost + 0.6 });
+      found.push({
+        ...position,
+        state: next,
+        steps: [...position.steps, use, pickAction],
+        cost: position.cost + 0.6,
+      });
     });
     break; // (One Subjugating Chains a turn.)
   }
@@ -271,7 +329,11 @@ function extras(state: GameState, me: PlayerId): Action[] {
   const supporter = hand.find(
     (id) => purposesOf(id).includes('boost') && !!CARD_DB[id].subtypes?.includes('Supporter'),
   );
-  const moves: Action[] = [...stadiums.slice(0, 1), ...boosts, ...(supporter ? [supporter] : [])].map(play);
+  const moves: Action[] = [
+    ...stadiums.slice(0, 1),
+    ...boosts,
+    ...(supporter ? [supporter] : []),
+  ].map(play);
   // Munkidori's Adrena-Brain: up to 3 damage counters from one of ours onto their Active (the user's finisher).
   spots(state, me).forEach((target) => {
     const side = state.players[me];
@@ -294,7 +356,9 @@ function adrenaOnActive(state: GameState, me: PlayerId, use: Action): GameState 
   const side = asked.players[me];
   const sources = asked.pendingChoice.options;
   const damage = (o: (typeof sources)[number]) =>
-    o.kind === 'pokemon' ? ((o.slot === 'active' ? side.active : side.bench[o.slot])?.damageCounters ?? 0) : -1;
+    o.kind === 'pokemon'
+      ? ((o.slot === 'active' ? side.active : side.bench[o.slot])?.damageCounters ?? 0)
+      : -1;
   let next: GameState | null = asked;
   const source = sources.reduce((best, o, i) => (damage(o) > damage(sources[best]) ? i : best), 0);
   next = after(next, { type: 'ResolveChoice', player: me, picks: [source] });
@@ -417,7 +481,9 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     const tried = [{ position, results: bare }];
     for (const action of extras(position.state, me)) {
       const next =
-        action.type === 'UseAbility' ? adrenaOnActive(boosted.state, me, action) : after(boosted.state, action);
+        action.type === 'UseAbility'
+          ? adrenaOnActive(boosted.state, me, action)
+          : after(boosted.state, action);
       if (!next || next.pendingChoice || next.pendingSearch) continue;
       boosted = {
         ...boosted,

@@ -75,6 +75,15 @@ describe('attacks whose damage depends on the board', () => {
     expect(attackWith('Dipplin', 'Do the Wave', { bench: mons(3) }).dealt).toBe(60);
   });
 
+  it("N's Reshiram Powerful Rage: 20 for each damage counter on it", () => {
+    const hurt = (counters: number) =>
+      attackWith("N's Reshiram", 'Powerful Rage', {
+        prepare: (s) => (s.players.player.active!.damageCounters = counters),
+      }).dealt;
+    expect(hurt(0)).toBe(0);
+    expect(hurt(5)).toBe(100);
+  });
+
   it('Syrup Storm: counts Grass Energy on all of your Pokémon', () => {
     const own = attackWith('Hydrapple ex', 'Syrup Storm').dealt; // paid for with Fire in the helper
     const bench = [makeMon(basicMon(), { energyCards: [grass.id, grass.id] })];

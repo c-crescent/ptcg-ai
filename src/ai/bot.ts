@@ -71,7 +71,6 @@ import {
   keyTargetOrder,
 } from './keyAttack';
 import { bestLine, knockOutNow, lineMove } from './koPlan';
-import { attachChoice, benchBanned, skipBench } from './lookahead';
 import {
   canSpare,
   forWally,
@@ -488,6 +487,51 @@ export function chooseConfirmAction(state: GameState, me: PlayerId): Action | nu
 }
 
 /** The bot's answer to a choice (target, hand cards, Energy) it owes. */
+/**
+ * Janine's Secret Art: the Pokemon (up to 2) that get an Energy. The pair that gives the best Knock Out this turn
+ * (the Active is Poisoned, which turns Binding Mochi on); else wherever the Energy is wanted most: attackers short of
+ * Energy, main ones first, the Active only when it can't attack without it.
+ */
+function janinePicks(
+  state: GameState,
+  me: PlayerId,
+  choice: NonNullable<GameState['pendingChoice']>,
+): Action {
+  const resolve = (picks: number[]): Action => ({ type: 'ResolveChoice', player: me, picks });
+  const indices = choice.options.map((_, index) => index);
+  const sets: number[][] = [
+    ...indices.map((a) => [a]),
+    ...indices.flatMap((a) => indices.filter((b) => b > a).map((b) => [a, b])),
+  ];
+  let best: number[] | null = null;
+  let most = 0;
+  for (const picks of sets) {
+    const next = applyAction(state, resolve(picks));
+    if (next === state || next.pendingChoice || next.pendingSearch) continue;
+    const prizes = bestLine(next, me)?.prizes ?? 0;
+    if (prizes > most) {
+      most = prizes;
+      best = picks;
+    }
+  }
+  if (best) return resolve(best);
+  const plan = planFor(state, me);
+  const wants = choice.options
+    .map((option, index) => {
+      if (option.kind !== 'pokemon') return null;
+      const pokemon =
+        option.slot === 'active' ? state.players[me].active : state.players[me].bench[option.slot];
+      const goal = pokemon && plan ? energyGoal(state, plan, pokemon) : null;
+      if (!pokemon || !plan || !goal || goal.short <= 0) return null;
+      // (The Poison is the price for the Active: only when it can't attack otherwise.)
+      if (option.slot === 'active' && hasEnergyToAttack(state, pokemon)) return null;
+      return { index, rank: goal.rank, short: goal.short };
+    })
+    .filter((entry): entry is { index: number; rank: 0 | 1; short: number } => entry !== null)
+    .sort((a, b) => a.rank - b.rank || b.short - a.short);
+  return resolve(wants.slice(0, 2).map((entry) => entry.index));
+}
+
 export function chooseChoiceAction(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
   if (!choice || choice.player !== me) return null;
@@ -508,6 +552,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     );
     if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
   }
+  if (choice.handler === 'janineSecretArt') return janinePicks(state, me, choice);
   if (choice.handler === 'copyAttack') {
     const attacks = choice.options.flatMap((option) => (option.kind === 'attack' ? [option] : []));
     const index = bestCopy({ ...state, pendingChoice: null }, me, attacks);
@@ -791,7 +836,6 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       !isDeadCard(state, me, plan, CARD_DB[id]) &&
       !noMoreOf(state, me, plan, CARD_DB[id].name) &&
       !heldBack(state, me, plan, CARD_DB[id]) &&
-      !benchBanned(state, me, CARD_DB[id].name) &&
       !spent(id),
   );
   const wanted = allowed
@@ -1227,8 +1271,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const found = attachmentFor();
     if (!found || found.type !== 'AttachEnergy' || !active) return found;
     const needed = found.target === 'active' && !hasEnergyToAttack(state, active);
-    if (!maySpend(state, me, plan, found.cardId, needed)) return null;
-    return plan?.lookAttach ? attachChoice(state, me, found, chooseAction) : found;
+    return maySpend(state, me, plan, found.cardId, needed) ? found : null;
   };
   const attachmentFor = (): Action | null => {
     if (!active || state.turnFlags.energyAttached) return null;
@@ -1279,11 +1322,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (early) return early;
 
   const basic = basicToBench(state, me);
-  if (
-    basic &&
-    maySpend(state, me, plan, basic) &&
-    !(plan?.replyLook && skipBench(state, me, basic, chooseAction))
-  ) {
+  if (basic && maySpend(state, me, plan, basic)) {
     return { type: 'PlayBasicToBench', player: me, cardId: basic };
   }
 

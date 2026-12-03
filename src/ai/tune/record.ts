@@ -3,8 +3,6 @@ import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId } from '../../engine/types';
 import { OPPONENT_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
-import { FEATURES, featuresOf } from './features';
-import { stats as lookStats } from '../lookahead';
 
 /**
  * One self-play game with the same seating and seeds as harness.playGame, recorded for analysis: the result and a
@@ -30,11 +28,6 @@ export interface Record_ {
   sup: Record<string, number>; // the subject's Trainers played
   /** The subject's attacks: the Defending Pokemon's name, and whether it was Knocked Out ('name:KO') or not. */
   hit?: Record<string, number>;
-  /** The position at the end of each of the subject's turns, in the order of `cols` (see features.ts). */
-  rows?: number[][];
-  /** Reply lookahead (lookahead.ts): benching decisions asked, Basics left in hand, and Basics benched. */
-  look?: { asked: number; skipped: number; played: number; failed: number; attached: number; moved: number };
-  cols?: string[];
   /**
    * What followed a hit that left a Dragapult ex on 250+ damage: our next attack on it ('KO' / 'survived'), or
    * 'other' when the next attack was on a different Pokemon (the 250 was wasted or the next hit never came).
@@ -110,7 +103,6 @@ export function playRecorded(
     abil: {},
     ret: {},
   };
-  const lookFrom = { ...lookStats };
   let benchAtStart = new Set<string>();
   const inc = (m: Record<string, number>, k: string) => (m[k] = (m[k] ?? 0) + 1);
   let myTurns = 0;
@@ -145,8 +137,6 @@ export function playRecorded(
             : null;
         defending = null;
       }
-      (rec.rows ??= []).push(featuresOf(state, seat));
-      rec.cols = FEATURES;
       benchAtStart = new Set(state.players[seat].bench.map((p) => p.instanceId));
       if (myTurns >= 1 && myTurns <= 3) {
         const counts: Record<string, number> = {};
@@ -268,7 +258,10 @@ export function playRecorded(
     }
     const before = state;
     const next = applyAction(state, action);
-    if (next === state) throw new Error(`rejected action, seed ${seed}: ${JSON.stringify(action)} (turn ${state.turnNumber}, ${who})`);
+    if (next === state)
+      throw new Error(
+        `rejected action, seed ${seed}: ${JSON.stringify(action)} (turn ${state.turnNumber}, ${who})`,
+      );
     if (action.type === 'Retreat' && who === seat) {
       const lost = next.players[seat].discard.length - state.players[seat].discard.length;
       if (lost > 0) rec.ret.energy = (rec.ret.energy ?? 0) + lost;
@@ -297,15 +290,6 @@ export function playRecorded(
       }
     }
   }
-  if (lookStats.asked > lookFrom.asked || lookStats.attached > lookFrom.attached)
-    rec.look = {
-      asked: lookStats.asked - lookFrom.asked,
-      skipped: lookStats.skipped - lookFrom.skipped,
-      played: lookStats.played - lookFrom.played,
-      failed: lookStats.failed - lookFrom.failed,
-      attached: lookStats.attached - lookFrom.attached,
-      moved: lookStats.moved - lookFrom.moved,
-    };
   const zone = (ids: string[]) => ids.filter((id) => CARD_DB[id].name === 'Crushing Hammer').length;
   const me = state.players[seat];
   rec.hammer = {

@@ -91,10 +91,45 @@ const comboWanted: Condition = {
 };
 const COMBO = ["Black Belt's Training", 'Gravity Mountain', 'Binding Mochi'];
 
-// Plays without the reply lookahead (the old bot), to measure it against the other decks; delete once measured
-const NO_LOOK = exp('zoroNoLook');
+/** Dragapult ex (320 HP) in the opponent's cards. */
+const againstDragapult: Condition = { count: 'Dragapult ex', in: 'remaining', of: 'opponent' };
+/** A piece of the 250 combo is at hand: Black Belt's Training or Binding Mochi in hand, or Gravity Mountain out. */
+const comboAtHand: Condition = {
+  any: [
+    { count: ["Black Belt's Training", 'Binding Mochi'], in: 'hand' },
+    { stadium: 'Gravity Mountain' },
+    { count: 'Gravity Mountain', in: 'hand' },
+  ],
+};
+/**
+ * No big Pokemon in the opponent's cards (nothing of 250 HP or more): N's Reshiram's Virtuous Flame (170, no lock)
+ * Knocks them Out. (The Alakazam and Typhlosion decks.)
+ */
+const smallDeck: Condition = {
+  count: { kind: 'Pokemon', hp: { min: 250 } },
+  in: 'remaining',
+  of: 'opponent',
+  max: 0,
+};
+/**
+ * N's Zekrom, the copy for the 250 (Rampaging Thunder, which locks the Zoroark) and Shred (through effects): once a
+ * Zoroark ex is in play. Against Dragapult only with a piece of the 250 combo at hand; N's Reshiram's Powerful Rage
+ * (20 for each damage counter on the Zoroark) is the copy there otherwise.
+ */
 const zekromWanted: Condition = {
-  any: [againstAlakazam, { count: "N's Zoroark ex", in: 'play' }],
+  any: [
+    againstAlakazam,
+    {
+      all: [
+        { count: "N's Zoroark ex", in: 'play' },
+        { any: [{ not: againstDragapult }, comboAtHand] },
+      ],
+    },
+  ],
+};
+/** N's Reshiram: against Dragapult (Powerful Rage) and small decks (Virtuous Flame), once a Zoroark ex is in play. */
+const reshiramWanted: Condition = {
+  all: [{ count: "N's Zoroark ex", in: 'play' }, { any: [againstDragapult, smallDeck] }],
 };
 
 /**
@@ -113,11 +148,16 @@ const zekromPiece: BoardPiece = {
   when: zekromWanted,
   note: 'the user: as soon as a Zoroark ex is in play (measured with the switch zoroZekromEarly); against Alakazam from Poké Pad on turn 1',
 };
+const reshiramPiece: BoardPiece = {
+  card: "N's Reshiram",
+  when: reshiramWanted,
+  note: 'the user: Night Joker copies Powerful Rage against Dragapult, Virtuous Flame (170, no lock) against small decks',
+};
 const thirdZoroark: BoardPiece = { card: "N's Zoroark ex", note: 'the user: at least 3 Zoroarks' };
 // Zekrom's board place comes after the third Zoroark ex, not before it
 const zekromAndThird = exp('zoroZekromAfterThird')
-  ? [thirdZoroark, zekromPiece]
-  : [zekromPiece, thirdZoroark];
+  ? [thirdZoroark, zekromPiece, reshiramPiece]
+  : [zekromPiece, thirdZoroark, reshiramPiece];
 
 /**
  * N's Zoroark, as described by the user (2026-12-03).
@@ -158,6 +198,7 @@ export const nZoroark: DeckStrategy = {
   earlyLead: exp('zoroNoBudewLead') ? undefined : { card: 'Budew', turns: 2, maxRetreat: 1 },
   benchOnly: [
     { card: "N's Zekrom", when: zekromWanted },
+    { card: "N's Reshiram", when: reshiramWanted },
     { card: 'Fezandipiti ex', needed: true },
     {
       card: 'Pecharunt ex',
@@ -165,11 +206,6 @@ export const nZoroark: DeckStrategy = {
     },
   ],
   // A Zoroark ex that is badly damaged steps back for a healthy one with Energy (Chains and N's Castle make it cheap)
-  // The user (2026-12-03, measured +6.0 ± 1.3 against Dragapult, 1000 games): decisions are tried both ways and
-  // played through the opponent's reply, scored by the fitted win chance (lookahead.ts): benching a Basic against a
-  // damage spreader, and where the turn's Energy goes.
-  replyLook: !NO_LOOK,
-  lookAttach: !NO_LOOK,
   swapWhenDamaged: exp('zoroSwapDamaged') ? ["N's Zoroark ex"] : undefined,
   guardLastPrizes: true,
 
@@ -247,11 +283,32 @@ export const nZoroark: DeckStrategy = {
     },
     // The user: Gravity Mountain only when it makes a Knock Out on a Stage 2 (the Knock Out search tries it).
     { card: 'Gravity Mountain', use: 'forKnockOut' },
+    // The user: Janine's Secret Art when it enables a Knock Out (the Knock Out search plays it: Energy onto the
+    // Zoroark ex for Night Joker, or the Poison that turns Binding Mochi's +40 on), or an attack for Night Joker
+    // when no Energy is in hand for it.
+    {
+      card: "Janine's Secret Art",
+      use: 'only',
+      when: {
+        any: [
+          { lineUses: "Janine's Secret Art" },
+          {
+            all: [
+              { count: ["N's Zekrom", "N's Reshiram"], in: 'bench' },
+              { energyOn: "N's Zoroark ex", min: 0, max: 1 },
+              { not: { count: { kind: 'Basic Energy' }, in: 'hand' } },
+              { canAttack: false },
+            ],
+          },
+        ],
+      },
+    },
     // The user: Judge and Special Red Card right before taking a Prize, to stop the opponent's recovery.
+    // The user: the one Judge only as a finisher, right before a Knock Out (or against a loaded hand attacker)
     {
       card: 'Judge',
       use: 'only',
-      when: { any: [{ canKnockOut: 'any' }, { settingUp: true }, handAttackerLoaded] },
+      when: { any: [{ canKnockOut: 'any' }, handAttackerLoaded] },
     },
     // Special Red Card whenever it can be played (opponent at 3 Prizes or fewer), not only before a Knock Out
     ...(exp('zoroRedCardFree')
@@ -319,7 +376,7 @@ export const nZoroark: DeckStrategy = {
       pokemon: "N's Zoroark ex",
       attack: 'Night Joker',
       use: 'only',
-      when: { count: "N's Zekrom", in: 'bench' },
+      when: { count: ["N's Zekrom", "N's Reshiram"], in: 'bench' },
     },
   ],
   priorities: {
@@ -464,6 +521,18 @@ export const nZoroark: DeckStrategy = {
           ],
         },
       },
+      {
+        card: "N's Reshiram",
+        when: {
+          all: [
+            reshiramWanted,
+            { not: { count: "N's Reshiram", in: 'play' } },
+            { count: "N's Reshiram", in: 'hand', max: 1 },
+          ],
+        },
+      },
+      // The only Pecharunt ex: the pivot (Chains), kept through discards
+      { card: 'Pecharunt ex', when: { not: { count: 'Pecharunt ex', in: 'play' } } },
       { card: "N's Zoroark ex", when: { count: "N's Zorua", in: 'play' } },
       {
         card: "Lillie's Determination",
