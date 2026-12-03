@@ -79,7 +79,9 @@ export interface Range {
  * Where to count cards. 'remaining' is the opponent's cards that could still matter, in play or not yet seen
  * (see `threatCards`): a card of theirs that is not in it is gone for the rest of the game.
  */
-export type Zone = 'hand' | 'play' | 'active' | 'bench' | 'discard' | 'deck' | 'remaining';
+/** `settled`: the Pokemon in play since before this turn (the ones that can evolve now). */
+export type Zone =
+  'hand' | 'play' | 'active' | 'bench' | 'discard' | 'deck' | 'remaining' | 'settled';
 
 /** A question about the game, true or false. "me" is the bot and is the default side. */
 export type Condition =

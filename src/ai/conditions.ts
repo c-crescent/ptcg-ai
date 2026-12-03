@@ -237,6 +237,9 @@ export function holds(
       play: inPlay,
       active: side.active ? [side.active.card.id] : [],
       bench: side.bench.map((p) => p.card.id),
+      settled: [side.active, ...side.bench].flatMap((p) =>
+        p && p.turnPlayed < state.turnNumber ? [p.card.id] : [],
+      ),
       remaining: when.of === 'opponent' ? threatCards(state, me).map((c) => c.id) : [],
     };
     const count = zones[when.in].filter((id) => matches(plan, when.count, id)).length;

@@ -42,12 +42,20 @@ const abrasOut: Condition = {
     },
   ],
 };
-/** An Alakazam is in play or on the way: a Kadabra to evolve, or Rare Candy in hand. */
+/**
+ * An Alakazam is in play or on the way: a Kadabra that can evolve, or Rare Candy in hand with an Abra that can take
+ * it (not one put down this turn).
+ */
 const reachesAlakazam: Condition = {
   any: [
     { count: 'Alakazam', in: 'play' },
-    { count: 'Kadabra', in: 'play' },
-    { count: 'Rare Candy', in: 'hand' },
+    { count: 'Kadabra', in: 'settled' },
+    {
+      all: [
+        { count: 'Rare Candy', in: 'hand' },
+        { count: 'Abra', in: 'settled' },
+      ],
+    },
   ],
 };
 /**

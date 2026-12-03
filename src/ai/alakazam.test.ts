@@ -508,6 +508,10 @@ describe('Hilda (Alakazam Dudunsparce)', () => {
     expect(at([CANDY])).toBe(false); // Rare Candy in hand
     expect(at([], [mon('Kadabra')])).toBe(false); // a Kadabra to evolve
     expect(at([], [mon('Abra'), mon('Abra')])).toBe(false); // 3 Abra out
+    // Rare Candy with only an Abra put down this turn: no way to an Alakazam yet.
+    const fresh = game({ ...mon('Abra') }, [byId('JTG-120')], [CANDY], 300);
+    fresh.players.bot.active!.turnPlayed = fresh.turnNumber;
+    expect(holds(fresh, 'bot', alakazam, rule)).toBe(true);
   });
 });
 
