@@ -158,6 +158,27 @@ export const alakazam: DeckStrategy = {
   buildMainFirst: true,
   uses: [
     {
+      card: 'Wondrous Patch',
+      use: 'only',
+      when: {
+        any: [
+          {
+            all: [
+              { count: 'Alakazam', in: 'bench' },
+              { energyOn: 'Alakazam', type: 'Psychic', min: 0, max: 0 },
+            ],
+          },
+          {
+            all: [
+              { count: "Lillie's Clefairy ex", in: 'bench' },
+              { energyOn: "Lillie's Clefairy ex", min: 0, max: 1 },
+            ],
+          },
+        ],
+      },
+      note: 'Onto a Benched Alakazam without its [P], or a Benched Clefairy ex short of Energy',
+    },
+    {
       card: 'Night Stretcher',
       use: 'only',
       when: {

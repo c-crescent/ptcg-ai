@@ -453,6 +453,20 @@ export function planPicks(
   if (choice.handler === 'discardToHand') return recoverPick(state, me, plan, choice);
   if (choice.handler === 'adrenaTarget') return adrenaPick(state, me, plan, choice);
   if (choice.handler === 'adrenaSource') return adrenaSourcePick(state, me, choice);
+  if (choice.handler === 'attachFromDiscard' && choice.source === 'Wondrous Patch') {
+    // To an attacker already evolved and short of Energy (Alakazam before Clefairy ex), not one still on the way.
+    const ready = choice.options
+      .map((option, index) => {
+        if (option.kind !== 'pokemon' || typeof option.slot !== 'number') return null;
+        const pokemon = state.players[me].bench[option.slot];
+        const rank = attackerRank(plan, pokemon.card.name);
+        const goal = energyGoal(state, plan, pokemon);
+        return rank !== null && goal?.short ? { index, rank } : null;
+      })
+      .filter((entry): entry is { index: number; rank: 0 | 1 } => entry !== null)
+      .sort((a, b) => a.rank - b.rank);
+    if (ready.length > 0) return [ready[0].index];
+  }
   if (choice.handler === 'auraJab') {
     // To attackers short of Energy, main ones first.
     const need = choice.options.map((option) => {

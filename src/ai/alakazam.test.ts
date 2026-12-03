@@ -610,3 +610,35 @@ describe('Night Stretcher (Alakazam Dudunsparce)', () => {
     expect(recovers(mon('Alakazam', 1), [], [DUNSPARCE, named('Dudunsparce')])).toBe(null);
   });
 });
+
+describe('Wondrous Patch (Alakazam Dudunsparce)', () => {
+  const PATCH = named('Wondrous Patch');
+  const rule = alakazam.uses!.find((r) => r.card === 'Wondrous Patch')!.when;
+  const clefairy = (energy = 0) =>
+    makeMon(CARD_DB[named("Lillie's Clefairy ex")], { energyCards: Array(energy).fill(PSYCHIC) });
+  /** The Benched Pokemon the Patch's Energy goes to, or null when it isn't played. */
+  const patched = (bench: PokemonInPlay[]) => {
+    let state = game(mon('Abra', 1), bench, [PATCH], 300);
+    state.players.bot.discard = [PSYCHIC];
+    if (!holds(state, 'bot', alakazam, rule)) return null;
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: PATCH });
+    // (With one Energy in the discard pile, the engine takes it: only the Pokemon is chosen.)
+    state = applyAction(state, chooseAction(state, 'bot'));
+    const found = state.players.bot.bench.findIndex(
+      (p, i) => p.energyCards.length > bench[i].energyCards.length,
+    );
+    return found >= 0 ? state.players.bot.bench[found].card.name : 'none';
+  };
+
+  it('goes on a Benched Alakazam without its [P] before Clefairy ex', () => {
+    expect(patched([mon('Abra'), clefairy(), mon('Alakazam')])).toBe('Alakazam');
+  });
+
+  it('goes on Clefairy ex short of Energy', () => {
+    expect(patched([mon('Abra'), clefairy(1), mon('Alakazam', 1)])).toBe("Lillie's Clefairy ex");
+  });
+
+  it('is not played for the rest of the Bench', () => {
+    expect(patched([mon('Abra'), mon('Kadabra')])).toBe(null);
+  });
+});
