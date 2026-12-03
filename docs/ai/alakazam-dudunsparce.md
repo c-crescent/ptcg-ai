@@ -95,3 +95,20 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 Ablation: removing only the Clefairy hold recovers Mega Excadrill (21 → 26) and Mega Lucario (24 → 30). Removing only the Shaymin hold recovers Dragapult by about 3. The Stadium rules and `buildMainFirst` alone change nothing against Dragapult. Holding Clefairy ex back is what loses, not benching it. Likely reasons: it's a 190 HP Basic that can attack, and it carries Lillie's Pearl. Shaymin: the user's ruling is that it matters only where it blocks Bench damage (Mega Skarmory ex in Mega Excadrill, and the other snipers). The rule stays as it is, and against Mega Excadrill it is already benched. The Dragapult difference (about 3 of 80) is read as noise. Clefairy ex, middle ground (user's choice): it is also benched, as a board piece, when Lillie's Pearl is in hand, but only if the hand floor allows. Benching it or attaching the Pearl never costs a Powerful Hand KO. Self-play, 80 games each: Mega Lucario 23, Dragapult 26, Mega Excadrill 23, Basic Box 68, N Zoroark 66, Hydrapple 41. That is about the same as the full hold, and still below benching it freely (30 / 28 / 26 against the first three). With only 2 Pearls, the condition rarely comes up.
 
 Clefairy ex against Psychic Weakness (user's addition): the early bench now covers any opponent whose big Pokémon (ex or Stage 2) are Weak to [P], not just Dragons. That means Dragons through Fairy Zone (Dragapult ex), plus Mega Lucario ex and Annihilape (Slowking) through their own Weakness. Full Moon Rondo is attack damage, so it doubles. Powerful Hand places damage counters, which ignore Weakness. A new card selector, `weakness`, makes this possible. Self-play, 80 games each: Mega Lucario 31 (was 23; free benching gave 30), Dragapult 26, Mega Excadrill 23, Basic Box 68, N Zoroark 66, Hydrapple 41, Slowking 69 (no earlier measurement).
+
+## Testing
+Focus on the three built opponents: Mega Excadrill, Mega Lucario and Dragapult. Use 200 games each, in parallel:
+
+```bash
+for o in "Mega Excadrill" "Mega Lucario" "Dragapult"; do PAR_DECK="Alakazam Dudunsparce" PAR_OPP="$o" node scripts/tune-par.mjs 200 1000 4 "alakazam-${o// /_}" | tail -1; done
+```
+
+Each run takes about 20 s. The standard error is about ±3.3 points of win rate, so a change of less than about 7 points is noise.
+
+Baseline (2026-12-03, after digging), seeds 1000+:
+
+| Opponent | Win % | Going first | Going second | Prizes taken | Prizes given |
+|---|---|---|---|---|---|
+| Mega Excadrill | 31.5 | 31 | 32 | 2.63 | 4.04 |
+| Mega Lucario | 39.0 | 34 | 44 | 3.02 | 3.64 |
+| Dragapult | 33.5 | 39 | 28 | 2.81 | 3.64 |
