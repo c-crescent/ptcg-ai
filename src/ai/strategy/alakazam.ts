@@ -1,5 +1,4 @@
-import type { Condition, DeckStrategy, UseRule } from './types';
-import { exp } from '../exp';
+import type { Condition, DeckStrategy } from './types';
 
 /**
  * The opponent's big Pokemon (ex or Stage 2) are Weak to [P], so Full Moon Rondo does double: Dragons by Fairy Zone
@@ -72,22 +71,19 @@ const pearlForGenesect: Condition = {
 };
 /**
  * Genesect is worth its Bench place only for ACE Nullifier: while the opponent hasn't used their ACE SPEC, and with a
- * Tool to attach (Handheld Fan, or a Pearl it may take). Otherwise it does nothing but take up the space.
+ * Tool to attach (an Air Balloon, or a Pearl it may take). Otherwise it does nothing but take up the space.
  */
 const genesectWorks: Condition = {
   all: [
-    // Genesect is never benched (no ACE Nullifier): its Bench place goes to the Abra and Dunsparce lines
-    ...(exp('alakNoGenesect') ? [{ turn: { max: 0 } } as Condition] : []),
     { opponentAceSpecUsed: false },
     {
       any: [
-        { count: 'Handheld Fan', in: 'hand' },
+        { count: 'Air Balloon', in: 'hand' },
         { all: [{ count: "Lillie's Pearl", in: 'hand' }, pearlForGenesect] },
       ],
     },
   ],
 };
-/** A Tera Pokemon in the opponent's cards (Nighttime Mine makes its attacks cost [C] more). */
 /**
  * A Metal deck, by its Metal Pokemon ex (Mega Excadrill ex, Genesect ex): Lillie's Clefairy ex is Weak to them, an
  * easy 2 Prizes. Kept off the Bench there: 46.7 to 52.3 against Mega Excadrill at 1000 games (2026-12-03).
@@ -103,11 +99,6 @@ const metalDeck: Condition = {
  */
 const fightingDeck: Condition = {
   count: { kind: 'Pokemon', type: 'Fighting', ex: true },
-  in: 'remaining',
-  of: 'opponent',
-};
-const teraDeck: Condition = {
-  count: { kind: 'Pokemon', tera: true },
   in: 'remaining',
   of: 'opponent',
 };
@@ -144,29 +135,11 @@ const SHORT_DECK = 6;
  * matchup (2026-12-03): 10 took the deck-out losses from 27/7/10 to 2/1/0 with no loss in wins; 15 and 20 cost wins.
  */
 const DRAW_DECK = 10;
-// Sacred Ash once 2 Alakazam-line pieces are in the discard pile (not 3)
-const SACRED_ASH_PIECES = exp('alakSacredAsh2') ? 2 : 3;
-// Special Red Card only into a hand of 6 or more, not 4
-const RED_CARD_HAND = exp('alakRedCardHand6') ? 6 : 4;
 const drawsLeft = (min: number): Condition => ({ count: {}, in: 'deck', min });
 /** A draw that is not into a deck-out: a deck of DRAW_DECK, or for the Knock Out a deck of SHORT_DECK. */
 const drawSafe: Condition = {
   any: [drawsLeft(DRAW_DECK), { all: [{ handShortOfKnockOut: true }, drawsLeft(SHORT_DECK)] }],
 };
-
-// Boss's Orders only once the board is set up (bossA/B/C exclude each other; the first one on wins)
-const bossWhen: Condition | null = exp('bossA')
-  ? { settingUp: false }
-  : // Boss's Orders once set up, or at any time against a deck without Metal Pokemon ex
-    exp('bossB')
-    ? { any: [{ settingUp: false }, { not: metalDeck }] }
-    : // Boss's Orders only against a deck without Metal Pokemon ex
-      exp('bossC')
-      ? { not: metalDeck }
-      : null;
-const bossRules: UseRule[] = bossWhen
-  ? [{ card: "Boss's Orders", use: 'only', when: bossWhen, note: 'experiment' }]
-  : [];
 
 export const alakazam: DeckStrategy = {
   deck: 'Alakazam Dudunsparce',
@@ -371,7 +344,12 @@ export const alakazam: DeckStrategy = {
   // Alakazam stays the main attacker: Clefairy ex is charged with what is spare.
   buildMainFirst: true,
   uses: [
-    ...bossRules,
+    {
+      card: "Boss's Orders",
+      use: 'only',
+      when: { settingUp: false },
+      note: 'Only once the board is set up',
+    },
     {
       card: ['Kadabra', 'Alakazam', 'Fezandipiti ex'],
       use: 'only',
@@ -421,15 +399,9 @@ export const alakazam: DeckStrategy = {
       when: {
         count: ['Abra', 'Kadabra', 'Alakazam'],
         in: 'discard',
-        min: SACRED_ASH_PIECES,
+        min: 3,
       },
       note: 'Once 3 or more Alakazam-line pieces are in the discard pile',
-    },
-    {
-      card: 'Nighttime Mine',
-      use: 'only',
-      when: { all: [{ not: { stadium: 'Nighttime Mine' } }, { any: [teraDeck, theirStadium] }] },
-      note: 'Against Tera decks, and to replace a harmful Stadium of theirs',
     },
     {
       card: 'Battle Cage',
@@ -438,26 +410,22 @@ export const alakazam: DeckStrategy = {
         all: [
           { not: { stadium: 'Battle Cage' } },
           {
-            any: [
-              // ("Mine always vs Tera": against a Tera deck the Mine stays.)
-              { all: [{ benchCountersThreaten: true }, { not: teraDeck }] },
-              { all: [theirStadium, { count: 'Nighttime Mine', in: 'hand', max: 0 }] },
-            ],
+            any: [{ benchCountersThreaten: true }, theirStadium],
           },
         ],
       },
-      note: 'When Phantom Dive or Adrena-Brain could Knock Out a Benched Pokemon; or to replace their Stadium without a Mine',
+      note: 'When Phantom Dive or Adrena-Brain could Knock Out a Benched Pokemon; or to replace their Stadium',
     },
     {
       card: 'Special Red Card',
       use: 'only',
-      // (3 Prizes or fewer is the card's own condition.) Into a hand of 4 or more: below that, 3 new cards are no
+      // (3 Prizes or fewer is the card's own condition.) Into a hand of 6 or more: below that, 3 new cards are no
       // loss to them, and the Red Card is 20 damage kept in hand.
       when: {
         all: [
           { prizesLeft: { max: 3 }, of: 'opponent' },
           {
-            handSize: { min: RED_CARD_HAND },
+            handSize: { min: 6 },
             of: 'opponent',
           },
         ],
@@ -496,29 +464,21 @@ export const alakazam: DeckStrategy = {
     },
     {
       card: "Lillie's Clefairy ex",
-      // Clefairy ex benched freely (except against Metal decks), not held for Weakness, a Pearl or a short hand
-      when: exp('alakClefairyFree')
-        ? { not: metalDeck }
-        : {
-            all: [
-              { not: metalDeck },
-              {
-                any: [
-                  weakToClefairy,
-                  { all: [{ count: 'Alakazam', in: 'play' }, { handShortOfKnockOut: true }] },
-                  // With Lillie's Pearl to attach, it is worth only 1 Prize. (The hand floor keeps both the Clefairy and the
-                  // Pearl in hand when playing them would cost a Powerful Hand Knock Out: see handAttack.ts.)
-                  { count: "Lillie's Pearl", in: 'hand' },
-                ],
-              },
+      when: {
+        all: [
+          { not: metalDeck },
+          {
+            any: [
+              weakToClefairy,
+              { all: [{ count: 'Alakazam', in: 'play' }, { handShortOfKnockOut: true }] },
+              // With Lillie's Pearl to attach, it is worth only 1 Prize. (The hand floor keeps both the Clefairy and the
+              // Pearl in hand when playing them would cost a Powerful Hand Knock Out: see handAttack.ts.)
+              { count: "Lillie's Pearl", in: 'hand' },
             ],
           },
+        ],
+      },
       note: 'Early against big Pokemon Weak to [P] (Dragons by Fairy Zone), with a Pearl to attach, or once Alakazam falls short of the Knock Out',
-    },
-    {
-      card: 'Elgyem',
-      when: teraDeck,
-      note: 'Only against Tera attackers: Slight Shift with Nighttime Mine leaves them short of Energy',
     },
     { card: 'Shaymin', when: { benchSnipers: true }, note: 'Flower Curtain against Bench damage' },
     {
@@ -535,48 +495,33 @@ export const alakazam: DeckStrategy = {
       when: { all: [{ not: abrasOut }, { count: 'Abra', in: 'deck', min: 1 }] },
       note: 'Turn 1: fetches 2 more Abra',
     },
-    // Mist Energy provides [C], so it is never Alakazam's first Energy. It goes on an Alakazam that has its [P] only
-    // against Alakazam (Powerful Hand's damage counters are an effect of an attack). Otherwise it goes on Clefairy ex
-    // as the [C] of Full Moon Rondo, or on a Benched Pokemon Phantom Dive could Knock Out (see `mistGuard`).
-    {
-      card: 'Mist Energy',
-      to: 'Alakazam',
-      when: {
-        all: [
-          { count: 'Alakazam', in: 'remaining', of: 'opponent' },
-          { energyOn: 'Alakazam', type: 'Psychic', min: 1 },
-        ],
-      },
-    },
-    { card: 'Mist Energy', to: "Lillie's Clefairy ex", upTo: 1 },
+    // Once enough Abra are out, basic Psychic goes on before Telepathic (Telepathic only fetches Abra then), so the
+    // basics reach the discard pile for Wondrous Patch to use
+    { card: 'Psychic Energy', to: 'Alakazam', upTo: 1, when: abrasOut },
+    { card: 'Psychic Energy', to: "Lillie's Clefairy ex", upTo: 2, when: abrasOut },
     { card: 'Enriching Energy', to: 'Dunsparce', note: 'Draw 4; Run Away Draw shuffles it back' },
     { card: 'Enriching Energy', to: 'Dudunsparce' },
     // Without a Dunsparce line in play: still worth its 4 cards while setting up or on a small hand, onto anything
     // but Alakazam (Powerful Hand needs [P]). Clefairy ex first (Full Moon Rondo uses the [C]), then the Abra line.
-    ...[
-      "Lillie's Clefairy ex",
-      'Abra',
-      'Kadabra',
-      'Genesect',
-      'Elgyem',
-      'Shaymin',
-      'Fezandipiti ex',
-    ].map((to) => ({
-      card: 'Enriching Energy',
-      to,
-      when: { any: [{ settingUp: true }, { handSize: { max: 3 } }] },
-    })),
+    ...["Lillie's Clefairy ex", 'Abra', 'Kadabra', 'Genesect', 'Shaymin', 'Fezandipiti ex'].map(
+      (to) => ({
+        card: 'Enriching Energy',
+        to,
+        when: { any: [{ settingUp: true }, { handSize: { max: 3 } }] },
+      }),
+    ),
     { card: "Lillie's Pearl", to: "Lillie's Clefairy ex" },
+    // An Air Balloon on the Active when an attacker waits on the Bench and the Active can't pay the retreat
     {
-      card: 'Psychic Energy',
-      to: 'Elgyem',
-      upTo: 1,
-      when: { all: [teraDeck, { energyOn: 'Alakazam', type: 'Psychic', min: 1 }] },
-      note: 'For Slight Shift, once an Alakazam has its [P]',
+      card: 'Air Balloon',
+      to: ['Abra', 'Kadabra', 'Dunsparce', 'Dudunsparce', 'Shaymin', 'Fezandipiti ex'],
+      spot: 'active',
+      when: { attackerWaiting: true },
+      note: 'Retreat for 2 less to bring the waiting attacker up',
     },
-    // Genesect's ACE Nullifier needs a Tool: Handheld Fan first; a Pearl only where Clefairy ex won't attack (not
+    // Genesect's ACE Nullifier needs a Tool: Air Balloon first; a Pearl only where Clefairy ex won't attack (not
     // against Pokemon Weak to [P]), or with another Pearl for Clefairy (two in hand, or one already on it).
-    { card: 'Handheld Fan', to: 'Genesect' },
+    { card: 'Air Balloon', to: 'Genesect', note: 'Any Tool turns on ACE Nullifier' },
     {
       card: "Lillie's Pearl",
       to: 'Genesect',

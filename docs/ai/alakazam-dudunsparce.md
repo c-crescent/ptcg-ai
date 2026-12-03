@@ -177,3 +177,15 @@ Baseline (2026-12-03, after the Hilda and Enriching rules), 1,000 games each:
 | Mega Excadrill | 32.1 | 37.6 | 26.6 | 2.67 | 4.06 |
 | Mega Lucario | 38.0 | 38.4 | 37.6 | 3.15 | 3.68 |
 | Dragapult | 34.7 | 37.0 | 32.4 | 3.03 | 3.55 |
+
+## Decklist change (2026-12-04)
+
+Out: Elgyem, Handheld Fan, 3 Nighttime Mine, Mist Energy, 1 Psychic Energy, the TWM Abra. In: 4th Abra, 2nd Lillie's Clefairy ex, 4th Hilda, 3rd Wondrous Patch, 3 Battle Cage (was 1), Air Balloon.
+
+- The Elgyem, Mist Energy, Handheld Fan and Nighttime Mine rules above are removed (the strategy validator rejects cards not in the deck); the sections that describe them are history.
+- **Air Balloon** is Genesect's Tool for ACE Nullifier (it counts in the bench gate, and goes on before a Pearl). It also goes on the Active when an attacker waits on the Bench and the Active can't pay the retreat.
+- **Battle Cage:** played when Phantom Dive or Adrena-Brain could Knock Out a Benched Pokémon (now against Tera decks too), or to replace one of their harmful Stadiums.
+- Once enough Abra are out, basic Psychic Energy is attached before Telepathic, so basics reach the discard pile for Wondrous Patch.
+- Special Red Card only into a hand of 6 or more (was 4).
+- Unchanged by decision: Abra target stays 3, Clefairy ex stays the backup attacker, Hilda keeps its priority.
+- Boss's Orders is played only once the board is set up (`settingUp: false`).

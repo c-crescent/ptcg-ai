@@ -16,7 +16,6 @@ import { mayBench } from './needs';
 import { holds } from './conditions';
 import { candyTarget, knockOutCount, mayCandy, maySpend, shelter } from './handAttack';
 import { alakazam } from './strategy/alakazam';
-import { disarmer } from './matchup';
 
 const DECK = 'Alakazam Dudunsparce';
 const named = (name: string) =>
@@ -235,10 +234,10 @@ describe('Special Red Card (Alakazam Dudunsparce)', () => {
     return holds(state, 'bot', alakazam, rule.when);
   };
 
-  it('is played once the opponent is down to 3 Prizes, into a hand of 4 or more', () => {
-    expect(at(3, 5)).toBe(true);
-    expect(at(4, 5)).toBe(false);
-    expect(at(2, 3)).toBe(false);
+  it('is played once the opponent is down to 3 Prizes, into a hand of 6 or more', () => {
+    expect(at(3, 6)).toBe(true);
+    expect(at(3, 5)).toBe(false);
+    expect(at(4, 6)).toBe(false);
   });
 
   it('is played by the bot when the rule holds', () => {
@@ -274,19 +273,11 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
     ]);
   });
 
-  it('plays Nighttime Mine against Tera decks', () => {
-    expect(where(useRule('Nighttime Mine')).sort()).toEqual([
-      'Basic Box',
-      'Dragapult',
-      'Hydrapple',
-    ]);
-  });
-
-  it('plays Nighttime Mine over a harmful Stadium of theirs', () => {
+  it('plays Battle Cage over a harmful Stadium of theirs', () => {
     const state = against('Mega Rayquaza');
     state.stadium = named('Legendary Pyroduct');
     state.stadiumOwner = 'player';
-    expect(holds(state, 'bot', alakazam, useRule('Nighttime Mine'))).toBe(true);
+    expect(holds(state, 'bot', alakazam, useRule('Battle Cage'))).toBe(true);
   });
 
   it('benches Shaymin against Bench damage, Fezandipiti ex only once charged', () => {
@@ -301,7 +292,7 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
     expect(holds(against('Hydrapple', [fez]), 'bot', alakazam, benchRule('Shaymin'))).toBe(true);
   });
 
-  it('plays Battle Cage when Adrena-Brain or Phantom Dive could Knock Out a Benched Pokemon (not against Tera)', () => {
+  it('plays Battle Cage when Adrena-Brain or Phantom Dive could Knock Out a Benched Pokemon', () => {
     const munkidori = makeMon(CARD_DB[named('Munkidori')]);
     const abra = makeMon(CARD_DB[named('Abra')], { damageCounters: 2 }); // 30 HP left
     expect(
@@ -319,10 +310,10 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
       false,
     );
     const dragapult = makeMon(CARD_DB[named('Dragapult ex')]);
-    // Dragapult ex is Tera: the Mine stays.
+    // Tera decks too: Phantom Dive's counters are what the Cage stops.
     expect(
       holds(against('Dragapult', [dragapult], [abra]), 'bot', alakazam, useRule('Battle Cage')),
-    ).toBe(false);
+    ).toBe(true);
   });
 });
 
@@ -551,59 +542,6 @@ describe('Enriching Energy without a Dunsparce line (Alakazam Dudunsparce)', () 
   });
 });
 
-describe('Mist Energy (Alakazam Dudunsparce)', () => {
-  const MIST = named('Mist Energy');
-  const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
-  /** Where the turn's Mist Energy goes, or null when it stays in hand. */
-  const mistTo = (
-    active: PokemonInPlay,
-    bench: PokemonInPlay[],
-    against: string,
-    theirs: PokemonInPlay[] = [],
-  ) => {
-    let state = game(active, bench, [MIST], 300);
-    state.deckLists = { player: deckOf(against), bot: deckOf(DECK) };
-    if (theirs.length > 0) state.players.player.bench = theirs;
-    for (let i = 0; i < 12 && state.turn === 'bot'; i += 1) {
-      const action = chooseAction(state, 'bot');
-      if (action.type === 'AttachEnergy' && action.cardId === MIST) return action.target;
-      if (action.type === 'Attack' || action.type === 'EndTurn') return null;
-      state = applyAction(state, action);
-    }
-    return null;
-  };
-
-  it('is never the first Energy of an Alakazam (it provides [C])', () => {
-    expect(mistTo(mon('Alakazam'), [], 'Alakazam Dudunsparce')).not.toBe('active');
-  });
-
-  it('goes on an Alakazam with its [P] against Alakazam', () => {
-    expect(mistTo(mon('Alakazam', 1), [], 'Alakazam Dudunsparce')).toBe('active');
-  });
-
-  it('stays off Alakazam against other decks', () => {
-    expect(mistTo(mon('Alakazam', 1), [], 'Mega Lucario')).not.toBe('active');
-  });
-
-  it('goes on Clefairy ex as the [C] of Full Moon Rondo', () => {
-    const clefairy = makeMon(CARD_DB[named("Lillie's Clefairy ex")], { energyCards: [PSYCHIC] });
-    expect(mistTo(mon('Alakazam', 1), [clefairy], 'Mega Lucario')).toBe(0);
-  });
-
-  it('goes on a Benched Pokemon Phantom Dive could Knock Out', () => {
-    const dragapult = makeMon(CARD_DB[named('Dragapult ex')]);
-    // Kadabra (80 HP) survives 60; the Abra (50) doesn't.
-    expect(
-      mistTo(mon('Alakazam', 1), [mon('Kadabra'), mon('Abra')], 'Dragapult', [dragapult]),
-    ).toBe(1);
-  });
-
-  it('is not spent on that when the Active needs the Energy to attack', () => {
-    const dragapult = makeMon(CARD_DB[named('Dragapult ex')]);
-    expect(mistTo(mon('Alakazam'), [mon('Abra')], 'Dragapult', [dragapult])).toBe(null);
-  });
-});
-
 describe('Night Stretcher (Alakazam Dudunsparce)', () => {
   const STRETCHER = named('Night Stretcher');
   /** What Night Stretcher takes back, by name (null when it isn't played). */
@@ -731,7 +669,7 @@ describe('setting up all game (Alakazam Dudunsparce)', () => {
 
 describe("Lillie's Pearl on Genesect (Alakazam Dudunsparce)", () => {
   const PEARL = named("Lillie's Pearl");
-  const FAN = named('Handheld Fan');
+  const BALLOON = named('Air Balloon');
   const genesect = () => makeMon(CARD_DB[named('Genesect')]);
   const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
   /** The Tool attached to Genesect this turn, or null. */
@@ -763,15 +701,15 @@ describe("Lillie's Pearl on Genesect (Alakazam Dudunsparce)", () => {
     expect(onGenesect('Mega Lucario', [PEARL], [clefairy])).toBe("Lillie's Pearl");
   });
 
-  it('takes Handheld Fan before a Pearl', () => {
-    expect(onGenesect('Mega Excadrill', [PEARL, FAN])).toBe('Handheld Fan');
+  it('takes Air Balloon before a Pearl', () => {
+    expect(onGenesect('Mega Excadrill', [PEARL, BALLOON])).toBe('Air Balloon');
   });
 });
 
 describe('Genesect and the ACE SPEC (Alakazam Dudunsparce)', () => {
   const GENESECT = named('Genesect');
   const ace = CARD_LIST.find((c) => c.tags?.includes('ACE SPEC') && c.supertype === 'Trainer')!.id;
-  const benches = (discard: string[], hand = [named('Handheld Fan')]) => {
+  const benches = (discard: string[], hand = [named('Air Balloon')]) => {
     let state = game(mon('Alakazam', 1), [], [GENESECT, ...hand, ...Array(8).fill(PSYCHIC)], 300);
     state.players.player.discard = discard;
     state.turnFlags.energyAttached = true;
@@ -842,54 +780,6 @@ describe('Dunsparce late in the game (Alakazam Dudunsparce)', () => {
   it('is held with 2 or fewer', () => {
     expect(late(2)).toBe(false);
     expect(late(1)).toBe(false);
-  });
-});
-
-describe('Elgyem and Nighttime Mine against a Tera attacker', () => {
-  const FIRE = CARD_LIST.find((c) => c.supertype === 'Energy' && c.name === 'Fire Energy')!.id;
-  const dragapult = (energy: string[]) =>
-    makeMon(CARD_DB[CARD_LIST.find((c) => c.name === 'Dragapult ex')!.id], { energyCards: energy });
-  function mined(energy: string[]): GameState {
-    // TWM Abra: Teleporter is the way out of the Active Spot.
-    const state = game(makeMon(CARD_DB['TWM-80']), [mon('Elgyem', 1), mon('Alakazam', 1)], [], 320);
-    state.players.player.active = dragapult(energy);
-    state.stadium = named('Nighttime Mine');
-    state.stadiumOwner = 'bot';
-    return state;
-  }
-
-  it('brings Elgyem up and Slight Shifts the Energy that pays for Phantom Dive', () => {
-    let state = mined([FIRE, PSYCHIC, PSYCHIC]);
-    const seen: string[] = [];
-    for (let step = 0; step < 12 && state.turn === 'bot'; step += 1) {
-      const action = chooseAction(state, 'bot');
-      seen.push(action.type);
-      const next = applyAction(state, action);
-      expect(next).not.toBe(state);
-      state = next;
-      if (action.type === 'Attack') break;
-    }
-    expect(seen).toContain('Attack');
-    // Elgyem attacked; any further choice is answered, then Dragapult ex is left with 2 Energy for a 3-Energy cost.
-    for (let step = 0; step < 4 && state.pendingChoice; step += 1)
-      state = applyAction(state, chooseAction(state, 'bot'));
-    expect(state.players.bot.active!.card.name).toBe('Elgyem');
-    expect(state.players.player.active!.energyCards).toHaveLength(2);
-  });
-
-  it('does not bother when any one Energy less still pays Phantom Dive (2 Fire, 2 Psychic)', () => {
-    expect(disarmer(mined([FIRE, FIRE, PSYCHIC, PSYCHIC]), 'bot')).toBeNull();
-    expect(disarmer(mined([FIRE, PSYCHIC, PSYCHIC]), 'bot')).toBe(0);
-  });
-
-  it('benches Elgyem only against Tera decks', () => {
-    const benched = (tera: boolean) => {
-      const state = game(mon('Alakazam', 1), [], [named('Elgyem')], 320);
-      if (tera) state.players.player.bench = [dragapult([])];
-      return chooseAction(state, 'bot').type === 'PlayBasicToBench';
-    };
-    expect(benched(true)).toBe(true);
-    expect(benched(false)).toBe(false);
   });
 });
 
