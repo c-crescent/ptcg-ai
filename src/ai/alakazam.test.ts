@@ -477,6 +477,27 @@ describe('Hilda (Alakazam Dudunsparce)', () => {
     expect(state.players.bot.hand.map((id) => CARD_DB[id].name)).toContain('Enriching Energy');
   });
 
+  it('still takes a setup Energy with an Alakazam on the way (Rare Candy in hand, 1 Abra)', () => {
+    const take = (without: string[]) => {
+      let state = game(
+        mon('Abra'),
+        [byId('JTG-120')],
+        [named('Hilda'), CANDY, named('Alakazam')],
+        300,
+      );
+      state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === DECK)!.cards.filter(
+        (id) => !without.includes(CARD_DB[id].name),
+      );
+      state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: named('Hilda') });
+      state = applyAction(state, chooseAction(state, 'bot'));
+      return state.players.bot.hand.map((id) => CARD_DB[id].name);
+    };
+    expect(take([])).toContain('Telepathic Psychic Energy');
+    const names = take(['Telepathic Psychic Energy']);
+    expect(names).toContain('Enriching Energy');
+    expect(names).not.toContain('Psychic Energy');
+  });
+
   it('does not put Telepathic first once an Alakazam is on the way', () => {
     const rule = alakazam.priorities!.search!.find(
       (p) => p.card === 'Telepathic Psychic Energy',

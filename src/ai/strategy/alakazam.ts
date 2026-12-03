@@ -155,6 +155,20 @@ export const alakazam: DeckStrategy = {
           ],
         },
       },
+      // Otherwise, while setting up (an Alakazam on the way, fewer than 3 Abra): still a setup Energy, never plain
+      // Psychic. Telepathic for more Abra, else Enriching.
+      {
+        card: 'Telepathic Psychic Energy',
+        first: true,
+        from: ['Hilda'],
+        when: { settingUp: true },
+      },
+      {
+        card: 'Enriching Energy',
+        first: true,
+        from: ['Hilda'],
+        when: { settingUp: true },
+      },
     ],
     setupActive: [
       {
