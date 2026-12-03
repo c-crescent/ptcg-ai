@@ -21,7 +21,12 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 
 ## Energy
 - Telepathic Psychic Energy goes on Abra on turn 1 and fetches 2 Abra. ✅ attach
-- Mist Energy goes on Alakazam. ✅ attach
+- Mist Energy goes on Alakazam. ✅ corrected by the user. Mist provides [C], so it's never Alakazam's first Energy (Powerful Hand costs [P]). The rules:
+  - On an Alakazam that has its [P], only against Alakazam decks: Mist blocks the mirror's Powerful Hand counters, which are an attack effect.
+  - Otherwise on Clefairy ex as the [C] of Full Moon Rondo.
+  - Otherwise on a Benched Pokémon that Phantom Dive (6 counters, from Dragapult ex or Drakloak in play) could knock out. `mistGuard` in `matchup.ts` picks the attackers' lines first, then the most HP left. It skips this when the Active needs the attachment to attack.
+  - Not against Munkidori's Adrena-Brain: that's an Ability, and Mist only stops attack effects.
+  - 1,000 games: Mega Excadrill 32.7 (from 32.1), Mega Lucario 40.1 (38.0), Dragapult 36.1 (34.7). All slightly up, each within noise.
 - Enriching Energy goes on Dunsparce/Dudunsparce to draw 4, especially once an Alakazam already has its [P]. Run Away Draw shuffles Enriching back into the deck, so it can be drawn and played again. ✅ attach (partly)
 - Hilda fetches Enriching early for the draw when an Alakazam already has Energy. ✅ search priority `first` from Hilda, using the `energyOn` condition (now evaluated). The Evolution beside it follows the board, so it takes Dudunsparce when a Dunsparce is in play. 200-game results: Mega Excadrill 30.0, Mega Lucario 37.5, Dragapult 34.5, within noise of the baseline. Hilda's Energy, refined by the user:
   - **No way to an Alakazam yet:** no Alakazam or Kadabra in play and no Rare Candy in hand. With fewer than 3 of the Abra line in play, Hilda takes Telepathic Psychic Energy first (it benches 2 more Abra).

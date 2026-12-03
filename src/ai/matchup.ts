@@ -1,7 +1,10 @@
-import { other } from '../engine/actions';
+import { canAttachEnergy, other, type Action } from '../engine/actions';
+import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { threatCards } from './knowledge';
+import { growsInto } from './plan';
+import type { DeckStrategy } from './strategy/types';
 
 /**
  * Matchup checks: what the opponent's cards (in play, or in their open list and not yet seen) can do to the bot's
@@ -46,4 +49,43 @@ export function benchCountersThreaten(state: GameState, me: PlayerId): boolean {
   );
   if (counters === 0) return false;
   return state.players[me].bench.some((pokemon) => remainingHp(pokemon, state) <= counters * 10);
+}
+
+/** Phantom Dive's damage counters (Drakloak evolves into it). Not Adrena-Brain: an Ability, which Mist doesn't stop. */
+const DIVE: Record<string, number> = { 'Dragapult ex': 6, Drakloak: 6 };
+
+/**
+ * Mist Energy as the turn's attachment onto a Benched Pokemon that Phantom Dive could Knock Out next turn (its
+ * damage counters are an effect of an attack, which Mist prevents): the attackers' lines first, then the most HP left.
+ */
+export function mistGuard(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+): Action | null {
+  const side = state.players[me];
+  if (!plan || state.turnFlags.energyAttached) return null;
+  const mist = side.hand.find((id) => CARD_DB[id].name === 'Mist Energy');
+  if (!mist) return null;
+  const theirs = state.players[other(me)];
+  const counters = Math.max(
+    0,
+    ...[theirs.active, ...theirs.bench].map((p) => (p ? (DIVE[p.card.name] ?? 0) : 0)),
+  );
+  if (counters === 0) return null;
+  const [best] = side.bench
+    .map((pokemon, index) => ({ pokemon, index }))
+    .filter(
+      ({ pokemon, index }) =>
+        remainingHp(pokemon, state) <= counters * 10 &&
+        !pokemon.energyCards.some((id) => CARD_DB[id].name === 'Mist Energy') &&
+        canAttachEnergy(state, me, mist, index),
+    )
+    .sort(
+      (a, b) =>
+        (growsInto(plan, a.pokemon.card.name)?.rank ?? 2) -
+          (growsInto(plan, b.pokemon.card.name)?.rank ?? 2) ||
+        remainingHp(b.pokemon, state) - remainingHp(a.pokemon, state),
+    );
+  return best ? { type: 'AttachEnergy', player: me, cardId: mist, target: best.index } : null;
 }

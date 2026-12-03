@@ -516,3 +516,56 @@ describe('Enriching Energy without a Dunsparce line (Alakazam Dudunsparce)', () 
     expect(action === null || action.target !== 'active').toBe(true);
   });
 });
+
+describe('Mist Energy (Alakazam Dudunsparce)', () => {
+  const MIST = named('Mist Energy');
+  const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
+  /** Where the turn's Mist Energy goes, or null when it stays in hand. */
+  const mistTo = (
+    active: PokemonInPlay,
+    bench: PokemonInPlay[],
+    against: string,
+    theirs: PokemonInPlay[] = [],
+  ) => {
+    let state = game(active, bench, [MIST], 300);
+    state.deckLists = { player: deckOf(against), bot: deckOf(DECK) };
+    if (theirs.length > 0) state.players.player.bench = theirs;
+    for (let i = 0; i < 12 && state.turn === 'bot'; i += 1) {
+      const action = chooseAction(state, 'bot');
+      if (action.type === 'AttachEnergy' && action.cardId === MIST) return action.target;
+      if (action.type === 'Attack' || action.type === 'EndTurn') return null;
+      state = applyAction(state, action);
+    }
+    return null;
+  };
+
+  it('is never the first Energy of an Alakazam (it provides [C])', () => {
+    expect(mistTo(mon('Alakazam'), [], 'Alakazam Dudunsparce')).not.toBe('active');
+  });
+
+  it('goes on an Alakazam with its [P] against Alakazam', () => {
+    expect(mistTo(mon('Alakazam', 1), [], 'Alakazam Dudunsparce')).toBe('active');
+  });
+
+  it('stays off Alakazam against other decks', () => {
+    expect(mistTo(mon('Alakazam', 1), [], 'Mega Lucario')).not.toBe('active');
+  });
+
+  it('goes on Clefairy ex as the [C] of Full Moon Rondo', () => {
+    const clefairy = makeMon(CARD_DB[named("Lillie's Clefairy ex")], { energyCards: [PSYCHIC] });
+    expect(mistTo(mon('Alakazam', 1), [clefairy], 'Mega Lucario')).toBe(0);
+  });
+
+  it('goes on a Benched Pokemon Phantom Dive could Knock Out', () => {
+    const dragapult = makeMon(CARD_DB[named('Dragapult ex')]);
+    // Kadabra (80 HP) survives 60; the Abra (50) doesn't.
+    expect(
+      mistTo(mon('Alakazam', 1), [mon('Kadabra'), mon('Abra')], 'Dragapult', [dragapult]),
+    ).toBe(1);
+  });
+
+  it('is not spent on that when the Active needs the Energy to attack', () => {
+    const dragapult = makeMon(CARD_DB[named('Dragapult ex')]);
+    expect(mistTo(mon('Alakazam'), [mon('Abra')], 'Dragapult', [dragapult])).toBe(null);
+  });
+});

@@ -205,7 +205,20 @@ export const alakazam: DeckStrategy = {
   ],
   attach: [
     { card: 'Telepathic Psychic Energy', to: 'Abra', note: 'Turn 1: fetches 2 more Abra' },
-    { card: 'Mist Energy', to: 'Alakazam' },
+    // Mist Energy provides [C], so it is never Alakazam's first Energy. It goes on an Alakazam that has its [P] only
+    // against Alakazam (Powerful Hand's damage counters are an effect of an attack). Otherwise it goes on Clefairy ex
+    // as the [C] of Full Moon Rondo, or on a Benched Pokemon Phantom Dive could Knock Out (see `mistGuard`).
+    {
+      card: 'Mist Energy',
+      to: 'Alakazam',
+      when: {
+        all: [
+          { count: 'Alakazam', in: 'remaining', of: 'opponent' },
+          { energyOn: 'Alakazam', type: 'Psychic', min: 1 },
+        ],
+      },
+    },
+    { card: 'Mist Energy', to: "Lillie's Clefairy ex", upTo: 1 },
     { card: 'Enriching Energy', to: 'Dunsparce', note: 'Draw 4; Run Away Draw shuffles it back' },
     { card: 'Enriching Energy', to: 'Dudunsparce' },
     // Without a Dunsparce line in play: still worth its 4 cards while setting up or on a small hand, onto anything

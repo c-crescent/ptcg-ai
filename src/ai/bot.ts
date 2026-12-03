@@ -18,6 +18,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
+import { mistGuard } from './matchup';
 import { candyTarget, digAttachment, mayCandy, maySpend, stepAside } from './handAttack';
 import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
@@ -1055,6 +1056,9 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     // Digging for a Powerful Hand Knock Out: Enriching Energy draws 4.
     const dig = digAttachment(state, me, plan);
     if (dig) return dig;
+    // Mist Energy onto a Benched Pokemon Phantom Dive could Knock Out, unless the Active needs this Energy to attack.
+    const guard = active && hasEnergyToAttack(state, active) ? mistGuard(state, me, plan) : null;
+    if (guard) return guard;
     const found = attachmentFor();
     if (!found || found.type !== 'AttachEnergy' || !active) return found;
     const needed = found.target === 'active' && !hasEnergyToAttack(state, active);
