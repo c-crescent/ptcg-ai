@@ -85,6 +85,17 @@ Legend: ✅ done · ⛔ blocked by a feature that isn't built (named below) · �
 New features: **K** evolve trigger (built), **L** damage counters (built), **M** Special Energy effects (all built).
 Every card in this deck is now implemented.
 
+## Mega Lopunny
+
+Scanned 2026-12-03 against the new list. Every other card was already built (shared with Alakazam Dudunsparce and others).
+
+| Card                                  | Status                                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Mega Froslass ex: Resentful Refrain   | ✅ 50× the cards in the opponent's hand (`damage`)                                           |
+| Mega Froslass ex: Absolute Snow       | ✅ 150, then Asleep (`inflictStatus`)                                                        |
+| Bubbly Water Energy                   | ✅ `conditionShield` (status.ts), shared with Festival Grounds; only on a [W] Pokémon       |
+| Psyduck ASC 39                        | ⚠️ not in the card data: the MEP Psyduck (Damp) stands in until the ASC printing is fetched |
+
 ## Dragapult
 
 | Card                                                      | Status                                                                                                                                                                                                               |

@@ -293,7 +293,7 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
     const found = where(benchRule('Shaymin'));
     expect(found).toContain('Basic Box'); // Wellspring Mask Ogerpon ex
     expect(found).toContain('Slowking'); // Kyurem
-    expect(found).toContain('Mega Lopunny'); // Cacturne
+    expect(found).not.toContain('Mega Lopunny'); // no Bench damage since Cacturne left the list
     expect(found).toContain('Mega Excadrill'); // Mega Skarmory ex
     expect(found).not.toContain('Mega Lucario');
     expect(found).not.toContain('Hydrapple'); // Fezandipiti ex alone

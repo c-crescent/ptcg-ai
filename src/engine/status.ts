@@ -1,3 +1,4 @@
+import { CARD_DB } from '../cards/data';
 import { log, stadiumName } from './helpers';
 import { attackEffectsPreventedReason } from './passives';
 import type { GameState, PlayerId, PokemonInPlay, StatusCondition } from './types';
@@ -22,17 +23,28 @@ export function applyStatus(pokemon: PokemonInPlay, status: StatusCondition): vo
 
 /**
  * Festival Grounds: a Pokemon with any Energy attached (either side's) recovers from all Special Conditions
- * and can't be affected by any.
+ * and can't be affected by any. Bubbly Water Energy does the same for the [W] Pokemon it is attached to.
+ * Returns the source of the protection, or null.
  */
-const protectedByFestival = (state: GameState, pokemon: PokemonInPlay): boolean =>
-  stadiumName(state) === 'Festival Grounds' && pokemon.energyCards.length > 0;
+function conditionShield(state: GameState, pokemon: PokemonInPlay): string | null {
+  if (stadiumName(state) === 'Festival Grounds' && pokemon.energyCards.length > 0) return 'Festival Grounds';
+  if (
+    pokemon.card.type === 'Water' &&
+    pokemon.energyCards.some((id) => CARD_DB[id]?.name === 'Bubbly Water Energy')
+  ) {
+    return 'Bubbly Water Energy';
+  }
+  return null;
+}
 
-/** Remove the Special Conditions Festival Grounds doesn't allow (checked after every action). */
+/** Remove the Special Conditions that Festival Grounds or Bubbly Water Energy don't allow (checked after every action). */
 export function recoverUnderFestival(state: GameState): void {
   for (const { active } of Object.values(state.players)) {
-    if (!active?.status.length || !protectedByFestival(state, active)) continue;
+    if (!active?.status.length) continue;
+    const shield = conditionShield(state, active);
+    if (!shield) continue;
     active.status = [];
-    log(state, `${active.card.name} recovered from its Special Conditions (Festival Grounds).`);
+    log(state, `${active.card.name} recovered from its Special Conditions (${shield}).`);
   }
 }
 
@@ -49,7 +61,7 @@ export function inflictStatus(
   attackerOwner?: PlayerId,
 ): boolean {
   const active = state.players[player].active;
-  if (!active || protectedByFestival(state, active)) return false;
+  if (!active || conditionShield(state, active)) return false;
   if (
     attackerOwner !== undefined &&
     attackEffectsPreventedReason(

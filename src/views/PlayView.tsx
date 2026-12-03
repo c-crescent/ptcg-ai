@@ -275,7 +275,12 @@ export function PlayView() {
             aria-label="Start battle"
             onClick={() => {
               if (!selectedPlayerDeck || !selectedBotDeck) return;
-              startBattle(selectedPlayerDeck.cards, selectedBotDeck.cards, selectedBotDeck.name);
+              startBattle(
+                selectedPlayerDeck.cards,
+                selectedBotDeck.cards,
+                selectedBotDeck.name,
+                tab === 'mine' ? undefined : selectedPlayerDeck.name,
+              );
             }}
             disabled={
               !selectedPlayerDeck ||

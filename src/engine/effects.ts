@@ -1727,6 +1727,20 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
       placeCounterChoice(state, player, opponent, attack.name, 6),
   },
 
+  'Mega Froslass ex|Resentful Refrain': {
+    // "50 damage for each card in your opponent's hand."
+    damage: ({ state, opponent }) => 50 * state.players[opponent].hand.length,
+  },
+
+  'Mega Froslass ex|Absolute Snow': {
+    // "Your opponent's Active Pokemon is now Asleep."
+    after: ({ state, player, opponent }) => {
+      if (inflictStatus(state, opponent, 'Asleep', player)) {
+        log(state, `${state.players[opponent].active?.card.name} is now Asleep.`);
+      }
+    },
+  },
+
   'Munkidori|Mind Bend': {
     after: ({ state, player, opponent }) => {
       if (inflictStatus(state, opponent, 'Confused', player)) {
