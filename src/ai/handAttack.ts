@@ -12,6 +12,7 @@ import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
 import { disarmer } from './matchup';
+import { holds } from './conditions';
 
 /**
  * Decks whose attack grows with the hand (Alakazam's Powerful Hand: 2 damage counters per card in hand). The
@@ -138,21 +139,31 @@ export function digAttachment(
   me: PlayerId,
   plan: DeckStrategy | null,
 ): Action | null {
-  if (!plan?.handAttack || state.turnFlags.energyAttached || !digging(state, me, plan)) return null;
+  if (!plan?.handAttack || state.turnFlags.energyAttached) return null;
+  // While digging for the Knock Out; and while setting up, unless an Alakazam still needs its [P] (that comes
+  // first): 4 cards build the board more than an Energy for a small attack (Super Psy Bolt). A Knock Out this turn
+  // is found before this (see koPlan.ts).
+  const dig = digging(state, me, plan);
   const side = state.players[me];
+  const attacker = plan.handAttack.pokemon;
+  const unpowered = [side.active, ...side.bench].some(
+    (p) => p?.card.name === attacker && p.energyCards.length < line(plan).cost,
+  );
+  if (!dig && (unpowered || !holds(state, me, plan, { settingUp: true }))) return null;
   const enriching = side.hand.find((id) => CARD_DB[id].name === 'Enriching Energy');
   if (!enriching) return null;
   const spots: ('active' | number)[] = [...side.bench.map((_, index) => index), 'active'];
   const at = (spot: 'active' | number) => (spot === 'active' ? side.active : side.bench[spot]);
+  // The plan's order: the Dunsparce line, then Clefairy ex, then the rest (never the hand attacker).
+  const rank = (name: string) => (/Dunsparce/.test(name) ? 0 : /Clefairy/.test(name) ? 1 : 2);
   const order = spots
-    .filter((spot) => at(spot) && at(spot)!.card.name !== plan.handAttack!.pokemon)
-    .sort(
-      (a, b) =>
-        Number(!/Dunsparce/.test(at(a)!.card.name)) - Number(!/Dunsparce/.test(at(b)!.card.name)),
-    );
+    .filter((spot) => at(spot) && at(spot)!.card.name !== attacker)
+    .sort((a, b) => rank(at(a)!.card.name) - rank(at(b)!.card.name));
   const target =
     order.find((spot) => canAttachEnergy(state, me, enriching, spot)) ??
-    spots.find((spot) => at(spot) && canAttachEnergy(state, me, enriching, spot));
+    (dig
+      ? spots.find((spot) => at(spot) && canAttachEnergy(state, me, enriching, spot))
+      : undefined);
   return target === undefined
     ? null
     : { type: 'AttachEnergy', player: me, cardId: enriching, target };

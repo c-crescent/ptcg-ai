@@ -538,6 +538,13 @@ describe('Enriching Energy without a Dunsparce line (Alakazam Dudunsparce)', () 
     expect(action).toMatchObject({ cardId: ENRICHING, target: 1 });
   });
 
+  it('goes on before an Energy for Super Psy Bolt while setting up', () => {
+    // Turn 6 of a bad start: Kadabra Active, a fresh Abra, no Alakazam yet.
+    const fresh = mon('Abra');
+    const action = attached(mon('Kadabra'), [fresh], [ENRICHING, PSYCHIC, named("Boss's Orders")]);
+    expect(action).toMatchObject({ cardId: ENRICHING, target: 0 });
+  });
+
   it('never goes on Alakazam', () => {
     const action = attached(mon('Alakazam'), [], [ENRICHING]);
     expect(action === null || action.target !== 'active').toBe(true);
