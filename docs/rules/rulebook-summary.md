@@ -3,17 +3,15 @@
 Source: the official web rulebook, `asc_rulebook_en.pdf` in the repo root (44 pages, "Last updated February 2026").
 The PDF is git-ignored. This file is a **summary for implementers**, written from a text-only extraction of the
 PDF (diagrams and card art were not seen). When this file and the PDF disagree, the PDF wins. When this file
-and the **Clarifications** section disagree, the Clarifications win (they are the project owner's decisions).
+and `rulings.md` disagree, `rulings.md` wins (it holds the owner's decisions and official rulings).
 
 Page references are PDF page numbers (`p.N`).
 
 ---
 
-## 1. Clarifications from the project owner
+## 1. Clarifications and rulings
 
-> Decisions that override or refine the rulebook. Add new ones at the bottom; never delete without asking.
-
-_None yet._
+Moved to [`rulings.md`](rulings.md): the owner's decisions and the official rulings, with their sources.
 
 ---
 

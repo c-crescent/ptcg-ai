@@ -10,22 +10,10 @@ These 10 decks will later be used to build the AI heuristics.
 - Order: the effects that reuse existing recipes first, then one new mechanism at a time.
 - Bot: every new choice gets a legal, simple answer; card-specific strategy waits for the heuristics work.
 - Plasma Bane and Damp: implement them anyway.
-- Copied attacks (Night Joker, Seek Inspiration, Memory Helix): use the attack, then a prompt picks which one.
-- "This Pokémon" in a copied attack is the one copying (Slowking copying Trifrost discards its own Energy, and
-  Boomerang Energy comes back). Night Joker and Seek Inspiration need only their own cost; Memory Helix needs
-  the borrowed attack's cost.
-- Wild Growth: a doubled Grass Energy also counts as two toward Retreat Cost, overpaying if need be.
+- Rulings decided here (copied attacks, Wild Growth, Aura Jab, Torrential Pump, Metallic Hammer) are in
+  `docs/rules/rulings.md`.
 - Board: a doubled Grass Energy gets a small "2" badge, Prism Energy a small rainbow badge.
 - Area Zero Underdepths: widen the Bench row to fit 8.
-- "In any way you like" (Aura Jab): one card at a time, and attaching none is allowed.
-
-- Torrential Pump (built, with Sob): doing as much as you can. With fewer than 3 Energy it may still be taken, shuffling
-  in all of them, but at least some Energy must be shuffled in to get the Bench damage. The shuffle happens after the
-  damage. Source: https://compendium.pokegym.net/ruling/2031/ (TPCi Rules Team, 2024-09-12).
-
-- Metallic Hammer's discard also takes rainbow-like Energy: when Prism Energy is built, a Prism that provides every type
-  (on a Basic Pokémon, e.g. Mew ex borrowing the attack) counts as Metal and must be discarded, up to 3 in all. Same
-  source as in card-effects.md.
 
 ## Done
 

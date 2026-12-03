@@ -1,0 +1,64 @@
+# Rulings
+
+Every ruling the engine follows beyond the plain rulebook, in one place. Sources, in order of weight:
+the project owner's decisions, official rulings (the Pokégym compendium, TPCi Rules Team), the rulebook
+(`asc_rulebook_en.pdf`, summarised in `rulebook-summary.md`), and finally the card text read literally when no
+ruling was found. Each entry says which one it rests on. Add new rulings here, not in the other docs; never delete one
+without asking the owner.
+
+## Searching, drawing and revealing
+
+- A search for a _specific_ kind of card may find nothing (minimum 0), even when matching cards exist. A search for
+  "any card" needs at least 1 (rulebook p.21). Talon Hunt says "you _may_ search", so it also allows taking nothing.
+  (Owner decision, unconfirmed.)
+- "Reveal" is only the log: the cards taken are named in the History. There is no separate reveal popup. (Owner decision.)
+- "In any way you like" (Aura Jab): one card at a time, and attaching none is allowed. (Owner decision, 2026-12-01.)
+- Forced choices (one option, nothing to decide) are answered automatically. (Owner decision.)
+
+## Card classes
+
+- Mega Pokémon ex count as "Pokémon ex" (Cyrano) and as Evolution Pokémon when they evolve (Legendary Pyroduct).
+  (Owner decision; matches rulebook p.23.)
+- Every Pokémon named "Iron ..." counts as Future; Miraidon never does. The card data has no marker. (Owner decision,
+  2026-12-01.)
+- Prism Energy provides every type only on a Basic Pokémon, so it drops to Colorless on evolving. (Confirmed
+  2026-12-01.)
+
+## Cards
+
+- Lillie's Determination draws 8 when the player has exactly 6 Prize cards left (so on the very first turns). (Owner
+  decision.)
+- Jumbo Ice Cream is only playable when it would do something (an Active Pokémon with 3+ Energy). (Owner decision.)
+- Wild Growth: a doubled Grass Energy also counts as two toward a Retreat Cost, overpaying if need be. (Owner decision,
+  2026-12-01.)
+- Copied attacks (Night Joker, Seek Inspiration, Memory Helix): use the attack, then a prompt picks which one. "This
+  Pokémon" in a copied attack is the one copying (Slowking copying Trifrost discards its own Energy, and Boomerang
+  Energy comes back). Night Joker and Seek Inspiration need only their own cost; Memory Helix needs the borrowed
+  attack's cost. (Owner decision, 2026-12-01.)
+- Metallic Hammer's two halves are one choice, not a condition: a Pokémon without 3 Metal Energy (Slowking copying it)
+  may still say Yes, gets the 150 more, and discards what Metal Energy it has, up to 3. Its discard also takes
+  rainbow-like Energy: a Prism Energy that provides every type counts as Metal. Source:
+  https://compendium.pokegym.net/category/3-attacks/metallic-hammer/ (TPCi Rules Team, 2026-05-21).
+- Torrential Pump: do as much as you can. With fewer than 3 Energy it may still be used, shuffling in all of them, but
+  some Energy must be shuffled in to get the Bench damage. The shuffle happens after the damage. Source:
+  https://compendium.pokegym.net/ruling/2031/ (TPCi Rules Team, 2024-09-12).
+- Boomerang Energy returns after the attack's effects and before Handheld Fan is checked. Source:
+  https://compendium.pokegym.net/category/6-energy/boomerang-energy/ (TPCi Rules Team, 2025-03-27).
+- Area Zero Underdepths: Knock Outs first, then the Bench is cut down, then the new Active is chosen; a Stadium change
+  cuts the Bench before Knock Outs are checked. Source:
+  https://compendium.pokegym.net/category/5-trainers/area-zero-underdepths/
+- Gale Thrust: the opponent's turn and the Checkup don't count as moving into the Active Spot, nor a move made before
+  evolving. Source: https://compendium.pokegym.net/ruling/2265/
+- Forest of Vitality: evolving the same Pokémon twice in a turn is allowed. Source:
+  https://compendium.pokegym.net/ruling/2229/
+- Powerglass is asked as the turn ends, before the Checkup. (Card text; no ruling found.)
+- Victory Cheer: two Victini add +20 (the same Ability on two Pokémon applies twice; there is no "you can't use more
+  than 1" clause). Victory Cheer and Brave Bangle count only against the opponent's Active Pokémon, so Benched targets
+  of a chosen-damage attack get neither. (Card text; the compendium could not be reached, 2026-12-02.)
+
+## Damage and Knock Outs
+
+- Tera Pokémon ex on the Bench take no attack damage, from either player (rulebook p.27).
+- Knock Outs are checked only once nothing is pending (no choice, search, attach or yes / no), so every Pokémon that
+  fell to one effect is Knocked Out together and their Prizes are taken at the same time. (Rulebook p.14; see
+  `card-effects.md`, "Knock Outs wait for the effect to finish".)

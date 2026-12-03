@@ -48,13 +48,14 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 
 - `docs/effects-cookbook.md`: how to add an effect with the existing pieces.
 - `docs/card-effects.md`: effect status per opponent deck, and the features that were missing.
-- `docs/unimplemented-effects.md`: scan of effects without code, and rulings decided along the way. All 78 are built as of 2026-12-01.
+- `docs/rules/rulings.md`: every ruling beyond the rulebook (owner decisions, compendium rulings), with sources. Add new rulings there.
+- `docs/unimplemented-effects.md`: scan of effects without code. All 78 are built as of 2026-12-01.
 - `docs/rules/rulebook-summary.md`: summary of the rules. `asc_rulebook_en.pdf` is the full rulebook (git-ignored, local only).
 - `docs/reference/`: notes on another engine's hooks and its card list, for reference.
 
 ## Notes
 
 - Strict TS with `noUnusedLocals` and `noUnusedParameters`: unused names fail the build.
-- Rulings come from the rulebook and from official sources such as the Pokégym compendium. Cite the source in the docs when a ruling is non-obvious.
+- Rulings come from the rulebook and from official sources such as the Pokégym compendium. Record each one in `docs/rules/rulings.md` with its source.
 - Files named `*:Zone.Identifier` are WSL download artifacts and are ignored by git. Never commit them.
 - `public/sw.js` is a service worker. Smoke tests block it so requests go through Playwright.

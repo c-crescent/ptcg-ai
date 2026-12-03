@@ -114,10 +114,7 @@ Every card in this deck is now implemented.
 | Brave Bangle                                          | ✅ `damageBonus`: +30 against an Active Pokémon ex when its holder has no Rule Box; off under Jamming Tower                   |
 | Dreepy, Drakloak, Shaymin, Fezandipiti ex, all others | ✅ already built                                                                                                              |
 
-Rulings by the card text (the Pokégym compendium could not be reached, 2026-12-02): two Victini add +20 (the same
-Ability on two Pokémon applies twice; Victory Cheer has no "you can't use more than 1" clause). Victory Cheer and
-Brave Bangle count only against the opponent's Active Pokémon, so Benched targets of a chosen-damage attack get
-neither. The generic bot attaches no Tools without a deck plan, so it keeps Brave Bangle in hand until this deck gets
+Rulings for Victory Cheer and Brave Bangle: see `docs/rules/rulings.md`. The generic bot attaches no Tools without a deck plan, so it keeps Brave Bangle in hand until this deck gets
 its own AI.
 
 ## The play zone
@@ -223,9 +220,7 @@ Using the attack asks first, before anything happens (`pendingConfirm` with `att
 prompt bar reads "Metallic Hammer: take the add-on?" with Yes and No. Yes pays (discards 3 Metal Energy from the Pokémon), then
 the attack is carried out with its bonus (150 + 150 = 300); No does the printed 150 and discards nothing.
 
-Metallic Hammer's two halves are one choice, not a condition (ruling, 2026-12-01): a Pokémon without 3 Metal Energy (Slowking
-copying it) may still say Yes, gets the 150 more, and discards what Metal Energy it has, up to 3. An add-on that does need its
-cost says so in `available`. Source: https://compendium.pokegym.net/category/3-attacks/metallic-hammer/ (TPCi Rules Team, 2026-05-21). The bot takes an add-on when it is what Knocks the Defending Pokémon Out, or when it costs
+The ruling on paying the add-on is in `docs/rules/rulings.md`. The bot takes an add-on when it is what Knocks the Defending Pokémon Out, or when it costs
 nothing (`free`).
 
 ## Evolve triggers (Psychic Draw)
@@ -264,13 +259,8 @@ cards are taken at the same time.
 
 ## Decisions made (please confirm or correct)
 
-- A search for a _specific_ kind of card may find nothing (minimum 0), including when matching cards exist. Searches for
-  "any card" would need at least 1 (rulebook p.21); Talon Hunt says "you _may_ search", so it also allows taking nothing.
-- "Reveal" is only the log: the cards taken are named in the History. There is no separate reveal popup.
-- Mega Pokémon ex count as "Pokémon ex" (Cyrano) and as Evolution Pokémon when they evolve (Legendary Pyroduct).
-- Lillie's Determination draws 8 when the player has exactly 6 Prize cards left (so on the very first turns).
-- Jumbo Ice Cream is only playable when it would do something (an Active Pokémon with 3+ Energy).
+Rules decisions moved to `docs/rules/rulings.md`. Bot behaviour:
+
 - The bot no longer plays Items or Supporters that have no implemented effect (they were just thrown away). It also
   keeps Switch and Energy Switch (no plan for them yet) and picks the weakest Pokémon for Boss's Orders and
   target-choosing attacks.
-- Forced choices (one option, nothing to decide) are answered automatically, so the card is discarded immediately.
