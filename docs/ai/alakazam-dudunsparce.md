@@ -101,18 +101,20 @@ Ablation: removing only the Clefairy hold recovers Mega Excadrill (21 → 26) an
 Clefairy ex against Psychic Weakness (user's addition): the early bench now covers any opponent whose big Pokémon (ex or Stage 2) are Weak to [P], not just Dragons. That means Dragons through Fairy Zone (Dragapult ex), plus Mega Lucario ex and Annihilape (Slowking) through their own Weakness. Full Moon Rondo is attack damage, so it doubles. Powerful Hand places damage counters, which ignore Weakness. A new card selector, `weakness`, makes this possible. Self-play, 80 games each: Mega Lucario 31 (was 23; free benching gave 30), Dragapult 26, Mega Excadrill 23, Basic Box 68, N Zoroark 66, Hydrapple 41, Slowking 69 (no earlier measurement).
 
 ## Testing
-Focus on the three built opponents: Mega Excadrill, Mega Lucario and Dragapult. Use 200 games each, in parallel:
+Focus on the three built opponents: Mega Excadrill, Mega Lucario and Dragapult. The standard check is **1,000 games each** on the same seeds (1000+), in parallel:
 
 ```bash
-for o in "Mega Excadrill" "Mega Lucario" "Dragapult"; do PAR_DECK="Alakazam Dudunsparce" PAR_OPP="$o" node scripts/tune-par.mjs 200 1000 4 "alakazam-${o// /_}" | tail -1; done
+for o in "Mega Excadrill" "Mega Lucario" "Dragapult"; do PAR_DECK="Alakazam Dudunsparce" PAR_OPP="$o" node scripts/tune-par.mjs 1000 1000 4 "alakazam-${o// /_}" | tail -1; done
 ```
 
-Each run takes about 20 s. The standard error is about ±3.3 points of win rate, so a change of less than about 7 points is noise.
+Each matchup takes about 1 minute. The standard error is about ±1.5 points, so the difference between two runs has an error of about ±2.1, and changes of about 4 points or more are real. 200 games (±3.3) proved too noisy: Mega Lucario seemed to slide from 39.0 to 34.5, but at 1,000 games the change was 39.1 → 38.0.
 
-Baseline (2026-12-03, after digging), seeds 1000+:
+To compare against an earlier commit, run the same command in a `git worktree` of it (link `node_modules`).
+
+Baseline (2026-12-03, after the Hilda and Enriching rules), 1,000 games each:
 
 | Opponent | Win % | Going first | Going second | Prizes taken | Prizes given |
 |---|---|---|---|---|---|
-| Mega Excadrill | 31.5 | 31 | 32 | 2.63 | 4.04 |
-| Mega Lucario | 39.0 | 34 | 44 | 3.02 | 3.64 |
-| Dragapult | 33.5 | 39 | 28 | 2.81 | 3.64 |
+| Mega Excadrill | 32.1 | 37.6 | 26.6 | 2.67 | 4.06 |
+| Mega Lucario | 38.0 | 38.4 | 37.6 | 3.15 | 3.68 |
+| Dragapult | 34.7 | 37.0 | 32.4 | 3.03 | 3.55 |
