@@ -222,3 +222,28 @@ describe('Rare Candy on a Benched Abra (Alakazam Dudunsparce)', () => {
     expect(state.players.bot.prizes.length).toBeLessThan(6);
   });
 });
+
+describe('Special Red Card (Alakazam Dudunsparce)', () => {
+  const RED = named('Special Red Card');
+  const rule = alakazam.uses!.find((r) => r.card === 'Special Red Card')!;
+  const at = (prizes: number, hand: number) => {
+    const state = game(mon('Alakazam', 1), [], [RED], 300);
+    state.players.player.prizes = state.players.player.prizes.slice(0, prizes);
+    state.players.player.hand = Array(hand).fill(PSYCHIC);
+    return holds(state, 'bot', alakazam, rule.when);
+  };
+
+  it('is played once the opponent is down to 3 Prizes, into a hand of 4 or more', () => {
+    expect(at(3, 5)).toBe(true);
+    expect(at(4, 5)).toBe(false);
+    expect(at(2, 3)).toBe(false);
+  });
+
+  it('is played by the bot when the rule holds', () => {
+    const state = game(mon('Alakazam', 1), [], [RED, ...Array(3).fill(PSYCHIC)], 300);
+    state.players.player.prizes = state.players.player.prizes.slice(0, 2);
+    state.players.player.hand = Array(6).fill(PSYCHIC);
+    state.turnFlags.energyAttached = true;
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: RED });
+  });
+});

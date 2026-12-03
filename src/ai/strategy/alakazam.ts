@@ -12,7 +12,10 @@ export const alakazam: DeckStrategy = {
   opening: ['Buddy-Buddy Poffin', 'Dawn', 'Poké Pad'],
   priorities: {
     setupActive: [
-      { card: 'Dunsparce', note: 'Evolves and Run Away Draw clears it off the Active without a retreat' },
+      {
+        card: 'Dunsparce',
+        note: 'Evolves and Run Away Draw clears it off the Active without a retreat',
+      },
       { card: 'Abra' },
     ],
   },
@@ -29,13 +32,32 @@ export const alakazam: DeckStrategy = {
   handAttack: { pokemon: 'Alakazam', attack: 'Powerful Hand', perCard: 20 },
   uses: [
     {
+      card: 'Special Red Card',
+      use: 'only',
+      // (3 Prizes or fewer is the card's own condition.) Into a hand of 4 or more: below that, 3 new cards are no
+      // loss to them, and the Red Card is 20 damage kept in hand.
+      when: {
+        all: [
+          { prizesLeft: { max: 3 }, of: 'opponent' },
+          { handSize: { min: 4 }, of: 'opponent' },
+        ],
+      },
+      note: 'Late-game disruption: the opponent trades their hand for 3 cards',
+    },
+    {
       card: 'Dudunsparce',
       use: 'only',
       when: { any: [{ settingUp: true }, { handShortOfKnockOut: true }] },
       note: 'Run Away Draw only when the hand is short of the Knock Out, or pieces are missing in setup',
     },
   ],
-  benchOnly: [{ card: 'Fezandipiti ex', when: { knockedOutLastTurn: true }, note: 'draw only, never attacks' }],
+  benchOnly: [
+    {
+      card: 'Fezandipiti ex',
+      when: { knockedOutLastTurn: true },
+      note: 'draw only, never attacks',
+    },
+  ],
   attach: [
     { card: 'Telepathic Psychic Energy', to: 'Abra', note: 'Turn 1: fetches 2 more Abra' },
     { card: 'Mist Energy', to: 'Alakazam' },
@@ -45,7 +67,6 @@ export const alakazam: DeckStrategy = {
     { card: "Lillie's Pearl", to: 'Genesect', note: 'Any Tool turns on ACE Nullifier' },
     { card: 'Handheld Fan', to: 'Genesect' },
   ],
-  // Not yet: Special Red Card only when the opponent has 3 or fewer Prizes (the bot can't evaluate prizesLeft yet).
   attacks: [
     { pokemon: 'Dudunsparce', attack: 'Land Crush', use: 'never', note: 'A draw engine only' },
     { pokemon: 'Fezandipiti ex', attack: 'Cruel Arrow', use: 'never' },

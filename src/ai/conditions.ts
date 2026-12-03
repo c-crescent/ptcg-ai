@@ -67,6 +67,7 @@ export const SUPPORTED = [
   'attackerWaiting',
   'opponentKnocksOut',
   'handSize',
+  'prizesLeft',
   'handShortOfKnockOut',
   'abilityReady',
   'healWouldSave',
@@ -161,6 +162,10 @@ export function holds(
     const side = when.of === 'opponent' ? other(me) : me;
     return within(state.players[side].hand.length, when.handSize);
   }
+  if ('prizesLeft' in when) {
+    const side = when.of === 'opponent' ? other(me) : me;
+    return within(state.players[side].prizes.length, when.prizesLeft);
+  }
   if ('handShortOfKnockOut' in when) return handShort(state, me, plan) === when.handShortOfKnockOut;
   if ('attackTakes' in when) {
     // The Prizes the Active's best attack takes now, with the Energy already attached (nothing from the hand).
@@ -173,8 +178,10 @@ export function holds(
   if ('accelerationAttacks' in when) {
     return accelerationAttacks(state, me, plan) === when.accelerationAttacks;
   }
-  if ('recoveryAttacks' in when) return (keyRecovery(state, me, plan) !== null) === when.recoveryAttacks;
-  if ('recoveryBuilds' in when) return (boardRecovery(state, me, plan) !== null) === when.recoveryBuilds;
+  if ('recoveryAttacks' in when)
+    return (keyRecovery(state, me, plan) !== null) === when.recoveryAttacks;
+  if ('recoveryBuilds' in when)
+    return (boardRecovery(state, me, plan) !== null) === when.recoveryBuilds;
   if ('knockedOutLastTurn' in when) {
     const last = state.knockedOutTurn[me];
     return (last !== null && last === state.turnNumber - 1) === when.knockedOutLastTurn;
@@ -186,7 +193,8 @@ export function holds(
     return side.bench.length < side.benchLimit === when.benchHasRoom;
   }
   if ('settingUp' in when) return settingUp(state, me) === when.settingUp;
-  if ('stadium' in when) return (state.stadium ? CARD_DB[state.stadium].name : null) === when.stadium;
+  if ('stadium' in when)
+    return (state.stadium ? CARD_DB[state.stadium].name : null) === when.stadium;
   if ('attacksTwice' in when) return attacksTwice(state, me) === when.attacksTwice;
   if ('goingFirst' in when) return (state.firstPlayer === me) === when.goingFirst;
   if ('drawComing' in when) return drawComing(state, me) === when.drawComing;

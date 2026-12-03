@@ -30,7 +30,7 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 - Dawn and Hilda are both setup cards: each fetches whatever is missing. Dawn gets Alakazam-line pieces and Fezandipiti ex. Hilda gets Dudunsparce plus Enriching (or other Energy). Pick the targets that complete the setup fastest. ⚠️ generic search
 - Boss's Orders: gust Prize-efficient targets (a 2-Prize ex, or a setup piece such as Budew, Dreepy or Drakloak), but only when the KO still happens after playing Boss (it costs 1 card, so 20 damage). ✅ the Knock Out search (`koPlan.ts`) plays Boss on a copy of the game, so the smaller hand is counted. Prize-efficient target choice is the general one
 - Sacred Ash: play it when 3 or more Alakazam-line pieces are in the discard pile. ❌ condition (count on discard exists, needs a selector for the line)
-- Special Red Card: play it when the opponent has 3 or fewer Prizes left. ❌ (the `prizesLeft` condition isn't evaluated by the bot yet)
+- Special Red Card: play it when the opponent has 3 or fewer Prizes left. ✅ the `prizesLeft` condition is now evaluated. Added rule: only into an opponent's hand of 4 or more, since below that, drawing 3 is no loss to them. It is still subject to the hand floor. Self-play results were unchanged (27/32/29/66 of 80).
 
 ## Lillie's Clefairy ex and techs
 - Clefairy ex: bench it early against [N] decks (Fairy Zone). Otherwise it's the backup attacker when Alakazam falls short. ⚠️ ([N]-matchup condition missing, so it is not gated yet)
@@ -60,4 +60,3 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 
 ## Missing features to build
 1. Matchup conditions: the opponent has [N] / Tera / snipe or counter-placement cards.
-2. Evaluating `prizesLeft` (Special Red Card).
