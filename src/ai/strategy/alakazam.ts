@@ -118,6 +118,16 @@ const theirStadium: Condition = {
  */
 const SETUP_DECK = 20;
 const SHORT_DECK = 6;
+/**
+ * The deck size the other draws (Psychic Draw, Flip the Script) need, except for a Knock Out. Swept at 1000 games a
+ * matchup (2026-12-03): 10 took the deck-out losses from 27/7/10 to 2/1/0 with no loss in wins; 15 and 20 cost wins.
+ */
+const DRAW_DECK = 10;
+const drawsLeft = (min: number): Condition => ({ count: {}, in: 'deck', min });
+/** A draw that is not into a deck-out: a deck of DRAW_DECK, or for the Knock Out a deck of SHORT_DECK. */
+const drawSafe: Condition = {
+  any: [drawsLeft(DRAW_DECK), { all: [{ handShortOfKnockOut: true }, drawsLeft(SHORT_DECK)] }],
+};
 
 export const alakazam: DeckStrategy = {
   deck: 'Alakazam Dudunsparce',
@@ -232,6 +242,12 @@ export const alakazam: DeckStrategy = {
   // Alakazam stays the main attacker: Clefairy ex is charged with what is spare.
   buildMainFirst: true,
   uses: [
+    {
+      card: ['Kadabra', 'Alakazam', 'Fezandipiti ex'],
+      use: 'only',
+      when: drawSafe,
+      note: 'Psychic Draw and Flip the Script, not into a deck-out',
+    },
     {
       card: 'Abra',
       use: 'never',

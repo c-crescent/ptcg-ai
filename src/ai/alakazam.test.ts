@@ -942,3 +942,28 @@ describe('Run Away Draw and the deck (Alakazam Dudunsparce)', () => {
     expect(holds(at(19), 'bot', alakazam, rule)).toBe(false);
   });
 });
+
+describe('Psychic Draw and the deck (Alakazam Dudunsparce)', () => {
+  it('evolves without drawing from a deck under 10, unless for the Knock Out', () => {
+    const drew = (deck: number) => {
+      // (A hand of 10 covers the 100-HP Knock Out.)
+      let state = game(
+        mon('Abra'),
+        [mon('Dunsparce')],
+        [named('Kadabra'), ...Array(10).fill(named("Boss's Orders"))],
+        100,
+      );
+      state.players.bot.active!.turnPlayed = 0;
+      state.players.bot.deck = state.players.bot.deck.slice(0, deck);
+      state = applyAction(state, {
+        type: 'Evolve',
+        player: 'bot',
+        cardId: named('Kadabra'),
+        target: 'active',
+      });
+      return chooseAction(state, 'bot');
+    };
+    expect(drew(20)).toMatchObject({ type: 'ResolveConfirm', yes: true });
+    expect(drew(9)).toMatchObject({ type: 'ResolveConfirm', yes: false });
+  });
+});

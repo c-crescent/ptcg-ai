@@ -430,6 +430,18 @@ function attachTarget(state: GameState, me: PlayerId, cardId: string): 'active' 
  */
 function botUsesAbility(state: GameState, me: PlayerId, key: string): boolean {
   if (key === 'Iron Leaves ex|Rapid Vernier') return false;
+  // An on-play Ability follows the plan's `uses` rules too (Psychic Draw not into a deck-out).
+  const plan = planFor(state, me);
+  const card = CARD_LIST.find((found) => found.name === key.split('|')[0]);
+  if (plan && card) {
+    const rules = (plan.uses ?? []).filter((rule) => matches(plan, rule.card, card.id));
+    const allowed = rules.every((rule) =>
+      rule.use === 'only'
+        ? holds(state, me, plan, rule.when)
+        : rule.use !== 'never' || !holds(state, me, plan, rule.when),
+    );
+    if (!allowed) return false;
+  }
   if (key === 'Chien-Pao|Snow Sink') return state.stadiumOwner !== me;
   if (key === 'Hariyama|Heave-Ho Catcher') {
     return (
