@@ -88,6 +88,30 @@ export const alakazam: DeckStrategy = {
     // Psychic Energy, to bench more Abra; once enough Abra are out, Enriching Energy, to draw into the rest of the
     // board (also once an Alakazam has its Energy). The Evolution beside it follows the board.
     search: [
+      // Night Stretcher: Psychic Energy for an Alakazam without its [P], else the next Alakazam piece.
+      {
+        card: 'Psychic Energy',
+        from: ['Night Stretcher'],
+        when: {
+          all: [
+            { energyOn: 'Alakazam', type: 'Psychic', min: 0, max: 0 },
+            { count: { kind: 'Energy', type: 'Psychic' }, in: 'hand', max: 0 },
+          ],
+        },
+      },
+      {
+        card: 'Alakazam',
+        from: ['Night Stretcher'],
+        when: {
+          any: [
+            { count: 'Kadabra', in: 'play' },
+            { count: 'Rare Candy', in: 'hand' },
+          ],
+        },
+      },
+      { card: 'Kadabra', from: ['Night Stretcher'], when: { count: 'Abra', in: 'play' } },
+      { card: abraLine, from: ['Night Stretcher'] },
+      { card: 'Psychic Energy', from: ['Night Stretcher'] },
       {
         card: 'Telepathic Psychic Energy',
         first: true,
@@ -133,6 +157,17 @@ export const alakazam: DeckStrategy = {
   // Alakazam stays the main attacker: Clefairy ex is charged with what is spare.
   buildMainFirst: true,
   uses: [
+    {
+      card: 'Night Stretcher',
+      use: 'only',
+      when: {
+        any: [
+          { count: 'Psychic Energy', in: 'discard' },
+          { count: abraLine, in: 'discard' },
+        ],
+      },
+      note: 'Only for Psychic Energy or an Alakazam piece',
+    },
     {
       card: 'Sacred Ash',
       use: 'only',

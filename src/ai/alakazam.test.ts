@@ -569,3 +569,44 @@ describe('Mist Energy (Alakazam Dudunsparce)', () => {
     expect(mistTo(mon('Alakazam'), [mon('Abra')], 'Dragapult', [dragapult])).toBe(null);
   });
 });
+
+describe('Night Stretcher (Alakazam Dudunsparce)', () => {
+  const STRETCHER = named('Night Stretcher');
+  /** What Night Stretcher takes back, by name (null when it isn't played). */
+  const recovers = (
+    active: PokemonInPlay,
+    bench: PokemonInPlay[],
+    discard: string[],
+    hand: string[] = [],
+  ) => {
+    let state = game(active, bench, [STRETCHER, ...hand], 300);
+    state.players.bot.discard = discard;
+    const rule = alakazam.uses!.find((r) => r.card === 'Night Stretcher')!.when;
+    if (!holds(state, 'bot', alakazam, rule)) return null;
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: STRETCHER });
+    state = applyAction(state, chooseAction(state, 'bot'));
+    const before = new Set(discard);
+    return (
+      state.players.bot.hand
+        .map((id) => CARD_DB[id].name)
+        .find((name) => [...before].some((id) => CARD_DB[id].name === name)) ?? null
+    );
+  };
+  const pile = [DUNSPARCE, PSYCHIC, named('Abra'), KADABRA, ALAKAZAM];
+
+  it('takes Psychic Energy for an Alakazam without its [P]', () => {
+    expect(recovers(mon('Alakazam'), [], pile)).toBe('Psychic Energy');
+  });
+
+  it('takes Alakazam for a Kadabra in play', () => {
+    expect(recovers(mon('Alakazam', 1), [mon('Kadabra')], pile)).toBe('Alakazam');
+  });
+
+  it('takes Kadabra for an Abra in play', () => {
+    expect(recovers(mon('Alakazam', 1), [mon('Abra')], pile)).toBe('Kadabra');
+  });
+
+  it('is not played for anything else', () => {
+    expect(recovers(mon('Alakazam', 1), [], [DUNSPARCE, named('Dudunsparce')])).toBe(null);
+  });
+});
