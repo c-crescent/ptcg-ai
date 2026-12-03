@@ -84,6 +84,12 @@ export const alakazam: DeckStrategy = {
   buildMainFirst: true,
   uses: [
     {
+      card: 'Sacred Ash',
+      use: 'only',
+      when: { count: ['Abra', 'Kadabra', 'Alakazam'], in: 'discard', min: 3 },
+      note: 'Once 3 or more Alakazam-line pieces are in the discard pile',
+    },
+    {
       card: 'Nighttime Mine',
       use: 'only',
       when: { all: [{ not: { stadium: 'Nighttime Mine' } }, { any: [teraDeck, theirStadium] }] },

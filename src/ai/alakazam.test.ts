@@ -359,3 +359,30 @@ describe("Lillie's Clefairy ex with Lillie's Pearl (Alakazam Dudunsparce)", () =
     expect(benches(turn([CLEFAIRY, ...Array(7).fill(PSYCHIC)], 100))).toBe(false);
   });
 });
+
+describe('Sacred Ash (Alakazam Dudunsparce)', () => {
+  const ASH = named('Sacred Ash');
+  const line = [named('Abra'), named('Kadabra'), ALAKAZAM];
+  const rule = alakazam.uses!.find((r) => r.card === 'Sacred Ash')!.when;
+  const withDiscard = (discard: string[]) => {
+    const state = game(mon('Abra', 1), [], [ASH], 300);
+    state.players.bot.discard = discard;
+    return state;
+  };
+
+  it('waits for 3 Alakazam-line pieces in the discard pile', () => {
+    expect(holds(withDiscard(line.slice(0, 2)), 'bot', alakazam, rule)).toBe(false);
+    expect(
+      holds(withDiscard([...line.slice(0, 2), DUNSPARCE, DUNSPARCE]), 'bot', alakazam, rule),
+    ).toBe(false);
+    expect(holds(withDiscard(line), 'bot', alakazam, rule)).toBe(true);
+  });
+
+  it('shuffles the Alakazam line back first when there are more than 5 Pokemon', () => {
+    let state = withDiscard([DUNSPARCE, DUNSPARCE, named('Dudunsparce'), ...line, named('Abra')]);
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: ASH });
+    state = applyAction(state, chooseAction(state, 'bot'));
+    const left = state.players.bot.discard.map((id) => CARD_DB[id].name);
+    expect(left.filter((name) => ['Abra', 'Kadabra', 'Alakazam'].includes(name))).toEqual([]);
+  });
+});

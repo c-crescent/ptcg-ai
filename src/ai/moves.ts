@@ -18,7 +18,13 @@ import { other } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
-import { keyAttackThisTurn, keyEvolutionAllowed, keyReady, keyRecovery, keySwapAllowed } from './keyAttack';
+import {
+  keyAttackThisTurn,
+  keyEvolutionAllowed,
+  keyReady,
+  keyRecovery,
+  keySwapAllowed,
+} from './keyAttack';
 import { attackOutcome } from './outcome';
 import {
   attackerEnergy,
@@ -428,6 +434,18 @@ export function planPicks(
     }
     return picks;
   }
+  if (choice.handler === 'shuffleDiscardIntoDeck') {
+    // Sacred Ash: the attackers' lines first (main before secondary), then the rest as offered.
+    const rank = (option: (typeof choice.options)[number]) => {
+      if (option.kind !== 'discard') return 3;
+      return growsInto(plan, CARD_DB[option.cardId].name)?.rank ?? 2;
+    };
+    return choice.options
+      .map((option, index) => ({ index, rank: rank(option) }))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .slice(0, choice.min)
+      .map((entry) => entry.index);
+  }
   if (choice.handler === 'placeCounter') return counterPick(state, me, choice);
   if (choice.handler === 'rosaEnergy') return rosaPick(state, me, choice).energy;
   if (choice.handler === 'rosaTarget') return rosaPick(state, me, choice).target;
@@ -649,7 +667,9 @@ function recoverPick(
 ): number[] | null {
   const player = state.players[me];
   const optionFor = (pick: (cardId: string) => boolean) =>
-    choice.options.findIndex((option) => option.kind === 'discard' && pick(player.discard[option.index]));
+    choice.options.findIndex(
+      (option) => option.kind === 'discard' && pick(player.discard[option.index]),
+    );
   const key = keyRecovery(state, me, plan);
   const named = (plan.priorities?.search ?? []).filter(
     (entry) => entry.from?.includes(choice.source) && holds(state, me, plan, entry.when),

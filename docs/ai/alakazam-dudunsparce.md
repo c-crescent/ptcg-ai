@@ -29,15 +29,15 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 ## Supporters and Items
 - Dawn and Hilda are both setup cards: each fetches whatever is missing. Dawn gets Alakazam-line pieces and Fezandipiti ex. Hilda gets Dudunsparce plus Enriching (or other Energy). Pick the targets that complete the setup fastest. ⚠️ generic search
 - Boss's Orders: gust Prize-efficient targets (a 2-Prize ex, or a setup piece such as Budew, Dreepy or Drakloak), but only when the KO still happens after playing Boss (it costs 1 card, so 20 damage). ✅ the Knock Out search (`koPlan.ts`) plays Boss on a copy of the game, so the smaller hand is counted. Prize-efficient target choice is the general one
-- Sacred Ash: play it when 3 or more Alakazam-line pieces are in the discard pile. ❌ condition (count on discard exists, needs a selector for the line)
+- Sacred Ash: play it when 3 or more Alakazam-line pieces are in the discard pile. ✅ use rule. When there are more than 5 Pokémon to choose from, it shuffles back the attackers' lines first: main (Abra, Kadabra, Alakazam), then secondary, then the rest. That pick order is general bot code (`planPicks`).
 - Special Red Card: play it when the opponent has 3 or fewer Prizes left. ✅ the `prizesLeft` condition is now evaluated. Added rule: only into an opponent's hand of 4 or more, since below that, drawing 3 is no loss to them. It is still subject to the hand floor. Self-play results were unchanged (27/32/29/66 of 80).
 
 ## Lillie's Clefairy ex and techs
-- Clefairy ex: bench it early against [N] decks (Fairy Zone). Otherwise it's the backup attacker when Alakazam falls short. ⚠️ ([N]-matchup condition missing, so it is not gated yet)
+- Clefairy ex: bench it early against [N] decks (Fairy Zone). Otherwise it's the backup attacker when Alakazam falls short. ✅ see Matchup checks. Clefairy ex is Weak to Metal, so it stays off the Bench against Mega Excadrill unless there's a Pearl to attach (user's ruling).
 - Lillie's Pearl goes on Clefairy ex. Genesect also takes a Tool (Pearl or Fan) to turn on ACE Nullifier. ✅ attach
 - Genesect is always benched early. ✅ board
 - Fezandipiti ex is benched only after a KO, for the draw. It never attacks. ✅
-- Shaymin, Battle Cage and Nighttime Mine are matchup-gated: Shaymin vs damage snipers, Cage vs counter-placers, Mine vs Tera decks. Otherwise they stay in hand for size. ❌ needs matchup conditions
+- Shaymin, Battle Cage and Nighttime Mine are matchup-gated: Shaymin vs damage snipers, Cage vs counter-placers, Mine vs Tera decks. Otherwise they stay in hand for size. ✅ see Matchup checks
 - Elgyem and Handheld Fan: no special rule given (Fan works as Genesect's Tool).
 
 ## Hand-size KO count (built 2026-12-03)
