@@ -7,13 +7,51 @@ import { deckListText, parseDeckList } from '../cards/decklist';
 import { OPPONENT_DECKS } from '../opponents';
 import { BRACKET_TYPES, TypeBadge } from '../ui/TypeBadge';
 import { CardName } from '../ui/Glyph';
-import type { CardDef, EnergyType, Supertype } from '../engine/types';
+import { usePortrait } from '../ui/usePortrait';
+import type { CardDef, EnergyType } from '../engine/types';
 
 type SortKey = 'Name' | 'Type' | 'HP' | 'Category';
-type FilterKey = 'All' | Supertype;
+type FilterKey =
+  | 'Pokemon'
+  | 'Trainer'
+  | 'Energy'
+  | 'Item'
+  | 'Supporter'
+  | 'Stadium'
+  | 'Tool'
+  | 'Basic Energy'
+  | 'Special Energy';
 
 const SORT_OPTIONS: SortKey[] = ['Name', 'Type', 'HP', 'Category'];
-const FILTERS: FilterKey[] = ['All', 'Pokemon', 'Trainer', 'Energy'];
+const FILTERS: FilterKey[] = [
+  'Pokemon',
+  'Trainer',
+  'Energy',
+  'Item',
+  'Supporter',
+  'Stadium',
+  'Tool',
+  'Basic Energy',
+  'Special Energy',
+];
+
+const FILTER_LABEL: Partial<Record<FilterKey, string>> = { Pokemon: 'Pokémon' };
+
+function matchesFilter(card: CardDef, key: FilterKey): boolean {
+  const subtypes = card.subtypes ?? [];
+  switch (key) {
+    case 'Pokemon':
+    case 'Trainer':
+    case 'Energy':
+      return card.supertype === key;
+    case 'Basic Energy':
+      return card.supertype === 'Energy' && subtypes.includes('Basic');
+    case 'Special Energy':
+      return card.supertype === 'Energy' && subtypes.includes('Special');
+    default:
+      return card.supertype === 'Trainer' && subtypes.includes(key);
+  }
+}
 
 const TYPE_BAR: Record<EnergyType, string> = {
   Colorless: 'bg-slate-400',
@@ -165,6 +203,8 @@ function CardTile({
   onClick,
   onAdd,
   onContextRemove,
+  onLongPress,
+  touch = false,
 }: {
   card: CardDef;
   count?: number;
@@ -179,8 +219,20 @@ function CardTile({
   onClick: () => void;
   onAdd?: () => void;
   onContextRemove?: () => void;
+  /** Touch: held for about half a second (the tap itself does the main action). */
+  onLongPress?: () => void;
+  /** Touch layout: the +/- controls are always visible and 40px, since there is no hover. */
+  touch?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longFired = useRef(false);
+  const pressStart = useRef({ x: 0, y: 0 });
+  const cancelPress = () => {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  };
+  useEffect(() => cancelPress, []);
   const imageSrc = cardImageUrl(card.imageUrl, 'SM');
   const showImage = Boolean(imageSrc) && !failed;
   const centerBadge = countBadge === 'center';
@@ -188,8 +240,51 @@ function CardTile({
     <div
       role="button"
       tabIndex={0}
-      onClick={onClick}
+      onClick={() => {
+        if (longFired.current) {
+          longFired.current = false;
+          return;
+        }
+        onClick();
+      }}
+      onPointerDown={
+        onLongPress
+          ? (event) => {
+              if (event.pointerType === 'mouse') return;
+              longFired.current = false;
+              pressStart.current = { x: event.clientX, y: event.clientY };
+              cancelPress();
+              pressTimer.current = setTimeout(() => {
+                longFired.current = true;
+                pressTimer.current = null;
+                onLongPress();
+              }, 450);
+            }
+          : undefined
+      }
+      onPointerMove={
+        onLongPress
+          ? (event) => {
+              if (
+                pressTimer.current &&
+                Math.hypot(
+                  event.clientX - pressStart.current.x,
+                  event.clientY - pressStart.current.y,
+                ) > 10
+              ) {
+                cancelPress();
+              }
+            }
+          : undefined
+      }
+      onPointerUp={onLongPress ? cancelPress : undefined}
+      onPointerCancel={onLongPress ? cancelPress : undefined}
+      onPointerLeave={onLongPress ? cancelPress : undefined}
       onContextMenu={(event) => {
+        if (onLongPress) {
+          event.preventDefault();
+          return;
+        }
         if (onContextRemove) {
           event.preventDefault();
           onContextRemove();
@@ -201,7 +296,7 @@ function CardTile({
           onClick();
         }
       }}
-      className={`group relative aspect-[3/4] cursor-pointer overflow-hidden rounded-md border bg-black/30 transition-colors ${
+      className={`group relative aspect-[3/4] cursor-pointer select-none overflow-hidden rounded-md border bg-black/30 transition-colors [-webkit-touch-callout:none] ${
         active ? 'border-amber-400' : 'border-white/10 hover:border-white/40'
       }`}
     >
@@ -241,7 +336,13 @@ function CardTile({
         </>
       )}
       {count !== undefined && count > 0 && centerBadge && (
-        <div className="group/ctrl absolute bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-1">
+        <div
+          className={`group/ctrl absolute flex gap-1 ${
+            touch
+              ? 'inset-1 items-end justify-between'
+              : 'bottom-1.5 left-1/2 -translate-x-1/2 items-center'
+          }`}
+        >
           {onDecrement && (
             <button
               type="button"
@@ -251,15 +352,19 @@ function CardTile({
               }}
               disabled={!canDecrement}
               aria-label={`Remove one ${card.name}`}
-              className="invisible flex h-6 w-6 items-center justify-center rounded-md bg-surface text-white shadow-lg ring-1 ring-white/30 transition-colors hover:bg-white/10 group-hover/ctrl:visible disabled:cursor-not-allowed disabled:opacity-40"
+              className={`${
+                touch ? 'h-9 w-9' : 'invisible h-6 w-6 group-hover/ctrl:visible'
+              } flex touch-manipulation items-center justify-center rounded-md bg-surface text-white shadow-lg ring-1 ring-white/30 transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40`}
             >
               <MinusIcon />
             </button>
           )}
           <span
-            className={`min-w-8 rounded-md border px-2 py-0.5 text-center text-sm font-bold text-white shadow-lg ${
-              invalid ? 'border-red-400/70 bg-red-600' : 'border-white/25 bg-black/80'
-            }`}
+            className={`rounded-md border text-center font-bold text-white shadow-lg ${
+              touch
+                ? 'absolute right-0 top-0 min-w-7 px-1.5 py-0.5 text-xs'
+                : 'min-w-8 px-2 py-0.5 text-sm'
+            } ${invalid ? 'border-red-400/70 bg-red-600' : 'border-white/25 bg-black/80'}`}
           >
             ×{count}
           </span>
@@ -272,7 +377,9 @@ function CardTile({
               }}
               disabled={!canIncrement}
               aria-label={`Add one ${card.name}`}
-              className="invisible flex h-6 w-6 items-center justify-center rounded-md bg-amber-400 text-slate-950 shadow-lg transition-colors hover:bg-amber-300 group-hover/ctrl:visible disabled:cursor-not-allowed disabled:opacity-40"
+              className={`${
+                touch ? 'h-9 w-9' : 'invisible h-6 w-6 group-hover/ctrl:visible'
+              } flex touch-manipulation items-center justify-center rounded-md bg-amber-400 text-slate-950 shadow-lg transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40`}
             >
               <PlusIcon />
             </button>
@@ -280,11 +387,15 @@ function CardTile({
         </div>
       )}
       {count !== undefined && count > 0 && !centerBadge && (
-        <span className="absolute right-1 top-1.5 rounded bg-black/70 px-1 text-[9px] font-bold text-white">
+        <span
+          className={`absolute right-1 top-1.5 rounded bg-black/70 px-1 font-bold text-white ${
+            touch ? 'text-xs' : 'text-[9px]'
+          }`}
+        >
           {count}
         </span>
       )}
-      {onAdd && (
+      {onAdd && !touch && (
         <button
           type="button"
           onClick={(event) => {
@@ -319,6 +430,7 @@ function CardFace({
   onAdd,
   onRemove,
   readOnly = false,
+  sheet = false,
 }: {
   card: CardDef;
   count: number;
@@ -328,6 +440,8 @@ function CardFace({
   onRemove: () => void;
   /** Viewing a bot deck: the count shows, the +/- buttons do not. */
   readOnly?: boolean;
+  /** Bottom sheet on a phone: a shorter image and always-visible 44px controls. */
+  sheet?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -336,7 +450,11 @@ function CardFace({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden ui-well">
       <div className={`h-1.5 w-full shrink-0 ${barColor(card)}`} />
       <div className="shrink-0 p-3 pb-0">
-        <div className="group relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-white/5">
+        <div
+          className={`group relative aspect-[3/4] overflow-hidden rounded-lg bg-white/5 ${
+            sheet ? 'mx-auto h-[26dvh] w-auto' : 'w-full'
+          }`}
+        >
           {imageSrc && !failed ? (
             <img
               src={imageSrc}
@@ -361,7 +479,9 @@ function CardFace({
                 onClick={onRemove}
                 disabled={count === 0}
                 aria-label={`Remove one ${card.name}`}
-                className="invisible flex h-7 w-7 items-center justify-center rounded-md bg-surface text-white shadow-lg ring-1 ring-white/30 transition-colors hover:bg-white/10 group-hover:visible disabled:cursor-not-allowed disabled:opacity-40"
+                className={`${
+                  sheet ? 'h-11 w-11' : 'invisible h-7 w-7 group-hover:visible'
+                } flex touch-manipulation items-center justify-center rounded-md bg-surface text-white shadow-lg ring-1 ring-white/30 transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40`}
               >
                 <MinusIcon />
               </button>
@@ -381,7 +501,9 @@ function CardFace({
                 onClick={onAdd}
                 disabled={!canAdd}
                 aria-label={`Add one ${card.name}`}
-                className="invisible flex h-7 w-7 items-center justify-center rounded-md bg-amber-400 text-slate-950 shadow-lg transition-colors hover:bg-amber-300 group-hover:visible disabled:cursor-not-allowed disabled:opacity-40"
+                className={`${
+                  sheet ? 'h-11 w-11' : 'invisible h-7 w-7 group-hover:visible'
+                } flex touch-manipulation items-center justify-center rounded-md bg-amber-400 text-slate-950 shadow-lg transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40`}
               >
                 <PlusIcon />
               </button>
@@ -488,10 +610,21 @@ export function DeckView() {
   const newDeck = useGameStore((s) => s.newDeck);
   const createDeck = useGameStore((s) => s.createDeck);
 
+  const portrait = usePortrait();
+  const [tab, setTab] = useState<'deck' | 'cards'>('deck');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetDrag, setSheetDrag] = useState<number | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const dragStartY = useRef(0);
   const [focusedId, setFocusedId] = useState<string | null>(deck[0] ?? null);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('Name');
-  const [filter, setFilter] = useState<FilterKey>('All');
+  // Toggle chips: a card shows if it matches any chip that is on; with none on, every card shows.
+  const [filters, setFilters] = useState<FilterKey[]>([]);
+  const toggleFilter = (key: FilterKey) =>
+    setFilters((current) =>
+      current.includes(key) ? current.filter((k) => k !== key) : [...current, key],
+    );
 
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(deckName);
@@ -574,7 +707,9 @@ export function DeckView() {
 
   const results = useMemo(() => {
     const text = query.trim().toLowerCase();
-    let list = CARD_LIST.filter((card) => filter === 'All' || card.supertype === filter);
+    let list = CARD_LIST.filter(
+      (card) => filters.length === 0 || filters.some((key) => matchesFilter(card, key)),
+    );
     if (text) list = list.filter((card) => card.name.toLowerCase().includes(text));
     const sorted = list.slice();
     switch (sort) {
@@ -596,7 +731,7 @@ export function DeckView() {
         break;
     }
     return sorted;
-  }, [query, sort, filter]);
+  }, [query, sort, filters]);
 
   const overBy = deck.length - MAX_DECK_SIZE;
 
@@ -692,10 +827,136 @@ export function DeckView() {
     setEditingName(false);
   };
 
+  const renderFilterChips = () =>
+    FILTERS.map((option) => {
+      const active = filters.includes(option);
+      return (
+        <button
+          key={option}
+          type="button"
+          onClick={() => toggleFilter(option)}
+          aria-pressed={active}
+          className={`touch-manipulation rounded-md border transition-colors ${
+            portrait ? 'h-10 px-4 text-sm' : 'px-2 py-1 text-[11px]'
+          } ${
+            active
+              ? 'border-amber-400/60 bg-amber-400/10 text-amber-300'
+              : 'border-white/10 text-slate-400 hover:text-white'
+          }`}
+        >
+          {FILTER_LABEL[option] ?? option}
+        </button>
+      );
+    });
+
+  /** Focuses a card; on a phone it also opens the detail sheet. */
+  const openDetail = (id: string) => {
+    setFocusedId(id);
+    if (portrait) setSheetOpen(true);
+  };
+
+  const closeSheet = () => {
+    setSheetOpen(false);
+    setSheetDrag(null);
+  };
+
+  const deckBad = overBy > 0 || ruleIssues.length > 0;
+  const showSheet = portrait && sheetOpen && focused;
+
   return (
-    <div className="grid gap-3 lg:h-[calc(100vh-4rem)] lg:grid-cols-[280px_minmax(0,1fr)_330px]">
-      {/* Left: focused card */}
-      <section className="ui-panel flex min-h-0 flex-col p-3">
+    <div
+      className={`grid gap-3 lg:h-[calc(100vh-4rem)] lg:grid-cols-[280px_minmax(0,1fr)_330px] ${
+        portrait ? 'h-[calc(100dvh-5.5rem)] grid-rows-[auto_minmax(0,1fr)]' : ''
+      }`}
+    >
+      {portrait && (
+        <div role="tablist" className="ui-panel grid grid-cols-2 gap-1 p-1">
+          {(['deck', 'cards'] as const).map((id) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(id)}
+                className={`flex h-11 touch-manipulation items-center justify-center gap-2 rounded-md text-sm font-bold transition-colors ${
+                  active ? 'bg-amber-400/15 text-amber-300' : 'text-slate-400'
+                }`}
+              >
+                {id === 'deck' ? 'Deck' : 'Cards'}
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
+                    id === 'deck' && deckBad
+                      ? 'bg-red-500/20 text-red-300'
+                      : id === 'deck' && ready
+                        ? 'bg-emerald-400/15 text-emerald-300'
+                        : 'bg-white/10 text-slate-300'
+                  }`}
+                >
+                  {id === 'deck'
+                    ? `${deck.length}/${MAX_DECK_SIZE}${deckBad ? ' ⚠' : ''}`
+                    : results.length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Left: focused card (a bottom sheet on a phone) */}
+      {showSheet && (
+        <div className="fixed inset-0 z-40 flex items-end bg-black/60" onClick={closeSheet}>
+          <div
+            role="dialog"
+            aria-label="Card detail"
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              transform: sheetDrag ? `translateY(${sheetDrag}px)` : undefined,
+              transition: sheetDrag === null ? 'transform 150ms' : 'none',
+            }}
+            className="ui-panel flex max-h-[88dvh] w-full flex-col rounded-b-none bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          >
+            <div
+              className="-mt-1 flex h-8 shrink-0 touch-none items-center justify-center"
+              onPointerDown={(event) => {
+                dragStartY.current = event.clientY;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setSheetDrag(0);
+              }}
+              onPointerMove={(event) => {
+                if (sheetDrag === null) return;
+                setSheetDrag(Math.max(0, event.clientY - dragStartY.current));
+              }}
+              onPointerUp={() => ((sheetDrag ?? 0) > 80 ? closeSheet() : setSheetDrag(null))}
+              onPointerCancel={() => setSheetDrag(null)}
+            >
+              <span className="h-1.5 w-12 rounded-full bg-white/25" />
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col">
+              <CardFace
+                key={focused.id}
+                card={focused}
+                count={focusedCount}
+                canAdd={canAdd(focused)}
+                countInvalid={overBy > 0 || flaggedIds.has(focused.id)}
+                onAdd={() => addCard(focused.id)}
+                onRemove={() => removeCard(focused.id)}
+                readOnly={readOnly}
+                sheet
+              />
+            </div>
+            <button
+              type="button"
+              onClick={closeSheet}
+              className="ui-field mt-2 h-11 shrink-0 touch-manipulation text-center font-bold"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+      <section className={`ui-panel flex min-h-0 flex-col p-3 ${portrait ? 'hidden' : ''}`}>
         <div className="flex items-center justify-between px-1 pb-2">
           <h2 className="ui-eyebrow">Card Detail</h2>
         </div>
@@ -720,9 +981,21 @@ export function DeckView() {
       </section>
 
       {/* Middle: deck list */}
-      <section className="ui-panel flex min-h-0 flex-col p-3 lg:overflow-hidden">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 pb-2">
-          <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-2">
+      <section
+        className={`ui-panel flex min-h-0 flex-col p-3 lg:overflow-hidden ${
+          portrait && tab !== 'deck' ? 'hidden' : ''
+        }`}
+      >
+        <div
+          className={`grid items-center gap-2 pb-2 ${portrait ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[1fr_auto_1fr]'}`}
+        >
+          <div
+            className={`flex min-w-0 items-center gap-2 ${
+              portrait
+                ? 'col-start-1 row-start-2 justify-start'
+                : 'col-start-2 row-start-1 justify-center'
+            }`}
+          >
             {botDeck ? (
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-sm font-bold text-slate-200">{botDeck.name}</span>
@@ -824,7 +1097,7 @@ export function DeckView() {
               }}
               aria-haspopup="listbox"
               aria-expanded={deckMenuOpen}
-              className="flex w-[280px] max-w-full items-center justify-between gap-2 rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-slate-200 outline-none transition-colors hover:border-white/30 focus:border-amber-400/70"
+              className={`flex ${portrait ? 'w-full' : 'w-[280px]'} max-w-full items-center justify-between gap-2 rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-slate-200 outline-none transition-colors hover:border-white/30 focus:border-amber-400/70`}
             >
               <span className="truncate">{currentDeckLabel}</span>
               <svg
@@ -846,7 +1119,7 @@ export function DeckView() {
             {deckMenuOpen && (
               <div
                 role="listbox"
-                className="absolute top-full z-30 mt-1 w-[280px] max-w-full overflow-hidden ui-panel bg-surface/95"
+                className={`absolute top-full z-30 mt-1 ${portrait ? 'w-full' : 'w-[280px]'} max-w-full overflow-hidden ui-panel bg-surface/95`}
               >
                 {savedDecks.map((saved) => (
                   <button
@@ -908,52 +1181,90 @@ export function DeckView() {
             )}
           </div>
 
-          <div className="col-start-3 row-start-1 flex items-center justify-end gap-1.5">
-            {readOnly ? (
-              <button
-                type="button"
-                onClick={copyBotDeck}
-                title="Save a copy as one of your decks, to edit"
-                className="ui-btn-primary py-1 text-[11px]"
-              >
-                Copy to my decks
-              </button>
-            ) : (
-              <>
+          <div
+            className={
+              portrait
+                ? 'contents'
+                : 'col-start-3 row-start-1 flex items-center justify-end gap-1.5'
+            }
+          >
+            <div
+              className={
+                portrait ? 'col-start-2 row-start-2 flex items-center gap-1.5' : 'contents'
+              }
+            >
+              {readOnly ? (
                 <button
                   type="button"
-                  onClick={undoDeck}
-                  disabled={!canUndo}
-                  className="ui-btn-secondary px-2 py-1 text-[11px] normal-case tracking-normal shadow-none disabled:opacity-40"
+                  onClick={copyBotDeck}
+                  title="Save a copy as one of your decks, to edit"
+                  className={`ui-btn-primary py-1 text-[11px] ${portrait ? 'h-10 px-3' : ''}`}
                 >
-                  Undo
+                  Copy to my decks
                 </button>
-                <button
-                  type="button"
-                  onClick={saveDeck}
-                  disabled={!dirty}
-                  className="ui-btn-primary py-1 text-[11px]"
-                >
-                  Save
-                </button>
-              </>
-            )}
-            <div ref={optionsRef} className="relative">
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={undoDeck}
+                    disabled={!canUndo}
+                    className={`ui-btn-secondary px-2 py-1 text-[11px] normal-case tracking-normal shadow-none disabled:opacity-40 ${
+                      portrait ? 'h-10 touch-manipulation px-3' : ''
+                    }`}
+                  >
+                    Undo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveDeck}
+                    disabled={!dirty}
+                    className={`ui-btn-primary py-1 text-[11px] ${
+                      portrait ? 'h-10 touch-manipulation px-4' : ''
+                    }`}
+                  >
+                    Save
+                  </button>
+                </>
+              )}
+            </div>
+            <div
+              ref={optionsRef}
+              className={`relative ${portrait ? 'col-start-2 row-start-1 justify-self-end' : ''}`}
+            >
               <button
                 type="button"
                 onClick={() => setOptionsOpen((open) => !open)}
                 aria-label="Deck options"
                 aria-haspopup="menu"
                 aria-expanded={optionsOpen}
-                className="ui-icon-btn h-[26px] w-8 rounded-md shadow-none"
+                className={`ui-icon-btn rounded-md shadow-none ${
+                  portrait ? 'h-11 w-11 touch-manipulation' : 'h-[26px] w-8'
+                }`}
               >
                 <BurgerIcon />
               </button>
               {optionsOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-full z-30 mt-1 w-44 overflow-hidden ui-panel bg-surface/95"
+                  className={`absolute right-0 top-full z-30 mt-1 overflow-hidden ui-panel bg-surface/95 ${
+                    portrait ? 'w-52' : 'w-44'
+                  }`}
                 >
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOptionsOpen(false);
+                        cancelRenameRef.current = false;
+                        setDraftName(deckName);
+                        setEditingName(true);
+                      }}
+                      className={`flex w-full items-center px-3 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white ${portrait ? 'py-3' : 'py-2'}`}
+                    >
+                      Rename deck
+                    </button>
+                  )}
                   {!readOnly && (
                     <button
                       type="button"
@@ -962,7 +1273,7 @@ export function DeckView() {
                         clearDeck();
                         setOptionsOpen(false);
                       }}
-                      className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+                      className={`flex w-full items-center px-3 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white ${portrait ? 'py-3' : 'py-2'}`}
                     >
                       Clear deck
                     </button>
@@ -971,7 +1282,7 @@ export function DeckView() {
                     type="button"
                     role="menuitem"
                     onClick={openExport}
-                    className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+                    className={`flex w-full items-center px-3 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white ${portrait ? 'py-3' : 'py-2'}`}
                   >
                     Export deck
                   </button>
@@ -981,7 +1292,7 @@ export function DeckView() {
                         type="button"
                         role="menuitem"
                         onClick={openImport}
-                        className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+                        className={`flex w-full items-center px-3 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white ${portrait ? 'py-3' : 'py-2'}`}
                       >
                         Import deck
                       </button>
@@ -1002,7 +1313,7 @@ export function DeckView() {
                           deleteDeck(currentDeckId);
                         }}
                         disabled={currentDeckId === null}
-                        className="flex w-full items-center border-t border-white/10 px-3 py-2 text-left text-sm text-red-400 transition-colors hover:bg-red-500/20 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40"
+                        className={`flex w-full items-center border-t border-white/10 px-3  text-left text-sm text-red-400 transition-colors hover:bg-red-500/20 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 ${portrait ? 'py-3' : 'py-2'}`}
                       >
                         Delete deck
                       </button>
@@ -1015,7 +1326,13 @@ export function DeckView() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+          <div
+            className={`grid ${
+              portrait
+                ? 'grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-1.5'
+                : 'grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2'
+            }`}
+          >
             {deckEntries.map((entry) => (
               <CardTile
                 key={entry.id}
@@ -1029,7 +1346,8 @@ export function DeckView() {
                 onIncrement={readOnly ? undefined : () => addCard(entry.id)}
                 onDecrement={readOnly ? undefined : () => removeCard(entry.id)}
                 onContextRemove={readOnly ? undefined : () => removeCard(entry.id)}
-                onClick={() => setFocusedId(entry.id)}
+                touch={portrait}
+                onClick={() => openDetail(entry.id)}
               />
             ))}
             {deckEntries.length === 0 && (
@@ -1042,59 +1360,80 @@ export function DeckView() {
       </section>
 
       {/* Right: search / sort / filter + library */}
-      <section className="ui-panel flex min-h-0 flex-col p-3 lg:overflow-hidden">
-        <div className="flex items-center justify-between px-1 pb-2">
-          <h2 className="ui-eyebrow">Card List</h2>
-          <span className="text-[11px] text-slate-500">{results.length} results</span>
+      <section
+        className={`ui-panel flex min-h-0 flex-col p-3 lg:overflow-hidden ${
+          portrait && tab !== 'cards' ? 'hidden' : ''
+        }`}
+      >
+        {!portrait && (
+          <div className="flex items-center justify-between px-1 pb-2">
+            <h2 className="ui-eyebrow">Card List</h2>
+            <span className="text-[11px] text-slate-500">{results.length} results</span>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search cards…"
+            enterKeyHint="search"
+            className={`ui-field min-w-0 ${portrait ? 'h-11 flex-1' : 'py-1.5'}`}
+          />
+          {portrait && (
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(true)}
+              className="relative h-11 shrink-0 touch-manipulation rounded-md border border-white/10 bg-black/30 px-3 text-sm font-semibold text-slate-200"
+            >
+              Filters
+              {(sort !== 'Name' || filters.length > 0) && (
+                <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-400" />
+              )}
+            </button>
+          )}
         </div>
 
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search cards…"
-          className="ui-field py-1.5"
-        />
-
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {FILTERS.map((option) => {
-            const active = filter === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setFilter(option)}
-                className={`rounded-md border px-2 py-1 text-[11px] transition-colors ${
-                  active
-                    ? 'border-amber-400/60 bg-amber-400/10 text-amber-300'
-                    : 'border-white/10 text-slate-400 hover:text-white'
-                }`}
+        {!portrait && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {renderFilterChips()}
+            {!portrait && (
+              <select
+                value={sort}
+                onChange={(event) => setSort(event.target.value as SortKey)}
+                className="ml-auto rounded-md border border-white/10 bg-black/30 px-2 py-1 text-[11px] text-slate-300 outline-none focus:border-amber-400/70"
               >
-                {option === 'Pokemon' ? 'Pokémon' : option}
-              </button>
-            );
-          })}
-          <select
-            value={sort}
-            onChange={(event) => setSort(event.target.value as SortKey)}
-            className="ml-auto rounded-md border border-white/10 bg-black/30 px-2 py-1 text-[11px] text-slate-300 outline-none focus:border-amber-400/70"
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option} value={option} className="bg-surface">
-                {option}
-              </option>
-            ))}
-          </select>
-        </div>
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option} value={option} className="bg-surface">
+                    {option}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
 
         <div className="mt-2 min-h-0 flex-1 overflow-y-auto pr-1">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-1.5">
+          <div
+            className={`grid gap-1.5 ${
+              portrait
+                ? 'grid-cols-[repeat(auto-fill,minmax(88px,1fr))]'
+                : 'grid-cols-[repeat(auto-fill,minmax(76px,1fr))]'
+            }`}
+          >
             {results.map((card) => (
               <CardTile
                 key={card.id}
                 card={card}
                 count={counts.get(card.id)}
                 active={focusedId === card.id}
-                onClick={() => setFocusedId(card.id)}
+                touch={portrait}
+                onClick={() =>
+                  portrait && !readOnly && canAdd(card)
+                    ? (setFocusedId(card.id), addCard(card.id))
+                    : openDetail(card.id)
+                }
+                onLongPress={portrait ? () => openDetail(card.id) : undefined}
                 onAdd={!readOnly && canAdd(card) ? () => addCard(card.id) : undefined}
                 onContextRemove={readOnly ? undefined : () => removeCard(card.id)}
               />
@@ -1107,6 +1446,58 @@ export function DeckView() {
           </div>
         </div>
       </section>
+
+      {portrait && filtersOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-end bg-black/60"
+          onClick={() => setFiltersOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label="Filters"
+            onClick={(event) => event.stopPropagation()}
+            className="ui-panel max-h-[88dvh] w-full overflow-y-auto rounded-b-none bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          >
+            <div className="flex items-center justify-between pb-2">
+              <h2 className="ui-eyebrow">Show</h2>
+              {filters.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFilters([])}
+                  className="touch-manipulation px-1 text-sm font-semibold text-amber-300"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2 pb-4">{renderFilterChips()}</div>
+            <h2 className="ui-eyebrow pb-2">Sort by</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {SORT_OPTIONS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setSort(option)}
+                  className={`h-11 touch-manipulation rounded-md border text-sm font-semibold ${
+                    sort === option
+                      ? 'border-amber-400/60 bg-amber-400/10 text-amber-300'
+                      : 'border-white/10 text-slate-300'
+                  }`}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              className="ui-field mt-3 h-11 w-full touch-manipulation text-center font-bold"
+            >
+              Show {results.length} cards
+            </button>
+          </div>
+        </div>
+      )}
 
       {dialog && (
         <div
