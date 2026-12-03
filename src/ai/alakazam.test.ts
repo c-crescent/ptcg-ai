@@ -288,6 +288,7 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
     expect(found).toContain('Basic Box'); // Wellspring Mask Ogerpon ex
     expect(found).toContain('Slowking'); // Kyurem
     expect(found).toContain('Mega Lopunny'); // Cacturne
+    expect(found).toContain('Mega Excadrill'); // Mega Skarmory ex
     expect(found).not.toContain('Mega Lucario');
     expect(found).not.toContain('Hydrapple'); // Fezandipiti ex alone
     const fez = makeMon(CARD_DB[named('Fezandipiti ex')], { energyCards: [PSYCHIC] });
