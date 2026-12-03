@@ -523,7 +523,11 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
  * Let the bot answer every deck search and choice it owes (used by the store, like its setup). An
  * effect can ask several questions in a row, so this repeats until nothing is pending for the bot.
  */
-export function runBotSearch(state: GameState, me: PlayerId = 'bot'): GameState {
+export function runBotSearch(
+  state: GameState,
+  me: PlayerId = 'bot',
+  record?: (action: Action) => void,
+): GameState {
   let current = state;
   for (let guard = 0; guard < 12; guard += 1) {
     const action =
@@ -534,6 +538,7 @@ export function runBotSearch(state: GameState, me: PlayerId = 'bot'): GameState 
     if (!action) break;
     const next = applyAction(current, action);
     if (next === current) break;
+    record?.(action);
     current = next;
   }
   return current;
@@ -697,13 +702,18 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
 }
 
 /** Let the bot make any pending promotion choice (used by the store after every change). */
-export function runBotPromotions(state: GameState, me: PlayerId = 'bot'): GameState {
+export function runBotPromotions(
+  state: GameState,
+  me: PlayerId = 'bot',
+  record?: (action: Action) => void,
+): GameState {
   let current = state;
   for (let guard = 0; guard < 5; guard += 1) {
     const action = choosePromotion(current, me);
     if (!action) break;
     const next = applyAction(current, action);
     if (next === current) break;
+    record?.(action);
     current = next;
   }
   return current;
@@ -1266,13 +1276,18 @@ export function chooseSetupAction(state: GameState, me: PlayerId): Action | null
 }
 
 /** Run every setup step the bot can take right now (used when a game is created). */
-export function runBotSetup(state: GameState, me: PlayerId = 'bot'): GameState {
+export function runBotSetup(
+  state: GameState,
+  me: PlayerId = 'bot',
+  record?: (action: Action) => void,
+): GameState {
   let current = state;
   for (let guard = 0; guard < 60; guard += 1) {
     const action = chooseSetupAction(current, me);
     if (!action) break;
     const next = applyAction(current, action);
     if (next === current) break;
+    record?.(action);
     current = next;
   }
   return current;

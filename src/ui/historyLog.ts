@@ -43,7 +43,14 @@ export function turnTitle(turn: LogTurn, names: Record<LogPlayer, string>): stri
 /** The whole game as text: a header, then each turn with its lines. Engine names are kept so lines stay unambiguous. */
 export function exportLogText(
   log: readonly string[],
-  info: { deckNames?: Partial<Record<LogPlayer, string>>; seed?: number; winner?: LogPlayer | null; date?: Date },
+  info: {
+    deckNames?: Partial<Record<LogPlayer, string>>;
+    seed?: number;
+    winner?: LogPlayer | null;
+    date?: Date;
+    /** The recorded game (seed, options, actions), written last as one JSON line for scripts/replay.mjs. */
+    replay?: unknown;
+  },
 ): string {
   const names: Record<LogPlayer, string> = { player: 'player (You)', bot: 'bot (Opponent)' };
   const out = ['PTCG game log'];
@@ -56,5 +63,6 @@ export function exportLogText(
     out.push('', `=== ${turnTitle(turn, names)} ===`);
     for (const { line } of turn.lines) out.push(`  ${line}`);
   }
+  if (info.replay !== undefined) out.push('', `Replay: ${JSON.stringify(info.replay)}`);
   return out.join('\n') + '\n';
 }

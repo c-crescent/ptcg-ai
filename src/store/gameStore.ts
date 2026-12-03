@@ -1,6 +1,11 @@
 import { resetAnimationQueue, setAnimationsEnabled, waitForAnimations } from '../ui/animationQueue';
 import { create } from 'zustand';
-import { applyAction, createInitialState, type Action } from '../engine/actions';
+import {
+  applyAction,
+  createInitialState,
+  type Action,
+  type NewGameOptions,
+} from '../engine/actions';
 import { requestBotAction } from '../ai/botClient';
 import { actingPlayer, runBotPromotions, runBotSearch, runBotSetup } from '../ai/bot';
 import { CARD_DB } from '../cards/data';
@@ -127,7 +132,7 @@ function pushHistory(history: string[][], deck: string[]): string[][] {
  * after a Knock Out is paced separately (resolveBotPromotions).
  */
 function settle(state: GameState): GameState {
-  if (state.phase === 'setup') return runBotSetup(state);
+  if (state.phase === 'setup') return runBotSetup(state, 'bot', record);
   // A deck search or choice of the bot's own is answered at once (the pacing is between its actions).
   if (
     state.pendingSearch?.player === 'bot' ||
@@ -135,9 +140,40 @@ function settle(state: GameState): GameState {
     state.pendingAttach?.player === 'bot' ||
     state.pendingConfirm?.player === 'bot'
   ) {
-    return runBotSearch(state);
+    return runBotSearch(state, 'bot', record);
   }
   return state;
+}
+
+/**
+ * The game being played, as a replay: how it was created and every action applied, in order (both players', the
+ * bot's setup, searches and promotions included). Exported with the log, so the exact game can be played back
+ * (scripts/replay.mjs). Kept outside the store: it changes with every action and nothing renders it.
+ */
+export interface Replay {
+  seed: number;
+  options: NewGameOptions;
+  actions: Action[];
+}
+let replay: Replay = { seed: 0, options: {}, actions: [] };
+export const currentReplay = (): Replay => replay;
+
+function record(action: Action): void {
+  replay.actions.push(action);
+}
+
+/** A new game, recorded from its start. */
+function newGame(options: NewGameOptions = {}): GameState {
+  const seed = newSeed();
+  replay = { seed, options, actions: [] };
+  return runBotSetup(createInitialState(seed, options), 'bot', record);
+}
+
+/** An action applied to the game, recorded when the engine accepts it. */
+function apply(state: GameState, action: Action): GameState {
+  const next = applyAction(state, action);
+  if (next !== state) record(action);
+  return next;
 }
 
 /**
@@ -279,7 +315,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     setDeckName: (name) => set({ deckName: name }),
 
     dispatch: (action) => {
-      set((current) => ({ state: settle(applyAction(current.state, action)) }));
+      set((current) => ({ state: settle(apply(current.state, action)) }));
       afterChange();
     },
 
@@ -287,7 +323,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       gameGeneration += 1;
       resetAnimationQueue();
       set((current) => ({
-        state: runBotSetup(createInitialState(newSeed(), { playerDeck: current.deck })),
+        state: newGame({ playerDeck: current.deck }),
         battleDecks: null,
         view: 'play',
         busy: false,
@@ -298,13 +334,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       gameGeneration += 1;
       resetAnimationQueue();
       set({
-        state: runBotSetup(
-          createInitialState(newSeed(), {
-            playerDeck: playerCards,
-            botDeck: botCards,
-            deckNames: { bot: botName },
-          }),
-        ),
+        state: newGame({ playerDeck: playerCards, botDeck: botCards, deckNames: { bot: botName } }),
         battleDecks: { player: playerCards, bot: botCards, botName },
         view: 'board',
         busy: false,
@@ -322,14 +352,12 @@ export const useGameStore = create<GameStore>((set, get) => {
       gameGeneration += 1;
       resetAnimationQueue();
       set({
-        state: runBotSetup(
-          createInitialState(newSeed(), {
-            playerDeck: decks.player,
-            botDeck: decks.bot,
-            deckNames: { bot: decks.botName },
-            tiebreaker: true,
-          }),
-        ),
+        state: newGame({
+          playerDeck: decks.player,
+          botDeck: decks.bot,
+          deckNames: { bot: decks.botName },
+          tiebreaker: true,
+        }),
         busy: false,
       });
     },
@@ -337,7 +365,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     endTurn: async () => {
       const current = get().state;
       if (current.turn !== 'player' || current.phase !== 'main') return;
-      set({ state: settle(applyAction(current, { type: 'EndTurn', player: 'player' })) });
+      set({ state: settle(apply(current, { type: 'EndTurn', player: 'player' })) });
       afterChange();
     },
 
@@ -355,7 +383,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         if (state.turn !== 'bot' || state.phase !== 'main' || actingPlayer(state) !== 'bot') break;
         const action = await requestBotAction(state, 'bot');
         if (generation !== gameGeneration) return;
-        set((current) => ({ state: settle(applyAction(current.state, action)) }));
+        set((current) => ({ state: settle(apply(current.state, action)) }));
         if (action.type === 'EndTurn') break;
       }
       set({ busy: false });
@@ -368,7 +396,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const generation = gameGeneration;
       await botPause();
       if (generation !== gameGeneration) return;
-      set((current) => ({ state: runBotPromotions(current.state) }));
+      set((current) => ({ state: runBotPromotions(current.state, 'bot', record) }));
       set({ busy: false });
       afterChange();
     },

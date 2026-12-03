@@ -16,6 +16,9 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 | `npm run smoke` | Headless Chromium plays the first turns of a game, also with the bot worker blocked. Needs `npx playwright install chromium` the first time. Output goes to `.smoke/` |
 | `npm run build-cards` | `data/cards.json` (+ `card-extras.json`) → `src/cards/cards.json` |
 | `npm run fetch-cards` / `fetch-card-extras` | Re-download card data into `data/` (network) |
+| `PAR_DECK=… PAR_OPP=… node scripts/tune-par.mjs 1000 1000 4 <label>` | Self-play: 1000 games on 4 cores, written to `.tune/<label>.jsonl` (about 1 min) |
+| `node scripts/compare-par.mjs <labelA> <labelB>` | Paired comparison of two runs on the same seeds: the difference with its paired error at 100/200/300/500/1000 games. About half the error of comparing the two win rates, so screen a change at 200–300 games |
+| `node scripts/replay.mjs <exported-log.txt> [turn]` | Plays back a game exported from the board (its `Replay:` line) to the start of a turn, prints the position and what the current bot does from there |
 | `npm run sync` | Adds a placeholder entry to `src/opponents/ai-profiles.json` for each deck in `src/opponents/decks/` that lacks one |
 
 `vite.config.ts` sets `isolate: false` for tests, so test files share module state in a worker. Don't depend on module-level mutable state in tests, and reset it if you touch any.

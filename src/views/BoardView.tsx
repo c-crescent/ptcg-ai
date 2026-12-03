@@ -14,7 +14,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { useGameStore } from '../store/gameStore';
+import { currentReplay, useGameStore } from '../store/gameStore';
 import { CARD_DB, damageLabel } from '../cards/data';
 import { ImpactBurst } from '../ui/ImpactBurst';
 import { burstMs } from '../ui/burstLevel';
@@ -1861,9 +1861,7 @@ function AttachBar() {
         }`}
       >
         <div className="min-w-0">
-          <div className="ui-eyebrow text-amber-300">
-            {held.source}
-          </div>
+          <div className="ui-eyebrow text-amber-300">{held.source}</div>
           <div className="text-xs leading-snug text-slate-200">
             {targetName
               ? anyLeft
@@ -1965,9 +1963,7 @@ function ConfirmBar() {
         }`}
       >
         <div className="min-w-0">
-          <div className="ui-eyebrow text-amber-300">
-            {title}
-          </div>
+          <div className="ui-eyebrow text-amber-300">{title}</div>
           <div className="text-xs leading-snug text-slate-200">
             {confirm.prompt.replace(
               /\[([A-Z])\]/g,
@@ -2066,9 +2062,7 @@ function ChoiceBar() {
         }`}
       >
         <div className="min-w-0">
-          <div className="ui-eyebrow text-amber-300">
-            {choice.source}
-          </div>
+          <div className="ui-eyebrow text-amber-300">{choice.source}</div>
           <div className="text-xs leading-snug text-slate-200">{choice.prompt}</div>
         </div>
         {choice.max > 1 && !choice.energyCost && (
@@ -2744,8 +2738,14 @@ function TurnControls() {
       : phase === 'game-over'
         ? null
         : turn === 'player'
-          ? { label: `Your turn · ${turnNumber}`, tone: 'text-sky-200 border-sky-400/50 bg-sky-400/10' }
-          : { label: `Opponent · ${turnNumber}`, tone: 'text-amber-200 border-amber-400/50 bg-amber-400/10' };
+          ? {
+              label: `Your turn · ${turnNumber}`,
+              tone: 'text-sky-200 border-sky-400/50 bg-sky-400/10',
+            }
+          : {
+              label: `Opponent · ${turnNumber}`,
+              tone: 'text-amber-200 border-amber-400/50 bg-amber-400/10',
+            };
 
   return (
     <div
@@ -2759,7 +2759,11 @@ function TurnControls() {
         <div
           className={`${portrait ? 'self-end' : 'self-center'} whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${status.tone}`}
         >
-          {portrait ? (turn === 'player' && phase !== 'setup' ? 'You' : status.label.split(' · ')[0]) : status.label}
+          {portrait
+            ? turn === 'player' && phase !== 'setup'
+              ? 'You'
+              : status.label.split(' · ')[0]
+            : status.label}
         </div>
       )}
       {/* The captions grow to the left, into the empty space beside the Actives, rather than wrap to the column. */}
@@ -3331,7 +3335,7 @@ function formatLogLine(line: string): { who: 'player' | 'bot' | null; text: stri
   return { who: who ?? null, text: text.charAt(0).toUpperCase() + text.slice(1) };
 }
 
-/** Downloads the game's history as a text file (turns, decks and seed), to share test games. */
+/** Downloads the game's history as a text file (turns, decks, seed and the replay), to share test games. */
 function exportHistory(): void {
   const state = useGameStore.getState().state;
   const text = exportLogText(state.log, {
@@ -3339,6 +3343,8 @@ function exportHistory(): void {
     seed: state.seed,
     winner: state.winner,
     date: new Date(),
+    // (The recorded game, when it is this one: a game started before the page loaded has none.)
+    replay: currentReplay().seed === state.seed ? currentReplay() : undefined,
   });
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
   const a = document.createElement('a');
