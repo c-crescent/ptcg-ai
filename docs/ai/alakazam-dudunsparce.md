@@ -96,6 +96,7 @@ User's instruction: Run Away Draw, Teleporter and recovery keep freeing the Benc
 
   The late-game part costs about 2 points against Mega Excadrill and Mega Lucario. That's within noise, but it matches the liability rule's reason.
 - **User's decision:** bench Dunsparce late only while the opponent has more than 2 Prizes left (`keepBenchingLateAbove: 2`). The check that benching doesn't lose the game stays. 1,000 games, after the Genesect rules: Mega Excadrill 39.3 (from 42.5), Mega Lucario 49.2 (48.2), Dragapult 42.9 (43.9). Mega Excadrill's −3.2 is just under the noise threshold. Mega Excadrill has Mega Skarmory ex and Boss's Orders to snipe or gust a Benched Dunsparce for its Prizes, so it's the matchup to watch.
+- **Refined by the user:** against decks that hit the Bench themselves, the threshold is higher: more than **3** Prizes. That covers attack damage to the Bench (`benchSnipers`: Mega Skarmory ex in Mega Excadrill, and Basic Box, Mega Lopunny, Slowking) and Dragapult ex's Phantom Dive. Elsewhere it stays at more than 2. The setting is now `keepBenchingLate: [{ above, when }]`, where the first entry that holds applies. 1,000 games: Mega Excadrill 42.4 (back from 39.3), Mega Lucario 49.2, Dragapult 42.3.
 
 ## Digging for the KO (built 2026-12-03)
 - `drawsToCome` counts the cards the hand can still gain this turn, net of what's played for them:

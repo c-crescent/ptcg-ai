@@ -784,8 +784,12 @@ describe('Genesect and the ACE SPEC (Alakazam Dudunsparce)', () => {
 
 describe('Dunsparce late in the game (Alakazam Dudunsparce)', () => {
   /** Whether Dunsparce may be benched late, with the opponent at this many Prizes. */
-  const late = (theirPrizes: number) => {
+  const late = (theirPrizes: number, against?: string) => {
     const state = game(mon('Alakazam', 1), [mon('Abra')], [DUNSPARCE], 300);
+    if (against) {
+      const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
+      state.deckLists = { player: deckOf(against), bot: deckOf(DECK) };
+    }
     state.players.bot.prizes = state.players.bot.prizes.slice(0, 2); // late: the bot is close too
     state.players.player.prizes = state.players.player.prizes.slice(0, theirPrizes);
     return mayBench(state, 'bot', alakazam, CARD_DB[DUNSPARCE]);
@@ -793,6 +797,13 @@ describe('Dunsparce late in the game (Alakazam Dudunsparce)', () => {
 
   it('is benched while the opponent has more than 2 Prizes left', () => {
     expect(late(3)).toBe(true);
+  });
+
+  it('needs more than 3 against decks that hit the Bench (Mega Excadrill, Dragapult)', () => {
+    expect(late(3, 'Mega Excadrill')).toBe(false);
+    expect(late(3, 'Dragapult')).toBe(false);
+    expect(late(4, 'Mega Excadrill')).toBe(true);
+    expect(late(3, 'Mega Lucario')).toBe(true);
   });
 
   it('is held with 2 or fewer', () => {

@@ -371,9 +371,9 @@ export interface DeckStrategy {
   keepBenching?: CardName[];
   /**
    * Late in the game, `keepBenching` cards that are liabilities (an easy gust for Prizes) are still benched while the
-   * opponent has more than this many Prizes left. Left out: not late.
+   * opponent has more than `above` Prizes left: the first entry whose `when` holds. Left out: not late.
    */
-  keepBenchingLateAbove?: number;
+  keepBenchingLate?: { above: number; when?: Condition; note?: string }[];
   /** Energy goes to preparing a main attacker before arming a secondary one, unless that gets a Knock Out. */
   buildMainFirst?: boolean;
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */

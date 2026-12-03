@@ -4,6 +4,7 @@ import { other } from '../engine/actions';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { boardSlots, growsInto, isLateGame, isLiability } from './plan';
 import { givesUpTheGame } from './prizeMap';
+import { holds } from './conditions';
 import { gustTarget, purposesOf, settingUp } from './situation';
 import type { DeckStrategy } from './strategy/types';
 
@@ -116,10 +117,11 @@ export const mayBench = (
   !isLateGame(state) ||
   !isLiability(plan, card) ||
   // A deck that sets up all game (`keepBenching`) still benches these late while the opponent is far enough from
-  // their last Prizes (`keepBenchingLateAbove`), unless that loses the game.
+  // their last Prizes (`keepBenchingLate`), unless that loses the game.
   (!!plan.keepBenching?.includes(card.name) &&
-    plan.keepBenchingLateAbove !== undefined &&
-    state.players[other(me)].prizes.length > plan.keepBenchingLateAbove &&
+    state.players[other(me)].prizes.length >
+      (plan.keepBenchingLate?.find((entry) => holds(state, me, plan, entry.when))?.above ??
+        Infinity) &&
     !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length })) ||
   state.players[me].bench.length === 0 ||
   (abilityNeeded(state, me, plan, card.name) &&
