@@ -59,4 +59,4 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 
 ## Missing features to build
 1. Matchup conditions: the opponent has [N] / Tera / snipe or counter-placement cards.
-3. Evaluating `prizesLeft` (Special Red Card).
+2. Evaluating `prizesLeft` (Special Red Card).
