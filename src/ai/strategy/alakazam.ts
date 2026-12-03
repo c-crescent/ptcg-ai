@@ -208,6 +208,21 @@ export const alakazam: DeckStrategy = {
     { card: 'Mist Energy', to: 'Alakazam' },
     { card: 'Enriching Energy', to: 'Dunsparce', note: 'Draw 4; Run Away Draw shuffles it back' },
     { card: 'Enriching Energy', to: 'Dudunsparce' },
+    // Without a Dunsparce line in play: still worth its 4 cards while setting up or on a small hand, onto anything
+    // but Alakazam (Powerful Hand needs [P]). Clefairy ex first (Full Moon Rondo uses the [C]), then the Abra line.
+    ...[
+      "Lillie's Clefairy ex",
+      'Abra',
+      'Kadabra',
+      'Genesect',
+      'Elgyem',
+      'Shaymin',
+      'Fezandipiti ex',
+    ].map((to) => ({
+      card: 'Enriching Energy',
+      to,
+      when: { any: [{ settingUp: true }, { handSize: { max: 3 } }] },
+    })),
     { card: "Lillie's Pearl", to: "Lillie's Clefairy ex" },
     { card: "Lillie's Pearl", to: 'Genesect', note: 'Any Tool turns on ACE Nullifier' },
     { card: 'Handheld Fan', to: 'Genesect' },

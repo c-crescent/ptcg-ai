@@ -27,6 +27,7 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
   - **No way to an Alakazam yet:** no Alakazam or Kadabra in play and no Rare Candy in hand. With fewer than 3 of the Abra line in play, Hilda takes Telepathic Psychic Energy first (it benches 2 more Abra).
   - **Enough Abra out:** 3 of the line in play, or fewer once the deck has no Abra left to make 3. Hilda takes Enriching Energy first, to draw into the rest of the board. An Alakazam with Energy also still triggers it.
   - **Results (200 games):** Mega Excadrill 30.0, Mega Lucario 35.5, Dragapult 35.0. Within noise.
+- Enriching Energy without a Dunsparce line in play (user's call): while setting up, or on a hand of 3 or fewer, it goes on anything but Alakazam. Order: Clefairy ex (Full Moon Rondo uses the [C]), Abra, Kadabra, Genesect, then the rest. Attach rules are tried in order, so Telepathic → Abra and Enriching → Dunsparce/Dudunsparce still come first. 200 games: Mega Excadrill 29.5, Mega Lucario 34.5, Dragapult 34.5. Each step is within noise, but Mega Lucario has drifted from 39.0 to 34.5 over the last three changes.
 - Night Stretcher is for getting an Energy back. ⚠️
 
 ## Supporters and Items

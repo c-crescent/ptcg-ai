@@ -487,3 +487,32 @@ describe('Hilda (Alakazam Dudunsparce)', () => {
     expect(at([], [mon('Abra'), mon('Abra')])).toBe(false); // 3 Abra out
   });
 });
+
+describe('Enriching Energy without a Dunsparce line (Alakazam Dudunsparce)', () => {
+  const ENRICHING = named('Enriching Energy');
+  const attached = (active: PokemonInPlay, bench: PokemonInPlay[], hand: string[]) => {
+    const state = game(active, bench, hand, 300);
+    for (let i = 0, now = state; i < 12 && now.turn === 'bot'; i += 1) {
+      const action = chooseAction(now, 'bot');
+      if (action.type === 'AttachEnergy') return action;
+      if (action.type === 'Attack' || action.type === 'EndTurn') return null;
+      now = applyAction(now, action);
+    }
+    return null;
+  };
+
+  it('goes on a Benched Abra while setting up', () => {
+    const action = attached(mon('Abra'), [mon('Abra')], [ENRICHING]);
+    expect(action).toMatchObject({ cardId: ENRICHING });
+  });
+
+  it('goes on Clefairy ex before the Abra line', () => {
+    const action = attached(mon('Abra'), [mon('Abra'), mon("Lillie's Clefairy ex")], [ENRICHING]);
+    expect(action).toMatchObject({ cardId: ENRICHING, target: 1 });
+  });
+
+  it('never goes on Alakazam', () => {
+    const action = attached(mon('Alakazam'), [], [ENRICHING]);
+    expect(action === null || action.target !== 'active').toBe(true);
+  });
+});
