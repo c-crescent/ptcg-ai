@@ -318,10 +318,22 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
     copies.set(CARD_DB[choice.cardId].name, n + 1);
     copyOf.set(choice.index, n);
   }
+  // (Scored once per card and copy: the sort would otherwise score each card at every comparison.)
+  const scores = new Map<string, number>();
   const score = (cardId: string, copy = 0) => {
-    if (bossWanted && CARD_DB[cardId].name === "Boss's Orders") return -1000;
-    if (plan) return searchScore(state, me, plan, cardId, toHand, copy, search.source);
-    return CARD_DB[cardId].supertype === 'Pokemon' ? 204.5 : otherScore(state, me, cardId);
+    const key = `${cardId}|${copy}`;
+    const known = scores.get(key);
+    if (known !== undefined) return known;
+    const value =
+      bossWanted && CARD_DB[cardId].name === "Boss's Orders"
+        ? -1000
+        : plan
+          ? searchScore(state, me, plan, cardId, toHand, copy, search.source)
+          : CARD_DB[cardId].supertype === 'Pokemon'
+            ? 204.5
+            : otherScore(state, me, cardId);
+    scores.set(key, value);
+    return value;
   };
   choices.sort(
     (a, b) => score(a.cardId, copyOf.get(a.index)) - score(b.cardId, copyOf.get(b.index)),

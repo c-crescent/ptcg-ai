@@ -1,45 +1,78 @@
-// Parallel self-play sweep: runs src/ai/tune/par.test.ts in several processes and adds the shards up.
+// Parallel self-play sweep: builds src/ai/tune/record.ts once (Vite, SSR) and plays the games in worker threads
+// that each take the next game as they finish one.
 //   node scripts/tune-par.mjs [n=1000] [seed=1000] [jobs=4] [label]
 // Env passes through (EXP=... for experiment switches, PAR_DECK / PAR_OPP for the decks).
 // Writes every game to .tune/<label>.jsonl and prints a summary.
-import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { Worker } from 'node:worker_threads';
 
 const [n = 1000, seed = 1000, jobs = 4, label = `run-${Date.now()}`] = process.argv.slice(2);
 const N = Number(n);
 // Hard cap: never more than 10 cores.
 const J = Math.min(10, Math.max(1, Number(jobs)));
-const per = Math.ceil(N / J);
+const subject = process.env.PAR_DECK ?? 'Dragapult';
+const opponent = process.env.PAR_OPP ?? 'Mega Lucario';
 
-function shard(from, to) {
-  return new Promise((resolve, reject) => {
-    const child = spawn('npx', ['vitest', 'run', 'src/ai/tune/par.test.ts'], {
-      env: { ...process.env, PAR: '1', PAR_FROM: String(from), PAR_TO: String(to), PAR_SEED: String(seed) },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let out = '';
-    let err = '';
-    child.stdout.on('data', (d) => (out += d));
-    child.stderr.on('data', (d) => (err += d));
-    child.on('close', (code) => {
-      const games = out
-        .split('\n')
-        .filter((l) => l.startsWith('GAME '))
-        .map((l) => JSON.parse(l.slice(5)));
-      if (games.length !== to - from) reject(new Error(`shard ${from}-${to}: ${games.length} games, code ${code}\n${out.slice(-3000)}\n${err.slice(-3000)}`));
-      else resolve(games);
-    });
+/** The newest modification time under these paths (the sources the build is made from). */
+function newest(paths) {
+  let most = 0;
+  for (const path of paths) {
+    const stat = statSync(path);
+    if (stat.isDirectory()) most = Math.max(most, newest(readdirSync(path).map((name) => join(path, name))));
+    else most = Math.max(most, stat.mtimeMs);
+  }
+  return most;
+}
+
+/** A build of record.ts, made again only when a source is newer. Built aside and moved in, so runs can share it. */
+async function bundle() {
+  const dir = resolve('.tune/build');
+  const file = join(dir, 'record.js');
+  let built = 0;
+  try {
+    built = statSync(file).mtimeMs;
+  } catch {}
+  if (built > newest(['src', 'package.json'])) return file;
+  const { build } = await import('vite');
+  const temp = resolve(`.tune/build-${process.pid}`);
+  await build({
+    configFile: false,
+    publicDir: false,
+    logLevel: 'warn',
+    build: { ssr: 'src/ai/tune/record.ts', outDir: temp, emptyOutDir: true, minify: false },
   });
+  rmSync(dir, { recursive: true, force: true });
+  renameSync(temp, dir);
+  return file;
 }
 
 const t0 = Date.now();
-const shards = [];
-for (let j = 0; j < J; j += 1) {
-  const from = j * per;
-  const to = Math.min(N, from + per);
-  if (from < to) shards.push(shard(from, to));
-}
-const games = (await Promise.all(shards)).flat().sort((a, b) => a.i - b.i);
+const file = await bundle();
+const games = [];
+let next = 0;
+await Promise.all(
+  Array.from({ length: Math.min(J, N) }, () =>
+    new Promise((done, fail) => {
+      const worker = new Worker(new URL('./par-worker.mjs', import.meta.url), {
+        workerData: { bundle: file, subject, opponent, seed: Number(seed) },
+      });
+      const give = () => worker.postMessage(next < N ? next++ : null);
+      worker.on('message', (message) => {
+        if (message.error) {
+          fail(new Error(`game ${message.index}: ${message.error}`));
+          worker.terminate();
+          return;
+        }
+        if (message.game) games.push(message.game);
+        give();
+      });
+      worker.on('error', fail);
+      worker.on('exit', () => done());
+    }),
+  ),
+);
+games.sort((a, b) => a.i - b.i);
 mkdirSync('.tune', { recursive: true });
 writeFileSync(`.tune/${label}.jsonl`, games.map((g) => JSON.stringify(g)).join('\n') + '\n');
 const rate = (gs) => (100 * gs.filter((g) => g.won).length) / Math.max(1, gs.length);

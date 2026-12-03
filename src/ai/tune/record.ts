@@ -1,0 +1,135 @@
+import { applyAction, createInitialState } from '../../engine/actions';
+import { CARD_DB } from '../../cards/data';
+import type { GameState, PlayerId } from '../../engine/types';
+import { OPPONENT_DECKS } from '../../opponents';
+import { actingPlayer, chooseAction, runBotSetup } from '../bot';
+
+/**
+ * One self-play game with the same seating and seeds as harness.playGame, recorded for analysis: the result and a
+ * few counts. Played by scripts/tune-par.mjs (through scripts/par-worker.mjs, on a build of this file) and by the
+ * par.test.ts shard.
+ */
+const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
+
+export interface Record_ {
+  i: number;
+  seed: number;
+  first: boolean;
+  won: boolean | null;
+  turns: number;
+  pf: number; // Prizes the subject took
+  pa: number; // Prizes the opponent took
+  atk: Record<string, number>; // the subject's attacks by name
+  oatk: Record<string, number>; // the opponent's attacks by name
+  dive1: number; // the subject's own turn of the first Phantom Dive (0: none)
+  lost: Record<string, number>; // the subject's Pokemon Knocked Out, by name
+  took: Record<string, number>; // the opponent's Pokemon Knocked Out, by name
+  ended: string; // 'prizes' | 'benchout' | 'deckout' | ''
+  sup: Record<string, number>; // the subject's Trainers played
+  how: Record<string, number>; // the subject's Pokemon Knocked Out: 'name@active' (Active when the opponent's turn began) or 'name@bench'
+  mega1: number; // the turn number the opponent first had a Mega Lucario ex in play (0: never)
+  drag1: number; // the subject's own turn of its first Dragapult ex in play (0: never)
+  abil: Record<string, number>; // the subject's Abilities used
+  ret: Record<string, number>; // the subject's retreats: 'from>to', and 'energy' for Energy discarded by them
+  hammer?: Record<string, number>;
+  board?: Record<string, Record<string, number>>;
+  hand?: Record<string, Record<string, number>>; // the subject's hand by name at the start of its own turns 1-3 // the subject's Pokemon in play by name at the end of its own turns 1-3 // where the subject's Crushing Hammers are at the end: deck, hand, prizes, discard
+}
+
+export function playRecorded(subject: string, opponent: string, index: number, baseSeed: number): Record_ {
+  const first = index % 2 === 0;
+  const seat: PlayerId = (index >> 1) % 2 === 0 ? 'player' : 'bot';
+  const other: PlayerId = seat === 'player' ? 'bot' : 'player';
+  const seed = baseSeed + index;
+  const decks = { [seat]: deckOf(subject), [other]: deckOf(opponent) } as Record<PlayerId, string[]>;
+  let state: GameState = createInitialState(seed, {
+    playerDeck: decks.player,
+    botDeck: decks.bot,
+    deckNames: { [seat]: subject, [other]: opponent } as Partial<Record<PlayerId, string>>,
+  });
+  state = applyAction(state, { type: 'ChooseFirst', player: state.setup!.coinWinner, first: first ? seat : other });
+  state = runBotSetup(runBotSetup(state, 'player'), 'bot');
+  const rec: Record_ = {
+    i: index, seed, first, won: null, turns: 0, pf: 0, pa: 0, atk: {}, oatk: {}, dive1: 0, lost: {}, took: {}, ended: '', sup: {}, how: {}, mega1: 0, drag1: 0, abil: {}, ret: {},
+  };
+  let benchAtStart = new Set<string>();
+  const inc = (m: Record<string, number>, k: string) => (m[k] = (m[k] ?? 0) + 1);
+  let myTurns = 0;
+  let lastKey = '';
+  for (let steps = 0; state.phase !== 'game-over' && steps < 4000; steps += 1) {
+    const key = `${state.turn}:${state.turnNumber}`;
+    if (key !== lastKey && state.turn === seat && state.phase === 'main') {
+      lastKey = key;
+      myTurns += 1;
+      if (myTurns <= 3) {
+        const counts: Record<string, number> = {};
+        for (const id of state.players[seat].hand) inc(counts, CARD_DB[id].name);
+        (rec.hand ??= {})[myTurns] = counts;
+      }
+    }
+    if (key !== lastKey && state.turn === other && state.phase === 'main') {
+      lastKey = key;
+      benchAtStart = new Set(state.players[seat].bench.map((p) => p.instanceId));
+      if (myTurns >= 1 && myTurns <= 3) {
+        const counts: Record<string, number> = {};
+        for (const p of [state.players[seat].active, ...state.players[seat].bench]) if (p) inc(counts, p.card.name);
+        (rec.board ??= {})[myTurns] = counts;
+      }
+    }
+    const inPlay = (p: PlayerId) => [state.players[p].active, ...state.players[p].bench].filter((x) => !!x);
+    if (!rec.mega1 && inPlay(other).some((p) => p!.card.name === 'Mega Lucario ex')) rec.mega1 = state.turnNumber;
+    if (!rec.drag1 && inPlay(seat).some((p) => p!.card.name === 'Dragapult ex')) rec.drag1 = myTurns;
+    const who = actingPlayer(state);
+    const action = chooseAction(state, who);
+    if (action.type === 'Attack' && state.turn === who) {
+      const name = state.players[who].active?.card.attacks?.[action.attackIndex]?.name ?? '?';
+      inc(who === seat ? rec.atk : rec.oatk, name);
+      if (who === seat && name === 'Phantom Dive' && !rec.dive1) rec.dive1 = myTurns;
+    }
+    if (action.type === 'UseTrainer' && who === seat) inc(rec.sup, CARD_DB[action.cardId].name);
+    if (action.type === 'UseAbility' && who === seat) {
+      const p = action.target === 'active' ? state.players[seat].active : state.players[seat].bench[action.target];
+      inc(rec.abil, p?.card.abilities?.[action.abilityIndex]?.name ?? '?');
+    }
+    if (action.type === 'Retreat' && who === seat) {
+      const from = state.players[seat].active;
+      const to = state.players[seat].bench[action.benchIndex];
+      inc(rec.ret, `${from?.card.name}>${to?.card.name}`);
+    }
+    const before = state;
+    const next = applyAction(state, action);
+    if (next === state) throw new Error(`rejected action, seed ${seed}`);
+    if (action.type === 'Retreat' && who === seat) {
+      const lost = next.players[seat].discard.length - state.players[seat].discard.length;
+      if (lost > 0) rec.ret.energy = (rec.ret.energy ?? 0) + lost;
+    }
+    state = next;
+    // Knock Outs: Pokemon that left play into the discard pile (not shuffled or returned to hand).
+    for (const [side, m] of [
+      [seat, rec.lost],
+      [other, rec.took],
+    ] as const) {
+      const was = [before.players[side].active, ...before.players[side].bench].filter((x) => !!x);
+      const now = new Set([state.players[side].active, ...state.players[side].bench].filter((x) => !!x).map((p) => p!.instanceId));
+      const prizeDrop = before.players[side === seat ? other : seat].prizes.length - state.players[side === seat ? other : seat].prizes.length;
+      if (prizeDrop <= 0) continue;
+      for (const p of was) {
+        if (now.has(p!.instanceId)) continue;
+        inc(m, p!.card.name);
+        if (side === seat) inc(rec.how, `${p!.card.name}@${benchAtStart.has(p!.instanceId) ? 'bench' : 'active'}`);
+      }
+    }
+  }
+  const zone = (ids: string[]) => ids.filter((id) => CARD_DB[id].name === 'Crushing Hammer').length;
+  const me = state.players[seat];
+  rec.hammer = { deck: zone(me.deck), hand: zone(me.hand), prizes: zone(me.prizes), discard: zone(me.discard) };
+  const prizesTaken = (p: PlayerId) => 6 - state.players[p].prizes.length;
+  rec.won = state.phase === 'game-over' && state.winner ? state.winner === seat : null;
+  rec.turns = state.turnNumber;
+  rec.pf = prizesTaken(seat);
+  rec.pa = prizesTaken(other);
+  const loser = rec.won ? other : seat;
+  rec.ended =
+    state.phase !== 'game-over' ? '' : prizesTaken(rec.won ? seat : other) >= 6 ? 'prizes' : !state.players[loser].active ? 'benchout' : 'deckout';
+  return rec;
+}
