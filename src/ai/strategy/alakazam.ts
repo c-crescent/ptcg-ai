@@ -85,6 +85,15 @@ const genesectWorks: Condition = {
   ],
 };
 /** A Tera Pokemon in the opponent's cards (Nighttime Mine makes its attacks cost [C] more). */
+/**
+ * A Metal deck, by its Metal Pokemon ex (Mega Excadrill ex, Genesect ex): Lillie's Clefairy ex is Weak to them, an
+ * easy 2 Prizes. Kept off the Bench there: 46.7 to 52.3 against Mega Excadrill at 1000 games (2026-12-03).
+ */
+const metalDeck: Condition = {
+  count: { kind: 'Pokemon', type: 'Metal', ex: true },
+  in: 'remaining',
+  of: 'opponent',
+};
 const teraDeck: Condition = {
   count: { kind: 'Pokemon', tera: true },
   in: 'remaining',
@@ -349,12 +358,17 @@ export const alakazam: DeckStrategy = {
     {
       card: "Lillie's Clefairy ex",
       when: {
-        any: [
-          weakToClefairy,
-          { all: [{ count: 'Alakazam', in: 'play' }, { handShortOfKnockOut: true }] },
-          // With Lillie's Pearl to attach, it is worth only 1 Prize. (The hand floor keeps both the Clefairy and the
-          // Pearl in hand when playing them would cost a Powerful Hand Knock Out: see handAttack.ts.)
-          { count: "Lillie's Pearl", in: 'hand' },
+        all: [
+          { not: metalDeck },
+          {
+            any: [
+              weakToClefairy,
+              { all: [{ count: 'Alakazam', in: 'play' }, { handShortOfKnockOut: true }] },
+              // With Lillie's Pearl to attach, it is worth only 1 Prize. (The hand floor keeps both the Clefairy and the
+              // Pearl in hand when playing them would cost a Powerful Hand Knock Out: see handAttack.ts.)
+              { count: "Lillie's Pearl", in: 'hand' },
+            ],
+          },
         ],
       },
       note: 'Early against big Pokemon Weak to [P] (Dragons by Fairy Zone), with a Pearl to attach, or once Alakazam falls short of the Knock Out',

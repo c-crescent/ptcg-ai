@@ -332,7 +332,7 @@ describe("Lillie's Clefairy ex with Lillie's Pearl (Alakazam Dudunsparce)", () =
   const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
   const turn = (hand: string[], hp: number) => {
     const state = game(mon('Alakazam', 1), [mon('Abra')], hand, hp);
-    state.deckLists = { player: deckOf('Mega Excadrill'), bot: deckOf(DECK) };
+    state.deckLists = { player: deckOf('Hydrapple'), bot: deckOf(DECK) };
     state.turnFlags.energyAttached = true;
     return state;
   };
@@ -965,5 +965,28 @@ describe('Psychic Draw and the deck (Alakazam Dudunsparce)', () => {
     };
     expect(drew(20)).toMatchObject({ type: 'ResolveConfirm', yes: true });
     expect(drew(9)).toMatchObject({ type: 'ResolveConfirm', yes: false });
+  });
+});
+
+describe("Lillie's Clefairy ex against Metal (Alakazam Dudunsparce)", () => {
+  it('is not benched against a Metal deck, even with a Pearl in hand', () => {
+    const benched = (metal: boolean) => {
+      const state = game(
+        mon('Alakazam', 1),
+        [],
+        [named("Lillie's Clefairy ex"), named("Lillie's Pearl")],
+        300,
+      );
+      if (metal) {
+        const excadrill = CARD_LIST.find((c) => c.name === 'Mega Excadrill ex')!;
+        state.players.player.bench = [makeMon(excadrill)];
+      }
+      return (
+        mayBench(state, 'bot', alakazam, CARD_DB[named("Lillie's Clefairy ex")]) &&
+        chooseAction(state, 'bot').type === 'PlayBasicToBench'
+      );
+    };
+    expect(benched(false)).toBe(true);
+    expect(benched(true)).toBe(false);
   });
 });
