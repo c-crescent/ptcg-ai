@@ -1,3 +1,4 @@
+import { alakazam } from './alakazam';
 import { dragapult } from './dragapult';
 import { megaExcadrill } from './megaExcadrill';
 import { megaLucario } from './megaLucario';
@@ -11,11 +12,7 @@ import type { DeckStrategy } from './types';
  *  - liabilities: only to replace the worked-out ones (see types.ts)
  */
 export const DECK_STRATEGIES: DeckStrategy[] = [
-  {
-    deck: 'Alakazam Dudunsparce',
-    board: [],
-    attackers: { main: [], secondary: [] },
-  },
+  alakazam,
   {
     deck: 'Basic Box',
     board: [],
