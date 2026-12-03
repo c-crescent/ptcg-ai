@@ -2,6 +2,7 @@ import { alakazam } from './alakazam';
 import { dragapult } from './dragapult';
 import { megaExcadrill } from './megaExcadrill';
 import { megaLucario } from './megaLucario';
+import { nZoroark } from './nZoroark';
 import type { DeckStrategy } from './types';
 
 /**
@@ -41,11 +42,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
     board: [],
     attackers: { main: [], secondary: [] },
   },
-  {
-    deck: 'N Zoroark',
-    board: [],
-    attackers: { main: [], secondary: [] },
-  },
+  nZoroark,
   {
     deck: 'Slowking',
     board: [],

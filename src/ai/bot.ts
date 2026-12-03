@@ -500,10 +500,18 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     const index = bestCopy({ ...state, pendingChoice: null }, me, attacks);
     return { type: 'ResolveChoice', player: me, picks: [index] };
   }
-  if (choice.handler === 'copyAttack') {
-    const attacks = choice.options.flatMap((option) => (option.kind === 'attack' ? [option] : []));
-    const index = bestCopy({ ...state, pendingChoice: null }, me, attacks);
-    return { type: 'ResolveChoice', player: me, picks: [index] };
+  if (choice.handler === 'subjugatingChains') {
+    // Whoever comes in for the best Knock Out this turn (see `chained` in koPlan.ts), else the first.
+    let pick = 0;
+    let most = -1;
+    choice.options.forEach((_, index) => {
+      const next = applyAction(state, { type: 'ResolveChoice', player: me, picks: [index] });
+      if (next === state || next.pendingChoice) return;
+      const line = bestLine(next, me);
+      const prizes = line ? line.prizes + (line.wins ? 10 : 0) : 0;
+      if (prizes > most) [pick, most] = [index, prizes];
+    });
+    return { type: 'ResolveChoice', player: me, picks: [pick] };
   }
   const plan = planFor(state, me);
   // Rare Candy for a hand attack goes on the Basic it was played for (see `candyTarget`).

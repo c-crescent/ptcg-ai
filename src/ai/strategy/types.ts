@@ -119,6 +119,8 @@ export type Condition =
   | { benchSpace: Range; of?: Side }
   /** The Stadium in play; null for none. */
   | { stadium: CardName | null }
+  /** Who played the Stadium in play; null for none. */
+  | { stadiumOwner: Side | null }
   /** Energy attached to such a Pokemon in play (counting what it provides). */
   | { energyOn: CardSelector; of?: Side; type?: EnergyType; min?: number; max?: number }
   /** Damage on such a Pokemon in play, in HP. */

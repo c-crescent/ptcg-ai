@@ -33,7 +33,9 @@ interface Record_ {
   drag1: number; // the subject's own turn of its first Dragapult ex in play (0: never)
   abil: Record<string, number>; // the subject's Abilities used
   ret: Record<string, number>; // the subject's retreats: 'from>to', and 'energy' for Energy discarded by them
-  hammer?: Record<string, number>; // where the subject's Crushing Hammers are at the end: deck, hand, prizes, discard
+  hammer?: Record<string, number>;
+  board?: Record<string, Record<string, number>>;
+  hand?: Record<string, Record<string, number>>; // the subject's hand by name at the start of its own turns 1-3 // the subject's Pokemon in play by name at the end of its own turns 1-3 // where the subject's Crushing Hammers are at the end: deck, hand, prizes, discard
 }
 
 function play(subject: string, opponent: string, index: number, baseSeed: number): Record_ {
@@ -61,10 +63,20 @@ function play(subject: string, opponent: string, index: number, baseSeed: number
     if (key !== lastKey && state.turn === seat && state.phase === 'main') {
       lastKey = key;
       myTurns += 1;
+      if (myTurns <= 3) {
+        const counts: Record<string, number> = {};
+        for (const id of state.players[seat].hand) inc(counts, CARD_DB[id].name);
+        (rec.hand ??= {})[myTurns] = counts;
+      }
     }
     if (key !== lastKey && state.turn === other && state.phase === 'main') {
       lastKey = key;
       benchAtStart = new Set(state.players[seat].bench.map((p) => p.instanceId));
+      if (myTurns >= 1 && myTurns <= 3) {
+        const counts: Record<string, number> = {};
+        for (const p of [state.players[seat].active, ...state.players[seat].bench]) if (p) inc(counts, p.card.name);
+        (rec.board ??= {})[myTurns] = counts;
+      }
     }
     const inPlay = (p: PlayerId) => [state.players[p].active, ...state.players[p].bench].filter((x) => !!x);
     if (!rec.mega1 && inPlay(other).some((p) => p!.card.name === 'Mega Lucario ex')) rec.mega1 = state.turnNumber;

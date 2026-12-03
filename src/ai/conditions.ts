@@ -7,6 +7,7 @@ import { retreatShortfall } from './moves';
 import { benchNeedsEnergy, boardRecovery, isLateGame } from './plan';
 import { settingUp, usableAttacks } from './situation';
 import { attackOutcome } from './outcome';
+import { bestLine } from './koPlan';
 import { listKnown, threatCards } from './knowledge';
 import { handShort } from './handAttack';
 import { benchCountersThreaten, benchSnipers, disarms, opponentAceSpecUsed } from './matchup';
@@ -92,6 +93,10 @@ export const SUPPORTED = [
   'recoveryBuilds',
   'attackTakes',
   'stadium',
+  'canKnockOut',
+  'stadiumOwner',
+  'damageOn',
+  'canAttack',
 ];
 
 /**
@@ -220,6 +225,29 @@ export function holds(
     return side.bench.length < side.benchLimit === when.benchHasRoom;
   }
   if ('settingUp' in when) return settingUp(state, me) === when.settingUp;
+  if ('canAttack' in when) return (usableAttacks(state, me).length > 0) === when.canAttack;
+  if ('canKnockOut' in when) {
+    // A Knock Out this turn by the best line (see koPlan.ts): on the Active, or on a Benched Pokemon gusted up.
+    const line = bestLine(state, me);
+    if (!line) return false;
+    if (when.canKnockOut === 'any') return true;
+    return (line.gust === null) === (when.canKnockOut === 'active');
+  }
+  if ('damageOn' in when) {
+    // Some such Pokemon in play has damage (in HP) in the range: at least 10 when no range is given.
+    const side = state.players[when.of === 'opponent' ? other(me) : me];
+    return [side.active, ...side.bench].some(
+      (pokemon) =>
+        !!pokemon &&
+        matches(plan, when.damageOn, pokemon.card.id) &&
+        within(pokemon.damageCounters * 10, { min: when.min ?? 10, max: when.max }),
+    );
+  }
+  if ('stadiumOwner' in when) {
+    const owner = state.stadium ? state.stadiumOwner : null;
+    const side = owner === null ? null : owner === me ? 'me' : 'opponent';
+    return side === when.stadiumOwner;
+  }
   if ('stadium' in when)
     return (state.stadium ? CARD_DB[state.stadium].name : null) === when.stadium;
   if ('attacksTwice' in when) return attacksTwice(state, me) === when.attacksTwice;
