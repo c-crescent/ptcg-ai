@@ -319,3 +319,28 @@ export function stepAside(
   }
   return null;
 }
+
+/**
+ * The hand attacker's Stage 1 (Kadabra) in the Active Spot, with no Knock Out of its own this turn (asked after the
+ * Knock Out search): it retreats to a pivot when the Energy already on it pays, to stay safe on the Bench and evolve.
+ * The pivot: the Dunsparce line, then Teleporter Abra, then another 1-Prize Pokemon outside the attacker's line.
+ */
+export function shelter(state: GameState, me: PlayerId, plan: DeckStrategy | null): Action | null {
+  const side = state.players[me];
+  if (!plan?.handAttack || !side.active) return null;
+  const { stage1, stage2 } = line(plan);
+  if (side.active.card.name !== stage1?.name) return null;
+  const lineNames = [stage1?.evolvesFrom, stage1?.name, stage2?.name];
+  const rank = (pokemon: PokemonInPlay) => {
+    if (/Dunsparce/.test(pokemon.card.name)) return 0;
+    if (pokemon.card.abilities?.some((ability) => ability.name === 'Teleporter')) return 1;
+    if (lineNames.includes(pokemon.card.name) || (pokemon.card.prizeValue ?? 1) > 1) return null;
+    return 2;
+  };
+  const pivots = side.bench
+    .map((pokemon, index) => ({ index, rank: rank(pokemon) }))
+    .filter((entry): entry is { index: number; rank: number } => entry.rank !== null)
+    .sort((a, b) => a.rank - b.rank);
+  const pivot = pivots.find((entry) => retreatUnavailableReason(state, me, entry.index) === null);
+  return pivot ? { type: 'Retreat', player: me, benchIndex: pivot.index } : null;
+}

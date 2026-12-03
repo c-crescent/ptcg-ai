@@ -25,6 +25,7 @@ import {
   disarmStep,
   mayCandy,
   maySpend,
+  shelter,
   stepAside,
 } from './handAttack';
 import { threatTo } from './threat';
@@ -1148,6 +1149,9 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   // opponent's Tera attacker out of Energy for its attack.
   const disarm = set ? null : disarmStep(state, me, plan);
   if (disarm) return disarm;
+  // Kadabra with no Knock Out of its own goes back to the Bench to evolve (see `shelter`).
+  const sheltered = set ? null : shelter(state, me, plan);
+  if (sheltered) return beforeLeaving(state, me, sheltered);
   const holding =
     active?.card.name === 'Elgyem' && !!plan && holds(state, me, plan, { disarms: true });
   const retreat = set || holding ? null : planRetreat(state, me);

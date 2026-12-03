@@ -892,3 +892,33 @@ describe('Elgyem and Nighttime Mine against a Tera attacker', () => {
     expect(benched(false)).toBe(false);
   });
 });
+
+describe('Kadabra stays back (Alakazam Dudunsparce)', () => {
+  /** The bot's actions until it attacks or ends the turn. */
+  const turn = (bench: PokemonInPlay[], theirHp: number) => {
+    let state = game(mon('Kadabra', 1), bench, Array(8).fill(named("Boss's Orders")), theirHp);
+    const seen: string[] = [];
+    for (let i = 0; i < 12 && state.turn === 'bot'; i += 1) {
+      const action = chooseAction(state, 'bot');
+      seen.push(action.type);
+      state = applyAction(state, action);
+      if (action.type === 'Attack' || action.type === 'EndTurn') break;
+    }
+    return { seen, active: state.players.bot.active?.card.name };
+  };
+
+  it('uses Super Psy Bolt only for a Knock Out', () => {
+    expect(turn([mon('Abra')], 300).seen).not.toContain('Attack');
+    expect(turn([mon('Abra')], 30).seen).toContain('Attack');
+  });
+
+  it('retreats to a Dunsparce when it has no Knock Out', () => {
+    const { seen, active } = turn([mon('Dunsparce')], 300);
+    expect(seen).toContain('Retreat');
+    expect(active).toBe('Dunsparce');
+  });
+
+  it('does not retreat onto a plain Abra', () => {
+    expect(turn([mon('Abra')], 300).seen).not.toContain('Retreat');
+  });
+});

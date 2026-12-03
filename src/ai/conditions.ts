@@ -198,7 +198,7 @@ export function holds(
     // The Prizes the Active's best attack takes now, with the Energy already attached (nothing from the hand).
     const prizes = Math.max(
       0,
-      ...usableAttacks(state, me).map((entry) => attackOutcome(state, me, entry).prizes),
+      ...usableAttacks(state, me, false).map((entry) => attackOutcome(state, me, entry).prizes),
     );
     return within(prizes, when.attackTakes);
   }

@@ -48,8 +48,11 @@ export function settingUp(state: GameState, me: PlayerId): boolean {
   return !attacking || boardSlots(plan, state, me).some((slot) => slot.occupant !== slot.card);
 }
 
-/** The attacks the Active can use now, its own and borrowed ones. */
-export function usableAttacks(state: GameState, me: PlayerId) {
+/**
+ * The attacks the Active can use now, its own and borrowed ones. `ruled`: only those the plan's `attacks` rules
+ * allow (off when a rule's own condition asks about the attacks, which would ask the rule again).
+ */
+export function usableAttacks(state: GameState, me: PlayerId, ruled = true) {
   const active = state.players[me].active;
   if (!active) return [];
   const own = (active.card.attacks ?? []).flatMap((_, index) => {
@@ -69,7 +72,8 @@ export function usableAttacks(state: GameState, me: PlayerId) {
     );
   return [...own, ...borrowedAttacks(state, active)].filter(
     (entry) =>
-      attackUnavailableReason(state, me, entry.index, entry.benchSource) === null && allowed(entry),
+      attackUnavailableReason(state, me, entry.index, entry.benchSource) === null &&
+      (!ruled || allowed(entry)),
   );
 }
 
