@@ -150,6 +150,33 @@ function verdict(result) {
 
 const signed = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`;
 
+/** Plays the baseline on every opponent and writes its table: win rate overall and by turn order. */
+async function baselineTable(switches) {
+  write();
+  write(`## Baseline: ${switches || 'the committed bot'}`);
+  write();
+  write('| Opponent | Win % | Going first | Going second | Turns | Prizes taken | Prizes given |');
+  write('|---|---|---|---|---|---|---|');
+  const rate = (games) => (100 * games.filter((g) => g.won).length) / Math.max(1, games.length);
+  const mean = (games, key) =>
+    games.reduce((sum, g) => sum + g[key], 0) / Math.max(1, games.length);
+  let total = 0;
+  for (const opponent of SETTINGS.opponents) {
+    const games = [...loadRun(await playRun(switches, opponent)).values()];
+    const win = rate(games);
+    const error = 100 * Math.sqrt(((win / 100) * (1 - win / 100)) / games.length);
+    total += win;
+    write(
+      `| ${opponent} | ${win.toFixed(1)}% ± ${error.toFixed(1)} | ${rate(games.filter((g) => g.first)).toFixed(1)}% | ` +
+        `${rate(games.filter((g) => !g.first)).toFixed(1)}% | ${mean(games, 'turns').toFixed(1)} | ` +
+        `${mean(games, 'pf').toFixed(2)} | ${mean(games, 'pa').toFixed(2)} |`,
+    );
+    saveReport();
+  }
+  write(`| **Average** | **${(total / SETTINGS.opponents.length).toFixed(1)}%** | | | | | |`);
+  saveReport();
+}
+
 // ------------------------------------------------------------------------------------------------------------
 //  The tuning loop
 // ------------------------------------------------------------------------------------------------------------
@@ -170,10 +197,15 @@ write();
 write(`- Code: ${VERSION}`);
 write(`- Opponents: ${SETTINGS.opponents.join(', ')}`);
 write(`- Games per run: ${SETTINGS.games}`);
-write(`- Each cell: win % before → after (change ± error)`);
+if (SETTINGS.variants.length > 0)
+  write(`- Each variant cell: win % before → after (change ± error)`);
 
 let baseline = switchesOf(SETTINGS.alwaysOn);
-let remaining = SETTINGS.variants.map((v) => switchesOf(v));
+let remaining = SETTINGS.variants.map((v) => switchesOf(v)).filter(Boolean);
+
+// The baseline comes first in every report; with no variants, it is the whole run.
+say('Baseline');
+await baselineTable(baseline);
 
 for (let round = 1; remaining.length > 0; round++) {
   write();
@@ -216,7 +248,8 @@ for (let round = 1; remaining.length > 0; round++) {
 write();
 write(`## Result`);
 write();
-write(`Best switches: **${baseline || 'none (keep the committed bot)'}**`);
+if (SETTINGS.variants.length === 0) write(`Baseline only: no switches tried.`);
+else write(`Best switches: **${baseline || 'none (keep the committed bot)'}**`);
 write(`Took ${Math.round((Date.now() - started) / 60000)} minutes.`);
 saveReport();
 say(`Report saved to ${reportFile}`);

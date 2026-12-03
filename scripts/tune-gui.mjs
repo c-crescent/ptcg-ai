@@ -148,7 +148,6 @@ function validate(body) {
   const variants = [
     ...new Set((body.variants ?? []).map((v) => String(v).replace(/\s+/g, '')).filter(Boolean)),
   ];
-  if (variants.length === 0) throw new Error('Pick at least one switch to try');
   const bad = [...variants, ...(body.alwaysOn ?? [])].find((v) => !switchList.test(v));
   if (bad) throw new Error(`"${bad}" is not a switch name (letters, digits, _; commas to combine)`);
   return {
@@ -262,7 +261,9 @@ function reportList() {
       deck: text.match(/^# Auto-tune: (.+)$/m)?.[1] ?? '',
       opponents: text.match(/^- Opponents: (.+)$/m)?.[1] ?? '',
       games: text.match(/^- Games per run: (\d+)/m)?.[1] ?? '',
-      best: text.match(/^Best switches: \*\*(.+)\*\*/m)?.[1] ?? null,
+      best: /^Baseline only/m.test(text)
+        ? 'baseline only'
+        : (text.match(/^Best switches: \*\*(.+)\*\*/m)?.[1] ?? null),
     };
   });
 }
@@ -562,8 +563,10 @@ function save() {
   localStorage.setItem(SAVED, JSON.stringify(current()));
   const c = current();
   $('summary').textContent = c.deck + ' vs ' + (c.opponents.length || 'no') + ' opponent' + (c.opponents.length === 1 ? '' : 's') + ' · ' +
-    c.variants.length + ' variant' + (c.variants.length === 1 ? '' : 's') + ' · ' + c.games + ' games' +
-    (c.alwaysOn.length ? ' · always on: ' + c.alwaysOn.join(', ') : '');
+    (c.variants.length ? c.variants.length + ' variant' + (c.variants.length === 1 ? '' : 's') : 'baseline only') +
+    ' · ' + c.games + ' games' + (c.alwaysOn.length ? ' · always on: ' + c.alwaysOn.join(', ') : '');
+  // No switch to try: the run plays the baseline alone.
+  $('start').textContent = c.variants.length ? '▶ Start' : '▶ Run baseline';
 }
 
 async function init() {
