@@ -392,25 +392,16 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
 
   'Adventure Lantern': {
     unavailable: needsDeck,
-    // One search for each Energy; the deck is shuffled after the second.
+    // One search: up to a Basic Fire and a Basic Lightning Energy, one of each.
     play: (state, player, source) =>
       beginSearch(
         state,
         deckSearch(player, source, {
-          filter: basicEnergy('Fire'),
-          max: 1,
+          filter: { anyOf: [basicEnergy('Fire'), basicEnergy('Lightning')] },
+          max: 2,
           destination: 'hand',
           reveal: true,
-          rest: 'keep',
-          then: {
-            kind: 'search',
-            search: deckSearch(player, source, {
-              filter: basicEnergy('Lightning'),
-              max: 1,
-              destination: 'hand',
-              reveal: true,
-            }),
-          },
+          distinct: 'oneEach',
         }),
       ),
   },
@@ -615,42 +606,39 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
 
   Dawn: {
     unavailable: needsDeck,
-    // One search each, in turn: a Basic, a Stage 1, then a Stage 2 Pokemon.
-    play: (state, player, source) => {
-      const find = (subtype: string, then?: PendingSearch): PendingSearch => ({
-        ...deckSearch(player, source, {
-          filter: { supertype: 'Pokemon', subtype },
-          max: 1,
+    // One search: up to a Basic, a Stage 1 and a Stage 2 Pokemon, one of each.
+    play: (state, player, source) =>
+      beginSearch(
+        state,
+        deckSearch(player, source, {
+          filter: {
+            anyOf: ['Basic', 'Stage 1', 'Stage 2'].map((subtype) => ({
+              supertype: 'Pokemon' as const,
+              subtype,
+            })),
+          },
+          max: 3,
           destination: 'hand',
           reveal: true,
+          distinct: 'oneEach',
         }),
-        then: then ? { kind: 'search', search: then } : undefined,
-      });
-      beginSearch(state, find('Basic', find('Stage 1', find('Stage 2'))));
-    },
+      ),
   },
 
   Hilda: {
     unavailable: needsDeck,
-    // An Evolution Pokemon and an Energy card (any kind), one search each.
+    // One search: up to an Evolution Pokemon and an Energy card (any kind), one of each.
     play: (state, player, source) =>
-      beginSearch(state, {
-        ...deckSearch(player, source, {
-          filter: { supertype: 'Pokemon', evolution: true },
-          max: 1,
+      beginSearch(
+        state,
+        deckSearch(player, source, {
+          filter: { anyOf: [{ supertype: 'Pokemon', evolution: true }, { supertype: 'Energy' }] },
+          max: 2,
           destination: 'hand',
           reveal: true,
+          distinct: 'oneEach',
         }),
-        then: {
-          kind: 'search',
-          search: deckSearch(player, source, {
-            filter: { supertype: 'Energy' },
-            max: 1,
-            destination: 'hand',
-            reveal: true,
-          }),
-        },
-      }),
+      ),
   },
 
   'Night Stretcher': {

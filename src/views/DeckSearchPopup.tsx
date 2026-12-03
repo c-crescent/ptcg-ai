@@ -21,7 +21,7 @@ import {
   distinctKey,
   type SearchChoice,
 } from '../engine/search';
-import type { PendingSearch } from '../engine/types';
+import type { CardFilter, PendingSearch } from '../engine/types';
 import { PeekModal } from '../ui/PeekModal';
 import { usePortrait } from '../ui/usePortrait';
 import { CardPopup } from './PokemonPopup';
@@ -130,6 +130,26 @@ function CarouselCard({
  * can look at in a carousel, those you may take first and the rest greyed out after a divider. The
  * search stays open until you answer it; "Take nothing" is offered only when the effect allows it.
  */
+/** "a, b and c". */
+function listWords(words: string[]): string {
+  return words.length <= 1
+    ? words.join('')
+    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/** A short name for what a filter matches, for "1 Stage 1 Pokémon and 1 Stage 2 Pokémon". */
+function filterLabel(filter: CardFilter): string {
+  if (filter.supertype === 'Pokemon') {
+    const kind = filter.subtype ?? (filter.evolution ? 'Evolution' : '');
+    return `${kind ? `${kind} ` : ''}${filter.type ? `${filter.type} ` : ''}Pokémon`;
+  }
+  if (filter.supertype === 'Energy') {
+    return `${filter.subtype === 'Basic' ? 'Basic ' : ''}${filter.type ? `${filter.type} ` : ''}Energy`;
+  }
+  if (filter.subtype === 'Tool') return 'Pokémon Tool';
+  return filter.subtype ?? filter.name ?? 'card';
+}
+
 export function DeckSearchPopup() {
   const state = useGameStore((s) => s.state);
   const dispatch = useGameStore((s) => s.dispatch);
@@ -261,7 +281,9 @@ export function DeckSearchPopup() {
       ? ', each of a different type'
       : search.distinct === 'trainerKind'
         ? ': 1 Item, 1 Pokémon Tool, 1 Supporter and 1 Stadium'
-        : ''
+        : search.distinct === 'oneEach'
+          ? `: ${listWords((search.filter.anyOf ?? []).map((entry) => `1 ${filterLabel(entry)}`))}`
+          : ''
   }`;
   // "Of different types": once a card is selected, the other cards of its type cannot be chosen.
   const takenTypes = new Set(

@@ -59,23 +59,25 @@ describe('Poké Pad', () => {
 });
 
 describe('Dawn and Hilda', () => {
-  it('Dawn searches a Basic, then a Stage 1, then a Stage 2, one search each', () => {
+  it('Dawn takes a Basic, a Stage 1 and a Stage 2 in one search, at most one of each', () => {
     const dawn = named('Dawn');
     let state = deckWith(withHand(turnState(), 'player', [dawn.id]), [
       'Alakazam',
       'Kadabra',
+      'Abra',
       'Abra',
       'Shaymin',
     ]);
     const pick = (name: string) =>
       state.players.player.deck.findIndex((id) => CARD_DB[id].name === name);
     state = play(state, dawn.id);
-    expect(state.pendingSearch!.filter.subtype).toBe('Basic');
-    state = search(state, [pick('Abra')]);
-    expect(state.pendingSearch!.filter.subtype).toBe('Stage 1');
-    state = search(state, [pick('Kadabra')]);
-    expect(state.pendingSearch!.filter.subtype).toBe('Stage 2');
-    state = search(state, [pick('Alakazam')]);
+    expect(state.pendingSearch!.distinct).toBe('oneEach');
+    // Two Basics are refused: the search stays open.
+    const abras = state.players.player.deck
+      .map((id, index) => (CARD_DB[id].name === 'Abra' ? index : -1))
+      .filter((index) => index >= 0);
+    expect(search(state, abras).pendingSearch).not.toBeNull();
+    state = search(state, [pick('Abra'), pick('Kadabra'), pick('Alakazam')]);
     expect(state.pendingSearch).toBeNull();
     expect(state.players.player.hand.map((id) => CARD_DB[id].name).sort()).toEqual([
       'Abra',
@@ -84,18 +86,23 @@ describe('Dawn and Hilda', () => {
     ]);
   });
 
-  it('Hilda searches an Evolution Pokémon and then an Energy card', () => {
+  it('Hilda takes an Evolution Pokémon and an Energy card in one search', () => {
     const hilda = named('Hilda');
     let state = deckWith(withHand(turnState(), 'player', [hilda.id]), [
       'Kadabra',
       'Psychic Energy',
       'Abra',
     ]);
+    const pick = (name: string) =>
+      state.players.player.deck.findIndex((id) => CARD_DB[id].name === name);
     state = play(state, hilda.id);
-    expect(state.pendingSearch!.filter.evolution).toBe(true);
-    const idx = state.players.player.deck.findIndex((id) => CARD_DB[id].name === 'Kadabra');
-    state = search(state, [idx]);
-    expect(state.pendingSearch!.filter.supertype).toBe('Energy');
+    expect(search(state, [pick('Abra')]).pendingSearch).not.toBeNull(); // a Basic is not an Evolution
+    state = search(state, [pick('Kadabra'), pick('Psychic Energy')]);
+    expect(state.pendingSearch).toBeNull();
+    expect(state.players.player.hand.map((id) => CARD_DB[id].name).sort()).toEqual([
+      'Kadabra',
+      'Psychic Energy',
+    ]);
   });
 });
 

@@ -105,15 +105,13 @@ describe('search Trainers', () => {
     expect(state.log.join('\n')).toContain(exes[0].name);
   });
 
-  it('Adventure Lantern: a Basic Fire Energy, then a Basic Lightning Energy, then one shuffle', () => {
+  it('Adventure Lantern: a Basic Fire and a Basic Lightning Energy in one search, then one shuffle', () => {
     const lantern = card('Adventure Lantern');
-    const deck = [lightning.id, fire.id, metal.id];
+    const deck = [lightning.id, fire.id, metal.id, fire.id];
     let state = play(withCardInHand(turnState(deck), lantern.id), lantern.id);
-    expect(validNames(state)).toEqual(['Fire Energy']);
-    state = answer(state, [1]);
-    expect(state.pendingSearch?.filter.type).toBe('Lightning');
-    expect(state.log.join('\n')).not.toContain('shuffled their deck');
-    state = answer(state, [0]);
+    expect(validNames(state).sort()).toEqual(['Fire Energy', 'Fire Energy', 'Lightning Energy']);
+    expect(answer(state, [1, 3]).pendingSearch).not.toBeNull(); // two Fire Energy are refused
+    state = answer(state, [0, 1]);
     expect(state.players.player.hand.sort()).toEqual([fire.id, lightning.id].sort());
     expect(state.pendingSearch).toBeNull();
     expect(state.log.join('\n')).toContain('shuffled their deck');

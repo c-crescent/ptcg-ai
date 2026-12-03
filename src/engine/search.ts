@@ -130,6 +130,10 @@ export function typeKey(card: CardDef | undefined): string {
 export function distinctKey(card: CardDef | undefined, search: PendingSearch): string | null {
   if (search.distinct === 'type') return typeKey(card);
   if (search.distinct === 'trainerKind') return card?.subtypes?.[0] ?? card?.name ?? '';
+  if (search.distinct === 'oneEach') {
+    const index = (search.filter.anyOf ?? []).findIndex((entry) => matchesFilter(card, entry));
+    return index >= 0 ? String(index) : (card?.name ?? '');
+  }
   return null;
 }
 

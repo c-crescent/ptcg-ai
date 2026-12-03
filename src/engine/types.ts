@@ -117,9 +117,11 @@ export interface PendingSearch {
   reveal?: boolean;
   /**
    * No two cards taken may share a key. `type`: "... of different types" (Energy: the type it
-   * provides). `trainerKind`: one of each kind of Trainer (Item, Tool, Supporter, Stadium).
+   * provides). `trainerKind`: one of each kind of Trainer (Item, Tool, Supporter, Stadium). `oneEach`: at most one
+   * card for each entry of `filter.anyOf` ("a Basic, a Stage 1 and a Stage 2 Pokemon"), all in one panel. A card
+   * counts for the first entry it matches, so the entries should not overlap.
    */
-  distinct?: 'type' | 'trainerKind';
+  distinct?: 'type' | 'trainerKind' | 'oneEach';
   /**
    * "Up to 2 Basic Pokemon or 1 Evolution Pokemon": alternatives. Everything taken must fit one of them
    * (the cards that match it, at most its `max`); `filter` still has to match every card.

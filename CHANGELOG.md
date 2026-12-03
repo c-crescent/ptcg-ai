@@ -21,6 +21,8 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Changed
 
+- **Dawn, Hilda and Adventure Lantern search in one go.** Like Secret Box, you now pick everything from a single
+  search window (one of each kind the card asks for) instead of going through two or three searches in a row.
 - **A consistent look everywhere.** The menu, Play screen, deck builder and pop-ups now look like the game board.
   The menu is smaller and tidier, you start a game with a "Battle" button, and the menu and log buttons on the board
   are toned down so End Turn stands out.
