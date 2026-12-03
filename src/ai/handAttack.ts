@@ -1,4 +1,4 @@
-import { CARD_DB } from '../cards/data';
+import { CARD_DB, CARD_LIST } from '../cards/data';
 import { other } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
 import type { GameState, PlayerId } from '../engine/types';
@@ -81,4 +81,47 @@ export function handFloor(held: number, count: number): number {
   if (held >= count) return count;
   const twoHits = Math.ceil(count / 2);
   return held >= twoHits ? twoHits : 0;
+}
+
+/**
+ * Rare Candy into the hand attacker (Abra to Alakazam) is played only when it Knocks Out at once: the Active is a
+ * Basic of its line, it can pay the attack (with this turn's Energy if need be), and the hand left after Candy,
+ * the Stage 2 and Psychic Draw reaches the KO count. A Stage 1 whose own attack Knocks Out (Kadabra's Super Psy
+ * Bolt on a Budew) is evolved into instead. Otherwise the Candy waits and the line evolves through the Stage 1,
+ * which draws on each step.
+ */
+export function mayCandy(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+  const attack = plan?.handAttack;
+  if (!attack) return true;
+  const stage2 = CARD_LIST.find(
+    (card) => card.name === attack.pokemon && card.subtypes?.includes('Stage 2'),
+  );
+  if (!stage2) return true;
+  const stage1 = CARD_LIST.find((card) => card.name === stage2.evolvesFrom);
+  const side = state.players[me];
+  const target = state.players[other(me)].active;
+  const active = side.active;
+  if (
+    !target ||
+    !active ||
+    active.card.name !== stage1?.evolvesFrom ||
+    active.turnPlayed >= state.turnNumber
+  ) {
+    return false;
+  }
+  const left = remainingHp(target, state);
+  // The Stage 1's own attack Knocks Out: evolve into it instead.
+  const stage1Attack = Math.max(0, ...(stage1.attacks ?? []).map((a) => a.damage));
+  const weak = target.card.weakness !== undefined && target.card.weakness === stage1.type ? 2 : 1;
+  if (side.hand.some((id) => CARD_DB[id].name === stage1.name) && stage1Attack * weak >= left)
+    return false;
+  const cost = stage2.attacks?.find((a) => a.name === attack.attack)?.cost.length ?? 1;
+  const short = Math.max(0, cost - active.energyCards.length);
+  const energyInHand = side.hand.some((id) => CARD_DB[id].supertype === 'Energy');
+  if (short > 1 || (short === 1 && (state.turnFlags.energyAttached || !energyInHand))) return false;
+  const draws = stage2.abilities?.some((a) => /evolve.*draw 3/i.test(a.effect))
+    ? Math.min(3, side.deck.length)
+    : 0;
+  const after = side.hand.length - 2 + draws - short;
+  return after >= Math.ceil(left / attack.perCard);
 }

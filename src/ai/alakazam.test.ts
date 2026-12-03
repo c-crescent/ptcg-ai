@@ -13,7 +13,7 @@ import {
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction } from './bot';
 import { holds } from './conditions';
-import { knockOutCount, maySpend } from './handAttack';
+import { knockOutCount, mayCandy, maySpend } from './handAttack';
 import { alakazam } from './strategy/alakazam';
 
 const DECK = 'Alakazam Dudunsparce';
@@ -122,5 +122,55 @@ describe('the hand-size Knock Out count (Alakazam Dudunsparce)', () => {
       state.players.player.active === null || state.players.player.active.card.hp === 120,
     ).toBe(true);
     expect(state.players.bot.prizes.length).toBeLessThan(6);
+  });
+});
+
+const CANDY = named('Rare Candy');
+const ALAKAZAM = named('Alakazam');
+const KADABRA = named('Kadabra');
+
+describe('Rare Candy or Kadabra (Alakazam Dudunsparce)', () => {
+  it('Candies the Active Abra when the hand left after Psychic Draw Knocks Out', () => {
+    // 6 cards: -Candy -Alakazam +3 drawn = 7 cards, 140 damage.
+    const hand = [CANDY, ALAKAZAM, ...Array(4).fill(PSYCHIC)];
+    expect(mayCandy(game(mon('Abra', 1), [], hand, 140), 'bot', alakazam)).toBe(true);
+    expect(mayCandy(game(mon('Abra', 1), [], hand, 150), 'bot', alakazam)).toBe(false);
+  });
+
+  it("counts this turn's Energy when the Abra has none", () => {
+    const hand = [CANDY, ALAKAZAM, ...Array(4).fill(PSYCHIC)];
+    expect(mayCandy(game(mon('Abra'), [], hand, 120), 'bot', alakazam)).toBe(true);
+    expect(mayCandy(game(mon('Abra'), [], hand, 140), 'bot', alakazam)).toBe(false);
+  });
+
+  it('evolves into Kadabra instead when Super Psy Bolt Knocks Out', () => {
+    const hand = [CANDY, ALAKAZAM, KADABRA, ...Array(6).fill(PSYCHIC)];
+    expect(mayCandy(game(mon('Abra', 1), [], hand, 30), 'bot', alakazam)).toBe(false);
+    expect(mayCandy(game(mon('Abra', 1), [], hand, 40), 'bot', alakazam)).toBe(true);
+  });
+
+  it('plays Candy onto the Active Abra and Knocks Out', () => {
+    const hand = [CANDY, ALAKAZAM, ...Array(4).fill(PSYCHIC)];
+    let state = game(mon('Abra', 1), [mon('Abra')], hand, 140);
+    state.turnFlags.energyAttached = true;
+    for (let i = 0; i < 20 && state.turn === 'bot'; i += 1) {
+      const action = chooseAction(state, 'bot');
+      state = applyAction(state, action);
+      if (action.type === 'Attack') break;
+    }
+    expect(state.players.bot.discard).toContain(CANDY);
+    expect(state.players.bot.prizes.length).toBeLessThan(6);
+  });
+
+  it('holds the Candy when it would not Knock Out', () => {
+    const hand = [CANDY, ALAKAZAM, ...Array(4).fill(PSYCHIC)];
+    let state = game(mon('Abra', 1), [], hand, 300);
+    state.turnFlags.energyAttached = true;
+    for (let i = 0; i < 20 && state.turn === 'bot'; i += 1) {
+      const action = chooseAction(state, 'bot');
+      expect(action.type === 'UseTrainer' && action.cardId === CANDY).toBe(false);
+      state = applyAction(state, action);
+      if (action.type === 'Attack' || action.type === 'EndTurn') break;
+    }
   });
 });

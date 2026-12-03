@@ -18,7 +18,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { maySpend } from './handAttack';
+import { mayCandy, maySpend } from './handAttack';
 import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
@@ -477,6 +477,13 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     return { type: 'ResolveChoice', player: me, picks: [index] };
   }
   const plan = planFor(state, me);
+  // Rare Candy for a hand attack goes on the Active: that is the Basic it was played for.
+  if (choice.handler === 'rareCandyTarget' && plan?.handAttack) {
+    const index = choice.options.findIndex(
+      (option) => option.kind === 'pokemon' && option.slot === 'active',
+    );
+    if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
+  }
   const planned = planPicks({ ...state, pendingChoice: null }, me, rulesFor(plan), choice);
   return { type: 'ResolveChoice', player: me, picks: planned ?? botChoicePicks(state, choice) };
 }
@@ -815,7 +822,11 @@ function playableTrainers(
   plan: DeckStrategy | null,
   set: boolean,
 ): string[] {
+  // Rare Candy into a hand attacker: only for a Knock Out at once, and then always (see handAttack.ts). (Taken
+  // as a search otherwise, it would wait for later.)
+  const candy = (id: string) => !!plan?.handAttack && CARD_DB[id].name === 'Rare Candy';
   const worthPlaying = (id: string) => {
+    if (candy(id)) return mayCandy(state, me, plan);
     // Switch waits until the plan has somewhere to go that retreating can't take it.
     if (CARD_DB[id].name === 'Switch') {
       return !set && !!plan && switchTarget(state, me, plan) !== null;
@@ -832,7 +843,7 @@ function playableTrainers(
     (id) =>
       worthPlaying(id) &&
       canPlayTrainer(state, me, id) &&
-      !isDeadCard(state, me, plan, CARD_DB[id]),
+      (candy(id) || !isDeadCard(state, me, plan, CARD_DB[id])),
   );
 }
 

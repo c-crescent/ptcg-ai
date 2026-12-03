@@ -10,7 +10,7 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 | 1 | Main attacker: Alakazam (Powerful Hand, 20 per card in hand). Secondary attacker: Lillie's Clefairy ex. | ✅ |
 | 2 | Turn-2 board: 2 Abra lines + 2 Dunsparce, but keep benching Abra past 2. Dudunsparce clears itself off the Bench (Run Away Draw), so the room comes back. | ✅ board |
 | 3 | **Hoard the hand**: play only what setup or the Knock Out needs. There is no hand-size floor during setup, because the Psychic Draw evolutions refill the hand. | ✅ `handAttack` + `handAttack.ts`: the floor holds once an Alakazam is in play **and** the hand reaches the KO count, or else the count for a 2-hit KO (see below) |
-| 4 | Rare Candy: use it right away, but only if the hand left afterwards still takes a KO. Prefer Kadabra when Kadabra's Super Psy Bolt (30) takes the KO itself (on Budew, for example). | ❌ |
+| 4 | Rare Candy: use it right away, but only if the hand left afterwards still takes a KO. Prefer Kadabra when Kadabra's Super Psy Bolt (30) takes the KO itself (on Budew, for example). | ✅ `mayCandy` (see below) |
 | 5 | Run Away Draw: use it only when the hand is short of the KO count. | ✅ `handShortOfKnockOut` (also allowed while setting up) |
 | 6 | No KO this turn: dig with draw (Run Away Draw, Enriching, Psychic Draw) to reach the KO count, then attack. | ⚠️ held draws already go before the attack; no extra digging logic |
 | 7 | Dudunsparce never attacks (Land Crush). | ✅ |
@@ -46,7 +46,17 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 - **Tuning finding:** gating while the hand is *below* the count lost games against Mega Lucario (27 → 17 wins of 80 in self-play). Its 340 HP needs 17 cards, so the bot stopped developing. The floor then held only while the KO was in hand. Self-play results, 80 games each, before → after: Mega Lucario 27 → 26, Dragapult 28 → 33, Mega Excadrill 24 → 26, Basic Box 63 → 64.
 - **2HKO tier** (user rule: "aim for the 2HKO but not too much more, to play around Judge"): when the hand can't reach the KO count but reaches half of it (rounded up), it holds exactly that many. Below both, nothing is held (`handFloor`). Self-play, 80 games each: Mega Lucario 25, Dragapult 32, Mega Excadrill 27, Basic Box 66 wins. That's the same as the previous version, within noise.
 
+## Rare Candy vs Kadabra (built 2026-12-03)
+- `mayCandy` lets Rare Candy into Alakazam be played only when all of these hold:
+  - the Active is an Abra that has been in play since before this turn;
+  - it can pay Powerful Hand, using this turn's Energy attachment if needed;
+  - the hand left afterwards reaches the KO count: hand − Candy − Alakazam + 3 from Psychic Draw, minus the Energy if one is needed.
+- If Kadabra is in hand and Super Psy Bolt (30, doubled against Psychic Weakness) knocks out the Active, the bot evolves into Kadabra instead.
+- Otherwise the Candy waits, and the line evolves through Kadabra (drawing at each step).
+- The Candy goes on the Active Abra. Before this, the general bot treated Rare Candy as a search Item and held it "for later". For hand-attack decks, `mayCandy` alone now decides.
+- Self-play, 80 games each: Mega Lucario 27, Dragapult 32, Mega Excadrill 30, Basic Box 67 wins. The previous version had 25 / 32 / 27 / 66.
+- Not covered: candying a Benched Abra and then switching it in.
+
 ## Missing features to build
 1. Matchup conditions: the opponent has [N] / Tera / snipe or counter-placement cards.
 3. Evaluating `prizesLeft` (Special Red Card).
-4. A Rare Candy vs Kadabra check (rule 4).
