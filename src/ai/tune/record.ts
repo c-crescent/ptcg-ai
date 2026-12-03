@@ -3,6 +3,8 @@ import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId } from '../../engine/types';
 import { OPPONENT_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
+import { FEATURES, featuresOf } from './features';
+import { stats as lookStats } from '../lookahead';
 
 /**
  * One self-play game with the same seating and seeds as harness.playGame, recorded for analysis: the result and a
@@ -28,6 +30,16 @@ export interface Record_ {
   sup: Record<string, number>; // the subject's Trainers played
   /** The subject's attacks: the Defending Pokemon's name, and whether it was Knocked Out ('name:KO') or not. */
   hit?: Record<string, number>;
+  /** The position at the end of each of the subject's turns, in the order of `cols` (see features.ts). */
+  rows?: number[][];
+  /** Reply lookahead (lookahead.ts): benching decisions asked, Basics left in hand, and Basics benched. */
+  look?: { asked: number; skipped: number; played: number; failed: number; attached: number; moved: number };
+  cols?: string[];
+  /**
+   * What followed a hit that left a Dragapult ex on 250+ damage: our next attack on it ('KO' / 'survived'), or
+   * 'other' when the next attack was on a different Pokemon (the 250 was wasted or the next hit never came).
+   */
+  follow?: Record<string, number>;
   /** The subject's own turn (1 = its first) on which it first used each attack. */
   atk1?: Record<string, number>;
   /** Our turns 2-3 that ended without Night Joker: what was in the way ('T2:noZoroark', 'T3:zekromHand', ...). */
@@ -48,30 +60,64 @@ export interface Record_ {
 }
 
 const inPlayNow = (state: GameState, p: PlayerId) =>
-  [state.players[p].active, ...state.players[p].bench].filter((x): x is NonNullable<typeof x> => !!x);
+  [state.players[p].active, ...state.players[p].bench].filter(
+    (x): x is NonNullable<typeof x> => !!x,
+  );
 
-export function playRecorded(subject: string, opponent: string, index: number, baseSeed: number): Record_ {
+export function playRecorded(
+  subject: string,
+  opponent: string,
+  index: number,
+  baseSeed: number,
+): Record_ {
   const first = index % 2 === 0;
   const seat: PlayerId = (index >> 1) % 2 === 0 ? 'player' : 'bot';
   const other: PlayerId = seat === 'player' ? 'bot' : 'player';
   const seed = baseSeed + index;
-  const decks = { [seat]: deckOf(subject), [other]: deckOf(opponent) } as Record<PlayerId, string[]>;
+  const decks = { [seat]: deckOf(subject), [other]: deckOf(opponent) } as Record<
+    PlayerId,
+    string[]
+  >;
   let state: GameState = createInitialState(seed, {
     playerDeck: decks.player,
     botDeck: decks.bot,
     deckNames: { [seat]: subject, [other]: opponent } as Partial<Record<PlayerId, string>>,
   });
-  state = applyAction(state, { type: 'ChooseFirst', player: state.setup!.coinWinner, first: first ? seat : other });
+  state = applyAction(state, {
+    type: 'ChooseFirst',
+    player: state.setup!.coinWinner,
+    first: first ? seat : other,
+  });
   state = runBotSetup(runBotSetup(state, 'player'), 'bot');
   const rec: Record_ = {
-    i: index, seed, first, won: null, turns: 0, pf: 0, pa: 0, atk: {}, oatk: {}, dive1: 0, lost: {}, took: {}, ended: '', sup: {}, how: {}, mega1: 0, drag1: 0, abil: {}, ret: {},
+    i: index,
+    seed,
+    first,
+    won: null,
+    turns: 0,
+    pf: 0,
+    pa: 0,
+    atk: {},
+    oatk: {},
+    dive1: 0,
+    lost: {},
+    took: {},
+    ended: '',
+    sup: {},
+    how: {},
+    mega1: 0,
+    drag1: 0,
+    abil: {},
+    ret: {},
   };
+  const lookFrom = { ...lookStats };
   let benchAtStart = new Set<string>();
   const inc = (m: Record<string, number>, k: string) => (m[k] = (m[k] ?? 0) + 1);
   let myTurns = 0;
   let lastKey = '';
   let boxing = false;
   let defending: { id: string; name: string; hp: number } | null = null;
+  let wounded: string | null = null; // a Dragapult ex left on 250+ damage by our last hit
   for (let steps = 0; state.phase !== 'game-over' && steps < 4000; steps += 1) {
     const key = `${state.turn}:${state.turnNumber}`;
     if (key !== lastKey && state.turn === seat && state.phase === 'main') {
@@ -87,57 +133,100 @@ export function playRecorded(subject: string, opponent: string, index: number, b
       lastKey = key;
       if (defending) {
         const now = inPlayNow(state, other).find((p) => p.instanceId === defending!.id);
-        inc((rec.hit ??= {}), `${defending.name}:${now ? `+${(now.damageCounters - defending.hp) * 10}` : 'KO'}`);
+        inc(
+          (rec.hit ??= {}),
+          `${defending.name}:${now ? `+${(now.damageCounters - defending.hp) * 10}` : 'KO'}`,
+        );
+        if (wounded)
+          inc((rec.follow ??= {}), wounded === defending.id ? (now ? 'survived' : 'KO') : 'other');
+        wounded =
+          now && now.card.name === 'Dragapult ex' && now.damageCounters >= 25
+            ? now.instanceId
+            : null;
         defending = null;
       }
+      (rec.rows ??= []).push(featuresOf(state, seat));
+      rec.cols = FEATURES;
       benchAtStart = new Set(state.players[seat].bench.map((p) => p.instanceId));
       if (myTurns >= 1 && myTurns <= 3) {
         const counts: Record<string, number> = {};
-        for (const p of [state.players[seat].active, ...state.players[seat].bench]) if (p) inc(counts, p.card.name);
+        for (const p of [state.players[seat].active, ...state.players[seat].bench])
+          if (p) inc(counts, p.card.name);
         (rec.board ??= {})[myTurns] = counts;
       }
     }
-    const inPlay = (p: PlayerId) => [state.players[p].active, ...state.players[p].bench].filter((x) => !!x);
-    if (!rec.mega1 && inPlay(other).some((p) => p!.card.name === 'Mega Lucario ex')) rec.mega1 = state.turnNumber;
-    if (!rec.drag1 && inPlay(seat).some((p) => p!.card.name === 'Dragapult ex')) rec.drag1 = myTurns;
+    const inPlay = (p: PlayerId) =>
+      [state.players[p].active, ...state.players[p].bench].filter((x) => !!x);
+    if (!rec.mega1 && inPlay(other).some((p) => p!.card.name === 'Mega Lucario ex'))
+      rec.mega1 = state.turnNumber;
+    if (!rec.drag1 && inPlay(seat).some((p) => p!.card.name === 'Dragapult ex'))
+      rec.drag1 = myTurns;
     const who = actingPlayer(state);
     const action = chooseAction(state, who);
     if (action.type === 'Attack' && state.turn === who) {
       const name = state.players[who].active?.card.attacks?.[action.attackIndex]?.name ?? '?';
       inc(who === seat ? rec.atk : rec.oatk, name);
       if (who === seat && state.players[other].active)
-        defending = { id: state.players[other].active!.instanceId, name: `${name}>${state.players[other].active!.card.name}`, hp: state.players[other].active!.damageCounters };
+        defending = {
+          id: state.players[other].active!.instanceId,
+          name: `${name}>${state.players[other].active!.card.name}`,
+          hp: state.players[other].active!.damageCounters,
+        };
       if (who === seat) (rec.atk1 ??= {})[name] ??= myTurns;
       if (who === seat && name === 'Phantom Dive' && !rec.dive1) rec.dive1 = myTurns;
     }
-    if ((action.type === 'EndTurn' || (action.type === 'Attack' && state.turn === seat)) && who === seat && myTurns === 1) {
+    if (
+      (action.type === 'EndTurn' || (action.type === 'Attack' && state.turn === seat)) &&
+      who === seat &&
+      myTurns === 1
+    ) {
       const items = state.players[seat].hand.filter((id) => CARD_DB[id].subtypes?.includes('Item'));
       const playable = items.filter((id) => canPlayTrainer(state, seat, id));
       inc((rec.gap ??= {}), 'T1:turns');
       for (const id of playable) inc(rec.gap!, `T1:left:${CARD_DB[id].name}`);
-      for (const id of items.filter((i) => !playable.includes(i))) inc(rec.gap!, `T1:unplayable:${CARD_DB[id].name}`);
+      for (const id of items.filter((i) => !playable.includes(i)))
+        inc(rec.gap!, `T1:unplayable:${CARD_DB[id].name}`);
       if (playable.length) inc(rec.gap!, 'T1:anyLeft');
     }
-    if (action.type === 'EndTurn' && who === seat && (myTurns === 2 || myTurns === 3) && !rec.atk1?.['Night Joker']) {
+    if (
+      action.type === 'EndTurn' &&
+      who === seat &&
+      (myTurns === 2 || myTurns === 3) &&
+      !rec.atk1?.['Night Joker']
+    ) {
       const me = state.players[seat];
       const mons = [me.active, ...me.bench].filter((p) => !!p);
       const zoroarks = mons.filter((p) => p!.card.name === "N's Zoroark ex");
       const most = Math.max(-1, ...zoroarks.map((p) => p!.energyCards.length));
       const hand = (n: string) => me.hand.some((id) => CARD_DB[id].name === n);
       const reasons = [
-        zoroarks.length === 0 ? (mons.some((p) => p!.card.name === "N's Zorua") ? 'zoruaOnly' : 'noZorua') : '',
+        zoroarks.length === 0
+          ? mons.some((p) => p!.card.name === "N's Zorua")
+            ? 'zoruaOnly'
+            : 'noZorua'
+          : '',
         zoroarks.length > 0 && most < 2 ? `energy${most}` : '',
-        !mons.some((p) => p!.card.name === "N's Zekrom") ? (hand("N's Zekrom") ? 'zekromHand' : 'noZekrom') : '',
-        zoroarks.length > 0 && most >= 2 && me.active?.card.name !== "N's Zoroark ex" ? 'notActive' : '',
+        !mons.some((p) => p!.card.name === "N's Zekrom")
+          ? hand("N's Zekrom")
+            ? 'zekromHand'
+            : 'noZekrom'
+          : '',
+        zoroarks.length > 0 && most >= 2 && me.active?.card.name !== "N's Zoroark ex"
+          ? 'notActive'
+          : '',
         state.itemLockTurn?.[seat] === state.turnNumber ? 'itemLock' : '',
         me.bench.length >= me.benchLimit ? 'benchFull' : '',
       ].filter(Boolean);
-      for (const r of reasons.length ? reasons : ['other']) inc((rec.gap ??= {}), `T${myTurns}:${r}`);
+      for (const r of reasons.length ? reasons : ['other'])
+        inc((rec.gap ??= {}), `T${myTurns}:${r}`);
       inc(rec.gap!, `T${myTurns}:turns`);
     }
     if (action.type === 'UseTrainer' && who === seat) inc(rec.sup, CARD_DB[action.cardId].name);
     if (action.type === 'UseAbility' && who === seat) {
-      const p = action.target === 'active' ? state.players[seat].active : state.players[seat].bench[action.target];
+      const p =
+        action.target === 'active'
+          ? state.players[seat].active
+          : state.players[seat].bench[action.target];
       inc(rec.abil, p?.card.abilities?.[action.abilityIndex]?.name ?? '?');
     }
     if (action.type === 'Retreat' && who === seat) {
@@ -145,26 +234,41 @@ export function playRecorded(subject: string, opponent: string, index: number, b
       const to = state.players[seat].bench[action.benchIndex];
       inc(rec.ret, `${from?.card.name}>${to?.card.name}`);
     }
-    if (who === seat && action.type === 'UseTrainer' && CARD_DB[action.cardId].name === 'Secret Box') {
+    if (
+      who === seat &&
+      action.type === 'UseTrainer' &&
+      CARD_DB[action.cardId].name === 'Secret Box'
+    ) {
       (rec.box ??= {}).turn = myTurns;
       boxing = true;
     }
-    if (boxing && who === seat && action.type === 'ResolveChoice' && state.pendingChoice?.handler === 'secretBoxDiscard') {
+    if (
+      boxing &&
+      who === seat &&
+      action.type === 'ResolveChoice' &&
+      state.pendingChoice?.handler === 'secretBoxDiscard'
+    ) {
       for (const i of action.picks) {
         const o = state.pendingChoice.options[i];
         if (o.kind === 'hand') inc(rec.box!, `cost:${CARD_DB[o.cardId].name}`);
       }
     }
-    if (who === seat && action.type === 'ResolveSearch' && state.pendingSearch?.source === 'Last-Ditch Catch') {
-      for (const i of action.picks) inc((rec.box ??= {}), `meowth:T${myTurns}:${CARD_DB[state.players[seat].deck[i]]?.name}`);
+    if (
+      who === seat &&
+      action.type === 'ResolveSearch' &&
+      state.pendingSearch?.source === 'Last-Ditch Catch'
+    ) {
+      for (const i of action.picks)
+        inc((rec.box ??= {}), `meowth:T${myTurns}:${CARD_DB[state.players[seat].deck[i]]?.name}`);
     }
     if (boxing && who === seat && action.type === 'ResolveSearch') {
-      for (const i of action.picks) inc(rec.box!, `got:${CARD_DB[state.players[seat].deck[i]]?.name}`);
+      for (const i of action.picks)
+        inc(rec.box!, `got:${CARD_DB[state.players[seat].deck[i]]?.name}`);
       boxing = false;
     }
     const before = state;
     const next = applyAction(state, action);
-    if (next === state) throw new Error(`rejected action, seed ${seed}`);
+    if (next === state) throw new Error(`rejected action, seed ${seed}: ${JSON.stringify(action)} (turn ${state.turnNumber}, ${who})`);
     if (action.type === 'Retreat' && who === seat) {
       const lost = next.players[seat].discard.length - state.players[seat].discard.length;
       if (lost > 0) rec.ret.energy = (rec.ret.energy ?? 0) + lost;
@@ -176,19 +280,40 @@ export function playRecorded(subject: string, opponent: string, index: number, b
       [other, rec.took],
     ] as const) {
       const was = [before.players[side].active, ...before.players[side].bench].filter((x) => !!x);
-      const now = new Set([state.players[side].active, ...state.players[side].bench].filter((x) => !!x).map((p) => p!.instanceId));
-      const prizeDrop = before.players[side === seat ? other : seat].prizes.length - state.players[side === seat ? other : seat].prizes.length;
+      const now = new Set(
+        [state.players[side].active, ...state.players[side].bench]
+          .filter((x) => !!x)
+          .map((p) => p!.instanceId),
+      );
+      const prizeDrop =
+        before.players[side === seat ? other : seat].prizes.length -
+        state.players[side === seat ? other : seat].prizes.length;
       if (prizeDrop <= 0) continue;
       for (const p of was) {
         if (now.has(p!.instanceId)) continue;
         inc(m, p!.card.name);
-        if (side === seat) inc(rec.how, `${p!.card.name}@${benchAtStart.has(p!.instanceId) ? 'bench' : 'active'}`);
+        if (side === seat)
+          inc(rec.how, `${p!.card.name}@${benchAtStart.has(p!.instanceId) ? 'bench' : 'active'}`);
       }
     }
   }
+  if (lookStats.asked > lookFrom.asked || lookStats.attached > lookFrom.attached)
+    rec.look = {
+      asked: lookStats.asked - lookFrom.asked,
+      skipped: lookStats.skipped - lookFrom.skipped,
+      played: lookStats.played - lookFrom.played,
+      failed: lookStats.failed - lookFrom.failed,
+      attached: lookStats.attached - lookFrom.attached,
+      moved: lookStats.moved - lookFrom.moved,
+    };
   const zone = (ids: string[]) => ids.filter((id) => CARD_DB[id].name === 'Crushing Hammer').length;
   const me = state.players[seat];
-  rec.hammer = { deck: zone(me.deck), hand: zone(me.hand), prizes: zone(me.prizes), discard: zone(me.discard) };
+  rec.hammer = {
+    deck: zone(me.deck),
+    hand: zone(me.hand),
+    prizes: zone(me.prizes),
+    discard: zone(me.discard),
+  };
   const prizesTaken = (p: PlayerId) => 6 - state.players[p].prizes.length;
   rec.won = state.phase === 'game-over' && state.winner ? state.winner === seat : null;
   rec.turns = state.turnNumber;
@@ -196,6 +321,12 @@ export function playRecorded(subject: string, opponent: string, index: number, b
   rec.pa = prizesTaken(other);
   const loser = rec.won ? other : seat;
   rec.ended =
-    state.phase !== 'game-over' ? '' : prizesTaken(rec.won ? seat : other) >= 6 ? 'prizes' : !state.players[loser].active ? 'benchout' : 'deckout';
+    state.phase !== 'game-over'
+      ? ''
+      : prizesTaken(rec.won ? seat : other) >= 6
+        ? 'prizes'
+        : !state.players[loser].active
+          ? 'benchout'
+          : 'deckout';
   return rec;
 }

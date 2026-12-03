@@ -1,4 +1,4 @@
-import type { BoardPiece, Condition, DeckStrategy } from './types';
+import type { BoardPiece, Condition, DeckStrategy, Preference } from './types';
 import { exp } from '../exp';
 
 /** A Zoroark ex with the 2 Energy for Night Joker, or one short with an Energy in hand. */
@@ -38,7 +38,13 @@ const meowthWanted: Condition = {
 const harmlessTheirs: Condition = {
   all: [
     { stadiumOwner: 'opponent' },
-    { any: [{ stadium: 'Gravity Mountain' }, { stadium: 'Nighttime Mine' }, { stadium: "N's Castle" }] },
+    {
+      any: [
+        { stadium: 'Gravity Mountain' },
+        { stadium: 'Nighttime Mine' },
+        { stadium: "N's Castle" },
+      ],
+    },
   ],
 };
 /** The user: replace an opposing Stadium only if it is harmful. First, so it overrides the rules below. */
@@ -75,12 +81,21 @@ const againstAlakazam: Condition = { count: 'Alakazam', in: 'remaining', of: 'op
  * +40 (Black Belt's Training, or Binding Mochi on a Poisoned Zoroark), +30 (Gravity Mountain, or Adrena-Brain). The
  * pieces are kept through discards once a Zoroark ex is (nearly) ready (searching them first measured −1.3).
  */
+// The combo pieces are searched for and kept from the first Zoroark ex in play, not only once one is ready
+const COMBO_EARLY = exp('zoroComboEarly');
 const comboWanted: Condition = {
-  all: [{ count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' }, zoroarkReady],
+  all: [
+    { count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' },
+    COMBO_EARLY ? { count: "N's Zoroark ex", in: 'play' } : zoroarkReady,
+  ],
 };
 const COMBO = ["Black Belt's Training", 'Gravity Mountain', 'Binding Mochi'];
 
-const zekromWanted: Condition = { any: [againstAlakazam, zoroarkReady] };
+// Plays without the reply lookahead (the old bot), to measure it against the other decks; delete once measured
+const NO_LOOK = exp('zoroNoLook');
+const zekromWanted: Condition = {
+  any: [againstAlakazam, { count: "N's Zoroark ex", in: 'play' }],
+};
 
 /**
  * Budew against Budew: both sides lock Items with Itchy Pollen, 10 a turn. Munkidori's Adrena-Brain moves the
@@ -96,17 +111,19 @@ const budewDuel: Condition = {
 const zekromPiece: BoardPiece = {
   card: "N's Zekrom",
   when: zekromWanted,
-  note: 'the user: only when ready to attack; the guide: from Poké Pad on turn 1 (kept against Alakazam only)',
+  note: 'the user: as soon as a Zoroark ex is in play (measured with the switch zoroZekromEarly); against Alakazam from Poké Pad on turn 1',
 };
 const thirdZoroark: BoardPiece = { card: "N's Zoroark ex", note: 'the user: at least 3 Zoroarks' };
 // Zekrom's board place comes after the third Zoroark ex, not before it
-const zekromAndThird = exp('zoroZekromAfterThird') ? [thirdZoroark, zekromPiece] : [zekromPiece, thirdZoroark];
+const zekromAndThird = exp('zoroZekromAfterThird')
+  ? [thirdZoroark, zekromPiece]
+  : [zekromPiece, thirdZoroark];
 
 /**
  * N's Zoroark, as described by the user (2026-12-03).
  *
  * At least 3 N's Zoroark ex as fast as possible (Trade draws, Night Joker attacks for 2 Energy), Budew in front
- * if possible. N's Zekrom is benched only once a Zoroark is ready, as the attack Night Joker copies: Rampaging
+ * if possible. N's Zekrom is benched once a Zoroark ex is in play, as the attack Night Joker copies: Rampaging
  * Thunder (250) for big Knock Outs, Shred (70) through effects on the Defending Pokemon. The Thunder lock is
  * reset by retreating the Zoroark (N's Castle makes it free) and switching it straight back in with Pecharunt
  * ex's Subjugating Chains; the Poison turns on Binding Mochi (+40), and Munkidori's Adrena-Brain adds 30 (Mochi +
@@ -126,7 +143,7 @@ export const nZoroark: DeckStrategy = {
     {
       card: 'Munkidori',
       when: budewDuel,
-      note: "the user: Adrena-Brain helps our Budew beat theirs and keep the Item lock",
+      note: 'the user: Adrena-Brain helps our Budew beat theirs and keep the Item lock',
     },
     {
       card: 'Munkidori',
@@ -142,8 +159,18 @@ export const nZoroark: DeckStrategy = {
   benchOnly: [
     { card: "N's Zekrom", when: zekromWanted },
     { card: 'Fezandipiti ex', needed: true },
-    { card: 'Pecharunt ex', when: { any: [{ late: true }, { count: "N's Zoroark ex", in: 'play' }] } },
+    {
+      card: 'Pecharunt ex',
+      when: { any: [{ late: true }, { count: "N's Zoroark ex", in: 'play' }] },
+    },
   ],
+  // A Zoroark ex that is badly damaged steps back for a healthy one with Energy (Chains and N's Castle make it cheap)
+  // The user (2026-12-03, measured +6.0 ± 1.3 against Dragapult, 1000 games): decisions are tried both ways and
+  // played through the opponent's reply, scored by the fitted win chance (lookahead.ts): benching a Basic against a
+  // damage spreader, and where the turn's Energy goes.
+  replyLook: !NO_LOOK,
+  lookAttach: !NO_LOOK,
+  swapWhenDamaged: exp('zoroSwapDamaged') ? ["N's Zoroark ex"] : undefined,
   guardLastPrizes: true,
 
   // Zekrom is the copy source on the Bench: never powered by hand. Night Joker needs 2.
@@ -175,11 +202,19 @@ export const nZoroark: DeckStrategy = {
       when: { count: {}, in: 'deck', min: 5 },
       note: 'Trade only while the deck holds enough cards',
     },
-    // Never for nothing: only while the deck still holds a Basic of 70 HP or less (Zorua, Budew).
+    // Never for nothing: only while the deck still holds a Basic of 70 HP or less (Zorua, Budew), and only while fewer
+    // than 3 Zorua lines are out (extra Zorua on the Bench are Prizes for Phantom Dive's spread;
+    // measured with the switch zoroPoffinCap).
     {
       card: 'Buddy-Buddy Poffin',
       use: 'only',
-      when: { all: [{ benchHasRoom: true }, { count: { kind: 'Basic Pokemon', hp: { max: 70 } }, in: 'deck' }] },
+      when: {
+        all: [
+          { benchHasRoom: true },
+          { count: { kind: 'Basic Pokemon', hp: { max: 70 } }, in: 'deck' },
+          { count: ["N's Zorua", "N's Zoroark ex"], in: 'play', max: 2 },
+        ],
+      },
     },
     // The user: Watchtower early against Colorless Ability decks, but not while Meowth ex still has a Supporter
     // to fetch this turn. Against a deck that relies on them, as early as possible: first in the turn, after the
@@ -188,7 +223,11 @@ export const nZoroark: DeckStrategy = {
       card: "Team Rocket's Watchtower",
       use: 'only',
       when: {
-        all: [colorlessAbilities, { not: meowthWanted }, { not: { stadium: "Team Rocket's Watchtower" } }],
+        all: [
+          colorlessAbilities,
+          { not: meowthWanted },
+          { not: { stadium: "Team Rocket's Watchtower" } },
+        ],
       },
     },
     // The user: N's Castle for the Thunder reset (the retreat is free).
@@ -196,20 +235,34 @@ export const nZoroark: DeckStrategy = {
       card: "N's Castle",
       use: 'only',
       // N's Castle whenever it isn't in play, not only for the Thunder reset
-      when: exp('zoroCastleFree') ? { not: { stadium: "N's Castle" } } : {
-        all: [
-          { not: { stadium: "N's Castle" } },
-          { count: "N's Zoroark ex", in: 'play' },
-          { canAttack: false },
-        ],
-      },
+      when: exp('zoroCastleFree')
+        ? { not: { stadium: "N's Castle" } }
+        : {
+            all: [
+              { not: { stadium: "N's Castle" } },
+              { count: "N's Zoroark ex", in: 'play' },
+              { canAttack: false },
+            ],
+          },
     },
     // The user: Gravity Mountain only when it makes a Knock Out on a Stage 2 (the Knock Out search tries it).
     { card: 'Gravity Mountain', use: 'forKnockOut' },
     // The user: Judge and Special Red Card right before taking a Prize, to stop the opponent's recovery.
-    { card: 'Judge', use: 'only', when: { any: [{ canKnockOut: 'any' }, { settingUp: true }, handAttackerLoaded] } },
+    {
+      card: 'Judge',
+      use: 'only',
+      when: { any: [{ canKnockOut: 'any' }, { settingUp: true }, handAttackerLoaded] },
+    },
     // Special Red Card whenever it can be played (opponent at 3 Prizes or fewer), not only before a Knock Out
-    ...(exp('zoroRedCardFree') ? [] : [{ card: 'Special Red Card', use: 'only' as const, when: { any: [{ canKnockOut: 'any' as const }, handAttackerLoaded] } }]),
+    ...(exp('zoroRedCardFree')
+      ? []
+      : [
+          {
+            card: 'Special Red Card',
+            use: 'only' as const,
+            when: { any: [{ canKnockOut: 'any' as const }, handAttackerLoaded] },
+          },
+        ]),
     // Against a hand attacker (Alakazam's Powerful Hand) with a big hand, shrinking it comes first.
     { card: 'Judge', use: 'prefer', when: handAttackerLoaded },
     { card: 'Special Red Card', use: 'prefer', when: handAttackerLoaded },
@@ -222,7 +275,7 @@ export const nZoroark: DeckStrategy = {
     // the Zorua) to be played first, unless they can't be.
     {
       card: 'Cyrano',
-      use: 'only',
+      use: 'only' as const,
       when: {
         not: {
           all: [
@@ -239,7 +292,7 @@ export const nZoroark: DeckStrategy = {
     // Zekrom once wanted), or for a Darkness Energy when no Zoroark ex is ready and none is in hand.
     {
       card: 'Night Stretcher',
-      use: 'only',
+      use: 'only' as const,
       when: {
         any: [
           { recoveryBuilds: true },
@@ -254,9 +307,10 @@ export const nZoroark: DeckStrategy = {
         ],
       },
     },
+
     // The user: Secret Box is the key setup card: played first while setting up, discarding anything the plan
     // doesn't keep (see `canSpare`).
-    { card: 'Secret Box', use: 'prefer', when: { settingUp: true } },
+    { card: 'Secret Box', use: 'prefer' as const, when: { settingUp: true as const } },
   ],
   // The user: Zoroark should basically never copy Scratch, or nothing. Night Joker only with a Zekrom on the Bench
   // (benched first when it is in hand: see `benchOnly`).
@@ -285,13 +339,25 @@ export const nZoroark: DeckStrategy = {
         card: "N's Zekrom",
         first: true,
         from: ['Poké Pad'],
-        when: { all: [againstAlakazam, { turn: { max: 1 } }, { not: { count: "N's Zekrom", in: 'play' } }] },
+        when: {
+          all: [
+            againstAlakazam,
+            { turn: { max: 1 } },
+            { not: { count: "N's Zekrom", in: 'play' } },
+          ],
+        },
       },
       // A Zoroark ex ready to attack and no Zekrom to copy: Night Joker does nothing (or Scratch's 20) without it.
       {
         card: "N's Zekrom",
         first: true,
-        when: { all: [zoroarkReady, { not: { count: "N's Zekrom", in: 'play' } }, { not: { count: "N's Zekrom", in: 'hand' } }] },
+        when: {
+          all: [
+            zoroarkReady,
+            { not: { count: "N's Zekrom", in: 'play' } },
+            { not: { count: "N's Zekrom", in: 'hand' } },
+          ],
+        },
       },
       // The user: on turn 2, an Ultra Ball that would leave 2 cards or fewer besides the Zoroark ex (the hand as
       // the search asks: the Ball and its 2 discards are gone) finds Meowth ex instead, for Lillie's Determination.
@@ -336,31 +402,38 @@ export const nZoroark: DeckStrategy = {
       // The user: in the mid game, Secret Box sets up the one-hit Knock Outs: once a Zoroark ex is
       // (nearly) ready against a Stage 2 deck (see `comboWanted`), ahead of the setup picks below: Binding Mochi,
       // Black Belt's Training and Gravity Mountain.
-      ...COMBO.map((card) => ({
+      ...(COMBO.map((card) => ({
         card,
         first: true,
         from: ['Secret Box'],
         when: { all: [comboWanted, { not: { count: card, in: 'hand' as const } }] },
-      })),
+      })) as Preference[]),
       // The user's Secret Box targets in the early game:
       // - Item: Buddy-Buddy Poffin while fewer than 3 Zorua lines are out (it finds the Zoruas), else Poké Pad.
       // - Supporter: Cyrano going first (Zoroark ex for next turn), Lillie's Determination going second (a fresh hand).
       // - Stadium: N's Castle, for the early retreat.
-      ...([
-        {
-          card: 'Buddy-Buddy Poffin',
-          when: { all: [{ benchHasRoom: true }, { count: ["N's Zorua", "N's Zoroark ex"], in: 'play', max: 2 }] },
-        },
-        { card: 'Poké Pad' },
-        { card: 'Cyrano', when: { goingFirst: true } },
-        { card: "Lillie's Determination", when: { goingFirst: false } },
-        { card: "N's Castle" },
-      ] as { card: string; when?: Condition }[]).map(({ card, when }) => ({
+      ...((
+        [
+          {
+            card: 'Buddy-Buddy Poffin',
+            when: {
+              all: [
+                { benchHasRoom: true },
+                { count: ["N's Zorua", "N's Zoroark ex"], in: 'play', max: 2 },
+              ],
+            },
+          },
+          { card: 'Poké Pad' },
+          { card: 'Cyrano', when: { goingFirst: true } },
+          { card: "Lillie's Determination", when: { goingFirst: false } },
+          { card: "N's Castle" },
+        ] as { card: string; when?: Condition }[]
+      ).map(({ card, when }) => ({
         card,
         first: true,
         from: ['Secret Box'],
-        when: { all: [{ settingUp: true }, ...(when ? [when] : [])] },
-      })),
+        when: { all: [{ settingUp: true as const }, ...(when ? [when] : [])] },
+      })) as Preference[]),
       // The user: Meowth ex finds Boss's Orders for the game, or Lillie's Determination for early setup.
       // The user: with 2-3 Zorua on the Bench, Meowth ex fetches Cyrano for their Zoroark ex during setup, falling
       // back on Lillie's Determination.
@@ -384,10 +457,20 @@ export const nZoroark: DeckStrategy = {
       // The only Zekrom: Night Joker's copy source (Trade threw it away).
       {
         card: "N's Zekrom",
-        when: { all: [{ not: { count: "N's Zekrom", in: 'play' } }, { count: "N's Zekrom", in: 'hand', max: 1 }] },
+        when: {
+          all: [
+            { not: { count: "N's Zekrom", in: 'play' } },
+            { count: "N's Zekrom", in: 'hand', max: 1 },
+          ],
+        },
       },
       { card: "N's Zoroark ex", when: { count: "N's Zorua", in: 'play' } },
-      { card: "Lillie's Determination", when: { all: [{ settingUp: true }, { count: "Lillie's Determination", in: 'hand', max: 1 }] } },
+      {
+        card: "Lillie's Determination",
+        when: {
+          all: [{ settingUp: true }, { count: "Lillie's Determination", in: 'hand', max: 1 }],
+        },
+      },
     ],
     // The user's Trade order: Darkness Energy (mind the N's PP Ups left), extra Stadiums, spent Poffins and Balls.
     discard: [
@@ -397,7 +480,10 @@ export const nZoroark: DeckStrategy = {
         note: "only while N's PP Up can bring it back",
       },
       { card: "Team Rocket's Watchtower", when: { not: colorlessAbilities } },
-      { card: 'Gravity Mountain', when: { not: { count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' } } },
+      {
+        card: 'Gravity Mountain',
+        when: { not: { count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' } },
+      },
       { card: "N's Castle", when: { stadium: "N's Castle" } },
       { card: 'Buddy-Buddy Poffin', when: { not: { settingUp: true } } },
       { card: 'Ultra Ball', when: { not: { settingUp: true } } },

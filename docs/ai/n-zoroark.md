@@ -331,3 +331,59 @@ Not reverted: they are the user's rules. The simulation showed each one doing wh
   now gives the same count, measured after Poffin. In the simulation: Poffin, then Cyrano takes 3, Night Joker turn 2.
 - 1000 games vs Dragapult 34.1% (+0.2 ± 0.8 vs the last run; −2.4 ± 1.4 vs the old 36.5% baseline); Excadrill +1.3 ±
   1.3, Alakazam −1.0 ± 2.1 (300 games).
+
+## Tune GUI switches for Dragapult (2026-12-03, settled)
+
+Eleven switches were offered. The user kept `zoroZekromEarly` (N's Zekrom is benched as soon as any Zoroark ex is in
+play, not only once one is ready) and found nothing in the other ten, so they are deleted and the code is as
+committed: `zoroPechWhenReady`, `zoroMeowthLean`, `zoroTradeFloor3`, `zoroTradeStopsWhenSet`, `zoroMochiBacked`,
+`zoroNoCyranoWait`, `zoroNoStretcherRule`, `zoroNoBoxFirst`, `zoroNoBoxEarly`, `zoroNoBoxCombo`. A switch for the
+Cyrano → Zoroark ex rule changed 0 games and was never added.
+
+**Decided by the user:** `zoroZekromEarly` is now the plain code: N's Zekrom is benched (and takes its board place) as
+soon as any Zoroark ex is in play, not only once one is ready to attack. The switch is removed.
+
+**New switches for the tune GUI** (N Zoroark vs Dragapult, 300 games to screen, 1000 to confirm; games changed out of
+100 against Dragapult shown):
+- `zoroSwapDamaged` (15): a badly damaged Zoroark ex (half its HP or less) steps back for a healthy one with Energy.
+- `zoroPoffinCap` (20): Buddy-Buddy Poffin only while fewer than 3 Zorua lines are out. **Decided by the user:** now the
+  plain code, switch removed.
+
+## Reply lookahead (2026-12-03, switch `zoroReplyLook`)
+
+First use of search in the bot (`src/ai/lookahead.ts`): before benching a Basic against a deck that spreads damage
+onto the Bench (Phantom Dive), the bot plays the decision both ways. Each is played on with the bot's own rules to the
+start of its next turn (the rest of this turn, then the opponent's whole turn by their plan); the hidden cards (the
+opponent's hand, deck and Prizes, the bot's own deck and Prizes) are dealt again each time, the same deals for both
+choices (4 deals). Score: Prizes taken less Prizes lost, plus 0.6 of the Prizes of the best Knock Out line
+(`bestLine`) at the start of the next turn; a Basic stays in the hand when leaving it is better by more than 0.15. One
+choice a turn for each name. Inside a rollout the lookahead is off, so there is no recursion.
+- Only decks with `replyLook` in their plan use it (N Zoroark, behind the switch). The gate is a deck that can spread
+  (Phantom Dive and its like, not a single snipe such as Cruel Arrow) and a Pokemon already on the Bench.
+- 20 games vs Dragapult: 113 choices asked (5.6 a game), 30 left in hand, 0 failed rollouts; 10 of 20 games differ
+  from the baseline. 6 s for 20 games on 10 threads, about 5 minutes for 1000.
+- The recorder writes `look` (asked, skipped, played, failed) and, for fitting an evaluation, `rows` and `cols` (see
+  `scripts/fit-eval.mjs`). The position score is hand-set for now; a fitted model can replace it.
+- Not measured yet: the owner runs it.
+
+### Fitted score and the Energy decision (2026-12-03)
+
+First `zoroReplyLook` run (2000 games vs Dragapult): 38% → 39% (+0.5 ± 0.7), no clear change. It left 18% of the Basics
+it was asked about in hand and Budew / Pecharunt losses fell (0.69 → 0.60, 0.44 → 0.37), but the Prizes the opponent
+took stayed 4.49 → 4.48. The fit (`scripts/fit-eval.mjs`, 2000 games, held-out AUC 0.822 against 0.743 for Prizes
+alone) agrees: our bench size and the Energy on it count for us, our small bench Pokemon against us (less), and the
+Energy on their Active hurts.
+
+The lookahead now scores positions with that fit (`src/ai/evalModel.ts`, weights in `evalModel.json`: the bot's chance
+of winning at the start of its next turn) instead of the hand-set Prizes score, with a margin of 0.02. New decision,
+switch `zoroLookAttach`: the turn's Energy is tried on the Active and up to 3 other Pokemon (the bot's usual choice
+first), each played through the opponent's reply, and the best is kept if it beats the usual by the margin.
+20 games: 76 choices, 9 moved. Refit with `node scripts/fit-eval.mjs <log>` and copy `.tune/eval-model.json` over
+`src/ai/evalModel.json`. Not measured yet.
+
+**Decided by the user:** `zoroReplyLook` and `zoroLookAttach` together measured 38.4% → 44% (+6.0 ± 1.3 against
+Dragapult, 1000 games; alone: Attach +3.8 ± 1.0, Bench +2.4 ± 1.0). Both are now plain code (`replyLook: true`,
+`lookAttach: true` in the plan) and the switches are removed. Only Dragapult is measured: the Energy decision runs
+against every opponent, the bench decision only against a deck that spreads damage onto the Bench. 20-game smoke runs
+against Alakazam, Excadrill and Lucario played without errors. The whole test suite takes about 40 s instead of 27 s,
+as the bot-vs-bot games now run the lookahead.

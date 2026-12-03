@@ -71,6 +71,7 @@ import {
   keyTargetOrder,
 } from './keyAttack';
 import { bestLine, knockOutNow, lineMove } from './koPlan';
+import { attachChoice, benchBanned, skipBench } from './lookahead';
 import {
   canSpare,
   forWally,
@@ -525,9 +526,12 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     });
     // No Knock Out either way: the Pokemon the plan wants Active (see `planRetreat`).
     const plan = planFor(state, me);
-    const wanted = most <= 0 && plan ? wantedSwap({ ...state, pendingChoice: null }, me, plan) : null;
+    const wanted =
+      most <= 0 && plan ? wantedSwap({ ...state, pendingChoice: null }, me, plan) : null;
     if (wanted !== null) {
-      const index = choice.options.findIndex((option) => option.kind === 'pokemon' && option.slot === wanted);
+      const index = choice.options.findIndex(
+        (option) => option.kind === 'pokemon' && option.slot === wanted,
+      );
       if (index >= 0) pick = index;
     }
     return { type: 'ResolveChoice', player: me, picks: [pick] };
@@ -787,6 +791,7 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       !isDeadCard(state, me, plan, CARD_DB[id]) &&
       !noMoreOf(state, me, plan, CARD_DB[id].name) &&
       !heldBack(state, me, plan, CARD_DB[id]) &&
+      !benchBanned(state, me, CARD_DB[id].name) &&
       !spent(id),
   );
   const wanted = allowed
@@ -1054,10 +1059,12 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
 function chainsAction(state: GameState, me: PlayerId, benchIndex: number): Action | null {
   const { bench } = state.players[me];
   const target = bench[benchIndex];
-  if (!target || target.card.type !== 'Darkness' || target.card.name === 'Pecharunt ex') return null;
+  if (!target || target.card.type !== 'Darkness' || target.card.name === 'Pecharunt ex')
+    return null;
   for (let slot = 0; slot < bench.length; slot += 1) {
     if (slot === benchIndex) continue;
-    const index = bench[slot].card.abilities?.findIndex((a) => a.name === 'Subjugating Chains') ?? -1;
+    const index =
+      bench[slot].card.abilities?.findIndex((a) => a.name === 'Subjugating Chains') ?? -1;
     if (index >= 0 && abilityUnavailableReason(state, me, slot, index) === null) {
       return { type: 'UseAbility', player: me, target: slot, abilityIndex: index };
     }
@@ -1220,7 +1227,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const found = attachmentFor();
     if (!found || found.type !== 'AttachEnergy' || !active) return found;
     const needed = found.target === 'active' && !hasEnergyToAttack(state, active);
-    return maySpend(state, me, plan, found.cardId, needed) ? found : null;
+    if (!maySpend(state, me, plan, found.cardId, needed)) return null;
+    return plan?.lookAttach ? attachChoice(state, me, found, chooseAction) : found;
   };
   const attachmentFor = (): Action | null => {
     if (!active || state.turnFlags.energyAttached) return null;
@@ -1271,7 +1279,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (early) return early;
 
   const basic = basicToBench(state, me);
-  if (basic && maySpend(state, me, plan, basic)) {
+  if (
+    basic &&
+    maySpend(state, me, plan, basic) &&
+    !(plan?.replyLook && skipBench(state, me, basic, chooseAction))
+  ) {
     return { type: 'PlayBasicToBench', player: me, cardId: basic };
   }
 

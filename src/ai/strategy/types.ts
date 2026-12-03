@@ -321,6 +321,10 @@ export interface DeckStrategy {
   liabilities?: CardName[];
   /** Attackers to get out of the way once badly damaged, when a healthy copy can take over. */
   swapWhenDamaged?: CardName[];
+  /** Look at the opponent's reply before benching a Basic against a deck that spreads damage (see lookahead.ts). */
+  replyLook?: boolean;
+  /** Look at the opponent's reply before choosing where the turn's Energy goes (see lookahead.ts). */
+  lookAttach?: boolean;
   /** "Don't bother with a third": no more of these are set up once this many are or have been Knocked Out. */
   setUpAtMost?: Partial<Record<CardName, number>>;
   /**
