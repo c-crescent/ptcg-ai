@@ -149,6 +149,58 @@ export const alakazam: DeckStrategy = {
     // Psychic Energy, to bench more Abra; once enough Abra are out, Enriching Energy, to draw into the rest of the
     // board (also once an Alakazam has its Energy). The Evolution beside it follows the board.
     search: [
+      // Dawn's Basic: the 1st Dunsparce, the 1st and 2nd Abra, then Fezandipiti ex when Flip the Script works this turn,
+      // then the 2nd Dunsparce and more Abra; else any other 1-Prize Basic before an ex.
+      {
+        card: 'Dunsparce',
+        first: true,
+        from: ['Dawn'],
+        when: {
+          all: [
+            { count: ['Dunsparce', 'Dudunsparce'], in: 'play', max: 0 },
+            { count: 'Dunsparce', in: 'hand', max: 0 },
+          ],
+        },
+      },
+      {
+        card: 'Abra',
+        first: true,
+        from: ['Dawn'],
+        when: {
+          all: [
+            { count: abraLine, in: 'play', max: 1 },
+            { count: 'Abra', in: 'hand', max: 0 },
+          ],
+        },
+      },
+      {
+        card: 'Fezandipiti ex',
+        first: true,
+        from: ['Dawn'],
+        when: {
+          all: [
+            { knockedOutLastTurn: true },
+            { count: 'Fezandipiti ex', in: 'play', max: 0 },
+            { count: 'Fezandipiti ex', in: 'hand', max: 0 },
+            drawSafe,
+          ],
+        },
+        note: 'Flip the Script is live this turn',
+      },
+      {
+        card: 'Dunsparce',
+        first: true,
+        from: ['Dawn'],
+        when: {
+          all: [
+            { count: ['Dunsparce', 'Dudunsparce'], in: 'play', max: 1 },
+            { count: 'Dunsparce', in: 'hand', max: 0 },
+          ],
+        },
+      },
+      { card: 'Abra', first: true, from: ['Dawn'] },
+      { card: 'Dunsparce', first: true, from: ['Dawn'] },
+      { card: { kind: 'Pokemon', ex: false }, first: true, from: ['Dawn'] },
       // Night Stretcher: Psychic Energy for an Alakazam without its [P], else the next Alakazam piece.
       {
         card: 'Psychic Energy',

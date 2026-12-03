@@ -990,3 +990,35 @@ describe("Lillie's Clefairy ex against Metal (Alakazam Dudunsparce)", () => {
     expect(benched(true)).toBe(false);
   });
 });
+
+describe("Dawn's Basic (Alakazam Dudunsparce)", () => {
+  /** The Basic Dawn takes, with this board and whether a Pokemon was Knocked Out last turn. */
+  const basic = (active: PokemonInPlay, bench: PokemonInPlay[], knockedOut: boolean) => {
+    let state = game(active, bench, [named('Dawn')], 300);
+    state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === DECK)!.cards.slice();
+    state.knockedOutTurn = {
+      ...state.knockedOutTurn,
+      bot: knockedOut ? state.turnNumber - 1 : null,
+    };
+    const before = new Set(state.players.bot.hand);
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: named('Dawn') });
+    state = applyAction(state, chooseAction(state, 'bot'));
+    return state.players.bot.hand
+      .filter((id) => !before.has(id) && CARD_DB[id].subtypes?.includes('Basic'))
+      .map((id) => CARD_DB[id].name);
+  };
+
+  it('takes the 2nd Abra before Fezandipiti ex', () => {
+    expect(basic(mon('Dunsparce'), [mon('Abra')], true)).toEqual(['Abra']);
+  });
+
+  it('takes Fezandipiti ex over a 3rd Abra or 2nd Dunsparce when Flip the Script works', () => {
+    expect(basic(mon('Dunsparce'), [mon('Abra'), mon('Kadabra')], true)).toEqual([
+      'Fezandipiti ex',
+    ]);
+  });
+
+  it('takes the 2nd Dunsparce over Fezandipiti ex when Flip the Script does not work', () => {
+    expect(basic(mon('Dunsparce'), [mon('Abra'), mon('Kadabra')], false)).toEqual(['Dunsparce']);
+  });
+});
