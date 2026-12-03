@@ -18,7 +18,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { candyTarget, mayCandy, maySpend, stepAside } from './handAttack';
+import { candyTarget, digAttachment, mayCandy, maySpend, stepAside } from './handAttack';
 import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
@@ -1052,6 +1052,9 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   // paid for, or a Supporter about to shuffle it away with the rest of the hand.
   // The hand is hoarded for a hand attack (see handAttack.ts), except for the Energy the Active can't attack without.
   const attachment = (): Action | null => {
+    // Digging for a Powerful Hand Knock Out: Enriching Energy draws 4.
+    const dig = digAttachment(state, me, plan);
+    if (dig) return dig;
     const found = attachmentFor();
     if (!found || found.type !== 'AttachEnergy' || !active) return found;
     const needed = found.target === 'active' && !hasEnergyToAttack(state, active);
@@ -1102,7 +1105,7 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
     set ||
     (swap !== null && retreatUnavailableReason(state, me, swap) !== null) ||
     (!!next && purposesOf(next).includes('shuffleDraw'));
-  const early = attachNow ? attachment() : null;
+  const early = attachNow ? attachment() : digAttachment(state, me, plan);
   if (early) return early;
 
   const basic = basicToBench(state, me);

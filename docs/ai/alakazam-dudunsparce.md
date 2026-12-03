@@ -12,7 +12,7 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 | 3 | **Hoard the hand**: play only what setup or the Knock Out needs. There is no hand-size floor during setup, because the Psychic Draw evolutions refill the hand. | ✅ `handAttack` + `handAttack.ts`: the floor holds once an Alakazam is in play **and** the hand reaches the KO count, or else the count for a 2-hit KO (see below) |
 | 4 | Rare Candy: use it right away, but only if the hand left afterwards still takes a KO. Prefer Kadabra when Kadabra's Super Psy Bolt (30) takes the KO itself (on Budew, for example). | ✅ `mayCandy` (see below) |
 | 5 | Run Away Draw: use it only when the hand is short of the KO count. | ✅ `handShortOfKnockOut` (also allowed while setting up) |
-| 6 | No KO this turn: dig with draw (Run Away Draw, Enriching, Psychic Draw) to reach the KO count, then attack. | ⚠️ held draws already go before the attack; no extra digging logic |
+| 6 | No KO this turn: dig with draw (Run Away Draw, Enriching, Psychic Draw) to reach the KO count, then attack. | ✅ digging (see below) |
 | 7 | Dudunsparce never attacks (Land Crush). | ✅ |
 
 ## Starting Active and pivoting
@@ -60,6 +60,19 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 
 ## Missing features to build
 1. Matchup conditions: the opponent has [N] / Tera / snipe or counter-placement cards.
+
+## Digging for the KO (built 2026-12-03)
+- `drawsToCome` counts the cards the hand can still gain this turn, net of what's played for them:
+  - Run Away Draw: +3 each;
+  - Enriching Energy as the turn's attachment: +3;
+  - an evolution with Psychic Draw onto something it can evolve: Kadabra +1, Alakazam +2;
+  - the best Supporter: Dawn +2, Hilda +1.
+- **Digging** is on when the hand is below the KO count but that gain reaches it. While digging:
+  - the floor is the full KO count, so only cards that refill the hand are played on the way;
+  - the turn's attachment goes early, to Enriching Energy, on a Dunsparce/Dudunsparce first, or on anything but Alakazam.
+- Run Away Draw and Psychic Draw evolutions already dug before this, through the earlier rules.
+- Tests cover a KO reached through each of Run Away Draw, Enriching, a Kadabra evolution and Dawn.
+- Self-play, 80 games each: Mega Lucario 32, Dragapult 25, Mega Excadrill 22, Basic Box 66, N Zoroark 63, Hydrapple 44, Slowking 69. That's within noise of the previous version.
 
 ## Matchup checks (built 2026-12-03)
 - **Clefairy ex:** benched early when the opponent's big Pokémon are Weak to [P]: Dragons through Fairy Zone, or by their own Weakness (Dragapult, Mega Lucario and Slowking among the 11 decks), or once an Alakazam is in play and the hand is short of the KO. `buildMainFirst` keeps Alakazam the main attacker.

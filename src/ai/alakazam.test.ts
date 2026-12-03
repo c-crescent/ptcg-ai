@@ -386,3 +386,50 @@ describe('Sacred Ash (Alakazam Dudunsparce)', () => {
     expect(left.filter((name) => ['Abra', 'Kadabra', 'Alakazam'].includes(name))).toEqual([]);
   });
 });
+
+describe('digging for the Powerful Hand Knock Out (Alakazam Dudunsparce)', () => {
+  const ENRICHING = named('Enriching Energy');
+  const DAWN = named('Dawn');
+  const knocksOut = (state: GameState) => {
+    const after = playTurn(state);
+    return after.players.bot.prizes.length < state.players.bot.prizes.length;
+  };
+
+  it('uses Run Away Draw to reach the count', () => {
+    // 5 cards, 140 HP needs 7: Run Away Draw makes 8.
+    const state = game(mon('Alakazam', 1), [byId('TEF-129')], Array(5).fill(PSYCHIC), 140);
+    state.turnFlags.energyAttached = true;
+    expect(knocksOut(state)).toBe(true);
+  });
+
+  it('attaches Enriching Energy to the Bench to draw 4', () => {
+    // 4 cards (Enriching + 3), 120 HP needs 6: Enriching makes 7.
+    const state = game(
+      mon('Alakazam', 1),
+      [mon('Abra')],
+      [ENRICHING, ...Array(3).fill(PSYCHIC)],
+      120,
+    );
+    expect(knocksOut(state)).toBe(true);
+  });
+
+  it('evolves with Psychic Draw to reach the count', () => {
+    // 5 cards (Kadabra + 4), 120 HP needs 6: Kadabra on the Benched Abra, -1 +2 = 6.
+    const state = game(
+      mon('Alakazam', 1),
+      [mon('Abra')],
+      [KADABRA, ...Array(4).fill(PSYCHIC)],
+      120,
+    );
+    state.turnFlags.energyAttached = true;
+    expect(knocksOut(state)).toBe(true);
+  });
+
+  it('plays Dawn to reach the count, and keeps what it finds', () => {
+    // 5 cards (Dawn + 4), 140 HP needs 7: Dawn -1 +3 = 7.
+    const state = game(mon('Alakazam', 1), [], [DAWN, ...Array(4).fill(PSYCHIC)], 140);
+    state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === DECK)!.cards.slice();
+    state.turnFlags.energyAttached = true;
+    expect(knocksOut(state)).toBe(true);
+  });
+});

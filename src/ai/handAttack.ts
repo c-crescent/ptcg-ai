@@ -1,6 +1,12 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
-import { other, retreatUnavailableReason, type Action } from '../engine/actions';
+import {
+  canAttachEnergy,
+  canEvolve,
+  other,
+  retreatUnavailableReason,
+  type Action,
+} from '../engine/actions';
 import { remainingHp } from '../engine/damage';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { GENERAL_STRATEGY } from './strategy/general';
@@ -67,10 +73,88 @@ export function maySpend(
 ): boolean {
   if (!plan?.handAttack || needed || refills(cardId) || !hoarding(state, me, plan)) return true;
   const count = knockOutCount(state, me, plan);
-  return (
-    count === null ||
-    state.players[me].hand.length - 1 >= handFloor(state.players[me].hand.length, count)
-  );
+  if (count === null) return true;
+  const held = state.players[me].hand.length;
+  // Digging: the draws to come this turn reach the Knock Out, so nothing else is spent on the way.
+  return held - 1 >= (digging(state, me, plan) ? count : handFloor(held, count));
+}
+
+/** Cards a Supporter adds to the hand beyond itself (Dawn finds 3, Hilda 2). */
+const SUPPORTER_GAIN: Record<string, number> = { Dawn: 2, Hilda: 1 };
+
+/**
+ * The cards the hand can still gain this turn, net of what is played for them: Run Away Draw (3 each), Enriching
+ * Energy as the turn's attachment (4 for 1), an evolution with Psychic Draw onto something it can evolve (Kadabra
+ * 2 for 1, Alakazam 3 for 1), and the best draw or search Supporter.
+ */
+export function drawsToCome(state: GameState, me: PlayerId): number {
+  const side = state.players[me];
+  let gain = 0;
+  [side.active, ...side.bench].forEach((pokemon, index) => {
+    (pokemon?.card.abilities ?? []).forEach((ability, which) => {
+      const target = index === 0 ? 'active' : index - 1;
+      if (
+        ability.name === 'Run Away Draw' &&
+        abilityUnavailableReason(state, me, target, which) === null
+      ) {
+        gain += Math.min(3, side.deck.length);
+      }
+    });
+  });
+  const hand = side.hand.map((id) => CARD_DB[id]);
+  if (!state.turnFlags.energyAttached && hand.some((card) => card.name === 'Enriching Energy'))
+    gain += 3;
+  const spots: ('active' | number)[] = ['active', ...side.bench.map((_, index) => index)];
+  const used = new Set<'active' | number>();
+  for (const card of hand) {
+    const draws = /evolve.*draw (\d)/i.exec(card.abilities?.map((a) => a.effect).join(' ') ?? '');
+    if (!draws) continue;
+    const spot = spots.find((at) => !used.has(at) && canEvolve(state, me, card.id, at));
+    if (spot === undefined) continue;
+    used.add(spot);
+    gain += Number(draws[1]) - 1;
+  }
+  if (!state.turnFlags.supporterPlayed) {
+    gain += Math.max(0, ...hand.map((card) => SUPPORTER_GAIN[card.name] ?? 0));
+  }
+  return gain;
+}
+
+/** Short of the Knock Out, with the draws to reach it this turn. */
+export function digging(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+  const count = knockOutCount(state, me, plan);
+  if (count === null || !plan || !hoarding(state, me, plan)) return false;
+  const held = state.players[me].hand.length;
+  return held < count && held + drawsToCome(state, me) >= count;
+}
+
+/**
+ * While digging, the turn's attachment is Enriching Energy (4 cards for 1), onto a Pokemon that isn't the hand
+ * attacker: a Dunsparce or Dudunsparce first (Run Away Draw shuffles it back to be played again).
+ */
+export function digAttachment(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+): Action | null {
+  if (!plan?.handAttack || state.turnFlags.energyAttached || !digging(state, me, plan)) return null;
+  const side = state.players[me];
+  const enriching = side.hand.find((id) => CARD_DB[id].name === 'Enriching Energy');
+  if (!enriching) return null;
+  const spots: ('active' | number)[] = [...side.bench.map((_, index) => index), 'active'];
+  const at = (spot: 'active' | number) => (spot === 'active' ? side.active : side.bench[spot]);
+  const order = spots
+    .filter((spot) => at(spot) && at(spot)!.card.name !== plan.handAttack!.pokemon)
+    .sort(
+      (a, b) =>
+        Number(!/Dunsparce/.test(at(a)!.card.name)) - Number(!/Dunsparce/.test(at(b)!.card.name)),
+    );
+  const target =
+    order.find((spot) => canAttachEnergy(state, me, enriching, spot)) ??
+    spots.find((spot) => at(spot) && canAttachEnergy(state, me, enriching, spot));
+  return target === undefined
+    ? null
+    : { type: 'AttachEnergy', player: me, cardId: enriching, target };
 }
 
 /**
