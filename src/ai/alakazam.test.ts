@@ -247,3 +247,74 @@ describe('Special Red Card (Alakazam Dudunsparce)', () => {
     expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: RED });
   });
 });
+
+describe('matchup checks (Alakazam Dudunsparce)', () => {
+  const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
+  const against = (deck: string, theirs: PokemonInPlay[] = [], bench: PokemonInPlay[] = []) => {
+    // (A hand that Knocks Out, so only the matchup decides.)
+    const state = game(mon('Alakazam', 1), bench, Array(20).fill(PSYCHIC), 300);
+    if (theirs.length > 0) state.players.player.bench = theirs;
+    state.deckLists = { player: deckOf(deck), bot: deckOf(DECK) };
+    return state;
+  };
+  const benchRule = (card: string) => alakazam.benchOnly!.find((r) => r.card === card)!.when;
+  const useRule = (card: string) => alakazam.uses!.find((r) => r.card === card)!.when;
+  const decks = OPPONENT_DECKS.map((d) => d.name).filter((d) => d !== DECK);
+  const where = (when: Parameters<typeof holds>[3]) =>
+    decks.filter((deck) => holds(against(deck), 'bot', alakazam, when));
+
+  it('benches Clefairy ex early against big Dragon decks', () => {
+    expect(where(benchRule("Lillie's Clefairy ex"))).toContain('Dragapult');
+    expect(where(benchRule("Lillie's Clefairy ex"))).not.toContain('Mega Lucario');
+  });
+
+  it('plays Nighttime Mine against Tera decks', () => {
+    expect(where(useRule('Nighttime Mine')).sort()).toEqual([
+      'Basic Box',
+      'Dragapult',
+      'Hydrapple',
+    ]);
+  });
+
+  it('plays Nighttime Mine over a harmful Stadium of theirs', () => {
+    const state = against('Mega Rayquaza');
+    state.stadium = named('Legendary Pyroduct');
+    state.stadiumOwner = 'player';
+    expect(holds(state, 'bot', alakazam, useRule('Nighttime Mine'))).toBe(true);
+  });
+
+  it('benches Shaymin against Bench damage, Fezandipiti ex only once charged', () => {
+    const found = where(benchRule('Shaymin'));
+    expect(found).toContain('Basic Box'); // Wellspring Mask Ogerpon ex
+    expect(found).toContain('Slowking'); // Kyurem
+    expect(found).toContain('Mega Lopunny'); // Cacturne
+    expect(found).not.toContain('Mega Lucario');
+    expect(found).not.toContain('Hydrapple'); // Fezandipiti ex alone
+    const fez = makeMon(CARD_DB[named('Fezandipiti ex')], { energyCards: [PSYCHIC] });
+    expect(holds(against('Hydrapple', [fez]), 'bot', alakazam, benchRule('Shaymin'))).toBe(true);
+  });
+
+  it('plays Battle Cage when Adrena-Brain or Phantom Dive could Knock Out a Benched Pokemon (not against Tera)', () => {
+    const munkidori = makeMon(CARD_DB[named('Munkidori')]);
+    const abra = makeMon(CARD_DB[named('Abra')], { damageCounters: 2 }); // 30 HP left
+    expect(
+      holds(against('N Zoroark', [munkidori], [abra]), 'bot', alakazam, useRule('Battle Cage')),
+    ).toBe(true);
+    expect(
+      holds(
+        against('N Zoroark', [munkidori], [mon('Kadabra')]),
+        'bot',
+        alakazam,
+        useRule('Battle Cage'),
+      ),
+    ).toBe(false);
+    expect(holds(against('N Zoroark', [], [abra]), 'bot', alakazam, useRule('Battle Cage'))).toBe(
+      false,
+    );
+    const dragapult = makeMon(CARD_DB[named('Dragapult ex')]);
+    // Dragapult ex is Tera: the Mine stays.
+    expect(
+      holds(against('Dragapult', [dragapult], [abra]), 'bot', alakazam, useRule('Battle Cage')),
+    ).toBe(false);
+  });
+});

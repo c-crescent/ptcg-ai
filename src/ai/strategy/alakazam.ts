@@ -1,4 +1,34 @@
-import type { DeckStrategy } from './types';
+import type { Condition, DeckStrategy } from './types';
+
+/** A big Dragon deck: a Dragon Pokemon ex or Stage 2 in the opponent's cards (Fairy Zone makes it Weak to [P]). */
+const dragonDeck: Condition = {
+  any: [
+    { count: { kind: 'Stage 2 Pokemon', type: 'Dragon' }, in: 'remaining', of: 'opponent' },
+    { count: { kind: 'Pokemon', type: 'Dragon', ex: true }, in: 'remaining', of: 'opponent' },
+  ],
+};
+/** A Tera Pokemon in the opponent's cards (Nighttime Mine makes its attacks cost [C] more). */
+const teraDeck: Condition = {
+  count: { kind: 'Pokemon', tera: true },
+  in: 'remaining',
+  of: 'opponent',
+};
+/**
+ * Opposing Stadiums worth replacing: Legendary Pyroduct "severely hurts this deck", Watchtower turns off Run Away
+ * Draw, Risky Ruins damages Benched Basics, and the rest are the opponent's engines. (Not Gravity Mountain: not
+ * picked.)
+ */
+const theirStadium: Condition = {
+  any: [
+    'Legendary Pyroduct',
+    "Team Rocket's Watchtower",
+    'Risky Ruins',
+    'Forest of Vitality',
+    'Area Zero Underdepths',
+    'Academy at Night',
+    "N's Castle",
+  ].map((stadium) => ({ stadium })),
+};
 
 /**
  * Alakazam Dudunsparce, from the bootstrap Q&A (see docs/ai/alakazam-dudunsparce.md, which also lists the rules the
@@ -30,7 +60,32 @@ export const alakazam: DeckStrategy = {
   attackers: { main: ['Alakazam'], secondary: ["Lillie's Clefairy ex"] },
   // Hoard the hand for Powerful Hand: play only what setup or the Knock Out needs (see handAttack.ts).
   handAttack: { pokemon: 'Alakazam', attack: 'Powerful Hand', perCard: 20 },
+  // Alakazam stays the main attacker: Clefairy ex is charged with what is spare.
+  buildMainFirst: true,
   uses: [
+    {
+      card: 'Nighttime Mine',
+      use: 'only',
+      when: { all: [{ not: { stadium: 'Nighttime Mine' } }, { any: [teraDeck, theirStadium] }] },
+      note: 'Against Tera decks, and to replace a harmful Stadium of theirs',
+    },
+    {
+      card: 'Battle Cage',
+      use: 'only',
+      when: {
+        all: [
+          { not: { stadium: 'Battle Cage' } },
+          {
+            any: [
+              // ("Mine always vs Tera": against a Tera deck the Mine stays.)
+              { all: [{ benchCountersThreaten: true }, { not: teraDeck }] },
+              { all: [theirStadium, { count: 'Nighttime Mine', in: 'hand', max: 0 }] },
+            ],
+          },
+        ],
+      },
+      note: 'When Phantom Dive or Adrena-Brain could Knock Out a Benched Pokemon; or to replace their Stadium without a Mine',
+    },
     {
       card: 'Special Red Card',
       use: 'only',
@@ -52,6 +107,17 @@ export const alakazam: DeckStrategy = {
     },
   ],
   benchOnly: [
+    {
+      card: "Lillie's Clefairy ex",
+      when: {
+        any: [
+          dragonDeck,
+          { all: [{ count: 'Alakazam', in: 'play' }, { handShortOfKnockOut: true }] },
+        ],
+      },
+      note: 'Early against big Dragon decks (Fairy Zone); otherwise once Alakazam falls short of the Knock Out',
+    },
+    { card: 'Shaymin', when: { benchSnipers: true }, note: 'Flower Curtain against Bench damage' },
     {
       card: 'Fezandipiti ex',
       when: { knockedOutLastTurn: true },

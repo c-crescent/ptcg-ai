@@ -63,6 +63,8 @@ export type CardSelector =
       hp?: Range;
       /** A Pokemon with an Ability, or without. */
       ability?: boolean;
+      /** A Tera Pokemon, or not. */
+      tera?: boolean;
     };
 
 /** Inclusive; a missing end is open. */
@@ -139,7 +141,11 @@ export type Condition =
   /** Something the opponent can have (in play, or in their open deck list and not yet seen) could Knock Out a new one of these in one attack, Energy aside. */
   | { opponentKnocksOut: CardName }
   /** The hand is short of the cards the deck's `handAttack` needs to Knock Out the opponent's Active. */
-  | { handShortOfKnockOut: boolean };
+  | { handShortOfKnockOut: boolean }
+  /** The opponent has a Pokemon whose attack damages Benched Pokemon without a Rule Box (see `matchup.ts`). */
+  | { benchSnipers: boolean }
+  /** Damage counters the opponent can place on the Bench next turn would Knock Out one of the bot's. */
+  | { benchCountersThreaten: boolean };
 
 /** The kinds of move a turn is made of. Ending the turn is what happens when none is left. */
 export type MoveKind =

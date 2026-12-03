@@ -1,0 +1,49 @@
+import { other } from '../engine/actions';
+import { remainingHp } from '../engine/damage';
+import type { CardDef, GameState, PlayerId } from '../engine/types';
+import { threatCards } from './knowledge';
+
+/**
+ * Matchup checks: what the opponent's cards (in play, or in their open list and not yet seen) can do to the bot's
+ * Bench. Asked by the `benchSnipers` and `benchCountersThreaten` conditions.
+ */
+
+/**
+ * Attack damage to a Benched Pokemon that has no Rule Box (what Shaymin's Flower Curtain stops). An attack only
+ * for "Benched Pokemon ex" (Zeraora's) is not one.
+ */
+const SNIPE = /damage to (?:1|2|3|each) of your opponent's (?:Benched )?Pok.mon(?! ex)/i;
+
+/** Fezandipiti ex snipes too, but counts only once it is in play with Energy (it is in almost every list). */
+const ONLY_CHARGED = new Set(['Fezandipiti ex']);
+
+const snipes = (card: CardDef) =>
+  (card.attacks ?? []).some((attack) => SNIPE.test(attack.text ?? ''));
+
+/** The opponent has a Pokemon whose attack damages Benched Pokemon without a Rule Box. */
+export function benchSnipers(state: GameState, me: PlayerId): boolean {
+  const side = state.players[other(me)];
+  const charged = [side.active, ...side.bench].some(
+    (pokemon) => !!pokemon && ONLY_CHARGED.has(pokemon.card.name) && pokemon.energyCards.length > 0,
+  );
+  return (
+    charged || threatCards(state, me).some((card) => !ONLY_CHARGED.has(card.name) && snipes(card))
+  );
+}
+
+/**
+ * Damage counters the opponent's Pokemon in play can put on the bot's Bench next turn (Battle Cage stops them):
+ * Phantom Dive's 6 (Drakloak evolves into it), Adrena-Brain's 3 (Munkidori, once it has Darkness Energy or can get it).
+ */
+const BENCH_COUNTERS: Record<string, number> = { 'Dragapult ex': 6, Drakloak: 6, Munkidori: 3 };
+
+/** The damage counters the opponent can place on the bot's Bench next turn would Knock Out a Benched Pokemon. */
+export function benchCountersThreaten(state: GameState, me: PlayerId): boolean {
+  const side = state.players[other(me)];
+  const counters = [side.active, ...side.bench].reduce(
+    (sum, pokemon) => sum + (pokemon ? (BENCH_COUNTERS[pokemon.card.name] ?? 0) : 0),
+    0,
+  );
+  if (counters === 0) return false;
+  return state.players[me].bench.some((pokemon) => remainingHp(pokemon, state) <= counters * 10);
+}

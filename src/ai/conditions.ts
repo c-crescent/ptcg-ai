@@ -9,6 +9,8 @@ import { settingUp, usableAttacks } from './situation';
 import { attackOutcome } from './outcome';
 import { listKnown, threatCards } from './knowledge';
 import { handShort } from './handAttack';
+import { benchCountersThreaten, benchSnipers } from './matchup';
+import { isTera } from '../engine/passives';
 import { couldKnockOut, savedByHealing } from './threat';
 import { accelerationAttacks, keyRecovery } from './keyAttack';
 import { GENERAL_STRATEGY } from './strategy/general';
@@ -48,7 +50,8 @@ export function matches(plan: DeckStrategy, selector: CardSelector, cardId: stri
       (card.hp !== undefined &&
         (selector.hp.min === undefined || card.hp >= selector.hp.min) &&
         (selector.hp.max === undefined || card.hp <= selector.hp.max))) &&
-    (selector.ability === undefined || !!card.abilities?.length === selector.ability)
+    (selector.ability === undefined || !!card.abilities?.length === selector.ability) &&
+    (selector.tera === undefined || isTera(card) === selector.tera)
   );
 }
 
@@ -68,6 +71,8 @@ export const SUPPORTED = [
   'opponentKnocksOut',
   'handSize',
   'prizesLeft',
+  'benchSnipers',
+  'benchCountersThreaten',
   'handShortOfKnockOut',
   'abilityReady',
   'healWouldSave',
@@ -161,6 +166,10 @@ export function holds(
   if ('handSize' in when) {
     const side = when.of === 'opponent' ? other(me) : me;
     return within(state.players[side].hand.length, when.handSize);
+  }
+  if ('benchSnipers' in when) return benchSnipers(state, me) === when.benchSnipers;
+  if ('benchCountersThreaten' in when) {
+    return benchCountersThreaten(state, me) === when.benchCountersThreaten;
   }
   if ('prizesLeft' in when) {
     const side = when.of === 'opponent' ? other(me) : me;
