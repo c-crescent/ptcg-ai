@@ -66,8 +66,19 @@ export function maySpend(
 ): boolean {
   if (!plan?.handAttack || needed || refills(cardId) || !hoarding(state, me, plan)) return true;
   const count = knockOutCount(state, me, plan);
-  const held = state.players[me].hand.length;
-  // The floor holds only while the Knock Out is in hand: short of it, building the board is worth more than the
-  // 20 damage a card adds (a 340 HP Mega Lucario ex needs 17 cards, more than any hand holds).
-  return count === null || held < count || held - 1 >= count;
+  return (
+    count === null ||
+    state.players[me].hand.length - 1 >= handFloor(state.players[me].hand.length, count)
+  );
+}
+
+/**
+ * The hand to hold, given the cards held and the KO count: the KO count while the hand reaches it, else the
+ * count for a Knock Out in two attacks (half), and no more: a bigger hand only feeds Judge-like hand
+ * disruption. Below both, nothing is held: building the board is worth more than the 20 damage a card adds.
+ */
+export function handFloor(held: number, count: number): number {
+  if (held >= count) return count;
+  const twoHits = Math.ceil(count / 2);
+  return held >= twoHits ? twoHits : 0;
 }

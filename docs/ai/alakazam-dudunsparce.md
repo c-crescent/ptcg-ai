@@ -9,7 +9,7 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 |---|---|---|
 | 1 | Main attacker: Alakazam (Powerful Hand, 20 per card in hand). Secondary attacker: Lillie's Clefairy ex. | ✅ |
 | 2 | Turn-2 board: 2 Abra lines + 2 Dunsparce, but keep benching Abra past 2. Dudunsparce clears itself off the Bench (Run Away Draw), so the room comes back. | ✅ board |
-| 3 | **Hoard the hand**: play only what setup or the Knock Out needs. There is no hand-size floor during setup, because the Psychic Draw evolutions refill the hand. | ✅ `handAttack` + `handAttack.ts`: the floor holds once an Alakazam is in play **and** the hand already reaches the KO count (see below) |
+| 3 | **Hoard the hand**: play only what setup or the Knock Out needs. There is no hand-size floor during setup, because the Psychic Draw evolutions refill the hand. | ✅ `handAttack` + `handAttack.ts`: the floor holds once an Alakazam is in play **and** the hand reaches the KO count, or else the count for a 2-hit KO (see below) |
 | 4 | Rare Candy: use it right away, but only if the hand left afterwards still takes a KO. Prefer Kadabra when Kadabra's Super Psy Bolt (30) takes the KO itself (on Budew, for example). | ❌ |
 | 5 | Run Away Draw: use it only when the hand is short of the KO count. | ✅ `handShortOfKnockOut` (also allowed while setting up) |
 | 6 | No KO this turn: dig with draw (Run Away Draw, Enriching, Psychic Draw) to reach the KO count, then attack. | ⚠️ held draws already go before the attack; no extra digging logic |
@@ -43,7 +43,8 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 ## Hand-size KO count (built 2026-12-03)
 - KO count = HP left on the opponent's Active ÷ 20, rounded up. Damage counters ignore Weakness, Resistance and reduction.
 - Once an Alakazam is in play, a card that doesn't refill the hand is played only if the hand stays at or above the KO count. That covers Basics, Items, Tools, Energy and evolutions without Psychic Draw. Always allowed: draw and search-to-hand Trainers, Enriching Energy, Psychic Draw evolutions, and the Energy the Active can't attack without.
-- **Tuning finding:** gating while the hand is *below* the count lost games against Mega Lucario (27 → 17 wins of 80 in self-play). Its 340 HP needs 17 cards, so the bot stopped developing. Now the floor holds only while the KO is in hand. Self-play results, 80 games each, before → after: Mega Lucario 27 → 26, Dragapult 28 → 33, Mega Excadrill 24 → 26, Basic Box 63 → 64.
+- **Tuning finding:** gating while the hand is *below* the count lost games against Mega Lucario (27 → 17 wins of 80 in self-play). Its 340 HP needs 17 cards, so the bot stopped developing. The floor then held only while the KO was in hand. Self-play results, 80 games each, before → after: Mega Lucario 27 → 26, Dragapult 28 → 33, Mega Excadrill 24 → 26, Basic Box 63 → 64.
+- **2HKO tier** (user rule: "aim for the 2HKO but not too much more, to play around Judge"): when the hand can't reach the KO count but reaches half of it (rounded up), it holds exactly that many. Below both, nothing is held (`handFloor`). Self-play, 80 games each: Mega Lucario 25, Dragapult 32, Mega Excadrill 27, Basic Box 66 wins. That's the same as the previous version, within noise.
 
 ## Missing features to build
 1. Matchup conditions: the opponent has [N] / Tera / snipe or counter-placement cards.

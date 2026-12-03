@@ -84,7 +84,15 @@ describe('the hand-size Knock Out count (Alakazam Dudunsparce)', () => {
     expect(maySpend(loose, 'bot', alakazam, DUNSPARCE)).toBe(true);
   });
 
-  it('builds freely when the Knock Out is out of reach anyway', () => {
+  it('holds the hand for a Knock Out in two attacks, and no more', () => {
+    // 340 HP: 17 cards for one attack, 9 for two.
+    const nine = game(mon('Alakazam', 1), [], [DUNSPARCE, ...Array(8).fill(PSYCHIC)], 340);
+    expect(maySpend(nine, 'bot', alakazam, DUNSPARCE)).toBe(false);
+    const ten = game(mon('Alakazam', 1), [], [DUNSPARCE, ...Array(9).fill(PSYCHIC)], 340);
+    expect(maySpend(ten, 'bot', alakazam, DUNSPARCE)).toBe(true);
+  });
+
+  it('builds freely when even two attacks are out of reach', () => {
     const state = game(mon('Alakazam', 1), [], [DUNSPARCE, PSYCHIC], 340);
     expect(maySpend(state, 'bot', alakazam, DUNSPARCE)).toBe(true);
   });
