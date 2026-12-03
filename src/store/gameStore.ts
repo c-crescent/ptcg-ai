@@ -31,7 +31,7 @@ interface GameStore {
   /** Board animations and the bot's pauses between actions (the menu's "No animations" turns both off). */
   animations: boolean;
   setAnimations: (on: boolean) => void;
-  /** Testing aid: show the bot's hand face up on the board (the menu's "Show bot's hand"). */
+  /** Testing aid: show the bot's hand face up on the board and its Prize cards (the menu's "Show bot's hand and Prizes"). */
   showBotHand: boolean;
   setShowBotHand: (on: boolean) => void;
   view: View;

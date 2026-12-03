@@ -365,7 +365,16 @@ function Count({ n }: { n: number }) {
  * centre / end alignment makes the columns overlap (stack on top of each other) instead of
  * growing the block. Cards fill row by row, so the block keeps its size as prizes are taken.
  */
-function Prizes({ count, owner }: { count: number; owner: PlayerId }) {
+function Prizes({
+  count,
+  owner,
+  faceUp,
+}: {
+  count: number;
+  owner: PlayerId;
+  /** Testing aid ("Show bot's hand and Prizes"): the Prize cards' ids, shown face up. */
+  faceUp?: readonly string[];
+}) {
   // Upright phones: a narrow, tall side column, so the prizes are 2 wide and 3 high.
   const portrait = usePortrait();
   const cols = portrait ? 2 : 3;
@@ -443,7 +452,7 @@ function Prizes({ count, owner }: { count: number; owner: PlayerId }) {
               : ''
           }`}
         >
-          <CardBack />
+          {faceUp?.[i] ? <CardFace cardId={faceUp[i]} /> : <CardBack />}
         </div>
       ))}
       {leaving.map(({ id, slot, delay }) => (
@@ -2164,7 +2173,7 @@ function GameMenu() {
             onClick={() => setShowBotHand(!showBotHand)}
             className="flex w-full items-center justify-between gap-2 border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
           >
-            Show bot's hand
+            Show bot's hand and Prizes
             <span aria-hidden className="text-amber-300">
               {showBotHand ? '✓' : ''}
             </span>
@@ -2219,7 +2228,11 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
   return (
     <div ref={row} className={`relative flex items-stretch ${portrait ? 'gap-1' : 'gap-3'}`}>
       <SideStack>
-        <Prizes count={player.prizes.length} owner={id} />
+        <Prizes
+          count={player.prizes.length}
+          owner={id}
+          faceUp={showBotHand && !isMe ? player.prizes : undefined}
+        />
       </SideStack>
       <div
         {...benchDrop.handlers}
@@ -2277,7 +2290,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
               <Deck cards={player.deck} owner={id} />
             </div>
             <div className="flex flex-col items-center gap-2">
-              {/* With "Show bot's hand" on, its panel heading already gives the count. */}
+              {/* With "Show bot's hand and Prizes" on, its panel heading already gives the count. */}
               {!showBotHand && <HandCount n={player.hand.length} />}
               <GameMenu />
             </div>
@@ -3381,7 +3394,7 @@ function GameLog({ className }: { className: string }) {
   );
 }
 
-/** Testing aid (menu: "Show bot's hand"): the bot's hand face up, in the empty space right of the End Turn button. */
+/** Testing aid (menu: "Show bot's hand and Prizes", which also turns the bot's Prize cards face up): the bot's hand face up, in the empty space right of the End Turn button. */
 function BotHandPeek() {
   const show = useGameStore((s) => s.showBotHand);
   const hand = useGameStore((s) => s.state.players.bot.hand);
