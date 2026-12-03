@@ -17,7 +17,10 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 
 ## Starting Active and pivoting
 - Dunsparce starts Active. It evolves into Dudunsparce, and Run Away Draw clears it off the Active, so no Energy is spent retreating. ✅ setupActive
-- Abra TWM (Teleporter): when no Dunsparce is there to pivot, Teleporter shuffles the Active Abra back into the deck so a Benched Pokémon comes up, again without paying a retreat. ⚠️
+- Abra TWM (Teleporter): when no Dunsparce is there to pivot, Teleporter shuffles the Active Abra back into the deck so a Benched Pokémon comes up, again without paying a retreat. ✅
+  - **Fix:** before this, the general bot used Teleporter whenever it was free, throwing the Abra away every turn it was Active. A "never" use rule now stops that.
+  - **Pivot:** when the bot wants to swap its Active and the Active has Teleporter, `planRetreat` uses it instead of a paid retreat. It also does so when the Abra can't retreat at all. The promotion then brings up the wanted Pokémon. Rare Candy on a Benched Abra still uses it too (`stepAside`).
+  - **1,000 games:** Mega Excadrill 37.9 (from 33.9), Mega Lucario 48.5 (43.2), Dragapult 42.0 (37.3). A real gain on all three: the biggest single change so far.
 
 ## Energy
 - Telepathic Psychic Energy goes on Abra on turn 1 and fetches 2 Abra. ✅ attach

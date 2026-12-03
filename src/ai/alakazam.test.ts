@@ -642,3 +642,36 @@ describe('Wondrous Patch (Alakazam Dudunsparce)', () => {
     expect(patched([mon('Abra'), mon('Kadabra')])).toBe(null);
   });
 });
+
+describe("Abra's Teleporter as a pivot (Alakazam Dudunsparce)", () => {
+  const used = (state: GameState) => {
+    for (let i = 0, now = state; i < 15 && now.turn === 'bot'; i += 1) {
+      const action =
+        now.phase === 'promotion' ? choosePromotion(now, 'bot')! : chooseAction(now, 'bot');
+      if (action.type === 'UseAbility' && action.target === 'active') return true;
+      if (action.type === 'Attack' || action.type === 'EndTurn') return false;
+      now = applyAction(now, action);
+    }
+    return false;
+  };
+
+  it('is not used when nothing needs to come up', () => {
+    const state = game(byId('TWM-80', 1), [mon('Abra')], [], 300);
+    state.turnFlags.energyAttached = true;
+    expect(used(state)).toBe(false);
+  });
+
+  it('pivots into a ready Alakazam instead of a retreat, and it Knocks Out', () => {
+    // The Abra has no Energy for its retreat.
+    const state = game(
+      byId('TWM-80'),
+      [mon('Abra'), mon('Alakazam', 1)],
+      Array(6).fill(PSYCHIC),
+      120,
+    );
+    state.turnFlags.energyAttached = true;
+    expect(used(state)).toBe(true);
+    const after = playTurn(state);
+    expect(after.players.bot.prizes.length).toBeLessThan(state.players.bot.prizes.length);
+  });
+});

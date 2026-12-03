@@ -158,6 +158,11 @@ export const alakazam: DeckStrategy = {
   buildMainFirst: true,
   uses: [
     {
+      card: 'Abra',
+      use: 'never',
+      note: "Teleporter only as a pivot, in place of a retreat (see `planRetreat`), never just because it's free",
+    },
+    {
       card: 'Wondrous Patch',
       use: 'only',
       when: {

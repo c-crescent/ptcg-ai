@@ -70,6 +70,7 @@ import {
   switchTarget,
   toolToAttach,
   wantedSwap,
+  isTrapped,
 } from './moves';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
@@ -957,6 +958,18 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   const active = state.players[me].active;
   if (state.turnNumber === 1 && !(active && earlyLead(state, me, plan, active) !== null))
     return null;
+  // An Active that can shuffle itself away for free (Abra's Teleporter) does that instead of paying a retreat, or
+  // when it can't retreat at all; the promotion then brings up the Pokemon wanted.
+  const teleport =
+    active?.card.abilities?.findIndex((ability) => ability.name === 'Teleporter') ?? -1;
+  if (
+    teleport >= 0 &&
+    state.players[me].bench.length > 0 &&
+    abilityUnavailableReason(state, me, 'active', teleport) === null &&
+    wantedSwap(state, me, plan, { trapped: isTrapped(state, me) }) !== null
+  ) {
+    return { type: 'UseAbility', player: me, target: 'active', abilityIndex: teleport };
+  }
   const benchIndex = wantedSwap(state, me, plan);
   return benchIndex !== null && retreatUnavailableReason(state, me, benchIndex) === null
     ? { type: 'Retreat', player: me, benchIndex }
