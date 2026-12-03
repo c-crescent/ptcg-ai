@@ -7,7 +7,7 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 | Command | What it does |
 |---|---|
 | `npm run dev` | Vite dev server |
-| `npm test` | Vitest, single run (about 5s, 636 tests) |
+| `npm test` | Vitest, single run (about 14s, 824 tests) |
 | `npx vitest run src/engine/effects.test.ts` | One test file |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |

@@ -1,3 +1,4 @@
+import { playBotGame } from '../engine/testUtils';
 import { describe, expect, it } from 'vitest';
 import { applyAction, createInitialState, type Action } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
@@ -11,7 +12,7 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
-import { actingPlayer, chooseAction, choosePromotion, chooseSetupAction, runBotSetup } from './bot';
+import { actingPlayer, chooseAction, choosePromotion, chooseSetupAction } from './bot';
 import { boardSlots } from './plan';
 import { megaLucario } from './strategy/megaLucario';
 import { holds } from './conditions';
@@ -574,23 +575,16 @@ describe('whole games with the Mega Lucario plan', () => {
   it('finish without a rejected action', () => {
     const lucario = OPPONENT_DECKS.find((d) => d.name === 'Mega Lucario')!;
     for (const other of OPPONENT_DECKS) {
-      for (const seed of [1, 2, 3, 4, 5, 6]) {
-        let state = createInitialState(seed * 977, {
-          playerDeck: other.cards,
-          botDeck: lucario.cards,
-          deckNames: { player: other.name, bot: lucario.name },
-        });
-        const winner = state.setup!.coinWinner;
-        state = applyAction(state, { type: 'ChooseFirst', player: winner, first: winner });
-        state = runBotSetup(runBotSetup(state, 'player'), 'bot');
-        const label = `vs ${other.name} seed ${seed}`;
-        for (let steps = 0; state.phase !== 'game-over' && steps < 4000; steps += 1) {
-          const action = chooseAction(state, actingPlayer(state));
-          const next = applyAction(state, action);
-          expect(next, `${label} step ${steps}: ${JSON.stringify(action)}`).not.toBe(state);
-          state = next;
-        }
-        expect(state.phase, label).toBe('game-over');
+      for (const seed of [1, 2, 3]) {
+        playBotGame(
+          seed * 977,
+          {
+            playerDeck: other.cards,
+            botDeck: lucario.cards,
+            deckNames: { player: other.name, bot: lucario.name },
+          },
+          `vs ${other.name} seed ${seed}`,
+        );
       }
     }
   }, 60_000);

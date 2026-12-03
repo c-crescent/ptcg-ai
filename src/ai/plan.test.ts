@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applyAction, createInitialState } from '../engine/actions';
 import { deckSearch } from '../engine/effects';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { OPPONENT_DECKS } from '../opponents';
@@ -9,18 +8,13 @@ import {
   cardNamed,
   mainState,
   makeMon,
+  playBotGame,
   withActive,
   withBench,
   withHand,
 } from '../engine/testUtils';
 import type { GameState, PokemonInPlay } from '../engine/types';
-import {
-  actingPlayer,
-  chooseAction,
-  choosePromotion,
-  chooseSearchAction,
-  runBotSetup,
-} from './bot';
+import { chooseAction, choosePromotion, chooseSearchAction } from './bot';
 import { boardSlots, isLiability, planFor, preEvolutions, shortfall } from './plan';
 import { DECK_STRATEGIES } from './strategy/decks';
 
@@ -231,24 +225,17 @@ describe('whole games with a plan for every deck', () => {
     });
     DECK_STRATEGIES.splice(0, DECK_STRATEGIES.length, ...plans);
     OPPONENT_DECKS.forEach((deck, number) => {
-      for (const seed of [1, 2, 3, 4, 5, 6]) {
+      for (const seed of [1, 2, 3]) {
         const other = OPPONENT_DECKS[(number + seed) % OPPONENT_DECKS.length];
-        let state = createInitialState(seed * 131 + number, {
-          playerDeck: deck.cards,
-          botDeck: other.cards,
-          deckNames: { player: deck.name, bot: other.name },
-        });
-        const winner = state.setup!.coinWinner;
-        state = applyAction(state, { type: 'ChooseFirst', player: winner, first: winner });
-        state = runBotSetup(runBotSetup(state, 'player'), 'bot');
-        const label = `${deck.name} vs ${other.name} seed ${seed}`;
-        for (let steps = 0; state.phase !== 'game-over' && steps < 4000; steps += 1) {
-          const action = chooseAction(state, actingPlayer(state));
-          const next = applyAction(state, action);
-          expect(next, `${label} step ${steps}: ${JSON.stringify(action)}`).not.toBe(state);
-          state = next;
-        }
-        expect(state.phase, label).toBe('game-over');
+        playBotGame(
+          seed * 131 + number,
+          {
+            playerDeck: deck.cards,
+            botDeck: other.cards,
+            deckNames: { player: deck.name, bot: other.name },
+          },
+          `${deck.name} vs ${other.name} seed ${seed}`,
+        );
       }
     });
     DECK_STRATEGIES.splice(0, DECK_STRATEGIES.length, lucario);

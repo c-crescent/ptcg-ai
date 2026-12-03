@@ -1,5 +1,12 @@
-import { applyAction, createInitialState, isBasicPokemon, type Action } from './actions';
-import { runBotSetup } from '../ai/bot';
+import {
+  applyAction,
+  createInitialState,
+  isBasicPokemon,
+  type Action,
+  type NewGameOptions,
+} from './actions';
+import { expect } from 'vitest';
+import { actingPlayer, chooseAction, runBotSetup } from '../ai/bot';
 import { CARD_LIST } from '../cards/data';
 import { mulberry32Step } from './rng';
 import type { CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } from './types';
@@ -111,4 +118,25 @@ export function cardNamed(name: string, attackName?: string): CardDef {
   );
   if (!found) throw new Error(`card not found: ${name}${attackName ? ` with ${attackName}` : ''}`);
   return found;
+}
+
+/**
+ * Plays a whole bot-vs-bot game and fails on any action the engine rejects or a game that doesn't end.
+ * Returns how many times a Pokémon evolved.
+ */
+export function playBotGame(seed: number, options: NewGameOptions, label: string): number {
+  let state = createInitialState(seed, options);
+  const winner = state.setup!.coinWinner;
+  state = applyAction(state, { type: 'ChooseFirst', player: winner, first: winner });
+  state = runBotSetup(runBotSetup(state, 'player'), 'bot');
+  let evolutions = 0;
+  for (let steps = 0; state.phase !== 'game-over' && steps < 4000; steps += 1) {
+    const action = chooseAction(state, actingPlayer(state));
+    const next = applyAction(state, action);
+    expect(next, `${label} step ${steps}: ${JSON.stringify(action)}`).not.toBe(state);
+    if (action.type === 'Evolve') evolutions += 1;
+    state = next;
+  }
+  expect(state.phase, label).toBe('game-over');
+  return evolutions;
 }
