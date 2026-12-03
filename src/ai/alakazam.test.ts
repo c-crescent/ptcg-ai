@@ -11,9 +11,9 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
-import { chooseAction } from './bot';
+import { chooseAction, choosePromotion } from './bot';
 import { holds } from './conditions';
-import { knockOutCount, mayCandy, maySpend } from './handAttack';
+import { candyTarget, knockOutCount, mayCandy, maySpend } from './handAttack';
 import { alakazam } from './strategy/alakazam';
 
 const DECK = 'Alakazam Dudunsparce';
@@ -172,5 +172,53 @@ describe('Rare Candy or Kadabra (Alakazam Dudunsparce)', () => {
       state = applyAction(state, action);
       if (action.type === 'Attack' || action.type === 'EndTurn') break;
     }
+  });
+});
+
+const byId = (id: string, energy = 0): PokemonInPlay =>
+  makeMon(CARD_DB[id], { energyCards: Array(energy).fill(PSYCHIC) });
+
+/** Plays the bot's turn until it attacks or ends it, answering promotions. */
+function playTurn(start: GameState): GameState {
+  let state = start;
+  for (let i = 0; i < 30 && state.turn === 'bot'; i += 1) {
+    const action =
+      state.phase === 'promotion' ? choosePromotion(state, 'bot')! : chooseAction(state, 'bot');
+    state = applyAction(state, action);
+    if (action.type === 'Attack' || action.type === 'EndTurn') break;
+  }
+  return state;
+}
+
+describe('Rare Candy on a Benched Abra (Alakazam Dudunsparce)', () => {
+  const hand = () => [CANDY, ALAKAZAM, ...Array(4).fill(PSYCHIC)];
+
+  it('Candies the Benched Abra when Dudunsparce runs away (and draws 3)', () => {
+    // 6 cards: -2 +3 Psychic Draw +3 Run Away Draw = 10 cards, 200 damage.
+    const state = game(byId('TEF-129'), [mon('Abra', 1)], hand(), 200);
+    expect(candyTarget(state, 'bot', alakazam)).toBe(0);
+    expect(candyTarget(game(byId('TEF-129'), [mon('Abra', 1)], hand(), 210), 'bot', alakazam)).toBe(
+      null,
+    );
+  });
+
+  it('Candies the Benched Abra when the Active Abra can Teleport away', () => {
+    const state = game(byId('TWM-80'), [mon('Abra', 1)], hand(), 140);
+    expect(candyTarget(state, 'bot', alakazam)).toBe(0);
+  });
+
+  it('does not when the Active can neither step aside nor retreat', () => {
+    // Dunsparce JTG with no Energy can't pay its retreat of 1.
+    const state = game(byId('JTG-120'), [mon('Abra', 1)], hand(), 140);
+    state.turnFlags.energyAttached = true;
+    expect(candyTarget(state, 'bot', alakazam)).toBe(null);
+  });
+
+  it('plays it through: Candy on the Bench, Run Away Draw, Alakazam comes up and Knocks Out', () => {
+    let state = game(byId('TEF-129'), [mon('Abra', 1), mon('Abra')], hand(), 200);
+    state.turnFlags.energyAttached = true;
+    state = playTurn(state);
+    expect(state.players.bot.discard).toContain(CANDY);
+    expect(state.players.bot.prizes.length).toBeLessThan(6);
   });
 });

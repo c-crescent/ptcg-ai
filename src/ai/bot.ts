@@ -18,7 +18,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { mayCandy, maySpend } from './handAttack';
+import { candyTarget, mayCandy, maySpend, stepAside } from './handAttack';
 import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
@@ -477,10 +477,19 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     return { type: 'ResolveChoice', player: me, picks: [index] };
   }
   const plan = planFor(state, me);
-  // Rare Candy for a hand attack goes on the Active: that is the Basic it was played for.
+  // Rare Candy for a hand attack goes on the Basic it was played for (see `candyTarget`).
   if (choice.handler === 'rareCandyTarget' && plan?.handAttack) {
+    // (The Candy has left the hand: asked as if it were still there.)
+    const candy = CARD_LIST.find((card) => card.name === 'Rare Candy')!.id;
+    const side = state.players[me];
+    const before = {
+      ...state,
+      pendingChoice: null,
+      players: { ...state.players, [me]: { ...side, hand: [...side.hand, candy] } },
+    };
+    const slot = candyTarget(before, me, plan) ?? 'active';
     const index = choice.options.findIndex(
-      (option) => option.kind === 'pokemon' && option.slot === 'active',
+      (option) => option.kind === 'pokemon' && option.slot === slot,
     );
     if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
   }
@@ -981,6 +990,10 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   const toKnockOut = lineMove(state, me);
   if (toKnockOut) return beforeLeaving(state, me, toKnockOut);
   const set = knockOutNow(state, me); // set up for one: don't move or heal it away
+
+  // A hand attacker Candied on the Bench comes up for its Knock Out (see handAttack.ts).
+  const aside = stepAside(state, me, plan);
+  if (aside) return aside;
 
   // Abilities that work from the hand (they are free, like the ones in play).
   for (const cardId of player.hand) {

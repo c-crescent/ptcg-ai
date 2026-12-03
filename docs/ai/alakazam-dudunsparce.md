@@ -55,7 +55,8 @@ From the bootstrap Q&A (2026-12-03). The deck list is `src/opponents/decks/Alaka
 - Otherwise the Candy waits, and the line evolves through Kadabra (drawing at each step).
 - The Candy goes on the Active Abra. Before this, the general bot treated Rare Candy as a search Item and held it "for later". For hand-attack decks, `mayCandy` alone now decides.
 - Self-play, 80 games each: Mega Lucario 27, Dragapult 32, Mega Excadrill 30, Basic Box 67 wins. The previous version had 25 / 32 / 27 / 66.
-- Not covered: candying a Benched Abra and then switching it in.
+- **Benched Abra** (user rule: "if the Active can easily retreat, like (Du)dunsparce or Abra TWM, Candy on a Bench Abra"): when the Active Abra doesn't qualify, `candyTarget` tries Benched Abra, most Energy first. A Benched Abra qualifies if the Active can step aside without spending a hand card: Run Away Draw (draws 3 more, counted toward the hand), Teleporter, or a retreat it can pay. After the Candy, `stepAside` moves the Active out of the way, and the promotion brings Alakazam up for the KO.
+- Self-play with the Bench rule, 80 games each: Mega Lucario 27, Dragapult 32, Mega Excadrill 29, Basic Box 66. Unchanged, within noise.
 
 ## Missing features to build
 1. Matchup conditions: the opponent has [N] / Tera / snipe or counter-placement cards.
