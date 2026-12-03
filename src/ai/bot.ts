@@ -1026,7 +1026,31 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
   const action = pickAction(state, me);
-  return action.type === 'Retreat' && !action.discardEnergy ? payRetreat(state, action) : action;
+  if (action.type === 'Retreat' && !action.discardEnergy) return payRetreat(state, action);
+  if (action.type === 'UseAbility' && action.target === 'active')
+    return powerFirst(state, me) ?? action;
+  return action;
+}
+
+/**
+ * Before an Ability shuffles the Active away (Run Away Draw), this turn's Energy goes onto a Benched hand attacker
+ * (Alakazam) that has none, so it can be the one to come up and attack.
+ */
+export function powerFirst(state: GameState, me: PlayerId): Action | null {
+  const plan = planFor(state, me);
+  const side = state.players[me];
+  if (!plan?.handAttack || state.turnFlags.energyAttached || !side.active) return null;
+  if (!side.active.card.abilities?.some((ability) => ability.name === 'Run Away Draw')) return null;
+  const index = side.bench.findIndex(
+    (pokemon) => pokemon.card.name === plan.handAttack!.pokemon && pokemon.energyCards.length === 0,
+  );
+  if (index < 0) return null;
+  const cardId =
+    side.hand.find((id) => isBasicEnergyOfType(id, 'Psychic')) ??
+    side.hand.find((id) => CARD_DB[id].name === 'Telepathic Psychic Energy');
+  if (!cardId) return null;
+  const attach: Action = { type: 'AttachEnergy', player: me, cardId, target: index };
+  return applyAction(state, attach) === state ? null : attach;
 }
 
 /**

@@ -112,6 +112,8 @@ export type Condition =
   | { recoveryBuilds: boolean }
   /** The Prizes the Active's best attack takes now, with the Energy already attached (nothing from the hand). */
   | { attackTakes: Range }
+  /** Whether the bot has attached an Energy from its hand this turn. */
+  | { energyAttached: boolean }
   /** Whether the bot's Bench has a free space. */
   | { benchHasRoom: boolean }
   | { prizesLeft: Range; of?: Side }

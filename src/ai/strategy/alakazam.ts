@@ -479,7 +479,13 @@ export const alakazam: DeckStrategy = {
     },
   ],
   attach: [
-    { card: 'Telepathic Psychic Energy', to: 'Abra', note: 'Turn 1: fetches 2 more Abra' },
+    // Onto Abra while it still finds Abra (otherwise it is plain Psychic Energy, for whoever needs it).
+    {
+      card: 'Telepathic Psychic Energy',
+      to: 'Abra',
+      when: { all: [{ not: abrasOut }, { count: 'Abra', in: 'deck', min: 1 }] },
+      note: 'Turn 1: fetches 2 more Abra',
+    },
     // Mist Energy provides [C], so it is never Alakazam's first Energy. It goes on an Alakazam that has its [P] only
     // against Alakazam (Powerful Hand's damage counters are an effect of an attack). Otherwise it goes on Clefairy ex
     // as the [C] of Full Moon Rondo, or on a Benched Pokemon Phantom Dive could Knock Out (see `mistGuard`).

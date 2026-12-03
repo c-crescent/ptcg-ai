@@ -11,7 +11,7 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
-import { chooseAction, choosePromotion, payRetreat } from './bot';
+import { chooseAction, choosePromotion, payRetreat, powerFirst } from './bot';
 import { mayBench } from './needs';
 import { holds } from './conditions';
 import { candyTarget, knockOutCount, mayCandy, maySpend, shelter } from './handAttack';
@@ -1071,5 +1071,21 @@ describe('retreats', () => {
     });
     const paid = game(mon('Fezandipiti ex', 1), [mon('Dunsparce')], [], 990);
     expect(shelter(paid, 'bot', alakazam)).toMatchObject({ type: 'Retreat', benchIndex: 0 });
+  });
+});
+
+describe('Run Away Draw from the Active Spot', () => {
+  it("attaches the turn's Energy to an unpowered Benched Alakazam first", () => {
+    const state = game(mon('Dudunsparce'), [mon('Kadabra'), mon('Alakazam')], [PSYCHIC], 340);
+    expect(powerFirst(state, 'bot')).toMatchObject({ type: 'AttachEnergy', target: 1 });
+  });
+
+  it('does nothing once the Alakazam has Energy or the Energy was attached', () => {
+    expect(
+      powerFirst(game(mon('Dudunsparce'), [mon('Alakazam', 1)], [PSYCHIC], 340), 'bot'),
+    ).toBeNull();
+    const attached = game(mon('Dudunsparce'), [mon('Alakazam')], [PSYCHIC], 340);
+    attached.turnFlags.energyAttached = true;
+    expect(powerFirst(attached, 'bot')).toBeNull();
   });
 });

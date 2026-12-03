@@ -85,6 +85,7 @@ export const SUPPORTED = [
   'attacksTwice',
   'settingUp',
   'benchHasRoom',
+  'energyAttached',
   'drawComing',
   'knockedOutLastTurn',
   'accelerationAttacks',
@@ -215,6 +216,7 @@ export function holds(
   }
   if ('abilityReady' in when) return abilityReady(state, me, when.abilityReady);
   if ('healWouldSave' in when) return (savedByHealing(state, me) !== null) === when.healWouldSave;
+  if ('energyAttached' in when) return !!state.turnFlags.energyAttached === when.energyAttached;
   if ('benchHasRoom' in when) {
     const side = state.players[me];
     return side.bench.length < side.benchLimit === when.benchHasRoom;
