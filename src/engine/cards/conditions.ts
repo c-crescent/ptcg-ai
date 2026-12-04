@@ -23,6 +23,21 @@ export const afflict =
     }
   };
 
+/**
+ * "Your opponent's Active Pokémon is now Poisoned. During Pokémon Checkup, put N damage counters on that Pokémon instead
+ * of 1." The amount is kept on the Pokémon (`poisonCounters`) while it is Poisoned.
+ */
+const poisonWith =
+  (counters: number): Step =>
+  ({ state, player, opponent }) => {
+    if (inflictStatus(state, opponent, 'Poisoned', player, counters)) {
+      log(
+        state,
+        `${state.players[opponent].active?.card.name} is now Poisoned (${counters} damage counters at each Pokémon Checkup).`,
+      );
+    }
+  };
+
 /** "This Pokémon is now <condition>." */
 const afflictSelf =
   (status: StatusCondition): Step =>
@@ -89,6 +104,10 @@ export const effects: EffectModule = {
     'Hisuian Arcanine|Searing Flame': { after: afflict('Burned') },
     'Volcanion|Singe': { after: afflict('Burned') },
     'Vulpix|Singe': { after: afflict('Burned') },
+
+    // ---- Poisoned, with more damage counters at each Pokémon Checkup ----
+    'Crobat|Poison Fang': { after: poisonWith(2) },
+    'Mega Dragalge ex|Pernicious Poison': { after: poisonWith(16) },
 
     // ---- two conditions ----
     'Crobat|Poison Sound Wave': { after: afflict('Confused', 'Poisoned') },

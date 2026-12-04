@@ -1026,8 +1026,10 @@ function pokemonCheckup(state: GameState, endingPlayer: PlayerId): void {
       // Perilous Jungle: 2 more damage counters on each Poisoned non-[D] Pokemon.
       const jungle =
         stadiumName(state) === 'Perilous Jungle' && pokemon.card.type !== 'Darkness' ? 2 : 0;
-      pokemon.damageCounters += 1 + jungle;
-      log(state, `${id}'s ${pokemon.card.name} is hurt by poison (${10 + jungle * 10} damage).`);
+      // Poison Fang, Pernicious Poison: more damage counters than the usual 1.
+      const counters = (pokemon.poisonCounters ?? 1) + jungle;
+      pokemon.damageCounters += counters;
+      log(state, `${id}'s ${pokemon.card.name} is hurt by poison (${counters * 10} damage).`);
     }
   }
   for (const { id, pokemon } of actives()) {
@@ -1607,6 +1609,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
         leftover: 'hand',
         used: [],
         ...(search.attachRule ? { targetRule: search.attachRule } : {}),
+        ...(search.attachBench ? { benchOnly: true } : {}),
         then: search.then,
       };
     }

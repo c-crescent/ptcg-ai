@@ -1,7 +1,9 @@
 import { optionPokemon, pokemonOptions } from '../choice';
 import { CARD_DB } from '../../cards/data';
-import { startChoice } from '../effects';
-import { log, stadiumName } from '../helpers';
+import { type AttackContext, startChoice } from '../effects';
+import { inPlay, log, stadiumName } from '../helpers';
+import { attackEffectsPreventedReason } from '../passives';
+import { shuffle } from '../rng';
 import { clearStatus } from '../status';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../types';
 import { fossilForm } from './fossils';
@@ -22,13 +24,17 @@ const asInPlay = (cardId: string): CardDef => {
   return card.supertype === 'Trainer' ? fossilForm(card) : card;
 };
 
-/** Put the top `count` Evolution cards of the Pokémon into its owner's hand. */
+/**
+ * Take the top `count` Evolution cards off the Pokémon: into its owner's hand, or (`to: 'deck'`, Amazez) shuffled into
+ * its owner's deck.
+ */
 export function devolve(
   state: GameState,
   player: PlayerId,
   pokemon: PokemonInPlay,
   count: number,
   via: string,
+  to: 'hand' | 'deck' = 'hand',
 ): void {
   const n = Math.min(count, pokemon.evolvedFrom.length);
   if (n === 0) return;
@@ -41,11 +47,37 @@ export function devolve(
   pokemon.turnPlayed = state.turnNumber;
   pokemon.movedActiveTurn = undefined;
   clearStatus(pokemon, stadiumName(state) === 'Dizzying Valley');
-  state.players[player].hand.push(...removed.reverse());
-  log(state, `${player} devolved ${before} into ${pokemon.card.name} with ${via}.`);
+  const side = state.players[player];
+  if (to === 'deck') side.deck = shuffle([...side.deck, ...removed], state);
+  else side.hand.push(...removed.reverse());
+  log(
+    state,
+    `${player} devolved ${before} into ${pokemon.card.name} with ${via}${to === 'deck' ? ', shuffling the Evolution card into their deck' : ''}.`,
+  );
 }
 
+/**
+ * "Devolve each of your opponent's evolved Pokémon by <taking> the highest Stage Evolution card on it": the top card
+ * of each, the Active Pokémon and the Benched ones, unless an effect stops an attack's effects on that Pokémon.
+ */
+const devolveEach =
+  (to: 'hand' | 'deck') =>
+  ({ state, player, opponent, attacker, attack }: AttackContext): void => {
+    for (const pokemon of inPlay(state, opponent).filter((one) => one.evolvedFrom.length > 0)) {
+      if (attackEffectsPreventedReason(state, player, opponent, pokemon, attacker) !== null) {
+        log(state, `${attack.name}: its effect on ${pokemon.card.name} was prevented.`);
+        continue;
+      }
+      devolve(state, opponent, pokemon, 1, attack.name, to);
+    }
+  };
+
 export const effects: EffectModule = {
+  attacks: {
+    'Espeon ex|Amazez': { after: devolveEach('deck') },
+    'Espeon|Miraculous Shine': { after: devolveEach('hand') },
+  },
+
   trainers: {
     // "Devolve 1 of your evolved [P] Pokémon by putting any number of Evolution cards on it into your hand."
     'Strange Timepiece': {

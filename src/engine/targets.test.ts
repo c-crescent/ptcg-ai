@@ -2,6 +2,8 @@ import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { eachRow } from '../eachRow';
 import { applyAction } from './actions';
+import { actingPlayer, chooseAction } from '../ai/bot';
+import { applyStatus, clearStatus } from './status';
 import { ATTACK_EFFECTS, botChoicePicks } from './effects';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import {
@@ -16,7 +18,7 @@ import {
 } from './testUtils';
 import type { CardDef, GameState, PokemonInPlay } from './types';
 
-/** Batch P1: chosen-target and Bench damage, damage scaled by counters and Pokémon, damage counters, self-switches. */
+/** Batch P1 and P2: chosen-target and Bench damage, damage scaled by counters and Pokémon, damage counters, self-switches. */
 
 const wall = (overrides: Partial<CardDef> = {}): CardDef => ({
   ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
@@ -31,10 +33,20 @@ const wall = (overrides: Partial<CardDef> = {}): CardDef => ({
   attacks: [],
   ...overrides,
 });
-const mon = (overrides: Partial<CardDef> = {}, extra: Partial<PokemonInPlay> = {}) =>
-  makeMon(wall(overrides), extra);
-const hurt = (counters: number, overrides: Partial<CardDef> = {}) =>
-  mon(overrides, { damageCounters: counters });
+/** Overrides for a card, and for the Pokémon in play (Energy, counters, ...): the two kinds are told apart by name. */
+type MonOverrides = Partial<CardDef> &
+  Partial<
+    Pick<PokemonInPlay, 'energyCards' | 'damageCounters' | 'evolvedFrom' | 'turnPlayed' | 'tools'>
+  >;
+const IN_PLAY_KEYS = ['energyCards', 'damageCounters', 'evolvedFrom', 'turnPlayed', 'tools'];
+const mon = (overrides: MonOverrides = {}, extra: Partial<PokemonInPlay> = {}) => {
+  const entries = Object.entries(overrides);
+  const card = Object.fromEntries(entries.filter(([key]) => !IN_PLAY_KEYS.includes(key)));
+  const inPlay = Object.fromEntries(entries.filter(([key]) => IN_PLAY_KEYS.includes(key)));
+  return makeMon(wall(card), { ...inPlay, ...extra });
+};
+const hurt = (counters: number, overrides: MonOverrides = {}) =>
+  mon({ ...overrides, damageCounters: counters });
 
 const fire = basicEnergyOf('Fire')!.id;
 const water = basicEnergyOf('Water')!.id;
@@ -637,5 +649,905 @@ describe('Damage counters and healing', () => {
       ownBench: [hurt(15), hurt(4)],
     });
     expect(ownDamage(done)).toEqual([120, 50, 0]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Batch P2
+// ---------------------------------------------------------------------------------------------
+
+/** Let the bot answer everything that is pending (questions, searches, attachments), each answer legal. */
+const botPlaysOut = (state: GameState): GameState => {
+  let current = state;
+  for (
+    let guard = 0;
+    (current.pendingChoice || current.pendingSearch || current.pendingAttach) && guard < 40;
+    guard += 1
+  ) {
+    const next = applyAction(current, chooseAction(current, actingPlayer(current)));
+    expect(next).not.toBe(current);
+    current = next;
+  }
+  expect(current.pendingChoice ?? current.pendingSearch ?? current.pendingAttach).toBeFalsy();
+  return current;
+};
+const mist = named('Mist Energy').id;
+const dark = basicEnergyOf('Darkness')!.id;
+const logged = (state: GameState, text: string): boolean => state.log.some((l) => l.includes(text));
+const foeBench = (state: GameState): PokemonInPlay[] => state.players.bot.bench;
+const ownBenchOf = (state: GameState): PokemonInPlay[] => state.players.player.bench;
+const unavailable = (key: string, board: Board = {}): boolean => {
+  const { state, index } = setup(key, board);
+  return applyAction(state, { type: 'Attack', player: 'player', attackIndex: index }) === state;
+};
+
+describe('Batch P2: damage to each of a set (hitEach)', () => {
+  it('each of their Pokémon takes N, with Weakness on the Active only (Spinning Tail, Chilling Wings)', () =>
+    eachRow(
+      [
+        ["Team Rocket's Arbok|Spinning Tail", 30],
+        ['Frosmoth|Chilling Wings', 20],
+      ] as [string, number][],
+      (key, amount) => {
+        const { card } = setup(key);
+        const weak = () => mon({ weakness: card.type });
+        const done = attack(key, { foeActive: weak(), foeBench: [weak(), mon()] });
+        expect(foeDamage(done)).toEqual([2 * amount, amount, amount]);
+        expect(ownDamage(done)).toEqual([0, 0]);
+        if (key.startsWith('Frosmoth')) expect(logged(done, 'is now Asleep')).toBe(true);
+      },
+    ));
+
+  it('each of their Benched Pokémon takes N; the Defending Pokémon only its printed damage (Wide Blast, Blizzard)', () =>
+    eachRow(
+      [
+        ['Salamence ex|Wide Blast', 50],
+        ["N's Vanilluxe|Blizzard", 10],
+      ] as [string, number][],
+      (key, amount) => {
+        const { card } = setup(key);
+        const done = attack(key, { foeBench: [mon(), mon()] });
+        expect(foeDamage(done)).toEqual([printed(card, key.split('|')[1]), amount, amount]);
+        expect(ownDamage(done)).toEqual([0, 0]);
+      },
+    ));
+
+  it('goes through dealAttackDamage (Juggernaut Horn records it) and no Weakness on the Bench', () => {
+    const { card } = setup('Salamence ex|Wide Blast');
+    const done = attack('Salamence ex|Wide Blast', { foeBench: [mon({ weakness: card.type })] });
+    expect(foeBench(done)[0].attackDamageTaken).toEqual({ turn: 4, amount: 50 });
+    expect(foeDamage(done)[1]).toBe(50);
+  });
+
+  it('damage that is prevented on one Pokémon (a Tera Pokémon on the Bench) does not stop the others', () => {
+    const done = attack('Salamence ex|Wide Blast', {
+      foeBench: [mon({ tags: ['Tera'] }), mon()],
+    });
+    expect(foeDamage(done).slice(1)).toEqual([0, 50]);
+  });
+
+  it('a Benched Pokémon the damage Knocks Out is, and its player takes the Prize', () => {
+    const done = attack('Salamence ex|Wide Blast', { foeBench: [mon({ hp: 50 }), mon()] });
+    expect(foeBench(done)).toHaveLength(1);
+    expect(done.players.player.prizes).toHaveLength(5);
+  });
+
+  it('Sky Wave hits both Benches; Super Sandstorm only Benched Pokémon that have damage counters, both sides', () => {
+    const wave = attack('Emolga|Sky Wave', { ownBench: [mon()], foeBench: [mon(), mon()] });
+    expect(foeDamage(wave)).toEqual([10, 10, 10]);
+    expect(ownDamage(wave)).toEqual([0, 10]);
+    const sand = attack('Hippowdon|Super Sandstorm', {
+      ownBench: [hurt(1), mon()],
+      foeBench: [mon(), hurt(2)],
+    });
+    expect(foeDamage(sand)).toEqual([150, 0, 60]);
+    expect(ownDamage(sand)).toEqual([0, 50, 0]);
+  });
+
+  it('Billowing Heat Wave and Earthquake: 30 to each of your own Benched Pokémon, one that is Knocked Out gives a Prize', () =>
+    eachRow(['Centiskorch|Billowing Heat Wave', 'Diggersby|Earthquake'], (key) => {
+      const done = attack(key, { ownBench: [mon(), mon({ hp: 30 })], foeBench: [mon()] });
+      expect(ownBenchOf(done)).toHaveLength(1);
+      expect(ownDamage(done)).toEqual([0, 30]);
+      expect(foeDamage(done)).toEqual([printed(setup(key).card, key.split('|')[1]), 0]);
+      expect(done.players.bot.prizes).toHaveLength(5);
+    }));
+
+  it('Blizzard Burst: 10 for each Prize card they have taken, none when they have taken none', () => {
+    const none = attack('Kyurem ex|Blizzard Burst', { foeBench: [mon(), mon()] });
+    expect(foeDamage(none).slice(1)).toEqual([0, 0]);
+    const three = attack('Kyurem ex|Blizzard Burst', {
+      foeBench: [mon(), mon()],
+      tweak: (state) => (state.players.bot.prizes = state.players.bot.prizes.slice(0, 3)),
+    });
+    expect(foeDamage(three).slice(1)).toEqual([30, 30]);
+  });
+
+  it('Ground Crasher: with a Stadium in play, 30 to each Benched Pokémon and the Stadium is discarded', () => {
+    const stadium = CARD_LIST.find((c) => c.name === 'Academy at Night')!.id;
+    const none = attack('Ting-Lu|Ground Crasher', { foeBench: [mon()] });
+    expect(foeDamage(none).slice(1)).toEqual([0]);
+    const done = attack('Ting-Lu|Ground Crasher', {
+      foeBench: [mon(), mon()],
+      tweak: (state) => {
+        state.stadium = stadium;
+        state.stadiumOwner = 'bot';
+      },
+    });
+    expect(foeDamage(done).slice(1)).toEqual([30, 30]);
+    expect(done.stadium).toBeNull();
+    expect(done.players.bot.discard).toContain(stadium);
+  });
+
+  it('Sonic Peridot (ex and V) and Severe Squall (ex): no Weakness or Resistance even on the Active Pokémon', () =>
+    eachRow(
+      [
+        ['Flygon ex|Sonic Peridot', 100],
+        ['Vaporeon ex|Severe Squall', 60],
+      ] as [string, number][],
+      (key, amount) => {
+        const { card } = setup(key);
+        const ex = (extra: Partial<CardDef> = {}) =>
+          mon({ tags: ['ex'], weakness: card.type, ...extra });
+        const done = attack(key, {
+          foeActive: ex(),
+          foeBench: [
+            ex(),
+            mon({ weakness: card.type }),
+            mon({ name: 'Zacian V', weakness: card.type }),
+          ],
+        });
+        const v = key.startsWith('Flygon') ? amount : 0;
+        expect(foeDamage(done)).toEqual([amount, amount, 0, v]);
+        // The Weakness would have doubled it: a Pokémon that isn't one takes nothing.
+        const plain = attack(key, { foeActive: mon({ weakness: card.type }) });
+        expect(foeDamage(plain)[0]).toBe(0);
+      },
+    ));
+
+  it('Nullifying Zero: a coin for each of their Pokémon; heads 150 (Weakness on the Active only), tails 0', () => {
+    const { card } = setup('Mega Zygarde ex|Nullifying Zero');
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const done = attack('Mega Zygarde ex|Nullifying Zero', {
+        foeActive: mon({ weakness: card.type }),
+        foeBench: [mon({ weakness: card.type }), mon()],
+        tweak: (state) => (state.rngState = seed),
+      });
+      const flips = (done.coinFlips ?? []).slice(-3);
+      expect(flips).toHaveLength(3);
+      expect(foeDamage(done)).toEqual(
+        flips.map((flip, i) => (flip === 'heads' ? (i === 0 ? 300 : 150) : 0)),
+      );
+    }
+    // Both outcomes occur among the seeds.
+    const all = [1, 2, 3, 4, 5, 6].flatMap(
+      (seed) =>
+        attack('Mega Zygarde ex|Nullifying Zero', { tweak: (state) => (state.rngState = seed) })
+          .coinFlips ?? [],
+    );
+    expect(new Set(all).size).toBe(2);
+  });
+
+  it('Dual Headbutt: 1 of your own Benched Pokémon takes 10; the bot picks the one it hurts least', () => {
+    const asked = attack('Girafarig|Dual Headbutt', { ownBench: [mon({ hp: 10 }), mon()] });
+    expect(asked.pendingChoice?.options).toHaveLength(2);
+    expect(ownDamage(answer(asked, [1]))).toEqual([0, 0, 10]);
+    // It avoids a Knock Out, and takes a Tera Pokémon (damage to it on the Bench is prevented).
+    expect(botChoicePicks(asked, asked.pendingChoice!)).toEqual([1]);
+    const tera = attack('Girafarig|Dual Headbutt', {
+      ownBench: [mon(), mon({ tags: ['Tera'], hp: 10 })],
+    });
+    expect(botChoicePicks(tera, tera.pendingChoice!)).toEqual([1]);
+    expect(ownDamage(botFinishes(tera))).toEqual([0, 0, 0]);
+    expect(attack('Girafarig|Dual Headbutt', { ownBench: [] }).pendingChoice).toBeNull();
+  });
+});
+
+describe('Batch P2: switching in, and moving Energy', () => {
+  it('Follow Me and Drag Off: the chosen Benched Pokémon becomes their Active; Drag Off hits it for 30, Weakness counted', () => {
+    const { card } = setup('Primeape|Drag Off');
+    for (const key of ['Clefairy|Follow Me', 'Primeape|Drag Off']) {
+      const asked = attack(key, {
+        foeActive: mon({ name: 'Old' }),
+        foeBench: [mon({ name: 'First' }), mon({ name: 'Second', weakness: card.type })],
+      });
+      expect(asked.pendingChoice?.options).toHaveLength(2);
+      const done = answer(asked, [1]);
+      expect(done.players.bot.active!.card.name).toBe('Second');
+      expect(foeBench(done).map((p) => p.card.name)).toContain('Old');
+      expect(done.players.bot.active!.damageCounters * 10).toBe(
+        key.startsWith('Primeape') ? 60 : 0,
+      );
+      expect(botFinishes(asked).players.bot.active!.card.name).not.toBe('Old');
+    }
+  });
+
+  it('a Benched Pokémon that an effect protects (Mist Energy) is not offered; with none left, nothing happens', () => {
+    const asked = attack('Clefairy|Follow Me', {
+      foeBench: [mon({ energyCards: [mist] }), mon({ name: 'Open' })],
+    });
+    // One Pokémon is left to pick: it is switched in at once.
+    expect(asked.players.bot.active!.card.name).toBe('Open');
+    const none = attack('Clefairy|Follow Me', { foeBench: [mon({ energyCards: [mist] })] });
+    expect(none.pendingChoice).toBeNull();
+    expect(none.players.bot.active!.energyCards).toHaveLength(0);
+  });
+
+  it('Cold Cyclone, Scorching Cyclone, Void Gale, Jet Cyclone: Energy from this Pokémon to a Benched one', () =>
+    eachRow(
+      [
+        ['Frosmoth|Cold Cyclone', [water, water, fire], 1, 'Water'],
+        ['Volcanion ex|Scorching Cyclone', [fire, fire, water], 1, undefined],
+        ['Mega Gengar ex|Void Gale', [dark, dark, fire], 1, undefined],
+        ['Yanmega ex|Jet Cyclone', [grass, grass, grass, fire, water], 3, undefined],
+      ] as [string, string[], number, string | undefined][],
+      (key, energy, count, type) => {
+        const asked = attack(key, { self: { energyCards: energy } });
+        const options = asked.pendingChoice!.options;
+        // Cold Cyclone may only move a [W] Energy.
+        expect(options).toHaveLength(type ? 2 : energy.length);
+        const done = answer(
+          asked,
+          options.slice(0, count).map((_, i) => i),
+        );
+        expect(done.players.player.active!.energyCards).toHaveLength(energy.length - count);
+        expect(ownBenchOf(done)[0].energyCards).toHaveLength(count);
+        const bot = botFinishes(asked);
+        expect(ownBenchOf(bot)[0].energyCards).toHaveLength(count);
+      },
+    ));
+
+  it('the Energy goes to the Benched Pokémon picked when there are several; the bot picks one of them', () => {
+    const asked = attack('Mega Gengar ex|Void Gale', {
+      self: { energyCards: [dark, dark] },
+      ownBench: [mon({ name: 'A' }), mon({ name: 'B' })],
+    });
+    const second = answer(answer(asked, [0]), [1]);
+    expect(ownBenchOf(second).map((p) => p.energyCards.length)).toEqual([0, 1]);
+    botFinishes(asked);
+  });
+
+  it('Tricky Steps and Jamming Wing: you may move an Energy from their Active to a Benched Pokémon of theirs', () =>
+    eachRow(['Gengar ex|Tricky Steps', "Team Rocket's Zapdos|Jamming Wing"], (key) => {
+      const board = {
+        foeActive: mon({ energyCards: [fire, water] }),
+        foeBench: [mon({ name: 'A' }), mon({ name: 'B' })],
+      };
+      const asked = attack(key, board);
+      expect(asked.pendingChoice?.min).toBe(0);
+      expect(answer(asked, []).players.bot.active!.energyCards).toHaveLength(2);
+      const done = answer(answer(asked, [0]), [1]);
+      expect(done.players.bot.active!.energyCards).toEqual([water]);
+      expect(foeBench(done)[1].energyCards).toEqual([fire]);
+      // The bot moves one, to the Pokémon that matters least.
+      expect(botFinishes(asked).players.bot.active!.energyCards).toHaveLength(1);
+      // An effect that stops the attack's effects on the Active Pokémon stops it.
+      const guarded = attack(key, { ...board, foeActive: mon({ energyCards: [mist, fire] }) });
+      expect(guarded.pendingChoice).toBeNull();
+      expect(guarded.players.bot.active!.energyCards).toHaveLength(2);
+    }));
+});
+
+describe('Batch P2: damage counters until HP is N, and multiplying them', () => {
+  it('Swirling Resentment and Dastardly Jab: counters on the Defending Pokémon until its remaining HP is 50 / 10', () =>
+    eachRow(
+      [
+        ['Hisuian Zoroark|Swirling Resentment', 50],
+        ['Scolipede|Dastardly Jab', 10],
+      ] as [string, number][],
+      (key, left) => {
+        const done = attack(key, { foeActive: mon({ hp: 200, weakness: setup(key).card.type }) });
+        expect(foeDamage(done)[0]).toBe(200 - left);
+        // Nothing when it has that little HP left already; effect prevention stops it.
+        expect(foeDamage(attack(key, { foeActive: mon({ hp: 200 }) }))[0]).toBe(200 - left);
+        const low = attack(key, { foeActive: hurt(19, { hp: 200 }) });
+        expect(foeDamage(low)[0]).toBe(190);
+        expect(
+          foeDamage(attack(key, { foeActive: mon({ hp: 200, energyCards: [mist] }) }))[0],
+        ).toBe(0);
+        expect(ATTACK_EFFECTS[key].counters).toBeDefined();
+      },
+    ));
+
+  it('Barite Jail: counters on each of their Benched Pokémon until its remaining HP is 100', () => {
+    const done = attack('Palossand ex|Barite Jail', {
+      foeActive: mon({ hp: 300 }),
+      foeBench: [mon({ hp: 160 }), hurt(12, { hp: 200 }), mon({ hp: 100 })],
+    });
+    expect(foeDamage(done)).toEqual([0, 60, 120, 0]);
+  });
+
+  it('Snow Coating doubles the counters on each of their Pokémon; effect prevention protects one', () => {
+    const done = attack("N's Vanilluxe|Snow Coating", {
+      foeActive: hurt(3),
+      foeBench: [hurt(5, { energyCards: [mist] }), hurt(1), mon()],
+    });
+    expect(foeDamage(done)).toEqual([60, 50, 20, 0]);
+  });
+
+  it("Spiritual End needs 13 Hide 'n' Sneak Pokémon in your discard pile: then 2 chosen Pokémon get 4 times the counters", () => {
+    const hide = CARD_LIST.find(
+      (c) => c.name === 'Banette' && c.abilities?.some((a) => a.name === "Hide 'n' Sneak"),
+    )!.id;
+    const full = (count: number) => (state: GameState) => {
+      state.players.player.discard = Array(count).fill(hide);
+    };
+    const few = attack('Spiritomb|Spiritual End', {
+      foeActive: hurt(1),
+      tweak: full(12),
+    });
+    expect(few.pendingChoice).toBeNull();
+    expect(foeDamage(few)[0]).toBe(10);
+    const asked = attack('Spiritomb|Spiritual End', {
+      foeActive: hurt(1),
+      foeBench: [hurt(2), hurt(3)],
+      tweak: full(13),
+    });
+    expect(asked.pendingChoice).toMatchObject({ min: 2, max: 2 });
+    expect(foeDamage(answer(asked, [0, 2]))).toEqual([40, 20, 120]);
+    // The bot takes the two that gain the most.
+    expect(foeDamage(botFinishes(asked))).toEqual([10, 80, 120]);
+  });
+
+  it("Matcha Spin: 4 counters on each of their Pokémon with 6 or more Hide 'n' Sneak Pokémon in your discard pile", () => {
+    const hide = named('Poltchageist').id;
+    const board = (count: number): Board => ({
+      foeBench: [mon(), mon()],
+      tweak: (state) => (state.players.player.discard = Array(count).fill(hide)),
+    });
+    expect(foeDamage(attack('Sinistcha|Matcha Spin', board(5)))).toEqual([0, 0, 0]);
+    expect(foeDamage(attack('Sinistcha|Matcha Spin', board(6)))).toEqual([40, 40, 40]);
+  });
+
+  it('Undulating Slice: up to 9 counters on this Pokémon, 20 damage for each; the bot only does it to Knock Out', () => {
+    const asked = attack('Walking Wake|Undulating Slice');
+    expect(asked.pendingChoice?.options).toHaveLength(10);
+    const done = answer(asked, [5]);
+    expect(done.players.player.active!.damageCounters).toBe(5);
+    expect(foeDamage(done)[0]).toBe(100);
+    expect(answer(asked, [0]).players.player.active!.damageCounters).toBe(0);
+    // No Knock Out in reach: the bot puts none. With a frail Defending Pokémon: as few as Knock it Out.
+    expect(botChoicePicks(asked, asked.pendingChoice!)).toEqual([0]);
+    const kill = attack('Walking Wake|Undulating Slice', { foeActive: mon({ hp: 70 }) });
+    expect(botChoicePicks(kill, kill.pendingChoice!)).toEqual([4]);
+    expect(botPlaysOut(kill).players.bot.active).toBeNull();
+  });
+});
+
+describe('Batch P2: moving damage counters', () => {
+  it('Strange Hacking: Confuses the Active Pokémon; counters move one at a time between their Pokémon', () => {
+    const asked = attack('Alakazam|Strange Hacking', {
+      foeActive: hurt(3),
+      foeBench: [mon({ name: 'A' }), hurt(2)],
+    });
+    expect(asked.players.bot.active!.status).toContain('Confused');
+    // Sources: the Pokémon that have counters; none stops the moving.
+    expect(asked.pendingChoice).toMatchObject({ min: 0, max: 1 });
+    expect(asked.pendingChoice!.options).toHaveLength(2);
+    const to = answer(asked, [0]);
+    expect(to.pendingChoice!.options).toHaveLength(2);
+    const again = answer(to, [0]);
+    expect(foeDamage(again)).toEqual([20, 10, 20]);
+    expect(again.pendingChoice).toMatchObject({ min: 0 });
+    expect(foeDamage(answer(again, []))).toEqual([20, 10, 20]);
+    expect(ATTACK_EFFECTS['Alakazam|Strange Hacking']).toBeDefined();
+  });
+
+  it('Strange Hacking: the bot moves counters to Knock a Pokémon Out, then stops; it asks again only with counters left to take', () => {
+    const asked = attack('Alakazam|Strange Hacking', {
+      foeActive: hurt(5),
+      foeBench: [mon({ hp: 30, prizeValue: 2 })],
+    });
+    const done = botPlaysOut(asked);
+    expect(foeBench(done)).toHaveLength(0);
+    expect(done.players.player.prizes).toHaveLength(4);
+    // Nothing to gain: it stops at once.
+    const none = attack('Alakazam|Strange Hacking', { foeActive: hurt(1), foeBench: [mon()] });
+    expect(botChoicePicks(none, none.pendingChoice!)).toEqual([]);
+  });
+
+  it('Strange Hacking leaves a Pokémon that an effect protects (Mist Energy) alone', () => {
+    const asked = attack('Alakazam|Strange Hacking', {
+      foeActive: hurt(3, { energyCards: [mist] }),
+      foeBench: [mon()],
+    });
+    // The Active can't give counters and the only other Pokémon has none.
+    expect(asked.pendingChoice).toBeNull();
+    expect(foeDamage(asked)).toEqual([30, 0]);
+  });
+
+  it('Extended Damagriiigus: all counters from 1 Benched Pokémon of yours to 1 of theirs', () => {
+    const asked = attack('Cofagrigus|Extended Damagriiigus', {
+      ownBench: [hurt(4), mon(), hurt(2)],
+      foeBench: [mon()],
+    });
+    expect(asked.pendingChoice!.options).toHaveLength(2);
+    const next = answer(asked, [0]);
+    const done = answer(next, [1]);
+    expect(ownDamage(done)).toEqual([0, 0, 0, 20]);
+    expect(foeDamage(done)).toEqual([0, 40]);
+    // The bot takes the Pokémon with the most counters, onto the one it Knocks Out.
+    const bot = botFinishes(
+      attack('Cofagrigus|Extended Damagriiigus', {
+        ownBench: [hurt(4)],
+        foeBench: [mon({ hp: 40 }), mon()],
+      }),
+    );
+    expect(foeBench(bot)).toHaveLength(1);
+    expect(ownBenchOf(bot)[0].damageCounters).toBe(0);
+  });
+
+  it("Nine-Tailed Transfer and Rocket Mirror: all counters to their Active Pokémon (Rocket Mirror: from a Team Rocket's Pokémon)", () => {
+    const asked = attack('Ninetales|Nine-Tailed Transfer', { ownBench: [hurt(3), mon()] });
+    expect(foeDamage(botFinishes(asked))[0]).toBe(30);
+    const rocket = (counters: number) => hurt(counters, { name: "Team Rocket's Porygon" });
+    const mirror = attack("Team Rocket's Wobbuffet|Rocket Mirror", {
+      ownBench: [hurt(5), rocket(2)],
+    });
+    // Only the Team Rocket's Pokémon can give counters: it is picked at once.
+    expect(foeDamage(mirror)[0]).toBe(20);
+    expect(ownDamage(mirror)).toEqual([0, 50, 0]);
+    expect(
+      attack("Team Rocket's Wobbuffet|Rocket Mirror", { ownBench: [hurt(5)] }).pendingChoice,
+    ).toBeNull();
+    // An effect that stops the attack's effects on the Defending Pokémon stops it.
+    const guarded = attack('Ninetales|Nine-Tailed Transfer', {
+      ownBench: [hurt(3)],
+      foeActive: mon({ energyCards: [mist] }),
+    });
+    expect(foeDamage(guarded)[0]).toBe(0);
+    expect(ownDamage(guarded)[1]).toBe(30);
+  });
+
+  it('moving counters is not damage: it ignores damage prevention and records no attack damage', () => {
+    const protectedActive = mon(
+      {},
+      { effects: [{ kind: 'preventDamage', source: 'test', from: 4, until: 6 }] },
+    );
+    const done = attack('Ninetales|Nine-Tailed Transfer', {
+      ownBench: [hurt(3)],
+      foeActive: protectedActive,
+    });
+    expect(foeDamage(done)[0]).toBe(30);
+    expect(done.players.bot.active!.attackDamageTaken).toBeUndefined();
+  });
+});
+
+describe('Batch P2: shuffling their Benched Pokémon into their deck', () => {
+  const deckBefore = (state: GameState) => state.players.bot.deck.length;
+  const attached = (pokemon: PokemonInPlay) =>
+    1 + pokemon.energyCards.length + pokemon.tools.length;
+
+  it('Slowing Perfume: only on your first turn when you go second; 1 chosen Benched Pokémon and its cards go into their deck', () => {
+    expect(unavailable('Illumise|Slowing Perfume', { foeBench: [mon()] })).toBe(true);
+    const board: Board = {
+      foeBench: [mon({ name: 'A', energyCards: [fire] }), mon({ name: 'B' })],
+      tweak: (state) => {
+        state.turnNumber = 2;
+      },
+    };
+    const { state } = setup('Illumise|Slowing Perfume', board);
+    const before = deckBefore(state);
+    const asked = attack('Illumise|Slowing Perfume', board);
+    const done = answer(asked, [0]);
+    expect(foeBench(done).map((p) => p.card.name)).toEqual(['B']);
+    // (The bot drew a card for its turn.)
+    expect(deckBefore(done)).toBe(before + attached(state.players.bot.bench[0]) - 1);
+    expect(foeBench(botFinishes(asked))).toHaveLength(1);
+  });
+
+  it('Angelite: 2 chosen Benched Pokémon; unavailable after Angelite was used last turn; a protected Pokémon stays', () => {
+    const board: Board = {
+      foeBench: [mon({ name: 'A' }), mon({ name: 'B', energyCards: [mist] }), mon({ name: 'C' })],
+    };
+    const asked = attack('Sylveon ex|Angelite', board);
+    expect(asked.pendingChoice).toMatchObject({ min: 2, max: 2 });
+    expect(foeBench(answer(asked, [0, 1])).map((p) => p.card.name)).toEqual(['B', 'C']);
+    // Mist Energy on B: picking it does nothing to it.
+    expect(foeBench(answer(asked, [1, 2])).map((p) => p.card.name)).toEqual(['A', 'B']);
+    // The bot does not pick the protected one.
+    expect(foeBench(botFinishes(asked)).map((p) => p.card.name)).toEqual(['B']);
+    expect(
+      unavailable('Sylveon ex|Angelite', {
+        foeBench: [mon()],
+        tweak: (state) => {
+          state.attackLog = [{ player: 'player', name: 'Angelite', turn: 2 }];
+        },
+      }),
+    ).toBe(true);
+    // Fewer than 2 Benched Pokémon: all of them.
+    expect(foeBench(attack('Sylveon ex|Angelite', { foeBench: [mon()] }))).toHaveLength(0);
+  });
+
+  it('Expelling Tornado: you keep 3 of their Benched Pokémon chosen; the others are shuffled away', () => {
+    const board: Board = {
+      foeBench: [mon({ name: 'A' }), mon({ name: 'B' }), mon({ name: 'C' }), mon({ name: 'D' })],
+    };
+    const asked = attack('Shiftry|Expelling Tornado', board);
+    expect(asked.pendingChoice).toMatchObject({ min: 3, max: 3 });
+    expect(foeBench(answer(asked, [0, 1, 2])).map((p) => p.card.name)).toEqual(['A', 'B', 'C']);
+    expect(foeBench(botFinishes(asked))).toHaveLength(3);
+    // With 3 or fewer there is nothing left that wasn't chosen.
+    const few = attack('Shiftry|Expelling Tornado', { foeBench: [mon(), mon(), mon()] });
+    expect(few.pendingChoice).toBeNull();
+    expect(foeBench(few)).toHaveLength(3);
+  });
+});
+
+describe('Batch P2: retaliation (counters on the Attacking Pokémon)', () => {
+  const striker = (damage: number, extra: Partial<PokemonInPlay> = {}) =>
+    mon({ type: 'Fire', attacks: [{ name: 'Poke', cost: [], damage }], hp: 990 }, extra);
+  /**
+   * The player uses the retaliating attack, then the bot's Active Pokémon attacks with `damage`: the state after it,
+   * and the damage counters the bot's Pokémon got from the retaliation (what it had after its own player's attack
+   * is taken off).
+   */
+  const retaliation = (
+    key: string,
+    damage: number,
+    board: Board = {},
+    foe: Partial<PokemonInPlay> = {},
+  ): { state: GameState; gained: number } => {
+    const done = attack(key, { foeActive: striker(damage, foe), ...board });
+    expect(done.turn).toBe('bot');
+    const hit = applyAction(done, { type: 'Attack', player: 'bot', attackIndex: 0 });
+    expect(hit).not.toBe(done);
+    return {
+      state: hit,
+      gained:
+        (hit.players.bot.active?.damageCounters ?? 0) - done.players.bot.active!.damageCounters,
+    };
+  };
+
+  it('Ready to Ram 6, Repulsor Axe 8, Shellnado Spin 12: that many counters on the Attacking Pokémon', () =>
+    eachRow(
+      [
+        ['Bouffalant|Ready to Ram', 6],
+        ['Iron Boulder ex|Repulsor Axe', 8],
+        ['Mega Slowbro ex|Shellnado Spin', 12],
+      ] as [string, number][],
+      (key, counters) => {
+        expect(retaliation(key, 30).gained).toBe(counters);
+        // Nobody damaged it: nothing.
+        expect(retaliation(key, 0).gained).toBe(0);
+        // It is there for that turn only: the turn after, the same attack costs the attacker nothing.
+        const done = attack(key, { foeActive: striker(30) });
+        const later = [
+          { type: 'EndTurn', player: 'bot' },
+          { type: 'EndTurn', player: 'player' },
+          { type: 'Attack', player: 'bot', attackIndex: 0 },
+        ].reduce((state, action) => applyAction(state, action as never), done);
+        expect(
+          later.players.bot.active!.damageCounters - done.players.bot.active!.damageCounters,
+        ).toBe(0);
+      },
+    ));
+
+  it('Strong Bash: as many counters as the damage done is tens (after Weakness and Resistance)', () => {
+    const { card } = setup('Zamazenta|Strong Bash');
+    expect(
+      retaliation('Zamazenta|Strong Bash', 50, { self: { card: { ...card, weakness: undefined } } })
+        .gained,
+    ).toBe(5);
+    expect(
+      retaliation('Zamazenta|Strong Bash', 50, { self: { card: { ...card, weakness: 'Fire' } } })
+        .gained,
+    ).toBe(10);
+  });
+
+  it('works even if this Pokémon is Knocked Out, and the counters can Knock Out the attacker (Prizes as normal)', () => {
+    const { state } = retaliation('Bouffalant|Ready to Ram', 400, {}, { damageCounters: 94 });
+    expect(state.players.player.active).toBeNull();
+    // 10 HP of the attacker's 990 were left after the first attack: 6 counters Knock it Out too.
+    expect(state.players.bot.active).toBeNull();
+    expect(state.players.player.prizes).toHaveLength(5);
+    expect(state.players.bot.prizes).toHaveLength(5);
+  });
+
+  it('is stopped by what stops the effects of an attack on the Attacking Pokémon (Mist Energy)', () => {
+    const { state, gained } = retaliation(
+      'Mega Slowbro ex|Shellnado Spin',
+      30,
+      {},
+      { energyCards: [mist] },
+    );
+    expect(gained).toBe(0);
+    expect(logged(state, 'were prevented')).toBe(true);
+  });
+
+  it('damage that is prevented does not count as damaged', () => {
+    const done = attack('Iron Boulder ex|Repulsor Axe', { foeActive: striker(30) });
+    const prevented = structuredClone(done);
+    prevented.players.player.active!.effects!.push({
+      kind: 'preventDamage',
+      source: 'test',
+      from: 5,
+      until: 5,
+    });
+    const hit = applyAction(prevented, { type: 'Attack', player: 'bot', attackIndex: 0 });
+    expect(hit.players.bot.active!.damageCounters).toBe(done.players.bot.active!.damageCounters);
+  });
+});
+
+describe('Batch P2: Poisoned for more at each Checkup, devolving, Knock Outs', () => {
+  it('Poison Fang puts 2 counters and Pernicious Poison 16 at each Pokémon Checkup instead of 1', () =>
+    eachRow(
+      [
+        ['Crobat|Poison Fang', 2],
+        ['Mega Dragalge ex|Pernicious Poison', 16],
+      ] as [string, number][],
+      (key, counters) => {
+        const done = attack(key);
+        const { card } = setup(key);
+        // The Checkup after the attack: the printed damage plus the Poison.
+        expect(foeDamage(done)[0]).toBe(printed(card, key.split('|')[1]) + 10 * counters);
+        expect(done.players.bot.active!.poisonCounters).toBe(counters);
+      },
+    ));
+
+  it('an ordinary Poison replaces it, and recovering ends it', () => {
+    const done = attack('Mega Dragalge ex|Pernicious Poison');
+    const active = structuredClone(done.players.bot.active!);
+    applyStatus(active, 'Poisoned');
+    expect(active.poisonCounters).toBeUndefined();
+    const again = structuredClone(done.players.bot.active!);
+    clearStatus(again);
+    expect(again.poisonCounters).toBeUndefined();
+  });
+
+  it('Amazez shuffles, and Miraculous Shine returns, the top Evolution card of each of their evolved Pokémon', () => {
+    const eevee = named('Eevee');
+    const evolved = (card: CardDef) => makeMon(card, { evolvedFrom: [eevee.id] });
+    const vaporeon = named('Vaporeon ex');
+    for (const key of ['Espeon ex|Amazez', 'Espeon|Miraculous Shine']) {
+      const toDeck = key.includes('Amazez');
+      const board: Board = {
+        foeActive: evolved(vaporeon),
+        foeBench: [
+          evolved(vaporeon),
+          mon(),
+          makeMon(vaporeon, { evolvedFrom: [eevee.id], energyCards: [mist] }),
+        ],
+      };
+      const { state } = setup(key, board);
+      const done = attack(key, board);
+      const names = [done.players.bot.active!, ...foeBench(done)].map((p) => p.card.name);
+      expect(names.filter((n) => n === 'Eevee')).toHaveLength(2);
+      expect(names).toContain(vaporeon.name);
+      // The Evolution card goes to the deck (2 cards) or the hand (2 cards).
+      // (The bot drew a card for its turn.)
+      const gained = toDeck
+        ? done.players.bot.deck.length - state.players.bot.deck.length + 1
+        : done.players.bot.hand.length - state.players.bot.hand.length - 1;
+      expect(gained).toBe(2);
+    }
+  });
+
+  it('Euclase: Knocks Out 1 Pokémon of theirs with exactly 6 counters, Prizes as normal', () => {
+    const board = (foe: PokemonInPlay[]): Board => ({ foeBench: foe });
+    const none = attack('Glaceon ex|Euclase', board([hurt(5), hurt(7)]));
+    expect(foeBench(none)).toHaveLength(2);
+    const done = attack('Glaceon ex|Euclase', board([hurt(6, { prizeValue: 2 }), hurt(5)]));
+    expect(foeBench(done)).toHaveLength(1);
+    expect(done.players.player.prizes).toHaveLength(4);
+    const two = attack('Glaceon ex|Euclase', board([hurt(6), hurt(6, { prizeValue: 2 })]));
+    expect(botFinishes(two).players.player.prizes).toHaveLength(4);
+    // Effect prevention (Mist Energy) stops it.
+    const guarded = attack('Glaceon ex|Euclase', board([hurt(6, { energyCards: [mist] })]));
+    expect(foeBench(guarded)).toHaveLength(1);
+  });
+
+  it('Terminal Period: Knocks Out the Defending Pokémon only with exactly 6 counters on it', () => {
+    expect(
+      attack('Mega Absol ex|Terminal Period', { foeActive: hurt(5) }).players.bot.active,
+    ).not.toBeNull();
+    const done = attack('Mega Absol ex|Terminal Period', { foeActive: hurt(6, { prizeValue: 2 }) });
+    expect(done.players.bot.active).toBeNull();
+    expect(done.players.player.prizes).toHaveLength(4);
+  });
+
+  it('Soul Destroyer: Knocks Out each of their Pokémon with 50 HP or less remaining (Active and Bench)', () => {
+    const done = attack('Yveltal ex|Soul Destroyer', {
+      foeActive: mon({ hp: 50 }),
+      foeBench: [hurt(1, { hp: 60 }), hurt(1, { hp: 70 }), mon({ hp: 51 })],
+    });
+    expect(done.players.bot.active).toBeNull();
+    expect(foeBench(done)).toHaveLength(2);
+    expect(done.players.player.prizes).toHaveLength(4);
+  });
+});
+
+describe('Batch P2: discarding Benched Energy for damage', () => {
+  const benched = () => [mon({ energyCards: [fire, mist] }), mon({ energyCards: [water] })];
+
+  it('Flashing Spear: up to 2 Basic Energy from your Benched Pokémon, 90 more damage for each', () => {
+    const asked = attack('Jolteon ex|Flashing Spear', { ownBench: benched() });
+    // Only Basic Energy on the Bench is offered (not the Double Turbo Energy, not the Active Pokémon's).
+    expect(asked.pendingChoice!.options).toHaveLength(2);
+    expect(asked.pendingChoice).toMatchObject({ min: 0, max: 2 });
+    const done = answer(asked, [0, 1]);
+    expect(foeDamage(done)[0]).toBe(60 + 180);
+    expect(ownBenchOf(done).map((p) => p.energyCards.length)).toEqual([1, 0]);
+    expect(foeDamage(answer(asked, []))[0]).toBe(60);
+  });
+
+  it('Erasure Ball: up to 2 Energy of any kind from your Benched Pokémon, 60 more damage for each', () => {
+    const asked = attack("Team Rocket's Mewtwo ex|Erasure Ball", { ownBench: benched() });
+    expect(asked.pendingChoice!.options).toHaveLength(3);
+    expect(foeDamage(answer(asked, [0, 1]))[0]).toBe(160 + 120);
+  });
+
+  it('the bot discards only when the extra damage Knocks Out a Pokémon that the damage alone would not', () => {
+    const picked = (key: string, hp: number) => {
+      const asked = attack(key, { ownBench: benched(), foeActive: mon({ hp }) });
+      return botChoicePicks(asked, asked.pendingChoice!).length;
+    };
+    const spear = 'Jolteon ex|Flashing Spear';
+    // Knocked Out without discarding already, or not even with both cards: none.
+    expect(picked(spear, 60)).toBe(0);
+    expect(picked(spear, 500)).toBe(0);
+    // 1 card is enough (150), or 2 (240).
+    expect(picked(spear, 150)).toBe(1);
+    expect(picked(spear, 200)).toBe(2);
+    expect(picked("Team Rocket's Mewtwo ex|Erasure Ball", 220)).toBe(1);
+    expect(picked("Team Rocket's Mewtwo ex|Erasure Ball", 280)).toBe(2);
+    const asked = attack(spear, { ownBench: benched(), foeActive: mon({ hp: 150 }) });
+    expect(botPlaysOut(asked).players.bot.active).toBeNull();
+  });
+});
+
+describe('Batch P2: searching, attaching and evolving on your Bench', () => {
+  const deckOf =
+    (...ids: string[]) =>
+    (state: GameState) => {
+      state.players.player.deck = [...ids];
+    };
+  const search = (state: GameState, picks: number[]): GameState => {
+    const next = applyAction(state, { type: 'ResolveSearch', player: 'player', picks });
+    expect(next).not.toBe(state);
+    return next;
+  };
+  const psychic = basicEnergyOf('Psychic')!.id;
+
+  it('Bouncy-Bounce Charge and Delightful Kiss: pick 1 Benched Pokémon, then take Energy from the deck for it', () => {
+    const board = (...deck: string[]): Board => ({
+      ownBench: [mon({ name: 'A' }), mon({ name: 'B' })],
+      tweak: deckOf(...deck),
+    });
+    const asked = attack('Azurill|Bouncy-Bounce Charge', board(fire, mist));
+    expect(asked.pendingChoice!.options).toHaveLength(2);
+    const looking = answer(asked, [1]);
+    expect(looking.pendingSearch).toMatchObject({ destination: 'attach', attachTo: 1, max: 1 });
+    // Any Energy card, a Special Energy too.
+    expect(ownBenchOf(search(looking, [1]))[1].energyCards).toEqual([mist]);
+    const kiss = answer(attack('Smoochum|Delightful Kiss', board(psychic, psychic, fire)), [0]);
+    expect(kiss.pendingSearch).toMatchObject({ max: 2, attachTo: 0 });
+    expect(ownBenchOf(search(kiss, [0, 1]))[0].energyCards).toEqual([psychic, psychic]);
+    // Only Basic [P] Energy may be taken.
+    expect(applyAction(kiss, { type: 'ResolveSearch', player: 'player', picks: [2] })).toBe(kiss);
+    expect(attack('Azurill|Bouncy-Bounce Charge', { ownBench: [] }).pendingChoice).toBeNull();
+    expect(
+      ownBenchOf(botPlaysOut(attack('Smoochum|Delightful Kiss', board(psychic, psychic))))[0]
+        .energyCards.length +
+        ownBenchOf(botPlaysOut(attack('Smoochum|Delightful Kiss', board(psychic, psychic))))[1]
+          .energyCards.length,
+    ).toBe(2);
+  });
+
+  it('Turbo Flare: up to 3 Basic Energy, in any way you like, on Benched Pokémon only', () => {
+    const asked = attack('Cinderace|Turbo Flare', {
+      ownBench: [mon(), mon()],
+      tweak: deckOf(fire, fire, water, mist),
+    });
+    const held = search(asked, [0, 1, 2]);
+    expect(held.pendingAttach).toMatchObject({ benchOnly: true });
+    const first = applyAction(held, {
+      type: 'ResolveAttach',
+      player: 'player',
+      card: 0,
+      target: 'active',
+    });
+    expect(first).toBe(held);
+    const done = botPlaysOut(held);
+    expect(done.players.player.active!.energyCards.length).toBe(
+      setup('Cinderace|Turbo Flare').state.players.player.active!.energyCards.length,
+    );
+    expect(ownBenchOf(done).reduce((n, p) => n + p.energyCards.length, 0)).toBe(3);
+    expect(attack('Cinderace|Turbo Flare', { ownBench: [] }).pendingSearch).toBeNull();
+  });
+
+  it('Overflowing Wishes: one search for each Benched Pokémon, a Basic [P] Energy attached to that Pokémon', () => {
+    const asked = attack('Mega Gardevoir ex|Overflowing Wishes', {
+      ownBench: [mon({ name: 'A' }), mon({ name: 'B' }), mon({ name: 'C' })],
+      tweak: deckOf(psychic, fire, psychic, psychic),
+    });
+    expect(asked.pendingSearch).toMatchObject({ attachTo: 0, max: 1 });
+    const second = search(asked, [0]);
+    expect(second.pendingSearch).toMatchObject({ attachTo: 1 });
+    const third = search(second, []);
+    expect(third.pendingSearch).toMatchObject({ attachTo: 2 });
+    const done = search(third, [1]);
+    expect(ownBenchOf(done).map((p) => p.energyCards.length)).toEqual([1, 0, 1]);
+    expect(done.pendingSearch).toBeNull();
+    expect(
+      ownBenchOf(
+        botPlaysOut(
+          attack('Mega Gardevoir ex|Overflowing Wishes', {
+            ownBench: [mon(), mon()],
+            tweak: deckOf(psychic, psychic),
+          }),
+        ),
+      ).map((p) => p.energyCards.length),
+    ).toEqual([1, 1]);
+  });
+
+  it('Evo-Powder: for each Benched Pokémon, a card that evolves from it goes onto it (not one just played)', () => {
+    const eevee = named('Eevee');
+    const vaporeon = named('Vaporeon ex');
+    const jolteon = named('Jolteon ex');
+    const board: Board = {
+      ownBench: [makeMon(eevee), makeMon(eevee, { turnPlayed: 4 }), mon()],
+      tweak: deckOf(vaporeon.id, jolteon.id),
+    };
+    const asked = attack('Vivillon|Evo-Powder', board);
+    // The Eevee played this turn can't evolve, and nothing evolves from the third.
+    expect(asked.pendingSearch).toMatchObject({ destination: 'evolve', attachTo: 0 });
+    const done = search(asked, [0]);
+    expect(ownBenchOf(done)[0].card.name).toBe('Vaporeon ex');
+    expect(ownBenchOf(done)[0].evolvedFrom).toEqual([eevee.id]);
+    expect(done.pendingSearch).toBeNull();
+    expect(ownBenchOf(botPlaysOut(attack('Vivillon|Evo-Powder', board)))[0].card.name).not.toBe(
+      'Eevee',
+    );
+  });
+
+  it('Inviting Kiss: a Basic Pokémon from the deck onto the Bench, then an Energy moves to it from this Pokémon', () => {
+    const basic = named('Eevee');
+    const asked = attack('Jynx|Inviting Kiss', {
+      self: { energyCards: [fire, water] },
+      tweak: deckOf(basic.id),
+    });
+    expect(asked.pendingSearch).toMatchObject({ destination: 'bench', max: 1 });
+    const choosing = search(asked, [0]);
+    expect(ownBenchOf(choosing)).toHaveLength(2);
+    const done = answer(choosing, [0]);
+    expect(done.players.player.active!.energyCards).toEqual([water]);
+    expect(ownBenchOf(done)[1].energyCards).toEqual([fire]);
+    // Nothing found, nothing moved.
+    const none = search(
+      attack('Jynx|Inviting Kiss', { self: { energyCards: [fire] }, tweak: deckOf(fire) }),
+      [],
+    );
+    expect(none.players.player.active!.energyCards).toEqual([fire]);
+    expect(
+      botPlaysOut(
+        attack('Jynx|Inviting Kiss', { self: { energyCards: [fire] }, tweak: deckOf(basic.id) }),
+      ).players.player.active!.energyCards,
+    ).toEqual([]);
+  });
+
+  it('Leaflet Blessings: a Basic [G] Energy from your hand onto a Benched Pokémon, which is healed of all damage', () => {
+    const board: Board = {
+      ownBench: [hurt(3), hurt(5)],
+      tweak: (state) => {
+        state.players.player.hand = [fire, grass];
+      },
+    };
+    const asked = attack('Leafeon|Leaflet Blessings', board);
+    // Only the Basic [G] Energy card can be picked: it is chosen at once, then the Pokémon.
+    expect(asked.pendingChoice!.handler).toBe('leafletTarget');
+    const done = answer(asked, [1]);
+    expect(ownBenchOf(done)[1]).toMatchObject({ damageCounters: 0, energyCards: [grass] });
+    expect(ownBenchOf(done)[0].damageCounters).toBe(3);
+    expect(done.players.player.hand).toEqual([fire]);
+    expect(ownBenchOf(botFinishes(asked))[1].damageCounters).toBe(0);
+    const none = attack('Leafeon|Leaflet Blessings', {
+      ownBench: [hurt(3)],
+      tweak: (state) => {
+        state.players.player.hand = [fire];
+      },
+    });
+    expect(none.pendingChoice).toBeNull();
+    expect(ownBenchOf(none)[0].damageCounters).toBe(3);
   });
 });

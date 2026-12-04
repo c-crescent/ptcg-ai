@@ -1,7 +1,7 @@
 import { cloneState } from './clone';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { attackDamageDetail, computeAttackDamage, dealAttackDamage, remainingHp } from './damage';
-import { addEffect, addSideEffect, attackPenalty } from './lasting';
+import { activeEffects, addEffect, addSideEffect, attackPenalty } from './lasting';
 import { berryNames, discardTools, toolReduction } from './tools';
 import { toolsActive, workingTools } from './tools';
 import {
@@ -87,6 +87,7 @@ interface DeckSearchOptions {
   rest?: PendingSearch['rest'];
   attachTo?: PendingSearch['attachTo'];
   attachRule?: PendingSearch['attachRule'];
+  attachBench?: PendingSearch['attachBench'];
   hook?: PendingSearch['hook'];
   then?: PendingSearch['then'];
 }
@@ -111,6 +112,7 @@ export function deckSearch(
     modes: options.modes,
     ...(options.attachTo !== undefined ? { attachTo: options.attachTo } : {}),
     ...(options.attachRule ? { attachRule: options.attachRule } : {}),
+    ...(options.attachBench ? { attachBench: true } : {}),
     ...(options.hook ? { hook: options.hook } : {}),
     then: options.then,
   };
@@ -2247,6 +2249,37 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
 // Choices (pick a Pokemon, a hand card, an attached Energy)
 // ---------------------------------------------------------------------------------------------
 
+/** The lasting `retaliate` effects of a Pokemon the attack just damaged: counters on the Attacking Pokemon. */
+function retaliate(
+  state: GameState,
+  attackerOwner: PlayerId,
+  attacker: PokemonInPlay,
+  defender: PokemonInPlay,
+): void {
+  const side = state.players[attackerOwner];
+  const slot = side.active === attacker ? 'active' : side.bench.indexOf(attacker);
+  if (slot === -1) return;
+  // The damage this attack did to it: what it has taken from attacks this turn (only one attack is used a turn).
+  const done =
+    defender.attackDamageTaken?.turn === state.turnNumber ? defender.attackDamageTaken.amount : 0;
+  for (const effect of activeEffects(state, defender)) {
+    if (effect.kind !== 'retaliate') continue;
+    const count = effect.counters === 'damageDone' ? Math.round(done / 10) : effect.counters;
+    if (count > 0) {
+      placeDamageCounters(
+        state,
+        other(attackerOwner),
+        attackerOwner,
+        slot,
+        attacker,
+        count,
+        defender,
+        effect.source,
+      );
+    }
+  }
+}
+
 /**
  * Tools that act when the Active Pokemon is damaged by an attack (even if it is then Knocked Out):
  *  - Lucky Helmet: its player draws 2 cards.
@@ -2262,6 +2295,9 @@ export function onActivePokemonDamaged(
   defender: PokemonInPlay,
 ): void {
   const defenderOwner = other(attackerOwner);
+  // Ready to Ram, Repulsor Axe, Shellnado Spin, Strong Bash: counters on the Attacking Pokemon, even if the defender
+  // was Knocked Out. An effect of the defender's attack, so what stops attack effects on the attacker stops it.
+  if (attacker) retaliate(state, attackerOwner, attacker, defender);
   // Antique Skull Fossil's Spiny Skull: 3 damage counters on the Attacking Pokemon (even if the fossil was Knocked Out).
   if (attacker && abilityWorking(state, defender, 'Spiny Skull')) {
     const side = state.players[attackerOwner];
@@ -2696,6 +2732,68 @@ export function newActiveScore(state: GameState, pokemon: PokemonInPlay): number
     remainingHp(pokemon, state) / 10 -
     (pokemon.card.prizeValue ?? 1) * 5
   );
+}
+
+/**
+ * Damage from `player`'s Active Pokemon's attack to one Pokemon it picked or covers ("also does 30 damage to each of
+ * your Benched Pokemon", "does 50 damage to each of your opponent's Pokemon"): all of it goes through
+ * `dealAttackDamage`. Weakness and Resistance apply only to an Active Pokemon (and not at all with `noWeakness`);
+ * Tools that lower an opponent's damage (Berries, Sacred Charm, ...) only against an opponent's Pokemon. Returns the
+ * damage done.
+ */
+export function dealChosenDamage(
+  state: GameState,
+  player: PlayerId,
+  owner: PlayerId,
+  slot: 'active' | number,
+  target: PokemonInPlay,
+  {
+    damage: base,
+    attack: attackName,
+    noWeakness,
+    source,
+  }: { damage: number; attack: string; noWeakness?: boolean; source: string },
+): number {
+  const attacker = state.players[player].active;
+  const prevented = damagePreventedReason(state, player, owner, slot, target, attacker);
+  if (prevented) {
+    log(
+      state,
+      `${source}: the damage to ${owner}'s ${target.card.name} was prevented (${prevented}).`,
+    );
+    return 0;
+  }
+  const attack: Attack = {
+    name: attackName,
+    cost: [],
+    damage: base,
+    ...(noWeakness ? { ignoreWeakness: true, ignoreResistance: true } : {}),
+  };
+  // Weakness and Resistance apply only to an opponent's Active Pokemon; Growl on the attacker counts anywhere.
+  const against = owner !== player;
+  let damage: number;
+  let berries: string[] = [];
+  if (slot === 'active' && attacker && against) {
+    ({ damage, berries } = attackDamageDetail(attack, attacker, target, state));
+  } else {
+    const before = Math.max(
+      0,
+      base -
+        (attacker ? attackPenalty(state, attacker) + jawPenalty(state, attacker) : 0) -
+        (against ? armorReduction(state, attacker, target) : 0),
+    );
+    damage = Math.max(0, before - (against ? toolReduction(state, attacker, target) : 0));
+    berries = against && before > 0 ? berryNames(state, attacker, target) : [];
+  }
+  dealAttackDamage(state, owner, target, damage, berries);
+  if (damage > 0) (state.attackHits ??= []).push({ instanceId: target.instanceId, damage });
+  // Tools that act on damage to the Active Pokemon wait until the attack is done.
+  if (damage > 0 && slot === 'active' && attacker && against) {
+    state.damagedByAttack = { attacker: attacker.instanceId, defender: target.instanceId };
+    noteActiveHit(state, attacker, target);
+  }
+  log(state, `${source} did ${damage} damage to ${owner}'s ${target.card.name}.`);
+  return damage;
 }
 
 export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
@@ -3682,54 +3780,14 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
   attackTarget: {
     resolve: (state, choice, [pick]) => {
       const target = optionPokemon(state, pick);
-      const attacker = state.players[choice.player].active;
       if (!target || pick.kind !== 'pokemon') return;
-      const prevented = damagePreventedReason(
-        state,
-        choice.player,
-        pick.owner,
-        pick.slot,
-        target,
-        state.players[choice.player].active,
-      );
-      if (prevented) {
-        log(
-          state,
-          `${choice.source}: the damage to ${pick.owner}'s ${target.card.name} was prevented (${prevented}).`,
-        );
-        return;
-      }
-      const base = Number(choice.data?.damage ?? 0);
-      const attack: Attack = {
-        name: String(choice.data?.attack ?? choice.source),
-        cost: [],
-        damage: base,
+      dealChosenDamage(state, choice.player, pick.owner, pick.slot, target, {
+        damage: Number(choice.data?.damage ?? 0),
+        attack: String(choice.data?.attack ?? choice.source),
         // "This damage isn't affected by Weakness or Resistance" (Oil Salvo).
-        ...(choice.data?.noWeakness ? { ignoreWeakness: true, ignoreResistance: true } : {}),
-      };
-      // Weakness and Resistance apply only to the Active Pokemon; Growl on the attacker counts anywhere.
-      let damage: number;
-      let berries: string[] = [];
-      if (pick.slot === 'active' && attacker) {
-        ({ damage, berries } = attackDamageDetail(attack, attacker, target, state));
-      } else {
-        const before = Math.max(
-          0,
-          base -
-            (attacker ? attackPenalty(state, attacker) + jawPenalty(state, attacker) : 0) -
-            armorReduction(state, attacker, target),
-        );
-        damage = Math.max(0, before - toolReduction(state, attacker, target));
-        berries = before > 0 ? berryNames(state, attacker, target) : [];
-      }
-      dealAttackDamage(state, pick.owner, target, damage, berries);
-      if (damage > 0) (state.attackHits ??= []).push({ instanceId: target.instanceId, damage });
-      // Tools that act on damage to the Active Pokemon wait until the attack is done.
-      if (damage > 0 && pick.slot === 'active' && attacker) {
-        state.damagedByAttack = { attacker: attacker.instanceId, defender: target.instanceId };
-        noteActiveHit(state, attacker, target);
-      }
-      log(state, `${choice.source} did ${damage} damage to ${pick.owner}'s ${target.card.name}.`);
+        noWeakness: Boolean(choice.data?.noWeakness),
+        source: choice.source,
+      });
     },
     bot: bestTargets,
   },

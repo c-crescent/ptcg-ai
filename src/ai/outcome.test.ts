@@ -75,7 +75,10 @@ describe('chosen damage', () => {
     expect(chosen.map((key) => key.split('|')[1]).sort()).toEqual([
       'Aqua Split',
       'Aura Sphere',
+      'Blizzard',
+      'Blizzard Burst',
       "Bug's Cannon",
+      'Chilling Wings',
       'Crimson Blaster',
       'Cruel Arrow',
       'Dirty Beam',
@@ -86,6 +89,7 @@ describe('chosen damage', () => {
       'Flamebody Cannon',
       'Frost Bullet',
       'Garnet Volley',
+      'Ground Crasher',
       'Hazardous Greed',
       'Hydro Jet',
       'Inferno Kick Flurry',
@@ -98,21 +102,30 @@ describe('chosen damage', () => {
       'Piercing Drill',
       'Psyspear',
       'Quick Dive',
+      'Severe Squall',
       'Shadow Bullet',
+      'Sky Wave',
+      'Sonic Peridot',
       'Sonic Ripper',
+      'Spinning Tail',
       'Spit Shot',
       'Split Bomb',
+      'Super Sandstorm',
       'Targeted Dive',
       'Thunder Raid',
       'Thunderburst Storm',
       'Torrential Pump',
       'Trifrost',
+      'Wide Blast',
     ]);
   });
 
   // These only reach a target under a condition the board here doesn't meet (extra Energy, [W] Energy, a small
-  // deck, a Benched Pokémon with damage counters): targets.test.ts plays them.
+  // deck, a Benched Pokémon with damage counters, a Stadium, Prize cards taken): targets.test.ts plays them.
   const conditional = [
+    'Ground Crasher',
+    'Blizzard Burst',
+    'Super Sandstorm',
     'Psyspear',
     'Hazardous Greed',
     'Hydro Jet',

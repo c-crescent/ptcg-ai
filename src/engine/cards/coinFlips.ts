@@ -6,7 +6,8 @@ import {
   recoil,
   startChoice,
 } from '../effects';
-import { flipCoinLogged, log } from '../helpers';
+import { remainingHp } from '../damage';
+import { flipCoinLogged, inPlay, log } from '../helpers';
 import { effectiveHp, attackEffectsPreventedReason } from '../passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../types';
 import type { EffectModule } from './registry';
@@ -55,8 +56,20 @@ function knockOut(state: GameState, pokemon: PokemonInPlay): void {
 /** Knock Out `pokemon` with this attack's effect unless something prevents the effect. */
 export function knockOutByAttack(ctx: AttackContext, pokemon: PokemonInPlay): void {
   const { state, player, opponent, attacker, attack } = ctx;
+  knockOutByEffect(state, player, opponent, attacker, attack.name, pokemon);
+}
+
+/** The same for an effect that was asked about first (a choice): `source` is the attack, `attacker` its user. */
+export function knockOutByEffect(
+  state: GameState,
+  player: PlayerId,
+  opponent: PlayerId,
+  attacker: PokemonInPlay | null,
+  source: string,
+  pokemon: PokemonInPlay,
+): void {
   if (attackEffectsPreventedReason(state, player, opponent, pokemon, attacker) !== null) {
-    log(state, `${attack.name}: its effect on ${pokemon.card.name} was prevented.`);
+    log(state, `${source}: its effect on ${pokemon.card.name} was prevented.`);
     return;
   }
   knockOut(state, pokemon);
@@ -143,6 +156,36 @@ export const effects: EffectModule = {
           max: 1,
           handler: 'spheneKnockOut',
         });
+      },
+    },
+
+    // ---- W: Knock Out by the attack's effect (prizes as normal, effect prevention applies) ----
+    // "Knock Out 1 of your opponent's Pokémon that has exactly 6 damage counters on it."
+    'Glaceon ex|Euclase': {
+      after: ({ state, player, opponent, attack }) =>
+        startChoice(state, {
+          player,
+          source: attack.name,
+          prompt:
+            "Choose 1 of your opponent's Pokémon that has exactly 6 damage counters to Knock Out.",
+          options: pokemonOptions(state, opponent, (pokemon) => pokemon.damageCounters === 6),
+          min: 1,
+          max: 1,
+          handler: 'spheneKnockOut',
+        }),
+    },
+    // "If your opponent's Active Pokémon has exactly 6 damage counters on it, that Pokémon is Knocked Out."
+    'Mega Absol ex|Terminal Period': {
+      after: (ctx) => {
+        if (ctx.defender.damageCounters === 6) knockOutByAttack(ctx, ctx.defender);
+      },
+    },
+    // "Knock Out each of your opponent's Pokémon that has 50 HP or less remaining."
+    'Yveltal ex|Soul Destroyer': {
+      after: (ctx) => {
+        for (const pokemon of inPlay(ctx.state, ctx.opponent)) {
+          if (remainingHp(pokemon, ctx.state) <= 50) knockOutByAttack(ctx, pokemon);
+        }
       },
     },
   },

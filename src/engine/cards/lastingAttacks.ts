@@ -47,6 +47,16 @@ const weakenDefender = (amount: number): AttackEffect => ({
   after: (context) => onDefenderNextTurn(context, { kind: 'weakened', amount }),
 });
 
+/**
+ * "During your opponent's next turn, if this Pokémon is damaged by an attack (even if it is Knocked Out), put N damage
+ * counters on the Attacking Pokémon" (or, with 'damageDone', as many as the damage done is tens). The hook is
+ * `retaliate` in effects.ts, run once the damage is done.
+ */
+const retaliates = (counters: number | 'damageDone'): AttackEffect => ({
+  after: ({ state, attacker, attack }) =>
+    addEffect(state, attacker, { kind: 'retaliate', counters, source: attack.name, inTurns: 1 }),
+});
+
 /** "During your opponent's next turn, prevent all damage done to this Pokémon by attacks from Basic Pokémon." */
 const preventFromBasic: AttackEffect = {
   after: ({ state, attacker, attack }) =>
@@ -150,6 +160,12 @@ export const effects: EffectModule = {
     },
   },
   attacks: {
+    // ---- S: retaliation (Batch P2) ----
+    'Bouffalant|Ready to Ram': retaliates(6),
+    'Iron Boulder ex|Repulsor Axe': retaliates(8),
+    'Mega Slowbro ex|Shellnado Spin': retaliates(12),
+    'Zamazenta|Strong Bash': retaliates('damageDone'),
+
     // "During your opponent's next turn, the Defending Pokémon can't retreat."
     ...table(
       [

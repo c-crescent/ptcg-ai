@@ -130,6 +130,8 @@ export interface PendingSearch {
   attachTo?: 'active' | number;
   /** With destination 'attach' and no `attachTo`: which Pokemon the cards may go on. */
   attachRule?: AttachRule;
+  /** With destination 'attach' and no `attachTo`: only the Benched Pokemon may get them (Turbo Flare). */
+  attachBench?: boolean;
   /** A hook (SEARCH_HOOKS) run once the cards taken are placed, when any were: "If you attached Energy in this way". */
   hook?: string;
   /** What happens to the cards that were looked at and not taken. */
@@ -345,6 +347,11 @@ export type PokemonEffect = (
   | { kind: 'discardAtEndOfTurn' }
   /** Cursed Roots: Energy can't be attached from its owner's hand to this Pokemon. */
   | { kind: 'noEnergyFromHand' }
+  /**
+   * Ready to Ram, Repulsor Axe, Shellnado Spin, Strong Bash: if this Pokemon is damaged by an attack (even if it is
+   * Knocked Out), that many damage counters go on the Attacking Pokemon; 'damageDone': one for each 10 damage done.
+   */
+  | { kind: 'retaliate'; counters: number | 'damageDone' }
 ) & {
   source: string;
   from: number;
@@ -404,6 +411,8 @@ export interface PokemonInPlay {
   extraPrizes?: number;
   /** An effect Knocked it Out (Destined Fight): it is not "Knocked Out by damage from an attack". */
   knockedOutByEffect?: boolean;
+  /** Poisoned for more than the usual 1 damage counter at each Pokemon Checkup (Poison Fang 2, Pernicious Poison 16). */
+  poisonCounters?: number;
   /** Damage from attacks this Pokemon took in one turn (Juggernaut Horn: "damaged by an attack during your opponent's last turn"). */
   attackDamageTaken?: { turn: number; amount: number };
 }

@@ -1,6 +1,6 @@
 import { CARD_DB } from '../../cards/data';
 import { energyOptions, optionPokemon } from '../choice';
-import { remainingHp } from '../damage';
+import { computeAttackDamage, remainingHp } from '../damage';
 import {
   type AttackContext,
   type AttackEffect,
@@ -183,34 +183,64 @@ function botPicks(ctx: AttackContext, options: ChoiceOption[], max: number, per:
 }
 
 /**
- * "Discard up to `max` <Energy> from this Pokémon (or `from: 'yours'`: from your Pokémon). This attack does `per`
- * damage for each card you discarded in this way."
+ * The bot's picks for "This attack does `per` more damage for each card you discarded": none unless the cards turn a
+ * hit that wouldn't Knock Out the Defending Pokémon into one that does (then as few as do, Weakness counted).
  */
-function discardForDamage(
+function botPicksMore(
+  ctx: AttackContext,
+  options: ChoiceOption[],
+  max: number,
+  per: number,
+): number[] {
+  const { state, attacker, defender, attack } = ctx;
+  const hits = (cards: number): boolean =>
+    computeAttackDamage(
+      { ...attack, damage: attack.damage + per * cards },
+      attacker,
+      defender,
+      state,
+    ) >= remainingHp(defender, state);
+  if (hits(0)) return [];
+  for (let cards = 1; cards <= Math.min(max, options.length); cards += 1) {
+    if (hits(cards)) return options.slice(0, cards).map((_, index) => index);
+  }
+  return [];
+}
+
+/**
+ * "Discard up to `max` <Energy> from this Pokémon (`from: 'self'`), from your Pokémon (`'yours'`) or from your Benched
+ * Pokémon (`'bench'`). This attack does `per` damage for each card you discarded in this way": with `more`, that much
+ * more than its printed damage (Flashing Spear, Erasure Ball), and the bot discards only to Knock Out.
+ */
+export function discardForDamage(
   per: number,
   max: number,
-  from: 'self' | 'yours',
+  from: 'self' | 'yours' | 'bench',
   test: (id: string, pokemon: PokemonInPlay, state: GameState) => boolean,
   what: string,
+  more = false,
 ): AttackEffect {
   const options = ({ state, player, attacker }: AttackContext) =>
     energyOptions(
       state,
       player,
-      (id, holder) => (from === 'yours' || holder === attacker) && test(id, holder, state),
+      (id, holder) =>
+        (from === 'yours' || (from === 'self' ? holder === attacker : holder !== attacker)) &&
+        test(id, holder, state),
     );
   const question = (ctx: AttackContext): AttackQuestion | null => {
     const all = options(ctx);
     if (all.length === 0) return null;
     const limit = Math.min(max, all.length);
     return {
-      prompt: `Choose up to ${max === Infinity ? 'any number of' : max} ${what} to discard: ${per} damage for each.`,
+      prompt: `Choose up to ${max === Infinity ? 'any number of' : max} ${what} to discard: ${per} ${more ? 'more ' : ''}damage for each.`,
       options: all,
       min: 0,
       max: limit,
-      bot: botPicks(ctx, all, limit, per),
+      bot: (more ? botPicksMore : botPicks)(ctx, all, limit, per),
     };
   };
+  const base = (ctx: AttackContext): number => (more ? ctx.attack.damage : 0);
   return {
     picks: question,
     before: (ctx) => {
@@ -222,7 +252,8 @@ function discardForDamage(
       );
     },
     // While the bot only estimates the attack, it counts what it would discard.
-    damage: (ctx) => per * (discardedCount.get(ctx.attacker) ?? question(ctx)?.bot.length ?? 0),
+    damage: (ctx) =>
+      base(ctx) + per * (discardedCount.get(ctx.attacker) ?? question(ctx)?.bot.length ?? 0),
     after: ({ attacker }) => {
       discardedCount.delete(attacker);
     },
@@ -400,6 +431,24 @@ export const effects: EffectModule = {
       'yours',
       provides('Fire'),
       '[R] Energy from your Pokémon',
+    ),
+    // "You may discard up to 2 Basic Energy from your Benched Pokémon. This attack does 90 more damage for each."
+    'Jolteon ex|Flashing Spear': discardForDamage(
+      90,
+      2,
+      'bench',
+      (id) => isBasicEnergy(id),
+      'Basic Energy from your Benched Pokémon',
+      true,
+    ),
+    // "You may discard up to 2 Energy from your Benched Pokémon. This attack does 60 more damage for each."
+    "Team Rocket's Mewtwo ex|Erasure Ball": discardForDamage(
+      60,
+      2,
+      'bench',
+      () => true,
+      'Energy from your Benched Pokémon',
+      true,
     ),
     'Raging Bolt ex|Bellowing Thunder': discardForDamage(
       70,

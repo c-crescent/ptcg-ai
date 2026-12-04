@@ -572,3 +572,22 @@ Source for all of these: the card texts in `src/cards/cards.json`; no ruling bey
 - Discarding first (Dual Tail, Inferno Kick Flurry, Mirage Barrage, Explosion Y: "Discard N Energy ... damage" and the all-Energy ones): the Energy is discarded, then the targets are asked. With "Discard all [R] Energy" (Armarouge, Crimson Blaster) only Energy that provides [R] goes. Damage that depends on Energy attached (Raging Bolt, Seaking) is counted before anything is discarded (neither discards).
 - Leafeon ex, Moss Agate: heals 100 from each Benched Pokémon after its 230 damage; the Active Pokémon is not healed.
 - Skipped on purpose: Sinistcha, Matcha Spin ("Hide 'n' Sneak" Pokémon in the discard pile needs a ruling on what counts). Every other card of this batch's list is built.
+
+## Batch P2: Chosen-target, Bench and counters damage (the other 57)
+
+Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F 3, L 3, N 2, O 4, P 6, Q 7, S 4, T 2, U 2, V 3, W 3, X 3, Z 1, Sinistcha 1). Attack damage to any Pokémon goes through `dealAttackDamage` (Weakness and Resistance only on the opponent's Active Pokémon). Readings that need the owner's confirmation are marked **Doubt**.
+
+- Spread attacks (Emolga, Flygon ex, Frosmoth, Hippowdon, Kyurem ex, Vanilluxe, Salamence ex, Arbok, Ting-Lu, Vaporeon ex): `hitEach` hits every Pokémon in the scope, with prevention checked per target. Own-side Bench damage gets no Berry, Charm or armor reduction; a Tera Pokemon on the own Bench still prevents it (**Doubt**). The bot estimate (`chosen`) for the no-Weakness spreads ignores "no Weakness" (**Doubt**). Nullifying Zero is a coin flip and is not described to the bot.
+- Gusting (Clefairy, Follow Me; Primeape, Drag Off): a Benched Pokémon protected from the attack's effects (Mist Energy and the like) can't be picked. Drag Off's 30 is dealt to the new Active Pokémon with Weakness (**Doubt**).
+- Retaliation (Bouffalant, Iron Boulder ex, Mega Slowbro ex, Zamazenta): an effect of the defender's attack, so attack-effect prevention on the Attacker (Mist Energy) stops it (owner decision, 2026-12-04). The counters are placed with the retaliator as the source. It fires only for the damaged Active Pokémon. Strong Bash counts the damage done.
+- Moving damage counters (Alakazam, Cofagrigus, Ninetales, Wobbuffet): it is neither damage nor placing counters, so damage prevention and the Battle Cage rule don't apply; attack-effect prevention applies to each Pokémon touched (source and destination) (owner decision, 2026-12-04).
+- Evo-Powder (Vivillon): only Pokémon that could evolve normally are evolved (not played or evolved this turn; never on turn 1 or 2) (owner decision, 2026-12-04). Forest of Vitality is not applied.
+- **Doubt** Azurill is listed in the card data both as an Ability and an attack (Bouncy-Bounce Charge, same text); built as the attack only.
+- **Doubt** Search-and-attach (Azurill, Smoochum): the Pokémon is chosen before the search. Mega Gardevoir ex and Vivillon use one search per Benched Pokémon, chained.
+- Expelling Tornado (Shiftry) with 3 or fewer Benched Pokémon does nothing. Sylveon ex, Illumise: with fewer Pokémon than picks, all are chosen. Illumise, Slowing Perfume is usable only on turn 2 (all checked against the card texts).
+- Undulating Slice (Walking Wake): the player picks 0 to 9 counters ("up to 9", not capped by HP); the bot places them only to Knock Out.
+- **Doubt** Matcha Spin and Spiritual End count Hide 'n' Sneak cards in the discard pile by Ability name (as Dhelmise does). This replaces the P1 note that skipped Matcha Spin.
+- **Doubt** Poison with N counters (Crobat 2, Mega Dragalge ex 16): a later ordinary Poison replaces the amount.
+- **Doubt** Devolving (Espeon ex, Espeon): each evolved Pokémon, Active and Bench, loses its top Evolution card (to the deck for Amazez, to the hand for Miraculous Shine); a Pokémon protected from the attack's effects is skipped; damage left on it may Knock it Out afterwards.
+- Palafin, Vanguard Punch: the self-damage counters are counted when the effect resolves.
+- Bench discard (Jolteon ex, Team Rocket's Mewtwo ex): the Energy is discarded first, the optional extra only when the bot sees a Knock Out.

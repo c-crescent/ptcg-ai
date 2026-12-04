@@ -6,29 +6,30 @@ group, a "batch", at a time. This page is the plan and the routine, so another a
 
 ## Status (2026-12-04)
 
-263 effects left: 80 attacks and 183 Abilities (after Batch P part 1).
+205 effects left (after Batch P part 2; see the checklist for the attack / Ability split).
 
 Done, one commit each: B1–B7 (Trainers, Fossils, devolving), C (Tools), D (Stadiums), E (Special Energy), F (Special
 Conditions), G (coin flips), H (damage scaling, 4daaaef), I (self-damage, heal, switch, e7f50c1), J (discard pile,
 8010042), K (draw, search, the hand, b1b07f0), L (counting Energy, leaving play, d3d5fbc), M (discarding Energy,
 f6df5bc), N (the opponent's hand and deck, `cards/disruption.ts`), O (lasting effects, dcf62ed and
 2b9ab59, `cards/lastingAttacks.ts`), P part 1 (chosen-target and Bench damage, damage counters, 96 attacks,
-`cards/targets.ts`; the 57 left in the group are P part 2).
+`cards/targets.ts`), P part 2 (the other 57: spread and Bench damage, gusting, moving Energy and counters, retaliation,
+Poison amounts, devolving, shuffling Pokémon away; P is done).
 
 Next, in this order. The group names are the checklist's headings, and the counts are from the checklist after
 Batch N:
 
-| Batch | Checklist group                            | Cards | Module to create                 |
-| ----- | ------------------------------------------ | ----- | -------------------------------- |
-| P     | AT Chosen-target / Bench / counters damage | 57 left of 153 (part 1 built 96) | `cards/targets.ts` (may split)   |
-| Q     | AT Other                                   | 23    | `cards/otherAttacks.ts`          |
-| R     | AB Triggers (on play, on evolve, KO)       | 13    | Abilities modules, one per batch |
-| S     | AB Search / draw / look at deck            | 25    |                                  |
-| T     | AB Energy acceleration                     | 32    |                                  |
-| U     | AB Damage counters / heal / switch         | 25    |                                  |
-| V     | AB Prevention / immunity                   | 23    |                                  |
-| W     | AB Passive modifiers                       | 40    |                                  |
-| X     | AB Other                                   | 25    |                                  |
+| Batch | Checklist group                            | Cards                | Module to create                 |
+| ----- | ------------------------------------------ | -------------------- | -------------------------------- |
+| P     | AT Chosen-target / Bench / counters damage | done (P1 96 + P2 57) | `cards/targets.ts` and siblings  |
+| Q     | AT Other                                   | 23                   | `cards/otherAttacks.ts`          |
+| R     | AB Triggers (on play, on evolve, KO)       | 13                   | Abilities modules, one per batch |
+| S     | AB Search / draw / look at deck            | 25                   |                                  |
+| T     | AB Energy acceleration                     | 32                   |                                  |
+| U     | AB Damage counters / heal / switch         | 25                   |                                  |
+| V     | AB Prevention / immunity                   | 23                   |                                  |
+| W     | AB Passive modifiers                       | 40                   |                                  |
+| X     | AB Other                                   | 25                   |                                  |
 
 The module names are suggestions. P is large: split it into two commits (P1 chosen-target and Bench damage, P2 damage
 counters) if that is easier to review. A card that fits an earlier batch's module better may go there.

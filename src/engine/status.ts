@@ -13,7 +13,15 @@ const ROTATING: StatusCondition[] = ['Asleep', 'Confused', 'Paralyzed'];
  * Give a Pokemon a Special Condition. Only the Active Pokemon can have them: callers apply this
  * to an Active Pokemon, and moving to the Bench or evolving clears them (see clearStatus).
  */
-export function applyStatus(pokemon: PokemonInPlay, status: StatusCondition): void {
+export function applyStatus(
+  pokemon: PokemonInPlay,
+  status: StatusCondition,
+  /** Poisoned for this many damage counters at each Pokemon Checkup instead of 1 (Poison Fang). */
+  poisonCounters?: number,
+): void {
+  // A new Poison marker replaces the old one, with the amount of the new effect.
+  if (status === 'Poisoned')
+    pokemon.poisonCounters = poisonCounters && poisonCounters > 1 ? poisonCounters : undefined;
   if (ROTATING.includes(status)) {
     pokemon.status = pokemon.status.filter((current) => !ROTATING.includes(current));
   }
@@ -62,6 +70,8 @@ export function inflictStatus(
   status: StatusCondition,
   /** Set when an attack by this player causes it: attack effects can be prevented (Emperor's Stance). */
   attackerOwner?: PlayerId,
+  /** With Poisoned: the damage counters at each Pokemon Checkup instead of 1 (Poison Fang 2, Pernicious Poison 16). */
+  poisonCounters?: number,
 ): boolean {
   const active = state.players[player].active;
   if (!active || conditionShield(state, active)) return false;
@@ -79,7 +89,7 @@ export function inflictStatus(
   ) {
     return false;
   }
-  applyStatus(active, status);
+  applyStatus(active, status, poisonCounters);
   return true;
 }
 
@@ -101,11 +111,13 @@ export function clearBenchStatus(state: GameState): void {
 export function clearStatus(pokemon: PokemonInPlay, keepConfused = false): void {
   // Dizzying Valley: a Confused Pokemon does not recover from Confusion when it evolves or devolves.
   pokemon.status = keepConfused ? pokemon.status.filter((status) => status === 'Confused') : [];
+  delete pokemon.poisonCounters;
   pokemon.effects = (pokemon.effects ?? []).filter((effect) => effect.keeps);
 }
 
 export function removeStatus(pokemon: PokemonInPlay, status: StatusCondition): void {
   pokemon.status = pokemon.status.filter((current) => current !== status);
+  if (status === 'Poisoned') delete pokemon.poisonCounters;
 }
 
 /** Asleep and Paralyzed Pokemon can neither attack nor retreat (rulebook p.15-16). */

@@ -147,6 +147,20 @@ provide two (Wild Growth). `energyCards` is for moving or discarding cards. Test
 `needsBenchRoom`); `play` runs after the
 card is paid for. The card waits in the play zone until its searches / choices are answered.
 
+**Batch P2 mechanisms** (one line each):
+
+- Damage to chosen or all Pokémon: `dealChosenDamage` (effects.ts: prevention, Weakness only on the opponent's Active, armor only against the opponent) and the `hitEach(damage, scope, opts)` attack builder (targets.ts; scopes `theirs`, `theirBench`, `ownBench`, `bothBenches`; sets `chosen` for the bot).
+- Gusting by an attack: `gustByAttack(damage)` (switching.ts); Pokémon protected from the attack's effects are not offered.
+- Moving Energy between your Pokémon: `moveEnergy(ctx, owner, from, { count, type, optional, to })` (switching.ts).
+- "During your opponent's next turn, if this Pokémon is damaged by an attack, put N counters on the Attacker": PokemonEffect `retaliate` (`retaliates(n)` in lastingAttacks.ts; `'damageDone'` counts the damage taken); runs from `onActivePokemonDamaged`.
+- Poison with more than 1 counter: `PokemonInPlay.poisonCounters` (optional), set by `poisonWith(n)` (conditions.ts), read at Checkup; a new Poison replaces it.
+- Devolve to the deck or each Pokémon: `devolve(..., to)` and `devolveEach` (devolve.ts).
+- One search per Benched Pokémon and attach-to-Bench: `forEachBenched` and `PendingSearch.attachBench` (drawSearch.ts).
+- Discard Energy from your Bench for damage: `discardForDamage` with `from: 'bench'`, `more: true` for "you may discard more" (energyDiscard.ts).
+- Knock Out by an effect (no attack damage): `knockOutByEffect` (coinFlips.ts).
+- Counters: `counterDownTo`, `multiplyCounters`, `doubleEach`, `countersTo` and the move-counters choices `hackFrom` / `hackTo`, `counterSource` / `counterDest` (targets.ts); neither damage nor placing, but effect prevention applies to the Pokémon touched.
+- Shuffle a Pokémon and its cards into the deck: `shuffleAway` / `shuffleChosen` (targets.ts); the opponent keeps N (`keepThree`).
+
 ## Adding a card, step by step
 
 1. Add the entry in the right registry (above), in a module under `src/engine/cards/` (see `cards/registry.ts`: `EffectModule` has `attacks`, `trainers`, `choices`, `abilities`, `handAbilities`, `onPlayAbilities` and `stadiums`). Passive hooks still go in `passives.ts`. Afterwards run `node scripts/missing-effects.mjs --write` so the card leaves the allowlist. Reuse a recipe; do not copy rule logic into the reducer.

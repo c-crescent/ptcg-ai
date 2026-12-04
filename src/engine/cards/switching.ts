@@ -1,5 +1,8 @@
+import { CARD_DB } from '../../cards/data';
 import { energyOptions, optionPokemon, pokemonOptions } from '../choice';
 import {
+  type AttackContext,
+  dealChosenDamage,
   newActiveScore,
   placeDamageCounters,
   startChoice,
@@ -7,9 +10,11 @@ import {
   weakestFirst,
 } from '../effects';
 import { flipCoinLogged, log, other, pokemonAt } from '../helpers';
+import { attackEffectsPreventedReason, energyFrom, isEnergyType } from '../passives';
 import { inflictStatus } from '../status';
 import type {
   ChoiceOption,
+  EnergyType,
   GameState,
   PendingChoice,
   PlayerId,
@@ -139,7 +144,128 @@ function scoopUp(state: GameState, player: PlayerId, slot: 'active' | number): v
   log(state, `${player} put ${pokemon.card.name} and all attached cards into their hand.`);
 }
 
+// ---- Attacks that switch in the opponent's Benched Pokémon (Follow Me, Drag Off) ----
+
+/**
+ * "Switch in 1 of your opponent's Benched Pokémon to the Active Spot" by an attack's effect (the attacker's player
+ * picks; a Benched Pokémon an effect stops attack effects on can't be picked). With `damage`: "This attack does N
+ * damage to the new Active Pokémon" (Weakness and Resistance apply to it, as it is the Active Pokémon).
+ */
+export const gustByAttack =
+  (damage = 0) =>
+  ({ state, player, opponent, attacker, attack }: AttackContext): void =>
+    startChoice(state, {
+      player,
+      source: attack.name,
+      prompt: "Choose one of your opponent's Benched Pokémon to switch in to the Active Spot.",
+      options: pokemonOptions(
+        state,
+        opponent,
+        (pokemon, slot) =>
+          isBench(pokemon, slot) &&
+          attackEffectsPreventedReason(state, player, opponent, pokemon, attacker) === null,
+      ),
+      min: 1,
+      max: 1,
+      handler: 'gustByAttack',
+      data: { damage },
+    });
+
+// ---- Moving Energy between a player's Pokémon (Cold Cyclone, Jet Cyclone, Tricky Steps, Inviting Kiss, ...) ----
+
+interface MoveEnergyOptions {
+  /** How many Energy cards (fewer when the Pokémon has fewer). */
+  count: number;
+  /** Only Energy that provides this type. */
+  type?: EnergyType;
+  /** "You may move": picking none is allowed (the bot moves one). */
+  optional?: boolean;
+  /** Move them to this Benched Pokémon instead of asking which. */
+  to?: PokemonInPlay;
+}
+
+/**
+ * "Move N Energy from <this Pokémon / the Defending Pokémon> to 1 of <its player's> Benched Pokémon": `chooser`
+ * picks the cards, then the Benched Pokémon (asked only when more than one can get them). `owner` is whose Pokémon
+ * `from` is. On the opponent's Pokémon, an effect that stops an attack's effects on `from` or on the Benched Pokémon
+ * stops it.
+ */
+export function moveEnergy(
+  ctx:
+    | AttackContext
+    | { state: GameState; player: PlayerId; attacker: PokemonInPlay; attack: { name: string } },
+  owner: PlayerId,
+  from: PokemonInPlay,
+  { count, type, optional, to }: MoveEnergyOptions,
+): void {
+  const { state, player, attacker, attack } = ctx;
+  const foe = owner !== player;
+  const free = (pokemon: PokemonInPlay) =>
+    !foe || attackEffectsPreventedReason(state, player, owner, pokemon, attacker) === null;
+  if (!free(from)) {
+    log(state, `${attack.name}: its effect on ${from.card.name} was prevented.`);
+    return;
+  }
+  const targets = benchOf(state, owner).filter((pokemon) => (to ? pokemon === to : free(pokemon)));
+  const cards = energyOptions(
+    state,
+    owner,
+    (id, holder) =>
+      holder === from &&
+      (!type || energyFrom(state, from, id).some((energy) => isEnergyType(energy, type))),
+  );
+  if (targets.length === 0 || cards.length === 0) return;
+  const n = Math.min(count, cards.length);
+  startChoice(state, {
+    player,
+    source: attack.name,
+    prompt: `Choose ${n === 1 ? 'an Energy' : `${n} Energy`} attached to ${foe ? "your opponent's" : 'this'} ${from.card.name} to move to ${foe ? 'one of their' : 'one of your'} Benched Pokémon.`,
+    options: cards,
+    min: optional ? 0 : n,
+    max: n,
+    handler: 'moveEnergyCards',
+    data: {
+      owner,
+      targets: targets.map((pokemon) => benchOf(state, owner).indexOf(pokemon)).join(','),
+    },
+  });
+}
+
+/** The Energy cards at these options, in order (highest index first so that taking them keeps the others in place). */
+const energyIndices = (picks: ChoiceOption[]): number[] =>
+  picks.flatMap((pick) => (pick.kind === 'energy' ? [pick.index] : [])).sort((a, b) => b - a);
+
 export const effects: EffectModule = {
+  attacks: {
+    // ---- B: switch in 1 of the opponent's Benched Pokémon ----
+    'Clefairy|Follow Me': { after: gustByAttack() },
+    'Primeape|Drag Off': { after: gustByAttack(30) },
+
+    // ---- P: move Energy ----
+    // "Move a [W] Energy from this Pokémon to 1 of your Benched Pokémon."
+    'Frosmoth|Cold Cyclone': {
+      after: (ctx) => moveEnergy(ctx, ctx.player, ctx.attacker, { count: 1, type: 'Water' }),
+    },
+    // "Move an Energy from this Pokémon to 1 of your Benched Pokémon."
+    'Volcanion ex|Scorching Cyclone': {
+      after: (ctx) => moveEnergy(ctx, ctx.player, ctx.attacker, { count: 1 }),
+    },
+    'Mega Gengar ex|Void Gale': {
+      after: (ctx) => moveEnergy(ctx, ctx.player, ctx.attacker, { count: 1 }),
+    },
+    // "Move 3 Energy from this Pokémon to 1 of your Benched Pokémon."
+    'Yanmega ex|Jet Cyclone': {
+      after: (ctx) => moveEnergy(ctx, ctx.player, ctx.attacker, { count: 3 }),
+    },
+    // "You may move an Energy from your opponent's Active Pokémon to 1 of their Benched Pokémon."
+    'Gengar ex|Tricky Steps': {
+      after: (ctx) => moveEnergy(ctx, ctx.opponent, ctx.defender, { count: 1, optional: true }),
+    },
+    "Team Rocket's Zapdos|Jamming Wing": {
+      after: (ctx) => moveEnergy(ctx, ctx.opponent, ctx.defender, { count: 1, optional: true }),
+    },
+  },
+
   trainers: {
     // "Flip a coin. If heads, switch in 1 of your opponent's Benched Pokémon."
     'Pokémon Catcher': {
@@ -290,6 +416,78 @@ export const effects: EffectModule = {
   },
 
   choices: {
+    gustByAttack: {
+      resolve: (state, choice, [pick]) => {
+        if (pick.kind !== 'pokemon' || typeof pick.slot !== 'number') return;
+        const opponent = other(choice.player);
+        swapWithActive(state, opponent, pick.slot);
+        const damage = Number(choice.data?.damage ?? 0);
+        const active = state.players[opponent].active;
+        if (damage > 0 && active) {
+          dealChosenDamage(state, choice.player, opponent, 'active', active, {
+            damage,
+            attack: choice.source,
+            source: choice.source,
+          });
+        }
+      },
+      bot: weakestFirst,
+    },
+
+    // The cards (picked from the Pokémon's Energy), then which Benched Pokémon gets them.
+    moveEnergyCards: {
+      resolve: (state, choice, picks) => {
+        const first = picks.find((pick) => pick.kind === 'energy');
+        if (!first || first.kind !== 'energy') return;
+        const owner = choice.data?.owner as PlayerId;
+        const slots = String(choice.data?.targets).split(',').map(Number);
+        startChoice(state, {
+          player: choice.player,
+          source: choice.source,
+          prompt: 'Choose which Benched Pokémon gets the Energy.',
+          options: slots.map((slot) => ({ kind: 'pokemon' as const, owner, slot })),
+          min: 1,
+          max: 1,
+          handler: 'moveEnergyTo',
+          data: { owner, from: String(first.slot), cards: energyIndices(picks).join(',') },
+          then: choice.then,
+        });
+      },
+      // The first Energy cards; moving one when it is optional.
+      bot: (_state, choice) =>
+        choice.options
+          .slice(0, Math.max(choice.min, Math.min(choice.max, 1)))
+          .map((_, index) => index),
+    },
+
+    moveEnergyTo: {
+      resolve: (state, choice, [pick]) => {
+        const owner = choice.data?.owner as PlayerId;
+        const raw = String(choice.data?.from);
+        const from = pokemonAt(state, owner, raw === 'active' ? 'active' : Number(raw));
+        const to = optionPokemon(state, pick);
+        if (!from || !to) return;
+        const moved = String(choice.data?.cards)
+          .split(',')
+          .map(Number)
+          .flatMap((index) => from.energyCards.splice(index, 1));
+        to.energyCards.push(...moved);
+        log(
+          state,
+          `${choice.source} moved ${moved.map((id) => CARD_DB[id].name).join(', ')} from ${from.card.name} to ${to.card.name}.`,
+        );
+      },
+      // Your own Pokémon: the one best placed to attack. The opponent's: the one that matters least.
+      bot: (state, choice) => {
+        const owner = choice.data?.owner as PlayerId;
+        const scores = choice.options.map((option) =>
+          option.kind === 'pokemon' ? newActiveScore(state, optionPokemon(state, option)!) : 0,
+        );
+        const best = owner === choice.player ? Math.max(...scores) : Math.min(...scores);
+        return [scores.indexOf(best)];
+      },
+    },
+
     // The energy of a Pokémon that was just moved to the Bench goes (up to `max`) to the new Active Pokémon.
     moveEnergyToActive: {
       resolve: (state, choice, picks) => {

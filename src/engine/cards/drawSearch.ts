@@ -1,10 +1,19 @@
-import { optionPokemon, pokemonOptions } from '../choice';
+import { CARD_DB } from '../../cards/data';
+import { handOptions, optionPokemon, pokemonOptions } from '../choice';
 import { type AttackContext, deckSearch, startChoice } from '../effects';
-import { drawUpTo, flipCoinLogged, inPlay, log } from '../helpers';
-import { beginSearch } from '../search';
+import { drawUpTo, flipCoinLogged, healDamage, inPlay, log } from '../helpers';
+import { beginSearch, matchesFilter } from '../search';
 import { inflictStatus } from '../status';
 import { isFuture, isTera } from '../passives';
-import type { AttachRule, CardFilter, GameState, PendingSearch, PlayerId } from '../types';
+import type {
+  AttachRule,
+  CardFilter,
+  GameState,
+  PendingSearch,
+  PlayerId,
+  PokemonInPlay,
+} from '../types';
+import { moveEnergy } from './switching';
 import type { EffectModule } from './registry';
 
 /**
@@ -102,11 +111,13 @@ const attachToSelf = (filter: CardFilter, max: number, hook?: string) =>
 const attachAnyWay = (
   filter: CardFilter,
   max: number | ((ctx: AttackContext) => number),
-  options: { distinct?: 'type'; rule?: AttachRule } = {},
+  options: { distinct?: 'type'; rule?: AttachRule; bench?: boolean } = {},
 ) =>
   search((ctx) => {
     const count = typeof max === 'function' ? max(ctx) : max;
     const { rule } = options;
+    // Benched Pokémon only (Turbo Flare), and none in play: no search.
+    if (options.bench && ctx.state.players[ctx.player].bench.length === 0) return null;
     // Nothing to place them on (no Future or Tera Pokémon in play): no search.
     if (
       rule &&
@@ -122,36 +133,107 @@ const attachAnyWay = (
       destination: 'attach',
       ...(options.distinct ? { distinct: options.distinct } : {}),
       ...(rule ? { attachRule: rule } : {}),
+      ...(options.bench ? { attachBench: true } : {}),
     };
   });
+
+/** The attacks that choose 1 Pokémon first and then search the deck for Energy cards to attach to it. */
+interface ThenSearchKind {
+  prompt: string;
+  filter: CardFilter;
+  max: number;
+  /** Only Benched Pokémon that pass this may be picked. */
+  benched?: (pokemon: PokemonInPlay) => boolean;
+}
+const THEN_SEARCH: Record<'flareon' | 'shaymin' | 'azurill' | 'smoochum', ThenSearchKind> = {
+  flareon: {
+    prompt: 'Choose 1 of your Pokémon to attach Energy cards to.',
+    filter: BASIC_ENERGY,
+    max: 2,
+  },
+  shaymin: {
+    prompt: 'Choose 1 of your Benched [G] Pokémon to attach an Energy card to.',
+    filter: { supertype: 'Energy' },
+    max: 1,
+    benched: (pokemon: PokemonInPlay) => pokemon.card.type === 'Grass',
+  },
+  // "Search your deck for an Energy card and attach it to 1 of your Benched Pokémon."
+  azurill: {
+    prompt: 'Choose 1 of your Benched Pokémon to attach an Energy card to.',
+    filter: { supertype: 'Energy' },
+    max: 1,
+    benched: () => true,
+  },
+  // "Search your deck for up to 2 Basic [P] Energy cards and attach them to 1 of your Benched Pokémon."
+  smoochum: {
+    prompt: 'Choose 1 of your Benched Pokémon to attach Basic [P] Energy cards to.',
+    filter: { ...BASIC_ENERGY, type: 'Psychic' },
+    max: 2,
+    benched: () => true,
+  },
+};
+type ThenSearch = keyof typeof THEN_SEARCH;
 
 /**
  * "... and attach them to 1 of your Pokémon": the Pokémon is chosen first, then the search puts the cards on it (the
  * search is looked at only when there is a Pokémon to take them).
  */
 const chooseThenSearch =
-  (kind: 'flareon' | 'shaymin') =>
+  (kind: ThenSearch) =>
   ({ state, player, attack }: AttackContext): void => {
-    const options = pokemonOptions(
-      state,
-      player,
-      kind === 'shaymin'
-        ? (pokemon, slot) => slot !== 'active' && pokemon.card.type === 'Grass'
-        : () => true,
+    const { prompt, benched } = THEN_SEARCH[kind];
+    const options = pokemonOptions(state, player, (pokemon, slot) =>
+      benched ? slot !== 'active' && benched(pokemon) : true,
     );
     startChoice(state, {
       player,
       source: attack.name,
-      prompt:
-        kind === 'shaymin'
-          ? 'Choose 1 of your Benched [G] Pokémon to attach an Energy card to.'
-          : 'Choose 1 of your Pokémon to attach Energy cards to.',
+      prompt,
       options,
       min: 1,
       max: 1,
       handler: 'searchThenAttach',
       data: { kind },
     });
+  };
+
+const isBasicGrass = (cardId: string): boolean =>
+  CARD_DB[cardId]?.supertype === 'Energy' &&
+  (CARD_DB[cardId].subtypes ?? []).includes('Basic') &&
+  CARD_DB[cardId].provides === 'Grass';
+
+/** Whether the deck has a card that matches. */
+const deckHas = (state: GameState, player: PlayerId, filter: CardFilter): boolean =>
+  state.players[player].deck.some((id) => matchesFilter(CARD_DB[id], filter));
+
+/**
+ * "For each of your Benched Pokémon, search your deck for <a card> and <attach / evolve> it": one search for each
+ * Benched Pokémon, one after another (`make` gives it, or null for a Pokémon with nothing to look for). The deck is
+ * shuffled after the last.
+ */
+const forEachBenched =
+  (
+    make: (
+      pokemon: PokemonInPlay,
+      slot: number,
+      state: GameState,
+      player: PlayerId,
+    ) => SearchOptions | null,
+  ) =>
+  ({ state, player, attack }: AttackContext): void => {
+    const searches = state.players[player].bench.flatMap((pokemon, slot) => {
+      const options = make(pokemon, slot, state, player);
+      return options ? [options] : [];
+    });
+    let next: PendingSearch | undefined;
+    for (let index = searches.length - 1; index >= 0; index -= 1) {
+      next = deckSearch(player, attack.name, {
+        ...searches[index],
+        rest: index === searches.length - 1 ? 'shuffle' : 'keep',
+        ...(next ? { then: { kind: 'search' as const, search: next } } : {}),
+      });
+    }
+    if (next) beginSearch(state, next);
   };
 
 const draws: [string, number][] = [
@@ -287,6 +369,58 @@ export const effects: EffectModule = {
     },
     'Flareon ex|Burning Charge': { after: chooseThenSearch('flareon') },
     'Shaymin|Send Flowers': { after: chooseThenSearch('shaymin') },
+    'Azurill|Bouncy-Bounce Charge': { after: chooseThenSearch('azurill') },
+    'Smoochum|Delightful Kiss': { after: chooseThenSearch('smoochum') },
+    // "Search your deck for up to 3 Basic Energy cards and attach them to your Benched Pokémon in any way you like."
+    'Cinderace|Turbo Flare': { after: attachAnyWay(BASIC_ENERGY, 3, { bench: true }) },
+    // "For each of your Benched Pokémon, search your deck for a Basic [P] Energy card and attach it to that Pokémon."
+    'Mega Gardevoir ex|Overflowing Wishes': {
+      after: forEachBenched((_, slot, state, player) =>
+        deckHas(state, player, { ...BASIC_ENERGY, type: 'Psychic' })
+          ? {
+              filter: { ...BASIC_ENERGY, type: 'Psychic' },
+              max: 1,
+              destination: 'attach',
+              attachTo: slot,
+            }
+          : null,
+      ),
+    },
+    // "For each of your Benched Pokémon, search your deck for a card that evolves from that Pokémon and put it onto
+    // that Pokémon to evolve it." Only a Pokémon that could evolve now (not put down or evolved this turn, and not on
+    // a player's first turn).
+    'Vivillon|Evo-Powder': {
+      after: forEachBenched((pokemon, slot, state, player) => {
+        const filter: CardFilter = { supertype: 'Pokemon', evolvesFrom: pokemon.card.name };
+        return state.turnNumber > 2 &&
+          pokemon.turnPlayed < state.turnNumber &&
+          deckHas(state, player, filter)
+          ? { filter, max: 1, destination: 'evolve', attachTo: slot }
+          : null;
+      }),
+    },
+    // "Search your deck for a Basic Pokémon and put it onto your Bench. ... move an Energy from this Pokémon to the
+    // new Benched Pokémon."
+    'Jynx|Inviting Kiss': {
+      after: search({ filter: BASIC_POKEMON, max: 1, destination: 'bench', hook: 'jynxMove' }),
+    },
+    // "Attach a Basic [G] Energy card from your hand to 1 of your Benched Pokémon. If you do, heal all damage from that
+    // Pokémon."
+    'Leafeon|Leaflet Blessings': {
+      after: ({ state, player, attack }) => {
+        const cards = handOptions(state, player, isBasicGrass);
+        if (cards.length === 0 || state.players[player].bench.length === 0) return;
+        startChoice(state, {
+          player,
+          source: attack.name,
+          prompt: 'Choose a Basic [G] Energy card from your hand to attach to a Benched Pokémon.',
+          options: cards,
+          min: 1,
+          max: 1,
+          handler: 'leafletEnergy',
+        });
+      },
+    },
     'Whimsicott ex|Energy Gift': { after: attachAnyWay(BASIC_ENERGY, 3) },
     'Miraidon|Peak Acceleration': { after: attachAnyWay(BASIC_ENERGY, 2, { rule: 'future' }) },
     'Terapagos|Prism Charge': {
@@ -324,6 +458,17 @@ export const effects: EffectModule = {
   },
 
   searchHooks: {
+    // Inviting Kiss: the Pokémon just put onto the Bench gets an Energy from the attacker.
+    jynxMove: (state: GameState, player: PlayerId) => {
+      const attacker = state.players[player].active;
+      const added = state.players[player].bench.at(-1);
+      if (!attacker || !added) return;
+      moveEnergy({ state, player, attacker, attack: { name: 'Inviting Kiss' } }, player, attacker, {
+        count: 1,
+        to: added,
+      });
+    },
+
     poisonOkidogi: (state: GameState, player: PlayerId) => {
       if (inflictStatus(state, player, 'Poisoned', player)) {
         log(state, `${state.players[player].active?.card.name} is now Poisoned.`);
@@ -332,19 +477,53 @@ export const effects: EffectModule = {
   },
 
   choices: {
+    // Leaflet Blessings: the Energy card from the hand, then the Benched Pokémon it goes on (and is healed).
+    leafletEnergy: {
+      resolve: (state, choice, [pick]) => {
+        if (pick.kind !== 'hand') return;
+        startChoice(state, {
+          player: choice.player,
+          source: choice.source,
+          prompt: 'Choose which Benched Pokémon to attach the Energy card to.',
+          options: pokemonOptions(state, choice.player, (_, slot) => slot !== 'active'),
+          min: 1,
+          max: 1,
+          handler: 'leafletTarget',
+          data: { card: pick.index },
+          then: choice.then,
+        });
+      },
+    },
+    leafletTarget: {
+      resolve: (state, choice, [pick]) => {
+        const target = optionPokemon(state, pick);
+        const hand = state.players[choice.player].hand;
+        const [cardId] = hand.splice(Number(choice.data?.card), 1);
+        if (!target || !cardId) return;
+        target.energyCards.push(cardId);
+        log(state, `${choice.player} attached ${CARD_DB[cardId].name} to ${target.card.name}.`);
+        const healed = healDamage(state, target, target.damageCounters * 10);
+        if (healed > 0) log(state, `${target.card.name} was healed of all damage (${healed}).`);
+      },
+      // The Benched Pokémon with the most damage (the most to heal), then the most Energy.
+      bot: (state, choice) => {
+        const value = choice.options.map((option) => {
+          const pokemon = optionPokemon(state, option);
+          return pokemon ? pokemon.damageCounters * 100 + pokemon.energyCards.length : -1;
+        });
+        return [value.indexOf(Math.max(...value))];
+      },
+    },
     searchThenAttach: {
       resolve: (state, choice, [pick]) => {
         const target = optionPokemon(state, pick);
         if (!target || pick.kind !== 'pokemon') return;
-        const filter: CardFilter =
-          choice.data?.kind === 'shaymin'
-            ? { supertype: 'Energy' }
-            : { supertype: 'Energy', subtype: 'Basic' };
+        const { filter, max } = THEN_SEARCH[choice.data?.kind as ThenSearch];
         beginSearch(
           state,
           deckSearch(choice.player, choice.source, {
             filter,
-            max: choice.data?.kind === 'shaymin' ? 1 : 2,
+            max,
             destination: 'attach',
             attachTo: pick.slot,
           }),
