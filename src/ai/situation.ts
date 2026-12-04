@@ -5,7 +5,7 @@ import { holds, matches } from './conditions';
 import { savedByHealing } from './threat';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
-import { borrowedAttacks, declaredAttack, retreatCostOf } from '../engine/passives';
+import { borrowedAttacks, declaredAttack, retreatCostOf, toolAttacks } from '../engine/passives';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
 import {
@@ -55,7 +55,8 @@ export function settingUp(state: GameState, me: PlayerId): boolean {
 export function usableAttacks(state: GameState, me: PlayerId, ruled = true) {
   const active = state.players[me].active;
   if (!active) return [];
-  const own = (active.card.attacks ?? []).flatMap((_, index) => {
+  const printed = active.card.attacks?.length ?? 0;
+  const own = [...Array(printed + toolAttacks(state, active).length).keys()].flatMap((index) => {
     const found = declaredAttack(state, active, index);
     return found ? [found] : [];
   });

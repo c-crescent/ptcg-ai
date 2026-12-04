@@ -449,6 +449,16 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
       : -1;
     if (at >= 0) index = at;
   }
+  if (index >= 0 && held.benchOnly) {
+    // Heavy Baton: the Benched Pokémon with the most Energy already (the one closest to attacking).
+    const bench = state.players[me].bench;
+    if (bench.length === 0) return { type: 'FinishAttach', player: me };
+    let best = 0;
+    bench.forEach((pokemon, slot) => {
+      if (pokemon.energyCards.length > bench[best].energyCards.length) best = slot;
+    });
+    return { type: 'ResolveAttach', player: me, card: index, target: best };
+  }
   if (index >= 0) {
     return {
       type: 'ResolveAttach',
@@ -532,6 +542,14 @@ function botUsesAbility(state: GameState, me: PlayerId, key: string): boolean {
 export function chooseConfirmAction(state: GameState, me: PlayerId): Action | null {
   const confirm = state.pendingConfirm;
   if (!confirm || confirm.player !== me) return null;
+  // Backtrack Badge: flip again when the coins came up mostly tails.
+  if (confirm.key === 'Backtrack Badge' && state.badgeRedo) {
+    return {
+      type: 'ResolveConfirm',
+      player: me,
+      yes: state.badgeRedo.tails > state.badgeRedo.heads,
+    };
+  }
   // A second attack (Festival Lead) is always taken; an on-play Ability unless it would work against the bot.
   const yes =
     confirm.attack && !confirm.attack.again

@@ -208,6 +208,18 @@ const cards = raw.map((card) => {
     }));
   }
 
+  // A Pokémon Tool that gives its holder an attack (Core Memory, Mega Rayquaza Cap).
+  if (supertype === 'Trainer' && card.attacks?.length) {
+    const [attack] = card.attacks;
+    out.grantedAttack = {
+      name: attack.name,
+      cost: parseCost(attack.cost),
+      damage: parseDamage(attack.damage),
+      damageSuffix: damageSuffix(attack.damage),
+      text: attack.effect ?? undefined,
+    };
+  }
+
   if (supertype === 'Energy') {
     out.provides = inferProvides(card);
   }

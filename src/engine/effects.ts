@@ -1,7 +1,8 @@
 import { cloneState } from './clone';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { computeAttackDamage, remainingHp } from './damage';
+import { attackDamageDetail, computeAttackDamage, dealAttackDamage, remainingHp } from './damage';
 import { addEffect, attackPenalty } from './lasting';
+import { berryNames, discardTools, toolReduction } from './tools';
 import { toolsActive, workingTools } from './tools';
 import {
   abilitiesActive,
@@ -1479,7 +1480,7 @@ const cantAttackNextTurn = ({ state, attacker, attack }: AttackContext): void =>
   addEffect(state, attacker, { kind: 'cantAttack', source: attack.name, inTurns: 2 });
 
 /** "Discard all Energy from this Pokemon." */
-function discardAllEnergy(state: GameState, player: PlayerId, pokemon: PokemonInPlay): void {
+export function discardAllEnergy(state: GameState, player: PlayerId, pokemon: PokemonInPlay): void {
   const gone = pokemon.energyCards.splice(0);
   state.players[player].discard.push(...gone);
   noteAttackDiscard(state, pokemon, gone);
@@ -2194,6 +2195,20 @@ export function onActivePokemonDamaged(
       `${defenderOwner}'s ${defender.card.name} Lucky Helmet: ${defenderOwner} drew 2 cards.`,
     );
   }
+  // Deluxe Bomb and Punk Helmet: counters on the Attacking Pokémon, even if the holder was Knocked Out.
+  if (attacker) {
+    const side = state.players[attackerOwner];
+    const slot = side.active === attacker ? 'active' : side.bench.indexOf(attacker);
+    const put = (tool: string, count: number): boolean =>
+      slot !== -1 &&
+      placeDamageCounters(state, defenderOwner, attackerOwner, slot, attacker, count, null, tool);
+    for (const tool of tools) {
+      if (tool === 'Deluxe Bomb' && put(tool, 12)) {
+        discardTools(state, defenderOwner, defender, [tool]);
+      }
+      if (tool === 'Punk Helmet' && defender.card.type === 'Darkness') put(tool, 4);
+    }
+  }
   if (tools.includes('Handheld Fan')) {
     // The attack's own effect may have moved the attacker to the Bench, or out of play.
     const hasBench = state.players[attackerOwner].bench.some((pokemon) => pokemon !== attacker);
@@ -2406,7 +2421,8 @@ export function rankTargets(
                 base -
                   attackPenalty(state, attacker) -
                   jawPenalty(state, attacker) -
-                  armorReduction(state, attacker, pokemon),
+                  armorReduction(state, attacker, pokemon) -
+                  toolReduction(state, attacker, pokemon),
               );
       const knockOut = damage > 0 && damage >= remainingHp(pokemon, state);
       return [{ slot, pokemon, damage, knockOut }];
@@ -3569,16 +3585,21 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
         damage: base,
       };
       // Weakness and Resistance apply only to the Active Pokemon; Growl on the attacker counts anywhere.
-      const damage =
-        pick.slot === 'active' && attacker
-          ? computeAttackDamage(attack, attacker, target, state)
-          : Math.max(
-              0,
-              base -
-                (attacker ? attackPenalty(state, attacker) + jawPenalty(state, attacker) : 0) -
-                armorReduction(state, attacker, target),
-            );
-      target.damageCounters += Math.round(damage / 10);
+      let damage: number;
+      let berries: string[] = [];
+      if (pick.slot === 'active' && attacker) {
+        ({ damage, berries } = attackDamageDetail(attack, attacker, target, state));
+      } else {
+        const before = Math.max(
+          0,
+          base -
+            (attacker ? attackPenalty(state, attacker) + jawPenalty(state, attacker) : 0) -
+            armorReduction(state, attacker, target),
+        );
+        damage = Math.max(0, before - toolReduction(state, attacker, target));
+        berries = before > 0 ? berryNames(state, attacker, target) : [];
+      }
+      dealAttackDamage(state, pick.owner, target, damage, berries);
       if (damage > 0) (state.attackHits ??= []).push({ instanceId: target.instanceId, damage });
       // Tools that act on damage to the Active Pokemon wait until the attack is done.
       if (damage > 0 && pick.slot === 'active' && attacker) {

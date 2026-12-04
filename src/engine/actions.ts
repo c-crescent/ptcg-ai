@@ -1,6 +1,6 @@
 import './cards/registry';
 import { cloneState } from './clone';
-import { computeAttackDamage, isKnockedOut } from './damage';
+import { attackDamageDetail, dealAttackDamage, isKnockedOut } from './damage';
 import {
   discardStadium,
   flipCoinLogged,
@@ -12,7 +12,7 @@ import {
   inPlay,
 } from './helpers';
 import { attackBlock, pruneEffects, retreatBlock, namedAttackBlock } from './lasting';
-import { prizeReduction } from './tools';
+import { prizeReduction, workingTools } from './tools';
 import { halvesOf, isLegendaryStadium } from './legendary';
 import {
   aceSpecLocked,
@@ -30,7 +30,7 @@ import {
   abilityWorking,
   effectiveHp,
 } from './passives';
-import { hasTag, isItemPokemon } from './helpers';
+import { hasTag, isBasicEnergy, isItemPokemon } from './helpers';
 import { mulberry32Step, shuffle } from './rng';
 import { CARD_DB, buildDeck } from '../cards/data';
 import {
@@ -64,6 +64,7 @@ import {
   askPowerglass,
   ATTACK_EFFECTS,
   beginEvolveChoice,
+  deckSearch,
   type AttackContext,
   type AttackEffect,
   onActivePokemonDamaged,
@@ -393,6 +394,72 @@ function durableBodySaves(state: GameState, pokemon: PokemonInPlay): boolean {
  * If the owner still has Benched Pokemon they must choose a new Active; that choice is queued in
  * `pendingPromotions`. Win conditions are checked afterwards by `resolveWinners`.
  */
+/**
+ * Tools that act when their holder is Knocked Out by damage from an attack (Amulet of Hope, Heavy Baton) are
+ * queued here, before the Pokémon's cards go to the discard pile; they run once the attack has resolved.
+ */
+function queueKoTriggers(
+  state: GameState,
+  victimId: PlayerId,
+  pokemon: PokemonInPlay,
+  byDamage: boolean,
+  active: boolean,
+): void {
+  if (!byDamage) return;
+  const tools = workingTools(state, pokemon);
+  if (tools.includes('Amulet of Hope')) {
+    (state.koTriggers ??= []).push({ kind: 'amulet', player: victimId });
+  }
+  if (
+    active &&
+    tools.includes('Heavy Baton') &&
+    state.players[victimId].bench.length > 0 &&
+    retreatCostOf(state, victimId, pokemon).cost === 4
+  ) {
+    const basics = pokemon.energyCards.filter(isBasicEnergy);
+    if (basics.length > 0) {
+      pokemon.energyCards = pokemon.energyCards.filter((id) => !basics.includes(id));
+      (state.koTriggers ??= []).push({ kind: 'baton', player: victimId, cards: basics });
+      // They stay with the Pokémon's owner until moved: the held cards, not the discard pile.
+    }
+  }
+}
+
+/** Start the next queued Knock Out Tool effect, if any; true while one is waiting for an answer. */
+function runKoTrigger(state: GameState, attackerId: PlayerId): boolean {
+  while (state.koTriggers && state.koTriggers.length > 0) {
+    const trigger = state.koTriggers.shift()!;
+    const then = { kind: 'afterAttack' as const, player: attackerId };
+    if (trigger.kind === 'amulet') {
+      beginSearch(
+        state,
+        deckSearch(trigger.player, 'Amulet of Hope', {
+          filter: {},
+          max: 3,
+          destination: 'hand',
+          then,
+        }),
+      );
+    } else {
+      state.pendingAttach = {
+        player: trigger.player,
+        source: 'Heavy Baton',
+        cards: trigger.cards,
+        filter: { supertype: 'Energy', subtype: 'Basic' },
+        count: 'any',
+        leftover: 'discard',
+        used: [],
+        limit: 3,
+        benchOnly: true,
+        optional: true,
+        then,
+      };
+    }
+    if (state.pendingSearch || state.pendingAttach) return true;
+  }
+  return false;
+}
+
 function resolveKnockOut(
   state: GameState,
   victimId: PlayerId,
@@ -406,6 +473,7 @@ function resolveKnockOut(
 
   const knockedOut = victim.active;
   log(state, `${knockedOut.card.name} was knocked out!`);
+  queueKoTriggers(state, victimId, knockedOut, byAttack && !knockedOut.knockedOutByEffect, true);
   victim.discard.push(...knockedOut.evolvedFrom, knockedOut.card.id);
   // Everything attached goes to the discard pile with it.
   victim.discard.push(...knockedOut.energyCards);
@@ -448,6 +516,7 @@ function resolveBenchKnockOuts(
     if (byAttack && durableBodySaves(state, pokemon)) continue;
     knockedOut = true;
     log(state, `${pokemon.card.name} was knocked out!`);
+    queueKoTriggers(state, victimId, pokemon, byAttack && !pokemon.knockedOutByEffect, false);
     victim.discard.push(
       ...pokemon.evolvedFrom,
       pokemon.card.id,
@@ -526,6 +595,8 @@ function finishAttach(state: GameState, held: PendingAttach): void {
         `${held.player} put ${others.map((id) => CARD_DB[id].name).join(', ')} into their hand.`,
       );
     }
+  } else if (held.leftover === 'discard') {
+    owner.discard.push(...others);
   } else if (held.leftover === 'shuffle') {
     // "Shuffle the other cards back into your deck."
     owner.deck = shuffle([...owner.deck, ...others], state);
@@ -549,6 +620,7 @@ function resolveAttach(
   const held = state.pendingAttach;
   if (!held || held.player !== player || !heldAttachable(held, cardIndex)) return false;
   const owner = state.players[player];
+  if (held.benchOnly && target === 'active') return false;
   const pokemon = target === 'active' ? owner.active : owner.bench[target];
   if (!pokemon) return false;
   const cardId = held.cards[cardIndex];
@@ -556,7 +628,8 @@ function resolveAttach(
   held.used.push(cardIndex);
   log(state, `${player} attached ${CARD_DB[cardId].name} to ${pokemon.card.name}.`);
   const more = held.cards.some((_, index) => heldAttachable(held, index));
-  if (held.count === 'one' || !more) finishAttach(state, held);
+  const full = held.limit !== undefined && held.used.length >= held.limit;
+  if (held.count === 'one' || !more || full) finishAttach(state, held);
   return true;
 }
 
@@ -622,6 +695,42 @@ function askAddon(
   state.pendingConfirm = { player, source: attack.name, prompt, key: '', slot: 0, attack: ref };
 }
 
+/** Backtrack Badge: once during your turn, the [C] Pokémon it is attached to may flip an attack's coins again. */
+function badgeAvailable(state: GameState, player: PlayerId): boolean {
+  const active = state.players[player].active;
+  return (
+    !!active &&
+    !state.turnFlags.badgeUsed &&
+    active.card.type === 'Colorless' &&
+    workingTools(state, active).includes('Backtrack Badge')
+  );
+}
+
+/** Answer to the Backtrack Badge question. Yes: put the game back to before the attack and play it again. */
+function answerBacktrackBadge(state: GameState, yes: boolean): void {
+  const redo = state.badgeRedo;
+  state.pendingConfirm = null;
+  state.badgeRedo = undefined;
+  if (!redo) return;
+  if (!yes) {
+    finishAttackStep(state, redo.player);
+    return;
+  }
+  // The same game with the coins to be flipped again: the random numbers and the flips shown carry on.
+  const { rngState, coinFlips } = state;
+  for (const key of Object.keys(state)) delete (state as unknown as Record<string, unknown>)[key];
+  Object.assign(state, redo.snapshot, { rngState, coinFlips });
+  state.turnFlags.badgeUsed = true;
+  log(state, `${redo.player} used Backtrack Badge: the coin flips are ignored and flipped again.`);
+  const active = state.players[redo.player].active;
+  const declared =
+    active && declaredAttack(state, active, redo.attack.index, redo.attack.benchSource);
+  if (!active || !declared) return;
+  const effect =
+    ATTACK_EFFECTS[attackKey(declared.tool ?? declared.source.card.name, declared.attack)];
+  performAttack(state, redo.player, declared.attack, effect, redo.attack.addon);
+}
+
 /** Carry an attack out: its damage, then its effects. Its add-on has been decided and paid for. */
 function performAttack(
   state: GameState,
@@ -629,7 +738,11 @@ function performAttack(
   attack: Attack,
   effect: AttackEffect | undefined,
   addon: boolean,
+  /** The declared attack, when Backtrack Badge may offer to flip its coins again. */
+  declared?: { index: number; benchSource?: number },
 ): void {
+  const snapshot = declared && badgeAvailable(state, player) ? cloneState(state) : null;
+  const flipsBefore = state.coinFlips?.length ?? 0;
   const context = attackContext(state, player, attack, addon);
   if (context) {
     const { attacker, defender } = context;
@@ -642,9 +755,9 @@ function performAttack(
         ? { ignoreWeakness: true, ignoreResistance: true }
         : {}),
     };
-    const damage = computeAttackDamage(base, attacker, defender, state);
+    const { damage, berries } = attackDamageDetail(base, attacker, defender, state);
+    dealAttackDamage(state, other(player), defender, damage, berries);
     if (damage > 0) {
-      defender.damageCounters += Math.round(damage / 10);
       (state.attackHits ??= []).push({ instanceId: defender.instanceId, damage });
       log(state, `${attacker.card.name} used ${attack.name} for ${damage} damage.`);
       // Tools that act on this damage (Handheld Fan, Lucky Helmet) wait for the rest of the attack.
@@ -654,6 +767,26 @@ function performAttack(
       log(state, `${attacker.card.name} used ${attack.name}.`);
     }
     effect?.after?.(context);
+  }
+  const flips = (state.coinFlips ?? []).slice(flipsBefore);
+  if (snapshot && declared && flips.length > 0 && !state.pendingChoice && !state.pendingSearch) {
+    const heads = flips.filter((flip) => flip === 'heads').length;
+    delete snapshot.badgeRedo;
+    state.badgeRedo = {
+      snapshot,
+      player,
+      attack: { ...declared, addon },
+      heads,
+      tails: flips.length - heads,
+    };
+    state.pendingConfirm = {
+      player,
+      source: 'Backtrack Badge',
+      prompt: `The coin flips were ${heads} heads and ${flips.length - heads} tails. Ignore the results and flip again?`,
+      key: 'Backtrack Badge',
+      slot: 'active',
+    };
+    return;
   }
   finishAttackStep(state, player);
 }
@@ -737,6 +870,7 @@ function concludeAttack(state: GameState, attackerId: PlayerId): void {
     }
   }
   resolveAttackKnockOuts(state, attackerId);
+  if (!resolveWinners(state) && runKoTrigger(state, attackerId)) return;
   afterAttack(state, attackerId);
 }
 
@@ -1504,7 +1638,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       if (!declared) return state;
       const { attack } = declared;
 
-      const effect = ATTACK_EFFECTS[attackKey(declared.source.card.name, attack)];
+      const effect = ATTACK_EFFECTS[attackKey(declared.tool ?? declared.source.card.name, attack)];
       const context = attackContext(next, action.player, attack, action.addon === true)!;
       // An optional add-on ("you may discard 3 Energy and do 150 more damage"): ask before anything happens.
       if (effect?.addon && action.addon === undefined && effect.addon.available(context)) {
@@ -1543,7 +1677,10 @@ export function applyAction(state: GameState, action: Action): GameState {
         name: attack.name,
       };
 
-      performAttack(next, action.player, attack, effect, action.addon === true);
+      performAttack(next, action.player, attack, effect, action.addon === true, {
+        index: attackIndex,
+        benchSource,
+      });
       break;
     }
 
@@ -1647,6 +1784,10 @@ export function applyAction(state: GameState, action: Action): GameState {
           benchSource: confirm.attack.benchSource,
           addon: action.yes,
         });
+      }
+      if (confirm.key === 'Backtrack Badge' && next.badgeRedo) {
+        answerBacktrackBadge(next, action.yes);
+        break;
       }
       answerOnPlayAbility(next, confirm, action.yes);
       break;

@@ -16,6 +16,7 @@ import {
   hpModifiers,
   paysEnergyCost,
   retreatCostOf,
+  toolAttacks,
 } from '../engine/passives';
 import { describeEffects } from '../engine/lasting';
 import { PeekModal } from '../ui/PeekModal';
@@ -636,7 +637,10 @@ export function PokemonPopup({
             </ActionRow>
           ))}
 
-          {(card.attacks ?? []).map((attack, index) => (
+          {[
+            ...(card.attacks ?? []),
+            ...toolAttacks(state, pokemon).map((entry) => entry.attack),
+          ].map((attack, index) => (
             <ActionRow
               key={`attack-${attack.name}`}
               label="Attack"

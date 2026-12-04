@@ -41,6 +41,8 @@ export interface CardDef {
   resistance?: EnergyType;
   retreat?: number;
   attacks?: Attack[];
+  /** A Pokémon Tool's attack: its holder can use it (Core Memory, Mega Rayquaza Cap). */
+  grantedAttack?: Attack;
   text?: string;
   /** For basic Energy cards: the energy produced when attached. */
   provides?: EnergyType;
@@ -220,15 +222,26 @@ export interface PendingAttach {
   /** 'one': exactly one is attached and the effect ends; 'any': one by one until done or none are left. */
   count: 'one' | 'any';
   /** Where the cards that are not attached go when the effect ends. */
-  leftover: 'hand' | 'bottom' | 'shuffle';
+  leftover: 'hand' | 'bottom' | 'shuffle' | 'discard';
   /** Indices (into `cards`) already attached. */
   used: number[];
   /** Attach to this Pokemon of the player's (Active or Bench slot) without asking which. */
   fixedTarget?: 'active' | number;
   /** The player may stop without attaching anything (a search of a hidden zone can always fail). */
   optional?: boolean;
+  /** At most this many cards are attached (Heavy Baton: up to 3), then the effect ends. */
+  limit?: number;
+  /** Only the Benched Pokemon may be chosen (Heavy Baton). */
+  benchOnly?: boolean;
   then?: SearchFollowUp;
 }
+
+/** What a Tool does when its holder is Knocked Out by damage from an attack; it waits for the attack to finish. */
+export type KoTrigger =
+  /** Amulet of Hope: search the deck for up to 3 cards. */
+  | { kind: 'amulet'; player: PlayerId }
+  /** Heavy Baton: these Basic Energy (taken off the Knocked Out Pokemon) can move to the Bench, up to 3. */
+  | { kind: 'baton'; player: PlayerId; cards: string[] };
 
 /**
  * An optional effect waiting for a yes / no (an Ability that triggers when a Pokemon is played: "you
@@ -301,12 +314,13 @@ export type PokemonEffect = (
  * A lasting effect of a Trainer on a whole side, which also covers Pokemon that arrive later (Iron Defender, Roxie's
  * Performance). Turns are counted as in PokemonEffect; `pruneEffects` drops them when over.
  */
-export type SideEffect = (
+export type SideEffect =
   /** Iron Defender: this player's Pokemon of this type take less damage from attacks. */
-  | { kind: 'typeReduction'; type: EnergyType; amount: number }
-  /** Roxie's Performance: this player's Poisoned Pokemon can't retreat. */
-  | { kind: 'poisonedCantRetreat' }
-) & { player: PlayerId; source: string; from: number; until: number };
+  (
+    | { kind: 'typeReduction'; type: EnergyType; amount: number }
+    /** Roxie's Performance: this player's Poisoned Pokemon can't retreat. */
+    | { kind: 'poisonedCantRetreat' }
+  ) & { player: PlayerId; source: string; from: number; until: number };
 
 export interface PokemonInPlay {
   instanceId: string;
@@ -392,6 +406,8 @@ export interface TurnFlags {
   attackUsed?: { instanceId: string; index: number; benchSource?: number };
   /** The second attack (Festival Lead) is the one being made. */
   secondAttack?: boolean;
+  /** Backtrack Badge has been used this turn. */
+  badgeUsed?: boolean;
   /** "During this turn, attacks used by your Pokemon do more damage": one for each card played. */
   damageBoosts?: DamageBoost[];
   /** Briar was played. */
@@ -410,6 +426,19 @@ export interface GameState {
    * the same step. (Not damage counters an effect places, nor what an attacker does to itself.)
    */
   attackHits?: { instanceId: string; damage: number }[];
+  /** Tool effects of Pokemon Knocked Out by the attack being resolved, waiting their turn. */
+  koTriggers?: KoTrigger[];
+  /**
+   * Backtrack Badge: the game as it was just before the attack that is waiting for the answer "flip again?" (the
+   * attack has already been carried out, its coin flips included). Yes puts this back and plays the attack again.
+   */
+  badgeRedo?: {
+    snapshot: Omit<GameState, 'badgeRedo'>;
+    player: PlayerId;
+    attack: { index: number; benchSource?: number; addon: boolean };
+    heads: number;
+    tails: number;
+  };
   /** Every Pokemon Knocked Out this game, in order (the bot counts its own). */
   /** Lasting effects of Trainers on a whole side (see SideEffect). */
   sideEffects?: SideEffect[];

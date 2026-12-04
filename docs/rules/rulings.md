@@ -275,3 +275,26 @@ without asking the owner.
   mark evolving leaves. (Card text.) `devolve` in `src/engine/cards/devolve.ts` is the shared step for later devolve
   effects; a fossil at the bottom of the stack becomes its Pokémon form again.
 - The bot holds Strange Timepiece.
+
+## Batch C: Pokémon Tools
+
+- Tool effects that change damage or costs sit with the other passives (`src/engine/tools.ts`): Hop's Choice Band (+30,
+  [C] less), Light Ball, Maximum Belt (+50 against an ex) add to the damage before Weakness and Resistance; Sacred
+  Charm, Custom Vest, Thick Scale and the Berries take damage off after it. They are not Abilities or lasting effects,
+  so an attack that ignores the Defending Pokémon's effects still pays them. Jamming Tower switches all of them off.
+- Berries (owner decision): the Berry is discarded only when the attack's damage was still above 0 at the moment it took
+  its 60 off (an attack from another type, or one that did no damage, leaves it attached). It works against damage to
+  a Benched Pokémon as well.
+- Survival Brace (owner decision): it also works on a Benched Pokémon that damage from an attack would Knock Out, as the
+  card text only asks for full HP. The Pokémon is left with 10 HP and the Brace is discarded.
+- Deluxe Bomb and Punk Helmet: counters go on the Attacking Pokémon after the attack, even if the holder was Knocked
+  Out; Deluxe Bomb is discarded only if counters were placed (not when they were prevented).
+- Amulet of Hope and Heavy Baton wait for the attack to finish (`koTriggers`), then the holder's owner is asked. Heavy
+  Baton takes the Basic Energy off the Knocked Out Pokémon before it is discarded; those not moved (3 at most, only to
+  Benched Pokémon) go to the discard pile.
+- Tools that give an attack (owner decision): the holder can use it from the Pokémon's attack list, after its printed
+  attacks, and the bot may too. Core Memory only works on Mega Zygarde ex. Mega Rayquaza Cap's Delta Gift searches
+  once for each of your Pokémon that has a Cap.
+- Backtrack Badge (owner decision): after a [C] Pokémon's attack has flipped coins, its player is asked once per turn
+  whether to ignore them and flip again. The attack is played again from the state before it, with the flips carried
+  on. The bot flips again when there were more tails than heads. A Confusion flip is not one of the attack's coins.

@@ -3307,6 +3307,12 @@
     "supertype": "Trainer",
     "subtypes": ["Tool"],
     "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/POR/POR_070_R_EN.png",
+    "grantedAttack": {
+      "name": "Geobuster",
+      "cost": ["Fighting", "Fighting", "Fighting", "Fighting"],
+      "damage": 350,
+      "text": "Discard all Energy from this Pokémon."
+    },
     "text": "The Mega Zygarde ex this card is attached to can use the attack on this card. (You still need the necessary Energy to use this attack.)"
   },
   {
@@ -12601,6 +12607,12 @@
     "supertype": "Trainer",
     "subtypes": ["Tool"],
     "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/DLR/DLR_100_R_EN.png",
+    "grantedAttack": {
+      "name": "Delta Gift",
+      "cost": ["Colorless"],
+      "damage": 0,
+      "text": "For each of your Pokémon that has a Mega Rayquaza Cap attached, search your deck for a Basic Energy card and attach it to that Pokémon. Then, shuffle your deck."
+    },
     "text": "The Pokémon this card is attached to can use the attack on this card. (You still need the necessary Energy to use this attack.)"
   },
   {

@@ -5,9 +5,11 @@ import {
   damageReduction,
   exAttackPrevention,
 } from './lasting';
+import { berryNames, discardTools, toolReduction, workingTools } from './tools';
 import { armorReduction, damageBonus, effectiveHp, jawPenalty, weaknessOf } from './passives';
 import { query } from './query';
-import type { Attack, GameState, PokemonInPlay } from './types';
+import { log } from './helpers';
+import type { Attack, GameState, PlayerId, PokemonInPlay } from './types';
 
 export const WEAKNESS_FACTOR = 2;
 export const RESISTANCE_AMOUNT = -30;
@@ -37,7 +39,18 @@ export function computeAttackDamage(
   defender: PokemonInPlay,
   state: GameState,
 ): number {
-  if (attack.damage <= 0) return 0;
+  return attackDamageDetail(attack, attacker, defender, state).damage;
+}
+
+/** The damage, and the defender's Berries that took 60 off while the damage was still above 0 (they are used up). */
+export function attackDamageDetail(
+  attack: Attack,
+  attacker: PokemonInPlay,
+  defender: PokemonInPlay,
+  state: GameState,
+): { damage: number; berries: string[] } {
+  const none = { damage: 0, berries: [] as string[] };
+  if (attack.damage <= 0) return none;
   // Acerola's Mischief: nothing an opposing Pokemon ex's attack does to this Pokemon.
   if (!attack.ignoreDefenderEffects) {
     if (
@@ -45,15 +58,16 @@ export function computeAttackDamage(
       allAttackPrevention(state, defender) ||
       basicDamagePrevention(state, defender, attacker)
     )
-      return 0;
+      return none;
   }
 
+  let berries: string[] = [];
   const ctx = { state, attacker, defender, attack };
   let dmg = query('attackDamageBeforeWeakness', attack.damage, ctx);
   dmg += damageBonus(state, attacker, defender);
   // Growl on the attacker. An attack can't do less than nothing, and then there is no Weakness to apply.
   dmg = Math.max(0, dmg - attackPenalty(state, attacker) - jawPenalty(state, attacker));
-  if (dmg === 0) return 0;
+  if (dmg === 0) return none;
 
   if (
     !attack.ignoreWeakness &&
@@ -79,7 +93,37 @@ export function computeAttackDamage(
     // "Takes 30 less damage from attacks (after applying Weakness and Resistance)": a lasting effect.
     if (!attack.ignoreDefenderEffects) dmg -= damageReduction(state, defender);
     dmg -= armorReduction(state, attacker, defender);
+    berries = dmg > 0 ? berryNames(state, attacker, defender) : [];
+    dmg -= toolReduction(state, attacker, defender);
   }
 
-  return Math.max(0, dmg);
+  return { damage: Math.max(0, dmg), berries };
+}
+
+/**
+ * Put attack damage on a Pokémon the Tools get a say in:
+ *  - Survival Brace: a Pokémon at full HP that the damage would Knock Out is left with 10 HP, and the Brace is discarded.
+ *  - Berries: discarded once they have reduced damage (`berries`).
+ */
+export function dealAttackDamage(
+  state: GameState,
+  owner: PlayerId,
+  pokemon: PokemonInPlay,
+  damage: number,
+  berries: string[],
+): void {
+  discardTools(state, owner, pokemon, berries);
+  const hp = effectiveHp(state, pokemon);
+  if (
+    damage > 0 &&
+    pokemon.damageCounters === 0 &&
+    damage >= hp &&
+    workingTools(state, pokemon).includes('Survival Brace')
+  ) {
+    pokemon.damageCounters = (hp - 10) / 10;
+    discardTools(state, owner, pokemon, ['Survival Brace']);
+    log(state, `${pokemon.card.name} hung on with 10 HP (Survival Brace).`);
+    return;
+  }
+  pokemon.damageCounters += Math.round(damage / 10);
 }

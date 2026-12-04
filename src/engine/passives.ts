@@ -8,7 +8,17 @@ import {
   stadiumName,
 } from './helpers';
 import { allAttackPrevention, basicDamagePrevention, exAttackPrevention } from './lasting';
-import { hpToolBonus, retreatToolReduction, workingTools } from './tools';
+import {
+  gravityGemstoneAddition,
+  hpToolBonus,
+  hpToolBonusCynthia,
+  rescueBoardReduction,
+  retreatToolReduction,
+  toolAttackCost,
+  toolDamageBonus,
+  toolsActive,
+  workingTools,
+} from './tools';
 import type {
   Attack,
   CardDef,
@@ -188,6 +198,27 @@ export interface DeclaredAttack {
   /** The Bench slot of the Pokemon it is borrowed from; undefined for its own attacks. */
   benchSource?: number;
   index: number;
+  /** The Tool that gives the attack (its name keys the attack's effect); undefined for a printed attack. */
+  tool?: string;
+}
+
+/** Which Pokémon a Tool's attack is for (Core Memory: only a Mega Zygarde ex; the Cap: anyone). */
+const TOOL_ATTACK_HOLDERS: Record<string, (pokemon: PokemonInPlay) => boolean> = {
+  'Core Memory': (pokemon) => pokemon.card.name === 'Mega Zygarde ex',
+  'Mega Rayquaza Cap': () => true,
+};
+
+/** The attacks the working Tools on this Pokémon give it, numbered after its printed ones. */
+export function toolAttacks(state: GameState, pokemon: PokemonInPlay): DeclaredAttack[] {
+  const printed = pokemon.card.attacks?.length ?? 0;
+  const seen = new Set<string>();
+  if (!toolsActive(state)) return [];
+  return pokemon.tools.flatMap((id) => {
+    const { name: tool, grantedAttack: attack } = CARD_DB[id];
+    if (!attack || seen.has(tool) || !TOOL_ATTACK_HOLDERS[tool]?.(pokemon)) return [];
+    seen.add(tool);
+    return [{ attack, source: pokemon, index: printed + seen.size - 1, tool }];
+  });
 }
 
 /**
@@ -218,7 +249,8 @@ export function declaredAttack(
 ): DeclaredAttack | null {
   if (benchSource === undefined) {
     const attack = pokemon.card.attacks?.[index];
-    return attack ? { attack, source: pokemon, index } : null;
+    if (attack) return { attack, source: pokemon, index };
+    return toolAttacks(state, pokemon).find((entry) => entry.index === index) ?? null;
   }
   const owner = ownerOf(state, pokemon);
   const source = owner ? state.players[owner].bench[benchSource] : undefined;
@@ -282,7 +314,7 @@ export function damageBonus(
           (pokemon) => hasAbility(pokemon, 'Victory Cheer') && abilitiesActive(state, pokemon),
         ).length
       : 0;
-  const standing = mochi + bangle + cheer;
+  const standing = mochi + bangle + cheer + toolDamageBonus(state, attacker, defender);
   // (A bare state, as the damage calculation's own tests use, has no turn to take boosts from.)
   if (!state.turnFlags?.damageBoosts || owner !== state.turn) return standing;
   return state.turnFlags.damageBoosts.reduce((total, boost) => {
@@ -324,6 +356,8 @@ export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[
   }
   const cape = hpToolBonus(state, pokemon);
   if (cape > 0) modifiers.push({ amount: cape, source: "Hero's Cape" });
+  const weight = hpToolBonusCynthia(state, pokemon);
+  if (weight > 0) modifiers.push({ amount: weight, source: "Cynthia's Power Weight" });
   return modifiers;
 }
 
@@ -347,11 +381,24 @@ export function retreatCostOf(
   if (isBasicPokemon(pokemon.card) && hasPassive(state, owner, 'Skyliner')) {
     return { cost: 0, source: printed > 0 ? 'Skyliner' : null };
   }
+  // Gravity Gemstone makes it [C] more for both Active Pokemon; Air Balloon and Rescue Board take some off.
+  const gem = pokemon === state.players[owner].active ? gravityGemstoneAddition(state) : 0;
   const balloon = retreatToolReduction(state, pokemon);
-  if (balloon > 0 && printed > 0) {
-    return { cost: Math.max(0, printed - balloon), source: 'Air Balloon' };
-  }
-  return { cost: printed, source: null };
+  const remaining = effectiveHp(state, pokemon) - pokemon.damageCounters * 10;
+  const board = rescueBoardReduction(state, pokemon, remaining, printed + gem);
+  const cost = Math.max(0, printed + gem - balloon - board);
+  if (cost === printed) return { cost, source: null };
+  return {
+    cost,
+    source:
+      gem > 0 && balloon === 0 && board === 0
+        ? 'Gravity Gemstone'
+        : board > 0 && balloon === 0
+          ? 'Rescue Board'
+          : balloon > 0
+            ? 'Air Balloon'
+            : null,
+  };
 }
 
 /**
@@ -505,7 +552,7 @@ export function attackCostOf(
   if (facing && isBasicPokemon(pokemon.card) && abilityWorking(state, facing, 'Primal Root')) {
     cost = [...cost, 'Colorless'];
   }
-  return cost;
+  return toolAttackCost(state, owner, pokemon, cost, energyOn(state, pokemon));
 }
 
 /**
