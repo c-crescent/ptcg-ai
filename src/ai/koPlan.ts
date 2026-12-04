@@ -207,7 +207,9 @@ function positions(
     )) {
       const play: Action = { type: 'UseTrainer', player: me, cardId: stadium };
       const placed = canPlayTrainer(at, me, stadium) ? after(at, play) : null;
+      // (A Stadium can Knock Out your own Active: Gravity Mountain takes 30 HP off every Stage 2 Pokemon.)
       if (!placed || placed.pendingChoice || placed.pendingSearch) continue;
+      if (placed.phase !== 'main' || !placed.players[me].active) continue;
       bench.forEach((_, benchIndex) => {
         if (typeof position.charged === 'number' && position.charged !== benchIndex) return;
         const retreat: Action = { type: 'Retreat', player: me, benchIndex };
