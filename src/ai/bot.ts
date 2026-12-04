@@ -1512,6 +1512,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
         !(plan?.keyAttack && keyEnergy(plan, id) && !energyGoal(state, plan, active)) &&
         !(plan && keyEnergy(plan, id) && wastedOnActive(state, me, plan, id)),
     );
+    if (energyCard && hasEnergyToAttack(state, active)) {
+      // The Active can already attack: the Energy goes to a Benched Pokemon it finishes an attack for.
+      const slot = player.bench.findIndex(
+        (p) =>
+          !hasEnergyToAttack(state, p) &&
+          hasEnergyToAttack(state, { ...p, energyCards: [...p.energyCards, energyCard] }),
+      );
+      if (slot >= 0) return { type: 'AttachEnergy', player: me, cardId: energyCard, target: slot };
+    }
     return energyCard
       ? { type: 'AttachEnergy', player: me, cardId: energyCard, target: 'active' }
       : null;
