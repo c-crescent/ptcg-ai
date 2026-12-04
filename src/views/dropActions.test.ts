@@ -37,7 +37,8 @@ const ceruledge = CARD_LIST.find(
 const solrock = card('Solrock', true);
 const fire = basicEnergyOf('Fire')!;
 const tools = CARD_LIST.filter((c) => c.supertype === 'Trainer' && c.subtypes?.includes('Tool'));
-const item = CARD_LIST.find((c) => c.supertype === 'Trainer' && c.subtypes?.includes('Item'))!;
+// An Item whose effect needs no answer, so it is done (and discarded) as soon as it is played.
+const item = CARD_LIST.find((c) => c.name === 'Iron Defender')!;
 
 /** The player's turn 3: a Charcadet Active (in play since turn 1) and a Solrock on the Bench. */
 function turn3(hand: string[]): GameState {
@@ -192,7 +193,11 @@ describe('dropping a Basic Pokemon', () => {
     // (The hands are drawn once who goes first is chosen.)
     const dealt = (seed: number) => {
       const fresh = createInitialState(seed);
-      return apply(fresh, { type: 'ChooseFirst', player: fresh.setup!.coinWinner, first: 'player' });
+      return apply(fresh, {
+        type: 'ChooseFirst',
+        player: fresh.setup!.coinWinner,
+        first: 'player',
+      });
     };
     let seed = 11;
     while (basicCount(dealt(seed)) < 2 && seed < 1000) seed += 1;

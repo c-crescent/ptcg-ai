@@ -139,6 +139,8 @@ const BOT_HOLDS = new Set([
   "Zinnia's Trust",
   // It may discard its own Tools, and nothing in its plans makes Poisoned Pokémon stay put.
   'Tool Scrapper',
+  // Looks at the opponent's deck and benches from it: the bot's search answer reads only its own.
+  'Accompanying Flute',
   "Roxie's Performance",
 ]);
 

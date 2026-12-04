@@ -228,3 +228,16 @@ without asking the owner.
 - Gladion's Final Battle can be played only when no other card is in the hand. Its +80 is a damage boost of the turn
   (`DamageBoost.noRuleBox`) for the player's Pokémon without a Rule Box.
 - The bot holds Tool Scrapper and Roxie's Performance.
+
+## Batch B3: the opponent's hand and deck, Dusk Ball
+
+- Eri and Energy Swatter: the whole hand is named in the log ("reveals their hand"); the player then picks among
+  the Items (up to 2) or Energy cards (1), shown as named options. Neither card can be played when the opponent's
+  hand has no such card (owner decision on do-nothing cards). Energy Swatter's card goes to the bottom of the
+  opponent's deck.
+- Accompanying Flute looks at the top 5 of the opponent's deck (`PendingSearch.deckOwner`); any number of Basic
+  Pokémon, up to the free spots on the opponent's Bench, go there; the rest is shuffled into the opponent's deck. It
+  can't be played when the opponent's deck is empty or their Bench is full. The bot holds it.
+- Dusk Ball: the 7 cards at the bottom are looked at; 1 Pokémon is revealed and taken; "put the remaining cards back
+  on top ... shuffle your deck afterward" ends with the whole deck shuffled, so the remaining cards are simply
+  shuffled in.

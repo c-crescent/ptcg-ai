@@ -1243,7 +1243,9 @@ const SEARCH_DESTINATION_TEXT = {
 function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boolean {
   const search = state.pendingSearch;
   if (!search || search.player !== player) return false;
-  const owner = state.players[player];
+  // (Accompanying Flute looks at the opponent's deck and benches from it for them.)
+  const deckOwner = search.deckOwner ?? player;
+  const owner = state.players[deckOwner];
   const window = searchWindow(owner.deck.length, search.scope);
   const { min, max } = searchLimits(state, search);
   const unique = new Set(picks);
@@ -1316,7 +1318,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
     for (const cardId of taken) {
       const benched = makePokemon(CARD_DB[cardId], state);
       owner.bench.push(benched);
-      onPutOnBench(state, search.player, benched);
+      onPutOnBench(state, deckOwner, benched);
     }
   }
 

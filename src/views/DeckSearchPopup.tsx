@@ -30,8 +30,10 @@ import { CardPopup } from './PokemonPopup';
 const CARD_HEIGHT = '22vh';
 
 function describeScope(search: PendingSearch): string {
-  if (search.scope.kind === 'all') return 'Search your deck';
-  return `Look at the ${search.scope.kind} ${search.scope.count} cards of your deck`;
+  const deck =
+    search.deckOwner && search.deckOwner !== search.player ? "your opponent's deck" : 'your deck';
+  if (search.scope.kind === 'all') return `Search ${deck}`;
+  return `Look at the ${search.scope.kind} ${search.scope.count} cards of ${deck}`;
 }
 
 function describeRest(search: PendingSearch): string | null {
@@ -46,7 +48,11 @@ function describeRest(search: PendingSearch): string | null {
   if (search.destination === 'top') {
     return 'Your deck is shuffled, then these go on top: the first one you choose is the top card.';
   }
-  if (search.rest === 'shuffle') return 'Your deck is shuffled afterwards.';
+  if (search.rest === 'shuffle') {
+    return search.deckOwner && search.deckOwner !== search.player
+      ? "Your opponent's deck is shuffled afterwards."
+      : 'Your deck is shuffled afterwards.';
+  }
   if (search.rest === 'bottom') return 'The cards you don’t take go to the bottom of your deck.';
   if (search.rest === 'shuffleBottom') {
     return 'The cards you don’t take are shuffled and go to the bottom of your deck.';
@@ -276,7 +282,7 @@ export function DeckSearchPopup() {
   const validCount = choices.filter((choice) => choice.valid).length;
   // "Up to 2 Basic Pokémon or 1 Evolution Pokémon": what is selected decides which alternatives are
   // still open, and so how many may be taken.
-  const selectedIds = picks.map((index) => state.players.player.deck[index]);
+  const selectedIds = picks.map((index) => state.players[search.deckOwner ?? 'player'].deck[index]);
   const openModes = search.modes ? compatibleModes(search, selectedIds) : null;
   const limits =
     openModes && picks.length > 0
@@ -296,7 +302,9 @@ export function DeckSearchPopup() {
   }`;
   // "Of different types": once a card is selected, the other cards of its type cannot be chosen.
   const takenTypes = new Set(
-    picks.map((index) => distinctKey(CARD_DB[state.players.player.deck[index]], search)),
+    picks.map((index) =>
+      distinctKey(CARD_DB[state.players[search.deckOwner ?? 'player'].deck[index]], search),
+    ),
   );
   const blocked = (choice: SearchChoice) =>
     choice.valid &&
@@ -330,7 +338,7 @@ export function DeckSearchPopup() {
     if (search.scope.kind === 'all') return null;
     return search.scope.kind === 'top'
       ? `#${choice.index + 1} from top`
-      : `#${state.players.player.deck.length - choice.index} from bottom`;
+      : `#${state.players[search.deckOwner ?? 'player'].deck.length - choice.index} from bottom`;
   };
 
   return (

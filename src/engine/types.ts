@@ -117,6 +117,8 @@ export interface PendingSearch {
   min: number;
   max: number;
   destination: SearchDestination;
+  /** The deck being looked at, when it is not the searching player's own (Accompanying Flute: the opponent's). */
+  deckOwner?: PlayerId;
   /** With destination 'attach': the Pokemon (Active or Bench slot) every card found is attached to. */
   attachTo?: 'active' | number;
   /** What happens to the cards that were looked at and not taken. */

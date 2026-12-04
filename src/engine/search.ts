@@ -66,7 +66,7 @@ export interface SearchChoice {
 
 /** Every card the search looks at, in deck order, marked valid or not. */
 export function searchChoices(state: GameState, search: PendingSearch): SearchChoice[] {
-  const deck = state.players[search.player].deck;
+  const deck = state.players[search.deckOwner ?? search.player].deck;
   return searchWindow(deck.length, search.scope).map((index) => ({
     index,
     cardId: deck[index],
@@ -83,7 +83,7 @@ export function searchLimits(
   search: PendingSearch,
 ): { min: number; max: number } {
   const valid = searchChoices(state, search).filter((choice) => choice.valid).length;
-  const owner = state.players[search.player];
+  const owner = state.players[search.deckOwner ?? search.player];
   const room = search.destination === 'bench' ? owner.benchLimit - owner.bench.length : Infinity;
   const max = Math.max(0, Math.min(search.max, valid, room));
   return { min: Math.min(search.min, max), max };
@@ -146,7 +146,7 @@ export function picksAreDistinct(
   picks: number[],
 ): boolean {
   if (!search.distinct) return true;
-  const deck = state.players[search.player].deck;
+  const deck = state.players[search.deckOwner ?? search.player].deck;
   const keys = picks.map((index) => distinctKey(CARD_DB[deck[index]], search));
   return new Set(keys).size === keys.length;
 }
