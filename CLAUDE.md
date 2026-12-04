@@ -44,6 +44,8 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents.
 
 **The owner runs the tuning; agents manage the switches.** The owner runs self-play with `npm run tune-gui`, which lists every `exp('name')` call in `src/` as a switch they can try. Agents don't start tuning runs (`tune-gui`, `auto-tune.mjs`, `screen.mjs`, or `tune-par.mjs` / `compare-par.mjs` beyond the 20-game smoke check in the `exp-switches` skill) unless the owner asks for one in that conversation. They use a lot of CPU and the owner reads the results in the GUI. When a question needs measuring, add or adjust the switches and end with a reminder for the owner to run them, naming the switches, the deck and the opponents to pick.
 
+**Baseline AIs:** test every change against Mega Lucario and Mega Excadrill (pick both as opponents, and as decks where the change is deck-agnostic) unless the owner says otherwise.
+
 Agents do the rest: adding switches, keeping their comments accurate, reading reports the owner points them to (`.tune/auto-report-*.md`), and removing switches once decided. When you write a bot strategy change whose effect on win rate isn't certain, put it behind a switch so it shows up in the GUI. Follow the `exp-switches` skill (`.claude/skills/exp-switches/SKILL.md`) for how to write, check, hand over and remove a switch.
 
 ## Docs
