@@ -3,7 +3,6 @@ import { describe, it } from '../testGroup';
 import { applyAction, type Action } from './actions';
 import { abilityUnavailableReason } from './abilities';
 import { chooseAction } from '../ai/bot';
-import { CARD_DB } from '../cards/data';
 import { CARD_LIST } from '../cards/data';
 import {
   advanceTo,
