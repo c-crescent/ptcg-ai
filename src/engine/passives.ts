@@ -595,6 +595,14 @@ export function attackCostOf(
   pokemon: PokemonInPlay,
   attack: Attack,
 ): EnergyType[] {
+  // Gutsy Swing: "If this Pokémon is affected by a Special Condition, ignore all Energy in this attack's cost."
+  if (
+    pokemon.card.name === 'Conkeldurr' &&
+    attack.name === 'Gutsy Swing' &&
+    pokemon.status.length > 0
+  ) {
+    return [];
+  }
   let cost: EnergyType[] = plasmaBane(state, pokemon, attack) ? ['Colorless'] : attack.cost;
   if (stadiumName(state) === 'Nighttime Mine' && isTera(pokemon.card)) {
     cost = [...cost, 'Colorless'];

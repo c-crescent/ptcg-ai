@@ -1095,6 +1095,8 @@ export interface ChosenDamage {
 export interface AttackEffect {
   /** The damage ignores every effect on the Defending Pokemon (Destructive Drill); Weakness still applies. */
   ignoreDefenderEffects?: boolean;
+  /** "This attack's damage isn't affected by Weakness" (Magnetic Burst). */
+  ignoreWeakness?: boolean;
   /** "This attack's damage isn't affected by Weakness or Resistance" (Cosmic Beam). */
   ignoreWeaknessAndResistance?: boolean;
   /** Something the player may choose to add to the attack, asked before it is carried out. */

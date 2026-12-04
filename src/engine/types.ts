@@ -345,6 +345,12 @@ export interface PokemonInPlay {
   effects?: PokemonEffect[];
   /** The turn in which it moved from the Bench to the Active Spot during its owner's turn (Gale Thrust). */
   movedActiveTurn?: number;
+  /** The turn in which it was last healed (Lively Cutter). */
+  healedTurn?: number;
+  /** The turn in which it last used an attack (Unrelenting Onslaught: "used an attack during your last turn"). */
+  attackedTurn?: number;
+  /** Prize cards its Knock Out gives on top of the usual (Mysterious Signal). */
+  extraPrizes?: number;
   /** An effect Knocked it Out (Destined Fight): it is not "Knocked Out by damage from an attack". */
   knockedOutByEffect?: boolean;
 }
@@ -424,6 +430,8 @@ export interface TurnFlags {
 }
 
 export interface GameState {
+  /** Prize cards taken, by turn (Settle the Score: "Prize cards your opponent took during their last turn"). */
+  prizeLog?: { player: PlayerId; turn: number; count: number }[];
   /** The latest attack that was used (for the board's animations); `seq` counts attacks so a repeat is noticed. */
   lastAttack?: { seq: number; player: PlayerId; name: string };
   /**

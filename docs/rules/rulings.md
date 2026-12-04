@@ -368,3 +368,29 @@ without asking the owner.
   the Defending Pokémon must be a Basic Pokémon.
 - Try to Imitate (Ethan's Sudowoodo): on heads the player picks 1 of the Defending Pokémon's attacks, with no Energy
   needed, and it is used as this attack. With a single attack the choice is made at once.
+
+## Batch H: damage that depends on the board
+
+- "Prize cards taken" is counted as 6 minus the Prize cards left, and "Prize cards your opponent took during their
+  last turn" (Okidogi) comes from a log of Prize cards taken by turn (`state.prizeLog`): the turn before the current one.
+- "Used an attack during your last turn" (Koraidon, Unrelenting Onslaught) is the Pokémon's own record of the turn it
+  last attacked (`attackedTurn`), compared with the player's previous turn (two turns back). The attacker itself does not
+  count: "1 of your other Ancient Pokémon". A Pokémon that was Benched since then still counts.
+- "Was healed during this turn" (Lurantis ex) is set whenever damage is actually removed (`healedTurn`); healing a
+  Pokémon with no damage does not count. Legendary Trench's doubling does not change that.
+- "Moved from your Bench to the Active Spot this turn" uses the existing `movedActiveTurn`; "evolved from Gimmighoul
+  during this turn" is the Pokémon's last evolution card and the turn it was played.
+- Stadium attacks (Chi-Yu, Mamoswine, Mega Hawlucha ex) add the damage first, then discard the Stadium. Eternatus's
+  World Ender does nothing without a Stadium in play. Cetitan ex's discard is an add-on: the player says yes, and the
+  bot says yes only when it makes a Knock Out.
+- Gutsy Swing (Conkeldurr) costs nothing while Conkeldurr is affected by a Special Condition, so it can be used with no
+  Energy attached.
+- Haxorus's Axe Blast and Mega Darkrai ex's Abyss Eye Knock Out by an effect (see Batch G): effect prevention stops them,
+  and no Lillie's Pearl or Amulet of Hope triggers.
+- N's Sigilyph wins the game the moment the attack is used with exactly 1 Prize card left, before any Knock Out.
+- Unown's extra Prize card applies only when the Defending Pokémon is Knocked Out by the attack's damage (effect
+  Knock Outs do not count); it is added to the Pokémon's usual value after Lillie's Pearl.
+- Bug Out reveals the bottom 7 cards, counts every Pokémon among them that has an attack named Bug Out (the attacker's
+  own name included), shuffles the revealed Pokémon back into the deck and discards the other cards.
+- "Pokémon V" is matched by name (V, VMAX, VSTAR); the card data has no V Pokémon yet.
+- Sandy Shocks ignores Weakness only; Resistance still applies.

@@ -60,6 +60,7 @@ export function healDamage(state: GameState, pokemon: PokemonInPlay, amount: num
   const doubled = stadiumName(state) === 'Legendary Trench' ? amount * 2 : amount;
   const healed = Math.min(pokemon.damageCounters * 10, doubled);
   pokemon.damageCounters -= healed / 10;
+  if (healed > 0) pokemon.healedTurn = state.turnNumber;
   return healed;
 }
 

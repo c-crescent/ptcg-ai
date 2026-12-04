@@ -53,7 +53,7 @@ function knockOut(state: GameState, pokemon: PokemonInPlay): void {
 }
 
 /** Knock Out `pokemon` with this attack's effect unless something prevents the effect. */
-function knockOutByAttack(ctx: AttackContext, pokemon: PokemonInPlay): void {
+export function knockOutByAttack(ctx: AttackContext, pokemon: PokemonInPlay): void {
   const { state, player, opponent, attacker, attack } = ctx;
   if (attackEffectsPreventedReason(state, player, opponent, pokemon, attacker) !== null) {
     log(state, `${attack.name}: its effect on ${pokemon.card.name} was prevented.`);

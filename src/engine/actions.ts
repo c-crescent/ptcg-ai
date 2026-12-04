@@ -363,6 +363,7 @@ function takePrizes(state: GameState, playerId: PlayerId, count: number): void {
     if (prize) player.hand.push(prize);
     taken += 1;
   }
+  if (taken > 0) (state.prizeLog ??= []).push({ player: playerId, turn: state.turnNumber, count: taken });
   if (taken > 0) log(state, `${playerId} took ${taken} prize card${taken === 1 ? '' : 's'}.`);
 }
 
@@ -394,7 +395,7 @@ export function knockOutPrizes(
   byAttack = true,
   owner?: PlayerId,
 ): number {
-  const value = pokemon.card.prizeValue ?? 1;
+  const value = (pokemon.card.prizeValue ?? 1) + (byAttack ? (pokemon.extraPrizes ?? 0) : 0);
   return byAttack ? Math.max(0, value - prizeReduction(state, pokemon, owner)) : value;
 }
 
@@ -780,12 +781,14 @@ function performAttack(
   const context = attackContext(state, player, attack, addon);
   if (context) {
     const { attacker, defender } = context;
+    attacker.attackedTurn = state.turnNumber;
     effect?.before?.(context);
     // Some attacks do not simply deal their printed damage (coin flips, bonuses for Energy, ...).
     const base = {
       ...attack,
       ...(effect?.damage ? { damage: effect.damage(context) } : {}),
       ...(effect?.ignoreDefenderEffects ? { ignoreDefenderEffects: true } : {}),
+      ...(effect?.ignoreWeakness ? { ignoreWeakness: true } : {}),
       ...(effect?.ignoreWeaknessAndResistance
         ? { ignoreWeakness: true, ignoreResistance: true }
         : {}),
