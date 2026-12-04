@@ -1232,6 +1232,15 @@ export function powerFirst(state: GameState, me: PlayerId): Action | null {
  * A retreat pays with Basic Energy first, Psychic before the other types (Night Stretcher and the like get it back
  * later), and keeps Special Energy on when it can.
  */
+/** Stadium effects the bot never uses: they lose cards (Prism Tower, Mystery Garden), end the turn (Lumiose City) or move the Active (Surfing Beach). */
+const BOT_SKIPS_STADIUM = new Set([
+  'Academy at Night',
+  'Prism Tower',
+  'Mystery Garden',
+  'Lumiose City',
+  'Surfing Beach',
+]);
+
 export function payRetreat(state: GameState, action: Action & { type: 'Retreat' }): Action {
   const active = state.players[action.player].active;
   if (!active) return action;
@@ -1321,9 +1330,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   // The Stadium's effect, when there is one the bot can use (Community Center after a Supporter).
   // (Not Academy at Night: putting a card back is only worth it with a plan for the top of the deck.)
+  // (Nor the ones that cost cards or the turn, or move the Active Pokémon about: see BOT_SKIPS_STADIUM.)
   if (
     stadiumEffectName(state) &&
-    stadiumEffectName(state) !== 'Academy at Night' &&
+    !BOT_SKIPS_STADIUM.has(stadiumEffectName(state)!) &&
     stadiumEffectUnavailableReason(state, me) === null
   ) {
     return { type: 'UseStadium', player: me };

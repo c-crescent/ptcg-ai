@@ -1,7 +1,7 @@
 import { optionPokemon, pokemonOptions } from '../choice';
 import { CARD_DB } from '../../cards/data';
 import { startChoice } from '../effects';
-import { log } from '../helpers';
+import { log, stadiumName } from '../helpers';
 import { clearStatus } from '../status';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../types';
 import { fossilForm } from './fossils';
@@ -40,7 +40,7 @@ export function devolve(
   pokemon.card = asInPlay(top);
   pokemon.turnPlayed = state.turnNumber;
   pokemon.movedActiveTurn = undefined;
-  clearStatus(pokemon);
+  clearStatus(pokemon, stadiumName(state) === 'Dizzying Valley');
   state.players[player].hand.push(...removed.reverse());
   log(state, `${player} devolved ${before} into ${pokemon.card.name} with ${via}.`);
 }

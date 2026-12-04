@@ -314,7 +314,10 @@ export function damageBonus(
           (pokemon) => hasAbility(pokemon, 'Victory Cheer') && abilitiesActive(state, pokemon),
         ).length
       : 0;
-  const standing = mochi + bangle + cheer + toolDamageBonus(state, attacker, defender);
+  // Postwick: Hop's Pokemon (both players') do 30 more to the opponent's Active Pokemon.
+  const postwick =
+    stadiumName(state) === 'Postwick' && attacker.card.name.startsWith("Hop's ") ? 30 : 0;
+  const standing = mochi + bangle + cheer + postwick + toolDamageBonus(state, attacker, defender);
   // (A bare state, as the damage calculation's own tests use, has no turn to take boosts from.)
   if (!state.turnFlags?.damageBoosts || owner !== state.turn) return standing;
   return state.turnFlags.damageBoosts.reduce((total, boost) => {
@@ -353,6 +356,9 @@ export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[
   ).length;
   if (growing > 0 && pokemon.card.type === 'Grass') {
     modifiers.push({ amount: 20 * growing, source: 'Growing Grass Energy' });
+  }
+  if (stadiumName(state) === 'Lively Stadium' && isBasicPokemon(pokemon.card)) {
+    modifiers.push({ amount: 30, source: 'Lively Stadium' });
   }
   const cape = hpToolBonus(state, pokemon);
   if (cape > 0) modifiers.push({ amount: cape, source: "Hero's Cape" });
@@ -419,7 +425,8 @@ export function damagePreventedReason(
     const protectedBy =
       exAttackPrevention(state, target, attacker) ??
       allAttackPrevention(state, target) ??
-      basicDamagePrevention(state, target, attacker);
+      basicDamagePrevention(state, target, attacker) ??
+      stadiumDamagePrevention(state, target, attacker);
     if (protectedBy) return protectedBy;
   }
   if (slot === 'active') return null;
@@ -606,7 +613,26 @@ export function armorReduction(
   const owner = ownerOf(state, defender);
   if (attacker && owner === ownerOf(state, attacker)) return 0;
   const active = owner ? state.players[owner].active : null;
-  return active && abilityWorking(state, active, 'Protective Armor') ? 10 : 0;
+  const armor = active && abilityWorking(state, active, 'Protective Armor') ? 10 : 0;
+  // Full Metal Lab: [M] Pokemon (both players') and Granite Cave: Steven's Pokemon take 30 less.
+  const stadium = stadiumName(state);
+  const lab = stadium === 'Full Metal Lab' && defender.card.type === 'Metal' ? 30 : 0;
+  const cave = stadium === 'Granite Cave' && defender.card.name.startsWith("Steven's ") ? 30 : 0;
+  return armor + lab + cave;
+}
+
+/**
+ * Neutralization Zone: damage to Pokemon without a Rule Box from the opponent's Pokemon ex and Pokemon V is
+ * prevented, whoever played the Stadium. Returns the reason, or null.
+ */
+export function stadiumDamagePrevention(
+  state: GameState,
+  target: PokemonInPlay,
+  attacker: PokemonInPlay | null | undefined,
+): string | null {
+  if (stadiumName(state) !== 'Neutralization Zone' || !attacker) return null;
+  const rulebox = hasTag(attacker.card, 'ex') || isPokemonV(attacker.card);
+  return rulebox && !hasRuleBox(target.card) ? 'Neutralization Zone' : null;
 }
 
 /**

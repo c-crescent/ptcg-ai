@@ -6,7 +6,14 @@ import {
   exAttackPrevention,
 } from './lasting';
 import { berryNames, discardTools, toolReduction, workingTools } from './tools';
-import { armorReduction, damageBonus, effectiveHp, jawPenalty, weaknessOf } from './passives';
+import {
+  armorReduction,
+  damageBonus,
+  effectiveHp,
+  jawPenalty,
+  stadiumDamagePrevention,
+  weaknessOf,
+} from './passives';
 import { query } from './query';
 import { log } from './helpers';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from './types';
@@ -62,6 +69,8 @@ export function attackDamageDetail(
   }
 
   let berries: string[] = [];
+  // A Stadium is not an effect on the Defending Pokemon: Neutralization Zone also stops attacks that ignore those.
+  if (stadiumDamagePrevention(state, defender, attacker)) return none;
   const ctx = { state, attacker, defender, attack };
   let dmg = query('attackDamageBeforeWeakness', attack.damage, ctx);
   dmg += damageBonus(state, attacker, defender);

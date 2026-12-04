@@ -47,8 +47,11 @@ export function discardOptions(
   owner: PlayerId,
   test: (cardId: string) => boolean = () => true,
 ): ChoiceOption[] {
+  // Neutralization Zone can't be put into the hand or deck from the discard pile: no recovery may offer it.
   return state.players[owner].discard.flatMap((cardId, index) =>
-    test(cardId) ? [{ kind: 'discard' as const, owner, cardId, index }] : [],
+    CARD_DB[cardId]?.name !== 'Neutralization Zone' && test(cardId)
+      ? [{ kind: 'discard' as const, owner, cardId, index }]
+      : [],
   );
 }
 

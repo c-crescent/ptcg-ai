@@ -128,7 +128,7 @@ describe("Lillie's Pearl (1 fewer Prize card)", () => {
     expect(without.players.player.prizes.length).toBe(prizes - 2); // an ex: 2 Prize cards
     const withPearl = kill('bot', weak(clefairy, [tool("Lillie's Pearl")]));
     expect(withPearl.players.player.prizes.length).toBe(prizes - 1);
-    expect(withPearl.log.join('\n')).toContain("Lillie's Pearl: 1 fewer Prize card");
+    expect(withPearl.log.join('\n')).toContain('1 fewer Prize card');
   });
 
   it("only for a Lillie's Pokémon, and not under Jamming Tower", () => {

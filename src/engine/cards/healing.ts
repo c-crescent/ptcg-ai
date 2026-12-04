@@ -55,7 +55,7 @@ function healEach(
       targets(state, player).length > 0 ? null : none,
     play: (state: GameState, player: PlayerId, source: string) => {
       for (const pokemon of targets(state, player)) {
-        const healed = healDamage(pokemon, amount);
+        const healed = healDamage(state, pokemon, amount);
         log(state, `${player} healed ${healed} damage from ${pokemon.card.name} (${source}).`);
       }
     },
@@ -77,7 +77,7 @@ function healActive(
     play: (state: GameState, player: PlayerId, source: string) => {
       const active = state.players[player].active;
       if (!active) return;
-      const healed = healDamage(active, amount(active));
+      const healed = healDamage(state, active, amount(active));
       log(state, `${player} healed ${healed} damage from ${active.card.name} (${source}).`);
       after?.(state, player, active, source);
     },
@@ -97,7 +97,7 @@ export const effects: EffectModule = {
         const others = state.players[player].discard.filter(
           (id) => CARD_DB[id].name === 'Tasty Rice Ball',
         ).length;
-        const healed = healDamage(active, 30 * (1 + others));
+        const healed = healDamage(state, active, 30 * (1 + others));
         log(state, `${player} healed ${healed} damage from ${active.card.name} (${source}).`);
       },
     },
@@ -130,7 +130,7 @@ export const effects: EffectModule = {
       play: (state, player, source) => {
         const active = state.players[player].active;
         if (!active) return;
-        const healed = healDamage(active, 20);
+        const healed = healDamage(state, active, 20);
         log(state, `${player} healed ${healed} damage from ${active.card.name} (${source}).`);
         if (active.status.length === 0) return;
         startChoice(state, {
@@ -173,7 +173,7 @@ export const effects: EffectModule = {
       resolve: (state, choice, [pick]) => {
         const pokemon = optionPokemon(state, pick);
         if (!pokemon) return;
-        const healed = healDamage(pokemon, Number(choice.data?.amount ?? 0));
+        const healed = healDamage(state, pokemon, Number(choice.data?.amount ?? 0));
         log(state, `${choice.player} healed ${healed} damage from ${pokemon.card.name}.`);
         if (choice.data?.clear) pokemon.status = [];
         // Super Potion: "If you do, discard an Energy attached to that Pokémon."

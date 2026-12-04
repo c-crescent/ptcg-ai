@@ -36,7 +36,13 @@ export const retreatToolReduction = (state: GameState, pokemon: PokemonInPlay): 
  * opponent takes 1 fewer Prize card. How many fewer Prize cards the opponent takes for this Pokemon.
  */
 export function prizeReduction(state: GameState, victim: PokemonInPlay): number {
-  return victim.card.name.startsWith("Lillie's ") ? countTool(state, victim, "Lillie's Pearl") : 0;
+  const pearl = victim.card.name.startsWith("Lillie's ")
+    ? countTool(state, victim, "Lillie's Pearl")
+    : 0;
+  // Legendary Summit (a Stadium): 1 fewer for a [C] Pokemon, either player's.
+  const summit =
+    stadiumName(state) === 'Legendary Summit' && victim.card.type === 'Colorless' ? 1 : 0;
+  return pearl + summit;
 }
 
 /** Whether `defender` is an Active Pokémon ex (the tag the Tools below look at). */

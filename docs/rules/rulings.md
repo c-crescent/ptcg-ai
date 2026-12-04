@@ -298,3 +298,25 @@ without asking the owner.
 - Backtrack Badge (owner decision): after a [C] Pokémon's attack has flipped coins, its player is asked once per turn
   whether to ignore them and flip again. The attack is played again from the state before it, with the flips carried
   on. The bot flips again when there were more tails than heads. A Confusion flip is not one of the attack's coins.
+
+## Batch D: Stadiums
+
+- Stadiums that say "both yours and your opponent's" apply to both players' Pokémon, whoever played the Stadium. Full
+  Metal Lab, Granite Cave (after Weakness and Resistance, Benched Pokémon too) and Neutralization Zone work like
+  Protective Armor: they are not effects on the Defending Pokémon, so an attack that ignores those effects is still
+  reduced or stopped by them.
+- Legendary Trench doubles every heal, including Trainer cards and Abilities (`healDamage` takes the game state for
+  this). Moving damage counters is not healing. Legendary Summit and Lillie's Pearl add up (a [C] Lillie's Pokémon
+  with a Pearl gives 2 fewer Prize cards, never below 0).
+- Neutralization Zone is left out of every discard-pile choice, so nothing can put it into the hand or deck from there.
+  Damage counters placed by an Ability are not attack damage and are not prevented.
+- Dizzying Valley: only Confusion stays when a Pokémon evolves or devolves; other Special Conditions end as usual.
+- Lumiose City (owner decision): the turn ends once the search is made, even when no Basic Pokémon is found or taken.
+- Grand Tree (owner decision): the Stage 1 is searched first, then, only if one was put on, the Stage 2. If the Stage 1
+  search finds nothing the Pokémon stays a Basic and no Stage 2 search follows. Not on the player's first turn, and not
+  for a Pokémon put into play this turn.
+- Fossil Quarry puts the Items on the Bench as the Pokémon they are in play (see Batch B6); it is not "playing" them, so
+  an Item lock does not stop it. Team Rocket's Factory looks at the Supporter played from the hand this turn
+  (`turnFlags.supporterName`).
+- The bot uses the draw, search and heal Stadium effects, and never Prism Tower, Mystery Garden, Lumiose City or
+  Surfing Beach.

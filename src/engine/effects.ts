@@ -39,6 +39,7 @@ import {
   hasTag,
   healDamage,
   inPlay,
+  stadiumName,
   isBasicEnergy,
   isBasicEnergyOfType,
   isBasicPokemon,
@@ -815,7 +816,10 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
     play: (state, player) => {
       const active = state.players[player].active;
       if (active)
-        log(state, `${player} healed ${healDamage(active, 80)} damage from ${active.card.name}.`);
+        log(
+          state,
+          `${player} healed ${healDamage(state, active, 80)} damage from ${active.card.name}.`,
+        );
     },
   },
 
@@ -1732,7 +1736,7 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   'Applin|Mini Drain': {
     // "Heal 10 damage from this Pokemon."
     after: ({ state, player, attacker }) => {
-      const healed = healDamage(attacker, 10);
+      const healed = healDamage(state, attacker, 10);
       if (healed > 0) log(state, `${player} healed ${healed} damage from ${attacker.card.name}.`);
     },
   },
@@ -2047,7 +2051,7 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
 
   "Ethan's Ho-Oh ex|Shining Feathers": {
     after: ({ state, player }) => {
-      for (const pokemon of inPlay(state, player)) healDamage(pokemon, 50);
+      for (const pokemon of inPlay(state, player)) healDamage(state, pokemon, 50);
       log(state, `${player} healed 50 damage from each of their Pokémon.`);
     },
   },
@@ -2485,7 +2489,7 @@ export function evolveInPlay(
   pokemon.card = card;
   pokemon.turnPlayed = state.turnNumber;
   pokemon.movedActiveTurn = undefined;
-  clearStatus(pokemon);
+  clearStatus(pokemon, stadiumName(state) === 'Dizzying Valley');
   evolveHook?.(state, player, slot);
 }
 
@@ -2819,7 +2823,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       if (!target || index < 0) return;
       const [cardId] = owner.hand.splice(index, 1);
       target.energyCards.push(cardId);
-      const healed = healDamage(target, 30);
+      const healed = healDamage(state, target, 30);
       log(
         state,
         `${choice.player} attached ${CARD_DB[cardId].name} to ${target.card.name} and healed ${healed} damage.`,
@@ -3006,7 +3010,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       if (pick.kind !== 'pokemon' || typeof pick.slot !== 'number') return;
       swapWithActive(state, choice.player, pick.slot);
       if (outgoing && hasTag(outgoing.card, 'ex')) {
-        const healed = healDamage(outgoing, 80);
+        const healed = healDamage(state, outgoing, 80);
         log(state, `${choice.player} healed ${healed} damage from ${outgoing.card.name}.`);
       }
     },
@@ -3026,7 +3030,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
     resolve: (state, choice, [pick]) => {
       const pokemon = optionPokemon(state, pick);
       if (!pokemon) return;
-      const healed = healDamage(pokemon, pokemon.damageCounters * 10);
+      const healed = healDamage(state, pokemon, pokemon.damageCounters * 10);
       if (healed === 0) return;
       state.players[choice.player].hand.push(...pokemon.energyCards);
       pokemon.energyCards = [];

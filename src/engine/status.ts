@@ -98,8 +98,9 @@ export function clearBenchStatus(state: GameState): void {
  * Moving to the Bench or evolving ends the Special Conditions and the lasting effects of attacks
  * (rulebook p.11-12, p.15). Effects of Trainer cards (`keeps`) stay.
  */
-export function clearStatus(pokemon: PokemonInPlay): void {
-  pokemon.status = [];
+export function clearStatus(pokemon: PokemonInPlay, keepConfused = false): void {
+  // Dizzying Valley: a Confused Pokemon does not recover from Confusion when it evolves or devolves.
+  pokemon.status = keepConfused ? pokemon.status.filter((status) => status === 'Confused') : [];
   pokemon.effects = (pokemon.effects ?? []).filter((effect) => effect.keeps);
 }
 

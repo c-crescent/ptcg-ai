@@ -774,7 +774,7 @@ export const STADIUM_EFFECTS: Record<string, StadiumEffectImplementation> = {
     use: (state, player) => {
       let healed = 0;
       for (const pokemon of inPlay(state, player)) {
-        if (healDamage(pokemon, 10) > 0) healed += 1;
+        if (healDamage(state, pokemon, 10) > 0) healed += 1;
       }
       log(
         state,

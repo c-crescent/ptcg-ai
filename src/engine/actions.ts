@@ -65,6 +65,7 @@ import {
   ATTACK_EFFECTS,
   beginEvolveChoice,
   deckSearch,
+  evolveInPlay,
   type AttackContext,
   type AttackEffect,
   onActivePokemonDamaged,
@@ -72,6 +73,7 @@ import {
   TRAINER_EFFECTS,
   onEnergyAttachedFromHand,
 } from './effects';
+import { fossilForm } from './cards/fossils';
 import { heldAttachable, validPicks, paysChoiceCost } from './choice';
 
 export { beginSearch, isBasicPokemon, other };
@@ -365,7 +367,11 @@ function takePrizes(state: GameState, playerId: PlayerId, count: number): void {
 /** The Prize cards taken for a Knocked Out Pokemon: its value, less what Lillie's Pearl takes off for an attack. */
 function prizesFor(state: GameState, pokemon: PokemonInPlay, byAttack: boolean): number {
   const fewer = byAttack ? prizeReduction(state, pokemon) : 0;
-  if (fewer > 0) log(state, `${pokemon.card.name}'s Lillie's Pearl: ${fewer} fewer Prize card.`);
+  if (fewer > 0)
+    log(
+      state,
+      `${pokemon.card.name}'s Lillie's Pearl / Legendary Summit: ${fewer} fewer Prize card.`,
+    );
   return knockOutPrizes(state, pokemon, byAttack);
 }
 
@@ -946,8 +952,11 @@ function pokemonCheckup(state: GameState, endingPlayer: PlayerId): void {
 
   for (const { id, pokemon } of actives()) {
     if (pokemon.status.includes('Poisoned')) {
-      pokemon.damageCounters += 1;
-      log(state, `${id}'s ${pokemon.card.name} is hurt by poison (10 damage).`);
+      // Perilous Jungle: 2 more damage counters on each Poisoned non-[D] Pokemon.
+      const jungle =
+        stadiumName(state) === 'Perilous Jungle' && pokemon.card.type !== 'Darkness' ? 2 : 0;
+      pokemon.damageCounters += 1 + jungle;
+      log(state, `${id}'s ${pokemon.card.name} is hurt by poison (${10 + jungle * 10} damage).`);
     }
   }
   for (const { id, pokemon } of actives()) {
@@ -1420,6 +1429,10 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
     } else {
       owner.hand.push(...taken);
     }
+  } else if (search.destination === 'evolve' && search.attachTo !== undefined) {
+    // The Pokemon is already chosen (Grand Tree): evolve it, and stop a follow-up search if nothing was found.
+    for (const cardId of taken) evolveInPlay(state, player, search.attachTo, cardId, search.source);
+    if (taken.length === 0 && search.then?.kind === 'search') search.then = undefined;
   } else if (search.destination === 'evolve') {
     for (const cardId of taken)
       beginEvolveChoice(state, player, search.source, cardId, search.then);
@@ -1451,7 +1464,9 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
     }
   } else {
     for (const cardId of taken) {
-      const benched = makePokemon(CARD_DB[cardId], state);
+      // Fossil Quarry puts Antique Items on the Bench as the Pokémon they are in play.
+      const found = CARD_DB[cardId];
+      const benched = makePokemon(found.supertype === 'Trainer' ? fossilForm(found) : found, state);
       owner.bench.push(benched);
       onPutOnBench(state, deckOwner, benched);
     }
@@ -1573,7 +1588,10 @@ export function applyAction(state: GameState, action: Action): GameState {
         player: action.player,
         cardId: card.id,
       };
-      if (trainerKind(card) === 'Supporter') next.turnFlags.supporterPlayed = true;
+      if (trainerKind(card) === 'Supporter') {
+        next.turnFlags.supporterPlayed = true;
+        next.turnFlags.supporterName = card.name;
+      }
       // The card waits in the play zone until its effect (and every choice it needs) is finished.
       next.playZone = { player: action.player, cardId: card.id };
       const effect = TRAINER_EFFECTS[card.name];
@@ -1581,7 +1599,7 @@ export function applyAction(state: GameState, action: Action): GameState {
         log(next, `${action.player} played ${card.name}.`);
         effect.play(next, action.player, card.name);
       } else if (card.effect === 'heal30' && player.active) {
-        healDamage(player.active, 30);
+        healDamage(next, player.active, 30);
         log(next, `${action.player} used ${card.name}.`);
       } else if (card.effect === 'draw2') {
         drawCards(next, player, 2);
@@ -1744,7 +1762,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       pokemon.turnPlayed = next.turnNumber;
       // The new card didn't move to the Active Spot, even if the one under it did.
       pokemon.movedActiveTurn = undefined;
-      clearStatus(pokemon);
+      clearStatus(pokemon, stadiumName(next) === 'Dizzying Valley');
       offerOnPlayAbility(next, action.player, action.target, 'evolve');
       break;
     }

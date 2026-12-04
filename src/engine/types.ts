@@ -406,6 +406,8 @@ export interface TurnFlags {
   attackUsed?: { instanceId: string; index: number; benchSource?: number };
   /** The second attack (Festival Lead) is the one being made. */
   secondAttack?: boolean;
+  /** The name of the Supporter played from the hand this turn (Team Rocket's Factory). */
+  supporterName?: string;
   /** Backtrack Badge has been used this turn. */
   badgeUsed?: boolean;
   /** "During this turn, attacks used by your Pokemon do more damage": one for each card played. */

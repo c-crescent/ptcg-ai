@@ -55,8 +55,10 @@ export function shuffleHandIntoDeck(state: GameState, player: PlayerId): void {
 }
 
 /** Heal up to `amount` damage (in HP) from a Pokemon. Returns how much was actually healed. */
-export function healDamage(pokemon: PokemonInPlay, amount: number): number {
-  const healed = Math.min(pokemon.damageCounters * 10, amount);
+export function healDamage(state: GameState, pokemon: PokemonInPlay, amount: number): number {
+  // Legendary Trench: whenever a Pokemon (either player's) is healed, the amount healed is doubled.
+  const doubled = stadiumName(state) === 'Legendary Trench' ? amount * 2 : amount;
+  const healed = Math.min(pokemon.damageCounters * 10, doubled);
   pokemon.damageCounters -= healed / 10;
   return healed;
 }
