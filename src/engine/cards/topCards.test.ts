@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../../testGroup';
 import { applyAction, trainerUnavailableReason } from '../actions';
 import { chooseAction } from '../../ai/bot';
 import { searchChoices } from '../search';
 import { CARD_LIST } from '../../cards/data';
 import { advanceTo, basicEnergyOf, cardNamed, mainState, makeMon, withActive } from '../testUtils';
 import type { CardDef, GameState } from '../types';
+import { eachRow } from '../../eachRow';
 
 const basic = (c: CardDef) => (c.subtypes ?? []).includes('Basic');
 const pokemon = (test: (c: CardDef) => boolean): CardDef =>
@@ -201,10 +203,11 @@ describe('Deduction Kit', () => {
 });
 
 describe('every top-of-deck card needs a deck', () => {
-  it.each(['Roto-Stick', 'Drayton', "Explorer's Guidance", 'Waitress', 'Deduction Kit'])(
-    '%s',
-    (name) => {
-      expect(reason(name, { deck: [] })).toBe('Your deck is empty');
-    },
-  );
+  it('is not playable with an empty deck', () =>
+    eachRow(
+      ['Roto-Stick', 'Drayton', "Explorer's Guidance", 'Waitress', 'Deduction Kit'],
+      (name) => {
+        expect(reason(name, { deck: [] })).toBe('Your deck is empty');
+      },
+    ));
 });

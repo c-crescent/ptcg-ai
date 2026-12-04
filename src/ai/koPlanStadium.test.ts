@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, createInitialState } from '../engine/actions';
 import { OPPONENT_DECKS } from '../opponents';
 import { actingPlayer, chooseAction, runBotSearch, runBotSetup } from './bot';

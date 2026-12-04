@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../../testGroup';
 import { applyAction, trainerUnavailableReason } from '../actions';
 import { chooseAction } from '../../ai/bot';
 import { CARD_LIST } from '../../cards/data';
@@ -13,6 +14,7 @@ import {
   withBench,
 } from '../testUtils';
 import type { CardDef, GameState, PlayerId } from '../types';
+import { eachRow } from '../../eachRow';
 
 const base: CardDef = {
   ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
@@ -127,12 +129,13 @@ describe('Dusk Ball', () => {
 });
 
 describe('the bot answers these choices', () => {
-  it.each(['Eri', 'Energy Swatter'])('%s', (name) => {
-    const { state, id } = setup(name);
-    state.players.bot.hand = [item, fire, item2];
-    const asked = play(state, id);
-    const done = applyAction(asked, chooseAction(asked, 'player'));
-    expect(done).not.toBe(asked);
-    expect(done.pendingChoice).toBeFalsy();
-  });
+  it('Eri and Energy Swatter', () =>
+    eachRow(['Eri', 'Energy Swatter'], (name) => {
+      const { state, id } = setup(name);
+      state.players.bot.hand = [item, fire, item2];
+      const asked = play(state, id);
+      const done = applyAction(asked, chooseAction(asked, 'player'));
+      expect(done).not.toBe(asked);
+      expect(done.pendingChoice).toBeFalsy();
+    }));
 });

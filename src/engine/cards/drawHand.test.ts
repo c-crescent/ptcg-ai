@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../../testGroup';
 import { applyAction, trainerUnavailableReason } from '../actions';
 import { chooseAction } from '../../ai/bot';
 import { CARD_LIST } from '../../cards/data';
@@ -12,6 +13,7 @@ import {
   withBench,
 } from '../testUtils';
 import type { CardDef, GameState, PlayerId } from '../types';
+import { eachRow } from '../../eachRow';
 
 const mon: CardDef = {
   ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
@@ -271,23 +273,27 @@ describe('Iris / Morty / Ariana / Lt. Surge', () => {
 });
 
 describe('the bot with the draw and hand cards', () => {
-  it.each([
-    ['Hand Trimmer', { oppHand: 8, hand: 1 }],
-    ['Gwynn', { hand: 1 }],
-    ['Kofu', { hand: 3 }],
-    ['Naveen', { hand: 6 }],
-    ["Xerosic's Machinations", { oppHand: 6 }],
-    ["Iris's Fighting Spirit", { hand: 3 }],
-  ])('%s: every choice has a legal bot answer', (name, options) => {
-    const { state, id } = setup(name, options);
-    state.players.player.hand.push(cardNamed('Shaymin').id);
-    let current = play(state, id);
-    for (let guard = 0; current.pendingChoice && guard < 5; guard++) {
-      const who = current.pendingChoice.player;
-      const next = applyAction(current, chooseAction(current, who));
-      expect(next).not.toBe(current);
-      current = next;
-    }
-    expect(current.pendingChoice).toBeFalsy();
-  });
+  it('every choice has a legal bot answer', () =>
+    eachRow(
+      [
+        ['Hand Trimmer', { oppHand: 8, hand: 1 }],
+        ['Gwynn', { hand: 1 }],
+        ['Kofu', { hand: 3 }],
+        ['Naveen', { hand: 6 }],
+        ["Xerosic's Machinations", { oppHand: 6 }],
+        ["Iris's Fighting Spirit", { hand: 3 }],
+      ],
+      (name, options) => {
+        const { state, id } = setup(name, options);
+        state.players.player.hand.push(cardNamed('Shaymin').id);
+        let current = play(state, id);
+        for (let guard = 0; current.pendingChoice && guard < 5; guard++) {
+          const who = current.pendingChoice.player;
+          const next = applyAction(current, chooseAction(current, who));
+          expect(next).not.toBe(current);
+          current = next;
+        }
+        expect(current.pendingChoice).toBeFalsy();
+      },
+    ));
 });

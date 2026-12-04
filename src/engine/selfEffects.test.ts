@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction } from './actions';
 import { CARD_LIST } from '../cards/data';
 import {
@@ -11,6 +12,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState } from './types';
+import { eachRow } from '../eachRow';
 
 /** Batch I: self-damage, healing and "switch out the Defending Pokémon" attacks. */
 
@@ -80,11 +82,12 @@ describe('This Pokémon also does N damage to itself', () => {
     ['Wiglett|Aqua Bomb', 20],
     ['Zorua|Take Down', 10],
   ];
-  it.each(rows)('%s: %i to itself', (key, amount) => {
-    const state = attackWith(key);
-    expect(state.players.player.active?.damageCounters).toBe(amount / 10);
-    expect(state.players.bot.active?.damageCounters).toBeGreaterThan(0);
-  });
+  it('does the stated damage to itself', () =>
+    eachRow(rows, (key, amount) => {
+      const state = attackWith(key);
+      expect(state.players.player.active?.damageCounters).toBe(amount / 10);
+      expect(state.players.bot.active?.damageCounters).toBeGreaterThan(0);
+    }));
 });
 
 describe('Heal N damage from this Pokémon', () => {
@@ -101,13 +104,14 @@ describe('Heal N damage from this Pokémon', () => {
     ['Walking Wake|Aurora Gain', 20],
     ['Zarude|Leaf Drain', 20],
   ];
-  it.each(rows)('%s: heals %i', (key, amount) => {
-    const hp = named(key.split('|')[0], key.split('|')[1]).hp!;
-    const start = Math.min(6, hp / 10 - 1);
-    const state = attackWith(key, (s) => (s.players.player.active!.damageCounters = start));
-    expect(state.players.player.active?.damageCounters).toBe(Math.max(0, start - amount / 10));
-    expect(state.players.player.active?.healedTurn).toBe(state.turnNumber - 1);
-  });
+  it('heals the stated damage', () =>
+    eachRow(rows, (key, amount) => {
+      const hp = named(key.split('|')[0], key.split('|')[1]).hp!;
+      const start = Math.min(6, hp / 10 - 1);
+      const state = attackWith(key, (s) => (s.players.player.active!.damageCounters = start));
+      expect(state.players.player.active?.damageCounters).toBe(Math.max(0, start - amount / 10));
+      expect(state.players.player.active?.healedTurn).toBe(state.turnNumber - 1);
+    }));
   it('heals nothing, and no error, when there is no damage', () => {
     expect(attackWith('Lombre|Mega Drain').players.player.active?.damageCounters).toBe(0);
   });
@@ -128,19 +132,23 @@ describe('Heal from your other Pokémon', () => {
     expect(state.players.player.bench[0].damageCounters).toBe(0);
   });
 
-  it.each([
-    ['Dolliv|Nutrients', 40],
-    ['Spritzee|Sweet Scent', 30],
-  ])('%s: heals %i from the one damaged Pokémon', (key, amount) => {
-    const state = attackWith(
-      key,
-      (s) => {
-        s.players.player.bench[0].damageCounters = 7;
+  it('Dolliv and Spritzee heal the one damaged Pokémon', () =>
+    eachRow(
+      [
+        ['Dolliv|Nutrients', 40],
+        ['Spritzee|Sweet Scent', 30],
+      ],
+      (key, amount) => {
+        const state = attackWith(
+          key,
+          (s) => {
+            s.players.player.bench[0].damageCounters = 7;
+          },
+          { bench: ['Solrock'] },
+        );
+        expect(state.players.player.bench[0].damageCounters).toBe(7 - amount / 10);
       },
-      { bench: ['Solrock'] },
-    );
-    expect(state.players.player.bench[0].damageCounters).toBe(7 - amount / 10);
-  });
+    ));
 
   it('asks which Pokémon when two are damaged', () => {
     const state = attackWith(
@@ -157,14 +165,12 @@ describe('Heal from your other Pokémon', () => {
 });
 
 describe("Switch out your opponent's Active Pokémon", () => {
-  it.each(['Cranidos|Push Down', 'Hippopotas|Push Down', 'Yanma|Whirlwind'])(
-    '%s: the Defending Pokémon goes to the Bench, its owner picks',
-    (key) => {
+  it('Push Down and Whirlwind: the Defending Pokémon goes to the Bench, its owner picks', () =>
+    eachRow(['Cranidos|Push Down', 'Hippopotas|Push Down', 'Yanma|Whirlwind'], (key) => {
       const state = attackWith(key);
       expect(state.players.bot.active?.card.name).toBe('Solrock');
       expect(state.players.bot.bench[0]?.card.id).toBe(wall().id);
-    },
-  );
+    }));
   it('with an empty Bench nothing happens', () => {
     const state = attackWith('Yanma|Whirlwind', (s) => (s.players.bot.bench = []));
     expect(state.players.bot.active?.card.id).toBe(wall().id);

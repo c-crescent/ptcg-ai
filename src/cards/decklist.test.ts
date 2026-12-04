@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { CARD_DB, CARD_LIST } from './data';
 import { deckListText, parseDeckList, readDeckList } from './decklist';
 import { OPPONENT_DECKS } from '../opponents';
+import { eachRow } from '../eachRow';
 
 const names = (text: string) => parseDeckList(text).map((id) => CARD_DB[id].name);
 
@@ -34,20 +36,24 @@ describe('deck list import', () => {
     expect(names('1 Ultra Ball TWM 80')).toEqual(['Ultra Ball']);
   });
 
-  it.each([
-    ['1 Poke Pad POR 81', 'Poké Pad'],
-    ['1 boss’s  orders MEG 114', "Boss's Orders"],
-    ['1 Basic {D} Energy MEE 7', 'Darkness Energy'],
-    ['1 Basic Fire Energy', 'Fire Energy'],
-    ['1x Ultra Ball', 'Ultra Ball'],
-    ['1 x Ultra Ball SVI 196', 'Ultra Ball'],
-    ['* 1 Ultra Ball SVI 196', 'Ultra Ball'],
-    ['1 Ultra Ball (SVI 196)', 'Ultra Ball'],
-    ['1 Ultra Ball svi 0196 PH', 'Ultra Ball'],
-    ['1 Fezandipiti ex PR-SV 123', 'Fezandipiti ex'],
-  ])('reads "%s"', (line, name) => {
-    expect(names(line)).toEqual([name]);
-  });
+  it('reads each line format', () =>
+    eachRow(
+      [
+        ['1 Poke Pad POR 81', 'Poké Pad'],
+        ['1 boss’s  orders MEG 114', "Boss's Orders"],
+        ['1 Basic {D} Energy MEE 7', 'Darkness Energy'],
+        ['1 Basic Fire Energy', 'Fire Energy'],
+        ['1x Ultra Ball', 'Ultra Ball'],
+        ['1 x Ultra Ball SVI 196', 'Ultra Ball'],
+        ['* 1 Ultra Ball SVI 196', 'Ultra Ball'],
+        ['1 Ultra Ball (SVI 196)', 'Ultra Ball'],
+        ['1 Ultra Ball svi 0196 PH', 'Ultra Ball'],
+        ['1 Fezandipiti ex PR-SV 123', 'Fezandipiti ex'],
+      ],
+      (line, name) => {
+        expect(names(line)).toEqual([name]);
+      },
+    ));
 
   it('ignores headers and reports the card lines it could not place', () => {
     const result = readDeckList(
@@ -67,13 +73,14 @@ describe('deck list import', () => {
   });
 
   // A deck that is not 60 cards is silently replaced by the starter deck when a game begins.
-  it.each(OPPONENT_DECKS.map((deck) => [deck.name, deck.deckList]))(
-    'imports all 60 cards of the %s deck, guessing none',
-    (_, deckList) => {
-      const result = readDeckList(deckList);
-      expect(result.unmatched).toEqual([]);
-      expect(result.substitutions.filter((substitution) => substitution.guessed)).toEqual([]);
-      expect(result.cards).toHaveLength(60);
-    },
-  );
+  it('imports all 60 cards of every deck, guessing none', () =>
+    eachRow(
+      OPPONENT_DECKS.map((deck) => [deck.name, deck.deckList]),
+      (_, deckList) => {
+        const result = readDeckList(deckList);
+        expect(result.unmatched).toEqual([]);
+        expect(result.substitutions.filter((substitution) => substitution.guessed)).toEqual([]);
+        expect(result.cards).toHaveLength(60);
+      },
+    ));
 });

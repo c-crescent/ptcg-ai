@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, trainerUnavailableReason } from './actions';
 import { searchChoices } from './search';
 import { CARD_DB, CARD_LIST } from '../cards/data';
@@ -12,6 +13,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState } from './types';
+import { eachRow } from '../eachRow';
 
 const grass = basicEnergyOf('Grass')!;
 const fighting = basicEnergyOf('Fighting')!;
@@ -271,25 +273,30 @@ describe("cards that could do nothing can't be played", () => {
     return trainerUnavailableReason(state, 'player', id);
   };
 
-  it.each([
-    'Pokégear 3.0',
-    'Bug Catching Set',
-    'Fighting Gong',
-    'Poké Pad',
-    'Ultra Ball',
-    'Cyrano',
-    'Buddy-Buddy Poffin',
-  ])('%s with an empty deck', (name) => {
-    expect(reason(name, (s) => (s.players.player.deck = []))).toBe('Your deck is empty');
-    expect(reason(name, () => {})).toBeNull();
-  });
+  it('is not playable with an empty deck', () =>
+    eachRow(
+      [
+        'Pokégear 3.0',
+        'Bug Catching Set',
+        'Fighting Gong',
+        'Poké Pad',
+        'Ultra Ball',
+        'Cyrano',
+        'Buddy-Buddy Poffin',
+      ],
+      (name) => {
+        expect(reason(name, (s) => (s.players.player.deck = []))).toBe('Your deck is empty');
+        expect(reason(name, () => {})).toBeNull();
+      },
+    ));
 
-  it.each(['Buddy-Buddy Poffin', 'Precious Trolley'])('%s with a full Bench', (name) => {
-    const full = (s: GameState) => {
-      s.players.player.bench = Array.from({ length: 5 }, () => makeMon(cardNamed('Solrock')));
-    };
-    expect(reason(name, full)).toBe('Your Bench is full');
-  });
+  it('Buddy-Buddy Poffin and Precious Trolley are not playable with a full Bench', () =>
+    eachRow(['Buddy-Buddy Poffin', 'Precious Trolley'], (name) => {
+      const full = (s: GameState) => {
+        s.players.player.bench = Array.from({ length: 5 }, () => makeMon(cardNamed('Solrock')));
+      };
+      expect(reason(name, full)).toBe('Your Bench is full');
+    }));
 
   it("Crushing Hammer with no Energy on the opponent's Pokémon", () => {
     const bare = (s: GameState) => (s.players.bot.active!.energyCards = []);

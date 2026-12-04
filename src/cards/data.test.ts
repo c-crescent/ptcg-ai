@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { CARD_LIST, damageLabel } from './data';
 import type { CardDef } from '../engine/types';
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, attackUnavailableReason, type Action } from './actions';
 import { chooseAction } from '../ai/bot';
 import { CARD_LIST } from '../cards/data';
@@ -14,6 +15,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState, PokemonInPlay } from './types';
+import { eachRow } from '../eachRow';
 
 const plain: CardDef = {
   ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
@@ -88,17 +90,21 @@ describe('Growl (Chikorita)', () => {
 });
 
 describe("attacks that can't be used again", () => {
-  it.each([
-    ['Mega Lucario ex', 'Mega Brave'],
-    ['Riolu', 'Accelerating Stab'],
-  ])('%s: %s not next turn, other attacks still', (name, move) => {
-    const done = attack(game(holder(name, move)), move);
-    const later = nextTurn(done);
-    expect(reason(later, move)).toBe(`Can't use ${move} this turn`);
-    const other = later.players.player.active!.card.attacks!.find((a) => a.name !== move);
-    if (other) expect(reason(later, other.name) ?? '').not.toContain("Can't use");
-    expect(reason(nextTurn(nextTurn(later)), move)).toBeNull();
-  });
+  it('the attack is blocked next turn, the other attacks are not', () =>
+    eachRow(
+      [
+        ['Mega Lucario ex', 'Mega Brave'],
+        ['Riolu', 'Accelerating Stab'],
+      ],
+      (name, move) => {
+        const done = attack(game(holder(name, move)), move);
+        const later = nextTurn(done);
+        expect(reason(later, move)).toBe(`Can't use ${move} this turn`);
+        const other = later.players.player.active!.card.attacks!.find((a) => a.name !== move);
+        if (other) expect(reason(later, other.name) ?? '').not.toContain("Can't use");
+        expect(reason(nextTurn(nextTurn(later)), move)).toBeNull();
+      },
+    ));
 
   it('the bot picks something else instead of getting stuck', () => {
     const done = attack(game(holder('Mega Lucario ex', 'Mega Brave')), 'Mega Brave');

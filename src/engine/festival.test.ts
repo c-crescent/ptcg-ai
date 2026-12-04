@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, type Action } from './actions';
 import { chooseAction } from '../ai/bot';
 import { CARD_LIST } from '../cards/data';
@@ -14,6 +15,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState } from './types';
+import { eachRow } from '../eachRow';
 
 const grass = basicEnergyOf('Grass')!.id;
 const grounds = cardNamed('Festival Grounds').id;
@@ -115,31 +117,32 @@ describe("Rampaging Thunder: can't attack next turn", () => {
     (type) => basicEnergyOf(type)!.id,
   );
 
-  it.each(['its own', 'copied by Night Joker'])('%s', (how) => {
-    let state = game({ stadium: null });
-    if (how === 'its own') {
-      state = withActive(state, 'player', makeMon(zekrom, { energyCards: energy }));
-    } else {
-      const dark = basicEnergyOf('Darkness')!.id;
-      const zoroark = cardNamed("N's Zoroark ex", 'Night Joker');
-      state = withActive(state, 'player', makeMon(zoroark, { energyCards: [dark, dark] }));
-      state = withBench(state, 'player', [makeMon(zekrom)]);
-    }
-    const index = state.players.player.active!.card.attacks!.findIndex((a) =>
-      ['Night Joker', 'Rampaging Thunder'].includes(a.name),
-    );
-    let done = act(state, { type: 'Attack', player: 'player', attackIndex: index });
-    if (done.pendingChoice) {
-      const pick = done.pendingChoice.options.findIndex(
-        (o) => o.kind === 'attack' && zekrom.attacks![o.attackIndex].name === 'Rampaging Thunder',
+  it('its own attack and one copied by Night Joker', () =>
+    eachRow(['its own', 'copied by Night Joker'], (how) => {
+      let state = game({ stadium: null });
+      if (how === 'its own') {
+        state = withActive(state, 'player', makeMon(zekrom, { energyCards: energy }));
+      } else {
+        const dark = basicEnergyOf('Darkness')!.id;
+        const zoroark = cardNamed("N's Zoroark ex", 'Night Joker');
+        state = withActive(state, 'player', makeMon(zoroark, { energyCards: [dark, dark] }));
+        state = withBench(state, 'player', [makeMon(zekrom)]);
+      }
+      const index = state.players.player.active!.card.attacks!.findIndex((a) =>
+        ['Night Joker', 'Rampaging Thunder'].includes(a.name),
       );
-      done = act(done, { type: 'ResolveChoice', player: 'player', picks: [pick] });
-    }
-    expect(dealt(done)).toBe(250);
-    const later = nextTurn(done);
-    const again = applyAction(later, { type: 'Attack', player: 'player', attackIndex: index });
-    expect(again).toBe(later);
-    const after = nextTurn(nextTurn(later));
-    expect(after.players.player.active!.effects ?? []).toEqual([]);
-  });
+      let done = act(state, { type: 'Attack', player: 'player', attackIndex: index });
+      if (done.pendingChoice) {
+        const pick = done.pendingChoice.options.findIndex(
+          (o) => o.kind === 'attack' && zekrom.attacks![o.attackIndex].name === 'Rampaging Thunder',
+        );
+        done = act(done, { type: 'ResolveChoice', player: 'player', picks: [pick] });
+      }
+      expect(dealt(done)).toBe(250);
+      const later = nextTurn(done);
+      const again = applyAction(later, { type: 'Attack', player: 'player', attackIndex: index });
+      expect(again).toBe(later);
+      const after = nextTurn(nextTurn(later));
+      expect(after.players.player.active!.effects ?? []).toEqual([]);
+    }));
 });

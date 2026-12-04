@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../../testGroup';
 import { applyAction, trainerUnavailableReason } from '../actions';
 import { chooseAction } from '../../ai/bot';
 import { CARD_LIST } from '../../cards/data';
@@ -12,6 +13,7 @@ import {
   withBench,
 } from '../testUtils';
 import type { CardDef, GameState, PlayerId } from '../types';
+import { eachRow } from '../../eachRow';
 
 const base: CardDef = {
   ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
@@ -261,24 +263,28 @@ describe("Team Rocket's Giovanni / Lisia's Appeal", () => {
 });
 
 describe('the bot with these cards', () => {
-  it.each([
-    'Repel',
-    'Prime Catcher',
-    'Scramble Switch',
-    "Zinnia's Trust",
-    "N's Plan",
-    'Scoop Up Cyclone',
-  ])('%s: every choice has a legal bot answer', (name) => {
-    const { state, id } = setup(name);
-    state.players.player.bench[0].energyCards = [fire];
-    state.players.player.active!.energyCards = [water];
-    let current = play(state, id);
-    for (let guard = 0; current.pendingChoice && guard < 5; guard++) {
-      const who = current.pendingChoice.player;
-      const next = applyAction(current, chooseAction(current, who));
-      expect(next).not.toBe(current);
-      current = next;
-    }
-    expect(current.pendingChoice).toBeFalsy();
-  });
+  it('every choice has a legal bot answer', () =>
+    eachRow(
+      [
+        'Repel',
+        'Prime Catcher',
+        'Scramble Switch',
+        "Zinnia's Trust",
+        "N's Plan",
+        'Scoop Up Cyclone',
+      ],
+      (name) => {
+        const { state, id } = setup(name);
+        state.players.player.bench[0].energyCards = [fire];
+        state.players.player.active!.energyCards = [water];
+        let current = play(state, id);
+        for (let guard = 0; current.pendingChoice && guard < 5; guard++) {
+          const who = current.pendingChoice.player;
+          const next = applyAction(current, chooseAction(current, who));
+          expect(next).not.toBe(current);
+          current = next;
+        }
+        expect(current.pendingChoice).toBeFalsy();
+      },
+    ));
 });

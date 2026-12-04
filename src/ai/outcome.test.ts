@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction } from '../engine/actions';
 import { ATTACK_EFFECTS } from '../engine/effects';
 import { CARD_DB, CARD_LIST } from '../cards/data';
@@ -16,6 +17,7 @@ import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { actingPlayer, chooseAction } from './bot';
 import { attackOutcome } from './outcome';
 import { usableAttacks } from './situation';
+import { eachRow } from '../eachRow';
 
 const dummy = (hp: number, prizeValue = 1, tags?: string[]): PokemonInPlay =>
   makeMon({
@@ -82,21 +84,25 @@ describe('chosen damage', () => {
     ]);
   });
 
-  it.each(chosen)('%s: the estimate is what happens when it is used', (key) => {
-    const [name, attack] = key.split('|');
-    // Frail Pokémon ex on the Bench, so every one the attack reaches is Knocked Out.
-    const frail = () => dummy(10, 2, ['ex']);
-    const state = game(name, attack, dummy(990), [frail(), frail(), frail(), dummy(990)]);
-    state.players.bot.prizes = [...state.players.bot.prizes, ...state.players.bot.deck.slice(0, 6)];
-    const expected = outcome(state, attack).prizes;
-    expect(expected).toBeGreaterThan(0);
-    // Only this attack, so the bot uses it.
-    state.players.bot.active!.card = {
-      ...state.players.bot.active!.card,
-      attacks: state.players.bot.active!.card.attacks!.filter((a) => a.name === attack),
-    };
-    expect(play(state)).toBe(expected);
-  });
+  it('for each chosen-target attack, the estimate is what happens when it is used', () =>
+    eachRow(chosen, (key) => {
+      const [name, attack] = key.split('|');
+      // Frail Pokémon ex on the Bench, so every one the attack reaches is Knocked Out.
+      const frail = () => dummy(10, 2, ['ex']);
+      const state = game(name, attack, dummy(990), [frail(), frail(), frail(), dummy(990)]);
+      state.players.bot.prizes = [
+        ...state.players.bot.prizes,
+        ...state.players.bot.deck.slice(0, 6),
+      ];
+      const expected = outcome(state, attack).prizes;
+      expect(expected).toBeGreaterThan(0);
+      // Only this attack, so the bot uses it.
+      state.players.bot.active!.card = {
+        ...state.players.bot.active!.card,
+        attacks: state.players.bot.active!.card.attacks!.filter((a) => a.name === attack),
+      };
+      expect(play(state)).toBe(expected);
+    }));
 
   it('takes the Pokémon worth the most Prizes among those it can Knock Out', () => {
     const state = game('Cacturne', 'Linear Attack', dummy(990), [dummy(20, 1), dummy(30, 2)]);

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, beginSearch } from './actions';
 import { matchesFilter, searchChoices, searchLimits, sortChoices } from './search';
 import { chooseSearchAction, runBotSearch } from '../ai/bot';

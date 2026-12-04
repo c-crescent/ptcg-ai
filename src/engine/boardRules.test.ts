@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { stadiumEffectUnavailableReason } from './abilities';
 import { applyAction, canEvolve, type Action } from './actions';
 import { chooseAction } from '../ai/bot';
@@ -17,6 +18,7 @@ import {
   withHand,
 } from './testUtils';
 import type { CardDef, GameState, PokemonInPlay } from './types';
+import { eachRow } from '../eachRow';
 
 const fire = basicEnergyOf('Fire')!.id;
 const water = basicEnergyOf('Water')!.id;
@@ -164,17 +166,18 @@ describe('Powerglass', () => {
   const answer = (state: GameState, picks: number[]) =>
     act(state, { type: 'ResolveChoice', player: state.pendingChoice!.player, picks });
 
-  it.each(['ending the turn', 'attacking'])('offers a Basic Energy when %s', (how) => {
-    const state = withDiscard();
-    const asked =
-      how === 'attacking' ? attack(state) : act(state, { type: 'EndTurn', player: 'player' });
-    expect(asked.pendingChoice).toMatchObject({ source: 'Powerglass', min: 0 });
-    expect(asked.turn).toBe('player');
-    const done = answer(asked, [0]);
-    expect(done.players.player.active!.energyCards).toEqual([water]);
-    expect(done.turn).toBe('bot');
-    expect(answer(asked, []).turn).toBe('bot'); // may be declined
-  });
+  it('offers a Basic Energy when ending the turn and when attacking', () =>
+    eachRow(['ending the turn', 'attacking'], (how) => {
+      const state = withDiscard();
+      const asked =
+        how === 'attacking' ? attack(state) : act(state, { type: 'EndTurn', player: 'player' });
+      expect(asked.pendingChoice).toMatchObject({ source: 'Powerglass', min: 0 });
+      expect(asked.turn).toBe('player');
+      const done = answer(asked, [0]);
+      expect(done.players.player.active!.energyCards).toEqual([water]);
+      expect(done.turn).toBe('bot');
+      expect(answer(asked, []).turn).toBe('bot'); // may be declined
+    }));
 
   it('only in the Active Spot, with something to take', () => {
     const benched = withDiscard(makeMon(plain));

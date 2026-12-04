@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, trainerUnavailableReason, type Action } from './actions';
 import { botChoicePicks } from './effects';
 import { CARD_LIST } from '../cards/data';
@@ -14,6 +15,7 @@ import {
   withHand,
 } from './testUtils';
 import type { CardDef, GameState, PokemonInPlay } from './types';
+import { eachRow } from '../eachRow';
 
 const plain: CardDef = {
   ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
@@ -162,14 +164,18 @@ describe("a boost lasts for both of Festival Lead's attacks", () => {
   const again = (state: GameState) =>
     act(state, { type: 'ResolveConfirm', player: 'player', yes: true });
 
-  it.each([
-    ["Black Belt's Training", 80],
-    ['Kieran', 70],
-  ])('%s', (card, each) => {
-    const first = festival(card);
-    expect(first.players.bot.active!.damageCounters * 10).toBe(each);
-    expect(again(first).players.bot.active!.damageCounters * 10).toBe(each * 2);
-  });
+  it('each boost card applies to both attacks', () =>
+    eachRow(
+      [
+        ["Black Belt's Training", 80],
+        ['Kieran', 70],
+      ],
+      (card, each) => {
+        const first = festival(card);
+        expect(first.players.bot.active!.damageCounters * 10).toBe(each);
+        expect(again(first).players.bot.active!.damageCounters * 10).toBe(each * 2);
+      },
+    ));
 
   it('also against the new Active after the first attack Knocks Out', () => {
     // 80 only with the boost, so this Knock Out is the boost's doing too.

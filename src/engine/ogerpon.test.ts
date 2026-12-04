@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, retreatUnavailableReason, type Action } from './actions';
 import { ATTACK_EFFECTS, botChoicePicks } from './effects';
 import { CARD_LIST } from '../cards/data';
@@ -12,6 +13,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState } from './types';
+import { eachRow } from '../eachRow';
 
 const water = basicEnergyOf('Water')!.id;
 const fire = basicEnergyOf('Fire')!.id;
@@ -78,23 +80,24 @@ describe('Wellspring Mask Ogerpon ex', () => {
     expect(done.turn).toBe('bot');
   });
 
-  it.each([1, 2])('with only %i Energy attached, all of it is what pays', (count) => {
-    // No card built yet lets it attack with fewer than 3, so the effect is run by itself.
-    const state = game([water, fire].slice(0, count));
-    const attacker = state.players.player.active!;
-    ATTACK_EFFECTS['Wellspring Mask Ogerpon ex|Torrential Pump'].after!({
-      state,
-      player: 'player',
-      opponent: 'bot',
-      attacker,
-      defender: state.players.bot.active!,
-      attack: ogerpon.attacks![attackIndex('Torrential Pump')],
-    });
-    const picks = Array.from({ length: count }, (_, index) => index);
-    // With one card the "choice" is still optional, so it waits either way.
-    expect(state.pendingChoice).toMatchObject({ min: 0, energyCost: count });
-    expect(answer(state, picks).players.player.active!.energyCards).toEqual([]);
-  });
+  it('with only 1 or 2 Energy attached, all of it is what pays', () =>
+    eachRow([1, 2], (count) => {
+      // No card built yet lets it attack with fewer than 3, so the effect is run by itself.
+      const state = game([water, fire].slice(0, count));
+      const attacker = state.players.player.active!;
+      ATTACK_EFFECTS['Wellspring Mask Ogerpon ex|Torrential Pump'].after!({
+        state,
+        player: 'player',
+        opponent: 'bot',
+        attacker,
+        defender: state.players.bot.active!,
+        attack: ogerpon.attacks![attackIndex('Torrential Pump')],
+      });
+      const picks = Array.from({ length: count }, (_, index) => index);
+      // With one card the "choice" is still optional, so it waits either way.
+      expect(state.pendingChoice).toMatchObject({ min: 0, energyCost: count });
+      expect(answer(state, picks).players.player.active!.energyCards).toEqual([]);
+    }));
 
   it('with no Energy attached, nothing is asked', () => {
     const state = game([]);

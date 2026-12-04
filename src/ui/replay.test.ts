@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, createInitialState, type Action } from '../engine/actions';
 import type { GameState } from '../engine/types';
 import { actingPlayer, chooseAction, runBotSearch, runBotSetup } from '../ai/bot';

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { abilityUnavailableReason } from './abilities';
 import { applyAction, canPayCost, type Action } from './actions';
 import { CARD_LIST } from '../cards/data';

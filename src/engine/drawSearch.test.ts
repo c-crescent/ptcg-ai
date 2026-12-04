@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, attackUnavailableReason } from './actions';
 import { CARD_LIST } from '../cards/data';
 import {
@@ -12,6 +13,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState } from './types';
+import { eachRow } from '../eachRow';
 
 /** Batch K1: attacks that draw cards or search the deck. */
 
@@ -86,11 +88,12 @@ describe('draw', () => {
     ["Marnie's Impidimp|Filch", 1],
     ['Rowlet|Add On', 1],
   ];
-  it.each(rows)('%s draws %i', (key, count) => {
-    const state = attackWith(key, (s) => (s.players.player.hand = []));
-    // The bot's turn starts after the attack; the player's hand only holds what was drawn.
-    expect(handOf(state)).toHaveLength(count);
-  });
+  it('draws the stated number of cards', () =>
+    eachRow(rows, (key, count) => {
+      const state = attackWith(key, (s) => (s.players.player.hand = []));
+      // The bot's turn starts after the attack; the player's hand only holds what was drawn.
+      expect(handOf(state)).toHaveLength(count);
+    }));
 
   it('Comfey: each player draws 3', () => {
     const { state: before } = setUp('Comfey|Flower Shower');
@@ -101,55 +104,73 @@ describe('draw', () => {
     expect(state.players.bot.hand.length).toBe(botHand + 3 + 1);
   });
 
-  it.each([
-    ['Decidueye|Stock Up on Feathers', 7],
-    ['Jirachi ex|Wish Granter', 7],
-  ])('%s: draws until %i cards in hand', (key, size) => {
-    const state = attackWith(key, (s) => (s.players.player.hand = [fire, fire]));
-    expect(handOf(state)).toHaveLength(size);
-    expect(attackWith(key, (s) => (s.players.player.hand = filler(9)))).toBeTruthy();
-  });
+  it('draws until 7 cards in hand', () =>
+    eachRow(
+      [
+        ['Decidueye|Stock Up on Feathers', 7],
+        ['Jirachi ex|Wish Granter', 7],
+      ],
+      (key, size) => {
+        const state = attackWith(key, (s) => (s.players.player.hand = [fire, fire]));
+        expect(handOf(state)).toHaveLength(size);
+        expect(attackWith(key, (s) => (s.players.player.hand = filler(9)))).toBeTruthy();
+      },
+    ));
 
-  it.each([
-    ['Blissey ex|Return', 6],
-    ["Cynthia's Garchomp ex|Corkscrew Dive", 6],
-    ['Tornadus|Corkscrew Dive', 6],
-    ['Mismagius ex|Hexa-Magic', 6],
-    ['Deoxys|Psyspeed', 5],
-  ])('%s: "you may" draw until %i, asked first', (key, size) => {
-    const asked = attackWith(key, (s) => (s.players.player.hand = [fire]));
-    expect(asked.pendingConfirm).toBeTruthy();
-    expect(handOf(attackWith(key, (s) => (s.players.player.hand = [fire]), true))).toHaveLength(
-      size,
-    );
-    expect(handOf(attackWith(key, (s) => (s.players.player.hand = [fire]), false))).toHaveLength(1);
-  });
+  it('"you may" draw until N, asked first', () =>
+    eachRow(
+      [
+        ['Blissey ex|Return', 6],
+        ["Cynthia's Garchomp ex|Corkscrew Dive", 6],
+        ['Tornadus|Corkscrew Dive', 6],
+        ['Mismagius ex|Hexa-Magic', 6],
+        ['Deoxys|Psyspeed', 5],
+      ],
+      (key, size) => {
+        const asked = attackWith(key, (s) => (s.players.player.hand = [fire]));
+        expect(asked.pendingConfirm).toBeTruthy();
+        expect(handOf(attackWith(key, (s) => (s.players.player.hand = [fire]), true))).toHaveLength(
+          size,
+        );
+        expect(
+          handOf(attackWith(key, (s) => (s.players.player.hand = [fire]), false)),
+        ).toHaveLength(1);
+      },
+    ));
 
-  it.each([
-    ['Raging Bolt ex|Burst Roar', 6],
-    ['Tapu Koko|Fast Flight', 5],
-  ])('%s: discards the hand and draws %i', (key, count) => {
-    const state = attackWith(key, (s) => {
-      s.players.player.hand = [named('Ultra Ball').id];
-      s.players.player.discard = [];
-    });
-    expect(handOf(state)).toHaveLength(count);
-    expect(state.players.player.discard).toContain(named('Ultra Ball').id);
-  });
+  it('discards the hand and draws 6 or 5', () =>
+    eachRow(
+      [
+        ['Raging Bolt ex|Burst Roar', 6],
+        ['Tapu Koko|Fast Flight', 5],
+      ],
+      (key, count) => {
+        const state = attackWith(key, (s) => {
+          s.players.player.hand = [named('Ultra Ball').id];
+          s.players.player.discard = [];
+        });
+        expect(handOf(state)).toHaveLength(count);
+        expect(state.players.player.discard).toContain(named('Ultra Ball').id);
+      },
+    ));
 });
 
 describe('"If you go first, you can use this attack during your first turn"', () => {
-  it.each([
-    'Tapu Koko|Fast Flight',
-    'Delibird|Quick Gift',
-    'Exeggcute|Precocious Evolution',
-    'Raikou ex|Thunder-Clad',
-    'Volbeat|Quick Sign',
-  ])('%s can be used on turn 1', (key) => {
-    const { state, index } = setUp(key, undefined, 1);
-    expect(state.turnNumber).toBe(1);
-    expect(attackUnavailableReason(state, 'player', index)).toBeNull();
-  });
+  it('these attacks can be used on turn 1', () =>
+    eachRow(
+      [
+        'Tapu Koko|Fast Flight',
+        'Delibird|Quick Gift',
+        'Exeggcute|Precocious Evolution',
+        'Raikou ex|Thunder-Clad',
+        'Volbeat|Quick Sign',
+      ],
+      (key) => {
+        const { state, index } = setUp(key, undefined, 1);
+        expect(state.turnNumber).toBe(1);
+        expect(attackUnavailableReason(state, 'player', index)).toBeNull();
+      },
+    ));
 
   it('other attacks still cannot', () => {
     const { state, index } = setUp('Binacle|Double Draw', undefined, 1);
@@ -189,24 +210,25 @@ describe('searches into the hand', () => {
     ['Serperior ex|Command the Grass', 3, item, null],
     ['Delibird|Quick Gift', 1, item, null],
   ];
-  it.each(rows)('%s: up to %i', (key, max, good, bad) => {
-    const cards = [good, ...(bad ? [bad] : []), ...filler(3)];
-    const asked = attackWith(key, deck(...cards));
-    expect(asked.pendingSearch?.max).toBe(max);
-    expect(asked.pendingSearch?.destination).toBe('hand');
-    const hand = asked.players.player.hand.length;
-    const index = asked.players.player.deck.indexOf(good);
-    const done = applyAction(asked, { type: 'ResolveSearch', player: 'player', picks: [index] });
-    expect(done.players.player.hand).toHaveLength(hand + 1);
-    if (bad) {
-      const refused = applyAction(asked, {
-        type: 'ResolveSearch',
-        player: 'player',
-        picks: [asked.players.player.deck.indexOf(bad)],
-      });
-      expect(refused.pendingSearch).not.toBeNull();
-    }
-  });
+  it('into the hand: the right cards, up to the limit', () =>
+    eachRow(rows, (key, max, good, bad) => {
+      const cards = [good, ...(bad ? [bad] : []), ...filler(3)];
+      const asked = attackWith(key, deck(...cards));
+      expect(asked.pendingSearch?.max).toBe(max);
+      expect(asked.pendingSearch?.destination).toBe('hand');
+      const hand = asked.players.player.hand.length;
+      const index = asked.players.player.deck.indexOf(good);
+      const done = applyAction(asked, { type: 'ResolveSearch', player: 'player', picks: [index] });
+      expect(done.players.player.hand).toHaveLength(hand + 1);
+      if (bad) {
+        const refused = applyAction(asked, {
+          type: 'ResolveSearch',
+          player: 'player',
+          picks: [asked.players.player.deck.indexOf(bad)],
+        });
+        expect(refused.pendingSearch).not.toBeNull();
+      }
+    }));
 
   it('Heatmor takes [R] Basic Energy as well', () => {
     const asked = attackWith('Heatmor|Licking Catch', deck(fire, named('Solrock').id));
@@ -230,40 +252,45 @@ describe('searches onto the Bench', () => {
     ['Volbeat|Quick Sign', 2, 'Solrock'],
     ['Rotom|Roto Call', 5, 'Rotom'],
   ];
-  it.each(rows)('%s: up to %i', (key, max, name) => {
-    const card =
-      CARD_LIST.find((c) => c.name === name && (c.subtypes ?? []).includes('Basic')) ??
-      CARD_LIST.find((c) => c.name === name)!;
-    const asked = attackWith(key, deck(...Array(6).fill(card.id), ...filler(2)));
-    expect(asked.pendingSearch?.destination).toBe('bench');
-    const picks = asked.players.player.deck
-      .map((id, i) => (id === card.id ? i : -1))
-      .filter((i) => i >= 0)
-      .slice(0, max);
-    const done = applyAction(asked, { type: 'ResolveSearch', player: 'player', picks });
-    // Non-Basic Pokémon (Lampent, Charjabug) can't be put onto the Bench by a search.
-    const basic = (card.subtypes ?? []).includes('Basic');
-    expect(done.players.player.bench).toHaveLength(basic ? max : 0);
-  });
+  it('onto the Bench: up to the limit, Basic Pokémon only', () =>
+    eachRow(rows, (key, max, name) => {
+      const card =
+        CARD_LIST.find((c) => c.name === name && (c.subtypes ?? []).includes('Basic')) ??
+        CARD_LIST.find((c) => c.name === name)!;
+      const asked = attackWith(key, deck(...Array(6).fill(card.id), ...filler(2)));
+      expect(asked.pendingSearch?.destination).toBe('bench');
+      const picks = asked.players.player.deck
+        .map((id, i) => (id === card.id ? i : -1))
+        .filter((i) => i >= 0)
+        .slice(0, max);
+      const done = applyAction(asked, { type: 'ResolveSearch', player: 'player', picks });
+      // Non-Basic Pokémon (Lampent, Charjabug) can't be put onto the Bench by a search.
+      const basic = (card.subtypes ?? []).includes('Basic');
+      expect(done.players.player.bench).toHaveLength(basic ? max : 0);
+    }));
 });
 
 describe('evolving this Pokémon from the deck', () => {
-  it.each([
-    ['Dwebble|Ascension', 'Crustle'],
-    ['Misdreavus|Ascension', 'Mismagius'],
-    ["Team Rocket's Pupitar|Explosive Ascension", "Team Rocket's Tyranitar"],
-    ['Exeggcute|Precocious Evolution', 'Exeggutor'],
-  ])('%s evolves into %s', (key, into) => {
-    const evolution = CARD_LIST.find((c) => c.evolvesFrom === key.split('|')[0])!;
-    expect(into).toBeTruthy();
-    const asked = attackWith(key, deck(evolution.id, ...filler(3)));
-    const done = applyAction(asked, {
-      type: 'ResolveSearch',
-      player: 'player',
-      picks: [asked.players.player.deck.indexOf(evolution.id)],
-    });
-    expect(done.players.player.active?.card.id).toBe(evolution.id);
-  });
+  it('evolves this Pokémon from the deck', () =>
+    eachRow(
+      [
+        ['Dwebble|Ascension', 'Crustle'],
+        ['Misdreavus|Ascension', 'Mismagius'],
+        ["Team Rocket's Pupitar|Explosive Ascension", "Team Rocket's Tyranitar"],
+        ['Exeggcute|Precocious Evolution', 'Exeggutor'],
+      ],
+      (key, into) => {
+        const evolution = CARD_LIST.find((c) => c.evolvesFrom === key.split('|')[0])!;
+        expect(into).toBeTruthy();
+        const asked = attackWith(key, deck(evolution.id, ...filler(3)));
+        const done = applyAction(asked, {
+          type: 'ResolveSearch',
+          player: 'player',
+          picks: [asked.players.player.deck.indexOf(evolution.id)],
+        });
+        expect(done.players.player.active?.card.id).toBe(evolution.id);
+      },
+    ));
 });
 
 describe('Energy from the deck', () => {
@@ -275,18 +302,22 @@ describe('Energy from the deck', () => {
     return applyAction(state, { type: 'ResolveSearch', player: 'player', picks: used });
   };
 
-  it.each([
-    ['Exeggcute|Jam-Packed', 'Grass'],
-    ['Quilladin|Leafy Charge', 'Grass'],
-    ['Zacian ex|Steel Armament', 'Metal'],
-    ['Raikou ex|Thunder-Clad', 'Lightning'],
-  ] as const)('%s attaches a %s Energy to itself', (key, type) => {
-    const energy = basicEnergyOf(type)!.id;
-    const asked = attackWith(key, deck(energy, ...filler(3)));
-    const before = asked.players.player.active!.energyCards.length;
-    const done = take(asked, [energy]);
-    expect(done.players.player.active!.energyCards.length).toBe(before + 1);
-  });
+  it('attaches an Energy of its type to itself', () =>
+    eachRow(
+      [
+        ['Exeggcute|Jam-Packed', 'Grass'],
+        ['Quilladin|Leafy Charge', 'Grass'],
+        ['Zacian ex|Steel Armament', 'Metal'],
+        ['Raikou ex|Thunder-Clad', 'Lightning'],
+      ] as const,
+      (key, type) => {
+        const energy = basicEnergyOf(type)!.id;
+        const asked = attackWith(key, deck(energy, ...filler(3)));
+        const before = asked.players.player.active!.energyCards.length;
+        const done = take(asked, [energy]);
+        expect(done.players.player.active!.energyCards.length).toBe(before + 1);
+      },
+    ));
 
   it('Okidogi ex: Poisoned only when it attached Energy', () => {
     const dark = basicEnergyOf('Darkness')!.id;

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction } from './actions';
 import { CARD_LIST } from '../cards/data';
 import {
@@ -12,6 +13,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState } from './types';
+import { eachRow } from '../eachRow';
 
 /** Batch J: attacks that count or use the discard pile. */
 
@@ -86,14 +88,15 @@ describe('damage from the discard pile', () => {
     ],
     ['Kyogre|Riptide', [water, water, fire], [], () => 40],
   ];
-  it.each(rows)('%s', (key, mine, theirs, expected) => {
-    const state = attackWith(key, (s) => {
-      s.players.player.discard = [...mine];
-      s.players.bot.discard = [...theirs];
-    });
-    const base = printed(key);
-    expect(dealt(state)).toBe(expected(base));
-  });
+  it('damage counted from the discard piles', () =>
+    eachRow(rows, (key, mine, theirs, expected) => {
+      const state = attackWith(key, (s) => {
+        s.players.player.discard = [...mine];
+        s.players.bot.discard = [...theirs];
+      });
+      const base = printed(key);
+      expect(dealt(state)).toBe(expected(base));
+    }));
 
   it('Dartrix: 20 for each Pokémon in the discard pile that has United Wings', () => {
     const carrier = CARD_LIST.find((c) =>
@@ -131,25 +134,29 @@ describe('damage from the discard pile', () => {
 });
 
 describe('Pokémon from the discard pile onto the Bench', () => {
-  it.each([
-    [
-      'Duskull|Come and Get You',
-      ['Duskull', 'Duskull', 'Duskull', 'Duskull', 'Solrock'],
-      'Duskull',
-    ],
-    ["Kingdra ex|King's Order", ['Kyogre', 'Kyogre', 'Kyogre', 'Kyogre', 'Solrock'], 'Kyogre'],
-  ])('%s: up to 3, never more', (key, discard, name) => {
-    const asked = attackWith(key, (s) => (s.players.player.discard = ids(...discard)));
-    expect(asked.pendingChoice?.max).toBe(3);
-    const all = asked.pendingChoice!.options.map((_, i) => i);
-    const done = applyAction(asked, {
-      type: 'ResolveChoice',
-      player: 'player',
-      picks: all.slice(0, 3),
-    });
-    expect(done.players.player.bench.map((p) => p.card.name)).toEqual([name, name, name]);
-    expect(done.players.player.discard).toHaveLength(2);
-  });
+  it('Duskull and Kingdra ex: up to 3, never more', () =>
+    eachRow(
+      [
+        [
+          'Duskull|Come and Get You',
+          ['Duskull', 'Duskull', 'Duskull', 'Duskull', 'Solrock'],
+          'Duskull',
+        ],
+        ["Kingdra ex|King's Order", ['Kyogre', 'Kyogre', 'Kyogre', 'Kyogre', 'Solrock'], 'Kyogre'],
+      ],
+      (key, discard, name) => {
+        const asked = attackWith(key, (s) => (s.players.player.discard = ids(...discard)));
+        expect(asked.pendingChoice?.max).toBe(3);
+        const all = asked.pendingChoice!.options.map((_, i) => i);
+        const done = applyAction(asked, {
+          type: 'ResolveChoice',
+          player: 'player',
+          picks: all.slice(0, 3),
+        });
+        expect(done.players.player.bench.map((p) => p.card.name)).toEqual([name, name, name]);
+        expect(done.players.player.discard).toHaveLength(2);
+      },
+    ));
 
   it('Salamence ex: [N] Pokémon', () => {
     const dragon = CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.type === 'Dragon')!;
@@ -184,18 +191,22 @@ describe('Pokémon from the discard pile onto the Bench', () => {
 });
 
 describe('Energy from the discard pile', () => {
-  it.each([
-    ['Regice ex|Regi Charge', water, fire],
-    ['Regirock ex|Regi Charge', basicEnergyOf('Fighting')!.id, fire],
-  ])('%s: up to 2 of its own type, to itself', (key, good, bad) => {
-    const asked = attackWith(key, (s) => (s.players.player.discard = [good, good, good, bad]));
-    expect(asked.pendingChoice?.options).toHaveLength(3);
-    expect(asked.pendingChoice?.max).toBe(2);
-    const before = asked.players.player.active!.energyCards.length;
-    const done = applyAction(asked, { type: 'ResolveChoice', player: 'player', picks: [0, 1] });
-    expect(done.players.player.active!.energyCards.length).toBe(before + 2);
-    expect(done.players.player.discard).toEqual([good, bad]);
-  });
+  it('Regi Charge: up to 2 of its own type, to itself', () =>
+    eachRow(
+      [
+        ['Regice ex|Regi Charge', water, fire],
+        ['Regirock ex|Regi Charge', basicEnergyOf('Fighting')!.id, fire],
+      ],
+      (key, good, bad) => {
+        const asked = attackWith(key, (s) => (s.players.player.discard = [good, good, good, bad]));
+        expect(asked.pendingChoice?.options).toHaveLength(3);
+        expect(asked.pendingChoice?.max).toBe(2);
+        const before = asked.players.player.active!.energyCards.length;
+        const done = applyAction(asked, { type: 'ResolveChoice', player: 'player', picks: [0, 1] });
+        expect(done.players.player.active!.energyCards.length).toBe(before + 2);
+        expect(done.players.player.discard).toEqual([good, bad]);
+      },
+    ));
 
   it('Morpeko: any Basic Energy, placed one by one on any of your Pokémon', () => {
     const asked = attackWith(

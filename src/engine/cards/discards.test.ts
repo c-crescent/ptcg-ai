@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../../testGroup';
 import { applyAction, trainerUnavailableReason } from '../actions';
 import { chooseAction } from '../../ai/bot';
 import { CARD_DB, CARD_LIST } from '../../cards/data';
@@ -14,6 +15,7 @@ import {
   withBench,
 } from '../testUtils';
 import type { CardDef, GameState, PlayerId } from '../types';
+import { eachRow } from '../../eachRow';
 
 const base: CardDef = {
   ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
@@ -207,9 +209,8 @@ describe('lasting Trainer effects', () => {
 });
 
 describe('the bot with these cards', () => {
-  it.each(['Enhanced Hammer', 'Tool Scrapper', 'Ruffian', 'Rust Syndicate Grunt'])(
-    '%s: every choice has a legal bot answer',
-    (name) => {
+  it('every choice has a legal bot answer', () =>
+    eachRow(['Enhanced Hammer', 'Tool Scrapper', 'Ruffian', 'Rust Syndicate Grunt'], (name) => {
       const { state, id } = setup(name);
       state.players.bot.active!.energyCards = [special, special2, fire];
       state.players.bot.active!.tools = [tool];
@@ -222,6 +223,5 @@ describe('the bot with these cards', () => {
         current = next;
       }
       expect(current.pendingChoice).toBeFalsy();
-    },
-  );
+    }));
 });

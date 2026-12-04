@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { allowlist, entryId, scanMissing } from '../../scripts/missing-effects.mjs';
 
 // Every card with rules text needs engine code. `scripts/missing-effects.allow.json` lists the cards still to

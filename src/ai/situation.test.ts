@@ -19,6 +19,7 @@ import { mayBench } from './needs';
 import { knocksOut, usableAttacks } from './situation';
 import { DECK_STRATEGIES } from './strategy/decks';
 import { GENERAL_STRATEGY } from './strategy/general';
+import { eachRow } from '../eachRow';
 
 const written = DECK_STRATEGIES.slice();
 const lucario = {
@@ -97,17 +98,18 @@ describe('gusting for the game', () => {
   const winning = (plan: boolean) =>
     game({ hand: ["Boss's Orders"], theirBench: [dummy(990, 1), dummy(60, 2)], prizes: 2, plan });
 
-  it.each([true, false])('plays Boss, drags up the 2-Prizer and wins (plan: %s)', (plan) => {
-    let state = winning(plan);
-    const boss = chooseAction(state, 'bot');
-    expect(boss).toMatchObject({ type: 'UseTrainer', cardId: id("Boss's Orders") });
-    state = applyAction(state, boss);
-    const pick = chooseAction(state, 'bot');
-    expect(pick).toMatchObject({ type: 'ResolveChoice', picks: [1] });
-    state = applyAction(state, pick);
-    state = applyAction(state, chooseAction(state, 'bot'));
-    expect(state.winner).toBe('bot');
-  });
+  it('plays Boss, drags up the 2-Prizer and wins, with or without a plan', () =>
+    eachRow([true, false], (plan) => {
+      let state = winning(plan);
+      const boss = chooseAction(state, 'bot');
+      expect(boss).toMatchObject({ type: 'UseTrainer', cardId: id("Boss's Orders") });
+      state = applyAction(state, boss);
+      const pick = chooseAction(state, 'bot');
+      expect(pick).toMatchObject({ type: 'ResolveChoice', picks: [1] });
+      state = applyAction(state, pick);
+      state = applyAction(state, chooseAction(state, 'bot'));
+      expect(state.winner).toBe('bot');
+    }));
 
   it("keeps Boss when there's nothing to gain", () => {
     const state = game({ hand: ["Boss's Orders"], prizes: 2 });

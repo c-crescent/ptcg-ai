@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, attackUnavailableReason, type Action } from './actions';
 import { chooseAction } from '../ai/bot';
 import { CARD_LIST } from '../cards/data';
@@ -13,6 +14,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState, PokemonInPlay } from './types';
+import { eachRow } from '../eachRow';
 
 const psychic = basicEnergyOf('Psychic')!.id;
 const dark = basicEnergyOf('Darkness')!.id;
@@ -107,15 +109,19 @@ describe('Seek Inspiration (Slowking)', () => {
     expect(done.players.player.discard).toContain(cardNamed('Annihilape', 'Tantrum').id);
   });
 
-  it.each([
-    ['a Pokémon with a Rule Box', cardNamed('Latias ex', 'Eon Blade')],
-    ['an Energy', basicEnergyOf('Fire')!],
-  ])('%s is only discarded', (_, top) => {
-    const done = seek(top);
-    expect(done.players.player.discard).toContain(top.id);
-    expect(dealt(done)).toBe(0);
-    expect(done.turn).toBe('bot');
-  });
+  it('the top card is only discarded', () =>
+    eachRow(
+      [
+        ['a Pokémon with a Rule Box', cardNamed('Latias ex', 'Eon Blade')],
+        ['an Energy', basicEnergyOf('Fire')!],
+      ],
+      (_, top) => {
+        const done = seek(top);
+        expect(done.players.player.discard).toContain(top.id);
+        expect(dealt(done)).toBe(0);
+        expect(done.turn).toBe('bot');
+      },
+    ));
 
   it('a copied attack may ask its own question before the turn ends', () => {
     const asked = choose(seek(cardNamed('Slowpoke', 'Dangle Tail')), 'Dangle Tail');
@@ -138,9 +144,8 @@ describe('Seek Inspiration (Slowking)', () => {
     expect(chooseAction(asked, 'player').type).toBe('ResolveConfirm');
   });
 
-  it.each([0, 1, 2])(
-    'Metallic Hammer with %i Metal Energy: yes still adds 150 and discards what there is',
-    (count) => {
+  it('Metallic Hammer with 1 or 2 Metal Energy: yes still adds 150 and discards what there is', () =>
+    eachRow([0, 1, 2], (count) => {
       const extra = Array.from({ length: count }, () => metal);
       const asked = choose(
         seek(cardNamed('Metagross', 'Metallic Hammer'), extra),
@@ -151,8 +156,7 @@ describe('Seek Inspiration (Slowking)', () => {
       expect(dealt(done)).toBe(300);
       expect(done.players.player.active!.energyCards).toEqual(energyFor(['Psychic', 'Colorless']));
       expect(done.players.player.discard.filter((id) => id === metal)).toHaveLength(count);
-    },
-  );
+    }));
 
   it('the bot takes the extra damage when it costs nothing', () => {
     const asked = choose(seek(cardNamed('Metagross', 'Metallic Hammer')), 'Metallic Hammer');

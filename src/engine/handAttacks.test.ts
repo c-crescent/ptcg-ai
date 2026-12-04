@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction } from './actions';
 import { CARD_LIST } from '../cards/data';
 import {
@@ -12,6 +13,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState } from './types';
+import { eachRow } from '../eachRow';
 
 /** Batch K2: attacks that use the hand, or put cards back into it. */
 
@@ -110,18 +112,22 @@ describe('the size of the hands', () => {
 });
 
 describe('discarding from the hand', () => {
-  it.each([
-    ['Ceruledge|Infernal Slash', 4, 'Fire'],
-    ['Decidueye|Power Shot', 1, 'Grass'],
-  ] as const)('%s: discards %i Basic %s Energy, or does nothing', (key, count, type) => {
-    const ok = attackWith(key, hand(...Array(count + 1).fill(E(type))));
-    expect(dealt(ok)).toBe(printed(key));
-    expect(me(ok).hand).toHaveLength(1);
-    expect(me(ok).discard.filter((id) => id === E(type))).toHaveLength(count);
-    const short = attackWith(key, hand(...Array(count - 1).fill(E(type))));
-    expect(dealt(short)).toBe(0);
-    expect(me(short).hand).toHaveLength(count - 1);
-  });
+  it('Ceruledge and Decidueye discard Basic Energy, or do nothing', () =>
+    eachRow(
+      [
+        ['Ceruledge|Infernal Slash', 4, 'Fire'],
+        ['Decidueye|Power Shot', 1, 'Grass'],
+      ] as const,
+      (key, count, type) => {
+        const ok = attackWith(key, hand(...Array(count + 1).fill(E(type))));
+        expect(dealt(ok)).toBe(printed(key));
+        expect(me(ok).hand).toHaveLength(1);
+        expect(me(ok).discard.filter((id) => id === E(type))).toHaveLength(count);
+        const short = attackWith(key, hand(...Array(count - 1).fill(E(type))));
+        expect(dealt(short)).toBe(0);
+        expect(me(short).hand).toHaveLength(count - 1);
+      },
+    ));
 
   it('Hydrapple: 6 Basic [G] Energy Knock Out the Defending Pokémon; 5 do nothing', () => {
     const ko = attackWith('Hydrapple|Hydra Breath', hand(...Array(6).fill(E('Grass'))));

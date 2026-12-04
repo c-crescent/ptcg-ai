@@ -7,7 +7,7 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 | Command | What it does |
 |---|---|
 | `npm run dev` | Vite dev server |
-| `npm test` | Vitest, single run (about 14s, 824 tests) |
+| `npm test` | Vitest, single run (about 7s, about 400 tests) |
 | `npx vitest run src/engine/effects.test.ts` | One test file |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
@@ -47,6 +47,7 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 - Before adding a card effect, read `docs/effects-cookbook.md`. It lists which mechanism to use for each kind of effect. If a card needs a mechanism that doesn't exist, record it in the "missing features" table in `docs/card-effects.md` instead of bending an existing one.
 - Every new bot choice must give a legal answer. Bot-vs-bot tests (`games.test.ts`, `plan.test.ts`, `megaLucario.test.ts`) play whole games and fail on any action the engine rejects. Run them after engine or bot changes.
 - New effects need tests next to them (`effects.test.ts` and similar), built with the helpers in `engine/testUtils.ts`.
+- Keep the test count low. Test files import `describe` and `it` from `src/testGroup.ts`, which runs all the `it`s of a `describe` as one test (a failure names the check). For a table of cards use `eachRow(rows, body)` from `src/eachRow.ts` inside one `it`, not `it.each`. A `describe` that needs `beforeEach`/`afterEach` keeps vitest's own `describe`/`it`. Whole bot-vs-bot games are the slow part: add a game only when a new case needs it.
 
 ## Experiment switches (for the tune GUI)
 

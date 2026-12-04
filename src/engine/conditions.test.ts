@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction } from './actions';
 import { CARD_LIST } from '../cards/data';
 import {
@@ -12,6 +13,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState, PokemonInPlay, StatusCondition } from './types';
+import { eachRow } from '../eachRow';
 
 /** Batch F: attacks that give Special Conditions. One row per attack, so a failure names the card. */
 
@@ -116,34 +118,44 @@ const onHeads: [string, StatusCondition][] = [
 ];
 
 describe('Special Condition attacks', () => {
-  it.each(plain)('%s makes the Defending Pokémon %j', (key, expected) => {
-    expect(statusOf(attackWith(key))).toEqual(sorted(...expected));
-  });
+  it('gives the Defending Pokémon its Special Conditions', () =>
+    eachRow(plain, (key, expected) => {
+      expect(statusOf(attackWith(key))).toEqual(sorted(...expected));
+    }));
 
-  it.each(onHeads)('%s: heads gives %s, tails nothing', (key, status) => {
-    expect(statusOf(attackWith(key, { coin: 'heads' }))).toEqual([status]);
-    expect(statusOf(attackWith(key, { coin: 'tails' }))).toEqual([]);
-  });
+  it('heads gives the condition, tails nothing', () =>
+    eachRow(onHeads, (key, status) => {
+      expect(statusOf(attackWith(key, { coin: 'heads' }))).toEqual([status]);
+      expect(statusOf(attackWith(key, { coin: 'tails' }))).toEqual([]);
+    }));
 
-  it.each([
-    ['Conkeldurr|Tantrum', 'Confused'],
-    ['Wailord ex|Falling Down', 'Asleep'],
-  ] as const)('%s makes the attacker %s, not the Defending Pokémon', (key, status) => {
-    const after = attackWith(key);
-    expect(after.players.player.active!.status).toEqual([status]);
-    expect(after.players.bot.active!.status).toEqual([]);
-  });
+  it('affects the attacker, not the Defending Pokémon', () =>
+    eachRow(
+      [
+        ['Conkeldurr|Tantrum', 'Confused'],
+        ['Wailord ex|Falling Down', 'Asleep'],
+      ] as const,
+      (key, status) => {
+        const after = attackWith(key);
+        expect(after.players.player.active!.status).toEqual([status]);
+        expect(after.players.bot.active!.status).toEqual([]);
+      },
+    ));
 
-  it.each([
-    ['Pecharunt|Poison Chain', ['Poisoned']],
-    ['Whirlipede|Poison Ring', ['Poisoned']],
-    ['Scovillain ex|Chili Snapper Bind', ['Burned']],
-    ["Team Rocket's Muk|Gooped Up", ['Confused']],
-  ] as const)('%s also stops it retreating during its next turn', (key, status) => {
-    const after = attackWith(key);
-    expect(statusOf(after)).toEqual([...status]);
-    expect(after.players.bot.active!.effects?.some((e) => e.kind === 'cantRetreat')).toBe(true);
-  });
+  it('also stops it retreating during its next turn', () =>
+    eachRow(
+      [
+        ['Pecharunt|Poison Chain', ['Poisoned']],
+        ['Whirlipede|Poison Ring', ['Poisoned']],
+        ['Scovillain ex|Chili Snapper Bind', ['Burned']],
+        ["Team Rocket's Muk|Gooped Up", ['Confused']],
+      ] as const,
+      (key, status) => {
+        const after = attackWith(key);
+        expect(statusOf(after)).toEqual([...status]);
+        expect(after.players.bot.active!.effects?.some((e) => e.kind === 'cantRetreat')).toBe(true);
+      },
+    ));
 
   it('Black Kyurem ex: Paralyzes a [N] Pokémon only', () => {
     expect(

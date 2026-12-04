@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, canPayCost } from './actions';
 import { energyOn } from './passives';
 import { botChoicePicks } from './effects';
@@ -15,6 +16,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState, PokemonInPlay } from './types';
+import { eachRow } from '../eachRow';
 
 const grass = basicEnergyOf('Grass')!;
 const stadium = cardNamed('Battle Cage').id;
@@ -60,15 +62,19 @@ const mons = (count: number, card = basicMon()) =>
   Array.from({ length: count }, () => makeMon(card));
 
 describe('attacks whose damage depends on the board', () => {
-  it.each([
-    ['Applin', 'Tumbling Attack', 10, 30],
-    ['Cacnea', 'Knock Away', 10, 20],
-  ])('%s %s: more on heads', (name, attack, tails, heads) => {
-    const flip = (result: 'heads' | 'tails') =>
-      attackWith(name, attack, { prepare: (s) => (s.rngState = rngFor(result)) }).dealt;
-    expect(flip('tails')).toBe(tails);
-    expect(flip('heads')).toBe(heads);
-  });
+  it('more damage on heads', () =>
+    eachRow(
+      [
+        ['Applin', 'Tumbling Attack', 10, 30],
+        ['Cacnea', 'Knock Away', 10, 20],
+      ],
+      (name, attack, tails, heads) => {
+        const flip = (result: 'heads' | 'tails') =>
+          attackWith(name, attack, { prepare: (s) => (s.rngState = rngFor(result)) }).dealt;
+        expect(flip('tails')).toBe(tails);
+        expect(flip('heads')).toBe(heads);
+      },
+    ));
 
   it('Do the Wave: 20 for each of your Benched Pokémon', () => {
     expect(attackWith('Dipplin', 'Do the Wave').dealt).toBe(0);
@@ -137,27 +143,35 @@ describe('attacks whose damage depends on the board', () => {
     }
   });
 
-  it.each([
-    ['Mega Lopunny ex', 'Spiky Hopper', 160],
-    ["N's Zekrom", 'Shred', 70],
-  ])("%s %s: not reduced by effects on the opponent's Active", (name, attack, damage) => {
-    const defender = () =>
-      makeMon(basicMon(), {
-        effects: [{ kind: 'damageReduction', amount: 60, source: 'test', from: 1, until: 99 }],
-      });
-    expect(attackWith(name, attack, { defender: defender() }).dealt).toBe(damage);
-  });
+  it("not reduced by effects on the opponent's Active", () =>
+    eachRow(
+      [
+        ['Mega Lopunny ex', 'Spiky Hopper', 160],
+        ["N's Zekrom", 'Shred', 70],
+      ],
+      (name, attack, damage) => {
+        const defender = () =>
+          makeMon(basicMon(), {
+            effects: [{ kind: 'damageReduction', amount: 60, source: 'test', from: 1, until: 99 }],
+          });
+        expect(attackWith(name, attack, { defender: defender() }).dealt).toBe(damage);
+      },
+    ));
 });
 
 describe('attacks that cost their own user', () => {
-  it.each([
-    ['Hariyama', 'Wild Press', 210, 70],
-    ['Tapu Bulu', 'Wood Hammer', 220, 30],
-  ])('%s %s: damage to itself', (name, attack, dealt, taken) => {
-    const result = attackWith(name, attack);
-    expect(result.dealt).toBe(dealt);
-    expect(result.taken).toBe(taken);
-  });
+  it('the attacker also does damage to itself', () =>
+    eachRow(
+      [
+        ['Hariyama', 'Wild Press', 210, 70],
+        ['Tapu Bulu', 'Wood Hammer', 220, 30],
+      ],
+      (name, attack, dealt, taken) => {
+        const result = attackWith(name, attack);
+        expect(result.dealt).toBe(dealt);
+        expect(result.taken).toBe(taken);
+      },
+    ));
 
   it('Wild Press can Knock Out its user, and the opponent takes a Prize', () => {
     const bench = mons(1);

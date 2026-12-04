@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { abilityUnavailableReason } from './abilities';
 import { attackUnavailableReason, retreatUnavailableReason } from './actions';
 import { chooseAction } from '../ai/bot';

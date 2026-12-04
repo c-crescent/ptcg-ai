@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction } from './actions';
 import { CARD_LIST } from '../cards/data';
 import {
@@ -12,6 +13,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState } from './types';
+import { eachRow } from '../eachRow';
 
 /** Batch H: damage that depends on the board. Every attack is played once with its condition false and once true. */
 
@@ -147,15 +149,16 @@ describe('a bonus when a condition holds', () => {
       },
     ],
   ];
-  it.each(rows)('%s: +%i', (key, bonus, tweak) => {
-    const base = printed(key);
-    const isSteelix = key.startsWith('Steelix');
-    // Steelix is the other way round: the bonus is there at 6 Prize cards and gone at 5.
-    const off = dealt(attackWith(key, isSteelix ? (s) => prizesLeft(s, 'player', 5) : undefined));
-    const on = dealt(attackWith(key, tweak));
-    expect(off).toBe(base);
-    expect(on).toBe(base + bonus);
-  });
+  it('no bonus when false, the bonus when true', () =>
+    eachRow(rows, (key, bonus, tweak) => {
+      const base = printed(key);
+      const isSteelix = key.startsWith('Steelix');
+      // Steelix is the other way round: the bonus is there at 6 Prize cards and gone at 5.
+      const off = dealt(attackWith(key, isSteelix ? (s) => prizesLeft(s, 'player', 5) : undefined));
+      const on = dealt(attackWith(key, tweak));
+      expect(off).toBe(base);
+      expect(on).toBe(base + bonus);
+    }));
 
   it('Sandy Shocks: Weakness does not apply, with or without the bonus', () => {
     const weak = (s: GameState) => defender(s, { weakness: 'Fighting' as never });
@@ -261,10 +264,11 @@ describe('damage for each thing', () => {
     ['Ariados|String Bind', 30, 2, (s) => defender(s, { retreat: 2 }), true],
     ['Mega Chandelure ex|Phantom Maze', 50, 3, (s) => defender(s, { retreat: 3 }), true],
   ];
-  it.each(rows)('%s: %i for each of %i', (key, per, n, tweak, adds) => {
-    const base = adds ? printed(key) : 0;
-    expect(dealt(attackWith(key, tweak))).toBe(base + per * n);
-  });
+  it('damage for each counted thing', () =>
+    eachRow(rows, (key, per, n, tweak, adds) => {
+      const base = adds ? printed(key) : 0;
+      expect(dealt(attackWith(key, tweak))).toBe(base + per * n);
+    }));
 
   it('Beheeyem counts every Pokémon in play, Active included; none else gives 20', () => {
     expect(dealt(attackWith('Beheeyem|Cosmic Beatdown'))).toBe(20);
@@ -294,13 +298,14 @@ describe('"if you can\'t, nothing" and the all-or-nothing attacks', () => {
     expect(state.players.bot.discard).toContain(named('Community Center').id);
   });
 
-  it.each([['Chi-Yu|Ground Melter'], ['Mamoswine|Wreck'], ['Mega Hawlucha ex|Somersault Dive']])(
-    '%s discards the Stadium after the bonus',
-    (key) => {
-      expect(attackWith(key, (s) => stadium(s, 'Community Center')).stadium).toBeNull();
-      expect(attackWith(key).stadium).toBeNull();
-    },
-  );
+  it('Chi-Yu, Mamoswine and Mega Hawlucha ex discard the Stadium after the bonus', () =>
+    eachRow(
+      [['Chi-Yu|Ground Melter'], ['Mamoswine|Wreck'], ['Mega Hawlucha ex|Somersault Dive']],
+      (key) => {
+        expect(attackWith(key, (s) => stadium(s, 'Community Center')).stadium).toBeNull();
+        expect(attackWith(key).stadium).toBeNull();
+      },
+    ));
 
   it('Vivillon leaves the Stadium', () => {
     expect(attackWith('Vivillon|Blow Through', (s) => stadium(s, 'Community Center')).stadium).toBe(
@@ -381,9 +386,8 @@ describe('add-ons and self damage', () => {
 });
 
 describe('Bug Out', () => {
-  it.each(['Combee', 'Masquerain', 'Sizzlipede', 'Spinarak'])(
-    '%s: 50 for each Bug Out Pokémon in the bottom 7 cards, Pokémon back in the deck, the rest discarded',
-    (name) => {
+  it('each Bug Out attack: 50 for each Bug Out Pokémon in the bottom 7 cards, Pokémon back in the deck, the rest discarded', () =>
+    eachRow(['Combee', 'Masquerain', 'Sizzlipede', 'Spinarak'], (name) => {
       const energy = basicEnergyOf('Grass')!.id;
       const key = `${name}|Bug Out`;
       let discardBefore = 0;
@@ -406,6 +410,5 @@ describe('Bug Out', () => {
       expect(state.players.player.discard.length).toBe(discardBefore + 3);
       expect(state.players.player.deck).toHaveLength(7);
       expect(state.players.player.deck).toEqual(expect.arrayContaining([named('Solrock').id]));
-    },
-  );
+    }));
 });

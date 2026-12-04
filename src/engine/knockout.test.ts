@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { canAttack } from './actions';
 import { actingPlayer, chooseAction, choosePromotion } from '../ai/bot';
 import { CARD_LIST } from '../cards/data';
@@ -15,6 +16,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from './types';
+import { eachRow } from '../eachRow';
 
 const basics = CARD_LIST.filter(isBasicPokemon);
 const attackerCard = basics.find(
@@ -50,9 +52,8 @@ const attack = (state: GameState) =>
   apply(state, { type: 'Attack', player: 'player', attackIndex });
 
 describe('Prize cards taken on a Knock Out', () => {
-  it.each([1, 2, 3])(
-    'takes %i Prize card(s) for a Pokemon with a Prize value of that size',
-    (value) => {
+  it('takes 1, 2 or 3 Prize cards for a Pokemon with a Prize value of that size', () =>
+    eachRow([1, 2, 3], (value) => {
       const card = withPrizeValue(value);
       expect(card, `a Basic Pokemon with prizeValue ${value}`).toBeDefined();
       const state = battle(card);
@@ -62,8 +63,7 @@ describe('Prize cards taken on a Knock Out', () => {
       expect(after.players.player.prizes).toHaveLength(prizes - value);
       // The Prize cards go into the attacker's hand.
       expect(after.players.player.hand).toHaveLength(hand + value);
-    },
-  );
+    }));
 
   it('takes only what is left when there are fewer Prizes than the Prize value, and wins', () => {
     let state = battle(withPrizeValue(3));

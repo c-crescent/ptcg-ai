@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, type Action } from './actions';
 import { botChoicePicks } from './effects';
 import { CARD_LIST } from '../cards/data';

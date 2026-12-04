@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, canPlayTrainer, trainerUnavailableReason } from './actions';
 import { halvesOf, isLegendaryStadium, legendaryHalf, otherHalfId } from './legendary';
 import { abilitiesActive } from './passives';

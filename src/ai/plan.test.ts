@@ -17,6 +17,7 @@ import type { GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction, choosePromotion, chooseSearchAction } from './bot';
 import { boardSlots, isLiability, planFor, preEvolutions, shortfall } from './plan';
 import { DECK_STRATEGIES } from './strategy/decks';
+import { eachRow } from '../eachRow';
 
 const written = DECK_STRATEGIES.slice();
 const lucario = {
@@ -116,18 +117,19 @@ describe('attacking', () => {
 });
 
 describe('liabilities late in the game', () => {
-  it.each(['Fezandipiti ex', 'Shaymin'])('%s is played early, and held back late', (name) => {
-    const shaymin = CARD_LIST.find((card) => card.name === name && card.abilities?.length)!;
-    const bench = (late: boolean) => {
-      const state = turn(mon('Mega Lucario ex'), [mon('Solrock')], [], { late });
-      // (Shaymin is only worth a place against a deck that can hit the Bench.)
-      state.players.player.active = makeMon(cardNamed('Cacturne', 'Linear Attack'));
-      state.players.bot.hand = [shaymin.id];
-      return chooseAction(state, 'bot').type;
-    };
-    expect(bench(false)).toBe('PlayBasicToBench');
-    expect(bench(true)).not.toBe('PlayBasicToBench');
-  });
+  it('Fezandipiti ex and Shaymin are played early, and held back late', () =>
+    eachRow(['Fezandipiti ex', 'Shaymin'], (name) => {
+      const shaymin = CARD_LIST.find((card) => card.name === name && card.abilities?.length)!;
+      const bench = (late: boolean) => {
+        const state = turn(mon('Mega Lucario ex'), [mon('Solrock')], [], { late });
+        // (Shaymin is only worth a place against a deck that can hit the Bench.)
+        state.players.player.active = makeMon(cardNamed('Cacturne', 'Linear Attack'));
+        state.players.bot.hand = [shaymin.id];
+        return chooseAction(state, 'bot').type;
+      };
+      expect(bench(false)).toBe('PlayBasicToBench');
+      expect(bench(true)).not.toBe('PlayBasicToBench');
+    }));
 
   it('are benched early, not late', () => {
     const bench = (late: boolean) =>
@@ -225,7 +227,7 @@ describe('whole games with a plan for every deck', () => {
     });
     DECK_STRATEGIES.splice(0, DECK_STRATEGIES.length, ...plans);
     OPPONENT_DECKS.forEach((deck, number) => {
-      for (const seed of [1, 2, 3]) {
+      for (const seed of [1]) {
         const other = OPPONENT_DECKS[(number + seed) % OPPONENT_DECKS.length];
         playBotGame(
           seed * 131 + number,

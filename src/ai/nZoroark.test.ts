@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { applyAction, type Action } from '../engine/actions';
 import {
@@ -14,6 +15,7 @@ import { chooseAction } from './bot';
 import { holds } from './conditions';
 import { bestLine } from './koPlan';
 import { nZoroark } from './strategy/nZoroark';
+import { eachRow } from '../eachRow';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
 const DARK = CARD_LIST.find(
@@ -106,50 +108,53 @@ describe("N's Zoroark plan", () => {
     );
   });
 
-  it.each([
-    ['going first', 'bot', 'Cyrano'],
-    ['going second', 'player', "Lillie's Determination"],
-  ] as const)(
-    "Secret Box goes first during setup, %s: Poffin, %s and N's Castle",
-    (_, firstPlayer, supporter) => {
-      let state = structuredClone(advanceTo(mainState('bot'), 3));
-      while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
-      state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
-      state.firstPlayer = firstPlayer;
-      state = withActive(state, 'bot', mon("N's Zorua"));
-      state = withBench(state, 'bot', []);
-      const ids = (names: string[]) => names.map((n) => named(n).id);
-      // (A hand it would otherwise keep: Secret Box still goes first.)
-      state = withHand(
-        state,
-        'bot',
-        ids(['Secret Box', "Boss's Orders", 'Judge', 'Night Stretcher']),
-      );
-      state.players.bot.deck = ids([
-        'Cyrano',
-        "Lillie's Determination",
-        'Ultra Ball',
-        'Buddy-Buddy Poffin',
-        'Poké Pad',
-        'Binding Mochi',
-        "N's Castle",
-        'Gravity Mountain',
-        "N's Zoroark ex",
-        "N's Zorua",
-        'Budew',
-      ]);
-      const first = chooseAction(state, 'bot');
-      expect(first.type === 'UseTrainer' && CARD_DB[first.cardId].name).toBe('Secret Box');
-      let next = applyAction(state, first);
-      while (next.pendingChoice) next = applyAction(next, chooseAction(next, 'bot'));
-      const search = chooseAction(next, 'bot');
-      const got =
-        search.type === 'ResolveSearch'
-          ? search.picks.map((i) => CARD_DB[next.players.bot.deck[i]].name)
-          : [];
-      expect(got).toEqual(expect.arrayContaining(['Buddy-Buddy Poffin', supporter, "N's Castle"]));
-    },
-  );
+  it("Secret Box goes first during setup, then Poffin and N's Castle", () =>
+    eachRow(
+      [
+        ['going first', 'bot', 'Cyrano'],
+        ['going second', 'player', "Lillie's Determination"],
+      ] as const,
+      (_, firstPlayer, supporter) => {
+        let state = structuredClone(advanceTo(mainState('bot'), 3));
+        while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+        state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
+        state.firstPlayer = firstPlayer;
+        state = withActive(state, 'bot', mon("N's Zorua"));
+        state = withBench(state, 'bot', []);
+        const ids = (names: string[]) => names.map((n) => named(n).id);
+        // (A hand it would otherwise keep: Secret Box still goes first.)
+        state = withHand(
+          state,
+          'bot',
+          ids(['Secret Box', "Boss's Orders", 'Judge', 'Night Stretcher']),
+        );
+        state.players.bot.deck = ids([
+          'Cyrano',
+          "Lillie's Determination",
+          'Ultra Ball',
+          'Buddy-Buddy Poffin',
+          'Poké Pad',
+          'Binding Mochi',
+          "N's Castle",
+          'Gravity Mountain',
+          "N's Zoroark ex",
+          "N's Zorua",
+          'Budew',
+        ]);
+        const first = chooseAction(state, 'bot');
+        expect(first.type === 'UseTrainer' && CARD_DB[first.cardId].name).toBe('Secret Box');
+        let next = applyAction(state, first);
+        while (next.pendingChoice) next = applyAction(next, chooseAction(next, 'bot'));
+        const search = chooseAction(next, 'bot');
+        const got =
+          search.type === 'ResolveSearch'
+            ? search.picks.map((i) => CARD_DB[next.players.bot.deck[i]].name)
+            : [];
+        expect(got).toEqual(
+          expect.arrayContaining(['Buddy-Buddy Poffin', supporter, "N's Castle"]),
+        );
+      },
+    ));
 
   it('Secret Box in the mid game against Dragapult fetches the one-hit Knock Out pieces', () => {
     let state = structuredClone(advanceTo(mainState('bot'), 7));
@@ -210,46 +215,47 @@ describe("N's Zoroark plan", () => {
     ).toBe(false);
   });
 
-  it.each([
-    [1, 1],
-    [3, 3],
-  ])(
-    "Cyrano takes as many N's Zoroark ex as there are Zorua in play (%i Zorua: %i)",
-    (zorua, taken) => {
-      let state = structuredClone(advanceTo(mainState('bot'), 3));
-      while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
-      state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
-      state = withActive(state, 'bot', mon("N's Zorua", 1));
-      state = withBench(
-        state,
-        'bot',
-        Array.from({ length: zorua - 1 }, () => mon("N's Zorua")),
-      );
-      const ids = (names: string[]) => names.map((n) => named(n).id);
-      state = withHand(state, 'bot', ids(['Cyrano']));
-      state.players.bot.deck = ids([
-        "N's Zoroark ex",
-        "N's Zoroark ex",
-        "N's Zoroark ex",
-        'Pecharunt ex',
-        'Pecharunt ex',
-        'Fezandipiti ex',
-        'Budew',
-      ]);
-      let next = applyAction(state, {
-        type: 'UseTrainer',
-        player: 'bot',
-        cardId: named('Cyrano').id,
-      });
-      while (next.pendingChoice) next = applyAction(next, chooseAction(next, 'bot'));
-      const search = chooseAction(next, 'bot');
-      const got =
-        search.type === 'ResolveSearch'
-          ? search.picks.map((i) => CARD_DB[next.players.bot.deck[i]].name)
-          : [];
-      expect(got.filter((name) => name === "N's Zoroark ex")).toHaveLength(taken);
-    },
-  );
+  it("Cyrano takes as many N's Zoroark ex as there are Zorua in play", () =>
+    eachRow(
+      [
+        [1, 1],
+        [3, 3],
+      ],
+      (zorua, taken) => {
+        let state = structuredClone(advanceTo(mainState('bot'), 3));
+        while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+        state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
+        state = withActive(state, 'bot', mon("N's Zorua", 1));
+        state = withBench(
+          state,
+          'bot',
+          Array.from({ length: zorua - 1 }, () => mon("N's Zorua")),
+        );
+        const ids = (names: string[]) => names.map((n) => named(n).id);
+        state = withHand(state, 'bot', ids(['Cyrano']));
+        state.players.bot.deck = ids([
+          "N's Zoroark ex",
+          "N's Zoroark ex",
+          "N's Zoroark ex",
+          'Pecharunt ex',
+          'Pecharunt ex',
+          'Fezandipiti ex',
+          'Budew',
+        ]);
+        let next = applyAction(state, {
+          type: 'UseTrainer',
+          player: 'bot',
+          cardId: named('Cyrano').id,
+        });
+        while (next.pendingChoice) next = applyAction(next, chooseAction(next, 'bot'));
+        const search = chooseAction(next, 'bot');
+        const got =
+          search.type === 'ResolveSearch'
+            ? search.picks.map((i) => CARD_DB[next.players.bot.deck[i]].name)
+            : [];
+        expect(got.filter((name) => name === "N's Zoroark ex")).toHaveLength(taken);
+      },
+    ));
 
   it('Cyrano waits for Buddy-Buddy Poffin, so it counts the Zorua it brings', () => {
     let state = structuredClone(advanceTo(mainState('bot'), 3));
@@ -272,43 +278,44 @@ describe("N's Zoroark plan", () => {
     expect(names.indexOf('Buddy-Buddy Poffin')).toBeLessThan(names.indexOf('Cyrano'));
   });
 
-  it.each([
-    ['Cyrano in the deck', ['Cyrano', "Lillie's Determination", "Boss's Orders"], 'Cyrano'],
-    ['no Cyrano left', ["Lillie's Determination", "Boss's Orders"], "Lillie's Determination"],
-  ])(
-    "Meowth ex with 2 Zorua on the Bench fetches Cyrano, else Lillie's (%s)",
-    (_, supporters, wanted) => {
-      let state = structuredClone(advanceTo(mainState('bot'), 3));
-      while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
-      state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
-      state = withActive(state, 'bot', mon('Budew'));
-      state = withBench(state, 'bot', [mon("N's Zorua"), mon("N's Zorua")]);
-      const ids = (names: string[]) => names.map((n) => named(n).id);
-      state = withHand(state, 'bot', ids(['Meowth ex']));
-      state.players.bot.deck = ids([
-        ...supporters,
-        "N's Zoroark ex",
-        "N's Zoroark ex",
-        "N's Zekrom",
-        'Darkness Energy',
-      ]);
-      let next = applyAction(state, {
-        type: 'PlayBasicToBench',
-        player: 'bot',
-        cardId: named('Meowth ex').id,
-      });
-      // (Last-Ditch Catch: the bot uses it once Meowth ex is on the Bench.)
-      for (let i = 0; i < 5 && !next.pendingSearch; i += 1)
-        next = applyAction(next, chooseAction(next, 'bot'));
-      expect(next.pendingSearch?.source).toBe('Last-Ditch Catch');
-      const search = chooseAction(next, 'bot');
-      const got =
-        search.type === 'ResolveSearch'
-          ? search.picks.map((i) => CARD_DB[next.players.bot.deck[i]].name)
-          : [];
-      expect(got).toEqual([wanted]);
-    },
-  );
+  it("Meowth ex with 2 Zorua on the Bench fetches Cyrano, else Lillie's", () =>
+    eachRow(
+      [
+        ['Cyrano in the deck', ['Cyrano', "Lillie's Determination", "Boss's Orders"], 'Cyrano'],
+        ['no Cyrano left', ["Lillie's Determination", "Boss's Orders"], "Lillie's Determination"],
+      ],
+      (_, supporters, wanted) => {
+        let state = structuredClone(advanceTo(mainState('bot'), 3));
+        while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+        state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
+        state = withActive(state, 'bot', mon('Budew'));
+        state = withBench(state, 'bot', [mon("N's Zorua"), mon("N's Zorua")]);
+        const ids = (names: string[]) => names.map((n) => named(n).id);
+        state = withHand(state, 'bot', ids(['Meowth ex']));
+        state.players.bot.deck = ids([
+          ...supporters,
+          "N's Zoroark ex",
+          "N's Zoroark ex",
+          "N's Zekrom",
+          'Darkness Energy',
+        ]);
+        let next = applyAction(state, {
+          type: 'PlayBasicToBench',
+          player: 'bot',
+          cardId: named('Meowth ex').id,
+        });
+        // (Last-Ditch Catch: the bot uses it once Meowth ex is on the Bench.)
+        for (let i = 0; i < 5 && !next.pendingSearch; i += 1)
+          next = applyAction(next, chooseAction(next, 'bot'));
+        expect(next.pendingSearch?.source).toBe('Last-Ditch Catch');
+        const search = chooseAction(next, 'bot');
+        const got =
+          search.type === 'ResolveSearch'
+            ? search.picks.map((i) => CARD_DB[next.players.bot.deck[i]].name)
+            : [];
+        expect(got).toEqual([wanted]);
+      },
+    ));
 
   describe("the opponent's Stadium", () => {
     const withStadium = (name: string, owner: 'player' | 'bot') => {
@@ -469,19 +476,23 @@ describe('one-hit Knock Outs on Dragapult ex (320): Thunder 250 + 40 + 30', () =
     return state;
   };
   const hurt = (m: ReturnType<typeof mon>) => ((m.damageCounters = 3), m);
-  it.each([
-    ['Black Belt + Gravity', ["Black Belt's Training", 'Gravity Mountain'], [], false],
-    ['Black Belt + Adrena', ["Black Belt's Training"], ['munk'], false],
-    ['Mochi(Chains) + Gravity', ['Gravity Mountain'], ['pech'], true],
-    ['Mochi(Chains) + Adrena', [], ['pech', 'munk'], true],
-    ['Black Belt + Mochi(Chains)', ["Black Belt's Training"], ['pech'], true],
-  ])('%s', (_, hand, bench, mochi) => {
-    const b = (bench as string[]).map((x) =>
-      x === 'munk' ? hurt(mon('Munkidori', 1)) : mon('Pecharunt ex'),
-    );
-    const line = bestLine(setup(hand as string[], b, mochi as boolean), 'bot');
-    expect(line?.prizes).toBe(2);
-  });
+  it('finds the Knock Out in each set-up', () =>
+    eachRow(
+      [
+        ['Black Belt + Gravity', ["Black Belt's Training", 'Gravity Mountain'], [], false],
+        ['Black Belt + Adrena', ["Black Belt's Training"], ['munk'], false],
+        ['Mochi(Chains) + Gravity', ['Gravity Mountain'], ['pech'], true],
+        ['Mochi(Chains) + Adrena', [], ['pech', 'munk'], true],
+        ['Black Belt + Mochi(Chains)', ["Black Belt's Training"], ['pech'], true],
+      ],
+      (_, hand, bench, mochi) => {
+        const b = (bench as string[]).map((x) =>
+          x === 'munk' ? hurt(mon('Munkidori', 1)) : mon('Pecharunt ex'),
+        );
+        const line = bestLine(setup(hand as string[], b, mochi as boolean), 'bot');
+        expect(line?.prizes).toBe(2);
+      },
+    ));
 });
 
 describe("Janine's Secret Art and N's Reshiram", () => {

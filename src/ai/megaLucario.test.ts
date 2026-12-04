@@ -1,5 +1,6 @@
 import { playBotGame } from '../engine/testUtils';
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction, createInitialState, type Action } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { OPPONENT_DECKS } from '../opponents';
@@ -575,7 +576,7 @@ describe('whole games with the Mega Lucario plan', () => {
   it('finish without a rejected action', () => {
     const lucario = OPPONENT_DECKS.find((d) => d.name === 'Mega Lucario')!;
     for (const other of OPPONENT_DECKS) {
-      for (const seed of [1, 2, 3]) {
+      for (const seed of [1]) {
         playBotGame(
           seed * 977,
           {

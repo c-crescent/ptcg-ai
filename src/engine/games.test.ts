@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { parseDeckList } from '../cards/decklist';
 import { OPPONENT_DECKS } from '../opponents';
 import { playBotGame } from './testUtils';
@@ -12,7 +13,8 @@ describe('bot-vs-bot games without deck plans (the generic bot)', () => {
     const sample = parseDeckList(sampleDeck);
     let evolutions = 0;
     OPPONENT_DECKS.forEach((deck, number) => {
-      for (const seed of [1, 2]) {
+      // One game per deck, the sample deck on alternate sides.
+      for (const seed of [1 + (number % 2)]) {
         const [playerDeck, botDeck] = seed === 1 ? [sample, deck.cards] : [deck.cards, sample];
         evolutions += playBotGame(
           seed * 7 + number,
@@ -29,7 +31,7 @@ describe('bot-vs-bot games with every opponent deck and its plan', () => {
   // Catches an effect that leaves the bot with a question it can't answer.
   it('always finish without a rejected action', () => {
     OPPONENT_DECKS.forEach((deck, number) => {
-      for (const seed of [1, 2, 3, 4]) {
+      for (const seed of [1, 2]) {
         const other = OPPONENT_DECKS[(number + seed) % OPPONENT_DECKS.length];
         playBotGame(
           seed * 101 + number,

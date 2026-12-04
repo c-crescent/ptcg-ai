@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../../testGroup';
 import { applyAction, trainerUnavailableReason } from '../actions';
 import { abilityUnavailableReason } from '../abilities';
 import { CARD_LIST } from '../../cards/data';
@@ -15,6 +16,7 @@ import { inflictStatus } from '../status';
 import { advanceTo, cardNamed, mainState, makeMon, withActive, withBench } from '../testUtils';
 import type { Attack, CardDef, GameState, PlayerId, PokemonInPlay } from '../types';
 import { FOSSILS, fossilForm } from './fossils';
+import { eachRow } from '../../eachRow';
 
 const base: CardDef = {
   ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
@@ -51,22 +53,23 @@ function facing(name: string, slot: 'active' | 'bench' = 'active') {
 }
 
 describe('playing an Antique Fossil', () => {
-  it.each(FOSSILS)('%s goes onto the Bench as a 60-HP Basic [C] Pokémon', (name) => {
-    const { state, id } = setup(name);
-    const done = play(state, id);
-    const [mon] = done.players.player.bench;
-    expect(mon.card.name).toBe(name);
-    expect(mon.card.supertype).toBe('Pokemon');
-    expect(mon.card.hp).toBe(60);
-    expect(mon.card.type).toBe('Colorless');
-    expect(mon.card.subtypes).toEqual(['Basic']);
-    expect(isItemPokemon(mon.card)).toBe(true);
-    expect(mon.card.abilities?.map((a) => a.name)).toContain(DISCARD_FROM_PLAY);
-    expect(mon.card.abilities).toHaveLength(2);
-    // Not in the discard pile: it stays in play.
-    expect(done.players.player.discard).not.toContain(id);
-    expect(done.players.player.hand).toEqual([]);
-  });
+  it('each Antique Fossil goes onto the Bench as a 60-HP Basic [C] Pokémon', () =>
+    eachRow(FOSSILS, (name) => {
+      const { state, id } = setup(name);
+      const done = play(state, id);
+      const [mon] = done.players.player.bench;
+      expect(mon.card.name).toBe(name);
+      expect(mon.card.supertype).toBe('Pokemon');
+      expect(mon.card.hp).toBe(60);
+      expect(mon.card.type).toBe('Colorless');
+      expect(mon.card.subtypes).toEqual(['Basic']);
+      expect(isItemPokemon(mon.card)).toBe(true);
+      expect(mon.card.abilities?.map((a) => a.name)).toContain(DISCARD_FROM_PLAY);
+      expect(mon.card.abilities).toHaveLength(2);
+      // Not in the discard pile: it stays in play.
+      expect(done.players.player.discard).not.toContain(id);
+      expect(done.players.player.hand).toEqual([]);
+    }));
 
   it("is an Item: Budew's Itchy Pollen stops it from being played", () => {
     const { state, id } = setup('Antique Skull Fossil');

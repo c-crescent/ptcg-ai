@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction } from './actions';
 import { inflictStatus } from './status';
 import { advanceTo, basicEnergyOf, cardNamed, mainState, makeMon, withActive, withHand } from './testUtils';

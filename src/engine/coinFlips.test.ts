@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { applyAction } from './actions';
 import { mulberry32Step } from './rng';
 import { CARD_LIST } from '../cards/data';
@@ -12,6 +13,7 @@ import {
   withBench,
 } from './testUtils';
 import type { CardDef, GameState } from './types';
+import { eachRow } from '../eachRow';
 
 /** Batch G: attacks that flip coins. The seed fixes the flips, so the expected damage is worked out from it. */
 
@@ -73,13 +75,14 @@ describe('N coins, damage for each heads', () => {
     ["Team Rocket's Meowth|Fury Swipes", 3, 20],
     ['Zorua|Double Scratch', 2, 20],
   ];
-  it.each(rows)('%s: %i coins, %i for each heads', (key, coins, per) => {
-    for (const seed of SEEDS) {
-      const state = attackWith(key, seed);
-      expect(state.coinFlips).toHaveLength(coins);
-      expect(dealt(state)).toBe(per * headsOf(flipsOf(seed, coins)));
-    }
-  });
+  it('N coins, damage for each heads', () =>
+    eachRow(rows, (key, coins, per) => {
+      for (const seed of SEEDS) {
+        const state = attackWith(key, seed);
+        expect(state.coinFlips).toHaveLength(coins);
+        expect(dealt(state)).toBe(per * headsOf(flipsOf(seed, coins)));
+      }
+    }));
 
   it('Archen: 30 and 30 more for each heads of 2 coins', () => {
     for (const seed of SEEDS) {
@@ -102,33 +105,42 @@ describe('one coin: more damage on heads', () => {
     ['Tandemaus|Play Rough', 10],
     ['Yamask|Focused Wish', 20],
   ];
-  it.each(rows)('%s: +%i on heads', (key, more) => {
-    const [cardName, attackName] = key.split('|');
-    const printed = named(cardName, attackName).attacks!.find((a) => a.name === attackName)!.damage;
-    for (const seed of SEEDS) {
-      const heads = flipsOf(seed, 1)[0] === 'heads';
-      expect(dealt(attackWith(key, seed))).toBe(printed + (heads ? more : 0));
-    }
-  });
+  it('more damage on heads', () =>
+    eachRow(rows, (key, more) => {
+      const [cardName, attackName] = key.split('|');
+      const printed = named(cardName, attackName).attacks!.find(
+        (a) => a.name === attackName,
+      )!.damage;
+      for (const seed of SEEDS) {
+        const heads = flipsOf(seed, 1)[0] === 'heads';
+        expect(dealt(attackWith(key, seed))).toBe(printed + (heads ? more : 0));
+      }
+    }));
 });
 
 describe('one coin: tails does nothing', () => {
-  it.each([
-    'Alolan Diglett|Surprise Attack',
-    'Fletchling|Surprise Attack',
-    'Gastly|Surprise Attack',
-    'Mankey|Wild Kick',
-    'Solosis|Surprise Attack',
-    'Timburr|Best Punch',
-    'Weedle|Surprise Attack',
-  ])('%s', (key) => {
-    const [cardName, attackName] = key.split('|');
-    const printed = named(cardName, attackName).attacks!.find((a) => a.name === attackName)!.damage;
-    for (const seed of SEEDS) {
-      const heads = flipsOf(seed, 1)[0] === 'heads';
-      expect(dealt(attackWith(key, seed))).toBe(heads ? printed : 0);
-    }
-  });
+  it('nothing on tails', () =>
+    eachRow(
+      [
+        'Alolan Diglett|Surprise Attack',
+        'Fletchling|Surprise Attack',
+        'Gastly|Surprise Attack',
+        'Mankey|Wild Kick',
+        'Solosis|Surprise Attack',
+        'Timburr|Best Punch',
+        'Weedle|Surprise Attack',
+      ],
+      (key) => {
+        const [cardName, attackName] = key.split('|');
+        const printed = named(cardName, attackName).attacks!.find(
+          (a) => a.name === attackName,
+        )!.damage;
+        for (const seed of SEEDS) {
+          const heads = flipsOf(seed, 1)[0] === 'heads';
+          expect(dealt(attackWith(key, seed))).toBe(heads ? printed : 0);
+        }
+      },
+    ));
 });
 
 describe('the rest', () => {
