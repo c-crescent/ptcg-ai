@@ -6,6 +6,7 @@ import { beginSearch, matchesFilter } from '../search';
 import { inflictStatus } from '../status';
 import { isFuture, isTera } from '../passives';
 import type {
+  EnergyType,
   AttachRule,
   CardFilter,
   GameState,
@@ -137,65 +138,49 @@ const attachAnyWay = (
     };
   });
 
-/** The attacks that choose 1 Pokémon first and then search the deck for Energy cards to attach to it. */
+/**
+ * The attacks that search the deck for Energy cards and attach all of them to 1 Pokémon of the player's: the deck is
+ * searched first, then the Pokémon is chosen (owner decision, 2026-12-04; `attachOne`).
+ */
 interface ThenSearchKind {
-  prompt: string;
   filter: CardFilter;
   max: number;
-  /** Only Benched Pokémon that pass this may be picked. */
-  benched?: (pokemon: PokemonInPlay) => boolean;
+  /** Only Benched Pokémon may get the cards. */
+  bench?: boolean;
+  /** Only Pokémon of this type may get them. */
+  type?: EnergyType;
 }
 const THEN_SEARCH: Record<'flareon' | 'shaymin' | 'azurill' | 'smoochum', ThenSearchKind> = {
-  flareon: {
-    prompt: 'Choose 1 of your Pokémon to attach Energy cards to.',
-    filter: BASIC_ENERGY,
-    max: 2,
-  },
-  shaymin: {
-    prompt: 'Choose 1 of your Benched [G] Pokémon to attach an Energy card to.',
-    filter: { supertype: 'Energy' },
-    max: 1,
-    benched: (pokemon: PokemonInPlay) => pokemon.card.type === 'Grass',
-  },
+  // "Search your deck for up to 2 Basic Energy cards and attach them to 1 of your Pokémon."
+  flareon: { filter: BASIC_ENERGY, max: 2 },
+  // "Search your deck for an Energy card and attach it to 1 of your Benched [G] Pokémon."
+  shaymin: { filter: { supertype: 'Energy' }, max: 1, bench: true, type: 'Grass' },
   // "Search your deck for an Energy card and attach it to 1 of your Benched Pokémon."
-  azurill: {
-    prompt: 'Choose 1 of your Benched Pokémon to attach an Energy card to.',
-    filter: { supertype: 'Energy' },
-    max: 1,
-    benched: () => true,
-  },
+  azurill: { filter: { supertype: 'Energy' }, max: 1, bench: true },
   // "Search your deck for up to 2 Basic [P] Energy cards and attach them to 1 of your Benched Pokémon."
-  smoochum: {
-    prompt: 'Choose 1 of your Benched Pokémon to attach Basic [P] Energy cards to.',
-    filter: { ...BASIC_ENERGY, type: 'Psychic' },
-    max: 2,
-    benched: () => true,
-  },
+  smoochum: { filter: { ...BASIC_ENERGY, type: 'Psychic' }, max: 2, bench: true },
 };
 type ThenSearch = keyof typeof THEN_SEARCH;
 
 /**
- * "... and attach them to 1 of your Pokémon": the Pokémon is chosen first, then the search puts the cards on it (the
- * search is looked at only when there is a Pokémon to take them).
+ * "... and attach them to 1 of your Pokémon": the deck is searched first, then the player picks the Pokémon that
+ * gets every card found. No search when there is no Pokémon that could take them.
  */
-const chooseThenSearch =
-  (kind: ThenSearch) =>
-  ({ state, player, attack }: AttackContext): void => {
-    const { prompt, benched } = THEN_SEARCH[kind];
-    const options = pokemonOptions(state, player, (pokemon, slot) =>
-      benched ? slot !== 'active' && benched(pokemon) : true,
-    );
-    startChoice(state, {
-      player,
-      source: attack.name,
-      prompt,
-      options,
-      min: 1,
-      max: 1,
-      handler: 'searchThenAttach',
-      data: { kind },
-    });
-  };
+const searchThenAttach = (kind: ThenSearch) =>
+  search(({ state, player }) => {
+    const { filter, max, bench, type } = THEN_SEARCH[kind];
+    const side = state.players[player];
+    const takers = [...(bench || !side.active ? [] : [side.active]), ...side.bench];
+    if (!takers.some((pokemon) => type === undefined || pokemon.card.type === type)) return null;
+    return {
+      filter,
+      max,
+      destination: 'attach',
+      attachOne: true,
+      ...(bench ? { attachBench: true } : {}),
+      ...(type ? { attachType: type } : {}),
+    };
+  });
 
 const isBasicGrass = (cardId: string): boolean =>
   CARD_DB[cardId]?.supertype === 'Energy' &&
@@ -367,10 +352,10 @@ export const effects: EffectModule = {
         'poisonOkidogi',
       ),
     },
-    'Flareon ex|Burning Charge': { after: chooseThenSearch('flareon') },
-    'Shaymin|Send Flowers': { after: chooseThenSearch('shaymin') },
-    'Azurill|Bouncy-Bounce Charge': { after: chooseThenSearch('azurill') },
-    'Smoochum|Delightful Kiss': { after: chooseThenSearch('smoochum') },
+    'Flareon ex|Burning Charge': { after: searchThenAttach('flareon') },
+    'Shaymin|Send Flowers': { after: searchThenAttach('shaymin') },
+    'Azurill|Bouncy-Bounce Charge': { after: searchThenAttach('azurill') },
+    'Smoochum|Delightful Kiss': { after: searchThenAttach('smoochum') },
     // "Search your deck for up to 3 Basic Energy cards and attach them to your Benched Pokémon in any way you like."
     'Cinderace|Turbo Flare': { after: attachAnyWay(BASIC_ENERGY, 3, { bench: true }) },
     // "For each of your Benched Pokémon, search your deck for a Basic [P] Energy card and attach it to that Pokémon."
@@ -512,29 +497,6 @@ export const effects: EffectModule = {
           return pokemon ? pokemon.damageCounters * 100 + pokemon.energyCards.length : -1;
         });
         return [value.indexOf(Math.max(...value))];
-      },
-    },
-    searchThenAttach: {
-      resolve: (state, choice, [pick]) => {
-        const target = optionPokemon(state, pick);
-        if (!target || pick.kind !== 'pokemon') return;
-        const { filter, max } = THEN_SEARCH[choice.data?.kind as ThenSearch];
-        beginSearch(
-          state,
-          deckSearch(choice.player, choice.source, {
-            filter,
-            max,
-            destination: 'attach',
-            attachTo: pick.slot,
-          }),
-        );
-      },
-      // The Pokémon that has the most Energy already (the one closest to attacking).
-      bot: (state, choice) => {
-        const energy = choice.options.map((option) =>
-          option.kind === 'pokemon' ? (optionPokemon(state, option)?.energyCards.length ?? 0) : 0,
-        );
-        return [energy.indexOf(Math.max(...energy))];
       },
     },
   },

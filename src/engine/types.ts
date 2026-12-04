@@ -132,6 +132,12 @@ export interface PendingSearch {
   attachRule?: AttachRule;
   /** With destination 'attach' and no `attachTo`: only the Benched Pokemon may get them (Turbo Flare). */
   attachBench?: boolean;
+  /**
+   * With destination 'attach' and no `attachTo`: "attach them to 1 of your Pokémon": the player picks one Pokémon
+   * after the search and every card found goes on it. `attachType` limits the Pokémon to one type (Shaymin).
+   */
+  attachOne?: boolean;
+  attachType?: EnergyType;
   /** A hook (SEARCH_HOOKS) run once the cards taken are placed, when any were: "If you attached Energy in this way". */
   hook?: string;
   /** What happens to the cards that were looked at and not taken. */
@@ -248,6 +254,8 @@ export interface PendingAttach {
   targetType?: EnergyType;
   /** Only Future Pokemon (Peak Acceleration) or Tera Pokemon (Prism Charge) may be chosen. */
   targetRule?: AttachRule;
+  /** Every card goes onto the one Pokemon that is picked (a search for "attach them to 1 of your Pokemon"). */
+  allToOne?: boolean;
   then?: SearchFollowUp;
 }
 

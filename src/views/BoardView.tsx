@@ -1914,11 +1914,13 @@ function AttachBar() {
               ? anyLeft
                 ? `Click an Energy you can attach to attach it to ${targetName} right away${several ? ', or Attach all' : ''}; the other cards are shuffled and put on the bottom of your deck. Done takes nothing.`
                 : 'No Energy to attach here. Press Done: the cards are shuffled and put on the bottom of your deck.'
-              : any
-                ? anyLeft
-                  ? 'Select one or more Energy (or Select all), then the Pokémon to attach them to, or drag them onto a Pokémon. Repeat for other Pokémon. Done ends the effect; the other cards are shuffled and put on the bottom of your deck.'
-                  : 'There is nothing left to attach. Press Done: the other cards are shuffled and put on the bottom of your deck.'
-                : 'Select the Energy to attach, then the Pokémon to attach it to (or drag the Energy onto a Pokémon). The other Energy goes to your hand.'}
+              : held.allToOne
+                ? 'Select one of the Energy cards, then the Pokémon to attach them to: all of them go on that Pokémon (or drag one onto it).'
+                : any
+                  ? anyLeft
+                    ? 'Select one or more Energy (or Select all), then the Pokémon to attach them to, or drag them onto a Pokémon. Repeat for other Pokémon. Done ends the effect; the other cards are shuffled and put on the bottom of your deck.'
+                    : 'There is nothing left to attach. Press Done: the other cards are shuffled and put on the bottom of your deck.'
+                  : 'Select the Energy to attach, then the Pokémon to attach it to (or drag the Energy onto a Pokémon). The other Energy goes to your hand.'}
           </div>
         </div>
         <div

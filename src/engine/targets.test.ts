@@ -753,6 +753,45 @@ describe('Batch P2: damage to each of a set (hitEach)', () => {
       expect(done.players.bot.prizes).toHaveLength(5);
     }));
 
+  it('Bench damage gets the reductions that apply to the Pokémon (lasting effects, Berries, Tools), on either side, but no Weakness', () => {
+    const cut = (amount: number) => ({
+      effects: [{ kind: 'damageReduction' as const, amount, source: 'test', from: 1, until: 99 }],
+    });
+    const occa = named('Occa Berry').id;
+    // Own Bench (Centiskorch is [R]): a Berry takes 60 off and is discarded, a lasting effect takes 20 off.
+    const own = attack('Centiskorch|Billowing Heat Wave', {
+      ownBench: [mon({ tools: [occa] }), mon({}, cut(20)), mon({ weakness: 'Fire' })],
+      foeBench: [mon()],
+    });
+    expect(ownDamage(own)).toEqual([0, 0, 10, 30]);
+    expect(ownBenchOf(own)[0].tools).toEqual([]);
+    expect(own.players.player.discard).toContain(occa);
+    // Own Bench picked by the player (Girafarig, Dual Headbutt: 30 less 20).
+    const picked = answer(
+      attack('Girafarig|Dual Headbutt', { ownBench: [mon({}, cut(20)), mon()] }),
+      [0],
+    );
+    expect(ownDamage(picked)).toEqual([0, 10, 0]);
+    // Their Bench: spread (Salamence ex, Wide Blast, 50) and picked (Cacturne, Linear Attack) with a Thick Scale on a [N] Pokémon.
+    const scale = named('Thick Scale').id;
+    const spread = attack('Salamence ex|Wide Blast', {
+      foeBench: [mon({}, cut(20)), mon({ weakness: 'Dragon' })],
+    });
+    expect(foeDamage(spread).slice(1)).toEqual([30, 50]);
+    // Linear Attack does 30 to the picked Pokémon: the Thick Scale takes it all, without one it is all there.
+    const hitBench = (tools: string[]) => {
+      const asked = attack('Cacturne|Linear Attack', {
+        foeBench: [mon({ type: 'Dragon', tools })],
+      });
+      const slot = asked.pendingChoice!.options.findIndex(
+        (option) => option.kind === 'pokemon' && option.owner === 'bot' && option.slot === 0,
+      );
+      return foeDamage(answer(asked, [slot]))[1];
+    };
+    expect(hitBench([scale])).toBe(0);
+    expect(hitBench([])).toBe(30);
+  });
+
   it('Blizzard Burst: 10 for each Prize card they have taken, none when they have taken none', () => {
     const none = attack('Kyurem ex|Blizzard Burst', { foeBench: [mon(), mon()] });
     expect(foeDamage(none).slice(1)).toEqual([0, 0]);
@@ -1409,29 +1448,52 @@ describe('Batch P2: searching, attaching and evolving on your Bench', () => {
   };
   const psychic = basicEnergyOf('Psychic')!.id;
 
-  it('Bouncy-Bounce Charge and Delightful Kiss: pick 1 Benched Pokémon, then take Energy from the deck for it', () => {
+  it('Bouncy-Bounce Charge and Delightful Kiss: search the deck first, then pick 1 Benched Pokémon for every card found', () => {
     const board = (...deck: string[]): Board => ({
       ownBench: [mon({ name: 'A' }), mon({ name: 'B' })],
       tweak: deckOf(...deck),
     });
+    // Bouncy-Bounce Charge is only an attack (the card data once gave it an Ability too).
+    expect(named('Azurill').abilities ?? []).toEqual([]);
     const asked = attack('Azurill|Bouncy-Bounce Charge', board(fire, mist));
-    expect(asked.pendingChoice!.options).toHaveLength(2);
-    const looking = answer(asked, [1]);
-    expect(looking.pendingSearch).toMatchObject({ destination: 'attach', attachTo: 1, max: 1 });
-    // Any Energy card, a Special Energy too.
-    expect(ownBenchOf(search(looking, [1]))[1].energyCards).toEqual([mist]);
-    const kiss = answer(attack('Smoochum|Delightful Kiss', board(psychic, psychic, fire)), [0]);
-    expect(kiss.pendingSearch).toMatchObject({ max: 2, attachTo: 0 });
-    expect(ownBenchOf(search(kiss, [0, 1]))[0].energyCards).toEqual([psychic, psychic]);
+    expect(asked.pendingChoice).toBeNull();
+    expect(asked.pendingSearch).toMatchObject({ destination: 'attach', attachOne: true, max: 1 });
+    // Any Energy card, a Special Energy too; then the Pokémon is picked (Benched only).
+    const held = search(asked, [1]);
+    expect(held.pendingAttach).toMatchObject({ cards: [mist], allToOne: true, benchOnly: true });
+    const attach = (target: 'active' | number) =>
+      applyAction(held, { type: 'ResolveAttach', player: 'player', card: 0, target });
+    expect(attach('active')).toBe(held);
+    const done = attach(1);
+    expect(ownBenchOf(done)[1].energyCards).toEqual([mist]);
+    expect(done.pendingAttach).toBeNull();
+    // Smoochum: up to 2 Basic [P] Energy cards, both on the one Pokémon.
+    const kiss = attack('Smoochum|Delightful Kiss', board(psychic, psychic, fire));
+    expect(kiss.pendingSearch).toMatchObject({ max: 2, attachOne: true });
+    const two = search(kiss, [0, 1]);
+    expect(two.pendingAttach!.cards).toEqual([psychic, psychic]);
+    const placed = applyAction(two, {
+      type: 'ResolveAttach',
+      player: 'player',
+      card: 0,
+      target: 0,
+    });
+    expect(ownBenchOf(placed)[0].energyCards).toEqual([psychic, psychic]);
+    expect(placed.pendingAttach).toBeNull();
     // Only Basic [P] Energy may be taken.
     expect(applyAction(kiss, { type: 'ResolveSearch', player: 'player', picks: [2] })).toBe(kiss);
-    expect(attack('Azurill|Bouncy-Bounce Charge', { ownBench: [] }).pendingChoice).toBeNull();
-    expect(
-      ownBenchOf(botPlaysOut(attack('Smoochum|Delightful Kiss', board(psychic, psychic))))[0]
-        .energyCards.length +
-        ownBenchOf(botPlaysOut(attack('Smoochum|Delightful Kiss', board(psychic, psychic))))[1]
-          .energyCards.length,
-    ).toBe(2);
+    // No Benched Pokémon: no search.
+    expect(attack('Azurill|Bouncy-Bounce Charge', { ownBench: [] }).pendingSearch).toBeNull();
+    // The bot answers legally and puts the Energy where an attack needs it (B is one Energy short).
+    const attacker = {
+      attacks: [{ name: 'Hit', cost: ['Colorless', 'Colorless'], damage: 50 }],
+    } as Partial<CardDef>;
+    const needy = attack('Azurill|Bouncy-Bounce Charge', {
+      ownBench: [mon({ name: 'A' }), mon({ name: 'B', ...attacker, energyCards: [fire] })],
+      tweak: deckOf(water),
+    });
+    const bot = botPlaysOut(needy);
+    expect(ownBenchOf(bot).map((p) => p.energyCards.length)).toEqual([0, 2]);
   });
 
   it('Turbo Flare: up to 3 Basic Energy, in any way you like, on Benched Pokémon only', () => {

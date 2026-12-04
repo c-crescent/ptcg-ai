@@ -673,13 +673,19 @@ function resolveAttach(
   if (held.targetType && pokemon.card.type !== held.targetType) return false;
   if (held.targetRule === 'future' && !isFuture(pokemon.card)) return false;
   if (held.targetRule === 'tera' && !isTera(pokemon.card)) return false;
-  const cardId = held.cards[cardIndex];
-  pokemon.energyCards.push(cardId);
-  held.used.push(cardIndex);
-  log(state, `${player} attached ${CARD_DB[cardId].name} to ${pokemon.card.name}.`);
+  // "Attach them to 1 of your Pokemon": the one picked gets every card that was found.
+  const indices = held.allToOne
+    ? held.cards.flatMap((_, index) => (heldAttachable(held, index) ? [index] : []))
+    : [cardIndex];
+  for (const index of indices) {
+    const cardId = held.cards[index];
+    pokemon.energyCards.push(cardId);
+    held.used.push(index);
+    log(state, `${player} attached ${CARD_DB[cardId].name} to ${pokemon.card.name}.`);
+  }
   const more = held.cards.some((_, index) => heldAttachable(held, index));
   const full = held.limit !== undefined && held.used.length >= held.limit;
-  if (held.count === 'one' || !more || full) finishAttach(state, held);
+  if (held.count === 'one' || held.allToOne || !more || full) finishAttach(state, held);
   return true;
 }
 
@@ -1605,11 +1611,13 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
         source: search.source,
         cards: taken,
         filter: {},
-        count: taken.length > 1 ? 'any' : 'one',
+        count: taken.length > 1 && !search.attachOne ? 'any' : 'one',
         leftover: 'hand',
         used: [],
         ...(search.attachRule ? { targetRule: search.attachRule } : {}),
         ...(search.attachBench ? { benchOnly: true } : {}),
+        ...(search.attachType ? { targetType: search.attachType } : {}),
+        ...(search.attachOne ? { allToOne: true } : {}),
         then: search.then,
       };
     }

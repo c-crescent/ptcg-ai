@@ -1,8 +1,14 @@
 import { cloneState } from './clone';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { attackDamageDetail, computeAttackDamage, dealAttackDamage, remainingHp } from './damage';
-import { activeEffects, addEffect, addSideEffect, attackPenalty } from './lasting';
-import { berryNames, discardTools, toolReduction } from './tools';
+import {
+  attackDamageDetail,
+  chosenHitDamage,
+  computeAttackDamage,
+  dealAttackDamage,
+  remainingHp,
+} from './damage';
+import { activeEffects, addEffect, addSideEffect } from './lasting';
+import { discardTools } from './tools';
 import { toolsActive, workingTools } from './tools';
 import {
   abilitiesActive,
@@ -17,8 +23,6 @@ import {
   isEnergyType,
   noteActiveHit,
   abilityWorking,
-  armorReduction,
-  jawPenalty,
   ownerOf,
   sailShielded,
 } from './passives';
@@ -88,6 +92,8 @@ interface DeckSearchOptions {
   attachTo?: PendingSearch['attachTo'];
   attachRule?: PendingSearch['attachRule'];
   attachBench?: PendingSearch['attachBench'];
+  attachOne?: PendingSearch['attachOne'];
+  attachType?: PendingSearch['attachType'];
   hook?: PendingSearch['hook'];
   then?: PendingSearch['then'];
 }
@@ -113,6 +119,8 @@ export function deckSearch(
     ...(options.attachTo !== undefined ? { attachTo: options.attachTo } : {}),
     ...(options.attachRule ? { attachRule: options.attachRule } : {}),
     ...(options.attachBench ? { attachBench: true } : {}),
+    ...(options.attachOne ? { attachOne: true } : {}),
+    ...(options.attachType ? { attachType: options.attachType } : {}),
     ...(options.hook ? { hook: options.hook } : {}),
     then: options.then,
   };
@@ -1115,6 +1123,8 @@ export interface ChosenDamage {
   /** Any of the opponent's, or Benched ones only. */
   from: 'any' | 'bench';
   only?: (pokemon: PokemonInPlay) => boolean;
+  /** "This attack's damage isn't affected by Weakness or Resistance" (Sonic Peridot, Severe Squall). */
+  noWeakness?: boolean;
   /** Optional and costly: the bot does it just to Knock something Out. */
   onlyToKnockOut?: boolean;
 }
@@ -2549,6 +2559,7 @@ export function rankTargets(
   player: PlayerId,
   slots: ('active' | number)[],
   base: number,
+  noWeakness = false,
 ): TargetHit[] {
   const opponent = other(player);
   const attacker = state.players[player].active;
@@ -2562,15 +2573,18 @@ export function rankTargets(
         prevented || !attacker
           ? 0
           : slot === 'active'
-            ? computeAttackDamage({ name: '', cost: [], damage: base }, attacker, pokemon, state)
-            : Math.max(
-                0,
-                base -
-                  attackPenalty(state, attacker) -
-                  jawPenalty(state, attacker) -
-                  armorReduction(state, attacker, pokemon) -
-                  toolReduction(state, attacker, pokemon),
-              );
+            ? computeAttackDamage(
+                {
+                  name: '',
+                  cost: [],
+                  damage: base,
+                  ...(noWeakness ? { ignoreWeakness: true, ignoreResistance: true } : {}),
+                },
+                attacker,
+                pokemon,
+                state,
+              )
+            : chosenHitDamage(state, attacker, pokemon, base, true).damage;
       const knockOut = damage > 0 && damage >= remainingHp(pokemon, state);
       return [{ slot, pokemon, damage, knockOut }];
     })
@@ -2588,7 +2602,13 @@ function bestTargets(state: GameState, choice: PendingChoice): number[] {
   const slots = choice.options.flatMap((option) =>
     option.kind === 'pokemon' ? [option.slot] : [],
   );
-  return rankTargets(state, choice.player, slots, Number(choice.data?.damage ?? 0))
+  return rankTargets(
+    state,
+    choice.player,
+    slots,
+    Number(choice.data?.damage ?? 0),
+    Boolean(choice.data?.noWeakness),
+  )
     .slice(0, choice.min)
     .map((hit) => slots.indexOf(hit.slot));
 }
@@ -2776,14 +2796,8 @@ export function dealChosenDamage(
   if (slot === 'active' && attacker && against) {
     ({ damage, berries } = attackDamageDetail(attack, attacker, target, state));
   } else {
-    const before = Math.max(
-      0,
-      base -
-        (attacker ? attackPenalty(state, attacker) + jawPenalty(state, attacker) : 0) -
-        (against ? armorReduction(state, attacker, target) : 0),
-    );
-    damage = Math.max(0, before - (against ? toolReduction(state, attacker, target) : 0));
-    berries = against && before > 0 ? berryNames(state, attacker, target) : [];
+    // Benched Pokemon of either player take the reductions that apply to them; an Active hurting itself does not.
+    ({ damage, berries } = chosenHitDamage(state, attacker, target, base, slot !== 'active'));
   }
   dealAttackDamage(state, owner, target, damage, berries);
   if (damage > 0) (state.attackHits ??= []).push({ instanceId: target.instanceId, damage });

@@ -116,6 +116,33 @@ export function attackDamageDetail(
 }
 
 /**
+ * Damage an attack's own effect does to a Pokémon it picked or covers ("also does 30 damage to 1 of your opponent's
+ * Benched Pokémon"), where Weakness and Resistance are not applied (the Active Pokémon's go through
+ * `attackDamageDetail`). With `reduce` (a Benched Pokémon, either player's, owner decision 2026-12-04) every other
+ * reduction that applies to the target counts: lasting effects, Protective Armor, Full Metal Lab, Granite Cave,
+ * Berries, Sacred Charm, Custom Vest, Thick Scale. Growl and Intimidating Jaw on the attacker count anywhere. Without
+ * it (an Active Pokémon hurting itself) only those two do.
+ */
+export function chosenHitDamage(
+  state: GameState,
+  attacker: PokemonInPlay | null,
+  target: PokemonInPlay,
+  base: number,
+  reduce: boolean,
+): { damage: number; berries: string[] } {
+  const before = Math.max(
+    0,
+    base -
+      (attacker ? attackPenalty(state, attacker) + jawPenalty(state, attacker) : 0) -
+      (reduce ? damageReduction(state, target) + armorReduction(state, attacker, target, true) : 0),
+  );
+  return {
+    damage: Math.max(0, before - (reduce ? toolReduction(state, attacker, target) : 0)),
+    berries: reduce && before > 0 ? berryNames(state, attacker, target) : [],
+  };
+}
+
+/**
  * Put attack damage on a Pokémon the Tools get a say in:
  *  - Survival Brace: a Pokémon at full HP that the damage would Knock Out is left with 10 HP, and the Brace is discarded.
  *  - Berries: discarded once they have reduced damage (`berries`).

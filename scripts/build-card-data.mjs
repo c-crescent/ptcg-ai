@@ -115,7 +115,9 @@ const plainText = (text) =>
 
 /**
  * Abilities. Limitless' single ability_name/ability_effect is kept as is (it is what the UI already
- * shows); TCGdex adds any further Abilities, and covers cards Limitless has no ability for.
+ * shows); TCGdex adds any further Abilities, and covers cards Limitless has no ability for. A TCGdex "Ability"
+ * with the name of one of the card's attacks is a data error (Azurill DLR-80, Bouncy-Bounce Charge is only an
+ * attack, owner decision 2026-12-04) and is dropped.
  */
 function abilitiesFor(card, extra) {
   const abilities = [];
@@ -124,6 +126,7 @@ function abilitiesFor(card, extra) {
   }
   for (const ability of extra?.abilities ?? []) {
     if (!ability.name || abilities.some((known) => known.name === ability.name)) continue;
+    if ((card.attacks ?? []).some((attack) => attack.name === ability.name)) continue;
     abilities.push({ name: ability.name, effect: bracketSymbols(plainText(ability.effect)) });
   }
   return abilities;

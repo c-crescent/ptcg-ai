@@ -156,6 +156,32 @@ describe('chosen damage', () => {
       },
     ));
 
+  it('no Weakness for the attacks that say so: the estimate for their Active Pokémon is what happens', () => {
+    const noWeakness = chosen.filter((key) => ATTACK_EFFECTS[key].chosen?.noWeakness);
+    expect(noWeakness.map((key) => key.split('|')[1]).sort()).toEqual([
+      'Severe Squall',
+      'Sonic Peridot',
+    ]);
+    eachRow(noWeakness, (key) => {
+      const [name, attack] = key.split('|');
+      const type = cardNamed(name, attack).type;
+      const amount = ATTACK_EFFECTS[key].chosen!.damage as number;
+      // Weak to the attacker, with HP that only Weakness (double) would Knock Out.
+      const state = game(name, attack, dummy(amount + 10, 1, ['ex']), [dummy(990)]);
+      state.players.bot.prizes = [
+        ...state.players.bot.prizes,
+        ...state.players.bot.deck.slice(0, 6),
+      ];
+      state.players.player.active!.card = { ...state.players.player.active!.card, weakness: type };
+      expect(outcome(state, attack).prizes).toBe(0);
+      state.players.bot.active!.card = {
+        ...state.players.bot.active!.card,
+        attacks: state.players.bot.active!.card.attacks!.filter((a) => a.name === attack),
+      };
+      expect(play(state)).toBe(0);
+    });
+  });
+
   it('takes the Pokémon worth the most Prizes among those it can Knock Out', () => {
     const state = game('Cacturne', 'Linear Attack', dummy(990), [dummy(20, 1), dummy(30, 2)]);
     expect(outcome(state, 'Linear Attack')).toEqual({ prizes: 2, damage: 30 });

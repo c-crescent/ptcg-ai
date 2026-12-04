@@ -1170,12 +1170,6 @@
     "weakness": "Fighting",
     "retreat": 0,
     "prizeValue": 1,
-    "abilities": [
-      {
-        "name": "Bouncy-Bounce Charge",
-        "effect": "Search your deck for an Energy card and attach it to 1 of your Benched Pokémon. Then, shuffle your deck."
-      }
-    ],
     "attacks": [
       {
         "name": "Bouncy-Bounce Charge",
@@ -1183,8 +1177,7 @@
         "damage": 0,
         "text": "Search your deck for an Energy card and attach it to 1 of your Benched Pokémon. Then, shuffle your deck."
       }
-    ],
-    "text": "Bouncy-Bounce Charge: Search your deck for an Energy card and attach it to 1 of your Benched Pokémon. Then, shuffle your deck."
+    ]
   },
   {
     "id": "SSP-163",

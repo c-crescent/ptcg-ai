@@ -328,18 +328,27 @@ describe('Energy from the deck', () => {
     expect(none.log.join('\n')).not.toMatch(/is now Poisoned/);
   });
 
-  it('Flareon ex: the Pokémon is chosen first, then up to 2 Basic Energy go on it', () => {
+  it('Flareon ex: the deck is searched first, then up to 2 Basic Energy go on the Pokémon chosen', () => {
     const asked = attackWith('Flareon ex|Burning Charge', (s) => {
       deck(fire, fire, named('Solrock').id)(s);
       s.players.player.bench = [makeMon(named('Solrock'))];
     });
-    expect(asked.pendingChoice?.handler).toBe('searchThenAttach');
-    const chosen = applyAction(asked, { type: 'ResolveChoice', player: 'player', picks: [1] });
-    const done = take(chosen, [fire, fire]);
+    expect(asked.pendingChoice).toBeNull();
+    const held = take(asked, [fire, fire]);
+    expect(held.pendingAttach).toMatchObject({ allToOne: true, cards: [fire, fire] });
+    const done = applyAction(held, {
+      type: 'ResolveAttach',
+      player: 'player',
+      card: 0,
+      target: 0,
+    });
     expect(done.players.player.bench[0].energyCards).toEqual([fire, fire]);
+    expect(done.players.player.active!.energyCards).toEqual(
+      asked.players.player.active!.energyCards,
+    );
   });
 
-  it('Shaymin: an Energy card to a Benched [G] Pokémon only', () => {
+  it('Shaymin: an Energy card to a Benched [G] Pokémon only, chosen after the search; no search without one', () => {
     const grass = CARD_LIST.find(
       (c) =>
         c.supertype === 'Pokemon' && c.type === 'Grass' && (c.subtypes ?? []).includes('Basic'),
@@ -348,10 +357,26 @@ describe('Energy from the deck', () => {
       deck(fire, ...filler(2))(s);
       s.players.player.bench = [makeMon(named('Solrock')), makeMon(grass)];
     });
-    // One [G] Pokémon on the Bench: chosen at once.
-    expect(asked.pendingSearch?.attachTo).toBe(1);
-    const done = take(asked, [fire]);
+    const held = take(asked, [fire]);
+    expect(held.pendingAttach).toMatchObject({
+      allToOne: true,
+      benchOnly: true,
+      targetType: 'Grass',
+    });
+    const wrong = applyAction(held, {
+      type: 'ResolveAttach',
+      player: 'player',
+      card: 0,
+      target: 0,
+    });
+    expect(wrong).toBe(held);
+    const done = applyAction(held, { type: 'ResolveAttach', player: 'player', card: 0, target: 1 });
     expect(done.players.player.bench[1].energyCards).toEqual([fire]);
+    const none = attackWith('Shaymin|Send Flowers', (s) => {
+      deck(fire, ...filler(2))(s);
+      s.players.player.bench = [makeMon(named('Solrock'))];
+    });
+    expect(none.pendingSearch).toBeNull();
   });
 
   it('Whimsicott ex: up to 3 Basic Energy, placed one by one', () => {

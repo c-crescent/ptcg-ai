@@ -60,6 +60,7 @@ import {
   noMoreOf,
   planFor,
   rulesFor,
+  shortfall,
   wastedOnActive,
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
@@ -451,6 +452,13 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
       : -1;
     if (at >= 0) index = at;
   }
+  if (index >= 0 && held.allToOne) {
+    // "Attach them to 1 of your Pokémon" (Azurill, Smoochum, ...): every card found goes to the Pokémon that needs
+    // them most for an attack.
+    const target = allToOneTarget(state, me, held);
+    if (target === null) return { type: 'FinishAttach', player: me };
+    return { type: 'ResolveAttach', player: me, card: index, target };
+  }
   if (index >= 0 && (held.targetType || held.targetRule)) {
     // Tail Generator: only Pokémon of one type; the Active one first, else the Benched one with the most Energy.
     const side = state.players[me];
@@ -491,6 +499,56 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
     };
   }
   return { type: 'FinishAttach', player: me };
+}
+
+/**
+ * Where a search's Energy cards, all for 1 Pokémon (`allToOne`), go: the Pokémon an attack gets closest to being paid
+ * for (a ready attack first, then the most Energy still missing from one that is filled), by the plan's own pick
+ * when the deck has one, else the one with the most Energy already. Null when no Pokémon may take them.
+ */
+function allToOneTarget(
+  state: GameState,
+  me: PlayerId,
+  held: NonNullable<GameState['pendingAttach']>,
+): 'active' | number | null {
+  const side = state.players[me];
+  const cards = held.cards.filter((_, i) => heldAttachable(held, i));
+  const spots = [
+    ...(side.active && !held.benchOnly
+      ? [{ pokemon: side.active, target: 'active' as const }]
+      : []),
+    ...side.bench.map((pokemon, target) => ({ pokemon, target })),
+  ].filter(({ pokemon }) => held.targetType === undefined || pokemon.card.type === held.targetType);
+  if (spots.length === 0) return null;
+  const plan = planFor(state, me);
+  if (plan && cards.length > 0 && retreatEnergyWanted(state, me, plan) === 0) {
+    const planned = attackerEnergy(
+      {
+        ...state,
+        pendingAttach: null,
+        turnFlags: { ...state.turnFlags, energyAttached: false },
+        players: { ...state.players, [me]: { ...side, hand: cards } },
+      },
+      me,
+      plan,
+    );
+    if (planned && spots.some(({ target }) => target === planned.target)) return planned.target;
+  }
+  const score = (pokemon: PokemonInPlay): number => {
+    const now = energyOn(state, pokemon);
+    const then = [...now, ...cards.flatMap((id) => energyFrom(state, pokemon, id))];
+    // The attack the Energy gets closest to being paid: ready after this beats merely closer.
+    let best = 0;
+    for (const attack of pokemon.card.attacks ?? []) {
+      const before = shortfall(now, attack.cost);
+      const after = shortfall(then, attack.cost);
+      if (after >= before) continue;
+      best = Math.max(best, (after === 0 ? 100 : 0) + 10 * (before - after) - after);
+    }
+    return best * 100 + now.length;
+  };
+  return spots.reduce((top, spot) => (score(spot.pokemon) > score(top.pokemon) ? spot : top))
+    .target;
 }
 
 /**

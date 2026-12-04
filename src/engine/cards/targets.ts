@@ -1,6 +1,6 @@
 import { CARD_DB } from '../../cards/data';
 import { optionPokemon, pokemonOptions } from '../choice';
-import { computeAttackDamage, dealAttackDamage, remainingHp } from '../damage';
+import { chosenHitDamage, computeAttackDamage, dealAttackDamage, remainingHp } from '../damage';
 import {
   type AttackContext,
   type AttackEffect,
@@ -141,7 +141,13 @@ function targets(
   options: TargetOptions = {},
 ): { chosen: ChosenDamage; hit: Step } {
   return {
-    chosen: { damage, count, from, ...(options.only ? { only: options.only } : {}) },
+    chosen: {
+      damage,
+      count,
+      from,
+      ...(options.only ? { only: options.only } : {}),
+      ...(options.noWeakness ? { noWeakness: true } : {}),
+    },
     hit: (ctx) => askTargets(ctx, damage, count, from, options),
   };
 }
@@ -305,8 +311,16 @@ function hurtOwn(
 ): void {
   const { state, player, attack } = ctx;
   for (const pokemon of own(ctx).filter(test)) {
-    dealAttackDamage(state, player, pokemon, amount, []);
-    log(state, `${attack.name} did ${amount} damage to ${player}'s ${pokemon.card.name}.`);
+    // A Benched Pokémon takes the reductions that apply to it; the Active one hurting itself takes none.
+    const { damage, berries } = chosenHitDamage(
+      state,
+      ctx.attacker,
+      pokemon,
+      amount,
+      pokemon !== state.players[player].active,
+    );
+    dealAttackDamage(state, player, pokemon, damage, berries);
+    log(state, `${attack.name} did ${damage} damage to ${player}'s ${pokemon.card.name}.`);
   }
 }
 
@@ -384,6 +398,7 @@ export function hitEach(
             count: Infinity,
             from: scope === 'theirs' ? 'any' : 'bench',
             only: test,
+            ...(options.noWeakness ? { noWeakness: true } : {}),
           },
         }
       : {}),

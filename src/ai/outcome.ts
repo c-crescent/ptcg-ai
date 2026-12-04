@@ -54,6 +54,7 @@ function directOutcome(state: GameState, me: PlayerId, cardName: string, attack:
       me,
       slots,
       typeof chosen.damage === 'function' ? chosen.damage(state, attacker) : chosen.damage,
+      chosen.noWeakness,
     ).slice(0, chosen.count)) {
       if (chosen.onlyToKnockOut && !hit.knockOut) continue;
       dealt.set(hit.pokemon, (dealt.get(hit.pokemon) ?? 0) + hit.damage);

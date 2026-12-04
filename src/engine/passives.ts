@@ -682,11 +682,13 @@ export function armorReduction(
   state: GameState,
   attacker: PokemonInPlay | null,
   defender: PokemonInPlay,
+  ownSide = false,
 ): number {
   // (A bare state, as the damage calculation's own tests use, has no players.)
   if (!state.players) return 0;
   const owner = ownerOf(state, defender);
-  if (attacker && owner === ownerOf(state, attacker)) return 0;
+  // `ownSide`: damage an attack does to its own player's Benched Pokémon is reduced too (owner decision, 2026-12-04).
+  if (!ownSide && attacker && owner === ownerOf(state, attacker)) return 0;
   const active = owner ? state.players[owner].active : null;
   const armor = active && abilityWorking(state, active, 'Protective Armor') ? 10 : 0;
   // Full Metal Lab: [M] Pokemon (both players') and Granite Cave: Steven's Pokemon take 30 less.
