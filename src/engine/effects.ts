@@ -241,7 +241,7 @@ const needsBenchRoom = (state: GameState, player: PlayerId): string | null => {
 };
 
 /** "During this turn, attacks used by your Pokemon do more damage": remember it until the turn ends. */
-function addDamageBoost(state: GameState, boost: DamageBoost): void {
+export function addDamageBoost(state: GameState, boost: DamageBoost): void {
   (state.turnFlags.damageBoosts ??= []).push(boost);
   log(state, `${boost.source}: ${boost.amount} more damage this turn.`);
 }

@@ -288,6 +288,7 @@ export function damageBonus(
   return state.turnFlags.damageBoosts.reduce((total, boost) => {
     const applies =
       (!boost.fromType || attacker.card.type === boost.fromType) &&
+      (!boost.noRuleBox || !hasRuleBox(attacker.card)) &&
       (boost.against !== 'ex' || ex) &&
       (boost.against !== 'exOrV' || ex || isPokemonV(defender.card));
     return applies ? total + boost.amount : total;

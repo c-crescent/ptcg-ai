@@ -137,6 +137,9 @@ const BOT_HOLDS = new Set([
   "Team Rocket's Giovanni",
   "Lisia's Appeal",
   "Zinnia's Trust",
+  // It may discard its own Tools, and nothing in its plans makes Poisoned Pokémon stay put.
+  'Tool Scrapper',
+  "Roxie's Performance",
 ]);
 
 /**

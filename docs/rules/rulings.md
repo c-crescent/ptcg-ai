@@ -209,3 +209,22 @@ without asking the owner.
   Knock Outs they cause are settled when the card is done. Heads lets the player choose any opposing Pokémon.
 - The bot holds all of these for now (BOT_HOLDS), except Dangerous Laser and N's Plan; it answers the choices they
   give it legally (Repel: its best new Active Pokémon).
+
+## Batch B5: discarding Tools and Energy, lasting Trainer effects
+
+- Enhanced Hammer and Rust Syndicate Grunt discard the one card the player picks (a Special Energy; any Energy). Tool
+  Scrapper discards 1 or 2 Pokémon Tools from Pokémon of either side, each to its owner's discard pile. Megaton Blower
+  strips every Tool and Special Energy from all of the opponent's Pokémon and discards a Stadium in play (whoever
+  played it); it can't be played with nothing to discard. A card that would do nothing can't be played.
+- Ruffian: the player picks 1 opposing Pokémon with a Tool or a Special Energy (owner decision on the unclear text:
+  a Pokémon with only one of them is allowed), and the Pokémon loses its Tool and a Special Energy of the player's pick
+  when it has them.
+- Rust Syndicate Grunt: "during your opponent's last turn" is `knockedOutTurn[player] === turnNumber - 1`, as for
+  Fezandipiti ex.
+- Iron Defender and Roxie's Performance are effects on a side (`GameState.sideEffects`, lasting.ts), not on single
+  Pokémon: they cover Pokémon that arrive later and end when the opponent's next turn is over. Iron Defender cuts 30
+  from attacks on [M] Pokémon after Weakness and Resistance; Roxie's blocks retreat for Poisoned Pokémon. Neither
+  card is blocked as "does nothing": what they protect against can still happen.
+- Gladion's Final Battle can be played only when no other card is in the hand. Its +80 is a damage boost of the turn
+  (`DamageBoost.noRuleBox`) for the player's Pokémon without a Rule Box.
+- The bot holds Tool Scrapper and Roxie's Performance.

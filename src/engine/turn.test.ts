@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
   applyAction,
   canAttack,
@@ -15,7 +15,7 @@ import { advanceTo } from './testUtils';
 import { TRAINER_EFFECTS } from './effects';
 import { energyOn } from './passives';
 import { isLegendaryStadium } from './legendary';
-import type { EnergyType, GameState, PlayerId } from './types';
+import type { CardDef, EnergyType, GameState, PlayerId } from './types';
 
 const other = (id: PlayerId): PlayerId => (id === 'player' ? 'bot' : 'player');
 const apply = (state: GameState, action: Action) => applyAction(state, action);
@@ -29,6 +29,25 @@ const ofKind = (kind: ReturnType<typeof trainerKind>) =>
       !(card.name in TRAINER_EFFECTS) &&
       !isLegendaryStadium(card), // two-half Stadiums have their own tests
   );
+// Every real Supporter has an effect by now, so the Supporter tests use two plain stand-ins (registered here and
+// removed again afterwards: test files share the card database).
+const STAND_INS: CardDef[] = [1, 2, 3].map((n) => ({
+  id: `TEST-SUPPORTER-${n}`,
+  name: `Test Supporter ${n}`,
+  supertype: 'Trainer',
+  subtypes: ['Supporter'],
+  text: 'Nothing happens.',
+}));
+for (const card of STAND_INS) {
+  CARD_LIST.push(card);
+  CARD_DB[card.id] = card;
+}
+afterAll(() => {
+  for (const card of STAND_INS) {
+    CARD_LIST.splice(CARD_LIST.indexOf(card), 1);
+    delete CARD_DB[card.id];
+  }
+});
 const supporters = ofKind('Supporter');
 const stadiums = ofKind('Stadium');
 const items = ofKind('Item');

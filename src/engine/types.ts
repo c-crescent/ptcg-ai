@@ -295,6 +295,17 @@ export type PokemonEffect = (
   keeps?: boolean;
 };
 
+/**
+ * A lasting effect of a Trainer on a whole side, which also covers Pokemon that arrive later (Iron Defender, Roxie's
+ * Performance). Turns are counted as in PokemonEffect; `pruneEffects` drops them when over.
+ */
+export type SideEffect = (
+  /** Iron Defender: this player's Pokemon of this type take less damage from attacks. */
+  | { kind: 'typeReduction'; type: EnergyType; amount: number }
+  /** Roxie's Performance: this player's Poisoned Pokemon can't retreat. */
+  | { kind: 'poisonedCantRetreat' }
+) & { player: PlayerId; source: string; from: number; until: number };
+
 export interface PokemonInPlay {
   instanceId: string;
   card: CardDef;
@@ -361,6 +372,8 @@ export interface DamageBoost {
   fromType?: EnergyType;
   /** Only against an Active Pokemon ex, or an ex or V. */
   against?: 'ex' | 'exOrV';
+  /** Only for your Pokemon without a Rule Box (Gladion's Final Battle). */
+  noRuleBox?: boolean;
 }
 
 export interface TurnFlags {
@@ -396,6 +409,8 @@ export interface GameState {
    */
   attackHits?: { instanceId: string; damage: number }[];
   /** Every Pokemon Knocked Out this game, in order (the bot counts its own). */
+  /** Lasting effects of Trainers on a whole side (see SideEffect). */
+  sideEffects?: SideEffect[];
   knockedOutNames?: { player: PlayerId; name: string; turn?: number }[];
   /** Which opponent deck each player brought, when known: the bot plays by its strategy. */
   deckNames?: Partial<Record<PlayerId, string>>;
