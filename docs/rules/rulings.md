@@ -136,3 +136,27 @@ without asking the owner.
 - Tasty Rice Ball heals the Active Pokémon 30, and 30 more for each other copy in the discard pile (the card being
   played is not there yet). It can't be played when the Active Pokémon has no damage. (Card text.)
 
+
+## Batch B decisions (owner, 2026-12-04)
+
+- Lt. Surge's Bargain: when the bot is the opponent it agrees to each player taking a Prize card only if it is not
+  ahead (it has as many or more Prize cards left than the player). Owner decision.
+- Scoop Up Cyclone is playable even when the Active Pokémon is the only Pokémon in play; the player then has no
+  Pokémon in play and loses. Rules as written; owner decision.
+- Disruption Supporters and Items (Harlequin, Lucian, Hand Trimmer, Meddling Memo): the bot plays them with a simple
+  rule (small own hand or large opponent hand), not held in `BOT_HOLDS`. Owner decision.
+- A card that would do nothing can't be played, including cards that only hit the opponent (Meddling Memo and Hand
+  Trimmer when the opponent has nothing to lose). Owner decision.
+
+## Batch B1: healing Items and Supporters
+
+- A healing card can't be played when it would heal nothing (and, for Lumiose Galette and Pokémon Center Lady, remove
+  nothing): no damaged Pokémon among the ones it may use. Grisham needs damage on any Pokémon of either player. (Card
+  text; owner decision on do-nothing cards.)
+- Super Potion heals first; "if you do" means damage was healed, then one attached Energy of that Pokémon is discarded
+  (the player picks; none attached means nothing is discarded).
+- Dragon Elixir, Jacinthe and Clemont's Quick Wit read the Pokémon's printed type. Arven's Sandwich counts a Pokémon
+  whose name starts with "Arven's ". Bianca's Devotion uses remaining HP with HP modifiers (Gravity Mountain, ...).
+- Lumiose Galette removes "a" Special Condition: the player picks one when there are several. Pokémon Center Lady
+  removes all of them.
+- The bot holds Grisham (it heals the player too) and Super Potion (it throws an Energy away) for now.

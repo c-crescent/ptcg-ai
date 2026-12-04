@@ -121,6 +121,9 @@ const BOT_HOLDS = new Set([
   'Transformation Tome',
   // Swaps Pokémon from its hand; the bot can't judge which are worth putting back.
   'Perrin',
+  // Heals the player's Pokémon too, and Super Potion throws an Energy away: no plan for them yet.
+  'Grisham',
+  'Super Potion',
 ]);
 /** Abilities the bot leaves alone for now: it would switch out and Poison its own Pokemon every turn. */
 const BOT_HOLDS_ABILITIES = new Set(['Subjugating Chains']);
