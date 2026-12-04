@@ -27,6 +27,8 @@ import { halvesOf, isLegendaryStadium } from './legendary';
 import {
   aceSpecLocked,
   attackCostOf,
+  attackLockReason,
+  playLockReason,
   BENCH_LIMIT,
   benchLimitOf,
   canAttackTwice,
@@ -1357,7 +1359,8 @@ export function canAttack(state: GameState, player: PlayerId): boolean {
     (state.turnNumber !== 1 || firstTurnAttackExists(state, player)) &&
     active !== null &&
     !isImmobilized(active) && // Asleep and Paralyzed Pokemon cannot attack
-    attackBlock(state, active) === null // nor one under "can't attack" (Eon Blade)
+    attackBlock(state, active) === null && // nor one under "can't attack" (Eon Blade)
+    attackLockReason(state, player, active) === null
   );
 }
 
@@ -1395,7 +1398,7 @@ export function attackUnavailableReason(
   if (isImmobilized(active)) {
     return `${active.status.includes('Asleep') ? 'Asleep' : 'Paralyzed'} Pokémon can't attack`;
   }
-  const blocked = attackBlock(state, active);
+  const blocked = attackBlock(state, active) ?? attackLockReason(state, player, active);
   if (blocked) return blocked;
   if (state.turnFlags.attacked) return 'Already attacked this turn';
   const attack = declaredAttack(state, active, attackIndex, benchSource)?.attack;
@@ -1455,6 +1458,7 @@ export function canEvolve(
   const card = CARD_DB[cardId];
   if (!card || card.supertype !== 'Pokemon' || !card.evolvesFrom) return false;
   if (handLockReason(state, player, 'evolve')) return false;
+  if (playLockReason(state, player, card)) return false;
   const pokemon = target === 'active' ? owner.active : owner.bench[target];
   if (!pokemon) return false;
   if (pokemon.card.name !== card.evolvesFrom) return false;
@@ -1510,6 +1514,8 @@ export function trainerUnavailableReason(
   if (!card || card.supertype !== 'Trainer') return 'Not a Trainer card';
   if (isAceSpecBlocked(state, player, cardId)) return "Can't play ACE SPEC cards (ACE Nullifier)";
   const kind = trainerKind(card);
+  const forbidden = playLockReason(state, player, card);
+  if (forbidden) return forbidden;
   if (kind === 'Item' || kind === 'Supporter' || kind === 'Stadium') {
     const locked = handLockReason(state, player, kind);
     if (locked) return locked;
@@ -1570,7 +1576,7 @@ export function canAttachTool(
   if (!owner.hand.includes(cardId)) return false;
   const card = CARD_DB[cardId];
   if (!card || card.supertype !== 'Trainer' || trainerKind(card) !== 'Tool') return false;
-  if (isAceSpecBlocked(state, player, cardId)) return false;
+  if (isAceSpecBlocked(state, player, cardId) || playLockReason(state, player, card)) return false;
   const pokemon = target === 'active' ? owner.active : owner.bench[target];
   return Boolean(pokemon) && pokemon!.tools.length < toolLimit(pokemon!);
 }
@@ -1611,7 +1617,8 @@ export function canPlayBasicToBench(state: GameState, player: PlayerId, cardId: 
     owner.hand.includes(cardId) &&
     Boolean(card) &&
     isBasicPokemon(card) &&
-    owner.bench.length < owner.benchLimit
+    owner.bench.length < owner.benchLimit &&
+    !playLockReason(state, player, card)
   );
 }
 

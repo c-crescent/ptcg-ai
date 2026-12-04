@@ -176,6 +176,8 @@ const BOT_HOLDS_ABILITIES = new Set([
   'Evidence Gathering',
   'Sky Transport',
   'Torrential Whirlpool',
+  // Puts counters on the user for a damage boost the bot's attack choice doesn't plan around.
+  'Torrential Heart',
   // Each player draws: it helps the opponent as much.
   'Alluring Light',
   'Alluring Wings',

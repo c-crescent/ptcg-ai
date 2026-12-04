@@ -75,6 +75,20 @@ function setup(key: string, board: Board = {}): { state: GameState; index: numbe
   state = withActive(state, 'bot', board.foeActive ?? mon());
   state = withBench(state, 'bot', board.foeBench ?? [mon(), mon()]);
   board.tweak?.(state);
+  if (cardName === "Team Rocket's Mewtwo ex") {
+    // Power Saver: 4 Team Rocket's Pokémon in play.
+    const side = state.players.player;
+    for (const benched of side.bench)
+      benched.card = { ...benched.card, name: "Team Rocket's Bench" };
+    while (side.bench.length < 3) {
+      side.bench.push(
+        makeMon(
+          { ...wall(), name: "Team Rocket's Filler" },
+          { instanceId: `filler-${side.bench.length}` },
+        ),
+      );
+    }
+  }
   return { state, index, card };
 }
 const attack = (key: string, board?: Board): GameState => {

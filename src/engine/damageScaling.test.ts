@@ -261,8 +261,15 @@ describe('damage for each thing', () => {
       },
       true,
     ],
-    ['Ariados|String Bind', 30, 2, (s) => defender(s, { retreat: 2 }), true],
-    ['Mega Chandelure ex|Phantom Maze', 50, 3, (s) => defender(s, { retreat: 3 }), true],
+    [
+      'Ariados|String Bind',
+      30,
+      2,
+      (s) => defender(s, { retreat: 2, evolvesFrom: undefined }),
+      true,
+    ],
+    // (Its own Binding Flame makes the Defending Pokémon's Retreat Cost [C] more.)
+    ['Mega Chandelure ex|Phantom Maze', 50, 4, (s) => defender(s, { retreat: 3 }), true],
   ];
   it('damage for each counted thing', () =>
     eachRow(rows, (key, per, n, tweak, adds) => {

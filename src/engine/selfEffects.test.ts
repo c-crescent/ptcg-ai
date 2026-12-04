@@ -48,6 +48,8 @@ function attackWith(
   );
   state = withActive(state, 'bot', makeMon(wall()));
   state = withBench(state, 'bot', [makeMon(named('Solrock'))]);
+  // (Mega Golurk ex can't attack with fewer than 10 cards in hand.)
+  state.players.player.hand = state.players.player.deck.slice(0, 10);
   tweak?.(state);
   return applyAction(state, { type: 'Attack', player: 'player', attackIndex: index });
 }

@@ -763,3 +763,13 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Insomnia (Hoothoot):** no Asleep, from any source; the other conditions are unaffected.
 - **Azure Seas (Walking Wake ex):** its attacks ignore effects on the Defending Pokémon like "ignores the Defending
   Pokémon's effects" attacks do (lasting effects), but not Abilities that prevent or reduce damage.
+
+## Batch W: passive modifier Abilities
+
+- **Bonuses stack by Pokémon:** each Pokémon with a damage-boosting passive Ability adds its bonus (two Serperior ex give +40),
+  unless the card says it doesn't stack (Vibrant Dance, Extra Helpings). Source: the compendium's rule for same-named effects.
+- **Illumise (Supereffective Pheromones):** applies to both Active Pokémon, whichever player has Illumise and Volbeat in play.
+- **Locks follow the Active Spot:** Oceanic Curse, Daunting Gaze and Potent Glare stop when the Pokémon leaves the Active Spot or
+  its Abilities are switched off. They stop playing the card from the hand, not effects that put a Pokémon or Tool into play.
+- **Spiteful Evolution:** the evolution follows the usual rules (not the first turn, not a Pokémon played this turn).
+

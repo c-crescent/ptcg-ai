@@ -198,3 +198,22 @@ An Item that is played "as if it were a Basic Pokémon" (the Antique Fossils) is
 of the Item, tagged `ITEM_POKEMON` (helpers.ts): see `fossilForm` in `src/engine/cards/fossils.ts`. Its named effect is
 listed as an Ability on that form, so `abilityWorking` checks find it. `isItemPokemon` marks the rules every such card
 shares (no Special Conditions, no retreat).
+
+## Batch W: passive modifiers (HP, Retreat Cost, attack cost, damage, locks)
+
+- **Where:** rules in `passives.ts`, computed from the board and never stored: `hpModifiers` (Scale Up, Resilient Soul, Vibrant
+  Dance, Adrena-Power, Tyrannically Gutsy), `retreatCostOf` (`freeRetreatAbility`: Cottony Carrier, Metal Bridge, Agile, Melt
+  Away, Punk Out; `retreatAbilityIncrease`: Big Net, Binding Flame, for the opponent's Active only), `attackCostOf`
+  (`abilityAttackCost`: Seasoned Skill, Food Prep, Sniper's Eye, Incarnate Solidarity) and `damageBonus`
+  (`abilityDamageBonus`, before Weakness). `weaknessFactorOf` is the Weakness multiplier (Illumise's x3, read by `damage.ts`).
+- **Locks:** `attackLockReason` (Restricted Activation, Born to Slack, Power Saver) is read by `attackUnavailableReason` and
+  `canAttack`; `playLockReason` (Oceanic Curse, Daunting Gaze, Potent Glare, on the opponent's Active Pokémon) is read by
+  `trainerUnavailableReason`, `canAttachTool`, `canPlayBasicToBench` and `canEvolve`.
+- **Stacking:** a bonus from each Pokémon with the Ability adds up, except Vibrant Dance and Extra Helpings ("doesn't stack").
+- **Memory Dive (Relicanth):** `toolAttacks` also lists the attacks of the previous Evolutions (from `evolvedFrom`), after the
+  printed and Tool attacks; each one's effect is looked up under the name of the card it is printed on.
+- **Used Abilities** (`cards/passiveAbilities.ts`): Feraligatr's Torrential Heart (`turnFlags.torrentialHeart`, read by
+  `abilityDamageBonus`) and Phantump's Spiteful Evolution (choice `spitefulEvolution`). The bot never uses Torrential Heart.
+- **Simplifications:** "[G] Energy attached" and the like count the Energy it provides (Wild Growth's doubling counts twice).
+  Food Prep and Seasoned Skill reduce only [C] of the cost. An attack that costs [C] more is applied before them.
+

@@ -516,6 +516,8 @@ export interface TurnFlags {
   badgeUsed?: boolean;
   /** "During this turn, attacks used by your Pokemon do more damage": one for each card played. */
   damageBoosts?: DamageBoost[];
+  /** Pokémon that put 5 damage counters on themselves with Torrential Heart this turn (by instance id). */
+  torrentialHeart?: string[];
   /** Briar was played. */
   briar?: boolean;
   /** The Pokemon a Tera Pokemon's attack has just damaged in the Active Spot (Briar). */

@@ -54,7 +54,12 @@ function setup(key: string, tweak?: Tweak): { state: GameState; index: number } 
     makeMon(card, { energyCards: energyFor(card.attacks![index].cost) }),
   );
   state = withBench(state, 'player', [makeMon(named('Solrock'))]);
-  state = withActive(state, 'bot', makeMon(wall()));
+  // (Slaking ex can't attack unless the opponent has a Pokémon ex or V in play.)
+  state = withActive(
+    state,
+    'bot',
+    makeMon(cardName === 'Slaking ex' ? { ...wall(), tags: ['ex'] } : wall()),
+  );
   state = withBench(state, 'bot', [makeMon(named('Solrock'))]);
   tweak?.(state);
   return { state, index };

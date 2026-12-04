@@ -48,6 +48,7 @@ import { effects as targets } from './targets';
 import { effects as otherAttacks } from './otherAttacks';
 import { effects as triggerAbilities } from './triggerAbilities';
 import { effects as drawSearchAbilities } from './drawSearchAbilities';
+import { effects as passiveAbilities } from './passiveAbilities';
 import { effects as energyAbilities } from './energyAbilities';
 import { effects as counterAbilities } from './counterAbilities';
 
@@ -108,6 +109,7 @@ const MODULES: EffectModule[] = [
   otherAttacks,
   triggerAbilities,
   drawSearchAbilities,
+  passiveAbilities,
   energyAbilities,
   counterAbilities,
 ];

@@ -234,17 +234,39 @@ const TOOL_ATTACK_HOLDERS: Record<string, (pokemon: PokemonInPlay) => boolean> =
   'Mega Rayquaza Cap': () => true,
 };
 
-/** The attacks the working Tools on this Pokémon give it, numbered after its printed ones. */
+/**
+ * The attacks the working Tools on this Pokémon give it, and with Relicanth's Memory Dive the attacks of its previous
+ * Evolutions (keyed by that card's name), numbered after its printed ones.
+ */
 export function toolAttacks(state: GameState, pokemon: PokemonInPlay): DeclaredAttack[] {
   const printed = pokemon.card.attacks?.length ?? 0;
   const seen = new Set<string>();
-  if (!toolsActive(state)) return [];
-  return pokemon.tools.flatMap((id) => {
-    const { name: tool, grantedAttack: attack } = CARD_DB[id];
-    if (!attack || seen.has(tool) || !TOOL_ATTACK_HOLDERS[tool]?.(pokemon)) return [];
-    seen.add(tool);
-    return [{ attack, source: pokemon, index: printed + seen.size - 1, tool }];
+  const given: DeclaredAttack[] = toolsActive(state)
+    ? pokemon.tools.flatMap((id) => {
+        const { name: tool, grantedAttack: attack } = CARD_DB[id];
+        if (!attack || seen.has(tool) || !TOOL_ATTACK_HOLDERS[tool]?.(pokemon)) return [];
+        seen.add(tool);
+        return [{ attack, source: pokemon, index: printed + seen.size - 1, tool }];
+      })
+    : [];
+  const owner = pokemon.evolvedFrom.length > 0 && state.players ? ownerOf(state, pokemon) : null;
+  if (!owner || !hasPassive(state, owner, 'Memory Dive')) return given;
+  const earlier = new Set<string>();
+  const dived = pokemon.evolvedFrom.flatMap((id) => {
+    const previous = CARD_DB[id];
+    if (!previous || earlier.has(previous.name)) return [];
+    earlier.add(previous.name);
+    return (previous.attacks ?? []).map((attack) => ({ attack, previous: previous.name }));
   });
+  return [
+    ...given,
+    ...dived.map(({ attack, previous }, at) => ({
+      attack,
+      source: pokemon,
+      index: printed + given.length + at,
+      tool: previous,
+    })),
+  ];
 }
 
 /**
@@ -311,6 +333,69 @@ export function benchLimitOf(state: GameState, player: PlayerId): number {
 
 const isPokemonV = (card: CardDef): boolean => / (V|VMAX|VSTAR|V-UNION)$/.test(card.name);
 
+const isMegaEx = (card: CardDef): boolean =>
+  card.name.startsWith('Mega ') && card.name.endsWith(' ex');
+
+/** How many Pokémon of `owner` in play have the Ability `name` working (a bonus given by each one adds up). */
+const passiveCount = (state: GameState, owner: PlayerId, name: string): number =>
+  inPlay(state, owner).filter((pokemon) => abilityWorking(state, pokemon, name)).length;
+
+/** How many Prize cards `owner` has taken so far. */
+export const prizesTaken = (state: GameState, owner: PlayerId): number =>
+  PRIZES - state.players[owner].prizes.length;
+const PRIZES = 6;
+
+/** Whether this Pokémon has an Energy attached that provides `type` (Adrena-Power, Metal Bridge). */
+const hasEnergyOfType = (state: GameState, pokemon: PokemonInPlay, type: EnergyType): boolean => {
+  const mixed: ProvidedEnergy = type === 'Darkness' ? 'PsychicOrDarkness' : type;
+  return energyOn(state, pokemon).some((provided) => provided === type || provided === mixed);
+};
+
+/**
+ * Damage added by passive Abilities (and Feraligatr's Torrential Heart) to an attack of `attacker`, whose owner is
+ * `owner`, on `defender` the opponent's Active Pokémon. A bonus that says it doesn't stack counts once.
+ */
+function abilityDamageBonus(
+  state: GameState,
+  owner: PlayerId | null,
+  attacker: PokemonInPlay,
+  defender: PokemonInPlay,
+): number {
+  if (!owner) return 0;
+  const type = attacker.card.type;
+  const own = (name: string): boolean => abilityWorking(state, attacker, name);
+  let bonus = 0;
+  if (defender.card.evolvesFrom) bonus += 30 * passiveCount(state, owner, 'Primal Knowledge');
+  if (attacker.card.name.startsWith("Cynthia's ")) {
+    bonus += 30 * passiveCount(state, owner, 'Cheer On to Glory');
+  }
+  if (own('Compound Eyes') && (defender.card.abilities?.length ?? 0) > 0) bonus += 50;
+  if (type === 'Fighting') bonus += 30 * passiveCount(state, owner, 'Powerful a-Salt');
+  if (attacker.card.name.startsWith("Hop's ") && passiveCount(state, owner, 'Extra Helpings') > 0) {
+    bonus += 30;
+  }
+  if (isFuture(attacker.card) && attacker.card.name !== 'Iron Crown ex') {
+    bonus += 20 * passiveCount(state, owner, 'Cobalt Command');
+  }
+  if (own('Supreme Overlord')) bonus += 30 * prizesTaken(state, other(owner));
+  if (type === 'Grass' || type === 'Fire') bonus += 20 * passiveCount(state, owner, 'Sunny Day');
+  if (own('Adrena-Power') && hasEnergyOfType(state, attacker, 'Darkness')) bonus += 100;
+  bonus += 20 * passiveCount(state, owner, 'Regal Cheer');
+  if (
+    own('Excited Power') &&
+    inPlay(state, owner).some(
+      (pokemon) => isMegaEx(pokemon.card) && pokemon.card.type === 'Darkness',
+    )
+  ) {
+    bonus += 120;
+  }
+  // Torrential Heart: the Pokémon put 5 damage counters on itself earlier this turn.
+  if (state.turn === owner && state.turnFlags?.torrentialHeart?.includes(attacker.instanceId)) {
+    bonus += 120;
+  }
+  return bonus;
+}
+
 /**
  * Extra damage an attack by `attacker` does to the opponent's Active Pokemon `defender`, added before
  * Weakness and Resistance: the cards played this turn, Binding Mochi on a Poisoned attacker, Brave Bangle and
@@ -350,7 +435,13 @@ export function damageBonus(
         attacker.energyCards.filter((id) => CARD_DB[id]?.name === 'Voltaic Lightning Energy').length
       : 0;
   const standing =
-    mochi + bangle + cheer + voltaic + postwick + toolDamageBonus(state, attacker, defender);
+    mochi +
+    bangle +
+    cheer +
+    voltaic +
+    postwick +
+    abilityDamageBonus(state, owner, attacker, defender) +
+    toolDamageBonus(state, attacker, defender);
   // (A bare state, as the damage calculation's own tests use, has no turn to take boosts from.)
   if (!state.turnFlags?.damageBoosts || owner !== state.turn) return standing;
   return state.turnFlags.damageBoosts.reduce((total, boost) => {
@@ -393,6 +484,34 @@ export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[
   if (stadiumName(state) === 'Lively Stadium' && isBasicPokemon(pokemon.card)) {
     modifiers.push({ amount: 30, source: 'Lively Stadium' });
   }
+  const owner = state.players ? ownerOf(state, pokemon) : null;
+  if (owner) {
+    if (
+      abilityWorking(state, pokemon, 'Scale Up') &&
+      energyOn(state, pokemon).filter((provided) => provided === 'Grass').length >= 6
+    ) {
+      modifiers.push({ amount: 250, source: 'Scale Up' });
+    }
+    if (abilityWorking(state, pokemon, 'Resilient Soul')) {
+      const taken = prizesTaken(state, other(owner));
+      if (taken > 0) modifiers.push({ amount: 50 * taken, source: 'Resilient Soul' });
+    }
+    if (hasPassive(state, owner, 'Vibrant Dance')) {
+      modifiers.push({ amount: 40, source: 'Vibrant Dance' });
+    }
+    if (
+      abilityWorking(state, pokemon, 'Adrena-Power') &&
+      hasEnergyOfType(state, pokemon, 'Darkness')
+    ) {
+      modifiers.push({ amount: 100, source: 'Adrena-Power' });
+    }
+    if (
+      abilityWorking(state, pokemon, 'Tyrannically Gutsy') &&
+      pokemon.energyCards.some((id) => CARD_DB[id]?.subtypes?.includes('Special'))
+    ) {
+      modifiers.push({ amount: 150, source: 'Tyrannically Gutsy' });
+    }
+  }
   const cape = hpToolBonus(state, pokemon);
   if (cape > 0) modifiers.push({ amount: cape, source: "Hero's Cape" });
   const weight = hpToolBonusCynthia(state, pokemon);
@@ -404,6 +523,40 @@ export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[
 export function effectiveHp(state: GameState, pokemon: PokemonInPlay): number {
   const base = pokemon.card.hp ?? 0;
   return hpModifiers(state, pokemon).reduce((hp, modifier) => hp + modifier.amount, base);
+}
+
+/** The Ability that gives this Pokémon no Retreat Cost right now (Cottony Carrier, Agile, Punk Out ...), or null. */
+function freeRetreatAbility(
+  state: GameState,
+  owner: PlayerId,
+  pokemon: PokemonInPlay,
+): string | null {
+  if (isBasicPokemon(pokemon.card) && hasPassive(state, owner, 'Cottony Carrier')) {
+    return 'Cottony Carrier';
+  }
+  if (hasPassive(state, owner, 'Metal Bridge') && hasEnergyOfType(state, pokemon, 'Metal')) {
+    return 'Metal Bridge';
+  }
+  const bare = energyOn(state, pokemon).length === 0 && pokemon.energyCards.length === 0;
+  for (const name of ['Agile', 'Melt Away']) {
+    if (bare && abilityWorking(state, pokemon, name)) return name;
+  }
+  if (
+    abilityWorking(state, pokemon, 'Punk Out') &&
+    inPlay(state, other(owner)).some((opposing) => hasTag(opposing.card, 'ex'))
+  ) {
+    return 'Punk Out';
+  }
+  return null;
+}
+
+/** Big Net and Binding Flame: the opponent's Active Pokémon's Retreat Cost is [C] more. */
+function retreatAbilityIncrease(state: GameState, owner: PlayerId, pokemon: PokemonInPlay): number {
+  const against = other(owner);
+  return (
+    (pokemon.card.evolvesFrom ? passiveCount(state, against, 'Big Net') : 0) +
+    passiveCount(state, against, 'Binding Flame')
+  );
 }
 
 /** The Energy it costs `owner`'s Pokemon to retreat right now, and what changed it (if anything). */
@@ -420,6 +573,8 @@ export function retreatCostOf(
   if (isBasicPokemon(pokemon.card) && hasPassive(state, owner, 'Skyliner')) {
     return { cost: 0, source: printed > 0 ? 'Skyliner' : null };
   }
+  const free = freeRetreatAbility(state, owner, pokemon);
+  if (free) return { cost: 0, source: printed > 0 ? free : null };
   // Magnetic Metal Energy: the [M] Pokemon it is attached to has no Retreat Cost.
   if (
     pokemon.card.type === 'Metal' &&
@@ -430,25 +585,28 @@ export function retreatCostOf(
   // Gravity Gemstone makes it [C] more for both Active Pokemon; Air Balloon and Rescue Board take some off.
   // Drum Beating makes it [C] more, in the same way.
   const drum = retreatCostIncrease(state, pokemon);
-  const gem =
-    (pokemon === state.players[owner].active ? gravityGemstoneAddition(state) : 0) + drum.amount;
+  const active = pokemon === state.players[owner].active;
+  const gem = (active ? gravityGemstoneAddition(state) : 0) + drum.amount;
+  const heavier = active ? retreatAbilityIncrease(state, owner, pokemon) : 0;
   const balloon = retreatToolReduction(state, pokemon);
   const remaining = effectiveHp(state, pokemon) - pokemon.damageCounters * 10;
-  const board = rescueBoardReduction(state, pokemon, remaining, printed + gem);
-  const cost = Math.max(0, printed + gem - balloon - board);
+  const board = rescueBoardReduction(state, pokemon, remaining, printed + gem + heavier);
+  const cost = Math.max(0, printed + gem + heavier - balloon - board);
   if (cost === printed) return { cost, source: null };
   return {
     cost,
     source:
-      gem > 0 && balloon === 0 && board === 0
-        ? drum.amount > 0
-          ? drum.source
-          : 'Gravity Gemstone'
-        : board > 0 && balloon === 0
-          ? 'Rescue Board'
-          : balloon > 0
-            ? 'Air Balloon'
-            : null,
+      heavier > 0 && balloon === 0 && board === 0 && gem === 0
+        ? 'Binding Flame'
+        : gem > 0 && balloon === 0 && board === 0
+          ? drum.amount > 0
+            ? drum.source
+            : 'Gravity Gemstone'
+          : board > 0 && balloon === 0
+            ? 'Rescue Board'
+            : balloon > 0
+              ? 'Air Balloon'
+              : null,
   };
 }
 
@@ -613,6 +771,41 @@ function plasmaBane(state: GameState, pokemon: PokemonInPlay, attack: Attack): b
 }
 
 /**
+ * Passive Abilities that make an attack cost less: Seasoned Skill (a [C] less for each Prize card the opponent has taken),
+ * Food Prep (a [C] less for each Kofu card in your discard pile), Sniper's Eye and Incarnate Solidarity (ignore all [C]).
+ */
+function abilityAttackCost(
+  state: GameState,
+  owner: PlayerId | null,
+  pokemon: PokemonInPlay,
+  attack: Attack,
+  cost: EnergyType[],
+): EnergyType[] {
+  if (!owner) return cost;
+  const own = (name: string): boolean => abilityWorking(state, pokemon, name);
+  let less = 0;
+  if (own('Seasoned Skill') && attack.name === 'Blood Moon')
+    less += prizesTaken(state, other(owner));
+  if (own('Food Prep')) {
+    less += state.players[owner].discard.filter((id) => CARD_DB[id]?.name.includes('Kofu')).length;
+  }
+  const result = [...cost];
+  for (; less > 0; less -= 1) {
+    const at = result.indexOf('Colorless');
+    if (at < 0) break;
+    result.splice(at, 1);
+  }
+  const names = new Set(inPlay(state, owner).map((p) => p.card.name));
+  const together = ['Tornadus', 'Thundurus', 'Landorus', 'Enamorus'].every((name) =>
+    names.has(name),
+  );
+  const ignoresColorless =
+    (own('Incarnate Solidarity') && together) ||
+    (own("Sniper's Eye") && state.players[other(owner)].hand.length === 4);
+  return ignoresColorless ? result.filter((type) => type !== 'Colorless') : result;
+}
+
+/**
  * The Energy an attack costs right now. Plasma Bane replaces Trifrost's cost; then Nighttime Mine: attacks
  * used by each Tera Pokemon (both sides) cost [C] more.
  */
@@ -642,6 +835,7 @@ export function attackCostOf(
   // Drum Beating: attacks used by the Defending Pokemon cost [C] more.
   const drum = attackCostIncrease(state, pokemon);
   if (drum > 0) cost = [...cost, ...Array<EnergyType>(drum).fill('Colorless')];
+  cost = abilityAttackCost(state, owner, pokemon, attack, cost);
   return toolAttackCost(state, owner, pokemon, cost, energyOn(state, pokemon));
 }
 
@@ -913,3 +1107,78 @@ export function countersLocked(state: GameState): boolean {
     inPlay(state, id).some((pokemon) => abilityWorking(state, pokemon, 'Watchful Eye')),
   );
 }
+
+/**
+ * The factor Weakness multiplies damage by: 2, or 3 for both Active Pokémon while a player has Illumise (Supereffective
+ * Pheromones) and Volbeat in play.
+ */
+export function weaknessFactorOf(state: GameState): number {
+  if (!state.players) return 2;
+  const pheromones = (['player', 'bot'] as const).some(
+    (id) =>
+      hasPassive(state, id, 'Supereffective Pheromones') &&
+      inPlay(state, id).some((pokemon) => pokemon.card.name === 'Volbeat'),
+  );
+  return pheromones ? 3 : 2;
+}
+
+/** Why this Active Pokémon of `owner` can't attack because of its own Ability (Restricted Activation ...), or null. */
+export function attackLockReason(
+  state: GameState,
+  owner: PlayerId,
+  pokemon: PokemonInPlay,
+): string | null {
+  if (
+    abilityWorking(state, pokemon, 'Restricted Activation') &&
+    state.players[owner].hand.length < 10
+  ) {
+    return "Can't attack unless you have 10 or more cards in hand (Restricted Activation)";
+  }
+  if (
+    abilityWorking(state, pokemon, 'Born to Slack') &&
+    !inPlay(state, other(owner)).some(
+      (opposing) => hasTag(opposing.card, 'ex') || isPokemonV(opposing.card),
+    )
+  ) {
+    return "Can't attack while your opponent has no Pokémon ex or Pokémon V in play (Born to Slack)";
+  }
+  if (
+    abilityWorking(state, pokemon, 'Power Saver') &&
+    inPlay(state, owner).filter((p) => p.card.name.startsWith("Team Rocket's ")).length < 4
+  ) {
+    return "Can't attack unless you have 4 or more Team Rocket's Pokémon in play (Power Saver)";
+  }
+  return null;
+}
+
+/**
+ * Why `player` can't play this card from their hand because of the opponent's Active Pokémon (Oceanic Curse: Items and
+ * Tools; Daunting Gaze: Items; Potent Glare: Pokémon with an Ability, except Team Rocket's Pokémon), or null.
+ */
+export function playLockReason(state: GameState, player: PlayerId, card: CardDef): string | null {
+  const facing = state.players[other(player)].active;
+  if (!facing) return null;
+  const kind = card.supertype === 'Trainer' ? trainerKindOf(card) : null;
+  if (kind === 'Item' || kind === 'Tool') {
+    if (abilityWorking(state, facing, 'Oceanic Curse'))
+      return "Can't play Items or Tools (Oceanic Curse)";
+  }
+  if (kind === 'Item' && abilityWorking(state, facing, 'Daunting Gaze')) {
+    return "Can't play Items (Daunting Gaze)";
+  }
+  if (
+    card.supertype === 'Pokemon' &&
+    (card.abilities?.length ?? 0) > 0 &&
+    !card.name.startsWith("Team Rocket's ") &&
+    abilityWorking(state, facing, 'Potent Glare')
+  ) {
+    return "Can't play Pokémon with an Ability (Potent Glare)";
+  }
+  return null;
+}
+
+const trainerKindOf = (card: CardDef): 'Item' | 'Tool' | 'Other' => {
+  const subtypes = card.subtypes ?? [];
+  if (subtypes.includes('Supporter') || subtypes.includes('Stadium')) return 'Other';
+  return subtypes.includes('Tool') ? 'Tool' : 'Item';
+};

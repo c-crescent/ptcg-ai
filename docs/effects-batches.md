@@ -35,7 +35,7 @@ Batch N:
 | T     | AB Energy acceleration                     | done (31)            | `cards/energyAbilities.ts`      |
 | U     | AB Damage counters / heal / switch         | done (25)            | `cards/counterAbilities.ts`     |
 | V     | AB Prevention / immunity                   | done (23)            | `passives.ts` (no module)       |
-| W     | AB Passive modifiers                       | 40                   |                                 |
+| W     | AB Passive modifiers                       | done (40)            | `passives.ts`, `cards/passiveAbilities.ts` |
 | X     | AB Other                                   | 25                   |                                 |
 
 The module names are suggestions. P is large: split it into two commits (P1 chosen-target and Bench damage, P2 damage

@@ -17,6 +17,7 @@ import {
   hasEnergyType,
   jawPenalty,
   stadiumDamagePrevention,
+  weaknessFactorOf,
   weaknessOf,
 } from './passives';
 import { query } from './query';
@@ -96,7 +97,7 @@ export function attackDamageDetail(
     attacker.card.type !== undefined &&
     attacker.card.type === weaknessOf(state, defender, attack.ignoreDefenderEffects)
   ) {
-    dmg *= query('weaknessFactor', WEAKNESS_FACTOR, ctx);
+    dmg *= query('weaknessFactor', weaknessFactorOf(state), ctx);
   }
 
   if (
