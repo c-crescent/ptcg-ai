@@ -40,7 +40,7 @@ export { hasRuleBox };
 export const isTera = (card: CardDef): boolean => hasTag(card, 'Tera');
 
 /** Future Pokemon: the "Iron ..." ones (the card data doesn't mark them; Future Miraidon aren't told apart). */
-const isFuture = (card: CardDef): boolean => card.name.startsWith('Iron ');
+export const isFuture = (card: CardDef): boolean => card.name.startsWith('Iron ');
 
 /** Initialization (Iron Thorns ex) works while it is in either Active Spot. */
 const initializing = (state: GameState): boolean =>

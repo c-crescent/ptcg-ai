@@ -38,6 +38,11 @@ function describeRest(search: PendingSearch): string | null {
   if (search.destination === 'hold') {
     return 'Then you attach one to a Pokémon and put the other into your hand. Your deck is shuffled.';
   }
+  if (search.destination === 'attach') {
+    return search.attachTo === undefined
+      ? 'Then you attach it to one of your Pokémon. Your deck is shuffled.'
+      : 'Then they are attached to the Pokémon you chose. Your deck is shuffled.';
+  }
   if (search.destination === 'top') {
     return 'Your deck is shuffled, then these go on top: the first one you choose is the top card.';
   }

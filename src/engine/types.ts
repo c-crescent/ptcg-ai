@@ -92,9 +92,11 @@ export interface CardFilter {
 /** Where the cards a search takes go. */
 /**
  * Where the cards a search takes go. 'hold': the cards are kept aside for the effect to place (see
- * PendingAttach); with fewer than 2 cards found they just go to the hand.
+ * PendingAttach); with fewer than 2 cards found they just go to the hand. 'attach': the cards found are attached
+ * (Energy Coin, Misty's Vitality): all to the Pokemon in `attachTo`, or, when that is not set, held for the player
+ * to place.
  */
-export type SearchDestination = 'hand' | 'bench' | 'discard' | 'top' | 'hold';
+export type SearchDestination = 'hand' | 'bench' | 'discard' | 'top' | 'hold' | 'attach';
 
 /**
  * A card effect that is waiting for a player to choose cards from their own deck (see
@@ -111,6 +113,8 @@ export interface PendingSearch {
   min: number;
   max: number;
   destination: SearchDestination;
+  /** With destination 'attach': the Pokemon (Active or Bench slot) every card found is attached to. */
+  attachTo?: 'active' | number;
   /** What happens to the cards that were looked at and not taken. */
   rest: 'shuffle' | 'bottom' | 'shuffleBottom' | 'discard' | 'keep';
   /** "Reveal them": the cards taken are named in the log (the opponent sees them). */

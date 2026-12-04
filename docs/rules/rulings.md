@@ -107,3 +107,13 @@ without asking the owner.
 - Perrin returns 0 to 2 Pokémon from the hand ("if you do": returning none finds nothing); the Pokémon found can be
   the same ones just returned. It can't be played without a Pokémon in hand. The bot never plays Perrin.
 
+## Attaching Energy from the discard pile or the deck
+
+- Glass Trumpet (needs a Tera Pokémon in play), Reboot Pod and Philippe can't be played with no legal target or with
+  no Basic Energy in the discard pile. Glass Trumpet and Reboot Pod ask for one Energy per Pokémon, in turn; if the
+  discard pile runs out the rest get none. Reboot Pod's Future Pokémon are those named "Iron ..." (as for
+  Initialization). Philippe's Pokémon is chosen first, then up to 2 Energy. (Card text.)
+- Energy Coin flips both coins and searches only if both are heads; the Energy found is attached to a Pokémon the
+  player picks. Misty's Vitality asks for the Pokémon before the search (the card text asks after); all the Energy found
+  goes to it, and the turn ends even if none is found. (Card text; choosing the Pokémon first is a simplification.)
+

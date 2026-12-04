@@ -1210,6 +1210,7 @@ const SEARCH_DESTINATION_TEXT = {
   discard: 'to the discard pile',
   top: 'on top of their deck',
   hold: 'from their deck',
+  attach: 'from their deck to attach',
 } as const;
 
 /** Apply a player's answer to the pending search. Returns false (changing nothing) if it is illegal. */
@@ -1255,6 +1256,32 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
       };
     } else {
       owner.hand.push(...taken);
+    }
+  } else if (search.destination === 'attach') {
+    const target =
+      search.attachTo === undefined
+        ? null
+        : search.attachTo === 'active'
+          ? owner.active
+          : owner.bench[search.attachTo];
+    if (target) {
+      target.energyCards.push(...taken);
+      log(
+        state,
+        `${player} attached ${taken.map((id) => CARD_DB[id].name).join(', ')} to ${target.card.name}.`,
+      );
+    } else if (taken.length > 0) {
+      // No Pokemon named yet: held for the player to place, one card by one.
+      state.pendingAttach = {
+        player,
+        source: search.source,
+        cards: taken,
+        filter: {},
+        count: taken.length > 1 ? 'any' : 'one',
+        leftover: 'hand',
+        used: [],
+        then: search.then,
+      };
     }
   } else {
     for (const cardId of taken) {
