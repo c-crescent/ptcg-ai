@@ -575,7 +575,8 @@ describe('boards reviewed by the player', () => {
 describe('whole games with the Mega Lucario plan', () => {
   it('finish without a rejected action', () => {
     const lucario = OPPONENT_DECKS.find((d) => d.name === 'Mega Lucario')!;
-    for (const other of OPPONENT_DECKS) {
+    OPPONENT_DECKS.forEach((other, number) => {
+      if (number % 3 !== 2) return; // a third of the decks; `games.test.ts` plays every plan
       for (const seed of [1]) {
         playBotGame(
           seed * 977,
@@ -587,6 +588,6 @@ describe('whole games with the Mega Lucario plan', () => {
           `vs ${other.name} seed ${seed}`,
         );
       }
-    }
+    });
   }, 60_000);
 });

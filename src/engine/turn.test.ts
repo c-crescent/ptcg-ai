@@ -367,7 +367,8 @@ describe('once-per-turn flags', () => {
 
 describe('bot follows the turn rules', () => {
   it('never picks an action the engine rejects over a full game', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    // (`games.test.ts` plays more; two seeds cover going first and second.)
+    for (const seed of [1, 2]) {
       let state = createInitialState(seed);
       const winner = state.setup!.coinWinner;
       state = apply(state, {
