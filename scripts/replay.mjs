@@ -1,11 +1,15 @@
 // Plays back a game exported from the board ("Export log": the file ends with a `Replay:` line) up to a turn, and
 // shows what the current bot does from there.
-//   node scripts/replay.mjs <exported-log.txt> [turn] [--no-play]
+//   node scripts/replay.mjs <exported-log.txt> [turn] [--no-play] [--deck "N Zoroark"]
+// A custom deck has no name in the log, so its bot plays plainly; --deck gives the player's side that deck's plan.
 // The turn is the log's turn number; left out, the whole game is replayed.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-const args = process.argv.slice(2);
+const raw = process.argv.slice(2);
+const at = raw.indexOf('--deck');
+const deck = at >= 0 ? raw[at + 1] : undefined;
+const args = at >= 0 ? raw.filter((_, i) => i !== at && i !== at + 1) : raw;
 const file = args.find((arg) => !arg.startsWith('--'));
 const turn = args.filter((arg) => !arg.startsWith('--'))[1];
 if (!file) {
@@ -22,7 +26,13 @@ if (!line) {
 const result = spawnSync('npx', ['vitest', 'run', 'src/ai/tune/replay.test.ts'], {
   env: {
     ...process.env,
-    REPLAY_JSON: line.slice('Replay: '.length),
+    REPLAY_JSON: deck
+      ? JSON.stringify(
+          (([r]) => ((r.options.deckNames ??= {}).player = deck) && r)([
+            JSON.parse(line.slice('Replay: '.length)),
+          ]),
+        )
+      : line.slice('Replay: '.length),
     ...(turn ? { REPLAY_TURN: turn } : {}),
     REPLAY_PLAY: args.includes('--no-play') ? '0' : '1',
   },

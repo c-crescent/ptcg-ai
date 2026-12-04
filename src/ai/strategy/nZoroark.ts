@@ -197,6 +197,12 @@ export const nZoroark: DeckStrategy = {
     { card: "N's Zoroark ex", note: 'the second' },
     ...zekromAndThird,
     { card: 'Budew', when: { turn: { max: 2 } }, note: 'the user: Budew if possible' },
+    // Benched under Risky Ruins: its 20 damage moves onto their Pokemon for free.
+    {
+      card: 'Munkidori',
+      when: { stadium: 'Risky Ruins' },
+      note: 'the tester: free damage to move',
+    },
     {
       card: 'Munkidori',
       when: budewDuel,
