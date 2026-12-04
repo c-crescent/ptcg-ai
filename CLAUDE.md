@@ -66,6 +66,7 @@ Agents do the rest: adding switches, keeping their comments accurate, reading re
 ## Docs
 
 - `docs/effects-cookbook.md`: how to add an effect with the existing pieces.
+- `docs/effects-batches.md`: the plan for the cards still without code (batches N–X), and the routine for one batch. `docs/missing-effects-checklist.md` lists those cards by group.
 - `docs/card-effects.md`: effect status per opponent deck, and the features that were missing.
 - `docs/rules/rulings.md`: every ruling beyond the rulebook (owner decisions, compendium rulings), with sources. Add new rulings there.
 - `docs/unimplemented-effects.md`: scan of effects without code. All 78 are built as of 2026-12-01.

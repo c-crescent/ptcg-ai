@@ -47,6 +47,31 @@ optional? }` (see Metal Maker, Ruler's Roar, Crispin).
 **An attack's damage or side effect**: `ATTACK_EFFECTS['Name|Attack'] = { damage?, after?, addon? }`. `damage` returns the base number (before
 Weakness / Resistance); `after` runs once the damage is done. For a search or choice started in `after`, the turn ends only after it is answered.
 
+**An attack's question before it ("discard up to 2 Energy ... 120 damage for each", "attach any number of ... from
+your hand")**: `AttackEffect.picks(ctx)` returns `{ prompt, options, min, max, bot }`, or null when there is nothing to
+choose. The reducer asks it before the attack (after the add-on), declares the attack again with the answer, and the
+picks reach `before` / `damage` / `after` as `ctx.picks` (indices into the same options, so build them the same way).
+`ctx.picks` is undefined while the bot only estimates damage: count what `bot` would pick. Examples: `discardForDamage`
+in `cards/energyDiscard.ts` and `cards/handAttacks.ts`, Gorebyss.
+
+**More attack fields**: `before` (runs before the damage is worked out: discards, stripping Tools), `firstTurn` ("if you
+go first, you can use this attack during your first turn"), `ignoreWeakness`, `ignoreWeaknessAndResistance`,
+`ignoreDefenderEffects`, and for the bot's estimates `chosen` (damage to picked Pokémon) and `counters`. An add-on with
+`free` is one the bot always takes. A WeakMap keyed by the attacker carries a count from `before` to `damage` (delete it
+in `after`).
+
+**Taking Pokémon out of play, Prize cards, Knock Outs by an effect**: `removeFromPlay` (helpers.ts) moves a Pokémon and
+its cards to the deck or discard pile with no Prize cards; `knockOutByAttack` (cards/coinFlips.ts) Knocks Out the
+Defending Pokémon by an attack's effect; `takePrizes` (helpers.ts) takes Prize cards (the win is checked after the
+attack); `switchOutDefender` and `returnActiveToHand` (effects.ts). History on the state: `PokemonInPlay.healedTurn`,
+`attackedTurn`, `extraPrizes`, and `GameState.prizeLog`.
+
+**An effect on the Defending Pokémon during its owner's next turn**: `onDefenderNextTurn` (effects.ts), which checks
+effect prevention; `discardAtEndOfTurn` discards it at the end of that turn.
+
+**What a search does after its cards are placed**: `PendingSearch.hook` names a function in `SEARCH_HOOKS` (an
+`EffectModule` can add `searchHooks`). `PendingAttach.targetType` / `targetRule` limit which Pokémon may get the card.
+
 **"During this turn, attacks ... do N more damage"**: `addDamageBoost` (effects.ts); a standing bonus (Binding Mochi) goes
 in `damageBonus` (passives.ts). Attacks that damage the Active Pokemon outside `performAttack` call `noteActiveHit`.
 
@@ -84,9 +109,10 @@ card is paid for. The card waits in the play zone until its searches / choices a
 
 1. Add the entry in the right registry (above), in a module under `src/engine/cards/` (see `cards/registry.ts`: `EffectModule` has `attacks`, `trainers`, `choices`, `abilities`, `handAbilities`, `onPlayAbilities` and `stadiums`). Passive hooks still go in `passives.ts`. Afterwards run `node scripts/missing-effects.mjs --write` so the card leaves the allowlist. Reuse a recipe; do not copy rule logic into the reducer.
 2. Write a test next to the others (`effects.test.ts`, `choice.test.ts`, ...): the normal case, the "can't use it now" case, and what the bot does.
-   Use `cardNamed('Name', 'Attack')` to get the card (a printing that has that attack).
+   Use `cardNamed('Name', 'Attack')` to get the card (a printing that has that attack). Keep the test count low: `describe` / `it` from
+   `src/testGroup.ts`, card tables through `eachRow`. For a batch of cards, follow `docs/effects-batches.md`.
 3. If it adds UI (a prompt, a popup line), check it in the browser once; the generic bars and popups usually already cover it.
-4. Update the card's row in `docs/card-effects.md`.
+4. If the card is in an opponent deck, update its row in `docs/card-effects.md`. Record rulings in `docs/rules/rulings.md`.
 
 ## Items played as Pokémon
 
