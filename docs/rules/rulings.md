@@ -354,3 +354,17 @@ without asking the owner.
 - N's Joltik's Tool discard comes before damage (the new `before` step of an attack effect), so a Berry or Survival
   Brace on the Defending Pokémon is gone when the damage is worked out. It is an effect, so effect prevention stops it,
   and then the Defending Pokémon is not Paralyzed either.
+
+## Batch G: coin flip attacks
+
+- Coins are flipped one at a time when the attack's damage is worked out, so Backtrack Badge can offer to flip them
+  again. "Flip a coin. If tails, this attack does nothing" removes the damage only: the cards in this group have no
+  other effect.
+- "Knock Out" by Iono's Electrode and Alolan Exeggutor ex is an effect, not damage: it is stopped by effect prevention
+  (not by damage prevention), the Prize cards are the Pokémon's normal value, and Lillie's Pearl, Amulet of Hope and
+  Heavy Baton do not trigger. Iono's Electrode has exactly 100 HP, so its own 100 damage Knocks it Out, as the card
+  intends; both players take their Prize cards, and if that decides the game it is a tie by the usual rules.
+- Swinging Sphene on tails Knocks Out a Benched Basic Pokémon the attacker chooses; with none, nothing happens. On heads
+  the Defending Pokémon must be a Basic Pokémon.
+- Try to Imitate (Ethan's Sudowoodo): on heads the player picks 1 of the Defending Pokémon's attacks, with no Energy
+  needed, and it is used as this attack. With a single attack the choice is made at once.

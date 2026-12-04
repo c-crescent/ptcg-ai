@@ -32,6 +32,7 @@ import { effects as topCards } from './topCards';
 import { effects as toolAttacks } from './toolAttacks';
 import { effects as stadiums } from './stadiums';
 import { effects as conditions } from './conditions';
+import { effects as coinFlips } from './coinFlips';
 
 /**
  * Card effects live in small files next to this one (`src/engine/cards/<group>.ts`), one per group of similar
@@ -71,6 +72,7 @@ const MODULES: EffectModule[] = [
   toolAttacks,
   stadiums,
   conditions,
+  coinFlips,
 ];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {

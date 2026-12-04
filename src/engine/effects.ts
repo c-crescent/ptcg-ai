@@ -1440,7 +1440,7 @@ function auraJabChoice(
 }
 
 /** Every attack of these cards, once each, as options for a copying attack. */
-function attackOptions(cardIds: string[]): ChoiceOption[] {
+export function attackOptions(cardIds: string[]): ChoiceOption[] {
   return [...new Set(cardIds)].flatMap((cardId) =>
     (CARD_DB[cardId].attacks ?? []).map((_, attackIndex) => ({
       kind: 'attack' as const,
@@ -1451,7 +1451,7 @@ function attackOptions(cardIds: string[]): ChoiceOption[] {
 }
 
 /** Ask which of these attacks to use as this one (nothing happens when there are none). */
-function copyAttackChoice(
+export function copyAttackChoice(
   state: GameState,
   player: PlayerId,
   source: string,
