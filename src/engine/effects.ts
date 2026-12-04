@@ -2625,6 +2625,20 @@ export function swapWithActive(state: GameState, owner: PlayerId, benchSlot: num
   }
   side.active = incoming;
   log(state, `${owner}'s ${incoming.card.name} is now the Active Pokémon.`);
+  if (outgoing) swirlingProse(state, owner);
+}
+
+/**
+ * Swirling Prose (Mismagius ex): while it is the opponent's Active Pokémon, whenever a player's Active Pokémon moves to the
+ * Bench during that player's turn, their new Active Pokémon is now Confused.
+ */
+export function swirlingProse(state: GameState, owner: PlayerId): void {
+  if (state.turn !== owner) return;
+  const foe = state.players[other(owner)].active;
+  if (!foe || !abilityWorking(state, foe, 'Swirling Prose')) return;
+  if (inflictStatus(state, owner, 'Confused')) {
+    log(state, `Swirling Prose: ${state.players[owner].active?.card.name} is now Confused.`);
+  }
 }
 
 const slotOf = (option: ChoiceOption): 'active' | number =>

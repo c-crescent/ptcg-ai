@@ -178,6 +178,14 @@ const BOT_HOLDS_ABILITIES = new Set([
   'Torrential Whirlpool',
   // Puts counters on the user for a damage boost the bot's attack choice doesn't plan around.
   'Torrential Heart',
+  // Move Energy around with no plan for it; Torrid Scales costs a card and Look for Prey needs a choice of card.
+  'Bubble Gathering',
+  'Wash Out',
+  'Happy Switch',
+  'Solar Transfer',
+  'Lustrous Assist',
+  'Torrid Scales',
+  'Look for Prey',
   // Each player draws: it helps the opponent as much.
   'Alluring Light',
   'Alluring Wings',

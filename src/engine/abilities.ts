@@ -584,7 +584,7 @@ export interface OnPlayAbilityImplementation {
    * When it is offered: on being played to the Bench (the default), on evolving from the hand, or "when this Pokémon
    * moves from the Active Spot to the Bench / from the Bench to the Active Spot" during your turn (once a turn each).
    */
-  trigger?: 'bench' | 'evolve' | 'toBench' | 'toActive';
+  trigger?: 'bench' | 'evolve' | 'toBench' | 'toActive' | 'allyToActive';
   use: (state: GameState, player: PlayerId, slot: 'active' | number) => void;
 }
 
@@ -712,7 +712,7 @@ export function offerOnPlayAbility(
   state: GameState,
   player: PlayerId,
   slot: 'active' | number,
-  how: 'bench' | 'evolve' | 'toBench' | 'toActive' = 'bench',
+  how: 'bench' | 'evolve' | 'toBench' | 'toActive' | 'allyToActive' = 'bench',
 ): void {
   if (state.phase !== 'main' || state.turn !== player) return;
   const pokemon = pokemonAt(state, player, slot);
@@ -738,7 +738,8 @@ export function offerOnPlayAbility(
   };
 }
 
-const isMoveTrigger = (how: string): boolean => how === 'toBench' || how === 'toActive';
+const isMoveTrigger = (how: string): boolean =>
+  how === 'toBench' || how === 'toActive' || how === 'allyToActive';
 const moveKey = (pokemon: PokemonInPlay, abilityName: string): string =>
   `moved:${pokemon.instanceId}:${abilityName}`;
 
@@ -761,6 +762,12 @@ export function offerMoveAbilities(before: GameState, after: GameState): void {
     was.bench.some((pokemon) => pokemon.instanceId === now.active!.instanceId)
   ) {
     offerOnPlayAbility(after, player, 'active', 'toActive');
+    // Lustrous Assist (Latios): when your Mega Latias ex moves from the Bench to the Active Spot.
+    if (!after.pendingConfirm && now.active.card.name === 'Mega Latias ex') {
+      now.bench.forEach((_, slot) => {
+        if (!after.pendingConfirm) offerOnPlayAbility(after, player, slot, 'allyToActive');
+      });
+    }
   }
 }
 

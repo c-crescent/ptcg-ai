@@ -217,3 +217,19 @@ shares (no Special Conditions, no retreat).
 - **Simplifications:** "[G] Energy attached" and the like count the Energy it provides (Wild Growth's doubling counts twice).
   Food Prep and Seasoned Skill reduce only [C] of the cost. An attack that costs [C] more is applied before them.
 
+## Batch X: the Abilities that were left
+
+- **Rules** (no module): Double Type (`typesOf` in `passives.ts`, read by Weakness, Resistance and the type-based damage bonuses),
+  Midnight Fluttering and Sticky Bind (`abilitiesLockedByAbility`, called by `abilitiesOffReason`), Glistening Bubbles
+  (`attackCostOf`), Boosted Evolution, Fighting Roar and Rainbow DNA (`evolvesEarly`, `rainbowDna`, read by `canEvolve`),
+  Debut Performance (`attacksFirstTurn`, read by `isFirstTurnAttack`), Swirling Prose (`swirlingProse` in `effects.ts`, called by
+  `swapWithActive` and the Retreat action), Hero's Spirit and Explosiveness (`canPlayBasicToBench`, `canSetActive`).
+- **Used Abilities** (`cards/otherAbilities.ts`): the Energy movers (`moveEnergyAbility`: Bubble Gathering to itself, Wash Out
+  to the Active, Happy Switch and Solar Transfer to a chosen Pokémon; choice `abilityMoveEnergy`), Scalding Steam, Torrid Scales,
+  Selective Slime, Sky Hunt, Destructive Headbutting, Ancient Wing, Look for Prey, Emergency Rotation (a hand Ability) and
+  Lustrous Assist (an on-play Ability with the new trigger `allyToActive`, offered by `offerMoveAbilities`).
+- **The bot** never uses the Energy movers, Torrid Scales or Look for Prey (`BOT_HOLDS_ABILITIES`).
+- **Simplifications:** Explosiveness puts Cinderace in the Active Spot face up (it may be chosen like a Basic during setup, so
+  the opponent sees it). Double Type changes types for damage only; other type checks (Energy attachment limits, "[G] Pokémon"
+  Tools) read the printed type. The bot doesn't pick Cinderace or Palafin ex's rules into its setup plan.
+

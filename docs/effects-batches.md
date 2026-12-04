@@ -36,7 +36,7 @@ Batch N:
 | U     | AB Damage counters / heal / switch         | done (25)            | `cards/counterAbilities.ts`     |
 | V     | AB Prevention / immunity                   | done (23)            | `passives.ts` (no module)       |
 | W     | AB Passive modifiers                       | done (40)            | `passives.ts`, `cards/passiveAbilities.ts` |
-| X     | AB Other                                   | 25                   |                                 |
+| X     | AB Other                                   | done (25)            | `cards/otherAbilities.ts`, `passives.ts` |
 
 The module names are suggestions. P is large: split it into two commits (P1 chosen-target and Bench damage, P2 damage
 counters) if that is easier to review. A card that fits an earlier batch's module better may go there.

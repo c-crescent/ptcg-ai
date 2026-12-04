@@ -28,6 +28,9 @@ import {
   aceSpecLocked,
   attackCostOf,
   attackLockReason,
+  attacksFirstTurn,
+  evolvesEarly,
+  rainbowDna,
   playLockReason,
   BENCH_LIMIT,
   benchLimitOf,
@@ -102,6 +105,7 @@ import {
   popQueuedChoice,
   TRAINER_EFFECTS,
   onEnergyAttachedFromHand,
+  swirlingProse,
 } from './effects';
 import { fossilForm } from './cards/fossils';
 import { heldAttachable, validPicks, paysChoiceCost } from './choice';
@@ -1373,6 +1377,7 @@ function isFirstTurnAttack(
 ): boolean {
   const active = state.players[player].active;
   const declared = active ? declaredAttack(state, active, attackIndex, benchSource) : null;
+  if (active && declared && attacksFirstTurn(state, active)) return true;
   return declared
     ? ATTACK_EFFECTS[`${declared.tool ?? declared.source.card.name}|${declared.attack.name}`]
         ?.firstTurn === true
@@ -1452,7 +1457,7 @@ export function canEvolve(
   cardId: string,
   target: 'active' | number,
 ): boolean {
-  if (state.phase !== 'main' || state.turn !== player || state.turnNumber <= 2) return false;
+  if (state.phase !== 'main' || state.turn !== player) return false;
   const owner = state.players[player];
   if (!owner.hand.includes(cardId)) return false;
   const card = CARD_DB[cardId];
@@ -1461,7 +1466,10 @@ export function canEvolve(
   if (playLockReason(state, player, card)) return false;
   const pokemon = target === 'active' ? owner.active : owner.bench[target];
   if (!pokemon) return false;
-  if (pokemon.card.name !== card.evolvesFrom) return false;
+  if (pokemon.card.name !== card.evolvesFrom && !rainbowDna(state, pokemon, card)) return false;
+  // Boosted Evolution, Fighting Roar: it may evolve on the first turn and the turn it was played.
+  if (evolvesEarly(state, player, pokemon)) return true;
+  if (state.turnNumber <= 2) return false;
   // Forest of Vitality: a [G] Pokemon may evolve into a [G] Pokemon the turn it was played (or evolved), after
   // each player's first turn, which is ruled out above.
   const forest =
@@ -1604,6 +1612,10 @@ export function canAttachEnergy(
   return Boolean(pokemon) && !energyFromHandBlocked(state, pokemon!);
 }
 
+/** Hero's Spirit (Palafin ex): it is put into play only with Palafin's Zero to Hero. */
+const onlyByEffect = (card: CardDef): boolean =>
+  (card.abilities ?? []).some((ability) => ability.name === "Hero's Spirit");
+
 /**
  * Whether this player can put this Basic Pokemon from hand onto their Bench right now: during their
  * turn, or while they are placing their Bench during setup; and only while there is room.
@@ -1617,6 +1629,7 @@ export function canPlayBasicToBench(state: GameState, player: PlayerId, cardId: 
     owner.hand.includes(cardId) &&
     Boolean(card) &&
     isBasicPokemon(card) &&
+    !onlyByEffect(card) &&
     owner.bench.length < owner.benchLimit &&
     !playLockReason(state, player, card)
   );
@@ -1626,7 +1639,13 @@ export function canPlayBasicToBench(state: GameState, player: PlayerId, cardId: 
 export function canSetActive(state: GameState, player: PlayerId, cardId: string): boolean {
   if (activeSetup(state, player)?.stage[player] !== 'place') return false;
   const card = CARD_DB[cardId];
-  return state.players[player].hand.includes(cardId) && Boolean(card) && isBasicPokemon(card);
+  // Explosiveness (Cinderace): it may be put face down in the Active Spot while setting up.
+  const explosive = (card?.abilities ?? []).some((ability) => ability.name === 'Explosiveness');
+  return (
+    state.players[player].hand.includes(cardId) &&
+    Boolean(card) &&
+    ((isBasicPokemon(card) && !onlyByEffect(card)) || explosive)
+  );
 }
 
 /** The setup state, if this player may place cards right now (after the first-player choice). */
@@ -1933,6 +1952,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       player.bench.push(active);
       next.turnFlags.retreated = true;
       log(next, `${action.player} retreated to ${incoming.card.name}.`);
+      swirlingProse(next, action.player);
       break;
     }
 

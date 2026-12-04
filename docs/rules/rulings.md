@@ -773,3 +773,13 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   its Abilities are switched off. They stop playing the card from the hand, not effects that put a Pokémon or Tool into play.
 - **Spiteful Evolution:** the evolution follows the usual rules (not the first turn, not a Pokémon played this turn).
 
+## Batch X: leftover Abilities
+
+- **Midnight Fluttering:** only the opponent's Active Pokémon loses its Abilities, and not Midnight Fluttering itself, so two
+  Flutter Mane keep theirs.
+- **Sticky Bind:** works only while Gastrodon is on a Bench (either player's); an Active Stage 2 Pokémon keeps its Abilities.
+- **Boosted Evolution, Fighting Roar:** the Pokémon may evolve on the first turn and the turn it was played; it still can't
+  evolve twice in one turn if it is a different card each time (the evolved card has its own Abilities).
+- **Swirling Prose:** only for a Pokémon that moves to the Bench during its owner's turn (their retreat or their own switch).
+- **Hero's Spirit:** Palafin ex can't be played from the hand, even during setup.
+

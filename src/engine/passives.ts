@@ -85,6 +85,36 @@ export function abilitiesOffReason(state: GameState, pokemon: PokemonInPlay): st
   if (hasRuleBox(pokemon.card) && !isFuture(pokemon.card) && initializing(state)) {
     return 'Pokémon with a Rule Box have no Abilities (Initialization)';
   }
+  return abilitiesLockedByAbility(state, pokemon);
+}
+
+/**
+ * Midnight Fluttering (Flutter Mane): while it is Active, the opponent's Active Pokémon has no Abilities (its own
+ * Midnight Fluttering is the exception). Sticky Bind (Gastrodon): while it is on a Bench, Benched Stage 2 Pokémon of both
+ * players have no Abilities.
+ */
+function abilitiesLockedByAbility(state: GameState, pokemon: PokemonInPlay): string | null {
+  if (!state.players) return null;
+  const owner = ownerOf(state, pokemon);
+  if (!owner) return null;
+  const foe = state.players[other(owner)].active;
+  if (
+    foe &&
+    state.players[owner].active === pokemon &&
+    !hasAbility(pokemon, 'Midnight Fluttering') &&
+    abilityWorking(state, foe, 'Midnight Fluttering')
+  ) {
+    return 'No Abilities (Midnight Fluttering)';
+  }
+  if (
+    isStage2(pokemon.card) &&
+    state.players[owner].bench.includes(pokemon) &&
+    (['player', 'bot'] as const).some((id) =>
+      state.players[id].bench.some((benched) => abilityWorking(state, benched, 'Sticky Bind')),
+    )
+  ) {
+    return 'Benched Stage 2 Pokémon have no Abilities (Sticky Bind)';
+  }
   return null;
 }
 
@@ -333,6 +363,18 @@ export function benchLimitOf(state: GameState, player: PlayerId): number {
 
 const isPokemonV = (card: CardDef): boolean => / (V|VMAX|VSTAR|V-UNION)$/.test(card.name);
 
+/** The Pokémon's types: Double Type (Carbink [F][P], Scovillain ex [G][R]) gives it two while in play. */
+export function typesOf(state: GameState, pokemon: PokemonInPlay): EnergyType[] {
+  const printed = pokemon.card.type;
+  const both = DOUBLE_TYPES[pokemon.card.name];
+  if (both && state.players && abilityWorking(state, pokemon, 'Double Type')) return both;
+  return printed ? [printed] : [];
+}
+const DOUBLE_TYPES: Record<string, EnergyType[]> = {
+  Carbink: ['Fighting', 'Psychic'],
+  'Scovillain ex': ['Grass', 'Fire'],
+};
+
 const isMegaEx = (card: CardDef): boolean =>
   card.name.startsWith('Mega ') && card.name.endsWith(' ex');
 
@@ -362,7 +404,7 @@ function abilityDamageBonus(
   defender: PokemonInPlay,
 ): number {
   if (!owner) return 0;
-  const type = attacker.card.type;
+  const types = typesOf(state, attacker);
   const own = (name: string): boolean => abilityWorking(state, attacker, name);
   let bonus = 0;
   if (defender.card.evolvesFrom) bonus += 30 * passiveCount(state, owner, 'Primal Knowledge');
@@ -370,7 +412,7 @@ function abilityDamageBonus(
     bonus += 30 * passiveCount(state, owner, 'Cheer On to Glory');
   }
   if (own('Compound Eyes') && (defender.card.abilities?.length ?? 0) > 0) bonus += 50;
-  if (type === 'Fighting') bonus += 30 * passiveCount(state, owner, 'Powerful a-Salt');
+  if (types.includes('Fighting')) bonus += 30 * passiveCount(state, owner, 'Powerful a-Salt');
   if (attacker.card.name.startsWith("Hop's ") && passiveCount(state, owner, 'Extra Helpings') > 0) {
     bonus += 30;
   }
@@ -378,7 +420,8 @@ function abilityDamageBonus(
     bonus += 20 * passiveCount(state, owner, 'Cobalt Command');
   }
   if (own('Supreme Overlord')) bonus += 30 * prizesTaken(state, other(owner));
-  if (type === 'Grass' || type === 'Fire') bonus += 20 * passiveCount(state, owner, 'Sunny Day');
+  if (types.includes('Grass') || types.includes('Fire'))
+    bonus += 20 * passiveCount(state, owner, 'Sunny Day');
   if (own('Adrena-Power') && hasEnergyOfType(state, attacker, 'Darkness')) bonus += 100;
   bonus += 20 * passiveCount(state, owner, 'Regal Cheer');
   if (
@@ -823,6 +866,16 @@ export function attackCostOf(
     return [];
   }
   let cost: EnergyType[] = plasmaBane(state, pokemon, attack) ? ['Colorless'] : attack.cost;
+  // Glistening Bubbles (Azumarill): with any Tera Pokémon in play, Double-Edge costs [P].
+  const holder = state.players ? ownerOf(state, pokemon) : null;
+  if (
+    holder &&
+    attack.name === 'Double-Edge' &&
+    abilityWorking(state, pokemon, 'Glistening Bubbles') &&
+    inPlay(state, holder).some((p) => isTera(p.card))
+  ) {
+    cost = ['Psychic'];
+  }
   if (stadiumName(state) === 'Nighttime Mine' && isTera(pokemon.card)) {
     cost = [...cost, 'Colorless'];
   }
@@ -1182,3 +1235,28 @@ const trainerKindOf = (card: CardDef): 'Item' | 'Tool' | 'Other' => {
   if (subtypes.includes('Supporter') || subtypes.includes('Stadium')) return 'Other';
   return subtypes.includes('Tool') ? 'Tool' : 'Item';
 };
+
+/**
+ * Whether this Pokémon may be evolved from the hand even on its owner's first turn or the turn it was played:
+ * Boosted Evolution (Eevee, while Active) and Fighting Roar (Luxio, while the opponent's Active is a Pokémon ex).
+ */
+export function evolvesEarly(state: GameState, owner: PlayerId, pokemon: PokemonInPlay): boolean {
+  if (abilityWorking(state, pokemon, 'Boosted Evolution')) {
+    return state.players[owner].active === pokemon;
+  }
+  const foe = state.players[other(owner)].active;
+  return abilityWorking(state, pokemon, 'Fighting Roar') && !!foe && hasTag(foe.card, 'ex');
+}
+
+/** Rainbow DNA (Eevee ex): it can evolve into any Pokémon ex that evolves from Eevee. */
+export function rainbowDna(state: GameState, pokemon: PokemonInPlay, card: CardDef): boolean {
+  return (
+    card.evolvesFrom === 'Eevee' &&
+    hasTag(card, 'ex') &&
+    abilityWorking(state, pokemon, 'Rainbow DNA')
+  );
+}
+
+/** Debut Performance (Meloetta ex): it can attack during its owner's first turn. */
+export const attacksFirstTurn = (state: GameState, pokemon: PokemonInPlay): boolean =>
+  abilityWorking(state, pokemon, 'Debut Performance');
