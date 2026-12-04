@@ -73,6 +73,7 @@ describe('chosen damage', () => {
     expect(chosen.map((key) => key.split('|')[1]).sort()).toEqual([
       "Bug's Cannon",
       'Cruel Arrow',
+      'Flamebody Cannon',
       'Linear Attack',
       'Sonic Ripper',
       'Thunder Raid',

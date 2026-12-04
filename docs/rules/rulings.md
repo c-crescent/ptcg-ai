@@ -55,6 +55,10 @@ without asking the owner.
 - Victory Cheer: two Victini add +20 (the same Ability on two Pokémon applies twice; there is no "you can't use more
   than 1" clause). Victory Cheer and Brave Bangle count only against the opponent's Active Pokémon, so Benched targets
   of a chosen-damage attack get neither. (Card text; the compendium could not be reached, 2026-12-02.)
+- Transformation Tome: "You must play 2 at once" is paid by discarding the second copy from hand along with the played
+  one. The Basic from the discard pile takes the place of a Basic in play that has no Evolution on it; the old Basic goes
+  to the discard pile. The new Pokémon keeps the old one's turn played, so it can evolve at once if the old one could.
+  (Card text; owner decision on Evolved targets, 2026-12-04.)
 
 ## Damage and Knock Outs
 

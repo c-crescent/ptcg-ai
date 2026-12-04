@@ -126,6 +126,29 @@ IMPLEMENTATIONS['Abra|Teleporter'] = {
   },
 };
 
+IMPLEMENTATIONS['Tatsugiri|Attract Customers'] = {
+  // "Once during your turn, if this Pokemon is in the Active Spot, you may look at the top 6 cards of your deck,
+  // reveal a Supporter card you find there, and put it into your hand. Shuffle the other cards back into your deck."
+  unavailable: (state, ctx) => {
+    if (ctx.target !== 'active') return 'Only while this Pokémon is in the Active Spot';
+    return state.players[ctx.player].deck.length > 0 ? null : 'Your deck is empty';
+  },
+  use: (state, ctx) => {
+    log(state, `${ctx.player} used Attract Customers.`);
+    beginSearch(state, {
+      ...deckSearch(ctx.player, 'Attract Customers', {
+        filter: { supertype: 'Trainer', subtype: 'Supporter' },
+        min: 0,
+        max: 1,
+        destination: 'hand',
+        rest: 'shuffle',
+        reveal: true,
+      }),
+      scope: { kind: 'top', count: 6 },
+    });
+  },
+};
+
 IMPLEMENTATIONS['Drakloak|Recon Directive'] = {
   // "Look at the top 2 cards of your deck and put 1 of them into your hand. Put the other card on the
   // bottom of your deck."
