@@ -69,3 +69,19 @@ without asking the owner.
   later and skips it. (Card text; the compendium was not checked, 2026-12-04.)
 - Dopey Face (Slowpoke MEP): the Pokémon can't be Confused while the Ability works; its other Special Conditions and
   the rest of the attack are unaffected. (Card text.)
+
+## Trainers that search
+
+- Boxed Order and other "your turn ends" cards: the search is answered first, then the turn ends (Pokémon Checkup
+  and all), even when nothing was found. (Card text.)
+- Call Bell works only on the second player's first turn (turn 2). Team Rocket's Proton may be played on the first
+  player's first turn (`firstTurnSupporter` on the Trainer effect). (Card text.)
+- Colress's Tenacity (a Stadium and an Energy) and Larry's Skill (a Pokémon, a Supporter and a Basic Energy) are one
+  search panel taking at most one card of each kind; any of them may be left out. Larry's Skill discards the hand
+  first, even when the deck has nothing to find. (Card text.)
+- Cassiopeia is playable only when it is the last card in hand. Canari's discard is a cost chosen before the search
+  (a forced pick when only one other card is in hand). (Card text.)
+- The bot never plays Brilliant Blender or Larry's Skill: it has no plan for discarding its own cards.
+- No Technical Machine Tool is in the card pool yet; TM Machine's filter (Tool with "Technical Machine" in its name)
+  is untested against a real card.
+

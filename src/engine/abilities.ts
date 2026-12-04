@@ -29,19 +29,19 @@ import type { GameState, PendingConfirm, PlayerId, PokemonInPlay } from './types
 
 export type AbilityTarget = 'active' | number;
 
-interface AbilityContext {
+export interface AbilityContext {
   player: PlayerId;
   target: AbilityTarget;
   pokemon: PokemonInPlay;
 }
 
-interface AbilityImplementation {
+export interface AbilityImplementation {
   /** Why this Ability cannot be used right now, or null when it can (beyond the generic rules). */
   unavailable?: (state: GameState, ctx: AbilityContext) => string | null;
   use: (state: GameState, ctx: AbilityContext) => void;
 }
 
-const IMPLEMENTATIONS: Record<string, AbilityImplementation> = {
+export const IMPLEMENTATIONS: Record<string, AbilityImplementation> = {
   // Mega Kangaskhan ex: "Once during your turn, if this Pokemon is in the Active Spot, ... Draw 2 cards."
   'Mega Kangaskhan ex|Run Errand': {
     unavailable: (_state, ctx) =>
@@ -445,7 +445,7 @@ export function activateAbility(
  * may use this Ability"). They are really a condition on a hand card: when it is met the card is
  * played straight from the hand, with no prompt, and the log says the Ability was used.
  */
-interface HandAbilityImplementation {
+export interface HandAbilityImplementation {
   /** Why the Ability can't be used right now, or null when its condition is met. */
   unavailable: (state: GameState, player: PlayerId, cardId: string) => string | null;
   use: (state: GameState, player: PlayerId, cardId: string) => void;
@@ -454,7 +454,7 @@ interface HandAbilityImplementation {
 const isColorlessMegaEx = (pokemon: PokemonInPlay): boolean =>
   hasTag(pokemon.card, 'Mega') && hasTag(pokemon.card, 'ex') && pokemon.card.type === 'Colorless';
 
-const HAND_ABILITIES: Record<string, HandAbilityImplementation> = {
+export const HAND_ABILITIES: Record<string, HandAbilityImplementation> = {
   // Talonflame ex: "...if this Pokemon is in your hand, and if you have any [C] Mega Evolution
   // Pokemon ex in play, you may use this Ability. Put this Pokemon onto your Bench."
   'Talonflame ex|Excited Dive': {
@@ -527,7 +527,7 @@ export function activateHandAbility(state: GameState, player: PlayerId, cardId: 
  * "Once during your turn, when you play this Pokemon from your hand onto your Bench, you may use this
  * Ability." The player is asked yes / no (it is optional); on yes the effect runs.
  */
-interface OnPlayAbilityImplementation {
+export interface OnPlayAbilityImplementation {
   /** Why the trigger is not offered right now (a limit, nothing to look at), or null. */
   unavailable: (state: GameState, player: PlayerId) => string | null;
   /** Counts toward a shared per-turn limit ("can't use more than 1 Ability with this in its name"). */
@@ -537,7 +537,7 @@ interface OnPlayAbilityImplementation {
   use: (state: GameState, player: PlayerId, slot: 'active' | number) => void;
 }
 
-const ON_PLAY_ABILITIES: Record<string, OnPlayAbilityImplementation> = {
+export const ON_PLAY_ABILITIES: Record<string, OnPlayAbilityImplementation> = {
   // Chien-Pao: "When you play this Pokemon from your hand onto your Bench ..., you may discard a Stadium."
   'Chien-Pao|Snow Sink': {
     unavailable: (state) => (state.stadium ? null : 'No Stadium in play'),
@@ -712,13 +712,13 @@ export function answerOnPlayAbility(state: GameState, confirm: PendingConfirm, y
  * button, and using it does not end the turn. Either player may use the Stadium in play, whoever played
  * it, once during each of their own turns.
  */
-interface StadiumEffectImplementation {
+export interface StadiumEffectImplementation {
   /** Why it can't be used right now (beyond the generic rules), or null. */
   unavailable: (state: GameState, player: PlayerId) => string | null;
   use: (state: GameState, player: PlayerId) => void;
 }
 
-const STADIUM_EFFECTS: Record<string, StadiumEffectImplementation> = {
+export const STADIUM_EFFECTS: Record<string, StadiumEffectImplementation> = {
   // Academy at Night: "Once during each player's turn, that player may put a card from their hand on top of
   // their deck."
   'Academy at Night': {

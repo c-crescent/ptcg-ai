@@ -22,6 +22,7 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 | `nohup node scripts/auto-tune.mjs > .tune/auto.log 2>&1 &` | Owner-run (see "Experiment switches"). Unattended: plays each experiment switch (`src/ai/exp.ts`) against the baseline on each opponent, ranks them by paired verdict, writes `.tune/auto-report-*.md`. Deck, opponents, switches and games are set in the `SETTINGS` block at the top of the script |
 | `npm run tune-gui` | Owner-run. Page at http://localhost:5179 for auto-tune: deck and opponent pickers, every `exp('…')` switch found in `src/` (Off / Try / Always on), start and stop, live log and reports. A run logs to `.tune/auto.log` and outlives the page, but stopping the server (Ctrl+C, kill, crash, even `kill -9`) stops it and its workers |
 | `node scripts/replay.mjs <exported-log.txt> [turn]` | Plays back a game exported from the board (its `Replay:` line) to the start of a turn, prints the position and what the current bot does from there |
+| `node scripts/missing-effects.mjs [--write]` | Lists the cards with no engine code, by group. `--write` drops built cards from `scripts/missing-effects.allow.json` and regenerates `docs/missing-effects-checklist.md`. `src/engine/coverage.test.ts` fails when a card has no code and isn't on the list, or is on it but built |
 | `npm run sync` | Adds a placeholder entry to `src/opponents/ai-profiles.json` for each deck in `src/opponents/decks/` that lacks one |
 
 `vite.config.ts` sets `isolate: false` for tests, so test files share module state in a worker. Don't depend on module-level mutable state in tests, and reset it if you touch any.
@@ -42,6 +43,7 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 - Effects are keyed by card **name** (`'Cyrano'`, `'Genesect ex|Protect Charge'` for `card|attack`), so every printing shares one implementation.
 - The engine is pure and deterministic: state in, state out, with randomness from `rng.ts`. Don't use `Math.random` in the engine.
 - Player decisions in the middle of an effect are pending states (`PendingSearch`, `PendingChoice`, `pendingConfirm`). A choice can belong to either player (`PendingChoice.player`), and the turn passes only after it is answered.
+- New card effects go in `src/engine/cards/<group>.ts` (an `EffectModule`, listed in `cards/registry.ts`), not in `effects.ts`. Keys are the same as in the old registries, and a duplicate key throws.
 - Before adding a card effect, read `docs/effects-cookbook.md`. It lists which mechanism to use for each kind of effect. If a card needs a mechanism that doesn't exist, record it in the "missing features" table in `docs/card-effects.md` instead of bending an existing one.
 - Every new bot choice must give a legal answer. Bot-vs-bot tests (`games.test.ts`, `plan.test.ts`, `megaLucario.test.ts`) play whole games and fail on any action the engine rejects. Run them after engine or bot changes.
 - New effects need tests next to them (`effects.test.ts` and similar), built with the helpers in `engine/testUtils.ts`.

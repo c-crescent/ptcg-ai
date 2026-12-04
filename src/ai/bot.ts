@@ -39,6 +39,7 @@ import {
 } from '../engine/passives';
 import { isBasicEnergy, isBasicEnergyOfType } from '../engine/helpers';
 import { heldAttachable } from '../engine/choice';
+import '../engine/cards/registry';
 import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
 import { distinctKey, picksFitModes, searchChoices, searchLimits } from '../engine/search';
 import type { Attack, CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
@@ -108,7 +109,15 @@ import {
 } from './sequence';
 import type { DeckStrategy } from './strategy/types';
 
-const BOT_HOLDS = new Set(['Switch', 'Energy Switch', "AZ's Tranquility", 'Surfer']);
+// (Brilliant Blender and Larry's Skill throw cards away: the bot has no plan for them yet.)
+const BOT_HOLDS = new Set([
+  'Switch',
+  'Energy Switch',
+  "AZ's Tranquility",
+  'Surfer',
+  'Brilliant Blender',
+  "Larry's Skill",
+]);
 /** Abilities the bot leaves alone for now: it would switch out and Poison its own Pokemon every turn. */
 const BOT_HOLDS_ABILITIES = new Set(['Subjugating Chains']);
 

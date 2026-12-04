@@ -214,6 +214,8 @@ function placeCounterChoice(
 export interface TrainerEffect {
   /** Why the card can't be played right now ("You can use this card only if ..."), or null. */
   unavailable?: (state: GameState, player: PlayerId) => string | null;
+  /** A Supporter that may be played on the first player's first turn ("If you go first, you may use this card ..."). */
+  firstTurnSupporter?: boolean;
   /** The effect; the card is already in the discard pile. */
   play: (state: GameState, player: PlayerId, source: string) => void;
 }

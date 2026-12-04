@@ -80,7 +80,7 @@ card is paid for. The card waits in the play zone until its searches / choices a
 
 ## Adding a card, step by step
 
-1. Add the entry in the right registry (above). Reuse a recipe; do not copy rule logic into the reducer.
+1. Add the entry in the right registry (above), in a module under `src/engine/cards/` (see `cards/registry.ts`: `EffectModule` has `attacks`, `trainers`, `choices`, `abilities`, `handAbilities`, `onPlayAbilities` and `stadiums`). Passive hooks still go in `passives.ts`. Afterwards run `node scripts/missing-effects.mjs --write` so the card leaves the allowlist. Reuse a recipe; do not copy rule logic into the reducer.
 2. Write a test next to the others (`effects.test.ts`, `choice.test.ts`, ...): the normal case, the "can't use it now" case, and what the bot does.
    Use `cardNamed('Name', 'Attack')` to get the card (a printing that has that attack).
 3. If it adds UI (a prompt, a popup line), check it in the browser once; the generic bars and popups usually already cover it.

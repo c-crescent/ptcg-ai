@@ -1,6 +1,7 @@
 import { CARD_DB } from '../cards/data';
 import { knockOutPrizes, other } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
+import '../engine/cards/registry';
 import { ATTACK_EFFECTS, estimateAttackDamage, gustedView, rankTargets } from '../engine/effects';
 import { hasRuleBox } from '../engine/passives';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';

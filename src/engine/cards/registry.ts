@@ -1,0 +1,64 @@
+import {
+  type AbilityImplementation,
+  type HandAbilityImplementation,
+  type OnPlayAbilityImplementation,
+  type StadiumEffectImplementation,
+  HAND_ABILITIES,
+  IMPLEMENTATIONS,
+  ON_PLAY_ABILITIES,
+  STADIUM_EFFECTS,
+} from '../abilities';
+import {
+  ATTACK_EFFECTS,
+  CHOICE_HANDLERS,
+  TRAINER_EFFECTS,
+  type AttackEffect,
+  type ChoiceHandler,
+  type TrainerEffect,
+} from '../effects';
+
+import { effects as searches } from './searches';
+
+/**
+ * Card effects live in small files next to this one (`src/engine/cards/<group>.ts`), one per group of similar
+ * effects, so batches of new cards don't all edit `effects.ts`. A file exports `effects: EffectModule`, and is
+ * listed in `MODULES` below. Keys are the same as in the original registries (`'Card|Attack'`, `'Trainer name'`,
+ * `'Pokemon|Ability'`). A key that already exists is an error: it would silently replace a working effect.
+ *
+ * Import this file (for its side effect) wherever the registries are read: `actions.ts` and the bot do.
+ */
+export interface EffectModule {
+  attacks?: Record<string, AttackEffect>;
+  trainers?: Record<string, TrainerEffect>;
+  choices?: Record<string, ChoiceHandler>;
+  /** Abilities the player uses from play. */
+  abilities?: Record<string, AbilityImplementation>;
+  /** Abilities used from the hand. */
+  handAbilities?: Record<string, HandAbilityImplementation>;
+  /** Abilities offered when the Pokemon is played. */
+  onPlayAbilities?: Record<string, OnPlayAbilityImplementation>;
+  /** Stadiums the player can use. */
+  stadiums?: Record<string, StadiumEffectImplementation>;
+}
+
+const MODULES: EffectModule[] = [searches];
+
+function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {
+  for (const [key, value] of Object.entries(entries ?? {})) {
+    if (key in target) throw new Error(`Duplicate ${kind} effect: ${key}`);
+    target[key] = value;
+  }
+}
+
+/** Add a module's effects to the registries. Done once for `MODULES`; exported for tests. */
+export function registerEffects(module: EffectModule): void {
+  merge(ATTACK_EFFECTS, module.attacks, 'attack');
+  merge(TRAINER_EFFECTS, module.trainers, 'Trainer');
+  merge(CHOICE_HANDLERS, module.choices, 'choice');
+  merge(IMPLEMENTATIONS, module.abilities, 'Ability');
+  merge(HAND_ABILITIES, module.handAbilities, 'hand Ability');
+  merge(ON_PLAY_ABILITIES, module.onPlayAbilities, 'on-play Ability');
+  merge(STADIUM_EFFECTS, module.stadiums, 'Stadium');
+}
+
+for (const module of MODULES) registerEffects(module);

@@ -1,3 +1,4 @@
+import './cards/registry';
 import { cloneState } from './clone';
 import { computeAttackDamage, isKnockedOut } from './damage';
 import {
@@ -1087,7 +1088,7 @@ export function trainerUnavailableReason(
       reason = null;
       break;
     case 'Supporter':
-      if (state.turnNumber === 1) {
+      if (state.turnNumber === 1 && !TRAINER_EFFECTS[card.name]?.firstTurnSupporter) {
         reason = "The first player can't play a Supporter on their first turn";
       } else {
         reason = state.turnFlags.supporterPlayed ? 'Already played a Supporter this turn' : null;
@@ -1286,6 +1287,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   if (state.pendingAttach) return true;
   if (search.then?.kind === 'search') beginSearch(state, search.then.search);
   else if (search.then?.kind === 'afterAttack') finishAttackStep(state, search.then.player);
+  else if (search.then?.kind === 'endTurn') finishTurn(state, search.then.player); // "Your turn ends" (Boxed Order)
   return true;
 }
 

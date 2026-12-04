@@ -1,5 +1,6 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { canPlayTrainer } from '../engine/actions';
+import '../engine/cards/registry';
 import { TRAINER_EFFECTS } from '../engine/effects';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { threatCards } from './knowledge';
