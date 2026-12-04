@@ -186,6 +186,11 @@ export function describeEffects(
   pokemon: PokemonInPlay,
 ): string[] {
   return (pokemon.effects ?? []).map((effect) => {
+    if (effect.kind === 'discardAtEndOfTurn') {
+      const whose = turnOwner(state, effect.until) === owner ? 'your' : "your opponent's";
+      const next = effect.from > state.turnNumber ? 'next ' : '';
+      return `Discarded with all attached cards at the end of ${whose} ${next}turn (${effect.source})`;
+    }
     const whose = turnOwner(state, effect.until) === owner ? 'your' : "your opponent's";
     const when = effect.from > state.turnNumber ? 'during' : 'until the end of';
     const turn = effect.from > state.turnNumber ? `${whose} next turn` : `${whose} turn`;

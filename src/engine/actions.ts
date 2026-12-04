@@ -32,7 +32,7 @@ import {
   isFuture,
   isTera,
 } from './passives';
-import { hasTag, isBasicEnergy, isItemPokemon } from './helpers';
+import { hasTag, isBasicEnergy, isItemPokemon, removeFromPlay } from './helpers';
 import { mulberry32Step, shuffle } from './rng';
 import { CARD_DB, buildDeck } from '../cards/data';
 import {
@@ -1169,6 +1169,16 @@ function finishTurn(state: GameState, player: PlayerId): void {
     pokemon.energyCards = pokemon.energyCards.filter((id) => !gone.includes(id));
     state.players[player].discard.push(...gone);
     log(state, `${gone.length} Ignition Energy was discarded from ${pokemon.card.name}.`);
+  }
+  // Intense Kiss, Corrosive Sludge: "At the end of your opponent's next turn, discard the Defending Pokémon".
+  for (const pokemon of inPlay(state, player)) {
+    const due = (pokemon.effects ?? []).some(
+      (effect) =>
+        effect.kind === 'discardAtEndOfTurn' &&
+        effect.from <= state.turnNumber &&
+        state.turnNumber <= effect.until,
+    );
+    if (due) removeFromPlay(state, player, pokemon, 'discard');
   }
   pokemonCheckup(state, player);
   if (resolveWinners(state)) return;

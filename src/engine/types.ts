@@ -315,6 +315,8 @@ export type PokemonEffect = (
   | { kind: 'preventAll' }
   /** Coated Attack: damage from attacks by the opponent's Basic Pokemon is prevented (effects still apply). */
   | { kind: 'preventDamageFromBasic' }
+  /** Intense Kiss: at the end of the turn it is in force, the Pokemon and all attached cards are discarded. */
+  | { kind: 'discardAtEndOfTurn' }
 ) & {
   source: string;
   from: number;

@@ -446,3 +446,20 @@ without asking the owner.
 - Team Rocket's Crobat ex: yes is asked before the attack; afterwards its Energy and Tools are discarded and the
   Pokémon (with the cards it evolved from) goes to the hand.
 - Wicked Impact checks the name of the Supporter played from the hand this turn.
+
+## Batch L: counting Energy, and leaving play
+
+- "For each Energy attached" counts the Energy provided (`energyOn`), so an Energy card that provides 2 counts 2 and
+  Team Rocket's Energy counts for both [P] and [D]. "For each Special Energy", "Basic Energy" and "each type of Basic
+  Energy" (Sylveon ex) count Energy cards. "At least 2 extra Energy (in addition to this attack's cost)" is the Energy
+  provided minus the number of symbols in the cost.
+- "For each Energy attached to all Pokémon" (Delphox) counts both players' Pokémon, the attacker included.
+- Windup Swing can't do less than 0 damage.
+- A coin for each Energy (Brambleghast, Volcanion) flips as many coins as the Energy counted when the attack is used.
+- Leaving play by an attack's effect (Lokix, Revavroom ex, Gholdengo, Poliwrath, Team Rocket's Moltres ex) is not a
+  Knock Out: no Prize cards are taken. The player whose Active Pokémon left chooses a new one; with no Pokémon left they
+  lose. Team Rocket's Moltres ex discards the Defending Pokémon after the damage, so a Defending Pokémon that the damage
+  would Knock Out is discarded instead, and no Prize card is taken for it. Effect prevention stops that discard.
+- Intense Kiss and Corrosive Sludge put an effect on the Defending Pokémon (`discardAtEndOfTurn`): at the end of its
+  owner's next turn, after "end of turn" Energy and before Pokémon Checkup, it is discarded with all attached cards (no
+  Prize cards). Like other effects on the Defending Pokémon, it ends when that Pokémon leaves the Active Spot or evolves.

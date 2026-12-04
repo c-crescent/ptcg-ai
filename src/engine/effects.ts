@@ -1482,9 +1482,12 @@ export function copyAttackChoice(
  * An attack's effect on the Defending Pokemon that lasts into their next turn. Effect prevention (Emperor's
  * Stance, Mist Energy) stops it.
  */
-function onDefenderNextTurn(
+export function onDefenderNextTurn(
   { state, player, opponent, attacker, defender, attack }: AttackContext,
-  effect: { kind: 'cantRetreat' } | { kind: 'weakened'; amount: number },
+  effect:
+    | { kind: 'cantRetreat' }
+    | { kind: 'weakened'; amount: number }
+    | { kind: 'discardAtEndOfTurn' },
 ): void {
   if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) {
     log(state, `${attack.name}: its effect on ${defender.card.name} was prevented.`);

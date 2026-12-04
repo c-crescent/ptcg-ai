@@ -46,6 +46,36 @@ export function flipCoinLogged(state: GameState): 'heads' | 'tails' {
   return result;
 }
 
+/**
+ * Take a Pokemon of `owner` out of play with every card attached to it (not a Knock Out: no Prize cards), into the
+ * deck (shuffled) or the discard pile. A new Active Pokemon is asked for when it was the Active one.
+ */
+export function removeFromPlay(
+  state: GameState,
+  owner: PlayerId,
+  pokemon: PokemonInPlay,
+  to: 'deck' | 'discard',
+): void {
+  const side = state.players[owner];
+  const cards = [pokemon.card.id, ...pokemon.evolvedFrom, ...pokemon.energyCards, ...pokemon.tools];
+  if (side.active === pokemon) {
+    side.active = null;
+    if (side.bench.length > 0 && !state.pendingPromotions.includes(owner)) {
+      state.pendingPromotions.push(owner);
+    }
+  } else {
+    const at = side.bench.indexOf(pokemon);
+    if (at < 0) return;
+    side.bench.splice(at, 1);
+  }
+  if (to === 'deck') side.deck = shuffle([...side.deck, ...cards], state);
+  else side.discard.push(...cards);
+  log(
+    state,
+    `${owner} ${to === 'deck' ? 'shuffled' : 'discarded'} ${pokemon.card.name} and all attached cards${to === 'deck' ? ' into their deck' : ''}.`,
+  );
+}
+
 /** Shuffle a player's hand into their deck (their hand is then empty). */
 export function shuffleHandIntoDeck(state: GameState, player: PlayerId): void {
   const side = state.players[player];
