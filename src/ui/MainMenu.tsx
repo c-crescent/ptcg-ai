@@ -60,21 +60,54 @@ const ITEMS: { id: View; label: string; hint: string; icon: ReactNode }[] = [
   { id: 'replay', label: 'Replay', hint: 'Watch a game log', icon: <ReplayIcon /> },
 ];
 
-/** Full navigation panel. `className` positions it; `onNavigate` fires after a nav click. */
-function ExpandedNav({ className, onNavigate }: { className: string; onNavigate?: () => void }) {
+/**
+ * Navigation panel. `expanded` only changes its width and fades the labels in or out, so the icons
+ * stay put while it animates. `className` positions it; `onNavigate` fires after a nav click.
+ */
+function Nav({
+  className,
+  expanded,
+  onToggle,
+  onNavigate,
+}: {
+  className: string;
+  expanded: boolean;
+  onToggle?: () => void;
+  onNavigate?: () => void;
+}) {
   const view = useGameStore((s) => s.view);
   const setView = useGameStore((s) => s.setView);
+  const fade = `whitespace-nowrap transition-opacity duration-200 ${expanded ? 'opacity-100 delay-75' : 'pointer-events-none opacity-0'}`;
+  const brand = (
+    <>
+      <span className="flex h-8 w-[34px] shrink-0 items-center justify-center">
+        <Logo />
+      </span>
+      <span className={`text-left ${fade}`}>
+        <span className="ui-eyebrow block text-amber-300">Pokémon TCG</span>
+        <span className="block text-sm font-bold leading-tight text-slate-100">
+          Sim <span className="text-slate-500">/ AI</span>
+        </span>
+      </span>
+    </>
+  );
+  const brandClass = 'mb-8 flex select-none items-center gap-3 rounded-lg';
   return (
     <aside className={className}>
-      <div className="mb-8 flex select-none items-center gap-2.5 px-2">
-        <Logo />
-        <div>
-          <div className="ui-eyebrow text-amber-300">Pokémon TCG</div>
-          <div className="text-sm font-bold leading-tight text-slate-100">
-            Sim <span className="text-slate-500">/ AI</span>
-          </div>
-        </div>
-      </div>
+      {onToggle ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={expanded ? 'Collapse menu' : 'Expand menu'}
+          aria-expanded={expanded}
+          title={expanded ? 'Collapse menu' : 'Expand menu'}
+          className={`${brandClass} hover:bg-white/5`}
+        >
+          {brand}
+        </button>
+      ) : (
+        <div className={brandClass}>{brand}</div>
+      )}
 
       <nav className="flex flex-col gap-1">
         {ITEMS.map((item) => {
@@ -87,14 +120,16 @@ function ExpandedNav({ className, onNavigate }: { className: string; onNavigate?
                 setView(item.id);
                 onNavigate?.();
               }}
-              className={`flex items-center gap-3 rounded-lg border px-2 py-2 text-left transition-colors ${
+              title={expanded ? undefined : item.label}
+              aria-label={item.label}
+              className={`flex items-center gap-3 rounded-lg border py-1.5 text-left transition-colors ${
                 active
                   ? 'border-amber-400/60 bg-amber-400/10 text-amber-300'
                   : 'border-transparent text-slate-400 hover:border-white/15 hover:bg-white/5 hover:text-slate-100'
               }`}
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center">{item.icon}</span>
-              <span className="min-w-0">
+              <span className={`min-w-0 ${fade}`}>
                 <span className="block text-sm font-bold uppercase tracking-wide">{item.label}</span>
                 <span className={`block text-[11px] ${active ? 'text-amber-200/70' : 'text-slate-500'}`}>
                   {item.hint}
@@ -105,13 +140,10 @@ function ExpandedNav({ className, onNavigate }: { className: string; onNavigate?
         })}
       </nav>
 
-      <div className="mt-auto px-2 text-[10px] uppercase tracking-wider text-slate-600">v0.1 · local</div>
+      <div className={`mt-auto px-1 text-[10px] uppercase tracking-wider text-slate-600 ${fade}`}>v0.1 · local</div>
     </aside>
   );
 }
-
-const EXPANDED_CLASS =
-  'sticky top-0 flex h-screen w-56 shrink-0 flex-col border-r border-white/10 bg-surface/80 px-3 py-5 backdrop-blur-sm';
 
 /** Board view: no sidebar in the layout; the logo slides a drawer in over the board. */
 function BoardDrawer() {
@@ -149,7 +181,8 @@ function BoardDrawer() {
         }`}
         aria-hidden={!open}
       >
-        <ExpandedNav
+        <Nav
+          expanded
           className="flex h-screen w-56 flex-col border-r border-white/10 bg-surface/95 px-3 pb-5 pt-12 backdrop-blur-sm"
           onNavigate={() => setOpen(false)}
         />
@@ -160,48 +193,20 @@ function BoardDrawer() {
 
 export function MainMenu() {
   const view = useGameStore((s) => s.view);
-  const setView = useGameStore((s) => s.setView);
   // Phones: no room for a sidebar, so every view uses the drawer.
   const narrow = useNarrow();
+  // Slim by default on every screen; the player opens the full panel by clicking the logo.
+  const [expanded, setExpanded] = useState(false);
 
   if (view === 'board' || narrow) return <BoardDrawer />;
 
-  if (view !== 'play') {
-    return (
-      <aside className="sticky top-0 flex h-screen w-14 shrink-0 flex-col items-center border-r border-white/10 bg-surface/80 py-5 backdrop-blur-sm">
-        <button
-          type="button"
-          onClick={() => setView('play')}
-          aria-label="Pokémon TCG Simulator"
-          className="mb-8"
-        >
-          <Logo />
-        </button>
-        <nav className="flex flex-col gap-1">
-          {ITEMS.map((item) => {
-            const active = view === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setView(item.id)}
-                title={item.label}
-                aria-label={item.label}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
-                  active
-                    ? 'border-amber-400/60 bg-amber-400/10 text-amber-300'
-                    : 'border-transparent text-slate-400 hover:border-white/15 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                {item.icon}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="mt-auto text-[9px] uppercase tracking-wider text-slate-600">v0.1</div>
-      </aside>
-    );
-  }
-
-  return <ExpandedNav className={EXPANDED_CLASS} />;
+  return (
+    <Nav
+      expanded={expanded}
+      onToggle={() => setExpanded((current) => !current)}
+      className={`sticky top-0 flex h-screen shrink-0 flex-col overflow-hidden border-r border-white/10 bg-surface/80 px-[9px] py-5 backdrop-blur-sm transition-[width] duration-300 ease-in-out ${
+        expanded ? 'w-56' : 'w-14'
+      }`}
+    />
+  );
 }
