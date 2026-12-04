@@ -161,6 +161,14 @@ card is paid for. The card waits in the play zone until its searches / choices a
 - Counters: `counterDownTo`, `multiplyCounters`, `doubleEach`, `countersTo` and the move-counters choices `hackFrom` / `hackTo`, `counterSource` / `counterDest` (targets.ts); neither damage nor placing, but effect prevention applies to the Pokémon touched.
 - Shuffle a Pokémon and its cards into the deck: `shuffleAway` / `shuffleChosen` (targets.ts); the opponent keeps N (`keepThree`).
 
+**Batch T mechanisms** (one line each):
+
+- Attach Energy from the hand or discard pile with an Ability: `attachAbility` / `attachOnPlay` with an `AttachSpec` (energyAbilities.ts); it holds the cards in a `PendingAttach` (`fromHand` so Auto Heal and Gnawing Curse see them, `targetType` / `targetTypes` / `targetPrefix` / `benchOnly` / `fixedTarget` / `limit` limit where and how many; `heldTargetFits` in passives.ts is the one rule both the reducer and the bot use). Searches take `attachTypes`, `attachPrefix` and `attachTool` (a Tool onto the Pokémon in `attachTo`).
+- "As often as you like during your turn" needs no code: `abilityUnavailableReason` skips the once-a-turn limit for it.
+- "When this Pokémon moves from the Active Spot to the Bench / from the Bench to the Active Spot": an `onPlayAbilities` entry with `trigger: 'toBench' | 'toActive'` (offered by `offerMoveAbilities`, once a turn per Pokémon).
+- A search whose cards go only to its hook: `destination: 'swap'` with `hook` (the hook also gets the search, so `attachTo` tells it which Pokémon): Palafin.
+- "When your Pokémon is Knocked Out by damage from an attack, its cards go to the hand": `queueKoTriggers` (actions.ts), which runs before the cards are discarded. "Put into the hand" effects of any kind check `handReturnBlocked(state, pokemon)` (Mentally Calm).
+
 ## Adding a card, step by step
 
 1. Add the entry in the right registry (above), in a module under `src/engine/cards/` (see `cards/registry.ts`: `EffectModule` has `attacks`, `trainers`, `choices`, `abilities`, `handAbilities`, `onPlayAbilities` and `stadiums`). Passive hooks still go in `passives.ts`. Afterwards run `node scripts/missing-effects.mjs --write` so the card leaves the allowlist. Reuse a recipe; do not copy rule logic into the reducer.

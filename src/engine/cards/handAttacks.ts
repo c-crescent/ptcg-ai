@@ -9,7 +9,7 @@ import {
   startChoice,
 } from '../effects';
 import { log } from '../helpers';
-import { energyFrom, energyOn, isEnergyType } from '../passives';
+import { energyFrom, energyOn, handReturnBlocked, isEnergyType } from '../passives';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../types';
 import { knockOutByAttack } from './coinFlips';
 import type { EffectModule } from './registry';
@@ -346,6 +346,7 @@ export const effects: EffectModule = {
       addon: {
         prompt: 'Put a [W] Energy attached to this Pokémon into your hand for 80 more damage?',
         available: ({ state, attacker }) =>
+          !handReturnBlocked(state, attacker) &&
           attacker.energyCards.some((id) => providesWater(state, attacker, id)),
         pay: ({ state, player, attacker }) => {
           const at = attacker.energyCards.findIndex((id) => providesWater(state, attacker, id));
@@ -361,7 +362,8 @@ export const effects: EffectModule = {
     'Zarude|Jungle Whip': {
       addon: {
         prompt: 'Put all Energy attached to this Pokémon into your hand for 80 more damage?',
-        available: ({ attacker }) => attacker.energyCards.length > 0,
+        available: ({ state, attacker }) =>
+          !handReturnBlocked(state, attacker) && attacker.energyCards.length > 0,
         pay: ({ state, player, attacker }) => {
           state.players[player].hand.push(...attacker.energyCards.splice(0));
           log(state, `${player} put all Energy from ${attacker.card.name} into their hand.`);
@@ -413,6 +415,7 @@ export const effects: EffectModule = {
           .sort((a, b) => b.index - a.index);
         for (const pick of energy) {
           const pokemon = optionPokemon(state, pick);
+          if (pokemon && handReturnBlocked(state, pokemon)) continue;
           const [id] = pokemon?.energyCards.splice(pick.index, 1) ?? [];
           if (!pokemon || !id) continue;
           state.players[choice.player].hand.push(id);

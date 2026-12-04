@@ -14,7 +14,7 @@ import {
 } from '../effects';
 import { discardStadium, flipCoinLogged, inPlay, isBasicEnergy, log } from '../helpers';
 import { addSideEffect } from '../lasting';
-import { attackEffectsPreventedReason, isFuture } from '../passives';
+import { attackEffectsPreventedReason, handReturnBlocked, isFuture } from '../passives';
 import { shuffle } from '../rng';
 import { beginSearch } from '../search';
 import type { HandLock, PendingAttach, PlayerId } from '../types';
@@ -648,6 +648,7 @@ export const effects: EffectModule = {
         for (const pick of order) {
           const side = state.players[pick.owner];
           const pokemon = pick.slot === 'active' ? side.active : side.bench[pick.slot];
+          if (pokemon && handReturnBlocked(state, pokemon)) continue;
           const [id] = pokemon?.energyCards.splice(pick.index, 1) ?? [];
           if (!id) continue;
           side.hand.push(id);

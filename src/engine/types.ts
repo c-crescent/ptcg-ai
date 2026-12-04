@@ -107,7 +107,16 @@ export interface CardFilter {
  * (Energy Coin, Misty's Vitality): all to the Pokemon in `attachTo`, or, when that is not set, held for the player
  * to place. 'evolve': the card found is put onto one of the player's Pokemon that it evolves from (Salvatore).
  */
-export type SearchDestination = 'hand' | 'bench' | 'discard' | 'top' | 'hold' | 'attach' | 'evolve';
+export type SearchDestination =
+  | 'hand'
+  | 'bench'
+  | 'discard'
+  | 'top'
+  | 'hold'
+  | 'attach'
+  | 'evolve'
+  /** The cards found go to the search's `hook` and nowhere else (Palafin's Zero to Hero swaps the Pokémon). */
+  | 'swap';
 
 /**
  * A card effect that is waiting for a player to choose cards from their own deck (see
@@ -138,6 +147,12 @@ export interface PendingSearch {
    */
   attachOne?: boolean;
   attachType?: EnergyType;
+  /** With destination 'attach' and no `attachTo`: the Pokémon must be of one of these types (X-Boot: [P] and [M]). */
+  attachTypes?: EnergyType[];
+  /** With destination 'attach' and no `attachTo`: the Pokémon's name must start with this (Marnie's Pokémon). */
+  attachPrefix?: string;
+  /** With destination 'attach': the cards are Pokémon Tools and go on the Pokémon in `attachTo` (Farfetch'd). */
+  attachTool?: boolean;
   /** With destination 'bench': any Pokémon may go onto the Bench, not only a Basic one (Ninjask's Cast-Off Shell). */
   benchAny?: boolean;
   /** A hook (SEARCH_HOOKS) run once the cards taken are placed, when any were: "If you attached Energy in this way". */
@@ -256,6 +271,12 @@ export interface PendingAttach {
   targetType?: EnergyType;
   /** Only Future Pokemon (Peak Acceleration) or Tera Pokemon (Prism Charge) may be chosen. */
   targetRule?: AttachRule;
+  /** Only Pokemon of one of these types (X-Boot: "your [P] Pokémon and [M] Pokémon"). */
+  targetTypes?: EnergyType[];
+  /** Only Pokemon whose name starts with this ("your Iono's Pokémon", "your Marnie's Pokémon"). */
+  targetPrefix?: string;
+  /** The cards came from the player's hand: each one attached counts as "an Energy card attached from your hand". */
+  fromHand?: boolean;
   /** Every card goes onto the one Pokemon that is picked (a search for "attach them to 1 of your Pokemon"). */
   allToOne?: boolean;
   then?: SearchFollowUp;

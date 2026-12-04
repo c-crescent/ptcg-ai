@@ -5,6 +5,7 @@ import {
   inPlay,
   isBasicEnergyOfType,
   isBasicPokemon,
+  other,
   stadiumName,
 } from './helpers';
 import {
@@ -31,6 +32,7 @@ import type {
   CardDef,
   EnergyType,
   GameState,
+  PendingAttach,
   PlayerId,
   PokemonInPlay,
   ProvidedEnergy,
@@ -723,4 +725,31 @@ export function sailShielded(state: GameState, pokemon: PokemonInPlay): boolean 
   if (card?.supertype !== 'Trainer' || !(card.subtypes ?? []).includes('Supporter')) return false;
   const owner = ownerOf(state, pokemon);
   return owner !== null && owner !== zone.player;
+}
+
+/**
+ * Whether a Pokémon may get a card held by an effect that attaches Energy (`PendingAttach`) or found by a search that
+ * does (`PendingSearch`): the type, the type list, the Tera / Future rule and the name prefix each narrow it.
+ */
+export function heldTargetFits(
+  held: Pick<PendingAttach, 'targetType' | 'targetTypes' | 'targetRule' | 'targetPrefix'>,
+  pokemon: PokemonInPlay,
+): boolean {
+  if (held.targetType && pokemon.card.type !== held.targetType) return false;
+  if (held.targetTypes && !held.targetTypes.some((type) => pokemon.card.type === type))
+    return false;
+  if (held.targetPrefix && !pokemon.card.name.startsWith(held.targetPrefix)) return false;
+  if (held.targetRule === 'future' && !isFuture(pokemon.card)) return false;
+  if (held.targetRule === 'tera' && !isTera(pokemon.card)) return false;
+  return true;
+}
+
+/**
+ * Mentally Calm (Milotic): "Your opponent's Pokémon in play and all attached cards can't be put into your opponent's
+ * hand." True when an effect may not put this Pokémon, or a card attached to it, into its owner's hand.
+ */
+export function handReturnBlocked(state: GameState, pokemon: PokemonInPlay): boolean {
+  const owner = ownerOf(state, pokemon);
+  if (!owner) return false;
+  return inPlay(state, other(owner)).some((found) => abilityWorking(state, found, 'Mentally Calm'));
 }

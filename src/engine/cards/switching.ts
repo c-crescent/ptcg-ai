@@ -10,7 +10,12 @@ import {
   weakestFirst,
 } from '../effects';
 import { flipCoinLogged, log, other, pokemonAt } from '../helpers';
-import { attackEffectsPreventedReason, energyFrom, isEnergyType } from '../passives';
+import {
+  attackEffectsPreventedReason,
+  energyFrom,
+  handReturnBlocked,
+  isEnergyType,
+} from '../passives';
 import { inflictStatus } from '../status';
 import type {
   ChoiceOption,
@@ -126,6 +131,10 @@ function scoopUp(state: GameState, player: PlayerId, slot: 'active' | number): v
   const owner = state.players[player];
   const pokemon = pokemonAt(state, player, slot);
   if (!pokemon) return;
+  if (handReturnBlocked(state, pokemon)) {
+    log(state, `${pokemon.card.name} can't be put into ${player}'s hand (Mentally Calm).`);
+    return;
+  }
   owner.hand.push(
     pokemon.card.id,
     ...pokemon.evolvedFrom,

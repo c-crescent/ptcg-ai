@@ -38,11 +38,17 @@ import {
   noteActiveHit,
   abilityWorking,
   effectiveHp,
-  isFuture,
-  isTera,
+  handReturnBlocked,
+  heldTargetFits,
 } from './passives';
 import { abilityExtraPrizes, abilityPrizeReduction, faintingSpell } from './koAbilities';
-import { hasTag, isBasicEnergy, isItemPokemon, removeFromPlay } from './helpers';
+import {
+  hasTag,
+  isBasicEnergy,
+  isBasicEnergyOfType,
+  isItemPokemon,
+  removeFromPlay,
+} from './helpers';
 import { mulberry32Step, shuffle } from './rng';
 import { CARD_DB, buildDeck } from '../cards/data';
 import {
@@ -52,6 +58,7 @@ import {
   stadiumEffectUnavailableReason,
   answerOnPlayAbility,
   offerOnPlayAbility,
+  offerMoveAbilities,
   handAbilityUnavailableReason,
   activateHandAbility,
 } from './abilities';
@@ -450,9 +457,34 @@ function queueKoTriggers(
   pokemon: PokemonInPlay,
   byDamage: boolean,
   active: boolean,
-): void {
-  if (!byDamage) return;
+): { cardToHand: boolean } {
+  if (!byDamage) return { cardToHand: false };
   const tools = workingTools(state, pokemon);
+  const own = state.players[victimId];
+  // Diver's Catch (Huntail): when one of your [W] Pokémon is Knocked Out, its Basic [W] Energy go to your hand instead
+  // of the discard pile ("you may": always taken, see rulings.md).
+  if (
+    pokemon.card.type === 'Water' &&
+    !handReturnBlocked(state, pokemon) &&
+    inPlay(state, victimId).some((found) => abilityWorking(state, found, "Diver's Catch"))
+  ) {
+    const water = pokemon.energyCards.filter((id) => isBasicEnergyOfType(id, 'Water'));
+    if (water.length > 0) {
+      pokemon.energyCards = pokemon.energyCards.filter((id) => !water.includes(id));
+      own.hand.push(...water);
+      log(
+        state,
+        `Diver's Catch: ${victimId} put ${water.length} Basic Water Energy into their hand.`,
+      );
+    }
+  }
+  // Infinite Shadow (Gengar): it goes to your hand instead of the discard pile (its attached cards are discarded).
+  const cardToHand =
+    abilityWorking(state, pokemon, 'Infinite Shadow') && !handReturnBlocked(state, pokemon);
+  if (cardToHand) {
+    own.hand.push(pokemon.card.id);
+    log(state, `Infinite Shadow: ${victimId} put ${pokemon.card.name} into their hand.`);
+  }
   if (abilityWorking(state, pokemon, 'Final Chain')) {
     (state.koTriggers ??= []).push({ kind: 'finalChain', player: victimId });
   }
@@ -472,6 +504,7 @@ function queueKoTriggers(
       // They stay with the Pokémon's owner until moved: the held cards, not the discard pile.
     }
   }
+  return { cardToHand };
 }
 
 /** Start the next queued Knock Out Tool effect, if any; true while one is waiting for an answer. */
@@ -532,8 +565,14 @@ function resolveKnockOut(
 
   const knockedOut = victim.active;
   log(state, `${knockedOut.card.name} was knocked out!`);
-  queueKoTriggers(state, victimId, knockedOut, byAttack && !knockedOut.knockedOutByEffect, true);
-  victim.discard.push(...knockedOut.evolvedFrom, knockedOut.card.id);
+  const { cardToHand } = queueKoTriggers(
+    state,
+    victimId,
+    knockedOut,
+    byAttack && !knockedOut.knockedOutByEffect,
+    true,
+  );
+  victim.discard.push(...knockedOut.evolvedFrom, ...(cardToHand ? [] : [knockedOut.card.id]));
   // Everything attached goes to the discard pile with it.
   victim.discard.push(...knockedOut.energyCards);
   victim.discard.push(...knockedOut.tools);
@@ -583,10 +622,16 @@ function resolveBenchKnockOuts(
     if (byAttack && durableBodySaves(state, pokemon)) continue;
     knockedOut = true;
     log(state, `${pokemon.card.name} was knocked out!`);
-    queueKoTriggers(state, victimId, pokemon, byAttack && !pokemon.knockedOutByEffect, false);
+    const { cardToHand } = queueKoTriggers(
+      state,
+      victimId,
+      pokemon,
+      byAttack && !pokemon.knockedOutByEffect,
+      false,
+    );
     victim.discard.push(
       ...pokemon.evolvedFrom,
-      pokemon.card.id,
+      ...(cardToHand ? [] : [pokemon.card.id]),
       ...pokemon.energyCards,
       ...pokemon.tools,
     );
@@ -709,9 +754,7 @@ function resolveAttach(
   if (held.benchOnly && target === 'active') return false;
   const pokemon = target === 'active' ? owner.active : owner.bench[target];
   if (!pokemon) return false;
-  if (held.targetType && pokemon.card.type !== held.targetType) return false;
-  if (held.targetRule === 'future' && !isFuture(pokemon.card)) return false;
-  if (held.targetRule === 'tera' && !isTera(pokemon.card)) return false;
+  if (!heldTargetFits(held, pokemon)) return false;
   // "Attach them to 1 of your Pokemon": the one picked gets every card that was found.
   const indices = held.allToOne
     ? held.cards.flatMap((_, index) => (heldAttachable(held, index) ? [index] : []))
@@ -721,6 +764,7 @@ function resolveAttach(
     pokemon.energyCards.push(cardId);
     held.used.push(index);
     log(state, `${player} attached ${CARD_DB[cardId].name} to ${pokemon.card.name}.`);
+    if (held.fromHand) onEnergyAttachedFromHand(state, player, pokemon, cardId);
   }
   const more = held.cards.some((_, index) => heldAttachable(held, index));
   const full = held.limit !== undefined && held.used.length >= held.limit;
@@ -1576,6 +1620,7 @@ const SEARCH_DESTINATION_TEXT = {
   hold: 'from their deck',
   attach: 'from their deck to attach',
   evolve: 'from their deck to evolve a Pokémon',
+  swap: 'from their deck',
 } as const;
 
 /** Apply a player's answer to the pending search. Returns false (changing nothing) if it is illegal. */
@@ -1624,6 +1669,8 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
     } else {
       owner.hand.push(...taken);
     }
+  } else if (search.destination === 'swap') {
+    // The cards are handed to the search's hook below (Palafin's Zero to Hero).
   } else if (search.destination === 'evolve' && search.attachTo !== undefined) {
     // The Pokemon is already chosen (Grand Tree): evolve it, and stop a follow-up search if nothing was found.
     for (const cardId of taken) evolveInPlay(state, player, search.attachTo, cardId, search.source);
@@ -1638,7 +1685,14 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
         : search.attachTo === 'active'
           ? owner.active
           : owner.bench[search.attachTo];
-    if (target) {
+    if (target && search.attachTool) {
+      // Farfetch'd's Impromptu Carrier: the Tool found goes on the Pokémon.
+      target.tools.push(...taken);
+      log(
+        state,
+        `${player} attached ${taken.map((id) => CARD_DB[id].name).join(', ')} to ${target.card.name}.`,
+      );
+    } else if (target) {
       target.energyCards.push(...taken);
       log(
         state,
@@ -1657,6 +1711,8 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
         ...(search.attachRule ? { targetRule: search.attachRule } : {}),
         ...(search.attachBench ? { benchOnly: true } : {}),
         ...(search.attachType ? { targetType: search.attachType } : {}),
+        ...(search.attachTypes ? { targetTypes: search.attachTypes } : {}),
+        ...(search.attachPrefix ? { targetPrefix: search.attachPrefix } : {}),
         ...(search.attachOne ? { allToOne: true } : {}),
         then: search.then,
       };
@@ -1705,7 +1761,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   log(state, `${message}.`);
   if (search.rest === 'shuffle') log(state, `${player} shuffled their deck.`);
   state.pendingSearch = null;
-  if (search.hook && taken.length > 0) SEARCH_HOOKS[search.hook]?.(state, player, taken);
+  if (search.hook && taken.length > 0) SEARCH_HOOKS[search.hook]?.(state, player, taken, search);
   // Held cards carry the follow-up with them until they are placed.
   if (state.pendingAttach) return true;
   if (search.then?.kind === 'search') beginSearch(state, search.then.search);
@@ -2234,6 +2290,7 @@ export function applyAction(state: GameState, action: Action): GameState {
   if (idle()) settleKnockOuts(next);
   if (idle()) settleEmptiedBoard(next);
   if (idle()) trimBenches(next, first);
+  if (idle()) offerMoveAbilities(state, next);
   settlePlayZone(next);
   clearBenchStatus(next); // Benched Pokemon never keep Special Conditions
   recoverUnderFestival(next);

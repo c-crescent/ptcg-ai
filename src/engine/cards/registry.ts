@@ -18,7 +18,7 @@ import {
   type TrainerEffect,
 } from '../effects';
 
-import type { GameState, PlayerId } from '../types';
+import type { GameState, PendingSearch, PlayerId } from '../types';
 import { effects as attach } from './attach';
 import { effects as healing } from './healing';
 import { effects as drawHand } from './drawHand';
@@ -48,6 +48,7 @@ import { effects as targets } from './targets';
 import { effects as otherAttacks } from './otherAttacks';
 import { effects as triggerAbilities } from './triggerAbilities';
 import { effects as drawSearchAbilities } from './drawSearchAbilities';
+import { effects as energyAbilities } from './energyAbilities';
 
 /**
  * Card effects live in small files next to this one (`src/engine/cards/<group>.ts`), one per group of similar
@@ -62,7 +63,10 @@ export interface EffectModule {
   trainers?: Record<string, TrainerEffect>;
   choices?: Record<string, ChoiceHandler>;
   /** What a search does once its cards are placed (see `PendingSearch.hook`). */
-  searchHooks?: Record<string, (state: GameState, player: PlayerId, taken: string[]) => void>;
+  searchHooks?: Record<
+    string,
+    (state: GameState, player: PlayerId, taken: string[], search: PendingSearch) => void
+  >;
   /** Abilities the player uses from play. */
   abilities?: Record<string, AbilityImplementation>;
   /** Abilities used from the hand. */
@@ -103,6 +107,7 @@ const MODULES: EffectModule[] = [
   otherAttacks,
   triggerAbilities,
   drawSearchAbilities,
+  energyAbilities,
 ];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {

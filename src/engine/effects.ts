@@ -23,6 +23,7 @@ import {
   isEnergyType,
   noteActiveHit,
   abilityWorking,
+  handReturnBlocked,
   ownerOf,
   sailShielded,
 } from './passives';
@@ -94,6 +95,9 @@ interface DeckSearchOptions {
   attachBench?: PendingSearch['attachBench'];
   attachOne?: PendingSearch['attachOne'];
   attachType?: PendingSearch['attachType'];
+  attachTypes?: PendingSearch['attachTypes'];
+  attachPrefix?: PendingSearch['attachPrefix'];
+  attachTool?: PendingSearch['attachTool'];
   hook?: PendingSearch['hook'];
   benchAny?: PendingSearch['benchAny'];
   then?: PendingSearch['then'];
@@ -122,6 +126,9 @@ export function deckSearch(
     ...(options.attachBench ? { attachBench: true } : {}),
     ...(options.attachOne ? { attachOne: true } : {}),
     ...(options.attachType ? { attachType: options.attachType } : {}),
+    ...(options.attachTypes ? { attachTypes: options.attachTypes } : {}),
+    ...(options.attachPrefix ? { attachPrefix: options.attachPrefix } : {}),
+    ...(options.attachTool ? { attachTool: true } : {}),
     ...(options.hook ? { hook: options.hook } : {}),
     ...(options.benchAny ? { benchAny: true } : {}),
     then: options.then,
@@ -1347,6 +1354,10 @@ export function returnActiveToHand(state: GameState, player: PlayerId): void {
   const owner = state.players[player];
   const active = owner.active;
   if (!active) return;
+  if (handReturnBlocked(state, active)) {
+    log(state, `${active.card.name} can't be put into ${player}'s hand (Mentally Calm).`);
+    return;
+  }
   owner.hand.push(active.card.id, ...active.evolvedFrom, ...active.energyCards, ...active.tools);
   owner.active = null;
   // The owner must choose a new Active from the Bench (or has no Pokemon left and loses).
@@ -1431,6 +1442,20 @@ export function onEnergyAttachedFromHand(
   cardId: string,
 ): void {
   ENERGY_ATTACH_EFFECTS[CARD_DB[cardId]?.name]?.(state, player, target);
+  const side = state.players[player];
+  const slot = side.active === target ? 'active' : side.bench.indexOf(target);
+  // Auto Heal (Magearna): while it is Active, heal 90 damage from the Pokémon each Energy card from the hand goes on.
+  if (side.active && abilityWorking(state, side.active, 'Auto Heal')) {
+    const healed = healDamage(state, target, 90);
+    if (healed > 0) log(state, `Auto Heal: ${healed} damage was healed from ${target.card.name}.`);
+  }
+  // Gnawing Curse (Gengar ex): 2 damage counters on the Pokémon, for each Gengar ex of the other player's that works.
+  if (slot !== -1) {
+    for (const gengar of inPlay(state, other(player))) {
+      if (!abilityWorking(state, gengar, 'Gnawing Curse')) continue;
+      placeDamageCounters(state, other(player), player, slot, target, 2, null, 'Gnawing Curse');
+    }
+  }
 }
 
 /** "This attack also does N damage to itself": counters on the attacker, with no Weakness. */
@@ -1587,7 +1612,7 @@ export function discardAllEnergy(state: GameState, player: PlayerId, pokemon: Po
 /** What a search does once its cards are placed (`PendingSearch.hook`), given the cards taken. */
 export const SEARCH_HOOKS: Record<
   string,
-  (state: GameState, player: PlayerId, taken: string[]) => void
+  (state: GameState, player: PlayerId, taken: string[], search: PendingSearch) => void
 > = {};
 
 export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
@@ -2340,6 +2365,30 @@ export function onActivePokemonDamaged(
       inflictStatus(state, attackerOwner, 'Poisoned');
     }
   }
+  // Needly Armor (Chesnaught, Active only): 3 damage counters on the Attacking Pokémon for each [G] Energy attached to it.
+  // Pummeling Payback (Orthworm ex): 2 for each [M] Energy attached to it. Both work even if it was Knocked Out.
+  // (The counters are an Ability's effect: only what stops an Ability's effects on the attacker stops them.)
+  for (const [name, type, each] of [
+    ['Needly Armor', 'Grass', 3],
+    ['Pummeling Payback', 'Metal', 2],
+  ] as const) {
+    if (!attacker || !abilityWorking(state, defender, name)) continue;
+    const side = state.players[attackerOwner];
+    const slot = side.active === attacker ? 'active' : side.bench.indexOf(attacker);
+    const energy = energyOn(state, defender).filter((one) => isEnergyType(one, type)).length;
+    if (slot !== -1 && energy > 0) {
+      placeDamageCounters(
+        state,
+        defenderOwner,
+        attackerOwner,
+        slot,
+        attacker,
+        each * energy,
+        null,
+        name,
+      );
+    }
+  }
   // Spiky Energy: 2 damage counters on the Attacking Pokemon, even if the holder was Knocked Out.
   if (attacker) {
     const side = state.players[attackerOwner];
@@ -3026,6 +3075,13 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
     resolve: (state, choice, [pick]) => {
       if (pick.kind !== 'energy') return;
       const pokemon = optionPokemon(state, pick);
+      if (pokemon && handReturnBlocked(state, pokemon)) {
+        log(
+          state,
+          `Energy on ${pokemon.card.name} can't be put into its owner's hand (Mentally Calm).`,
+        );
+        return;
+      }
       const [cardId] = pokemon?.energyCards.splice(pick.index, 1) ?? [];
       if (!pokemon || !cardId) return;
       state.players[pick.owner].hand.push(cardId);
@@ -3082,6 +3138,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       if (!target || index < 0) return;
       const [cardId] = owner.hand.splice(index, 1);
       target.energyCards.push(cardId);
+      onEnergyAttachedFromHand(state, choice.player, target, cardId);
       const healed = healDamage(state, target, 30);
       log(
         state,
@@ -3291,6 +3348,10 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       if (!pokemon) return;
       const healed = healDamage(state, pokemon, pokemon.damageCounters * 10);
       if (healed === 0) return;
+      if (handReturnBlocked(state, pokemon)) {
+        log(state, `Energy on ${pokemon.card.name} can't be put into your hand (Mentally Calm).`);
+        return;
+      }
       state.players[choice.player].hand.push(...pokemon.energyCards);
       pokemon.energyCards = [];
       log(

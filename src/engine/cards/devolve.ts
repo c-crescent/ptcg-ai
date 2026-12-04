@@ -2,7 +2,7 @@ import { optionPokemon, pokemonOptions } from '../choice';
 import { CARD_DB } from '../../cards/data';
 import { type AttackContext, startChoice } from '../effects';
 import { inPlay, log, stadiumName } from '../helpers';
-import { attackEffectsPreventedReason } from '../passives';
+import { attackEffectsPreventedReason, handReturnBlocked } from '../passives';
 import { shuffle } from '../rng';
 import { clearStatus } from '../status';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../types';
@@ -38,6 +38,10 @@ export function devolve(
 ): void {
   const n = Math.min(count, pokemon.evolvedFrom.length);
   if (n === 0) return;
+  if (to === 'hand' && handReturnBlocked(state, pokemon)) {
+    log(state, `${pokemon.card.name} can't be devolved into the hand (Mentally Calm).`);
+    return;
+  }
   const stack = [...pokemon.evolvedFrom, pokemon.card.id];
   const removed = stack.splice(stack.length - n, n);
   const top = stack.pop()!;

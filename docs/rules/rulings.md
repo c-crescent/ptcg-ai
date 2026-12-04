@@ -625,7 +625,7 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Tenacious Body:** the same coin flip as Durable Body (heads: not Knocked Out, 10 HP left).
 - **Greedy Eater:** 1 more Prize card when the damage of the Active Hydreigon ex's attack Knocks Out a Basic Pokémon (Active
   or Benched).
-- **Wonder Kiss:** only when the opponent's *Active* Pokémon is Knocked Out, whatever the cause; one coin flip however
+- **Wonder Kiss:** only when the opponent's _Active_ Pokémon is Knocked Out, whatever the cause; one coin flip however
   many Togekiss are in play.
 - **Fainting Spell:** after Gengar ex is Knocked Out by attack damage (Active or Benched), heads Knocks Out the opponent's
   Active Pokémon (the attacker). Gengar's owner takes the Prize cards for it. A Knock Out by an effect, so Durable Body
@@ -658,3 +658,46 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Jewel Seeker, Boom Boom Groove, Call a Buddy, Alluring Wings, Gentle Fin, Distorted Future, Nighttime Maneuvers and
   Mammoth Hauler:** "once during your turn" conditions (Active Spot, Tera Pokémon in play, Festival Lead on the Active
   Pokémon, an empty hand) are checked when the Ability is used and shown as the reason it can't be.
+
+## Batch T: Abilities that attach Energy
+
+- **Where:** `cards/energyAbilities.ts` (activated, on-play and move Abilities, the Palafin swap hook, the Toxtricity
+  choice). The passive ones are rules: Needly Armor and Pummeling Payback in `onActivePokemonDamaged`, Gnawing Curse and
+  Auto Heal in `onEnergyAttachedFromHand` (all `effects.ts`), Infinite Shadow and Diver's Catch in `queueKoTriggers`
+  (`actions.ts`), Mentally Calm as `handReturnBlocked` (`passives.ts`).
+- **Energy from the hand or discard pile** is held in a `PendingAttach` (taken out of its zone, the rest go back when the
+  player stops) and placed one card at a time. Basic Energy of one type are alike, so at most as many cards of a name as can
+  be attached are held (`perName`). Pyro Dance holds one [R] and one [F], which is exactly "a [R], a [F] or 1 of each".
+- **"As often as you like during your turn"** has no once-per-turn limit (`AS_OFTEN` in `abilities.ts`); what the Ability
+  needs (an Energy card of the type in the hand) is its only limit.
+- **"When this Pokémon moves from the Active Spot to the Bench / from the Bench to the Active Spot"** (Clawitzer,
+  Palafin, Yanmega ex): `offerMoveAbilities` compares the board before and after each action during its owner's turn
+  and asks yes / no (`trigger: 'toBench' | 'toActive'`). Each Pokémon gets one per turn. **Simplification:** if one swap
+  triggers two of them (a Clawitzer retreating for a Yanmega ex) only the first is offered.
+- **Attached from the hand:** Magearna's Auto Heal and Gengar ex's Gnawing Curse react to every Energy card attached from
+  the hand, including by Hydrapple ex, Teal Mask Ogerpon ex and the new Abilities, not only the manual attachment. Auto
+  Heal is checked on the player's Active Pokémon (it must be Active); several Gengar ex each put 2 counters.
+- **Needly Armor, Pummeling Payback:** counters, not damage, on the Attacking Pokémon, even if the holder was Knocked
+  Out (like Spiky Energy). **Simplification:** only when the holder was the Defending Pokémon (Orthworm ex on the Bench
+  does nothing: bench hits don't call `onActivePokemonDamaged`). The Energy counted is Energy provided (`energyOn`).
+- **Diver's Catch:** "you may" is always taken (the Energy in hand is never worse than in the discard pile for the bot's
+  decks); a Huntail anywhere in play is enough, and a [W] Pokémon's own Huntail works as it is Knocked Out.
+- **Infinite Shadow:** the Gengar card (not the Pokémon it evolved from) goes to the hand; its other cards are discarded.
+- **Mentally Calm (Milotic):** the opponent's Pokémon in play and their attached cards can't be put into their hand:
+  scooping up, Energy to the hand (Dustox, Wally's Compassion, Zarude, Greninja, ...), devolving to the hand, and the
+  two Knock Out Abilities above. Effects that move cards from the hand's other zones are not affected.
+- **Magneton, Overvolt Discharge:** the Knock Out happens even if no Energy is attached; it is marked at once and
+  carried out when the attaching is done (it isn't Knocked Out by an attack, so no Lillie's Pearl or Amulet of Hope). The
+  bot never uses it (`BOT_HOLDS_ABILITIES`): it gives the opponent a Prize card.
+- **Toxtricity, Sinister Surge:** the Basic [D] Energy are all alike, so the Pokémon is asked first and the first one in
+  the deck goes on it; the deck is shuffled even if none was found, and then no damage counters are placed. The counters
+  are an Ability's, not an attack's.
+- **Steven's Metagross ex, X-Boot:** a search for up to 2 different types, placed on any [P] or [M] Pokémon in any way
+  (`PendingSearch.attachTypes`). **Marnie's Grimmsnarl ex, Punk Up:** `attachPrefix` limits it to Marnie's Pokémon.
+- **Farfetch'd, Impromptu Carrier:** the Tool found goes on Farfetch'd (`attachTool`); it was just played, so it has no Tool
+  yet.
+- **Palafin, Zero to Hero:** the search hands the Palafin ex to the hook `zeroToHero`, which puts it on the Pokémon in
+  place of the Palafin (the Pokémon in play keeps everything) and shuffles the old card into the deck. Palafin ex's own
+  rule, that it can only be put into play this way (Hero's Spirit), is in Batch X.
+- **Grumpig, Kommo-o:** the cards looked at that are not attached are shuffled back into the deck; Kommo-o's go on [N]
+  Pokémon only.

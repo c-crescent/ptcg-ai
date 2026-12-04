@@ -34,8 +34,7 @@ import {
   attackCostOf,
   energyFrom,
   energyOn,
-  isFuture,
-  isTera,
+  heldTargetFits,
   paysEnergyCost,
   retreatCostOf,
 } from '../engine/passives';
@@ -170,6 +169,8 @@ const BOT_PLAY_RULES: Record<string, (mine: number, theirs: number) => boolean> 
 const BOT_HOLDS_ABILITIES = new Set([
   'Subjugating Chains',
   DISCARD_FROM_PLAY,
+  // Knocks out its own Pokémon, which gives the opponent a Prize card.
+  'Overvolt Discharge',
   // Each player draws: it helps the opponent as much.
   'Alluring Light',
   'Alluring Wings',
@@ -465,14 +466,11 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
     if (target === null) return { type: 'FinishAttach', player: me };
     return { type: 'ResolveAttach', player: me, card: index, target };
   }
-  if (index >= 0 && (held.targetType || held.targetRule)) {
+  if (index >= 0 && (held.targetType || held.targetTypes || held.targetRule || held.targetPrefix)) {
     // Tail Generator: only Pokémon of one type; the Active one first, else the Benched one with the most Energy.
     const side = state.players[me];
     const fits = (pokemon: PokemonInPlay | null | undefined) =>
-      !!pokemon &&
-      (held.targetType === undefined || pokemon.card.type === held.targetType) &&
-      (held.targetRule !== 'future' || isFuture(pokemon.card)) &&
-      (held.targetRule !== 'tera' || isTera(pokemon.card));
+      !!pokemon && heldTargetFits(held, pokemon) && !(held.benchOnly && pokemon === side.active);
     if (fits(side.active))
       return { type: 'ResolveAttach', player: me, card: index, target: 'active' };
     let best = -1;
@@ -524,7 +522,7 @@ function allToOneTarget(
       ? [{ pokemon: side.active, target: 'active' as const }]
       : []),
     ...side.bench.map((pokemon, target) => ({ pokemon, target })),
-  ].filter(({ pokemon }) => held.targetType === undefined || pokemon.card.type === held.targetType);
+  ].filter(({ pokemon }) => heldTargetFits(held, pokemon));
   if (spots.length === 0) return null;
   const plan = planFor(state, me);
   if (plan && cards.length > 0 && retreatEnergyWanted(state, me, plan) === 0) {

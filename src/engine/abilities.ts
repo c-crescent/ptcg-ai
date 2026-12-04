@@ -15,7 +15,14 @@ import {
   DISCARD_FROM_PLAY,
 } from './helpers';
 import { abilitiesActive, abilityOffReason, onPutOnBench, hasEnergyType } from './passives';
-import { adrenaTargets, deckSearch, setEvolveHook, startChoice, rapidVernier } from './effects';
+import {
+  adrenaTargets,
+  deckSearch,
+  onEnergyAttachedFromHand,
+  setEvolveHook,
+  startChoice,
+  rapidVernier,
+} from './effects';
 import { shuffle } from './rng';
 import { beginSearch } from './search';
 import type { GameState, PendingConfirm, PlayerId, PokemonInPlay } from './types';
@@ -241,7 +248,9 @@ IMPLEMENTATIONS['Teal Mask Ogerpon ex|Teal Dance'] = {
   use: (state, ctx) => {
     const owner = state.players[ctx.player];
     const index = owner.hand.findIndex(isBasicGrassEnergy);
-    ctx.pokemon.energyCards.push(...owner.hand.splice(index, 1));
+    const [cardId] = owner.hand.splice(index, 1);
+    ctx.pokemon.energyCards.push(cardId);
+    onEnergyAttachedFromHand(state, ctx.player, ctx.pokemon, cardId);
     drawUpTo(state, ctx.player, 1);
     log(state, `${ctx.player} used Teal Dance: attached a Grass Energy and drew a card.`);
   },
@@ -384,11 +393,14 @@ function limitKey(pokemon: PokemonInPlay, abilityName: string, effect: string): 
     : `pokemon:${pokemon.instanceId}:${abilityName}`;
 }
 
+const AS_OFTEN = /^As often as you like during your turn/;
+
 /** Why a card's Ability has no button to press: it never is "used" (passive), or it isn't built yet. */
 function describeUnimplemented(effect: string): string {
   if (/if this Pokémon is in your hand/i.test(effect)) return 'Can only be used from your hand';
   if (/when you play this Pokémon from your hand/i.test(effect))
     return 'Triggers when this Pokémon is played';
+  if (/when this Pokémon moves from/i.test(effect)) return 'Triggers when this Pokémon moves';
   if (/^(Once during your turn|As often as you like during your turn)/.test(effect)) {
     return 'Not implemented yet';
   }
@@ -416,7 +428,11 @@ export function abilityUnavailableReason(
   const implementation = IMPLEMENTATIONS[implementationKey(pokemon, ability.name)];
   if (!implementation) return describeUnimplemented(ability.effect);
   if (state.phase !== 'main' || state.turn !== player) return 'Not your turn';
-  if (state.turnFlags.abilitiesUsed.includes(limitKey(pokemon, ability.name, ability.effect))) {
+  // "As often as you like during your turn": no per-turn limit (what it costs or needs limits it).
+  if (
+    !AS_OFTEN.test(ability.effect) &&
+    state.turnFlags.abilitiesUsed.includes(limitKey(pokemon, ability.name, ability.effect))
+  ) {
     return 'Already used this turn';
   }
   return implementation.unavailable?.(state, { player, target, pokemon }) ?? null;
@@ -557,8 +573,11 @@ export interface OnPlayAbilityImplementation {
   unavailable: (state: GameState, player: PlayerId) => string | null;
   /** Counts toward a shared per-turn limit ("can't use more than 1 Ability with this in its name"). */
   limitKey?: string;
-  /** When it is offered: on being played to the Bench (the default), or on evolving from the hand. */
-  trigger?: 'bench' | 'evolve';
+  /**
+   * When it is offered: on being played to the Bench (the default), on evolving from the hand, or "when this Pokémon
+   * moves from the Active Spot to the Bench / from the Bench to the Active Spot" during your turn (once a turn each).
+   */
+  trigger?: 'bench' | 'evolve' | 'toBench' | 'toActive';
   use: (state: GameState, player: PlayerId, slot: 'active' | number) => void;
 }
 
@@ -686,7 +705,7 @@ export function offerOnPlayAbility(
   state: GameState,
   player: PlayerId,
   slot: 'active' | number,
-  how: 'bench' | 'evolve' = 'bench',
+  how: 'bench' | 'evolve' | 'toBench' | 'toActive' = 'bench',
 ): void {
   if (state.phase !== 'main' || state.turn !== player) return;
   const pokemon = pokemonAt(state, player, slot);
@@ -695,6 +714,13 @@ export function offerOnPlayAbility(
   const implementation = ON_PLAY_ABILITIES[ability.key];
   if ((implementation.trigger ?? 'bench') !== how) return;
   if (!abilitiesActive(state, pokemon)) return;
+  // "Once during your turn": a Pokémon that moves again the same turn doesn't get a second use.
+  if (
+    isMoveTrigger(how) &&
+    state.turnFlags.abilitiesUsed.includes(moveKey(pokemon, ability.name))
+  ) {
+    return;
+  }
   if (implementation.unavailable(state, player) !== null) return;
   state.pendingConfirm = {
     player,
@@ -705,7 +731,31 @@ export function offerOnPlayAbility(
   };
 }
 
+const isMoveTrigger = (how: string): boolean => how === 'toBench' || how === 'toActive';
+const moveKey = (pokemon: PokemonInPlay, abilityName: string): string =>
+  `moved:${pokemon.instanceId}:${abilityName}`;
+
 setEvolveHook((state, player, slot) => offerOnPlayAbility(state, player, slot, 'evolve'));
+
+/**
+ * A move between the Active Spot and the Bench in `after` that `before` didn't have, during the mover's turn: offer
+ * the "when this Pokémon moves ..." Abilities of the Pokémon that moved (one question at a time).
+ */
+export function offerMoveAbilities(before: GameState, after: GameState): void {
+  const player = after.turn;
+  if (before.turn !== player || after.phase !== 'main' || after.pendingConfirm) return;
+  const was = before.players[player];
+  const now = after.players[player];
+  if (!was.active || !now.active || was.active.instanceId === now.active.instanceId) return;
+  const benched = now.bench.findIndex((pokemon) => pokemon.instanceId === was.active!.instanceId);
+  if (benched >= 0) offerOnPlayAbility(after, player, benched, 'toBench');
+  if (
+    !after.pendingConfirm &&
+    was.bench.some((pokemon) => pokemon.instanceId === now.active!.instanceId)
+  ) {
+    offerOnPlayAbility(after, player, 'active', 'toActive');
+  }
+}
 
 /** The answer to an on-play Ability's yes / no. */
 export function answerOnPlayAbility(state: GameState, confirm: PendingConfirm, yes: boolean): void {
@@ -717,6 +767,10 @@ export function answerOnPlayAbility(state: GameState, confirm: PendingConfirm, y
   const implementation = ON_PLAY_ABILITIES[confirm.key];
   if (!implementation) return;
   if (implementation.limitKey) state.turnFlags.abilitiesUsed.push(implementation.limitKey);
+  const mover = pokemonAt(state, confirm.player, confirm.slot);
+  if (mover && isMoveTrigger(implementation.trigger ?? 'bench')) {
+    state.turnFlags.abilitiesUsed.push(moveKey(mover, confirm.source));
+  }
   state.log.push(`${confirm.player} used ${confirm.source}.`);
   noteAbilityUsed(
     state,
