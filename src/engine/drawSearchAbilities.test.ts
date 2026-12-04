@@ -31,7 +31,6 @@ const withAbility = (name: string, ability?: string): CardDef =>
 const energy = (type: Parameters<typeof basicEnergyOf>[0]) => basicEnergyOf(type)!.id;
 const mon = (name: string, ability: string, extra: Partial<PokemonInPlay> = {}) =>
   makeMon(withAbility(name, ability), { turnPlayed: 1, ...extra });
-const names = (ids: string[]) => ids.map((id) => CARD_DB[id].name);
 
 /** The player's turn 4: `holder` on the Active Spot (or the Bench), a plain bench, and these cards. */
 function game(
@@ -191,7 +190,8 @@ describe('draw Abilities', () => {
     const b = use(wing, 'Grand Wing');
     expect(b.players.bot.hand).toHaveLength(4);
     expect(b.players.bot.deck.length).toBe(wing.players.bot.deck.length);
-    expect(names(b.players.bot.deck.slice(-4))).not.toEqual([]);
+    // The old hand was put on the bottom, shuffled (the 4 drawn came off the top).
+    expect([...b.players.bot.deck.slice(-4)].sort()).toEqual([...hand].sort());
   });
 });
 

@@ -652,9 +652,9 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Snack Seek:** the top card is named in the prompt (only its owner sees it); the bot discards it when it is an Energy card.
 - **Gentle Fin** needs room on the Bench and a Basic Pokémon with 70 HP or less in the discard pile, and the Active Spot.
 - **Nighttime Maneuvers:** the deck is shuffled, then the chosen card goes on top (the search's `top` destination).
-- **Grand Wing:** the opponent's hand goes on the bottom in its current order (they put it there "shuffled": the order is
-  theirs, unknown to the opponent, and not visible to the engine's player, so it isn't randomised). They draw 4 only if
-  they had cards. **Distorted Future:** shuffle, then draw 3 (also with an empty hand).
+- **Grand Wing:** the opponent's hand is shuffled (with the game's seeded generator), then put on the bottom of their
+  deck, so cards that look at the bottom of the deck see a random order. They draw 4 only if they had cards.
+  **Distorted Future:** shuffle the hand into the deck, then draw 3 (also with an empty hand).
 - **Jewel Seeker, Boom Boom Groove, Call a Buddy, Alluring Wings, Gentle Fin, Distorted Future, Nighttime Maneuvers and
   Mammoth Hauler:** "once during your turn" conditions (Active Spot, Tera Pokémon in play, Festival Lead on the Active
   Pokémon, an empty hand) are checked when the Ability is used and shown as the reason it can't be.

@@ -5,6 +5,7 @@ import { type ChoiceHandler, deckSearch, handValue, startChoice } from '../effec
 import type { CardFilter, EnergyType, GameState, PlayerId } from '../types';
 import { drawUpTo, isBasicEnergyOfType, log, other, shuffleHandIntoDeck } from '../helpers';
 import { isTera } from '../passives';
+import { shuffle } from '../rng';
 import { discardOptions } from '../choice';
 import { beginSearch, matchesFilter } from '../search';
 import type { EffectModule } from './registry';
@@ -218,7 +219,8 @@ export const effects: EffectModule = {
         const opponent = state.players[other(ctx.player)];
         const hand = opponent.hand;
         if (hand.length === 0) return;
-        opponent.deck.push(...hand);
+        // Shuffled first, so the order of the bottom cards isn't the order of the hand (bottom-of-deck looks exist).
+        opponent.deck.push(...shuffle(hand, state));
         opponent.hand = [];
         drawUpTo(state, other(ctx.player), 4);
         log(
