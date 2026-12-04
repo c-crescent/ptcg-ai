@@ -341,3 +341,16 @@ without asking the owner.
   Out. Voltaic Lightning Energy adds +20 for each one on the attacking [L] Pokémon. Magnetic Metal Energy: no Retreat
   Cost for its [M] Pokémon.
 - The bot has none of these in its decks, so it has no rules for them.
+
+## Batch F: Special Condition attacks
+
+- "Your opponent's Active Pokémon is now ..." is an effect of the attack: effect prevention (Mist Energy, Emperor's
+  Stance) and condition shields (Festival Grounds, Bubbly Water Energy) stop it, as do the other condition attacks.
+  Damage is dealt either way. "This Pokémon is now ..." (Conkeldurr, Wailord ex) can't be prevented.
+- A coin flip attack that gives a condition flips once, after the damage. The Pokémon Checkup after the attack then
+  flips for Sleep and Burn as usual, so a condition given by the attack can be gone before the next turn.
+- Pawmot's Voltaic Fist is an optional add-on: the player says yes or no before the attack, yes costs 60 damage to Pawmot
+  and gives Paralysis. The bot decides it like the other add-ons.
+- N's Joltik's Tool discard comes before damage (the new `before` step of an attack effect), so a Berry or Survival
+  Brace on the Defending Pokémon is gone when the damage is worked out. It is an effect, so effect prevention stops it,
+  and then the Defending Pokémon is not Paralyzed either.

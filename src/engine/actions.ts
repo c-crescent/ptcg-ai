@@ -780,6 +780,7 @@ function performAttack(
   const context = attackContext(state, player, attack, addon);
   if (context) {
     const { attacker, defender } = context;
+    effect?.before?.(context);
     // Some attacks do not simply deal their printed damage (coin flips, bonuses for Energy, ...).
     const base = {
       ...attack,

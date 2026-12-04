@@ -1101,6 +1101,8 @@ export interface AttackEffect {
   addon?: AttackAddon;
   /** Damage the attack does to Pokemon its user picks, described for the bot's estimates (`after` deals it). */
   chosen?: ChosenDamage;
+  /** "Before doing damage, ...": carried out before the damage is worked out (N's Joltik). */
+  before?: (ctx: AttackContext) => void;
   /** The attack's damage when it is not simply the printed number (before Weakness / Resistance). */
   damage?: (ctx: AttackContext) => number;
   /**
@@ -1375,7 +1377,7 @@ export function onEnergyAttachedFromHand(
 }
 
 /** "This attack also does N damage to itself": counters on the attacker, with no Weakness. */
-const recoil =
+export const recoil =
   (amount: number) =>
   ({ state, attacker }: AttackContext): void => {
     attacker.damageCounters += amount / 10;
@@ -1480,7 +1482,7 @@ function onDefenderNextTurn(
   }
   addEffect(state, defender, { ...effect, source: attack.name, inTurns: 1 });
 }
-const cantRetreatNextTurn = (context: AttackContext): void =>
+export const cantRetreatNextTurn = (context: AttackContext): void =>
   onDefenderNextTurn(context, { kind: 'cantRetreat' });
 
 /** "During your next turn, this Pokemon can't use <this attack>." */
