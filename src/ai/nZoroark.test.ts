@@ -523,7 +523,7 @@ describe("Janine's Secret Art and N's Reshiram", () => {
     expect(holds(state, 'bot', nZoroark, rule.when!)).toBe(false);
   });
 
-  it('wants Reshiram against Dragapult and small decks, and the Zekrom only with a combo piece', () => {
+  it('wants Reshiram against Dragapult, Mega Lucario and small decks, and the Zekrom only with a combo piece', () => {
     const bench = nZoroark.benchOnly!;
     const rule = (card: string) => bench.find((r) => r.card === card)!.when!;
     const against = (cards: string[]) => {
@@ -536,7 +536,10 @@ describe("Janine's Secret Art and N's Reshiram", () => {
     };
     const dragapult = ['Dragapult ex'];
     expect(holds(against(dragapult), 'bot', nZoroark, rule("N's Reshiram"))).toBe(true);
-    expect(holds(against(['Mega Lucario ex']), 'bot', nZoroark, rule("N's Reshiram"))).toBe(false);
+    expect(holds(against(['Mega Lucario ex']), 'bot', nZoroark, rule("N's Reshiram"))).toBe(true);
+    expect(holds(against(['Mega Excadrill ex']), 'bot', nZoroark, rule("N's Reshiram"))).toBe(
+      false,
+    );
     expect(holds(against(['Alakazam', 'Dudunsparce']), 'bot', nZoroark, rule("N's Reshiram"))).toBe(
       true,
     );
@@ -544,5 +547,48 @@ describe("Janine's Secret Art and N's Reshiram", () => {
     const withMochi = against(dragapult);
     withMochi.players.bot.hand = [named('Binding Mochi').id];
     expect(holds(withMochi, 'bot', nZoroark, rule("N's Zekrom"))).toBe(true);
+  });
+});
+
+describe('Ultra Ball for Meowth ex', () => {
+  const hand = (cards: string[]) => {
+    let state = structuredClone(advanceTo(mainState('bot'), 3));
+    while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+    state.deckNames = { bot: 'N Zoroark' };
+    state = withActive(state, 'bot', mon('Budew'));
+    state = withBench(state, 'bot', []);
+    state = withHand(
+      state,
+      'bot',
+      cards.map((c) => (c === 'Energy' ? DARK : named(c).id)),
+    );
+    state.players.bot.deck = [
+      named("N's Zorua").id,
+      named('Meowth ex').id,
+      named("Lillie's Determination").id,
+      ...state.players.bot.deck,
+    ];
+    return state;
+  };
+  const benched = (state: GameState) => {
+    for (let i = 0; i < 12 && state.turn === 'bot'; i += 1) {
+      const action = chooseAction(state, 'bot');
+      state = applyAction(state, action);
+      if (action.type === 'EndTurn' || action.type === 'Attack') break;
+    }
+    return state.players.bot.bench.map((p) => p.card.name);
+  };
+
+  it("fetches Meowth ex with no Zorua and no Lillie's Determination in hand", () => {
+    expect(benched(hand(['Ultra Ball', 'Cyrano', "N's PP Up", 'Energy', 'Judge']))).toContain(
+      'Meowth ex',
+    );
+  });
+
+  it("does not fetch Meowth ex when Lillie's Determination is already in hand", () => {
+    const bench = benched(
+      hand(['Ultra Ball', "Lillie's Determination", "N's PP Up", 'Energy', 'Judge']),
+    );
+    expect(bench).not.toContain('Meowth ex');
   });
 });

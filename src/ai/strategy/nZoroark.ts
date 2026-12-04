@@ -1,5 +1,4 @@
 import type { BoardPiece, Condition, DeckStrategy, Preference } from './types';
-import { exp } from '../exp';
 
 /** A Zoroark ex with the 2 Energy for Night Joker, or one short with an Energy in hand. */
 const zoroarkReady: Condition = {
@@ -81,12 +80,12 @@ const againstAlakazam: Condition = { count: 'Alakazam', in: 'remaining', of: 'op
  * +40 (Black Belt's Training, or Binding Mochi on a Poisoned Zoroark), +30 (Gravity Mountain, or Adrena-Brain). The
  * pieces are kept through discards once a Zoroark ex is (nearly) ready (searching them first measured −1.3).
  */
-// The combo pieces are searched for and kept from the first Zoroark ex in play, not only once one is ready
-const COMBO_EARLY = exp('zoroComboEarly');
 const comboWanted: Condition = {
   all: [
-    { count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' },
-    COMBO_EARLY ? { count: "N's Zoroark ex", in: 'play' } : zoroarkReady,
+    {
+      any: [{ count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' }],
+    },
+    zoroarkReady,
   ],
 };
 const COMBO = ["Black Belt's Training", 'Gravity Mountain', 'Binding Mochi'];
@@ -122,14 +121,25 @@ const zekromWanted: Condition = {
     {
       all: [
         { count: "N's Zoroark ex", in: 'play' },
-        { any: [{ not: againstDragapult }, comboAtHand] },
+        {
+          any: [{ not: againstDragapult }, comboAtHand],
+        },
       ],
     },
   ],
 };
-/** N's Reshiram: against Dragapult (Powerful Rage) and small decks (Virtuous Flame), once a Zoroark ex is in play. */
+/** N's Reshiram: against Dragapult (Powerful Rage) and small decks (Virtuous Flame), from the start (measured +5.8 ± 1.2 against Dragapult at 1000 games, 2026-12-04). */
 const reshiramWanted: Condition = {
-  all: [{ count: "N's Zoroark ex", in: 'play' }, { any: [againstDragapult, smallDeck] }],
+  all: [
+    {
+      any: [
+        againstDragapult,
+        smallDeck,
+        // Against Mega Lucario ex: a Zoroark ex survives Mega Brave (270 of 280 HP), and Powerful Rage then does 20 per counter (+6.4 ± 1.9 at 500 games, 2026-12-04)
+        { count: 'Mega Lucario ex', in: 'remaining', of: 'opponent' },
+      ],
+    },
+  ],
 };
 
 /**
@@ -154,10 +164,8 @@ const reshiramPiece: BoardPiece = {
   note: 'the user: Night Joker copies Powerful Rage against Dragapult, Virtuous Flame (170, no lock) against small decks',
 };
 const thirdZoroark: BoardPiece = { card: "N's Zoroark ex", note: 'the user: at least 3 Zoroarks' };
-// Zekrom's board place comes after the third Zoroark ex, not before it
-const zekromAndThird = exp('zoroZekromAfterThird')
-  ? [thirdZoroark, zekromPiece, reshiramPiece]
-  : [zekromPiece, thirdZoroark, reshiramPiece];
+// N's Reshiram's board place comes first, then the Zekrom, then the third Zoroark ex
+const zekromAndThird = [reshiramPiece, zekromPiece, thirdZoroark];
 
 /**
  * N's Zoroark, as described by the user (2026-12-03).
@@ -195,7 +203,7 @@ export const nZoroark: DeckStrategy = {
   buildMainFirst: true,
   // The user: Budew attacks before Zoroark is set up (Itchy Pollen).
   // Never retreat into Budew early for Itchy Pollen
-  earlyLead: exp('zoroNoBudewLead') ? undefined : { card: 'Budew', turns: 2, maxRetreat: 1 },
+  earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
   benchOnly: [
     { card: "N's Zekrom", when: zekromWanted },
     { card: "N's Reshiram", when: reshiramWanted },
@@ -205,8 +213,6 @@ export const nZoroark: DeckStrategy = {
       when: { any: [{ late: true }, { count: "N's Zoroark ex", in: 'play' }] },
     },
   ],
-  // A Zoroark ex that is badly damaged steps back for a healthy one with Energy (Chains and N's Castle make it cheap)
-  swapWhenDamaged: exp('zoroSwapDamaged') ? ["N's Zoroark ex"] : undefined,
   guardLastPrizes: true,
 
   // Zekrom is the copy source on the Bench: never powered by hand. Night Joker needs 2.
@@ -270,16 +276,13 @@ export const nZoroark: DeckStrategy = {
     {
       card: "N's Castle",
       use: 'only',
-      // N's Castle whenever it isn't in play, not only for the Thunder reset
-      when: exp('zoroCastleFree')
-        ? { not: { stadium: "N's Castle" } }
-        : {
-            all: [
-              { not: { stadium: "N's Castle" } },
-              { count: "N's Zoroark ex", in: 'play' },
-              { canAttack: false },
-            ],
-          },
+      when: {
+        all: [
+          { not: { stadium: "N's Castle" } },
+          { count: "N's Zoroark ex", in: 'play' },
+          { canAttack: false },
+        ],
+      },
     },
     // The user: Gravity Mountain only when it makes a Knock Out on a Stage 2 (the Knock Out search tries it).
     { card: 'Gravity Mountain', use: 'forKnockOut' },
@@ -310,16 +313,11 @@ export const nZoroark: DeckStrategy = {
       use: 'only',
       when: { any: [{ canKnockOut: 'any' }, handAttackerLoaded] },
     },
-    // Special Red Card whenever it can be played (opponent at 3 Prizes or fewer), not only before a Knock Out
-    ...(exp('zoroRedCardFree')
-      ? []
-      : [
-          {
-            card: 'Special Red Card',
-            use: 'only' as const,
-            when: { any: [{ canKnockOut: 'any' as const }, handAttackerLoaded] },
-          },
-        ]),
+    {
+      card: 'Special Red Card',
+      use: 'only',
+      when: { any: [{ canKnockOut: 'any' }, handAttackerLoaded] },
+    },
     // Against a hand attacker (Alakazam's Powerful Hand) with a big hand, shrinking it comes first.
     { card: 'Judge', use: 'prefer', when: handAttackerLoaded },
     { card: 'Special Red Card', use: 'prefer', when: handAttackerLoaded },
@@ -381,8 +379,6 @@ export const nZoroark: DeckStrategy = {
   ],
   priorities: {
     setupActive: [
-      // Pecharunt ex starts Active ahead of Budew (the pivot first, Itchy Pollen second)
-      ...(exp('zoroPecharuntLead') ? [{ card: 'Pecharunt ex' }] : []),
       { card: 'Budew', note: 'Itchy Pollen while the Zoroarks come' },
       { card: 'Pecharunt ex', note: 'the pivot: Chains brings a set-up Zoroark in' },
       { card: "N's Zorua" },
@@ -401,6 +397,19 @@ export const nZoroark: DeckStrategy = {
             againstAlakazam,
             { turn: { max: 1 } },
             { not: { count: "N's Zekrom", in: 'play' } },
+          ],
+        },
+      },
+      // A Zoroark ex ready to attack and no copy source: N's Reshiram first where it is wanted (Dragapult, small decks)
+      {
+        card: "N's Reshiram",
+        first: true,
+        when: {
+          all: [
+            reshiramWanted,
+            zoroarkReady,
+            { not: { count: ["N's Zekrom", "N's Reshiram"], in: 'play' } },
+            { not: { count: ["N's Zekrom", "N's Reshiram"], in: 'hand' } },
           ],
         },
       },
