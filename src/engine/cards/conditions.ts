@@ -13,7 +13,7 @@ import type { EffectModule } from './registry';
 type Step = (ctx: AttackContext) => void;
 
 /** "Your opponent's Active Pokémon is now <conditions>." An effect of the attack, so effect prevention applies. */
-const afflict =
+export const afflict =
   (...statuses: StatusCondition[]): Step =>
   ({ state, player, opponent }) => {
     for (const status of statuses) {

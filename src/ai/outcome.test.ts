@@ -73,36 +73,75 @@ describe('chosen damage', () => {
 
   it('is described for every attack that picks its targets', () => {
     expect(chosen.map((key) => key.split('|')[1]).sort()).toEqual([
+      'Aqua Split',
+      'Aura Sphere',
       "Bug's Cannon",
+      'Crimson Blaster',
       'Cruel Arrow',
+      'Dirty Beam',
+      'Dual Bolt',
+      'Dual Tail',
+      'Explosion Y',
+      'Feather Shot',
       'Flamebody Cannon',
+      'Frost Bullet',
+      'Garnet Volley',
+      'Hazardous Greed',
+      'Hydro Jet',
+      'Inferno Kick Flurry',
+      'Insta-Strike',
+      'Jetting Blow',
       'Linear Attack',
+      'Magical Bullet',
+      'Mirage Barrage',
+      'Obsidian',
+      'Piercing Drill',
+      'Psyspear',
+      'Quick Dive',
+      'Shadow Bullet',
       'Sonic Ripper',
+      'Spit Shot',
+      'Split Bomb',
+      'Targeted Dive',
       'Thunder Raid',
+      'Thunderburst Storm',
       'Torrential Pump',
       'Trifrost',
     ]);
   });
 
+  // These only reach a target under a condition the board here doesn't meet (extra Energy, [W] Energy, a small
+  // deck, a Benched Pokémon with damage counters): targets.test.ts plays them.
+  const conditional = [
+    'Psyspear',
+    'Hazardous Greed',
+    'Hydro Jet',
+    'Piercing Drill',
+    'Magical Bullet',
+  ];
+
   it('for each chosen-target attack, the estimate is what happens when it is used', () =>
-    eachRow(chosen, (key) => {
-      const [name, attack] = key.split('|');
-      // Frail Pokémon ex on the Bench, so every one the attack reaches is Knocked Out.
-      const frail = () => dummy(10, 2, ['ex']);
-      const state = game(name, attack, dummy(990), [frail(), frail(), frail(), dummy(990)]);
-      state.players.bot.prizes = [
-        ...state.players.bot.prizes,
-        ...state.players.bot.deck.slice(0, 6),
-      ];
-      const expected = outcome(state, attack).prizes;
-      expect(expected).toBeGreaterThan(0);
-      // Only this attack, so the bot uses it.
-      state.players.bot.active!.card = {
-        ...state.players.bot.active!.card,
-        attacks: state.players.bot.active!.card.attacks!.filter((a) => a.name === attack),
-      };
-      expect(play(state)).toBe(expected);
-    }));
+    eachRow(
+      chosen.filter((key) => !conditional.includes(key.split('|')[1])),
+      (key) => {
+        const [name, attack] = key.split('|');
+        // Frail Pokémon ex on the Bench, so every one the attack reaches is Knocked Out.
+        const frail = () => dummy(10, 2, ['ex']);
+        const state = game(name, attack, dummy(990), [frail(), frail(), frail(), dummy(990)]);
+        state.players.bot.prizes = [
+          ...state.players.bot.prizes,
+          ...state.players.bot.deck.slice(0, 6),
+        ];
+        const expected = outcome(state, attack).prizes;
+        expect(expected).toBeGreaterThan(0);
+        // Only this attack, so the bot uses it.
+        state.players.bot.active!.card = {
+          ...state.players.bot.active!.card,
+          attacks: state.players.bot.active!.card.attacks!.filter((a) => a.name === attack),
+        };
+        expect(play(state)).toBe(expected);
+      },
+    ));
 
   it('takes the Pokémon worth the most Prizes among those it can Knock Out', () => {
     const state = game('Cacturne', 'Linear Attack', dummy(990), [dummy(20, 1), dummy(30, 2)]);

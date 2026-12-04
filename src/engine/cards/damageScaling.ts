@@ -31,19 +31,19 @@ const benched = (ctx: AttackContext, player: PlayerId = ctx.player): PokemonInPl
   ctx.state.players[player].bench;
 
 /** "If <test>, this attack does <amount> more damage." (printed `N+`; the amount is stated in the card text) */
-const bonusIf =
+export const bonusIf =
   (amount: number, test: (ctx: AttackContext) => boolean) =>
   (ctx: AttackContext): number =>
     ctx.attack.damage + (test(ctx) ? amount : 0);
 
 /** "This attack does <per> damage for each <thing>." (printed `N×`) */
-const perEach =
+export const perEach =
   (per: number, count: (ctx: AttackContext) => number) =>
   (ctx: AttackContext): number =>
     per * count(ctx);
 
 /** "This attack does <per> more damage for each <thing>." (printed `N+`) */
-const morePerEach =
+export const morePerEach =
   (per: number, count: (ctx: AttackContext) => number) =>
   (ctx: AttackContext): number =>
     ctx.attack.damage + per * count(ctx);

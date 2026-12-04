@@ -193,7 +193,7 @@ const stage2Options = (state: GameState, player: PlayerId): ChoiceOption[] =>
   pokemonOptions(state, player, (pokemon) => (pokemon.card.subtypes ?? []).includes('Stage 2'));
 
 /** Ask `player` to put one of `left` damage counters on a Benched Pokemon of `opponent` they can reach. */
-function placeCounterChoice(
+export function placeCounterChoice(
   state: GameState,
   player: PlayerId,
   opponent: PlayerId,
@@ -1340,7 +1340,7 @@ export function returnActiveToHand(state: GameState, player: PlayerId): void {
 }
 
 /** "Switch this Pokemon with 1 of your Benched Pokemon" (the attacker is the Active Pokemon). */
-function switchOwnChoice(state: GameState, player: PlayerId, source: string): void {
+export function switchOwnChoice(state: GameState, player: PlayerId, source: string): void {
   startChoice(state, {
     player,
     source,
@@ -2558,7 +2558,7 @@ function bestTargets(state: GameState, choice: PendingChoice): number[] {
 }
 
 /** Choice that deals `damage` from an attack to 1 of the opponent's Pokemon (Weakness only on the Active). */
-function attackTargetChoice(
+export function attackTargetChoice(
   state: GameState,
   player: PlayerId,
   opponent: PlayerId,
@@ -3704,6 +3704,8 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
         name: String(choice.data?.attack ?? choice.source),
         cost: [],
         damage: base,
+        // "This damage isn't affected by Weakness or Resistance" (Oil Salvo).
+        ...(choice.data?.noWeakness ? { ignoreWeakness: true, ignoreResistance: true } : {}),
       };
       // Weakness and Resistance apply only to the Active Pokemon; Growl on the attacker counts anywhere.
       let damage: number;

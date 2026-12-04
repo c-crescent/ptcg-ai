@@ -88,7 +88,7 @@ function askDiscard(
 // ---- From this Pokémon ----
 
 /** "Discard N Energy from this Pokémon" (of a type when given). Its player picks which. */
-const discardOwn = (count: number, type?: EnergyType) => (ctx: AttackContext) => {
+export const discardOwn = (count: number, type?: EnergyType) => (ctx: AttackContext) => {
   const { state, player, attacker, attack } = ctx;
   const test = type ? (id: string) => provides(type)(id, attacker, state) : undefined;
   const what = `${count === 1 ? 'an' : count} ${type ? `[${type}] ` : ''}Energy`;
