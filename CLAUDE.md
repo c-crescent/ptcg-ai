@@ -65,7 +65,6 @@ Agents do the rest: adding switches, keeping their comments accurate, reading re
 
 ## Docs
 
-- `docs/agent-delegation.md`: how to split work between the lead agent (Opus) and Sonnet/Haiku subagents. Follow it for any multi-step task.
 - `docs/effects-cookbook.md`: how to add an effect with the existing pieces.
 - `docs/effects-batches.md`: the plan for the cards still without code (batches N–X), and the routine for one batch. `docs/missing-effects-checklist.md` lists those cards by group.
 - `docs/card-effects.md`: effect status per opponent deck, and the features that were missing.
