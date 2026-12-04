@@ -66,9 +66,10 @@ Defending Pokémon by an attack's effect; `takePrizes` (helpers.ts) takes Prize 
 attack); `switchOutDefender` and `returnActiveToHand` (effects.ts). History on the state: `PokemonInPlay.healedTurn`,
 `attackedTurn`, `extraPrizes`, and `GameState.prizeLog`.
 
-**An effect on the Defending Pokémon during its owner's next turn**: `onDefenderNextTurn` (effects.ts), which checks
-effect prevention; `discardAtEndOfTurn` discards it at the end of that turn, `noEnergyFromHand` stops Energy from the
-hand being attached to it.
+**An effect on the Defending Pokémon during its owner's next turn**: `onDefenderNextTurn(context, effect)` (effects.ts) takes
+any `PokemonEffect` kind (see "During your opponent's next turn ..." below), checks effect prevention, and starts it in the
+owner's next turn; `inTurns: 2` in the effect makes it "during your next turn" (Screech). `discardAtEndOfTurn` discards it
+at the end of that turn, `noEnergyFromHand` stops Energy from the hand being attached to it.
 
 **"During your opponent's next turn, they can't play any Item / Supporter / Stadium cards" (or evolve from the hand, or
 Quaking Fist's coin)**: `addSideEffect(state, { kind: 'handLock', lock, player: opponent, source, inTurns: 1 })`;
@@ -89,8 +90,37 @@ in `damageBonus` (passives.ts). Attacks that damage the Active Pokemon outside `
 
 **"Choose 1:"**: a choice with `{ kind: 'mode', label }` options; the choice bar shows them as buttons.
 
-**"During your opponent's next turn ..." / "can't attack next turn"**: `addEffect(state, pokemon, { kind, source, inTurns, keeps? })`. Kinds: `damageReduction`,
-`cantAttack`, `cantUseAttack`, `weakened`, `cantRetreat`, `preventFromEx`, `preventAll`. They end with their turn and when the Pokémon moves to the Bench or evolves, unless `keeps` (Trainer effects).
+**"During your opponent's next turn ..." / "can't attack next turn"**: `addEffect(state, pokemon, { kind, source, inTurns, lastsTurns?, keeps? })`. Kinds:
+`damageReduction`, `cantAttack`, `cantUseAttack`, `weakened`, `cantRetreat`, `preventFromEx`, `preventAll` (damage and effects),
+and (Batch O, part 2, all in `lasting.ts`, read by the rules where they apply):
+
+- `preventDamageFrom { by: 'basic' | 'evolution' | 'ex' | 'ability' | 'basicNonColorless', futureOnly?, whileActive? }`:
+  "prevent all damage done to this Pokémon by attacks from ..." (damage only, effects still land). `futureOnly` protects
+  each of the owner's Future Pokémon instead of the carrier, `whileActive` only while the carrier is Active
+  (`lastingDamagePrevention`, used by `damage.ts` and `damagePreventedReason`). `preventDamage` is the same for any attacker.
+- `extraDamageTaken { amount }`: "takes N more damage from attacks (after Weakness and Resistance)", added in `damage.ts`.
+- `noWeakness`: "has no Weakness" (`weaknessOf` in passives.ts reads it).
+- `attackCoinGate`: "if the Defending Pokémon tries to use an attack, flip a coin; tails and it doesn't happen". The `Attack`
+  reducer flips it, and on tails the turn ends as after an attack, with nothing done.
+- `attackCostUp { amount }` / `retreatCostUp { amount }`: "attacks cost [C] more" / "Retreat Cost is [C] more", read by
+  `attackCostOf` and `retreatCostOf` (passives.ts), which the rules and the bot both use.
+- `attackBoost { amount, attack? }`: "during your next turn, this Pokémon's (named) attack does N more damage (before
+  Weakness and Resistance)": put it on the attacker with `inTurns: 2`; it is added in `damage.ts`.
+- "Can't use <attack> until it leaves the Active Spot" (Blaze Blitz): `cantUseAttack` with `lastsTurns: UNTIL_IT_LEAVES`.
+  Moving to the Bench clears every effect that isn't `keeps` (`clearBenchStatus` runs after every action).
+
+They end with their turn and when the Pokémon moves to the Bench or evolves, unless `keeps` (Trainer effects).
+
+**"Choose 1 of your opponent's Active Pokémon's attacks. That Pokémon can't use that attack"**: handler `lockAttack`
+(cards/lastingAttacks.ts), started with `attackOptions([defender.card.id])`; the bot takes the highest printed damage
+(the same `bot` as `copyAttack`). Klefki, Team Rocket's Murkrow.
+
+**"If any of your Pokémon were Knocked Out by damage from an attack during your opponent's last turn"**: `knockedOutByAttackLastTurn(state,
+player, namePrefix?)` (lasting.ts) reads `GameState.knockedOutNames` (`byAttack`, `turn`); no reset is needed, the turn
+number is compared. **"If this Pokémon was damaged by an attack during your opponent's last turn, ... that much more"**:
+`damageTakenLastTurn` reads `PokemonInPlay.attackDamageTaken`, which `dealAttackDamage` keeps (damage from attacks
+must be put on a Pokémon through it). **"If 1 of your Pokémon used <attack> during your last turn"**:
+`usedAttackLastTurn` reads `GameState.attackLog` (the attacks of the last few turns, written by the `Attack` reducer).
 
 **An attack that uses another attack**: set it from a choice (`copyAttackChoice`, handler `copyAttack`); the reducer
 then runs the chosen attack with the copier as "this Pokemon", add-on question included. An Ability that lends attacks

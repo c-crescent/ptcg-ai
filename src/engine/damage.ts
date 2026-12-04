@@ -1,9 +1,11 @@
 import {
   allAttackPrevention,
   attackPenalty,
-  basicDamagePrevention,
+  attackBoost,
   damageReduction,
   exAttackPrevention,
+  extraDamageTaken,
+  lastingDamagePrevention,
 } from './lasting';
 import { berryNames, discardTools, toolReduction, workingTools } from './tools';
 import {
@@ -63,7 +65,7 @@ export function attackDamageDetail(
     if (
       exAttackPrevention(state, defender, attacker) ||
       allAttackPrevention(state, defender) ||
-      basicDamagePrevention(state, defender, attacker)
+      lastingDamagePrevention(state, defender, attacker)
     )
       return none;
   }
@@ -74,6 +76,8 @@ export function attackDamageDetail(
   const ctx = { state, attacker, defender, attack };
   let dmg = query('attackDamageBeforeWeakness', attack.damage, ctx);
   dmg += damageBonus(state, attacker, defender);
+  // Echoed Voice, Mochi Rush, Rowdy Hammer: a lasting boost on the attacker (it only reaches the Active Pokemon, as this does).
+  dmg += attackBoost(state, attacker, attack);
   // Growl on the attacker. An attack can't do less than nothing, and then there is no Weakness to apply.
   dmg = Math.max(0, dmg - attackPenalty(state, attacker) - jawPenalty(state, attacker));
   if (dmg === 0) return none;
@@ -81,7 +85,7 @@ export function attackDamageDetail(
   if (
     !attack.ignoreWeakness &&
     attacker.card.type !== undefined &&
-    attacker.card.type === weaknessOf(state, defender)
+    attacker.card.type === weaknessOf(state, defender, attack.ignoreDefenderEffects)
   ) {
     dmg *= query('weaknessFactor', WEAKNESS_FACTOR, ctx);
   }
@@ -95,6 +99,8 @@ export function attackDamageDetail(
   }
 
   if (dmg > 0) {
+    // Screech, Pouncing Trap: "takes more damage from attacks (after applying Weakness and Resistance)".
+    if (!attack.ignoreDefenderEffects) dmg += extraDamageTaken(state, defender);
     dmg = query('attackDamageAfterWeakness', dmg, ctx);
     if (query('canDamageBePrevented', true, ctx)) {
       dmg -= query('preventedDamages', 0, ctx);
@@ -115,6 +121,28 @@ export function attackDamageDetail(
  *  - Berries: discarded once they have reduced damage (`berries`).
  */
 export function dealAttackDamage(
+  state: GameState,
+  owner: PlayerId,
+  pokemon: PokemonInPlay,
+  damage: number,
+  berries: string[],
+): void {
+  const before = pokemon.damageCounters;
+  putAttackDamage(state, owner, pokemon, damage, berries);
+  noteDamageTaken(state, pokemon, (pokemon.damageCounters - before) * 10);
+}
+
+/** Remember the damage from attacks a Pokemon took this turn (Juggernaut Horn reads it on the next one). */
+function noteDamageTaken(state: GameState, pokemon: PokemonInPlay, amount: number): void {
+  if (amount <= 0) return;
+  const taken = pokemon.attackDamageTaken;
+  pokemon.attackDamageTaken = {
+    turn: state.turnNumber,
+    amount: (taken?.turn === state.turnNumber ? taken.amount : 0) + amount,
+  };
+}
+
+function putAttackDamage(
   state: GameState,
   owner: PlayerId,
   pokemon: PokemonInPlay,

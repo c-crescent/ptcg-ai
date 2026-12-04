@@ -14,6 +14,7 @@ import {
 } from './helpers';
 import {
   attackBlock,
+  attackCoinGate,
   energyFromHandBlocked,
   handLockReason,
   pruneEffects,
@@ -513,13 +514,14 @@ function resolveKnockOut(
   victim.discard.push(...knockedOut.tools);
   victim.active = null;
   state.knockedOutTurn[victimId] = state.turnNumber;
+  const byDamage = byAttack && !knockedOut.knockedOutByEffect;
   (state.knockedOutNames ??= []).push({
     player: victimId,
     name: knockedOut.card.name,
     turn: state.turnNumber,
+    ...(byDamage ? { byAttack: true } : {}),
   });
 
-  const byDamage = byAttack && !knockedOut.knockedOutByEffect;
   // Briar: 1 more Prize card when a Tera Pokemon's attack damage did this.
   const briar =
     byDamage && state.turnFlags.briar && state.turnFlags.teraHit === knockedOut.instanceId ? 1 : 0;
@@ -562,6 +564,7 @@ function resolveBenchKnockOuts(
       player: victimId,
       name: pokemon.card.name,
       turn: state.turnNumber,
+      ...(byAttack && !pokemon.knockedOutByEffect ? { byAttack: true } : {}),
     });
     takePrizes(state, attackerId, prizesFor(state, pokemon, byAttack, victimId));
   }
@@ -1280,7 +1283,10 @@ export function attackUnavailableReason(
   const named = namedAttackBlock(state, active, attack.name);
   if (named) return named;
   const own = ATTACK_EFFECTS[
-    attackKey(declaredAttack(state, active, attackIndex, benchSource)?.tool ?? active.card.name, attack)
+    attackKey(
+      declaredAttack(state, active, attackIndex, benchSource)?.tool ?? active.card.name,
+      attack,
+    )
   ]?.unavailable?.(state, player);
   if (own) return own;
   if (!canPayCost(energyOn(state, active), attackCostOf(state, active, attack))) {
@@ -1366,7 +1372,10 @@ function trainerFlipFails(state: GameState, player: PlayerId, card: CardDef): bo
     state.turnFlags.supporterName = card.name;
   }
   if (trainerKind(card) === 'Stadium') state.turnFlags.stadiumPlayed = true;
-  log(state, `${player} flipped tails: ${card.name} was discarded instead (${locked.replace(/.*\(|\)$/g, '')}).`);
+  log(
+    state,
+    `${player} flipped tails: ${card.name} was discarded instead (${locked.replace(/.*\(|\)$/g, '')}).`,
+  );
   return true;
 }
 
@@ -1858,6 +1867,18 @@ export function applyAction(state: GameState, action: Action): GameState {
         break;
       }
 
+      // Sand Attack: the Pokemon must flip a coin to attack. Tails and the attack doesn't happen (its Energy stays
+      // attached, its add-on is not paid, and the turn ends as for any attack).
+      const gate = attackCoinGate(next, attacker);
+      if (gate && flipCoinLogged(next) === 'tails') {
+        log(
+          next,
+          `${action.player}'s ${attacker.card.name} flipped tails: its attack didn't happen (${gate}).`,
+        );
+        afterAttack(next, action.player);
+        break;
+      }
+
       // The attack goes ahead, so the add-on is paid now (a failed Confusion flip costs nothing).
       if (effect?.addon && action.addon === true) effect.addon.pay(context);
 
@@ -1866,6 +1887,10 @@ export function applyAction(state: GameState, action: Action): GameState {
         index: attackIndex,
         benchSource,
       };
+      next.attackLog = [
+        ...(next.attackLog ?? []).filter((entry) => entry.turn >= next.turnNumber - 3),
+        { player: action.player, name: attack.name, turn: next.turnNumber },
+      ];
       next.lastAttack = {
         seq: (state.lastAttack?.seq ?? 0) + 1,
         player: action.player,

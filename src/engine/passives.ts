@@ -7,7 +7,14 @@ import {
   isBasicPokemon,
   stadiumName,
 } from './helpers';
-import { allAttackPrevention, basicDamagePrevention, exAttackPrevention } from './lasting';
+import {
+  allAttackPrevention,
+  attackCostIncrease,
+  exAttackPrevention,
+  hasNoWeakness,
+  lastingDamagePrevention,
+  retreatCostIncrease,
+} from './lasting';
 import {
   gravityGemstoneAddition,
   hpToolBonus,
@@ -418,7 +425,10 @@ export function retreatCostOf(
     return { cost: 0, source: printed > 0 ? 'Magnetic Metal Energy' : null };
   }
   // Gravity Gemstone makes it [C] more for both Active Pokemon; Air Balloon and Rescue Board take some off.
-  const gem = pokemon === state.players[owner].active ? gravityGemstoneAddition(state) : 0;
+  // Drum Beating makes it [C] more, in the same way.
+  const drum = retreatCostIncrease(state, pokemon);
+  const gem =
+    (pokemon === state.players[owner].active ? gravityGemstoneAddition(state) : 0) + drum.amount;
   const balloon = retreatToolReduction(state, pokemon);
   const remaining = effectiveHp(state, pokemon) - pokemon.damageCounters * 10;
   const board = rescueBoardReduction(state, pokemon, remaining, printed + gem);
@@ -428,7 +438,9 @@ export function retreatCostOf(
     cost,
     source:
       gem > 0 && balloon === 0 && board === 0
-        ? 'Gravity Gemstone'
+        ? drum.amount > 0
+          ? drum.source
+          : 'Gravity Gemstone'
         : board > 0 && balloon === 0
           ? 'Rescue Board'
           : balloon > 0
@@ -455,7 +467,7 @@ export function damagePreventedReason(
     const protectedBy =
       exAttackPrevention(state, target, attacker) ??
       allAttackPrevention(state, target) ??
-      basicDamagePrevention(state, target, attacker) ??
+      lastingDamagePrevention(state, target, attacker) ??
       stadiumDamagePrevention(state, target, attacker);
     if (protectedBy) return protectedBy;
   }
@@ -567,7 +579,13 @@ export function ownerOf(state: GameState, pokemon: PokemonInPlay): PlayerId | nu
  * A Pokemon's Weakness right now. Fairy Zone (Lillie's Clefairy ex): the Weakness of each of the
  * opponent's [N] Pokemon in play is now [P].
  */
-export function weaknessOf(state: GameState, pokemon: PokemonInPlay): EnergyType | undefined {
+export function weaknessOf(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  /** An attack that isn't affected by any effects on the Defending Pokemon also ignores "has no Weakness". */
+  ignoreEffects = false,
+): EnergyType | undefined {
+  if (!ignoreEffects && hasNoWeakness(state, pokemon)) return undefined;
   if (pokemon.card.type !== 'Dragon') return pokemon.card.weakness;
   const owner = ownerOf(state, pokemon);
   if (owner && hasPassive(state, owner === 'player' ? 'bot' : 'player', 'Fairy Zone')) {
@@ -613,6 +631,9 @@ export function attackCostOf(
   if (facing && isBasicPokemon(pokemon.card) && abilityWorking(state, facing, 'Primal Root')) {
     cost = [...cost, 'Colorless'];
   }
+  // Drum Beating: attacks used by the Defending Pokemon cost [C] more.
+  const drum = attackCostIncrease(state, pokemon);
+  if (drum > 0) cost = [...cost, ...Array<EnergyType>(drum).fill('Colorless')];
   return toolAttackCost(state, owner, pokemon, cost, energyOn(state, pokemon));
 }
 

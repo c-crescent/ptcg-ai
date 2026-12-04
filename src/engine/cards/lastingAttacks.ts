@@ -1,14 +1,25 @@
 import {
   type AttackContext,
   type AttackEffect,
+  attackOptions,
   cantAttackNextTurn,
   cantRetreatNextTurn,
+  CHOICE_HANDLERS,
   notAgainNextTurn,
   onDefenderNextTurn,
+  startChoice,
 } from '../effects';
-import { flipCoinLogged, healDamage, log } from '../helpers';
-import { addEffect } from '../lasting';
-import type { PokemonInPlay } from '../types';
+import { flipCoinLogged, healDamage, inPlay, log, other } from '../helpers';
+import {
+  addEffect,
+  damageTakenLastTurn,
+  knockedOutByAttackLastTurn,
+  UNTIL_IT_LEAVES,
+  usedAttackLastTurn,
+} from '../lasting';
+import { attackEffectsPreventedReason } from '../passives';
+import { CARD_DB } from '../../cards/data';
+import type { DamageSource, PokemonInPlay } from '../types';
 import type { EffectModule } from './registry';
 
 /**
@@ -39,7 +50,12 @@ const weakenDefender = (amount: number): AttackEffect => ({
 /** "During your opponent's next turn, prevent all damage done to this Pokémon by attacks from Basic Pokémon." */
 const preventFromBasic: AttackEffect = {
   after: ({ state, attacker, attack }) =>
-    addEffect(state, attacker, { kind: 'preventDamageFromBasic', source: attack.name, inTurns: 1 }),
+    addEffect(state, attacker, {
+      kind: 'preventDamageFrom',
+      by: 'basic',
+      source: attack.name,
+      inTurns: 1,
+    }),
 };
 
 /** "If heads, during your opponent's next turn, prevent all damage from and effects of attacks done to this Pokémon." */
@@ -51,10 +67,88 @@ const preventOnHeads: AttackEffect = {
   },
 };
 
+/** "During your opponent's next turn, prevent all damage done to this Pokémon by attacks from `from` Pokémon." */
+const preventFrom = (from: DamageSource): AttackEffect => ({
+  after: ({ state, attacker, attack }) =>
+    addEffect(state, attacker, {
+      kind: 'preventDamageFrom',
+      by: from,
+      source: attack.name,
+      inTurns: 1,
+    }),
+});
+
+/** "During your opponent's next turn, prevent all damage done to this Pokémon by attacks." (damage only) */
+const preventDamageNextTurn = ({ state, attacker, attack }: AttackContext): void =>
+  addEffect(state, attacker, { kind: 'preventDamage', source: attack.name, inTurns: 1 });
+
+/** "If any of your [`prefix`] Pokémon were Knocked Out by damage from an attack during your opponent's last turn, this attack does `more` more damage." */
+const revenge = (more: number, prefix = ''): AttackEffect => ({
+  damage: ({ state, player, attack }) =>
+    attack.damage + (knockedOutByAttackLastTurn(state, player, prefix) ? more : 0),
+});
+
+/** "During your next turn, this Pokémon's [`only`] attack(s) do `amount` more damage (before Weakness and Resistance)." */
+const boostNextTurn = (amount: number, only?: string): AttackEffect => ({
+  after: ({ state, attacker, attack }) =>
+    addEffect(state, attacker, {
+      kind: 'attackBoost',
+      amount,
+      ...(only ? { attack: only } : {}),
+      source: attack.name,
+      inTurns: 2,
+    }),
+});
+
+/**
+ * "Choose 1 of your opponent's Active Pokémon's attacks. During your opponent's next turn, that Pokémon can't use that
+ * attack." The attacking player picks (handler `lockAttack`); the bot takes the one with the most printed damage.
+ */
+const lockAnAttack: AttackEffect = {
+  after: ({ state, player, defender, attack }) =>
+    startChoice(state, {
+      player,
+      source: attack.name,
+      prompt: `Choose 1 of ${defender.card.name}'s attacks. It can't use it during your opponent's next turn.`,
+      options: attackOptions([defender.card.id]),
+      min: 1,
+      max: 1,
+      handler: 'lockAttack',
+      data: { target: defender.instanceId },
+    }),
+};
+
 /** Trumbeak's flip is made with the damage; `after` reads what it was. */
 const flyFlip = new WeakMap<PokemonInPlay, 'heads' | 'tails'>();
 
 export const effects: EffectModule = {
+  choices: {
+    lockAttack: {
+      resolve: (state, choice, [pick]) => {
+        if (pick?.kind !== 'attack') return;
+        const owner = other(choice.player);
+        const target = inPlay(state, owner).find(
+          (pokemon) => pokemon.instanceId === choice.data?.target,
+        );
+        const attacker = state.players[choice.player].active;
+        if (!target) return;
+        const name = CARD_DB[pick.cardId].attacks![pick.attackIndex].name;
+        if (attackEffectsPreventedReason(state, choice.player, owner, target, attacker) !== null) {
+          log(state, `${choice.source}: its effect on ${target.card.name} was prevented.`);
+          return;
+        }
+        log(state, `${choice.player} chose ${name}: ${target.card.name} can't use it next turn.`);
+        addEffect(state, target, {
+          kind: 'cantUseAttack',
+          attack: name,
+          source: choice.source,
+          inTurns: 1,
+        });
+      },
+      // The attack that does the most printed damage.
+      bot: (state, choice) => CHOICE_HANDLERS.copyAttack.bot?.(state, choice) ?? [0],
+    },
+  },
   attacks: {
     // "During your opponent's next turn, the Defending Pokémon can't retreat."
     ...table(
@@ -204,6 +298,122 @@ export const effects: EffectModule = {
         while (flipCoinLogged(state) === 'heads') heads += 1;
         return attack.damage + 30 * heads;
       },
+    },
+
+    // ---- Batch O, part 2: effects that need their own mechanisms ----
+
+    // G: "During your opponent's next turn, the Defending Pokémon can't use attacks."
+    ...table(
+      [
+        'Aurorus|Freezing Chill',
+        'Cubchoo|Snotted Up',
+        'Masquerain|Frightening Pattern',
+        "N's Vanillish|Sheer Cold",
+      ],
+      { after: (context) => onDefenderNextTurn(context, { kind: 'cantAttack' }) },
+    ),
+
+    // G: "Choose 1 of your opponent's Active Pokémon's attacks. During your opponent's next turn, that Pokémon can't use that attack."
+    ...table(['Klefki|Memory Lock', "Team Rocket's Murkrow|Torment"], lockAnAttack),
+
+    // G: "... if the Defending Pokémon tries to use an attack, your opponent flips a coin. If tails, that attack doesn't happen."
+    'Sandygast|Sand Attack': {
+      after: (context) => onDefenderNextTurn(context, { kind: 'attackCoinGate' }),
+    },
+
+    // H: "During your next turn, the Defending Pokémon takes 50 more damage from attacks (after Weakness and Resistance)."
+    'Vibrava|Screech': {
+      after: (context) =>
+        onDefenderNextTurn(context, { kind: 'extraDamageTaken', amount: 50, inTurns: 2 }),
+    },
+
+    // H: "During your opponent's next turn, the Defending Pokémon can't retreat. During your next turn, the Defending
+    // Pokémon takes 100 more damage from attacks (after Weakness and Resistance)."
+    'Stunfisk|Pouncing Trap': {
+      after: (context) => {
+        onDefenderNextTurn(context, { kind: 'cantRetreat' });
+        onDefenderNextTurn(context, { kind: 'extraDamageTaken', amount: 100, inTurns: 2 });
+      },
+    },
+
+    // M: "During your opponent's next turn, this Pokémon has no Weakness."
+    'Archaludon ex|Metal Defender': {
+      after: ({ state, attacker, attack }) =>
+        addEffect(state, attacker, { kind: 'noWeakness', source: attack.name, inTurns: 1 }),
+    },
+
+    // E2: "During your opponent's next turn, prevent all damage done to this Pokémon by attacks from ..."
+    'Manectric|Flashing Barrier': preventFrom('evolution'),
+    'Terapagos ex|Crown Opal': preventFrom('basicNonColorless'),
+    'Deoxys|Psy Protection': preventFrom('ability'),
+
+    // E2: "... prevent all damage done to each of your Future Pokémon by attacks from Pokémon ex. If this Pokémon is no
+    // longer your Active Pokémon, this effect ends."
+    'Miraidon|C.O.D.E.: Protect': {
+      after: ({ state, attacker, attack }) =>
+        addEffect(state, attacker, {
+          kind: 'preventDamageFrom',
+          by: 'ex',
+          futureOnly: true,
+          whileActive: true,
+          source: attack.name,
+          inTurns: 1,
+        }),
+    },
+
+    // F: "Flip a coin. If heads, during your opponent's next turn, prevent all damage done to this Pokémon by attacks."
+    'Shelmet|Shell Smack': {
+      after: (context) => {
+        if (flipCoinLogged(context.state) === 'heads') preventDamageNextTurn(context);
+      },
+    },
+
+    // F: "During your opponent's next turn, prevent all damage from attacks done to this Pokémon. If 1 of your Pokémon used
+    // Chaos Crawler during your last turn, this attack can't be used."
+    'Giratina|Chaos Crawler': {
+      unavailable: (state, player) =>
+        usedAttackLastTurn(state, player, 'Chaos Crawler')
+          ? 'Chaos Crawler was used during your last turn'
+          : null,
+      after: preventDamageNextTurn,
+    },
+
+    // D: "During your opponent's next turn, attacks used by the Defending Pokémon cost [C] more, and its Retreat Cost is [C] more."
+    'Rillaboom|Drum Beating': {
+      after: (context) => {
+        onDefenderNextTurn(context, { kind: 'attackCostUp', amount: 1 });
+        onDefenderNextTurn(context, { kind: 'retreatCostUp', amount: 1 });
+      },
+    },
+
+    // B2: "This Pokémon can't use Blaze Blitz again until it leaves the Active Spot." (Leaving the Active Spot clears it.)
+    'Gouging Fire ex|Blaze Blitz': {
+      after: ({ state, attacker, attack }) =>
+        addEffect(state, attacker, {
+          kind: 'cantUseAttack',
+          attack: attack.name,
+          source: attack.name,
+          inTurns: 1,
+          lastsTurns: UNTIL_IT_LEAVES,
+        }),
+    },
+
+    // J: "During your next turn, ... attack ... does N more damage (before applying Weakness and Resistance)."
+    'Meloetta ex|Echoed Voice': boostNextTurn(80, 'Echoed Voice'),
+    'Pecharunt|Mochi Rush': boostNextTurn(50, 'Mochi Rush'),
+    // "... attacks used by this Pokémon do 150 more damage to your opponent's Active Pokémon ..."
+    'Rampardos ex|Rowdy Hammer': boostNextTurn(150),
+
+    // J: "If any of your [Ethan's / Hop's] Pokémon were Knocked Out by damage from an attack during your opponent's last turn, this attack does N more damage."
+    "Ethan's Pinsir|Rallying Horn": revenge(100, "Ethan's "),
+    "Hop's Trevenant|Horrifying Revenge": revenge(100, "Hop's "),
+    'Iron Leaves|Avenging Edge': revenge(60),
+    'Koraidon ex|Orichalcum Fang': revenge(120),
+    'Terrakion|Retaliate': revenge(80),
+
+    // J: "If this Pokémon was damaged by an attack during your opponent's last turn, this attack does that much more damage."
+    'Mega Heracross ex|Juggernaut Horn': {
+      damage: ({ state, attacker, attack }) => attack.damage + damageTakenLastTurn(state, attacker),
     },
   },
 };

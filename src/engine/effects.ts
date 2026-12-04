@@ -61,6 +61,7 @@ import type {
   PendingConfirm,
   PendingSearch,
   PlayerId,
+  PokemonEffect,
   PokemonInPlay,
   DamageBoost,
 } from './types';
@@ -1156,7 +1157,11 @@ const metalEnergyIndices = (state: GameState, pokemon: PokemonInPlay): number[] 
   );
 
 /** Energy cards an attack of this Pokemon discarded from it: Boomerang Energy will come back. */
-export function noteAttackDiscard(state: GameState, pokemon: PokemonInPlay, cardIds: string[]): void {
+export function noteAttackDiscard(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  cardIds: string[],
+): void {
   for (const cardId of cardIds) {
     const name = CARD_DB[cardId]?.name;
     if (name === 'Boomerang Energy') {
@@ -1429,7 +1434,14 @@ const headsBonus =
  * "Switch out your opponent's Active Pokemon to the Bench. (Your opponent chooses the new Active
  * Pokemon.)" The chooser is the opponent, in the middle of this player's turn.
  */
-export function switchOutDefender({ state, player, opponent, attacker, defender, attack }: AttackContext) {
+export function switchOutDefender({
+  state,
+  player,
+  opponent,
+  attacker,
+  defender,
+  attack,
+}: AttackContext) {
   // Nothing to switch with, or the damage already Knocked it Out (that is handled as a Knock Out).
   const bench = state.players[opponent].bench;
   if (bench.length === 0 || remainingHp(defender, state) <= 0) return;
@@ -1509,18 +1521,28 @@ export function copyAttackChoice(
  */
 export function onDefenderNextTurn(
   { state, player, opponent, attacker, defender, attack }: AttackContext,
-  effect:
-    | { kind: 'cantRetreat' }
-    | { kind: 'weakened'; amount: number }
-    | { kind: 'discardAtEndOfTurn' }
-    | { kind: 'noEnergyFromHand' },
+  effect: DefenderEffect,
 ): void {
   if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) {
     log(state, `${attack.name}: its effect on ${defender.card.name} was prevented.`);
     return;
   }
-  addEffect(state, defender, { ...effect, source: attack.name, inTurns: 1 });
+  addEffect(state, defender, {
+    ...effect,
+    source: attack.name,
+    inTurns: effect.inTurns ?? 1,
+  } as Parameters<typeof addEffect>[2]);
 }
+
+/**
+ * Any effect on the Defending Pokemon (see `PokemonEffect`). It starts in its owner's next turn (`inTurns` 1) unless
+ * `inTurns` says otherwise: 2 is "during your next turn" (Screech).
+ */
+export type DefenderEffect = (PokemonEffect extends infer E
+  ? E extends PokemonEffect
+    ? Omit<E, 'from' | 'until' | 'source' | 'keeps'>
+    : never
+  : never) & { inTurns?: number };
 export const cantRetreatNextTurn = (context: AttackContext): void =>
   onDefenderNextTurn(context, { kind: 'cantRetreat' });
 
@@ -1546,8 +1568,10 @@ export function discardAllEnergy(state: GameState, player: PlayerId, pokemon: Po
 }
 
 /** What a search does once its cards are placed (`PendingSearch.hook`), given the cards taken. */
-export const SEARCH_HOOKS: Record<string, (state: GameState, player: PlayerId, taken: string[]) => void> =
-  {};
+export const SEARCH_HOOKS: Record<
+  string,
+  (state: GameState, player: PlayerId, taken: string[]) => void
+> = {};
 
 export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   'Mega Lopunny ex|Gale Thrust': {
@@ -1803,7 +1827,8 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
     // "During your opponent's next turn, prevent all damage done to this Pokemon by attacks from Basic Pokemon."
     after: ({ state, attacker, attack }) =>
       addEffect(state, attacker, {
-        kind: 'preventDamageFromBasic',
+        kind: 'preventDamageFrom',
+        by: 'basic',
         source: attack.name,
         inTurns: 1,
       }),

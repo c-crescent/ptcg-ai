@@ -132,6 +132,7 @@ export function flipState(state: GameState): GameState {
 const FLIP_FIELDS: ReadonlySet<string> = new Set([
   'lastAttack',
   'knockedOutNames',
+  'attackLog',
   'deckNames',
   'deckLists',
   'handShuffles',

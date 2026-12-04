@@ -295,6 +295,9 @@ export interface PlayZoneCard {
   cardId: string;
 }
 
+/** Whose attacks a `preventDamageFrom` effect stops: Basic, Evolution, Pokemon ex, Pokemon with an Ability, Basic non-[C]. */
+export type DamageSource = 'basic' | 'evolution' | 'ex' | 'ability' | 'basicNonColorless';
+
 /**
  * An effect of an attack that lasts until a later turn ("during your opponent's next turn, this
  * Pokemon takes 30 less damage", "this Pokemon can't attack during your next turn"). It sits on the
@@ -313,8 +316,31 @@ export type PokemonEffect = (
   | { kind: 'preventFromEx' }
   /** Dunsparce's Dig: all damage from and effects of attacks done to this Pokemon are prevented. */
   | { kind: 'preventAll' }
-  /** Coated Attack: damage from attacks by the opponent's Basic Pokemon is prevented (effects still apply). */
-  | { kind: 'preventDamageFromBasic' }
+  /**
+   * Coated Attack, Flashing Barrier, Crown Opal, C.O.D.E.: Protect, Psy Protection: damage from attacks by the opponent's
+   * Pokemon of this kind is prevented (effects still apply). `futureOnly`: it protects every one of the owner's Future
+   * Pokemon, not the carrier; `whileActive`: and only while the carrier is the owner's Active Pokemon.
+   */
+  | {
+      kind: 'preventDamageFrom';
+      by: DamageSource;
+      futureOnly?: boolean;
+      whileActive?: boolean;
+    }
+  /** Shell Smack, Chaos Crawler: all damage from attacks done to this Pokemon is prevented (effects still apply). */
+  | { kind: 'preventDamage' }
+  /** Vibrava's Screech, Stunfisk's Pouncing Trap: attacks do this much more damage to this Pokemon (after Weakness and Resistance). */
+  | { kind: 'extraDamageTaken'; amount: number }
+  /** Metal Defender: this Pokemon has no Weakness. */
+  | { kind: 'noWeakness' }
+  /** Sand Attack: when this Pokemon tries to attack, its owner flips a coin; tails and the attack doesn't happen. */
+  | { kind: 'attackCoinGate' }
+  /** Drum Beating: this Pokemon's attacks cost this many [C] more. */
+  | { kind: 'attackCostUp'; amount: number }
+  /** Drum Beating: this Pokemon's Retreat Cost is this many [C] more. */
+  | { kind: 'retreatCostUp'; amount: number }
+  /** Echoed Voice, Mochi Rush, Rowdy Hammer: this Pokemon's attacks (only `attack`, when given) do more damage (before Weakness and Resistance). */
+  | { kind: 'attackBoost'; amount: number; attack?: string }
   /** Intense Kiss: at the end of the turn it is in force, the Pokemon and all attached cards are discarded. */
   | { kind: 'discardAtEndOfTurn' }
   /** Cursed Roots: Energy can't be attached from its owner's hand to this Pokemon. */
@@ -378,6 +404,8 @@ export interface PokemonInPlay {
   extraPrizes?: number;
   /** An effect Knocked it Out (Destined Fight): it is not "Knocked Out by damage from an attack". */
   knockedOutByEffect?: boolean;
+  /** Damage from attacks this Pokemon took in one turn (Juggernaut Horn: "damaged by an attack during your opponent's last turn"). */
+  attackDamageTaken?: { turn: number; amount: number };
 }
 
 export type PlayerId = 'player' | 'bot';
@@ -477,10 +505,12 @@ export interface GameState {
     heads: number;
     tails: number;
   };
-  /** Every Pokemon Knocked Out this game, in order (the bot counts its own). */
   /** Lasting effects of Trainers on a whole side (see SideEffect). */
   sideEffects?: SideEffect[];
-  knockedOutNames?: { player: PlayerId; name: string; turn?: number }[];
+  /** Every Pokemon Knocked Out this game, in order (the bot counts its own). `byAttack`: Knocked Out by damage from an attack (Retaliate and the like read the opponent's last turn). */
+  knockedOutNames?: { player: PlayerId; name: string; turn?: number; byAttack?: boolean }[];
+  /** The attacks that were used lately (the last few turns only), for "used X during your last turn" (Chaos Crawler). */
+  attackLog?: { player: PlayerId; name: string; turn: number }[];
   /** Which opponent deck each player brought, when known: the bot plays by its strategy. */
   deckNames?: Partial<Record<PlayerId, string>>;
   /**
