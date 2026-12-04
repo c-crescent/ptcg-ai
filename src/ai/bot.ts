@@ -34,6 +34,8 @@ import {
   attackCostOf,
   energyFrom,
   energyOn,
+  isFuture,
+  isTera,
   paysEnergyCost,
   retreatCostOf,
 } from '../engine/passives';
@@ -449,11 +451,14 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
       : -1;
     if (at >= 0) index = at;
   }
-  if (index >= 0 && held.targetType) {
+  if (index >= 0 && (held.targetType || held.targetRule)) {
     // Tail Generator: only Pokémon of one type; the Active one first, else the Benched one with the most Energy.
     const side = state.players[me];
     const fits = (pokemon: PokemonInPlay | null | undefined) =>
-      pokemon?.card.type === held.targetType;
+      !!pokemon &&
+      (held.targetType === undefined || pokemon.card.type === held.targetType) &&
+      (held.targetRule !== 'future' || isFuture(pokemon.card)) &&
+      (held.targetRule !== 'tera' || isTera(pokemon.card));
     if (fits(side.active))
       return { type: 'ResolveAttach', player: me, card: index, target: 'active' };
     let best = -1;

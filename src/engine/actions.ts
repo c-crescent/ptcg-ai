@@ -29,6 +29,8 @@ import {
   noteActiveHit,
   abilityWorking,
   effectiveHp,
+  isFuture,
+  isTera,
 } from './passives';
 import { hasTag, isBasicEnergy, isItemPokemon } from './helpers';
 import { mulberry32Step, shuffle } from './rng';
@@ -63,6 +65,7 @@ import {
   askBenchTrim,
   askPowerglass,
   ATTACK_EFFECTS,
+  SEARCH_HOOKS,
   beginEvolveChoice,
   deckSearch,
   evolveInPlay,
@@ -86,6 +89,7 @@ import type {
   PlayerId,
   PlayerState,
   PokemonInPlay,
+  SearchFollowUp,
   SetupState,
   TurnFlags,
   Attack,
@@ -659,6 +663,8 @@ function resolveAttach(
   const pokemon = target === 'active' ? owner.active : owner.bench[target];
   if (!pokemon) return false;
   if (held.targetType && pokemon.card.type !== held.targetType) return false;
+  if (held.targetRule === 'future' && !isFuture(pokemon.card)) return false;
+  if (held.targetRule === 'tera' && !isTera(pokemon.card)) return false;
   const cardId = held.cards[cardIndex];
   pokemon.energyCards.push(cardId);
   held.used.push(cardIndex);
@@ -702,6 +708,7 @@ function continueAfter(state: GameState, then: PendingChoice['then']): void {
   if (then?.kind === 'afterAttack') finishAttackStep(state, then.player);
   else if (then?.kind === 'afterTrim') afterAttack(state, then.player);
   else if (then?.kind === 'endTurn') finishTurn(state, then.player);
+  else if (then?.kind === 'search') beginSearch(state, then.search);
 }
 
 const attackKey = (cardName: string, attack: Attack): string => `${cardName}|${attack.name}`;
@@ -858,8 +865,11 @@ function performCopiedAttack(
 function finishAttackStep(state: GameState, player: PlayerId): void {
   const waiting = state.pendingChoice ?? state.pendingSearch ?? state.pendingAttach;
   if (waiting) {
-    // Knock Outs wait too: they are all resolved together once the attack has fully resolved.
-    waiting.then ??= { kind: 'afterAttack', player };
+    // Knock Outs wait too: they are all resolved together once the attack has fully resolved. With searches
+    // chained one after another it is the last of them that ends the attack.
+    let last: { then?: SearchFollowUp } = waiting;
+    while (last.then?.kind === 'search') last = last.then.search;
+    last.then ??= { kind: 'afterAttack', player };
     return;
   }
   const copied = state.copiedAttack;
@@ -1197,11 +1207,30 @@ export function canAttack(state: GameState, player: PlayerId): boolean {
     state.phase === 'main' &&
     state.turn === player &&
     !state.turnFlags.attacked &&
-    state.turnNumber !== 1 &&
+    (state.turnNumber !== 1 || firstTurnAttackExists(state, player)) &&
     active !== null &&
     !isImmobilized(active) && // Asleep and Paralyzed Pokemon cannot attack
     attackBlock(state, active) === null // nor one under "can't attack" (Eon Blade)
   );
+}
+
+/** "If you go first, you can use this attack during your first turn" (Quick Gift, Precocious Evolution, ...). */
+function isFirstTurnAttack(
+  state: GameState,
+  player: PlayerId,
+  attackIndex: number,
+  benchSource?: number,
+): boolean {
+  const active = state.players[player].active;
+  const declared = active ? declaredAttack(state, active, attackIndex, benchSource) : null;
+  return declared
+    ? ATTACK_EFFECTS[`${declared.tool ?? declared.source.card.name}|${declared.attack.name}`]
+        ?.firstTurn === true
+    : false;
+}
+
+function firstTurnAttackExists(state: GameState, player: PlayerId): boolean {
+  return [0, 1, 2, 3].some((index) => isFirstTurnAttack(state, player, index));
 }
 
 /** Why this player cannot use that attack right now, or null if they can (rulebook p.9, p.13, p.15). */
@@ -1212,7 +1241,8 @@ export function attackUnavailableReason(
   benchSource?: number,
 ): string | null {
   if (state.phase !== 'main' || state.turn !== player) return 'Not your turn';
-  if (state.turnNumber === 1) return "The first player can't attack on their first turn";
+  if (state.turnNumber === 1 && !isFirstTurnAttack(state, player, attackIndex, benchSource))
+    return "The first player can't attack on their first turn";
   const active = state.players[player].active;
   if (!active) return 'No Active Pokémon';
   if (isImmobilized(active)) {
@@ -1519,6 +1549,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
         count: taken.length > 1 ? 'any' : 'one',
         leftover: 'hand',
         used: [],
+        ...(search.attachRule ? { targetRule: search.attachRule } : {}),
         then: search.then,
       };
     }
@@ -1566,6 +1597,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   log(state, `${message}.`);
   if (search.rest === 'shuffle') log(state, `${player} shuffled their deck.`);
   state.pendingSearch = null;
+  if (search.hook && taken.length > 0) SEARCH_HOOKS[search.hook]?.(state, player, taken);
   // Held cards carry the follow-up with them until they are placed.
   if (state.pendingAttach) return true;
   if (search.then?.kind === 'search') beginSearch(state, search.then.search);

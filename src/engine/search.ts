@@ -15,6 +15,7 @@ export function matchesFilter(card: CardDef | undefined, filter: CardFilter): bo
   if (filter.evolution !== undefined && Boolean(card.evolvesFrom) !== filter.evolution)
     return false;
   if (filter.evolvesFrom && card.evolvesFrom !== filter.evolvesFrom) return false;
+  if (filter.resistance && card.resistance !== filter.resistance) return false;
   if (filter.noAbilities && (card.abilities ?? []).length > 0) return false;
   if (filter.noRuleBox && (card.supertype !== 'Pokemon' || hasRuleBox(card))) return false;
   if (filter.anyOf && !filter.anyOf.some((either) => matchesFilter(card, either))) return false;

@@ -11,12 +11,14 @@ import {
 import {
   ATTACK_EFFECTS,
   CHOICE_HANDLERS,
+  SEARCH_HOOKS,
   TRAINER_EFFECTS,
   type AttackEffect,
   type ChoiceHandler,
   type TrainerEffect,
 } from '../effects';
 
+import type { GameState, PlayerId } from '../types';
 import { effects as attach } from './attach';
 import { effects as healing } from './healing';
 import { effects as drawHand } from './drawHand';
@@ -36,6 +38,8 @@ import { effects as coinFlips } from './coinFlips';
 import { effects as damageScaling } from './damageScaling';
 import { effects as selfEffects } from './selfEffects';
 import { effects as discardPile } from './discardPile';
+import { effects as drawSearch } from './drawSearch';
+import { effects as handAttacks } from './handAttacks';
 
 /**
  * Card effects live in small files next to this one (`src/engine/cards/<group>.ts`), one per group of similar
@@ -49,6 +53,8 @@ export interface EffectModule {
   attacks?: Record<string, AttackEffect>;
   trainers?: Record<string, TrainerEffect>;
   choices?: Record<string, ChoiceHandler>;
+  /** What a search does once its cards are placed (see `PendingSearch.hook`). */
+  searchHooks?: Record<string, (state: GameState, player: PlayerId, taken: string[]) => void>;
   /** Abilities the player uses from play. */
   abilities?: Record<string, AbilityImplementation>;
   /** Abilities used from the hand. */
@@ -79,6 +85,8 @@ const MODULES: EffectModule[] = [
   damageScaling,
   selfEffects,
   discardPile,
+  drawSearch,
+  handAttacks,
 ];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {
@@ -93,6 +101,7 @@ export function registerEffects(module: EffectModule): void {
   merge(ATTACK_EFFECTS, module.attacks, 'attack');
   merge(TRAINER_EFFECTS, module.trainers, 'Trainer');
   merge(CHOICE_HANDLERS, module.choices, 'choice');
+  merge(SEARCH_HOOKS, module.searchHooks, 'search hook');
   merge(IMPLEMENTATIONS, module.abilities, 'Ability');
   merge(HAND_ABILITIES, module.handAbilities, 'hand Ability');
   merge(ON_PLAY_ABILITIES, module.onPlayAbilities, 'on-play Ability');

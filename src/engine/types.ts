@@ -92,6 +92,8 @@ export interface CardFilter {
   noRuleBox?: boolean;
   /** A Pokemon that evolves from the Pokemon of this name. */
   evolvesFrom?: string;
+  /** A Pokemon with this Resistance (Chirp: "Pokémon with [F] Resistance"). */
+  resistance?: EnergyType;
   /** true: only Pokemon with no Abilities. */
   noAbilities?: boolean;
   /** At least one of these must also match: "any combination of [G] Pokemon and Basic [G] Energy". */
@@ -126,6 +128,10 @@ export interface PendingSearch {
   deckOwner?: PlayerId;
   /** With destination 'attach': the Pokemon (Active or Bench slot) every card found is attached to. */
   attachTo?: 'active' | number;
+  /** With destination 'attach' and no `attachTo`: which Pokemon the cards may go on. */
+  attachRule?: AttachRule;
+  /** A hook (SEARCH_HOOKS) run once the cards taken are placed, when any were: "If you attached Energy in this way". */
+  hook?: string;
   /** What happens to the cards that were looked at and not taken. */
   rest: 'shuffle' | 'bottom' | 'shuffleBottom' | 'discard' | 'keep';
   /** "Reveal them": the cards taken are named in the log (the opponent sees them). */
@@ -238,8 +244,13 @@ export interface PendingAttach {
   benchOnly?: boolean;
   /** Only Pokemon of this type may be chosen (Tail Generator: "your [L] Pokémon"). */
   targetType?: EnergyType;
+  /** Only Future Pokemon (Peak Acceleration) or Tera Pokemon (Prism Charge) may be chosen. */
+  targetRule?: AttachRule;
   then?: SearchFollowUp;
 }
+
+/** A restriction on the Pokemon an Energy card may be attached to by an effect. */
+export type AttachRule = 'future' | 'tera';
 
 /** What a Tool does when its holder is Knocked Out by damage from an attack; it waits for the attack to finish. */
 export type KoTrigger =

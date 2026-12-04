@@ -420,3 +420,29 @@ without asking the owner.
   most as many cards as there are Energy cards attached to all of the opponent's Pokémon (counting cards, not what
   they provide), and the cards may only go on [L] Pokémon (new `targetType` of a held attach).
 - Regi Charge attaches straight to the attacking Pokémon.
+
+## Batch K: draw, search and the hand
+
+- "If you go first, you can use this attack during your first turn" (Delibird, Exeggcute, Raikou ex, Tapu Koko,
+  Volbeat) is a flag on the attack (`firstTurn`): only that attack is allowed on turn 1, the others still are not.
+- "You may draw cards until you have N cards" is asked before the attack as an add-on; the bot always says yes. "Draw
+  until you have N" draws nothing when the hand already has N or more.
+- Deck searches can always find nothing (the deck is hidden), so "you may search" and "search" play the same.
+  "Search ... and put them onto your Bench" takes Basic Pokémon only (Charjabug and Lampent are Stage 1, so their own
+  attacks find nothing to bench).
+- "Attach them to 1 of your Pokémon" (Flareon ex, Shaymin) asks for the Pokémon first, then searches; "in any way you
+  like" holds the cards and places them one by one. Peak Acceleration and Prism Charge only place on Future and Tera
+  Pokémon (new `attachRule`), and do not search when there is none in play. Jolting Charge is two searches, [G] then [L].
+  Kaleidowaltz is one search for up to 2 cards for each heads.
+- Okidogi ex is Poisoned only when the search attached at least 1 Energy (a search hook, `SEARCH_HOOKS`).
+- "Discard N cards from your hand. If you can't, this attack does nothing" (Ceruledge, Decidueye, Hydrapple) discards
+  before the damage; Basic Energy cards of a type are all alike, so no choice is asked.
+- **Simplified, because an add-on is a yes/no question asked before the attack:** "you may discard any number / up to
+  4 cards ... for N damage each" (Mega Clefable ex, Team Rocket's Honchkrow) and "you may attach any number of Basic [W]
+  Energy cards from your hand" (Gorebyss) are yes = all of them (up to 4 for Mega Clefable ex), no = none. Choosing a
+  number in between is not offered yet. Doublade reveals every Honedge, Doublade and Aegislash in the hand, since
+  revealing costs nothing.
+- Mega Greninja ex puts the first [W] Energy attached into the hand; Zarude puts all of them.
+- Team Rocket's Crobat ex: yes is asked before the attack; afterwards its Energy and Tools are discarded and the
+  Pokémon (with the cards it evolved from) goes to the hand.
+- Wicked Impact checks the name of the Supporter played from the hand this turn.

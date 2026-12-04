@@ -84,6 +84,9 @@ interface DeckSearchOptions {
   distinct?: PendingSearch['distinct'];
   modes?: PendingSearch['modes'];
   rest?: PendingSearch['rest'];
+  attachTo?: PendingSearch['attachTo'];
+  attachRule?: PendingSearch['attachRule'];
+  hook?: PendingSearch['hook'];
   then?: PendingSearch['then'];
 }
 
@@ -105,6 +108,9 @@ export function deckSearch(
     reveal: options.reveal,
     distinct: options.distinct,
     modes: options.modes,
+    ...(options.attachTo !== undefined ? { attachTo: options.attachTo } : {}),
+    ...(options.attachRule ? { attachRule: options.attachRule } : {}),
+    ...(options.hook ? { hook: options.hook } : {}),
     then: options.then,
   };
 }
@@ -1095,6 +1101,8 @@ export interface ChosenDamage {
 export interface AttackEffect {
   /** The damage ignores every effect on the Defending Pokemon (Destructive Drill); Weakness still applies. */
   ignoreDefenderEffects?: boolean;
+  /** "If you go first, you can use this attack during your first turn." */
+  firstTurn?: boolean;
   /** "This attack's damage isn't affected by Weakness" (Magnetic Burst). */
   ignoreWeakness?: boolean;
   /** "This attack's damage isn't affected by Weakness or Resistance" (Cosmic Beam). */
@@ -1288,7 +1296,7 @@ export function botTakesAddon(
 }
 
 /** Put the Active Pokemon and every card attached to it into its owner's hand (Tuck Tail). */
-function returnActiveToHand(state: GameState, player: PlayerId): void {
+export function returnActiveToHand(state: GameState, player: PlayerId): void {
   const owner = state.players[player];
   const active = owner.active;
   if (!active) return;
@@ -1507,6 +1515,10 @@ export function discardAllEnergy(state: GameState, player: PlayerId, pokemon: Po
   noteAttackDiscard(state, pokemon, gone);
   log(state, `${player} discarded ${gone.length} Energy from ${pokemon.card.name}.`);
 }
+
+/** What a search does once its cards are placed (`PendingSearch.hook`), given the cards taken. */
+export const SEARCH_HOOKS: Record<string, (state: GameState, player: PlayerId, taken: string[]) => void> =
+  {};
 
 export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   'Mega Lopunny ex|Gale Thrust': {
