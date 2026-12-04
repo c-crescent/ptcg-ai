@@ -159,7 +159,8 @@ const AttachContext = createContext<AttachContextValue>({
 const PopupContext = createContext<(target: PopupTarget) => void>(() => {});
 
 /** Opens the discard pile viewer for a player. */
-const DiscardContext = createContext<(owner: PlayerId) => void>(() => {});
+type PileZone = 'discard' | 'deck';
+const DiscardContext = createContext<(owner: PlayerId, zone?: PileZone) => void>(() => {});
 
 /** Opens the Stadium in play (its card, and its effect when it has one that can be used). */
 const StadiumContext = createContext<() => void>(() => {});
@@ -537,8 +538,15 @@ function Deck({ cards, owner }: { cards: string[]; owner: PlayerId }) {
       },
     });
   }, [cards, animations, owner, handShuffles]);
+  const replaying = useGameStore((s) => s.replaySession !== null);
+  const openPile = useContext(DiscardContext);
   return (
-    <Slot size={PILE_SIZE} attrs={{ 'data-deck': owner }}>
+    <Slot
+      size={PILE_SIZE}
+      attrs={{ 'data-deck': owner }}
+      // A replay shows every card, so the deck can be opened like the discard pile.
+      onClick={replaying ? () => openPile(owner, 'deck') : undefined}
+    >
       <CardBack />
       {shuffling ? null : <Count n={cards.length} />}
       {shuffleFx ? (
@@ -593,21 +601,25 @@ function EmptyPile() {
  */
 function DiscardPanel({
   owner,
+  zone,
   onClose,
   onCard,
   cardOpen,
 }: {
   owner: PlayerId;
+  zone: PileZone;
   onClose: () => void;
   onCard: (cardId: string) => void;
   /** A card detail popup is open on top; Escape should close that first, not this panel. */
   cardOpen: boolean;
 }) {
-  const cards = useGameStore((s) => s.state.players[owner].discard);
+  const cards = useGameStore((s) => s.state.players[owner][zone]);
+  const noun = zone === 'deck' ? 'deck' : 'discard pile';
   // A card effect asking for cards from this pile: it opens by itself, each card is its own tile and
   // the ones that can be picked are clicked directly.
   const { choice, picks, find, toggle } = useContext(ChoiceContext);
   const choosing = Boolean(
+    zone === 'discard' &&
     choice?.options.some((option) => option.kind === 'discard' && option.owner === owner),
   );
   const groups = useMemo(() => {
@@ -628,20 +640,20 @@ function DiscardPanel({
   return (
     <aside
       role="dialog"
-      aria-label={owner === 'player' ? 'Your discard pile' : "Opponent's discard pile"}
+      aria-label={`${owner === 'player' ? 'Your' : "Opponent's"} ${noun}`}
       className="fixed left-2 top-12 z-40 flex max-h-[calc(100vh-4rem)] flex-col rounded-xl border border-white/10 bg-surface/95 shadow-2xl"
       style={{ width: 'calc(3 * var(--cw) + 2 * 0.5rem + 1.5rem + 0.5rem)' }}
     >
       <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
         <h2 className="ui-eyebrow text-slate-300">
-          {owner === 'player' ? 'Your discard' : "Opponent's discard"}
+          {owner === 'player' ? 'Your' : "Opponent's"} {zone}
         </h2>
         <span className="text-xs text-slate-500">{cards.length}</span>
         {choosing ? null : (
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close discard pile"
+            aria-label={`Close ${noun}`}
             className="ml-auto flex h-6 w-6 items-center justify-center rounded-md border border-white/15 text-slate-300 hover:bg-white/10"
           >
             ×
@@ -671,7 +683,7 @@ function DiscardPanel({
           })}
         </div>
       ) : groups.length === 0 ? (
-        <p className="px-3 py-4 text-center text-xs text-slate-500">The discard pile is empty.</p>
+        <p className="px-3 py-4 text-center text-xs text-slate-500">The {noun} is empty.</p>
       ) : (
         <div className="flex min-h-0 flex-wrap content-start gap-2 overflow-y-auto p-3">
           {groups.map(([cardId, count]) => (
@@ -2179,18 +2191,20 @@ function GameMenu() {
               {animations ? '' : '✓'}
             </span>
           </button>
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={showBotHand}
-            onClick={() => setShowBotHand(!showBotHand)}
-            className="flex w-full items-center justify-between gap-2 border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
-          >
-            Show bot's hand and Prizes
-            <span aria-hidden className="text-amber-300">
-              {showBotHand ? '✓' : ''}
-            </span>
-          </button>
+          {!replaying && (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={showBotHand}
+              onClick={() => setShowBotHand(!showBotHand)}
+              className="flex w-full items-center justify-between gap-2 border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
+            >
+              Show bot's hand and Prizes
+              <span aria-hidden className="text-amber-300">
+                {showBotHand ? '✓' : ''}
+              </span>
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -2228,7 +2242,9 @@ function useBenchSpace() {
 }
 
 function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
-  const showBotHand = useGameStore((s) => s.showBotHand);
+  // A replay shows everything: both players' Prizes and the bot's hand face up.
+  const replaying = useGameStore((s) => s.replaySession !== null);
+  const showBotHand = useGameStore((s) => s.showBotHand) || replaying;
   const portrait = usePortrait();
   const player = useGameStore((s) => s.state.players[id]);
   const inSetup = useGameStore((s) => s.state.phase === 'setup');
@@ -2244,7 +2260,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
         <Prizes
           count={player.prizes.length}
           owner={id}
-          faceUp={showBotHand && !isMe ? player.prizes : undefined}
+          faceUp={showBotHand && (!isMe || replaying) ? player.prizes : undefined}
         />
       </SideStack>
       <div
@@ -3432,7 +3448,8 @@ function GameLog({ className }: { className: string }) {
 
 /** Testing aid (menu: "Show bot's hand and Prizes", which also turns the bot's Prize cards face up): the bot's hand face up, in the empty space right of the End Turn button. */
 function BotHandPeek() {
-  const show = useGameStore((s) => s.showBotHand);
+  const replaying = useGameStore((s) => s.replaySession !== null);
+  const show = useGameStore((s) => s.showBotHand) || replaying;
   const hand = useGameStore((s) => s.state.players.bot.hand);
   if (!show) return null;
   return (
@@ -3701,11 +3718,13 @@ export function BoardView() {
     setStadiumOpen(true);
   }, []);
   const closeStadium = useCallback(() => setStadiumOpen(false), []);
-  const [discardView, setDiscardView] = useState<PlayerId | null>(null);
+  const [discardView, setDiscardView] = useState<{ owner: PlayerId; zone: PileZone } | null>(null);
   const [discardCard, setDiscardCard] = useState<string | null>(null);
-  const openDiscard = useCallback((owner: PlayerId) => {
+  const openDiscard = useCallback((owner: PlayerId, zone: PileZone = 'discard') => {
     setHovered(null);
-    setDiscardView((current) => (current === owner ? null : owner));
+    setDiscardView((current) =>
+      current?.owner === owner && current.zone === zone ? null : { owner, zone },
+    );
   }, []);
   const closeDiscard = useCallback(() => setDiscardView(null), []);
   const closeDiscardCard = useCallback(() => setDiscardCard(null), []);
@@ -3773,7 +3792,8 @@ export function BoardView() {
                         <Hand />
                         {(choiceDiscardOwner ?? discardView) ? (
                           <DiscardPanel
-                            owner={(choiceDiscardOwner ?? discardView)!}
+                            owner={choiceDiscardOwner ?? discardView!.owner}
+                            zone={choiceDiscardOwner ? 'discard' : discardView!.zone}
                             onClose={closeDiscard}
                             onCard={(cardId) => {
                               setHovered(null);
@@ -3801,11 +3821,7 @@ export function BoardView() {
                     {discardCard ? (
                       <CardPopup
                         cardId={discardCard}
-                        note={
-                          discardView === 'bot'
-                            ? "In the opponent's discard pile"
-                            : 'In your discard pile'
-                        }
+                        note={`In ${discardView?.owner === 'bot' ? "the opponent's" : 'your'} ${discardView?.zone === 'deck' ? 'deck' : 'discard pile'}`}
                         imageHeight={previewHeight}
                         onClose={closeDiscardCard}
                       />
