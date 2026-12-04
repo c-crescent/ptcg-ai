@@ -701,3 +701,35 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   rule, that it can only be put into play this way (Hero's Spirit), is in Batch X.
 - **Grumpig, Kommo-o:** the cards looked at that are not attached are shuffled back into the deck; Kommo-o's go on [N]
   Pokémon only.
+
+## Batch U: Abilities that place damage counters, heal and switch
+
+- **Where:** activated and on-evolve ones in `cards/counterAbilities.ts`. The rest are rules: Pokémon Checkup Abilities in
+  `checkup.ts` (called from `pokemonCheckup`), damage reactions in `onActivePokemonDamaged`, Exploding Needles in
+  `koAbilities.ts`, Darkest Impulse in the `Evolve` action, Life-Locked (a `healDamage` blocker registered from
+  `passives.ts`, so every heal meets it) and Watchful Eye (`countersLocked`).
+- **Counters, not damage:** every counter placed here goes through `placeDamageCounters` with no attacker: no Weakness,
+  Resistance or damage prevention, and only what stops an Ability's effects on the Pokémon applies.
+- **Cursed Blast (Dusclops, Dusknoir):** the user is marked Knocked Out when the Ability is used and goes when the target
+  is chosen (the opponent takes its Prize card; no attack, so no Lillie's Pearl). The bot never uses it
+  (`BOT_HOLDS_ABILITIES`), nor Evidence Gathering, Sky Transport or Torrential Whirlpool (no plan for them yet).
+- **Mortal Shuriken:** the Energy is discarded when it is used (the cost), the target is chosen after. Active Spot only.
+- **Biting Spree:** 2 different Pokémon (all of them if the opponent has fewer), 2 counters on each.
+- **Torrential Whirlpool:** the opponent chooses their new Active Pokémon only if your own switch happened.
+- **Evidence Gathering:** the card goes on top of the deck and the old top card into the hand.
+- **Wafting Heal:** offered only when the Active Pokémon is a damaged [G] one; with Life-Locked nothing heals, so
+  nothing is discarded. The bot always says no (it keeps its Energy).
+- **Needly Armor style reactions** (Counterattack Quills, Automated Combat, Counterattacking Crest) work only while the
+  holder is the Defending Pokémon, even if it is Knocked Out. **Exploding Needles** needs the Active Maractus to be Knocked
+  Out by damage. **Spiteful Swirl** works from anywhere in play, once for each Spiritomb, when the Active [D] Pokémon
+  is damaged.
+- **Pokémon Checkup:** Magma Surge (+3, each Magmortar, anywhere) and Toxic Subjugation (+5, Active Pecharunt) are added
+  as the Burn / Poison damage is dealt. Freezing Shroud (1 counter on each Pokémon that has an Ability, except Froslass)
+  and Sand Stream (2 on each of the opponent's Basic Pokémon) come after the conditions and before the Knock Outs.
+  The texts don't say they don't stack, so each Froslass / Magmortar counts. "Has an Ability" is the printed Ability, even
+  if it is switched off.
+- **Darkest Impulse:** counted when a Pokémon is played from the hand with the `Evolve` action. **Simplification:**
+  Rare Candy and other effects that evolve are not counted.
+- **Life-Locked:** only the Pokémon in the Active Spot at that moment; a Pokémon that moves to the Bench can be healed.
+- **Watchful Eye:** stops every move of damage counters (Adrena-Brain, Strange Hacking and the other attacks that move
+  counters). Counters placed, healed or dealt are unaffected.

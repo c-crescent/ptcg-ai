@@ -6,7 +6,7 @@ group, a "batch", at a time. This page is the plan and the routine, so another a
 
 ## Status (2026-12-04)
 
-113 effects left (after Batch T; see the checklist for the attack / Ability split).
+88 effects left (after Batch U; see the checklist for the attack / Ability split).
 
 Done, one commit each: B1–B7 (Trainers, Fossils, devolving), C (Tools), D (Stadiums), E (Special Energy), F (Special
 Conditions), G (coin flips), H (damage scaling, 4daaaef), I (self-damage, heal, switch, e7f50c1), J (discard pile,
@@ -19,7 +19,8 @@ ignoring effects or Resistance, Stadium and Tool discards, Twin Shotels, copying
 on-play ones, `koAbilities.ts` and hooks in `actions.ts` for Knock Out Prize cards, saves and counter-attacks), S (25 draw / search / look-at-deck
 Abilities, `cards/drawSearchAbilities.ts`, with `PendingSearch.benchAny` and the `finalChain` Knock Out trigger), T (31 Energy
 acceleration Abilities and the cards grouped with them, `cards/energyAbilities.ts`, with move triggers, `AS_OFTEN`,
-`PendingAttach.targetTypes` / `targetPrefix` / `fromHand`, Knock Out hooks and `handReturnBlocked`).
+`PendingAttach.targetTypes` / `targetPrefix` / `fromHand`, Knock Out hooks and `handReturnBlocked`), U (25 damage counter, heal and switch
+Abilities: `cards/counterAbilities.ts`, `checkup.ts`, a `healDamage` blocker and `countersLocked`).
 
 Next, in this order. The group names are the checklist's headings, and the counts are from the checklist after
 Batch N:
@@ -31,7 +32,7 @@ Batch N:
 | R     | AB Triggers (on play, on evolve, KO)       | done (13)            | `cards/triggerAbilities.ts`     |
 | S     | AB Search / draw / look at deck            | done (25)            | `cards/drawSearchAbilities.ts`  |
 | T     | AB Energy acceleration                     | done (31)            | `cards/energyAbilities.ts`      |
-| U     | AB Damage counters / heal / switch         | 25                   |                                 |
+| U     | AB Damage counters / heal / switch         | done (25)            | `cards/counterAbilities.ts`     |
 | V     | AB Prevention / immunity                   | 23                   |                                 |
 | W     | AB Passive modifiers                       | 40                   |                                 |
 | X     | AB Other                                   | 25                   |                                 |

@@ -23,6 +23,7 @@ import {
   isEnergyType,
   noteActiveHit,
   abilityWorking,
+  countersLocked,
   handReturnBlocked,
   ownerOf,
   sailShielded,
@@ -2389,6 +2390,47 @@ export function onActivePokemonDamaged(
       );
     }
   }
+  // Counterattack Quills (Hop's Pincurchin ex), Automated Combat (Iron Jugulis), Counterattacking Crest (Mega Scrafty ex):
+  // counters on the Attacking Pokémon when this Active Pokémon is damaged, even if it was Knocked Out.
+  for (const [name, counters] of [
+    ['Counterattack Quills', 3],
+    ['Automated Combat', 3],
+    ['Counterattacking Crest', 5],
+  ] as const) {
+    if (!attacker || !abilityWorking(state, defender, name)) continue;
+    const side = state.players[attackerOwner];
+    const slot = side.active === attacker ? 'active' : side.bench.indexOf(attacker);
+    if (slot !== -1) {
+      placeDamageCounters(
+        state,
+        defenderOwner,
+        attackerOwner,
+        slot,
+        attacker,
+        counters,
+        null,
+        name,
+      );
+    }
+  }
+  // Spiteful Swirl (Spiritomb, in play anywhere): 1 counter on the Attacker when your Active [D] Pokémon is damaged.
+  if (attacker && defender.card.type === 'Darkness') {
+    const side = state.players[attackerOwner];
+    const slot = side.active === attacker ? 'active' : side.bench.indexOf(attacker);
+    for (const swirl of inPlay(state, defenderOwner)) {
+      if (slot === -1 || !abilityWorking(state, swirl, 'Spiteful Swirl')) continue;
+      placeDamageCounters(
+        state,
+        defenderOwner,
+        attackerOwner,
+        slot,
+        attacker,
+        1,
+        null,
+        'Spiteful Swirl',
+      );
+    }
+  }
   // Spiky Energy: 2 damage counters on the Attacking Pokemon, even if the holder was Knocked Out.
   if (attacker) {
     const side = state.players[attackerOwner];
@@ -3643,6 +3685,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       const from = pokemonAt(state, choice.player, slot);
       const to = optionPokemon(state, pick);
       if (!from || !to || pick.kind !== 'pokemon' || from.damageCounters === 0) return;
+      if (countersLocked(state)) return; // Watchful Eye
       // The Pokemon is healed even when the counters can't land (Battle Cage on a Benched Pokemon).
       from.damageCounters -= 1;
       const reason = countersPreventedReason(

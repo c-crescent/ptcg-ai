@@ -169,8 +169,13 @@ const BOT_PLAY_RULES: Record<string, (mine: number, theirs: number) => boolean> 
 const BOT_HOLDS_ABILITIES = new Set([
   'Subjugating Chains',
   DISCARD_FROM_PLAY,
-  // Knocks out its own Pokémon, which gives the opponent a Prize card.
+  // Knock out their own Pokémon, which gives the opponent a Prize card.
   'Overvolt Discharge',
+  'Cursed Blast',
+  // Swaps a card for an unknown one, and a free switch the bot has no plan for.
+  'Evidence Gathering',
+  'Sky Transport',
+  'Torrential Whirlpool',
   // Each player draws: it helps the opponent as much.
   'Alluring Light',
   'Alluring Wings',
@@ -598,6 +603,8 @@ function attachTarget(state: GameState, me: PlayerId, cardId: string): 'active' 
  */
 function botUsesAbility(state: GameState, me: PlayerId, key: string): boolean {
   if (key === 'Iron Leaves ex|Rapid Vernier') return false;
+  // Heals all damage but discards the Energy: the bot keeps its Energy.
+  if (key === 'Whimsicott|Wafting Heal') return false;
   // An on-play Ability follows the plan's `uses` rules too (Psychic Draw not into a deck-out).
   const plan = planFor(state, me);
   const card = CARD_LIST.find((found) => found.name === key.split('|')[0]);

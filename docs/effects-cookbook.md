@@ -169,6 +169,13 @@ card is paid for. The card waits in the play zone until its searches / choices a
 - A search whose cards go only to its hook: `destination: 'swap'` with `hook` (the hook also gets the search, so `attachTo` tells it which Pokémon): Palafin.
 - "When your Pokémon is Knocked Out by damage from an attack, its cards go to the hand": `queueKoTriggers` (actions.ts), which runs before the cards are discarded. "Put into the hand" effects of any kind check `handReturnBlocked(state, pokemon)` (Mentally Calm).
 
+**Batch U mechanisms** (one line each):
+
+- "During Pokémon Checkup, ...": `checkup.ts` (`poisonBonus` / `burnBonus` as the condition's damage is dealt, `checkupCounters` for the rest).
+- "Can't be healed": the blocker `healDamage` calls (set in passives.ts); heal only through `healDamage`. "Counters can't be moved": check `countersLocked(state)` before moving any.
+- Counters from an Ability on chosen opponent Pokémon: `counterChoice` and the `abilityCounters` handler (counterAbilities.ts). A Pokémon that Knocks itself Out with an Ability: `knockOutSelf` (energyAbilities.ts).
+- "If this Pokémon is damaged by an attack ... counters on the Attacker": a name and a count in `onActivePokemonDamaged` (effects.ts).
+
 ## Adding a card, step by step
 
 1. Add the entry in the right registry (above), in a module under `src/engine/cards/` (see `cards/registry.ts`: `EffectModule` has `attacks`, `trainers`, `choices`, `abilities`, `handAbilities`, `onPlayAbilities` and `stadiums`). Passive hooks still go in `passives.ts`. Afterwards run `node scripts/missing-effects.mjs --write` so the card leaves the allowlist. Reuse a recipe; do not copy rule logic into the reducer.

@@ -105,7 +105,7 @@ describe('Damp (Psyduck)', () => {
   const reason = (state: GameState) => abilityUnavailableReason(state, 'player', 0, 0);
 
   it('takes away Abilities that Knock Out their user, from either side and from the Bench', () => {
-    expect(reason(game(makeMon(plain), [dusknoir()]))).not.toContain('Damp');
+    expect(reason(game(makeMon(plain), [dusknoir()])) ?? '').not.toContain('Damp');
     expect(reason(game(makeMon(plain), [dusknoir(), psyduck()]))).toContain('Damp');
     expect(reason(game(makeMon(plain), [dusknoir()], psyduck()))).toContain('Damp');
   });

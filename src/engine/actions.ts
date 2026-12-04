@@ -1,5 +1,6 @@
 import './cards/registry';
 import { cloneState } from './clone';
+import { burnBonus, checkupCounters, poisonBonus } from './checkup';
 import { attackDamageDetail, dealAttackDamage, isKnockedOut } from './damage';
 import {
   discardStadium,
@@ -41,7 +42,12 @@ import {
   handReturnBlocked,
   heldTargetFits,
 } from './passives';
-import { abilityExtraPrizes, abilityPrizeReduction, faintingSpell } from './koAbilities';
+import {
+  abilityExtraPrizes,
+  abilityPrizeReduction,
+  explodingNeedles,
+  faintingSpell,
+} from './koAbilities';
 import {
   hasTag,
   isBasicEnergy,
@@ -86,6 +92,7 @@ import {
   SEARCH_HOOKS,
   beginEvolveChoice,
   deckSearch,
+  placeDamageCounters,
   evolveInPlay,
   type AttackContext,
   type AttackEffect,
@@ -427,6 +434,21 @@ export function knockOutPrizes(
 }
 
 /**
+ * Darkest Impulse (Team Rocket's Ampharos): whenever the opponent plays a Pokémon from their hand to evolve one of
+ * theirs, 4 damage counters on it; it doesn't stack. (Evolving by Rare Candy or a search isn't counted: see rulings.md.)
+ */
+function darkestImpulse(state: GameState, player: PlayerId, evolved: PokemonInPlay): void {
+  if (
+    !inPlay(state, other(player)).some((found) => abilityWorking(state, found, 'Darkest Impulse'))
+  )
+    return;
+  const side = state.players[player];
+  const slot = side.active === evolved ? 'active' : side.bench.indexOf(evolved);
+  if (slot !== -1)
+    placeDamageCounters(state, other(player), player, slot, evolved, 4, null, 'Darkest Impulse');
+}
+
+/**
  * Durable Body: a Pokemon that would be Knocked Out by damage from an attack flips a coin; on heads it stays
  * with 10 HP left. Returns true when it was saved.
  */
@@ -597,7 +619,10 @@ function resolveKnockOut(
       briar +
       abilityExtraPrizes(state, attackerId, knockedOut, byDamage, true),
   );
-  if (byDamage) faintingSpell(state, knockedOut, attackerId);
+  if (byDamage) {
+    faintingSpell(state, knockedOut, attackerId);
+    explodingNeedles(state, knockedOut, attackerId);
+  }
   if (victim.bench.length > 0 && !state.pendingPromotions.includes(victimId)) {
     state.pendingPromotions.push(victimId);
   }
@@ -1120,12 +1145,14 @@ function pokemonCheckup(state: GameState, endingPlayer: PlayerId): void {
       const counters = (pokemon.poisonCounters ?? 1) + jungle;
       pokemon.damageCounters += counters;
       log(state, `${id}'s ${pokemon.card.name} is hurt by poison (${counters * 10} damage).`);
+      poisonBonus(state, id, pokemon);
     }
   }
   for (const { id, pokemon } of actives()) {
     if (pokemon.status.includes('Burned')) {
       pokemon.damageCounters += 2;
       log(state, `${id}'s ${pokemon.card.name} is hurt by its burn (20 damage).`);
+      burnBonus(state, id, pokemon);
       if (flipCoinLogged(state) === 'heads') {
         removeStatus(pokemon, 'Burned');
         log(state, `${id}'s ${pokemon.card.name} recovered from its burn.`);
@@ -1151,6 +1178,7 @@ function pokemonCheckup(state: GameState, endingPlayer: PlayerId): void {
     }
   }
 
+  checkupCounters(state);
   for (const id of order) resolveKnockOut(state, id, other(id));
 }
 
@@ -2073,6 +2101,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       // The new card didn't move to the Active Spot, even if the one under it did.
       pokemon.movedActiveTurn = undefined;
       clearStatus(pokemon, stadiumName(next) === 'Dizzying Valley');
+      darkestImpulse(next, action.player, pokemon);
       offerOnPlayAbility(next, action.player, action.target, 'evolve');
       break;
     }

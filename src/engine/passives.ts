@@ -6,6 +6,7 @@ import {
   isBasicEnergyOfType,
   isBasicPokemon,
   other,
+  setHealBlocker,
   stadiumName,
 } from './helpers';
 import {
@@ -752,4 +753,21 @@ export function handReturnBlocked(state: GameState, pokemon: PokemonInPlay): boo
   const owner = ownerOf(state, pokemon);
   if (!owner) return false;
   return inPlay(state, other(owner)).some((found) => abilityWorking(state, found, 'Mentally Calm'));
+}
+
+/**
+ * Life-Locked (Yveltal): "Your opponent's Active Pokémon can't be healed." Registered with `healDamage`, so every heal
+ * in the engine meets it.
+ */
+setHealBlocker((state, pokemon) => {
+  const owner = ownerOf(state, pokemon);
+  if (!owner || state.players[owner].active?.instanceId !== pokemon.instanceId) return false;
+  return inPlay(state, other(owner)).some((found) => abilityWorking(state, found, 'Life-Locked'));
+});
+
+/** Watchful Eye (Patrat): damage counters on every Pokémon, both players', can't be moved to other Pokémon. */
+export function countersLocked(state: GameState): boolean {
+  return (['player', 'bot'] as const).some((id) =>
+    inPlay(state, id).some((pokemon) => abilityWorking(state, pokemon, 'Watchful Eye')),
+  );
 }

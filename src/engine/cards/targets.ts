@@ -33,6 +33,7 @@ import {
   damagePreventedReason,
   effectiveHp,
   energyFrom,
+  countersLocked,
   energyOn,
   isEnergyType,
   ownerOf,
@@ -612,6 +613,10 @@ function moveCounters(
 ): void {
   const moved = Math.min(count, from.damageCounters);
   if (moved <= 0) return;
+  if (countersLocked(state)) {
+    log(state, `${source}: damage counters can't be moved (Watchful Eye).`);
+    return;
+  }
   from.damageCounters -= moved;
   to.damageCounters += moved;
   log(state, `${source} moved ${moved} damage counters from ${from.card.name} to ${to.card.name}.`);

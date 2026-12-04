@@ -1,4 +1,5 @@
 import { flipCoinLogged, hasTag, inPlay, isBasicPokemon, log, other } from './helpers';
+import { placeDamageCounters } from './effects';
 import { abilityWorking, effectiveHp, ownerOf } from './passives';
 import type { GameState, PlayerId, PokemonInPlay } from './types';
 
@@ -87,4 +88,27 @@ export function faintingSpell(
   );
   attacker.knockedOutByEffect = true;
   log(state, `Fainting Spell: ${attacker.card.name} is Knocked Out.`);
+}
+
+/**
+ * Exploding Needles (Maractus): when it is Knocked Out in the Active Spot by damage from an attack, 6 damage counters on
+ * the Attacking Pokémon.
+ */
+export function explodingNeedles(
+  state: GameState,
+  victim: PokemonInPlay,
+  attackerOwner: PlayerId,
+): void {
+  const attacker = state.players[attackerOwner].active;
+  if (!attacker || !abilityWorking(state, victim, 'Exploding Needles')) return;
+  placeDamageCounters(
+    state,
+    other(attackerOwner),
+    attackerOwner,
+    'active',
+    attacker,
+    6,
+    null,
+    'Exploding Needles',
+  );
 }

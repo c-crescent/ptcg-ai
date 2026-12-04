@@ -191,7 +191,7 @@ const needsDeck = (state: GameState, player: PlayerId): string | null =>
   state.players[player].deck.length > 0 ? null : 'Your deck is empty';
 
 /** Mark a Pokémon Knocked Out by an effect (no attack damage: no Lillie's Pearl and the like). */
-function knockOutSelf(state: GameState, pokemon: PokemonInPlay): void {
+export function knockOutSelf(state: GameState, pokemon: PokemonInPlay): void {
   pokemon.damageCounters = Math.max(
     pokemon.damageCounters,
     Math.ceil(effectiveHp(state, pokemon) / 10),

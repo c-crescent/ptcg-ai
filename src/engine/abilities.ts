@@ -14,7 +14,13 @@ import {
   other,
   DISCARD_FROM_PLAY,
 } from './helpers';
-import { abilitiesActive, abilityOffReason, onPutOnBench, hasEnergyType } from './passives';
+import {
+  abilitiesActive,
+  abilityOffReason,
+  countersLocked,
+  onPutOnBench,
+  hasEnergyType,
+} from './passives';
 import {
   adrenaTargets,
   deckSearch,
@@ -185,6 +191,7 @@ IMPLEMENTATIONS['Munkidori|Adrena-Brain'] = {
     if (!munkidori || !hasEnergyType(state, munkidori, 'Darkness')) {
       return 'Needs a [D] Energy attached to this Pokémon';
     }
+    if (countersLocked(state)) return "Damage counters can't be moved (Watchful Eye)";
     if (!inPlay(state, ctx.player).some((pokemon) => pokemon.damageCounters > 0)) {
       return 'None of your Pokémon have damage counters';
     }

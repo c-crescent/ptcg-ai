@@ -84,8 +84,15 @@ export function shuffleHandIntoDeck(state: GameState, player: PlayerId): void {
   (state.handShuffles ??= {})[player] = (state.handShuffles[player] ?? 0) + 1;
 }
 
+let healBlocker: ((state: GameState, pokemon: PokemonInPlay) => boolean) | null = null;
+/** Registered by passives.ts: whether something stops this Pokémon from being healed (Life-Locked). */
+export function setHealBlocker(blocker: typeof healBlocker): void {
+  healBlocker = blocker;
+}
+
 /** Heal up to `amount` damage (in HP) from a Pokemon. Returns how much was actually healed. */
 export function healDamage(state: GameState, pokemon: PokemonInPlay, amount: number): number {
+  if (healBlocker?.(state, pokemon)) return 0;
   // Legendary Trench: whenever a Pokemon (either player's) is healed, the amount healed is doubled.
   const doubled = stadiumName(state) === 'Legendary Trench' ? amount * 2 : amount;
   const healed = Math.min(pokemon.damageCounters * 10, doubled);
