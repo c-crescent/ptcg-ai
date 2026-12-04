@@ -820,6 +820,7 @@ function performAttack(
       ...(effect?.damage ? { damage: effect.damage(context) } : {}),
       ...(effect?.ignoreDefenderEffects ? { ignoreDefenderEffects: true } : {}),
       ...(effect?.ignoreWeakness ? { ignoreWeakness: true } : {}),
+      ...(effect?.ignoreResistance ? { ignoreResistance: true } : {}),
       ...(effect?.ignoreWeaknessAndResistance
         ? { ignoreWeakness: true, ignoreResistance: true }
         : {}),

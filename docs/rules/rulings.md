@@ -592,3 +592,22 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Doubt** Devolving (Espeon ex, Espeon): each evolved Pokémon, Active and Bench, loses its top Evolution card (to the deck for Amazez, to the hand for Miraculous Shine); a Pokémon protected from the attack's effects is skipped; damage left on it may Knock it Out afterwards.
 - Palafin, Vanguard Punch: the self-damage counters are counted when the effect resolves.
 - Bench discard (Jolteon ex, Team Rocket's Mewtwo ex): the Energy is discarded first, the optional extra only when the bot sees a Knock Out.
+
+## Batch Q: other attacks
+
+- **"Isn't affected by any effects on your opponent's Active Pokémon"** (Sonic Edge, Shred, Superb Scissors, ...): the
+  existing `ignoreDefenderEffects`, as for Destructive Drill. Lasting effects on the Defending Pokémon (damage reduction,
+  "takes more damage", prevention from `preventAll` / `preventDamageFrom`) are skipped; Weakness and Resistance still
+  apply unless the card says so (Demolish, Swift, Nebula Beam), and Abilities and Tools still reduce damage.
+- **Twin Shotels**: the same flag for both targets. On a Benched target it skips the lasting reductions; damage
+  prevention that applies to Benched Pokémon (Tera rule, Abilities, Stadiums) is still checked. Simplification: Tools
+  that reduce damage are also skipped for the Benched target.
+- **Discard a Stadium in play** (Blazing Destruction, Gaia Crush, Trimming Mower): the Stadium goes to the pile of the
+  player who played it, whoever uses the attack. Nothing happens with no Stadium in play.
+- **"Before doing damage, discard all Pokémon Tools"** (Gnaw Through, Scrape Off): stopped by effect prevention
+  (Mist Energy), like N's Joltik.
+- **Cleaning Up**: "up to 2", so the player may take 0, 1 or 2, from any of the opponent's Pokémon (Active or Benched).
+  Effect prevention is not checked for Benched Pokémon.
+- **Aroma Shot**: recovers after the damage, including Poison counters beyond 1.
+- **Metronome, Foul Play, Gemstone Mimicry**: the options are the Defending Pokémon's attacks, except one with the
+  copying attack's own name (it would only ask again). Gemstone Mimicry does nothing unless the Defending Pokémon is Tera.

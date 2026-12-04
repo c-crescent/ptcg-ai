@@ -1138,6 +1138,8 @@ export interface AttackEffect {
   unavailable?: (state: GameState, player: PlayerId) => string | null;
   /** "This attack's damage isn't affected by Weakness" (Magnetic Burst). */
   ignoreWeakness?: boolean;
+  /** "This attack's damage isn't affected by Resistance" (Rock Tumble). */
+  ignoreResistance?: boolean;
   /** "This attack's damage isn't affected by Weakness or Resistance" (Cosmic Beam). */
   ignoreWeaknessAndResistance?: boolean;
   /** Something the player may choose to add to the attack, asked before it is carried out. */
@@ -1254,6 +1256,7 @@ export function estimateAttackDamage(
     ...attack,
     damage,
     ...(effect?.ignoreDefenderEffects ? { ignoreDefenderEffects: true } : {}),
+    ...(effect?.ignoreResistance ? { ignoreResistance: true } : {}),
     ...(effect?.ignoreWeaknessAndResistance
       ? { ignoreWeakness: true, ignoreResistance: true }
       : {}),
@@ -2771,8 +2774,16 @@ export function dealChosenDamage(
     damage: base,
     attack: attackName,
     noWeakness,
+    ignoreEffects,
     source,
-  }: { damage: number; attack: string; noWeakness?: boolean; source: string },
+  }: {
+    damage: number;
+    attack: string;
+    noWeakness?: boolean;
+    /** "isn't affected by any effects on that Pokémon" (Twin Shotels): lasting reductions and the like are skipped. */
+    ignoreEffects?: boolean;
+    source: string;
+  },
 ): number {
   const attacker = state.players[player].active;
   const prevented = damagePreventedReason(state, player, owner, slot, target, attacker);
@@ -2788,6 +2799,7 @@ export function dealChosenDamage(
     cost: [],
     damage: base,
     ...(noWeakness ? { ignoreWeakness: true, ignoreResistance: true } : {}),
+    ...(ignoreEffects ? { ignoreDefenderEffects: true } : {}),
   };
   // Weakness and Resistance apply only to an opponent's Active Pokemon; Growl on the attacker counts anywhere.
   const against = owner !== player;
@@ -2797,7 +2809,13 @@ export function dealChosenDamage(
     ({ damage, berries } = attackDamageDetail(attack, attacker, target, state));
   } else {
     // Benched Pokemon of either player take the reductions that apply to them; an Active hurting itself does not.
-    ({ damage, berries } = chosenHitDamage(state, attacker, target, base, slot !== 'active'));
+    ({ damage, berries } = chosenHitDamage(
+      state,
+      attacker,
+      target,
+      base,
+      slot !== 'active' && !ignoreEffects,
+    ));
   }
   dealAttackDamage(state, owner, target, damage, berries);
   if (damage > 0) (state.attackHits ??= []).push({ instanceId: target.instanceId, damage });
@@ -3800,6 +3818,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
         attack: String(choice.data?.attack ?? choice.source),
         // "This damage isn't affected by Weakness or Resistance" (Oil Salvo).
         noWeakness: Boolean(choice.data?.noWeakness),
+        ignoreEffects: Boolean(choice.data?.ignoreEffects),
         source: choice.source,
       });
     },

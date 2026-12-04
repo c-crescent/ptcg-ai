@@ -93,6 +93,8 @@ interface TargetOptions {
   only?: (pokemon: PokemonInPlay) => boolean;
   /** "This damage isn't affected by Weakness or Resistance." */
   noWeakness?: boolean;
+  /** "...or by any effects on those Pokémon" (Twin Shotels). */
+  ignoreEffects?: boolean;
 }
 
 /**
@@ -104,7 +106,7 @@ function askTargets(
   damage: Damage,
   count: number,
   from: ChosenDamage['from'],
-  { only, noWeakness }: TargetOptions,
+  { only, noWeakness, ignoreEffects }: TargetOptions,
 ): void {
   const { state, player, opponent, attacker, attack } = ctx;
   const amount = typeof damage === 'function' ? damage(state, attacker) : damage;
@@ -126,7 +128,11 @@ function askTargets(
     max: n,
     // Several: each pick is dealt with by the same code as one (Kyurem's Trifrost).
     handler: n === 1 ? 'attackTarget' : 'trifrost',
-    data: { ...base.data, ...(noWeakness ? { noWeakness: 1 } : {}) },
+    data: {
+      ...base.data,
+      ...(noWeakness ? { noWeakness: 1 } : {}),
+      ...(ignoreEffects ? { ignoreEffects: 1 } : {}),
+    },
   });
 }
 
@@ -153,7 +159,7 @@ function targets(
 }
 
 /** "This attack (also) does `damage` to `count` of your opponent's Pokémon / Benched Pokémon." */
-const hits = (
+export const hits = (
   damage: Damage,
   count: number,
   from: ChosenDamage['from'],

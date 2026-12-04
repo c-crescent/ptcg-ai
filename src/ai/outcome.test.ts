@@ -116,6 +116,7 @@ describe('chosen damage', () => {
       'Thunderburst Storm',
       'Torrential Pump',
       'Trifrost',
+      'Twin Shotels',
       'Wide Blast',
     ]);
   });
@@ -161,6 +162,7 @@ describe('chosen damage', () => {
     expect(noWeakness.map((key) => key.split('|')[1]).sort()).toEqual([
       'Severe Squall',
       'Sonic Peridot',
+      'Twin Shotels',
     ]);
     eachRow(noWeakness, (key) => {
       const [name, attack] = key.split('|');

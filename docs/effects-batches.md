@@ -6,7 +6,7 @@ group, a "batch", at a time. This page is the plan and the routine, so another a
 
 ## Status (2026-12-04)
 
-205 effects left (after Batch P part 2; see the checklist for the attack / Ability split).
+182 effects left (after Batch Q; see the checklist for the attack / Ability split).
 
 Done, one commit each: B1–B7 (Trainers, Fossils, devolving), C (Tools), D (Stadiums), E (Special Energy), F (Special
 Conditions), G (coin flips), H (damage scaling, 4daaaef), I (self-damage, heal, switch, e7f50c1), J (discard pile,
@@ -14,7 +14,8 @@ Conditions), G (coin flips), H (damage scaling, 4daaaef), I (self-damage, heal, 
 f6df5bc), N (the opponent's hand and deck, `cards/disruption.ts`), O (lasting effects, dcf62ed and
 2b9ab59, `cards/lastingAttacks.ts`), P part 1 (chosen-target and Bench damage, damage counters, 96 attacks,
 `cards/targets.ts`), P part 2 (the other 57: spread and Bench damage, gusting, moving Energy and counters, retaliation,
-Poison amounts, devolving, shuffling Pokémon away; P is done).
+Poison amounts, devolving, shuffling Pokémon away; P is done), Q (23 other attacks, `cards/otherAttacks.ts`:
+ignoring effects or Resistance, Stadium and Tool discards, Twin Shotels, copying the Defending Pokémon's attack).
 
 Next, in this order. The group names are the checklist's headings, and the counts are from the checklist after
 Batch N:
@@ -22,7 +23,7 @@ Batch N:
 | Batch | Checklist group                            | Cards                | Module to create                 |
 | ----- | ------------------------------------------ | -------------------- | -------------------------------- |
 | P     | AT Chosen-target / Bench / counters damage | done (P1 96 + P2 57) | `cards/targets.ts` and siblings  |
-| Q     | AT Other                                   | 23                   | `cards/otherAttacks.ts`          |
+| Q     | AT Other                                   | done (23)            | `cards/otherAttacks.ts`          |
 | R     | AB Triggers (on play, on evolve, KO)       | 13                   | Abilities modules, one per batch |
 | S     | AB Search / draw / look at deck            | 25                   |                                  |
 | T     | AB Energy acceleration                     | 32                   |                                  |
