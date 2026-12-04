@@ -19,6 +19,16 @@ Example: one effects batch.
 5. **Haiku:** run `npm run check`, the bot-vs-bot tests and `missing-effects.mjs --write`. Report only the failures.
 6. **Lead:** merge the work, record new rulings in `docs/rules/rulings.md`, then commit and push.
 
+## Testing while building
+
+The full `npm run check` takes about 15 seconds because of the bot-vs-bot games. Builders don't rerun it after every fix:
+
+1. **While building:** run only the related test files (`npx vitest run src/engine/<name>.test.ts …`) and `npm run typecheck`.
+2. **At the end:** run `npm run check` once in full, with the bot-vs-bot games included. Fix what fails and run it again until it passes.
+3. **Never skip, disable or loosen a test to get a pass.** The lead commits only after a full pass.
+
+Put this routine in every builder brief.
+
 ## Rules
 
 - Briefs must stand alone. Name the files, the mechanism, the tests expected and the commands to run, and point the agent to `CLAUDE.md`.
