@@ -412,7 +412,11 @@ function resolveKnockOut(
   victim.discard.push(...knockedOut.tools);
   victim.active = null;
   state.knockedOutTurn[victimId] = state.turnNumber;
-  (state.knockedOutNames ??= []).push({ player: victimId, name: knockedOut.card.name });
+  (state.knockedOutNames ??= []).push({
+    player: victimId,
+    name: knockedOut.card.name,
+    turn: state.turnNumber,
+  });
 
   const byDamage = byAttack && !knockedOut.knockedOutByEffect;
   // Briar: 1 more Prize card when a Tera Pokemon's attack damage did this.
@@ -452,7 +456,11 @@ function resolveBenchKnockOuts(
     );
     victim.bench.splice(index, 1);
     state.knockedOutTurn[victimId] = state.turnNumber;
-    (state.knockedOutNames ??= []).push({ player: victimId, name: pokemon.card.name });
+    (state.knockedOutNames ??= []).push({
+      player: victimId,
+      name: pokemon.card.name,
+      turn: state.turnNumber,
+    });
     takePrizes(state, attackerId, prizesFor(state, pokemon, byAttack));
   }
   return knockedOut;
@@ -766,6 +774,22 @@ function resolveWinners(state: GameState): boolean {
     log(state, `${state.winner} wins!`);
   }
   return true;
+}
+
+/**
+ * A card effect (Scoop Up Cyclone, Teleporter) that took a Pokemon away without a Knock Out: a player left with no
+ * Pokemon in play loses, one with no Active Pokemon but a Bench chooses a new one.
+ */
+function settleEmptiedBoard(state: GameState): void {
+  if (state.phase !== 'main') return;
+  const empty = Object.values(state.players).some(
+    (side) => !side.active && side.bench.length === 0,
+  );
+  if (!empty && state.pendingPromotions.length === 0) return;
+  if (resolveWinners(state)) return;
+  if (state.pendingPromotions.length > 0) {
+    pauseForPromotion(state, { kind: 'continue', player: state.turn });
+  }
 }
 
 /**
@@ -1763,6 +1787,7 @@ export function applyAction(state: GameState, action: Action): GameState {
   // A change of Stadium is completed, its Bench discards included, before Knock Outs are checked.
   if (idle() && next.stadium !== state.stadium) trimBenches(next, first);
   if (idle()) settleKnockOuts(next);
+  if (idle()) settleEmptiedBoard(next);
   if (idle()) trimBenches(next, first);
   settlePlayZone(next);
   clearBenchStatus(next); // Benched Pokemon never keep Special Conditions

@@ -103,6 +103,27 @@ export function hasRuleBox(card: CardDef): boolean {
   return /( V| VMAX| VSTAR| V-UNION| GX| EX|-GX|-EX)$/.test(card.name);
 }
 
+/**
+ * The Paradox Pokémon with the Ancient trait. The card data has no marker for it, so they are listed by name
+ * (every printing, and the ex versions).
+ */
+const ANCIENT = new Set([
+  'Great Tusk',
+  'Scream Tail',
+  'Brute Bonnet',
+  'Flutter Mane',
+  'Slither Wing',
+  'Sandy Shocks',
+  'Roaring Moon',
+  'Koraidon',
+  'Walking Wake',
+  'Gouging Fire',
+  'Raging Bolt',
+]);
+export function isAncient(card: CardDef): boolean {
+  return card.supertype === 'Pokemon' && ANCIENT.has(card.name.replace(/ ex$/, ''));
+}
+
 /** Discard the Stadium in play (both halves of a Legendary Stadium) to the pile of the player who played it. */
 export function discardStadium(state: GameState): void {
   if (state.stadium !== null && state.stadiumOwner !== null) {

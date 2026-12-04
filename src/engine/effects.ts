@@ -2305,7 +2305,7 @@ export function botChoicePicks(state: GameState, choice: PendingChoice): number[
 }
 
 /** Switch the Active Pokemon with a Benched one (an effect, not a retreat): the old Active loses its conditions. */
-function swapWithActive(state: GameState, owner: PlayerId, benchSlot: number): void {
+export function swapWithActive(state: GameState, owner: PlayerId, benchSlot: number): void {
   const side = state.players[owner];
   const incoming = side.bench[benchSlot];
   if (!incoming) return;
@@ -2324,7 +2324,7 @@ const slotOf = (option: ChoiceOption): 'active' | number =>
   option.kind === 'pokemon' || option.kind === 'energy' ? option.slot : 'active';
 
 /** Lowest remaining HP first: the Pokemon an attack or Boss's Orders is most likely to finish off. */
-function weakestFirst(state: GameState, choice: PendingChoice): number[] {
+export function weakestFirst(state: GameState, choice: PendingChoice): number[] {
   const order = choice.options
     .map((option, index) => ({ index, hp: remainingHp(optionPokemon(state, option)!, state) }))
     .sort((a, b) => a.hp - b.hp);
@@ -2513,7 +2513,7 @@ function rareCandyCards(state: GameState, player: PlayerId, pokemon: PokemonInPl
   });
 }
 
-const handValue = (cardId: string): number => {
+export const handValue = (cardId: string): number => {
   const card = CARD_DB[cardId];
   if (card?.supertype === 'Energy') return 0;
   if (card?.supertype === 'Trainer') return 1;
@@ -2521,7 +2521,7 @@ const handValue = (cardId: string): number => {
 };
 
 /** How good a Benched Pokemon is as a new Active: can attack soon, has Energy and HP, is cheap to lose. */
-function newActiveScore(state: GameState, pokemon: PokemonInPlay): number {
+export function newActiveScore(state: GameState, pokemon: PokemonInPlay): number {
   const attacks = pokemon.card.attacks ?? [];
   const energy = energyOn(state, pokemon).length;
   const bestAffordable = attacks.reduce(

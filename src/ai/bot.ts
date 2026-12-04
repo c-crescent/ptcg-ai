@@ -124,7 +124,35 @@ const BOT_HOLDS = new Set([
   // Heals the player's Pokémon too, and Super Potion throws an Energy away: no plan for them yet.
   'Grisham',
   'Super Potion',
+  // Only mills its own deck.
+  'Hole-Digging Shovel',
+  // Switching and gusting cards: the bot has no plan for them yet (like Switch and Surfer).
+  'Pokémon Catcher',
+  'Prime Catcher',
+  'Repel',
+  'Scramble Switch',
+  'Scoop Up Cyclone',
+  'Dark Bell',
+  "Team Rocket's Venture Bomb",
+  "Team Rocket's Giovanni",
+  "Lisia's Appeal",
+  "Zinnia's Trust",
 ]);
+
+/**
+ * Hand-disruption and hand-reset cards the bot plays only when a simple rule says so (hand sizes with the card
+ * itself already out of the hand). Cards not listed here are played whenever the rules allow.
+ */
+const BOT_PLAY_RULES: Record<string, (mine: number, theirs: number) => boolean> = {
+  Harlequin: (mine, theirs) => mine <= 3 || theirs >= 6,
+  Lucian: (mine) => mine <= 3,
+  'Hand Trimmer': (mine, theirs) => theirs >= 7 && mine <= 5,
+  'Meddling Memo': (_, theirs) => theirs >= 6,
+  "Xerosic's Machinations": (_, theirs) => theirs >= 6,
+  Carmine: (mine) => mine <= 4,
+  Lacey: (mine) => mine <= 3,
+  "Team Rocket's Archer": (mine) => mine <= 3,
+};
 /** Abilities the bot leaves alone for now: it would switch out and Poison its own Pokemon every turn. */
 const BOT_HOLDS_ABILITIES = new Set(['Subjugating Chains']);
 
@@ -982,7 +1010,13 @@ function playableTrainers(
     if (searchForLater(state, me, plan, id)) return false;
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
-      (CARD_DB[id].name in TRAINER_EFFECTS && !BOT_HOLDS.has(CARD_DB[id].name))
+      (CARD_DB[id].name in TRAINER_EFFECTS &&
+        !BOT_HOLDS.has(CARD_DB[id].name) &&
+        (BOT_PLAY_RULES[CARD_DB[id].name]?.(
+          state.players[me].hand.length - 1,
+          state.players[other(me)].hand.length,
+        ) ??
+          true))
     );
   };
   return state.players[me].hand.filter(

@@ -160,3 +160,52 @@ without asking the owner.
 - Lumiose Galette removes "a" Special Condition: the player picks one when there are several. Pokémon Center Lady
   removes all of them.
 - The bot holds Grisham (it heals the player too) and Super Potion (it throws an Energy away) for now.
+
+## Batch B2: draw, discard and hand-shuffle Trainers
+
+- The card being played has left the hand for its effect ("draw until you have 5" counts the other cards), but it is
+  still in the hand when the game checks whether it can be played: every availability check counts the others.
+- A card that would do nothing can't be played (owner decision): "draw until" cards with enough cards already, a
+  draw with an empty deck, Hand Trimmer and Xerosic's Machinations when the opponent has no cards to discard (Hand
+  Trimmer is checked on the opponent's hand only), Meddling Memo with an empty opponent hand, Awakening Drum with no
+  Ancient Pokémon, Morty's Conviction with no opposing Bench, Gwynn with no Pokémon without a Rule Box.
+- Ancient Pokémon: the data has no marker, so `isAncient` (helpers.ts) lists them by name: Great Tusk, Scream Tail,
+  Brute Bonnet, Flutter Mane, Slither Wing, Sandy Shocks, Roaring Moon, Koraidon, Walking Wake, Gouging Fire and
+  Raging Bolt, with their ex versions.
+- Iris's Fighting Spirit and Morty's Conviction: the discard is the cost, chosen first; Iris can't be played with more
+  than 6 other cards. Naveen: discarding is optional, but with 5 or more cards left in hand at least enough must go
+  that something is drawn. Kofu: the cards go to the bottom in the order picked (the last picked lowest).
+- Hand Trimmer: the opponent discards down to 5 first, then the player. Xerosic's Machinations and Hand Trimmer: the
+  player who discards chooses the cards. Meddling Memo shuffles the opponent's hand under their deck, then they draw
+  that many. Lucian: both hands go under the decks shuffled; if either had cards, the player flips first, then the
+  opponent. Harlequin: the coin is flipped once, after both hands are shuffled in.
+- Team Rocket's Archer reads `knockedOutNames`, which now records the turn: a Team Rocket's Pokémon of the player
+  was Knocked Out in the turn number before this one. Team Rocket's Pokémon are the ones whose name starts with
+  "Team Rocket's ".
+- Lt. Surge's Bargain: the opponent answers a Yes / No choice; yes takes a Prize card for each player (the winner is
+  decided as usual if one takes the last), no draws 4. The bot says yes when its Prize cards left are the player's or
+  more.
+- The bot plays the hand-disruption cards only by a hand-size rule (`BOT_PLAY_RULES` in bot.ts, e.g. Harlequin with 3
+  or fewer cards of its own or 6 or more on the player's side) and holds Hole-Digging Shovel.
+
+## Batch B4: switching, Energy moving and Special Condition Trainers
+
+- Pokémon Catcher flips first and asks for the target on heads only. Prime Catcher gusts first; "if you do" then
+  switches the player's own Active Pokémon (skipped with an empty Bench). Team Rocket's Giovanni switches first (only
+  Team Rocket's Pokémon; a lone candidate is chosen without asking), then gusts. Repel: the opponent chooses their
+  new Active Pokémon. (Card text.)
+- Scramble Switch: after the switch the player may move any number of Energy (none included) from the old Active
+  Pokémon, now on the Bench, to the new one. Zinnia's Trust moves exactly one Energy, when the old Active Pokémon has
+  any. N's Plan moves 1 or 2 Energy from Benched Pokémon (several Pokémon allowed) to the Active Pokémon and can't be
+  played without Energy on the Bench.
+- Scoop Up Cyclone takes any Pokémon in play with everything attached to it (owner decision: playable with the Active
+  Pokémon alone, and then the player has no Pokémon in play and loses). Taking the Active Pokémon makes the owner
+  promote one from the Bench. Any effect that empties the board without a Knock Out is settled once the effect is
+  over (`settleEmptiedBoard`).
+- Dangerous Laser and Dark Bell can't be played when no Active Pokémon would change (already Burned and Confused;
+  every Active Pokémon already Confused or [D]). Lisia's Appeal Confuses the new Active Pokémon, and needs a Benched
+  Basic Pokémon on the opponent's side.
+- Team Rocket's Venture Bomb: the counters are placed by a Trainer effect, so attack-only protections don't apply;
+  Knock Outs they cause are settled when the card is done. Heads lets the player choose any opposing Pokémon.
+- The bot holds all of these for now (BOT_HOLDS), except Dangerous Laser and N's Plan; it answers the choices they
+  give it legally (Repel: its best new Active Pokémon).

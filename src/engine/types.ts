@@ -396,7 +396,7 @@ export interface GameState {
    */
   attackHits?: { instanceId: string; damage: number }[];
   /** Every Pokemon Knocked Out this game, in order (the bot counts its own). */
-  knockedOutNames?: { player: PlayerId; name: string }[];
+  knockedOutNames?: { player: PlayerId; name: string; turn?: number }[];
   /** Which opponent deck each player brought, when known: the bot plays by its strategy. */
   deckNames?: Partial<Record<PlayerId, string>>;
   /**
