@@ -471,7 +471,8 @@ export function damagePreventedReason(
       exAttackPrevention(state, target, attacker) ??
       allAttackPrevention(state, target) ??
       lastingDamagePrevention(state, target, attacker) ??
-      stadiumDamagePrevention(state, target, attacker);
+      stadiumDamagePrevention(state, target, attacker) ??
+      abilityDamagePrevention(state, target, attacker);
     if (protectedBy) return protectedBy;
   }
   if (slot === 'active') return null;
@@ -513,7 +514,9 @@ export function attackEffectsPreventedReason(
 ): string | null {
   if (attackerOwner !== targetOwner) {
     const protectedBy =
-      exAttackPrevention(state, target, attacker) ?? allAttackPrevention(state, target);
+      exAttackPrevention(state, target, attacker) ??
+      allAttackPrevention(state, target) ??
+      abilityEffectPrevention(state, target, attacker);
     if (protectedBy) return protectedBy;
   }
   if (
@@ -563,6 +566,8 @@ export function countersPreventedReason(
 ): string | null {
   if (sourceOwner === targetOwner) return null;
   if (slot !== 'active' && stadiumName(state) === 'Battle Cage') return 'Battle Cage';
+  // Luminous Wing (Mega Clefable ex): the effects of the opponent's Pokémon's Abilities on it are prevented.
+  if (!attacker && abilityWorking(state, target, 'Luminous Wing')) return 'Luminous Wing';
   if (attacker)
     return attackEffectsPreventedReason(state, sourceOwner, targetOwner, target, attacker);
   return null;
@@ -698,7 +703,137 @@ export function armorReduction(
   const stadium = stadiumName(state);
   const lab = stadium === 'Full Metal Lab' && defender.card.type === 'Metal' ? 30 : 0;
   const cave = stadium === 'Granite Cave' && defender.card.name.startsWith("Steven's ") ? 30 : 0;
-  return armor + lab + cave;
+  return armor + lab + cave + abilityReduction(state, owner, defender);
+}
+
+/**
+ * Abilities that make Pokémon take less damage from attacks (after Weakness and Resistance), for `owner`'s `defender`:
+ * Kakuna 20 and Mega Diancie ex 30 (itself), Aurorus 50 (all its player's Pokémon with [W] Energy), Bouffalant 60
+ * (its player's Basic [C] Pokémon while there are 2 Bouffalant in play), Steven's Carbink 30 (Steven's Pokémon, while on the
+ * Bench). The effects of Aurorus, Bouffalant and Carbink don't stack.
+ */
+function abilityReduction(
+  state: GameState,
+  owner: PlayerId | null,
+  defender: PokemonInPlay,
+): number {
+  let less = 0;
+  if (abilityWorking(state, defender, 'Exoskeleton')) less += 20;
+  if (abilityWorking(state, defender, 'Diamond Coat')) less += 30;
+  if (!owner) return less;
+  const mine = inPlay(state, owner);
+  if (
+    hasEnergyType(state, defender, 'Water') &&
+    mine.some((found) => abilityWorking(state, found, 'Tundra Wall'))
+  ) {
+    less += 50;
+  }
+  if (
+    isBasicPokemon(defender.card) &&
+    defender.card.type === 'Colorless' &&
+    mine.filter((found) => found.card.name === 'Bouffalant').length >= 2 &&
+    mine.some((found) => abilityWorking(state, found, 'Curly Wall'))
+  ) {
+    less += 60;
+  }
+  if (
+    defender.card.name.startsWith("Steven's ") &&
+    state.players[owner].bench.some((found) => abilityWorking(state, found, 'Stone Palace'))
+  ) {
+    less += 30;
+  }
+  return less;
+}
+
+const hasSpecialEnergy = (pokemon: PokemonInPlay): boolean =>
+  pokemon.energyCards.some((id) => (CARD_DB[id]?.subtypes ?? []).includes('Special'));
+
+/**
+ * Abilities that prevent all damage and the effects of an attack from the opponent's Pokémon: Carracosta (attackers with
+ * Special Energy), Milotic ex (Tera attackers), and the Benched Misty's Magikarp, Poltchageist and, for every Benched
+ * Pokémon of its player, Rabsca.
+ */
+function abilityBothPrevention(
+  state: GameState,
+  target: PokemonInPlay,
+  attacker: PokemonInPlay | null | undefined,
+): string | null {
+  if (!state.players) return null;
+  if (attacker && abilityWorking(state, target, 'Mighty Shell') && hasSpecialEnergy(attacker)) {
+    return 'Mighty Shell';
+  }
+  if (attacker && abilityWorking(state, target, 'Sparkling Scales') && isTera(attacker.card)) {
+    return 'Sparkling Scales';
+  }
+  const owner = ownerOf(state, target);
+  if (!owner || !state.players[owner].bench.includes(target)) return null;
+  for (const name of ['So Submerged', 'Storehouse Hideaway']) {
+    if (abilityWorking(state, target, name)) return name;
+  }
+  if (inPlay(state, owner).some((found) => abilityWorking(state, found, 'Spherical Shield'))) {
+    return 'Spherical Shield';
+  }
+  return null;
+}
+
+/**
+ * Why an opposing attacker's damage to this Pokémon is prevented by an Ability: the ones above, and Crustle and Sylveon
+ * (ex attackers), Farigiraf ex (Basic ex), Cornerstone Mask Ogerpon ex (attackers with an Ability), and Bastiodon on the
+ * Bench (attackers with 2 or less Energy, for all of its player's Pokémon).
+ */
+export function abilityDamagePrevention(
+  state: GameState,
+  target: PokemonInPlay,
+  attacker: PokemonInPlay | null | undefined,
+): string | null {
+  const both = abilityBothPrevention(state, target, attacker);
+  if (both || !attacker || !state.players) return both;
+  const ex = hasTag(attacker.card, 'ex');
+  for (const name of ['Mysterious Rock Inn', 'Safeguard']) {
+    if (ex && abilityWorking(state, target, name)) return name;
+  }
+  if (ex && isBasicPokemon(attacker.card) && abilityWorking(state, target, 'Armor Tail')) {
+    return 'Armor Tail';
+  }
+  if (
+    (attacker.card.abilities ?? []).length > 0 &&
+    abilityWorking(state, target, 'Cornerstone Stance')
+  ) {
+    return 'Cornerstone Stance';
+  }
+  const owner = ownerOf(state, target);
+  if (
+    owner &&
+    energyOn(state, attacker).length <= 2 &&
+    state.players[owner].bench.some((found) => abilityWorking(state, found, 'Ancient Bulwark'))
+  ) {
+    return 'Ancient Bulwark';
+  }
+  return null;
+}
+
+/**
+ * Why the effects of an opposing attack on this Pokémon are prevented by an Ability: the "damage and effects" ones above,
+ * Skeledirge's Unaware (itself) and Team Rocket's Articuno's Repelling Veil (its player's Basic Team Rocket's Pokémon).
+ */
+export function abilityEffectPrevention(
+  state: GameState,
+  target: PokemonInPlay,
+  attacker: PokemonInPlay | null | undefined,
+): string | null {
+  const both = abilityBothPrevention(state, target, attacker);
+  if (both || !state.players) return both;
+  if (abilityWorking(state, target, 'Unaware')) return 'Unaware';
+  const owner = ownerOf(state, target);
+  if (
+    owner &&
+    isBasicPokemon(target.card) &&
+    target.card.name.startsWith("Team Rocket's ") &&
+    inPlay(state, owner).some((found) => abilityWorking(state, found, 'Repelling Veil'))
+  ) {
+    return 'Repelling Veil';
+  }
+  return null;
 }
 
 /**
@@ -721,9 +856,16 @@ export function stadiumDamagePrevention(
  */
 export function sailShielded(state: GameState, pokemon: PokemonInPlay): boolean {
   const zone = state.playZone;
-  if (!zone || !abilityWorking(state, pokemon, 'Protective Sail')) return false;
+  if (!zone) return false;
   const card = CARD_DB[zone.cardId];
-  if (card?.supertype !== 'Trainer' || !(card.subtypes ?? []).includes('Supporter')) return false;
+  if (card?.supertype !== 'Trainer') return false;
+  const kinds = card.subtypes ?? [];
+  // Protective Sail: Supporters. Snow Camouflage (Cetitan ex): Items and Supporters.
+  const shield =
+    (kinds.includes('Supporter') && abilityWorking(state, pokemon, 'Protective Sail')) ||
+    ((kinds.includes('Supporter') || kinds.includes('Item')) &&
+      abilityWorking(state, pokemon, 'Snow Camouflage'));
+  if (!shield) return false;
   const owner = ownerOf(state, pokemon);
   return owner !== null && owner !== zone.player;
 }

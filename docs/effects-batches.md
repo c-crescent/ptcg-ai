@@ -6,7 +6,7 @@ group, a "batch", at a time. This page is the plan and the routine, so another a
 
 ## Status (2026-12-04)
 
-88 effects left (after Batch U; see the checklist for the attack / Ability split).
+65 effects left (after Batch V; see the checklist for the attack / Ability split).
 
 Done, one commit each: B1–B7 (Trainers, Fossils, devolving), C (Tools), D (Stadiums), E (Special Energy), F (Special
 Conditions), G (coin flips), H (damage scaling, 4daaaef), I (self-damage, heal, switch, e7f50c1), J (discard pile,
@@ -20,7 +20,8 @@ on-play ones, `koAbilities.ts` and hooks in `actions.ts` for Knock Out Prize car
 Abilities, `cards/drawSearchAbilities.ts`, with `PendingSearch.benchAny` and the `finalChain` Knock Out trigger), T (31 Energy
 acceleration Abilities and the cards grouped with them, `cards/energyAbilities.ts`, with move triggers, `AS_OFTEN`,
 `PendingAttach.targetTypes` / `targetPrefix` / `fromHand`, Knock Out hooks and `handReturnBlocked`), U (25 damage counter, heal and switch
-Abilities: `cards/counterAbilities.ts`, `checkup.ts`, a `healDamage` blocker and `countersLocked`).
+Abilities: `cards/counterAbilities.ts`, `checkup.ts`, a `healDamage` blocker and `countersLocked`), V (23 prevention / immunity
+Abilities, all in `passives.ts` and `damage.ts`: `abilityDamagePrevention`, `abilityEffectPrevention`, `abilityReduction`).
 
 Next, in this order. The group names are the checklist's headings, and the counts are from the checklist after
 Batch N:
@@ -33,7 +34,7 @@ Batch N:
 | S     | AB Search / draw / look at deck            | done (25)            | `cards/drawSearchAbilities.ts`  |
 | T     | AB Energy acceleration                     | done (31)            | `cards/energyAbilities.ts`      |
 | U     | AB Damage counters / heal / switch         | done (25)            | `cards/counterAbilities.ts`     |
-| V     | AB Prevention / immunity                   | 23                   |                                 |
+| V     | AB Prevention / immunity                   | done (23)            | `passives.ts` (no module)       |
 | W     | AB Passive modifiers                       | 40                   |                                 |
 | X     | AB Other                                   | 25                   |                                 |
 

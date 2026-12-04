@@ -9,16 +9,18 @@ import {
 } from './lasting';
 import { berryNames, discardTools, toolReduction, workingTools } from './tools';
 import {
+  abilityDamagePrevention,
   abilityWorking,
   armorReduction,
   damageBonus,
   effectiveHp,
+  hasEnergyType,
   jawPenalty,
   stadiumDamagePrevention,
   weaknessOf,
 } from './passives';
 import { query } from './query';
-import { log } from './helpers';
+import { flipCoinLogged, log } from './helpers';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from './types';
 
 export const WEAKNESS_FACTOR = 2;
@@ -61,6 +63,12 @@ export function attackDamageDetail(
 ): { damage: number; berries: string[] } {
   const none = { damage: 0, berries: [] as string[] };
   if (attack.damage <= 0) return none;
+  // Azure Seas (Walking Wake ex): its attacks aren't affected by any effects on the Defending Pokémon.
+  if (abilityWorking(state, attacker, 'Azure Seas') && !attack.ignoreDefenderEffects) {
+    attack = { ...attack, ignoreDefenderEffects: true };
+  }
+  // Abilities that prevent the damage (Crustle, Mighty Shell, ...): not effects, so Azure Seas doesn't ignore them.
+  if (abilityDamagePrevention(state, defender, attacker)) return none;
   // Acerola's Mischief: nothing an opposing Pokemon ex's attack does to this Pokemon.
   if (!attack.ignoreDefenderEffects) {
     if (
@@ -177,6 +185,15 @@ function putAttackDamage(
   damage: number,
   berries: string[],
 ): void {
+  // Smooth Coat (Cinccino ex), Adrena-Pheromone (Fezandipiti, with [D] Energy): flip a coin, heads prevents the damage.
+  const coat =
+    abilityWorking(state, pokemon, 'Smooth Coat') ||
+    (abilityWorking(state, pokemon, 'Adrena-Pheromone') &&
+      hasEnergyType(state, pokemon, 'Darkness'));
+  if (damage > 0 && coat && flipCoinLogged(state) === 'heads') {
+    log(state, `${pokemon.card.name}: the damage was prevented.`);
+    return;
+  }
   discardTools(state, owner, pokemon, berries);
   const hp = effectiveHp(state, pokemon);
   if (

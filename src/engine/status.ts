@@ -77,6 +77,8 @@ export function inflictStatus(
   if (!active || conditionShield(state, active)) return false;
   // Dopey Face: this Pokemon can't be Confused.
   if (status === 'Confused' && abilityWorking(state, active, 'Dopey Face')) return false;
+  // Insomnia (Hoothoot): this Pokémon can't be Asleep.
+  if (status === 'Asleep' && abilityWorking(state, active, 'Insomnia')) return false;
   if (
     attackerOwner !== undefined &&
     attackEffectsPreventedReason(

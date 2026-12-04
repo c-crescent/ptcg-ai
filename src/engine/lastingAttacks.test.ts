@@ -316,7 +316,8 @@ describe('Batch O, part 2: lasting effects that need their own mechanisms', () =
       (name, move) => {
         const { done } = cast(name, move);
         expect(applyAction(done, { type: 'Attack', player: 'bot', attackIndex: 0 })).toBe(done);
-        expect(hitsFor(later(done))).toBe(50);
+        // (Aurorus's own Tundra Wall takes the 50 off: it has the [W] Energy it attacked with.)
+        expect(hitsFor(later(done))).toBe(name === 'Aurorus' ? 0 : 50);
       },
     );
     // Sand Attack: tails and the attack doesn't happen (and the turn ends), heads and it does.

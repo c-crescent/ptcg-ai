@@ -176,6 +176,12 @@ card is paid for. The card waits in the play zone until its searches / choices a
 - Counters from an Ability on chosen opponent Pokémon: `counterChoice` and the `abilityCounters` handler (counterAbilities.ts). A Pokémon that Knocks itself Out with an Ability: `knockOutSelf` (energyAbilities.ts).
 - "If this Pokémon is damaged by an attack ... counters on the Attacker": a name and a count in `onActivePokemonDamaged` (effects.ts).
 
+**Batch V mechanisms** (one line each):
+
+- "Prevent all damage (and effects) from attacks by ...": a branch in `abilityDamagePrevention` / `abilityBothPrevention` / `abilityEffectPrevention` (passives.ts); they are read by `damagePreventedReason`, `attackEffectsPreventedReason` and the Active Pokémon's damage in `damage.ts`.
+- "Takes N less damage (after Weakness and Resistance)": a branch in `abilityReduction` (passives.ts), added by `armorReduction`.
+- "If damage is done, flip a coin; heads prevents it": `dealAttackDamage` (damage.ts).
+
 ## Adding a card, step by step
 
 1. Add the entry in the right registry (above), in a module under `src/engine/cards/` (see `cards/registry.ts`: `EffectModule` has `attacks`, `trainers`, `choices`, `abilities`, `handAbilities`, `onPlayAbilities` and `stadiums`). Passive hooks still go in `passives.ts`. Afterwards run `node scripts/missing-effects.mjs --write` so the card leaves the allowlist. Reuse a recipe; do not copy rule logic into the reducer.

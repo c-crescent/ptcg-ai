@@ -733,3 +733,33 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Life-Locked:** only the Pokémon in the Active Spot at that moment; a Pokémon that moves to the Bench can be healed.
 - **Watchful Eye:** stops every move of damage counters (Adrena-Brain, Strange Hacking and the other attacks that move
   counters). Counters placed, healed or dealt are unaffected.
+
+## Batch V: Abilities that prevent damage and effects, or take less damage
+
+- **Where:** all rules in `passives.ts`: `abilityDamagePrevention` (read by `damagePreventedReason` and by the Active
+  Pokémon's damage in `damage.ts`), `abilityEffectPrevention` (read by `attackEffectsPreventedReason`), `abilityReduction`
+  (added to `armorReduction`, so the Bench and chosen-target hits get it too), `countersPreventedReason` (Luminous Wing),
+  `sailShielded` (Snow Camouflage), `inflictStatus` (Insomnia), `dealAttackDamage` (the coin flips) and
+  `attackDamageDetail` (Azure Seas). There is no module in `cards/`: nothing here is chosen by a player.
+- **Prevent damage:** Crustle, Sylveon (ex attackers), Farigiraf ex (Basic ex), Cornerstone Mask Ogerpon ex (attackers with
+  an Ability: the printed one, even if switched off), Bastiodon (on the Bench: attackers with 2 or less Energy, counted as
+  Energy provided, for all its player's Pokémon). **Prevent damage and effects:** Carracosta (attackers with a Special Energy
+  card attached), Milotic ex (Tera attackers), Misty's Magikarp and Poltchageist (on the Bench, itself), Rabsca (every
+  Benched Pokémon of its player, while Rabsca is in play anywhere).
+- **Prevent effects only:** Skeledirge (itself), Team Rocket's Articuno (its player's Basic Team Rocket's Pokémon).
+  Existing effects are not removed.
+- **Luminous Wing (Mega Clefable ex):** **simplification:** only damage counters an opposing Ability places on it are
+  prevented. Other effects of Abilities (switching it with a Hariyama) are not.
+- **Snow Camouflage (Cetitan ex):** an Item or Supporter's effects on it are prevented where the Protective Sail check
+  already is: placing damage counters and switching. **Simplification:** other Trainer effects on it (devolving, Energy
+  discards by an Item) are not.
+- **Less damage (after Weakness and Resistance):** Kakuna 20, Mega Diancie ex 30, Aurorus 50 (its player's Pokémon with
+  [W] Energy attached, not stacking), Bouffalant 60 (its player's Basic [C] Pokémon, needs 2 Bouffalant in play, "at least
+  1 other"; not stacking), Steven's Carbink 30 (Steven's Pokémon, while it is on the Bench; not stacking). They add to
+  each other and to Protective Armor, Full Metal Lab and Granite Cave.
+- **Smooth Coat (Cinccino ex), Adrena-Pheromone (Fezandipiti, with [D] Energy attached):** the coin is flipped when damage
+  is put on the Pokémon (`dealAttackDamage`), so a Berry or Survival Brace is used only if it isn't prevented. The bot's
+  damage estimates don't count the flip.
+- **Insomnia (Hoothoot):** no Asleep, from any source; the other conditions are unaffected.
+- **Azure Seas (Walking Wake ex):** its attacks ignore effects on the Defending Pokémon like "ignores the Defending
+  Pokémon's effects" attacks do (lasting effects), but not Abilities that prevent or reduce damage.
