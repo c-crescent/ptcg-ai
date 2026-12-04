@@ -1,4 +1,4 @@
-import { resetAnimationQueue, setAnimationsEnabled, waitForAnimations } from '../ui/animationQueue';
+import { isAnimationBusy, resetAnimationQueue, setAnimationsEnabled, waitForAnimations } from '../ui/animationQueue';
 import { create } from 'zustand';
 import {
   applyAction,
@@ -9,9 +9,10 @@ import {
 import { requestBotAction } from '../ai/botClient';
 import { actingPlayer, runBotPromotions, runBotSearch, runBotSetup } from '../ai/bot';
 import { CARD_DB } from '../cards/data';
-import type { GameState } from '../engine/types';
+import type { GameState, PlayerId } from '../engine/types';
+import { viewFrom, type ReplayTimeline } from '../ui/replaySession';
 
-export type View = 'play' | 'decks' | 'board';
+export type View = 'play' | 'decks' | 'board' | 'replay';
 
 export const MAX_DECK_SIZE = 60;
 export const MAX_COPIES = 4;
@@ -30,8 +31,36 @@ interface DeckSnapshot {
   cards: string[];
 }
 
+/** A recorded game being watched on the board (read-only): the position shown and the side it is seen from. */
+export interface ReplaySession {
+  timeline: ReplayTimeline;
+  /** The position shown: the game after this many actions. */
+  step: number;
+  side: PlayerId;
+}
+
 interface GameStore {
   state: GameState;
+  /** Set while the board shows a replay instead of a game: nothing the board does changes the game then. */
+  replaySession: ReplaySession | null;
+  /** The replay steps forward by itself (it starts that way). */
+  replayPlaying: boolean;
+  setReplayPlaying: (on: boolean) => void;
+  /**
+   * The history log's panel (open, and its tab in a replay). Kept here because a replay's jumps redraw the whole
+   * board, which must not close it.
+   */
+  logOpen: boolean;
+  setLogOpen: (open: boolean) => void;
+  logTab: 'history' | 'actions';
+  setLogTab: (tab: 'history' | 'actions') => void;
+  /** Show a recorded game on the board, from `side`'s seat, at its start. */
+  startReplay: (timeline: ReplayTimeline, side: PlayerId) => void;
+  /** Show the position after `step` actions. */
+  setReplayStep: (step: number) => void;
+  /** Look at the same recording from the other side. */
+  flipReplaySide: () => void;
+  exitReplay: () => void;
   busy: boolean;
   /** Board animations and the bot's pauses between actions (the menu's "No animations" turns both off). */
   animations: boolean;
@@ -186,6 +215,10 @@ export const BOT_ACTION_DELAY_MS = 1000;
 let gameGeneration = 0;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** While a replay jumps, the board's animations are off for a moment so it is drawn as it is, not built up. */
+let animationsRestore: ReturnType<typeof setTimeout> | null = null;
+let animationsWanted = true;
+
 const SHOW_BOT_HAND_KEY = 'ptcg-show-bot-hand';
 function loadShowBotHand(): boolean {
   try {
@@ -244,6 +277,12 @@ export const useGameStore = create<GameStore>((set, get) => {
 
   return {
     state: createInitialState(newSeed()),
+    replaySession: null,
+    replayPlaying: false,
+    logOpen: false,
+    setLogOpen: (logOpen) => set({ logOpen }),
+    logTab: 'history',
+    setLogTab: (logTab) => set({ logTab }),
     busy: false,
     animations: loadAnimations(),
     showBotHand: loadShowBotHand(),
@@ -310,12 +349,68 @@ export const useGameStore = create<GameStore>((set, get) => {
         }
         return;
       }
-      set({ view });
+      // The replay belongs to the board: going elsewhere ends it (the replay screen itself starts the next one).
+      set({ view, ...(view !== 'board' && current.replaySession ? { replaySession: null } : {}) });
+    },
+
+    startReplay: (timeline, side) => {
+      gameGeneration += 1; // (a bot still paced from a game being played stops quietly)
+      resetAnimationQueue();
+      set({
+        replaySession: { timeline, step: 0, side },
+        replayPlaying: true,
+        state: viewFrom(timeline.states[0], side),
+        view: 'board',
+        busy: false,
+      });
+    },
+
+    setReplayStep: (step) => {
+      const session = get().replaySession;
+      if (!session) return;
+      const last = session.timeline.states.length - 1;
+      const to = Math.max(0, Math.min(last, step));
+      if (to === session.step) return;
+      const next = {
+        replaySession: { ...session, step: to },
+        state: viewFrom(session.timeline.states[to], session.side),
+      };
+      // One action forward animates as in a game (once the last one has finished); any other jump, or a step taken
+      // while the board is still busy, just shows the position, so animations never pile up.
+      if ((to === session.step + 1 && !isAnimationBusy()) || !get().animations) {
+        set(next);
+        return;
+      }
+      if (animationsRestore === null) animationsWanted = get().animations;
+      else clearTimeout(animationsRestore);
+      resetAnimationQueue();
+      set({ ...next, animations: false });
+      animationsRestore = setTimeout(() => {
+        animationsRestore = null;
+        set({ animations: animationsWanted });
+      }, 150);
+    },
+
+    flipReplaySide: () => {
+      const session = get().replaySession;
+      if (!session) return;
+      const side = session.side === 'player' ? 'bot' : 'player';
+      const playing = get().replayPlaying;
+      get().startReplay(session.timeline, side);
+      get().setReplayStep(session.step);
+      set({ replayPlaying: playing });
+    },
+
+    setReplayPlaying: (on) => set({ replayPlaying: on }),
+
+    exitReplay: () => {
+      set({ replaySession: null, replayPlaying: false, logOpen: false, view: 'replay' });
     },
 
     setDeckName: (name) => set({ deckName: name }),
 
     dispatch: (action) => {
+      if (get().replaySession) return; // a replay is only watched
       set((current) => ({ state: settle(apply(current.state, action)) }));
       afterChange();
     },
@@ -324,6 +419,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       gameGeneration += 1;
       resetAnimationQueue();
       set((current) => ({
+        replaySession: null,
+        logOpen: false,
         state: newGame({ playerDeck: current.deck }),
         battleDecks: null,
         view: 'play',
@@ -335,6 +432,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       gameGeneration += 1;
       resetAnimationQueue();
       set({
+        replaySession: null,
+        logOpen: false,
         state: newGame({
           playerDeck: playerCards,
           botDeck: botCards,
@@ -368,6 +467,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     endTurn: async () => {
+      if (get().replaySession) return;
       const current = get().state;
       if (current.turn !== 'player' || current.phase !== 'main') return;
       set({ state: settle(apply(current, { type: 'EndTurn', player: 'player' })) });

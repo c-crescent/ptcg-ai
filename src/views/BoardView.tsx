@@ -1,4 +1,4 @@
-import { exportLogText, splitLogByTurn, turnTitle } from '../ui/historyLog';
+import { exportLogText, formatLogLine, splitLogByTurn, turnTitle } from '../ui/historyLog';
 import {
   createContext,
   Fragment,
@@ -14,6 +14,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import { ReplayActions, ReplayBar, REPLAY_BAR_HEIGHT } from './ReplayBar';
 import { currentReplay, useGameStore } from '../store/gameStore';
 import { CARD_DB, damageLabel } from '../cards/data';
 import { ImpactBurst } from '../ui/ImpactBurst';
@@ -524,7 +525,7 @@ function Deck({ cards, owner }: { cards: string[]; owner: PlayerId }) {
     playAnimation({
       order: fromHand ? ORDER.leave + 1 : ORDER.shuffle,
       group: `shuffle|${owner}`,
-      duration: 1600,
+      duration: 900,
       start: (delay) => {
         const id = Date.now();
         setShuffleFx({ id, delay });
@@ -532,7 +533,7 @@ function Deck({ cards, owner }: { cards: string[]; owner: PlayerId }) {
           setShuffleFx((current) => (current?.id === id ? null : current));
           shufflesPending.current -= 1;
           if (shufflesPending.current <= 0) setShuffling(false);
-        }, delay + 1700);
+        }, delay + 1000);
       },
     });
   }, [cards, animations, owner, handShuffles]);
@@ -1529,6 +1530,7 @@ function GameEnd() {
   const tie = useGameStore((s) => s.state.tie);
   const animations = useGameStore((s) => s.animations);
   const playAgain = useGameStore((s) => s.playAgain);
+  const replaying = useGameStore((s) => s.replaySession !== null);
   /** null: not shown; otherwise the delay it appears with. */
   const [shown, setShown] = useState<number | null>(null);
   const over = phase === 'game-over' && winner !== null && !tie;
@@ -1577,13 +1579,15 @@ function GameEnd() {
       >
         {won ? 'Victory' : 'Defeat'}
       </div>
-      <button
-        type="button"
-        onClick={playAgain}
-        className="rounded-lg bg-amber-400 px-5 py-2 text-sm font-bold uppercase tracking-wide text-slate-950 shadow transition-colors hover:bg-amber-300"
-      >
-        Play again
-      </button>
+      {!replaying && (
+        <button
+          type="button"
+          onClick={playAgain}
+          className="rounded-lg bg-amber-400 px-5 py-2 text-sm font-bold uppercase tracking-wide text-slate-950 shadow transition-colors hover:bg-amber-300"
+        >
+          Play again
+        </button>
+      )}
     </div>
   );
 }
@@ -1947,7 +1951,9 @@ function ConfirmBar() {
   const dispatch = useGameStore((s) => s.dispatch);
   const animating = useAnimationsBusy();
   const portrait = usePortrait();
-  if (!confirm || confirm.player !== 'player' || animating) return <Presence>{null}</Presence>;
+  const replaying = useGameStore((s) => s.replaySession !== null);
+  if (!confirm || confirm.player !== 'player' || animating || replaying)
+    return <Presence>{null}</Presence>;
   const title = confirm.attack?.again
     ? `Use ${confirm.source} again?`
     : confirm.attack
@@ -2094,6 +2100,8 @@ function ChoiceBar() {
  */
 function GameMenu() {
   const playAgain = useGameStore((s) => s.playAgain);
+  const replaying = useGameStore((s) => s.replaySession !== null);
+  const exitReplay = useGameStore((s) => s.exitReplay);
   const animations = useGameStore((s) => s.animations);
   const setAnimations = useGameStore((s) => s.setAnimations);
   const showBotHand = useGameStore((s) => s.showBotHand);
@@ -2119,7 +2127,8 @@ function GameMenu() {
   // No confirmation: the menu is already two clicks away.
   const onPlayAgain = () => {
     close();
-    playAgain();
+    if (replaying) exitReplay();
+    else playAgain();
   };
   return (
     <div ref={rootRef} className="relative z-40">
@@ -2156,7 +2165,7 @@ function GameMenu() {
             onClick={onPlayAgain}
             className="block w-full px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
           >
-            Play again
+            {replaying ? 'Exit replay' : 'Play again'}
           </button>
           <button
             type="button"
@@ -2666,6 +2675,7 @@ function TurnControls() {
   const busy = useGameStore((s) => s.busy);
   const endTurn = useGameStore((s) => s.endTurn);
   const dispatch = useGameStore((s) => s.dispatch);
+  const replaying = useGameStore((s) => s.replaySession !== null);
   // Upright phones: the side column is narrow, so the controls get their own width and the labels wrap.
   const portrait = usePortrait();
 
@@ -2676,6 +2686,8 @@ function TurnControls() {
     if (firstPlayer === null) {
       captions = tiebreaker ? ['Tiebreaker game: the first Prize taken wins.'] : [];
       if (setup.coinWinner !== 'player') captions.push('Opponent won the coin flip.');
+      // (In a replay the winner's choice is the next action: nothing on the board asks for it.)
+      else if (replaying) captions.push('You won the coin flip and choose who goes first.');
     } else if (setup.stage.player === 'bonus') {
       const extra = setup.bonusDraws.player;
       captions =
@@ -2735,6 +2747,9 @@ function TurnControls() {
     );
   }
 
+  // A replay is only watched: no buttons (its captions stay).
+  if (replaying) buttons = null;
+
   // Whose turn it is, always in the same place above the button.
   const status =
     phase === 'setup'
@@ -2788,6 +2803,7 @@ function TurnControls() {
 function FirstPlayerChoice() {
   const show = useGameStore(
     (s) =>
+      s.replaySession === null &&
       s.state.phase === 'setup' &&
       s.state.firstPlayer === null &&
       s.state.setup?.coinWinner === 'player',
@@ -3311,34 +3327,6 @@ function Hand() {
 const DEFAULT_BENCH_SLOTS = 5;
 const MAX_BENCH_SLOTS = 8;
 
-const FIRST_PERSON_VERBS: Record<string, string> = {
-  goes: 'go',
-  wins: 'win',
-  has: 'have',
-  takes: 'take',
-  was: 'were',
-  searches: 'search',
-  chooses: 'choose',
-};
-
-/** Engine log lines name players 'player' / 'bot'; show them as You / Opponent. */
-function formatLogLine(line: string): { who: 'player' | 'bot' | null; text: string } {
-  const who = /^(player|bot)\b/.exec(line)?.[1] as 'player' | 'bot' | undefined;
-  let text = line.replace(/\bplayer's\b/g, 'Your').replace(/\bbot's\b/g, "Opponent's");
-  if (who === 'player') {
-    // Second person: "player has ... and takes ..." reads "You have ... and take ...".
-    text = text
-      .replace(/^player /, 'You ')
-      .replace(
-        /\b(goes|wins|has|takes|was|searches|chooses)\b/g,
-        (verb) => FIRST_PERSON_VERBS[verb],
-      )
-      .replace(/\btheir\b/g, 'your');
-  }
-  text = text.replace(/\bplayer\b/g, 'You').replace(/\bbot\b/g, 'Opponent');
-  return { who: who ?? null, text: text.charAt(0).toUpperCase() + text.slice(1) };
-}
-
 /** Downloads the game's history as a text file (turns, decks, seed and the replay), to share test games. */
 function exportHistory(): void {
   const state = useGameStore.getState().state;
@@ -3364,52 +3352,80 @@ const LOG_NAMES = { player: 'You', bot: 'Opponent' } as const;
 function GameLog({ className }: { className: string }) {
   const log = useGameStore((s) => s.state.log);
   const turns = useMemo(() => splitLogByTurn(log).reverse(), [log]);
+  const replaying = useGameStore((s) => s.replaySession !== null);
+  // A replay also lists every action taken, to jump to.
+  const tab = useGameStore((s) => s.logTab);
+  const setTab = useGameStore((s) => s.setLogTab);
+  const showActions = replaying && tab === 'actions';
   return (
     <aside className={`flex-col rounded-lg border border-white/10 ${className}`}>
       <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
-        <h2 className="ui-eyebrow">History</h2>
-        <button
-          type="button"
-          onClick={exportHistory}
-          title="Download the history as a text file"
-          className="text-[11px] font-bold uppercase tracking-wide text-slate-300 hover:text-amber-300"
-        >
-          Export
-        </button>
+        {replaying ? (
+          <div role="tablist" className="flex gap-3">
+            {(['history', 'actions'] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                className={`ui-eyebrow capitalize ${tab === id ? 'text-amber-300' : 'hover:text-slate-200'}`}
+              >
+                {id}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <h2 className="ui-eyebrow">History</h2>
+        )}
+        {!replaying && (
+          <button
+            type="button"
+            onClick={exportHistory}
+            title="Download the history as a text file"
+            className="text-[11px] font-bold uppercase tracking-wide text-slate-300 hover:text-amber-300"
+          >
+            Export
+          </button>
+        )}
       </div>
-      <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2">
-        {turns.map((turn) => (
-          <li key={turn.number}>
-            <h3
-              className={`mb-1 border-b border-white/10 pb-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                turn.player === 'player'
-                  ? 'text-sky-400'
-                  : turn.player === 'bot'
-                    ? 'text-amber-400'
-                    : 'text-slate-400'
-              }`}
-            >
-              {turnTitle(turn, LOG_NAMES)}
-            </h3>
-            <ol className="space-y-1">
-              {[...turn.lines].reverse().map(({ line, index }) => {
-                const { who, text } = formatLogLine(line);
-                const color =
-                  who === 'player'
-                    ? 'text-sky-300'
-                    : who === 'bot'
-                      ? 'text-amber-300'
-                      : 'text-slate-400';
-                return (
-                  <li key={index} className={`text-xs leading-snug ${color}`}>
-                    {text}
-                  </li>
-                );
-              })}
-            </ol>
-          </li>
-        ))}
-      </ol>
+      {showActions ? (
+        <ReplayActions />
+      ) : (
+        <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2">
+          {turns.map((turn) => (
+            <li key={turn.number}>
+              <h3
+                className={`mb-1 border-b border-white/10 pb-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                  turn.player === 'player'
+                    ? 'text-sky-400'
+                    : turn.player === 'bot'
+                      ? 'text-amber-400'
+                      : 'text-slate-400'
+                }`}
+              >
+                {turnTitle(turn, LOG_NAMES)}
+              </h3>
+              <ol className="space-y-1">
+                {[...turn.lines].reverse().map(({ line, index }) => {
+                  const { who, text } = formatLogLine(line);
+                  const color =
+                    who === 'player'
+                      ? 'text-sky-300'
+                      : who === 'bot'
+                        ? 'text-amber-300'
+                        : 'text-slate-400';
+                  return (
+                    <li key={index} className={`text-xs leading-snug ${color}`}>
+                      {text}
+                    </li>
+                  );
+                })}
+              </ol>
+            </li>
+          ))}
+        </ol>
+      )}
     </aside>
   );
 }
@@ -3441,7 +3457,10 @@ function BotHandPeek() {
  * size), so the board never changes size.
  */
 function LogDock() {
-  const [open, setOpen] = useState(false);
+  const open = useGameStore((s) => s.logOpen);
+  const setLogOpen = useGameStore((s) => s.setLogOpen);
+  const setOpen = (next: boolean | ((current: boolean) => boolean)) =>
+    setLogOpen(typeof next === 'function' ? next(open) : next);
   // Upright phones: in the top bar, opposite the menu button.
   const portrait = usePortrait();
   return (
@@ -3525,13 +3544,15 @@ export function BoardView() {
   );
   // Prompts wait for the animation queue to finish before they appear (and can be answered).
   const animating = useAnimationsBusy();
-  const choice = animating
-    ? null
-    : pendingChoice?.player === 'player'
-      ? pendingChoice
-      : pendingChoice
-        ? null
-        : retreatChoice;
+  const replaying = useGameStore((s) => s.replaySession !== null);
+  const choice =
+    animating || replaying
+      ? null
+      : pendingChoice?.player === 'player'
+        ? pendingChoice
+        : pendingChoice
+          ? null
+          : retreatChoice;
   const choiceKey = choice
     ? `${choice.handler}|${choice.source}|${choice.options.length}|${logLength}`
     : '';
@@ -3598,7 +3619,8 @@ export function BoardView() {
   );
   // Energy cards held by a card effect (Crispin) waiting to be attached.
   const pendingAttach = useGameStore((s) => s.state.pendingAttach);
-  const held = pendingAttach?.player === 'player' && !animating ? pendingAttach : null;
+  const held =
+    pendingAttach?.player === 'player' && !animating && !replaying ? pendingAttach : null;
   const [heldSelected, setHeldSelected] = useState<number | null>(null);
   useEffect(() => {
     if (!held) setHeldSelected(null);
@@ -3721,10 +3743,13 @@ export function BoardView() {
               <DiscardContext.Provider value={openDiscard}>
                 <StadiumContext.Provider value={openStadium}>
                   <DragContext.Provider value={drag}>
+                    {replaying && <ReplayBar />}
                     <div
                       className="relative flex gap-3"
-                      // (Phones have a top bar for the menu and log buttons: main's pt-10.)
-                      style={{ height: portrait ? 'calc(100dvh - 2.5rem)' : 'calc(100dvh - 1rem)' }}
+                      // (Phones have a top bar for the menu and log buttons: main's pt-10. A replay's controls sit above the board.)
+                      style={{
+                        height: `calc(100dvh - ${portrait ? '2.5rem' : '1rem'}${replaying ? ` - ${REPLAY_BAR_HEIGHT}` : ''})`,
+                      }}
                     >
                       <div
                         style={
@@ -3769,7 +3794,7 @@ export function BoardView() {
                       />
                     ) : null}
                     <PokemonGhosts />
-                    <DeckSearchPopup />
+                    {!replaying && <DeckSearchPopup />}
                     {stadiumOpen ? (
                       <StadiumPopup imageHeight={previewHeight} onClose={closeStadium} />
                     ) : null}

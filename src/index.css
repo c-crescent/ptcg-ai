@@ -652,10 +652,10 @@ body {
   }
 }
 .anim-shuffle-l {
-  animation: shuffle-l 0.8s ease-in-out 2 both;
+  animation: shuffle-l 0.45s ease-in-out 2 both;
 }
 .anim-shuffle-r {
-  animation: shuffle-r 0.8s ease-in-out 2 both;
+  animation: shuffle-r 0.45s ease-in-out 2 both;
 }
 .anim-deal {
   animation: deal-in 0.5s cubic-bezier(0.2, 0.8, 0.25, 1) both;

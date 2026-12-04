@@ -6,6 +6,7 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### New
 
+- **Replay Menu**. Feed an exported game log to view it from both sides at any point.
 - **See the bot's hand.** Turn on "Show bot's hand" in the game menu to see the cards the bot is holding, next to
   the End Turn button. It's meant for testing, so you can check why the bot plays the way it does. The setting is
   remembered next time you open the game.

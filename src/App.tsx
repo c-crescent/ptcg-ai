@@ -4,6 +4,7 @@ import { MainMenu } from './ui/MainMenu';
 import { usePortrait } from './ui/usePortrait';
 import { PlayView } from './views/PlayView';
 import { BoardView } from './views/BoardView';
+import { ReplayView } from './views/ReplayView';
 import { DeckView } from './views/DeckView';
 
 export default function App() {
@@ -40,6 +41,8 @@ export default function App() {
             <PlayView />
           ) : view === 'decks' ? (
             <DeckView />
+          ) : view === 'replay' ? (
+            <ReplayView />
           ) : (
             <BoardView key={`${gameSeed}-${turnedOff.current}`} />
           )}

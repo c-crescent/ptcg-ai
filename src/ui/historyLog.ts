@@ -36,6 +36,35 @@ export function splitLogByTurn(log: readonly string[]): LogTurn[] {
   return turns;
 }
 
+const FIRST_PERSON_VERBS: Record<string, string> = {
+  goes: 'go',
+  wins: 'win',
+  has: 'have',
+  takes: 'take',
+  was: 'were',
+  searches: 'search',
+  chooses: 'choose',
+};
+
+/** Engine log lines name players 'player' / 'bot'; show them as You / Opponent. */
+export function formatLogLine(line: string): { who: 'player' | 'bot' | null; text: string } {
+  const who = /^(player|bot)\b/.exec(line)?.[1] as 'player' | 'bot' | undefined;
+  let text = line.replace(/\bplayer's\b/g, 'Your').replace(/\bbot's\b/g, "Opponent's");
+  if (who === 'player') {
+    // Second person: "player has ... and takes ..." reads "You have ... and take ...".
+    text = text
+      .replace(/^player /, 'You ')
+      .replace(
+        /\b(goes|wins|has|takes|was|searches|chooses)\b/g,
+        (verb) => FIRST_PERSON_VERBS[verb],
+      )
+      .replace(/\btheir\b/g, 'your');
+  }
+  text = text.replace(/\bplayer\b/g, 'You').replace(/\bbot\b/g, 'Opponent');
+  return { who: who ?? null, text: text.charAt(0).toUpperCase() + text.slice(1) };
+}
+
+
 export function turnTitle(turn: LogTurn, names: Record<LogPlayer, string>): string {
   return turn.player ? `Turn ${turn.number} — ${names[turn.player]}` : 'Setup';
 }
