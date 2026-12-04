@@ -117,3 +117,14 @@ without asking the owner.
   player picks. Misty's Vitality asks for the Pokémon before the search (the card text asks after); all the Energy found
   goes to it, and the turn ends even if none is found. (Card text; choosing the Pokémon first is a simplification.)
 
+## Evolving and swapping with Trainers
+
+- Salvatore searches for a card with no Abilities that evolves from one of the Pokémon it may use, then puts it on that
+  Pokémon (asking which when two share the name). It may be used on a Pokémon put down in setup or this turn, on
+  turn 1 or 2 too, but not on one that already evolved this turn (a Pokémon with Evolution cards under it and
+  `turnPlayed` this turn). Energy, damage and Tools stay; Special Conditions end; "when you evolve" Abilities are
+  offered. Finding nothing is allowed. (Card text.)
+- Ogre's Mask switches an Ogerpon ex in the discard pile with one in play, Active or Benched, through the same swap as
+  Transformation Tome: everything attached, damage, conditions and turns in play stay on the new Pokémon. It needs one
+  Ogerpon ex in each place. (Card text.)
+

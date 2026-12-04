@@ -2415,6 +2415,67 @@ function attackTargetChoice(
   };
 }
 
+/**
+ * Put `cardId` (already out of the hand or deck) onto the player's Pokemon in `slot` as an evolution, by a card
+ * effect: Energy, damage and Tools stay, Special Conditions end, and "when you evolve" Abilities are offered.
+ */
+export function evolveInPlay(
+  state: GameState,
+  player: PlayerId,
+  slot: 'active' | number,
+  cardId: string,
+  via: string,
+): void {
+  const pokemon = pokemonAt(state, player, slot);
+  if (!pokemon) return;
+  const card = CARD_DB[cardId];
+  pokemon.evolvedFrom.push(pokemon.card.id);
+  log(state, `${player} evolved ${pokemon.card.name} into ${card.name} with ${via}.`);
+  pokemon.card = card;
+  pokemon.turnPlayed = state.turnNumber;
+  pokemon.movedActiveTurn = undefined;
+  clearStatus(pokemon);
+  evolveHook?.(state, player, slot);
+}
+
+/**
+ * The Pokemon an evolution effect that ignores "can't evolve the turn it was played" may use (Salvatore): any
+ * Pokemon put down during setup or this turn, and the usual ones. One that already evolved this turn can't evolve
+ * again (a Pokemon that has Evolution cards under it and was played this turn).
+ */
+export function effectEvolveTargets(state: GameState, player: PlayerId): ChoiceOption[] {
+  return pokemonOptions(
+    state,
+    player,
+    (pokemon) => pokemon.evolvedFrom.length === 0 || pokemon.turnPlayed < state.turnNumber,
+  );
+}
+
+/** Ask which Pokemon the evolution card `cardId` (found by a search) goes onto. */
+export function beginEvolveChoice(
+  state: GameState,
+  player: PlayerId,
+  source: string,
+  cardId: string,
+  then: PendingChoice['then'],
+): void {
+  const evolvesFrom = CARD_DB[cardId].evolvesFrom;
+  startChoice(state, {
+    player,
+    source,
+    prompt: `Choose the Pokémon to evolve into ${CARD_DB[cardId].name}.`,
+    options: effectEvolveTargets(state, player).filter((option) => {
+      const pokemon = option.kind === 'pokemon' ? pokemonAt(state, player, option.slot) : null;
+      return pokemon?.card.name === evolvesFrom;
+    }),
+    min: 1,
+    max: 1,
+    handler: 'evolveTarget',
+    data: { cardId },
+    then,
+  });
+}
+
 const tomeBasic = (cardId: string): boolean => isBasicPokemon(CARD_DB[cardId]);
 
 /** Basic Pokemon in play with no Evolution on them: what Transformation Tome can switch. */
@@ -3387,19 +3448,22 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
         (choice.data?.slot ?? 'active') as 'active' | number,
       );
       if (!pokemon || pick.kind !== 'hand') return;
-      const card = CARD_DB[pick.cardId];
       owner.hand.splice(pick.index, 1);
-      // It counts as evolving the Pokemon: the Stage 2 goes on top, Energy and damage stay.
-      pokemon.evolvedFrom.push(pokemon.card.id);
-      log(
+      evolveInPlay(
         state,
-        `${choice.player} evolved ${pokemon.card.name} into ${card.name} with Rare Candy.`,
+        choice.player,
+        (choice.data?.slot ?? 'active') as 'active' | number,
+        pick.cardId,
+        'Rare Candy',
       );
-      pokemon.card = card;
-      pokemon.turnPlayed = state.turnNumber;
-      pokemon.movedActiveTurn = undefined;
-      clearStatus(pokemon);
-      evolveHook?.(state, choice.player, (choice.data?.slot ?? 'active') as 'active' | number);
+    },
+  },
+
+  // An evolution card found by a search (Salvatore) goes onto the Pokemon chosen.
+  evolveTarget: {
+    resolve: (state, choice, [pick]) => {
+      if (pick.kind !== 'pokemon') return;
+      evolveInPlay(state, choice.player, pick.slot, String(choice.data?.cardId), choice.source);
     },
   },
 

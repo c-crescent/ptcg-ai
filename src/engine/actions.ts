@@ -63,6 +63,7 @@ import {
   askBenchTrim,
   askPowerglass,
   ATTACK_EFFECTS,
+  beginEvolveChoice,
   type AttackContext,
   type AttackEffect,
   onActivePokemonDamaged,
@@ -1211,6 +1212,7 @@ const SEARCH_DESTINATION_TEXT = {
   top: 'on top of their deck',
   hold: 'from their deck',
   attach: 'from their deck to attach',
+  evolve: 'from their deck to evolve a Pokémon',
 } as const;
 
 /** Apply a player's answer to the pending search. Returns false (changing nothing) if it is illegal. */
@@ -1257,6 +1259,9 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
     } else {
       owner.hand.push(...taken);
     }
+  } else if (search.destination === 'evolve') {
+    for (const cardId of taken)
+      beginEvolveChoice(state, player, search.source, cardId, search.then);
   } else if (search.destination === 'attach') {
     const target =
       search.attachTo === undefined

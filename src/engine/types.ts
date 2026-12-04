@@ -85,6 +85,10 @@ export interface CardFilter {
   evolution?: boolean;
   /** true: only Pokemon without a Rule Box (no ex, Mega, Tera, V ...). */
   noRuleBox?: boolean;
+  /** A Pokemon that evolves from the Pokemon of this name. */
+  evolvesFrom?: string;
+  /** true: only Pokemon with no Abilities. */
+  noAbilities?: boolean;
   /** At least one of these must also match: "any combination of [G] Pokemon and Basic [G] Energy". */
   anyOf?: CardFilter[];
 }
@@ -94,9 +98,9 @@ export interface CardFilter {
  * Where the cards a search takes go. 'hold': the cards are kept aside for the effect to place (see
  * PendingAttach); with fewer than 2 cards found they just go to the hand. 'attach': the cards found are attached
  * (Energy Coin, Misty's Vitality): all to the Pokemon in `attachTo`, or, when that is not set, held for the player
- * to place.
+ * to place. 'evolve': the card found is put onto one of the player's Pokemon that it evolves from (Salvatore).
  */
-export type SearchDestination = 'hand' | 'bench' | 'discard' | 'top' | 'hold' | 'attach';
+export type SearchDestination = 'hand' | 'bench' | 'discard' | 'top' | 'hold' | 'attach' | 'evolve';
 
 /**
  * A card effect that is waiting for a player to choose cards from their own deck (see
