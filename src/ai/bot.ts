@@ -167,7 +167,13 @@ const BOT_PLAY_RULES: Record<string, (mine: number, theirs: number) => boolean> 
   "Team Rocket's Archer": (mine) => mine <= 3,
 };
 /** Abilities the bot leaves alone for now: it would switch out and Poison its own Pokemon every turn. */
-const BOT_HOLDS_ABILITIES = new Set(['Subjugating Chains', DISCARD_FROM_PLAY]);
+const BOT_HOLDS_ABILITIES = new Set([
+  'Subjugating Chains',
+  DISCARD_FROM_PLAY,
+  // Each player draws: it helps the opponent as much.
+  'Alluring Light',
+  'Alluring Wings',
+]);
 
 /** Pokemon whose Ability is only worth it while they occupy a Bench space (the others work as they are played). */
 const HOLDS_A_SPACE = new Set(['Shaymin']);

@@ -138,6 +138,8 @@ export interface PendingSearch {
    */
   attachOne?: boolean;
   attachType?: EnergyType;
+  /** With destination 'bench': any Pokémon may go onto the Bench, not only a Basic one (Ninjask's Cast-Off Shell). */
+  benchAny?: boolean;
   /** A hook (SEARCH_HOOKS) run once the cards taken are placed, when any were: "If you attached Energy in this way". */
   hook?: string;
   /** What happens to the cards that were looked at and not taken. */
@@ -266,6 +268,8 @@ export type AttachRule = 'future' | 'tera';
 export type KoTrigger =
   /** Amulet of Hope: search the deck for up to 3 cards. */
   | { kind: 'amulet'; player: PlayerId }
+  /** Final Chain (Pecharunt): search the deck for a card. */
+  | { kind: 'finalChain'; player: PlayerId }
   /** Heavy Baton: these Basic Energy (taken off the Knocked Out Pokemon) can move to the Bench, up to 3. */
   | { kind: 'baton'; player: PlayerId; cards: string[] };
 

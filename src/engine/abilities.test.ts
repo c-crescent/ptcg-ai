@@ -32,7 +32,7 @@ const solrock = byName('Solrock');
 const fighting = basicEnergyOf('Fighting')!;
 const shaymin = byName('Shaymin'); // passive Ability
 const drilbur = byName('Drilbur'); // "when played" Ability
-const metang = byName('Alomomola'); // activated Ability (Gentle Fin) that is not implemented yet
+const metang = byName('Mandibuzz'); // activated Ability (Look for Prey) that is not implemented yet
 
 /** The player's turn 3, with `mons` in play (the first is Active) and a known hand and deck. */
 function turn3(...mons: CardDef[]): GameState {

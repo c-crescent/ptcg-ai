@@ -39,6 +39,7 @@ export function isValidPick(card: CardDef | undefined, search: PendingSearch): b
   if (search.destination === 'bench') {
     // (Fossil Quarry: an Antique Item goes onto the Bench as a Pokémon.)
     const fossil = card?.supertype === 'Trainer' && card.name.includes('Antique ');
+    if (search.benchAny) return card?.supertype === 'Pokemon';
     return fossil || (card?.supertype === 'Pokemon' && (card.subtypes ?? []).includes('Basic'));
   }
   return true;

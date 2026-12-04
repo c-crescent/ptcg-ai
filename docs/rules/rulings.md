@@ -634,3 +634,27 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   even when the Ability's Pokémon was Knocked Out. An Ability's effect, so Emperor's Stance and Mist Energy don't stop it.
 - **Inviting Wink:** the player may take 0 or more of the Basic Pokémon in the revealed hand, up to the opponent's free Bench
   spaces. **Haphazard Hammer:** the player picks the Energy; heads only. **Sudden Shearing:** nothing if their deck is empty.
+
+## Batch S: Abilities that search, draw or look at the deck
+
+- **Where:** activated ones are `abilities` and "when you play / evolve" ones `onPlayAbilities` in
+  `cards/drawSearchAbilities.ts`. Final Chain (Pecharunt) is a Knock Out trigger (`KoTrigger` `finalChain`, queued in
+  `queueKoTriggers` like Amulet of Hope): the search happens once the attack has resolved, and the turn goes on after.
+- **New mechanism:** `PendingSearch.benchAny` / `deckSearch(..., { benchAny: true })`: a search to the Bench that takes
+  any Pokémon, not only a Basic (Ninjask puts a Shedinja, a Stage 1, onto the Bench).
+- **"Draw cards until you have N"** draws nothing when the hand already has N or more; the Ability is still used (and
+  its cost paid). Costs (Delphox's Fire Energy from the hand, Kilowattrel's Lightning Energy from itself, Porygon-Z's 2
+  cards) are paid on use; Delphox and Kilowattrel take the first matching Basic Energy (all are alike).
+- **Alluring Light, Alluring Wings:** each player draws, the opponent too. The bot leaves them alone (`BOT_HOLDS_ABILITIES`)
+  since they help the opponent as much.
+- **Shadowy Envoy** needs Janine's Secret Art to have been played from the hand this turn (`turnFlags.supporterName`).
+- **Deep Sea Draw:** the card put on the bottom is the player's choice and may be none; the bot never puts one back.
+- **Snack Seek:** the top card is named in the prompt (only its owner sees it); the bot discards it when it is an Energy card.
+- **Gentle Fin** needs room on the Bench and a Basic Pokémon with 70 HP or less in the discard pile, and the Active Spot.
+- **Nighttime Maneuvers:** the deck is shuffled, then the chosen card goes on top (the search's `top` destination).
+- **Grand Wing:** the opponent's hand goes on the bottom in its current order (they put it there "shuffled": the order is
+  theirs, unknown to the opponent, and not visible to the engine's player, so it isn't randomised). They draw 4 only if
+  they had cards. **Distorted Future:** shuffle, then draw 3 (also with an empty hand).
+- **Jewel Seeker, Boom Boom Groove, Call a Buddy, Alluring Wings, Gentle Fin, Distorted Future, Nighttime Maneuvers and
+  Mammoth Hauler:** "once during your turn" conditions (Active Spot, Tera Pokémon in play, Festival Lead on the Active
+  Pokémon, an empty hand) are checked when the Ability is used and shown as the reason it can't be.

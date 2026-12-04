@@ -95,6 +95,7 @@ interface DeckSearchOptions {
   attachOne?: PendingSearch['attachOne'];
   attachType?: PendingSearch['attachType'];
   hook?: PendingSearch['hook'];
+  benchAny?: PendingSearch['benchAny'];
   then?: PendingSearch['then'];
 }
 
@@ -122,6 +123,7 @@ export function deckSearch(
     ...(options.attachOne ? { attachOne: true } : {}),
     ...(options.attachType ? { attachType: options.attachType } : {}),
     ...(options.hook ? { hook: options.hook } : {}),
+    ...(options.benchAny ? { benchAny: true } : {}),
     then: options.then,
   };
 }

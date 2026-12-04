@@ -6,7 +6,7 @@ group, a "batch", at a time. This page is the plan and the routine, so another a
 
 ## Status (2026-12-04)
 
-169 effects left (after Batch R; see the checklist for the attack / Ability split).
+144 effects left (after Batch S; see the checklist for the attack / Ability split).
 
 Done, one commit each: B1–B7 (Trainers, Fossils, devolving), C (Tools), D (Stadiums), E (Special Energy), F (Special
 Conditions), G (coin flips), H (damage scaling, 4daaaef), I (self-damage, heal, switch, e7f50c1), J (discard pile,
@@ -16,7 +16,8 @@ f6df5bc), N (the opponent's hand and deck, `cards/disruption.ts`), O (lasting ef
 `cards/targets.ts`), P part 2 (the other 57: spread and Bench damage, gusting, moving Energy and counters, retaliation,
 Poison amounts, devolving, shuffling Pokémon away; P is done), Q (23 other attacks, `cards/otherAttacks.ts`:
 ignoring effects or Resistance, Stadium and Tool discards, Twin Shotels, copying the Defending Pokémon's attack), R (13 trigger Abilities: `cards/triggerAbilities.ts` for the
-on-play ones, `koAbilities.ts` and hooks in `actions.ts` for Knock Out Prize cards, saves and counter-attacks).
+on-play ones, `koAbilities.ts` and hooks in `actions.ts` for Knock Out Prize cards, saves and counter-attacks), S (25 draw / search / look-at-deck
+Abilities, `cards/drawSearchAbilities.ts`, with `PendingSearch.benchAny` and the `finalChain` Knock Out trigger).
 
 Next, in this order. The group names are the checklist's headings, and the counts are from the checklist after
 Batch N:
@@ -26,7 +27,7 @@ Batch N:
 | P     | AT Chosen-target / Bench / counters damage | done (P1 96 + P2 57) | `cards/targets.ts` and siblings  |
 | Q     | AT Other                                   | done (23)            | `cards/otherAttacks.ts`          |
 | R     | AB Triggers (on play, on evolve, KO)       | done (13)            | `cards/triggerAbilities.ts`      |
-| S     | AB Search / draw / look at deck            | 25                   |                                  |
+| S     | AB Search / draw / look at deck            | done (25)            | `cards/drawSearchAbilities.ts`   |
 | T     | AB Energy acceleration                     | 32                   |                                  |
 | U     | AB Damage counters / heal / switch         | 25                   |                                  |
 | V     | AB Prevention / immunity                   | 23                   |                                  |

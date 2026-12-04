@@ -453,6 +453,9 @@ function queueKoTriggers(
 ): void {
   if (!byDamage) return;
   const tools = workingTools(state, pokemon);
+  if (abilityWorking(state, pokemon, 'Final Chain')) {
+    (state.koTriggers ??= []).push({ kind: 'finalChain', player: victimId });
+  }
   if (tools.includes('Amulet of Hope')) {
     (state.koTriggers ??= []).push({ kind: 'amulet', player: victimId });
   }
@@ -476,7 +479,17 @@ function runKoTrigger(state: GameState, attackerId: PlayerId): boolean {
   while (state.koTriggers && state.koTriggers.length > 0) {
     const trigger = state.koTriggers.shift()!;
     const then = { kind: 'afterAttack' as const, player: attackerId };
-    if (trigger.kind === 'amulet') {
+    if (trigger.kind === 'finalChain') {
+      beginSearch(
+        state,
+        deckSearch(trigger.player, 'Final Chain', {
+          filter: {},
+          max: 1,
+          destination: 'hand',
+          then,
+        }),
+      );
+    } else if (trigger.kind === 'amulet') {
       beginSearch(
         state,
         deckSearch(trigger.player, 'Amulet of Hope', {
