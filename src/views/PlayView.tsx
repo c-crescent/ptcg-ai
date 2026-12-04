@@ -230,7 +230,10 @@ export function PlayView() {
             )}
           </div>
 
-          <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto pr-1">
+          <div
+            role="tabpanel"
+            className="h-[28dvh] min-h-0 flex-none overflow-y-auto pr-1 scroll-autohide lg:h-auto lg:flex-1"
+          >
             {tab === 'bot' ? (
               <ul className="space-y-2">
                 {OPPONENT_DECKS.map((deck) => (
@@ -303,7 +306,7 @@ export function PlayView() {
             <h2 className={`${HEADING} text-slate-300`}>Opponent ({OPPONENT_DECKS.length})</h2>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          <div className="max-h-[28dvh] min-h-0 flex-1 overflow-y-auto pr-1 scroll-autohide lg:max-h-none">
             {OPPONENT_DECKS.length === 0 ? (
               <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-white/15 p-6 text-center text-sm text-slate-400">
                 No bot decks found.

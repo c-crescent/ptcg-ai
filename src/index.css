@@ -40,6 +40,14 @@ body {
   .ui-eyebrow {
     @apply text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400;
   }
+  /* A scrollbar that only shows while its list is being scrolled (main.tsx sets data-scrolling). */
+  .scroll-autohide {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .scroll-autohide[data-scrolling] {
+    scrollbar-color: rgb(148 163 184 / 0.55) transparent;
+  }
   .ui-btn {
     @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-wide shadow transition-colors disabled:cursor-not-allowed;
   }

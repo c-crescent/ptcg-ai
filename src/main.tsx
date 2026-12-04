@@ -31,3 +31,21 @@ if ('serviceWorker' in navigator) {
     });
   });
 }
+
+// Lists with .scroll-autohide show their scrollbar only while they are scrolling (scroll events don't bubble,
+// so they are caught on the way down).
+const scrollTimers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
+document.addEventListener(
+  'scroll',
+  (event) => {
+    const el = event.target;
+    if (!(el instanceof Element) || !el.classList.contains('scroll-autohide')) return;
+    el.setAttribute('data-scrolling', '');
+    clearTimeout(scrollTimers.get(el));
+    scrollTimers.set(
+      el,
+      setTimeout(() => el.removeAttribute('data-scrolling'), 800),
+    );
+  },
+  { capture: true, passive: true },
+);

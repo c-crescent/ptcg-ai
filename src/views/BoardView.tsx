@@ -14,6 +14,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { ReplayActions, ReplayBar, REPLAY_BAR_HEIGHT } from './ReplayBar';
 import { currentReplay, useGameStore } from '../store/gameStore';
 import { CARD_DB, damageLabel } from '../cards/data';
@@ -70,24 +71,30 @@ import type {
   PokemonInPlay,
 } from '../engine/types';
 
-/** Every card is 17vh tall (width = 17vh * 5/7). */
-const BOARD_STYLE = {
-  '--cwb': 'calc(17vh * 5 / 7)',
-  '--cw': 'var(--cwb)',
-  '--side': 'calc(var(--cw) + 0.75rem)',
-} as CSSProperties;
+/** Every card is 17vh tall (width = 17vh * 5/7). A replay's bar takes its height off the screen first. */
+function boardStyle(replaying: boolean): CSSProperties {
+  return {
+    '--cwb': replaying
+      ? `calc((100vh - ${REPLAY_BAR_HEIGHT}) * 0.17 * 5 / 7)`
+      : 'calc(17vh * 5 / 7)',
+    '--cw': 'var(--cwb)',
+    '--side': 'calc(var(--cw) + 0.75rem)',
+  } as CSSProperties;
+}
 
 /**
  * Phone held upright: each Bench is two rows of --cols cards with the side columns beside it. The board card
  * size fits the height (two benches of
  * two rows, the two Actives at 1.2x, the hand).
  */
-const PORTRAIT_STYLE = {
-  '--cwb': 'min(calc((100dvh - 7.5rem) / 10.5), calc((100vw - 6.5rem) / var(--cols)))',
-  '--cw': 'var(--cwb)',
-  // Fixed, so the Bench between the side columns can be measured without feeding back into it.
-  '--side': '3rem',
-} as CSSProperties;
+function portraitStyle(): CSSProperties {
+  return {
+    '--cwb': 'min(calc((100dvh - 7.5rem) / 10.5), calc((100vw - 6.5rem) / var(--cols)))',
+    '--cw': 'var(--cwb)',
+    // Fixed, so the Bench between the side columns can be measured without feeding back into it.
+    '--side': '3rem',
+  } as CSSProperties;
+}
 
 /** Hovering any card shows it at full size in the dead space left of the stadium. */
 interface PreviewContextValue {
@@ -253,12 +260,35 @@ const CARD_SIZE: CSSProperties = {
   minWidth: 0,
 };
 const PILE_SIZE: CSSProperties = { width: 'calc(var(--cw) * 0.48)', aspectRatio: '5 / 7' };
+/**
+ * Upright phones: a card turned a quarter turn, so its top points left (-90) or right (90). The box
+ * around it is already landscape (7:5); this fills it with the card turned. Elsewhere it changes nothing.
+ */
+function Turned({ turn, children }: { turn: -90 | 90; children: ReactNode }) {
+  const portrait = usePortrait();
+  if (!portrait) return <>{children}</>;
+  return (
+    <div
+      className="absolute left-1/2 top-1/2"
+      style={{
+        height: '140%',
+        aspectRatio: '5 / 7',
+        transform: `translate(-50%, -50%) rotate(${turn}deg)`,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
 
 function CardBack() {
   return (
-    <div className="flex h-full w-full items-center justify-center rounded-md border border-white/15 bg-gradient-to-br from-slate-700 to-slate-900">
-      <div className="h-1/4 w-1/3 rounded-full border border-amber-400/60" />
-    </div>
+    <img
+      src={`${import.meta.env.BASE_URL}card-back.png`}
+      alt=""
+      draggable={false}
+      className="h-full w-full rounded-md"
+    />
   );
 }
 
@@ -352,7 +382,7 @@ function Slot({
   const interactive = onClick ? 'cursor-pointer transition hover:brightness-110' : '';
   return (
     <div
-      style={draggable ? { ...size, touchAction: 'none', userSelect: 'none' } : size}
+      style={draggable ? { touchAction: 'none', userSelect: 'none', ...size } : size}
       {...trackAttributes(track)}
       {...attrs}
       onClick={onClick}
@@ -391,6 +421,9 @@ function Count({ n }: { n: number }) {
  * centre / end alignment makes the columns overlap (stack on top of each other) instead of
  * growing the block. Cards fill row by row, so the block keeps its size as prizes are taken.
  */
+/** Upright phones: each Prize card's height as a share of the column's. The six overlap, the first at the top edge and the last at the bottom. */
+const PRIZE_CARD = 0.3;
+
 function Prizes({
   count,
   owner,
@@ -403,8 +436,22 @@ function Prizes({
 }) {
   // Upright phones: a narrow, tall side column, so the prizes are 2 wide and 3 high.
   const portrait = usePortrait();
-  const cols = portrait ? 2 : 3;
-  const align = portrait ? (['start', 'end'] as const) : (['start', 'center', 'end'] as const);
+  // (Turned on their side, top rightwards, towards the board, they are 1 wide and 6 high.)
+  const cols = portrait ? 1 : 3;
+  const align = ['start', 'center', 'end'] as const;
+  // Upright phones: cards bigger than the column, lined up with its inner edge, so each runs off the screen's
+  // edge (its bottom hidden) and the next covers part of it. They are spread from the top of the column to the
+  // bottom, so the stack is as tall as the box was.
+  const place = (slot: number): CSSProperties =>
+    portrait
+      ? {
+          position: 'absolute',
+          right: 0,
+          top: `calc(${slot} * (100% - ${PRIZE_CARD * 100}%) / 5)`,
+          height: `${PRIZE_CARD * 100}%`,
+          aspectRatio: '7 / 5',
+        }
+      : { height: '100%', aspectRatio: '5 / 7', justifySelf: align[slot % cols] };
   const animations = useGameStore((s) => s.animations);
   // Prize cards that were just taken stay in their spot until their turn, then lift off and fly towards their
   // owner's hand.
@@ -457,20 +504,18 @@ function Prizes({
   }, [count, animations, owner]);
   return (
     <div
-      className={`relative grid h-full w-full gap-0.5 ${portrait ? 'grid-cols-2 grid-rows-3' : 'grid-cols-3 grid-rows-2'}`}
+      className={`relative h-full w-full ${portrait ? '' : 'grid grid-cols-3 grid-rows-2 gap-0.5'}`}
     >
       {Array.from({ length: Math.min(count, 6) }).map((_, i) => (
         <div
           key={i}
           style={{
-            height: '100%',
-            aspectRatio: '5 / 7',
-            justifySelf: align[i % cols],
+            ...place(i),
             ...(dealing && i >= dealing.from && i < dealing.to && dealing.delay !== null
               ? { animationDelay: `${dealing.delay + (i - dealing.from) * 110}ms` }
               : {}),
           }}
-          className={`min-w-0 ${
+          className={`relative min-w-0 ${
             dealing && i >= dealing.from && i < dealing.to
               ? dealing.delay === null
                 ? 'anim-wait'
@@ -478,26 +523,27 @@ function Prizes({
               : ''
           }`}
         >
-          {faceUp?.[i] ? <CardFace cardId={faceUp[i]} /> : <CardBack />}
+          <Turned turn={90}>{faceUp?.[i] ? <CardFace cardId={faceUp[i]} /> : <CardBack />}</Turned>
         </div>
       ))}
       {leaving.map(({ id, slot, delay }) => (
         <div
           key={`leaving-${id}`}
           style={{
-            height: '100%',
-            aspectRatio: '5 / 7',
-            justifySelf: align[slot % cols],
-            gridColumn: (slot % cols) + 1,
-            gridRow: Math.floor(slot / cols) + 1,
+            ...place(slot),
+            ...(portrait
+              ? {}
+              : { gridColumn: (slot % cols) + 1, gridRow: Math.floor(slot / cols) + 1 }),
             zIndex: 60,
             ...(delay !== null ? { animationDelay: `${delay}ms` } : {}),
           }}
-          className={`pointer-events-none min-w-0 ${
+          className={`pointer-events-none relative min-w-0 ${
             delay === null ? '' : owner === 'player' ? 'anim-prize-down' : 'anim-prize-up'
           }`}
         >
-          <CardBack />
+          <Turned turn={90}>
+            <CardBack />
+          </Turned>
         </div>
       ))}
       <Count n={count} />
@@ -572,7 +618,6 @@ function Deck({ cards, owner }: { cards: string[]; owner: PlayerId }) {
       onClick={replaying ? () => openPile(owner, 'deck') : undefined}
     >
       <CardBack />
-      {shuffling ? null : <Count n={cards.length} />}
       {shuffleFx ? (
         <>
           <div
@@ -593,6 +638,7 @@ function Deck({ cards, owner }: { cards: string[]; owner: PlayerId }) {
           </div>
         </>
       ) : null}
+      {shuffling ? null : <Count n={cards.length} />}
     </Slot>
   );
 }
@@ -722,13 +768,22 @@ function DiscardPanel({
   );
 }
 
-function SideStack({ children, column }: { children: ReactNode; column?: boolean }) {
+function SideStack({
+  children,
+  column,
+  bare,
+}: {
+  children: ReactNode;
+  column?: boolean;
+  /** Upright phones: no box around it (the Prizes run off the screen's edge). */
+  bare?: boolean;
+}) {
   // `column`: upright phones, where the column is too narrow for two things side by side.
   const portrait = usePortrait() && column;
   return (
     <div
       style={{ width: 'var(--side)' }}
-      className={`flex shrink-0 items-center justify-center gap-1 rounded-lg border border-white/15 bg-black/30 ${portrait ? 'flex-col p-0.5' : 'p-1'}`}
+      className={`flex shrink-0 items-center justify-center gap-1 rounded-lg border ${portrait && bare ? 'border-transparent' : 'border-white/15 bg-black/30'} ${portrait ? 'flex-col p-0.5' : 'p-1'}`}
     >
       {children}
     </div>
@@ -2018,42 +2073,54 @@ function ConfirmBar() {
     : confirm.attack
       ? `${confirm.source}: take the add-on?`
       : `Use ${confirm.source}?`;
-  return (
-    <Presence>
-      <div
-        role="alertdialog"
-        aria-label={title}
-        className={`pointer-events-auto flex w-full rounded-xl border border-amber-400/60 bg-surface/95 px-4 py-2 shadow-2xl ${
-          portrait ? 'flex-col items-stretch gap-2' : 'items-center gap-4'
-        }`}
-      >
-        <div className="min-w-0">
-          <div className="ui-eyebrow text-amber-300">{title}</div>
-          <div className="text-xs leading-snug text-slate-200">
-            {confirm.prompt.replace(
-              /\[([A-Z])\]/g,
-              (_, code: string) => BRACKET_TYPES[code] ?? code,
-            )}
-          </div>
-        </div>
-        <div className={`flex gap-2 ${portrait ? '[&>button]:flex-1' : 'shrink-0'}`}>
-          <button
-            type="button"
-            onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: true })}
-            className={BUTTON}
-          >
-            Yes
-          </button>
-          <button
-            type="button"
-            onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: false })}
-            className="ui-btn-secondary"
-          >
-            No
-          </button>
+  const dialog = (
+    <div
+      role="alertdialog"
+      aria-label={title}
+      className={`pointer-events-auto flex w-full rounded-xl border border-amber-400/60 bg-surface/95 px-4 py-2 shadow-2xl ${
+        portrait ? 'flex-col items-stretch gap-2' : 'items-center gap-4'
+      }`}
+    >
+      <div className="min-w-0">
+        <div className="ui-eyebrow text-amber-300">{title}</div>
+        <div className="text-xs leading-snug text-slate-200">
+          {confirm.prompt.replace(/\[([A-Z])\]/g, (_, code: string) => BRACKET_TYPES[code] ?? code)}
         </div>
       </div>
-    </Presence>
+      {/* Upright phones: Yes above No, each the width of the popup. */}
+      <div className={`flex gap-2 ${portrait ? 'flex-col [&>button]:w-full' : 'shrink-0'}`}>
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: true })}
+          className={BUTTON}
+        >
+          Yes
+        </button>
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'ResolveConfirm', player: 'player', yes: false })}
+          className="ui-btn-secondary"
+        >
+          No
+        </button>
+      </div>
+    </div>
+  );
+  // Upright phones: a narrow popup low on the screen, just above the hand, instead of in the middle of the board.
+  return portrait ? (
+    createPortal(
+      <Presence className="relative z-[100]">
+        <div
+          className="pointer-events-none fixed inset-x-0 flex justify-center px-4"
+          style={{ bottom: 'calc((100dvh - 7.5rem) * 0.143 + 0.75rem)' }}
+        >
+          <div className="pointer-events-auto w-full max-w-xs">{dialog}</div>
+        </div>
+      </Presence>,
+      document.body,
+    )
+  ) : (
+    <Presence>{dialog}</Presence>
   );
 }
 
@@ -2303,7 +2370,7 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
   const { row, space } = useBenchSpace();
   return (
     <div ref={row} className={`relative flex items-stretch ${portrait ? 'gap-1' : 'gap-3'}`}>
-      <SideStack>
+      <SideStack bare>
         <Prizes
           count={player.prizes.length}
           owner={id}
@@ -3147,6 +3214,90 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
   );
 }
 
+/**
+ * Upright phones: bends the hand's cards into an arc around the middle of the row. Each card is turned and
+ * lowered by how far it is from the centre, so the card in the middle stands tallest. Runs on every scroll;
+ * returns the cleanup.
+ */
+function fanHand(row: HTMLElement): () => void {
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    const mid = row.clientWidth / 2;
+    for (const el of row.querySelectorAll<HTMLElement>('[data-fan]')) {
+      const width = el.offsetWidth;
+      const o = (el.offsetLeft + width / 2 - Math.round(row.scrollLeft) - mid) / (width * 0.6);
+      const clamped = Math.round(Math.max(-4, Math.min(4, o)) * 20) / 20;
+      // (Only written when changed: rewriting the same value still counts as a change to the scroll snap.)
+      const transform = `translateY(${(0.012 * el.offsetHeight * clamped * clamped).toFixed(1)}px) rotate(${(clamped * 2.2).toFixed(1)}deg)`;
+      if (el.style.transform !== transform) el.style.transform = transform;
+      const z = String(100 - Math.round(Math.abs(o) * 10));
+      if (el.style.zIndex !== z) el.style.zIndex = z;
+    }
+  };
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(update);
+  };
+  update();
+  row.addEventListener('scroll', schedule, { passive: true });
+  const observer = new ResizeObserver(schedule);
+  observer.observe(row);
+  return () => {
+    if (frame) cancelAnimationFrame(frame);
+    row.removeEventListener('scroll', schedule);
+    observer.disconnect();
+  };
+}
+
+/**
+ * A finger on a hand card. On a wide screen any movement carries the card. In the phone's carousel a sideways
+ * swipe scrolls the hand, so a card is only picked up by dragging up.
+ */
+function startTouchDrag(
+  event: ReactPointerEvent<HTMLElement>,
+  cardId: string,
+  carousel: boolean,
+  hooks: { onStart: () => void; onEnd: () => void },
+): void {
+  if (!carousel) return beginTouchDrag(event, cardId, hooks);
+  if (event.pointerType !== 'touch' || !event.isPrimary) return;
+  const source = event.currentTarget;
+  const fan = source.closest<HTMLElement>('[data-fan]');
+  const { pointerId, clientX: x0, clientY: y0 } = event;
+  const stop = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', stop);
+    window.removeEventListener('pointercancel', stop);
+  };
+  const move = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return;
+    const dx = e.clientX - x0;
+    const dy = e.clientY - y0;
+    if (Math.hypot(dx, dy) < 8) return;
+    stop();
+    if (dy >= 0 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
+    // (Measured upright: the carried card is not the size of the tilted one.)
+    const tilt = fan?.style.transform ?? '';
+    if (fan) fan.style.transform = 'none';
+    beginTouchDrag(
+      {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId,
+        clientX: x0,
+        clientY: y0,
+        currentTarget: source,
+      } as ReactPointerEvent<HTMLElement>,
+      cardId,
+      hooks,
+    );
+    if (fan) fan.style.transform = tilt;
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', stop);
+  window.addEventListener('pointercancel', stop);
+}
+
 function Hand() {
   const hand = useGameStore((s) => s.state.players.player.hand);
   const active = useGameStore((s) => s.state.players.player.active);
@@ -3292,12 +3443,26 @@ function Hand() {
   const rowRef = useRef<HTMLDivElement>(null);
   const [overlap, setOverlap] = useState(0);
   const stackCount = entries.length;
+  // Upright phones: the hand is a curved carousel, swiped left and right (see fanHand).
+  const portrait = usePortrait();
+  const centred = useRef(false);
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row || !portrait) return;
+    // The carousel opens on the middle card (once per hand; later changes keep wherever it was swiped to).
+    if (stackCount === 0) centred.current = false;
+    else if (!centred.current) {
+      centred.current = true;
+      row.scrollLeft = (row.scrollWidth - row.clientWidth) / 2;
+    }
+    return fanHand(row);
+  }, [portrait, hand, choosingHand, stackCount]);
   useLayoutEffect(() => {
     const row = rowRef.current;
     if (!row) return;
     const measure = () => {
       const first = row.firstElementChild as HTMLElement | null;
-      if (!first || stackCount < 2) {
+      if (portrait || !first || stackCount < 2) {
         setOverlap(0);
         return;
       }
@@ -3309,20 +3474,39 @@ function Hand() {
     const observer = new ResizeObserver(measure);
     observer.observe(row);
     return () => observer.disconnect();
-  }, [stackCount]);
+  }, [stackCount, portrait]);
 
   return (
     <div
       ref={rowRef}
       data-hand-mode={choosingHand ? 'cards' : 'stacks'}
-      style={{ height: 'calc(var(--cw) * 1.4)' }}
-      className="flex w-full shrink-0 items-start justify-center gap-1.5"
+      style={
+        portrait
+          ? ({
+              // Bigger cards than the board's, with the bottom of them cut off by the row (and the screen's edge),
+              // so the hand stays below the Bench.
+              '--cw': 'calc(var(--cwb) * 1.6)',
+              height: 'calc(var(--cwb) * 1.5 + 1.2rem)',
+              // Headroom for the cards of a stack, which show above the front one.
+              paddingTop: '1.2rem',
+              marginTop: '-1.2rem',
+              // Room beside the first and last card to bring them to the middle.
+              paddingInline: 'calc(50% - var(--cw) / 2)',
+              touchAction: 'pan-x',
+            } as CSSProperties)
+          : { height: 'calc(var(--cw) * 1.4)' }
+      }
+      className={
+        portrait
+          ? 'relative z-20 flex w-full shrink-0 snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+          : 'flex w-full shrink-0 items-start justify-center gap-1.5'
+      }
     >
       {entries.map(({ cardId, count, handIndex }, i) => {
         const pick = choosingHand
           ? find((option) => option.kind === 'hand' && option.index === handIndex)
           : -1;
-        return (
+        const slot = (
           <Slot
             key={choosingHand ? `${handIndex}-${cardId}` : cardId}
             cardId={cardId}
@@ -3335,7 +3519,7 @@ function Hand() {
             onPointerDown={
               !choosingHand && isDraggable(cardId)
                 ? (event) =>
-                    beginTouchDrag(event, cardId, {
+                    startTouchDrag(event, cardId, portrait, {
                       onStart: () => {
                         setSelected(null);
                         setHovered(null);
@@ -3361,7 +3545,7 @@ function Hand() {
               name: CARD_DB[cardId]?.name ?? cardId,
               count,
             }}
-            className={
+            className={`${
               cardId in fresh && freshDelay !== null
                 ? freshDelay < 0
                   ? 'anim-wait'
@@ -3369,23 +3553,60 @@ function Hand() {
                     ? 'anim-draw-left'
                     : 'anim-draw'
                 : ''
-            }
+            }`}
             size={{
               ...CARD_SIZE,
               flexShrink: 0,
               marginLeft: i > 0 ? -overlap : 0,
+              // The carousel scrolls sideways under a finger; a card is carried by dragging up (startTouchDrag).
+              ...(portrait ? { touchAction: 'pan-x' } : {}),
               ...(cardId in fresh && freshDelay !== null && freshDelay >= 0
                 ? ({ '--delay': `${freshDelay + fresh[cardId].order * 90}ms` } as CSSProperties)
                 : {}),
             }}
           >
+            {/* Upright phones: the bottom of the hand is cut off, so a stack shows the cards behind it above
+                it and its count at the top (straight up in the card's own frame, so they follow the hand's curve). */}
+            {portrait &&
+              count > 1 &&
+              Array.from({ length: Math.min(count, 3) - 1 }).map((_, k) => (
+                <div
+                  key={k}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 -z-10 brightness-75"
+                  style={{ transform: `translateY(${-(k + 1) * 6}%)` }}
+                >
+                  <CardFace cardId={cardId} />
+                </div>
+              ))}
             <CardFace cardId={cardId} />
             {count > 1 && (
-              <span className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-1.5 text-xs font-bold leading-tight text-slate-950 shadow">
+              <span
+                className={`absolute rounded-full bg-amber-400 px-1.5 text-xs font-bold leading-tight text-slate-950 shadow ${
+                  portrait
+                    ? 'left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-1/2'
+                    : 'bottom-1 left-1/2 -translate-x-1/2'
+                }`}
+              >
                 {count}
               </span>
             )}
           </Slot>
+        );
+        return portrait ? (
+          <div
+            key={choosingHand ? `${handIndex}-${cardId}` : cardId}
+            data-fan
+            className="relative shrink-0 snap-center"
+            style={{
+              marginLeft: i > 0 ? 'calc(var(--cw) * -0.4)' : 0,
+              transformOrigin: '50% 100%',
+            }}
+          >
+            {slot}
+          </div>
+        ) : (
+          slot
         );
       })}
     </div>
@@ -3530,8 +3751,10 @@ function LogDock() {
   const setLogOpen = useGameStore((s) => s.setLogOpen);
   const setOpen = (next: boolean | ((current: boolean) => boolean)) =>
     setLogOpen(typeof next === 'function' ? next(open) : next);
-  // Upright phones: in the top bar, opposite the menu button.
+  // Upright phones, and replays: in the top row, opposite the menu button.
   const portrait = usePortrait();
+  const replaying = useGameStore((s) => s.replaySession !== null);
+  const topRow = portrait || replaying;
   return (
     <>
       <button
@@ -3539,7 +3762,7 @@ function LogDock() {
         aria-label={open ? 'Hide history' : 'Show history'}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className={`${portrait ? 'fixed right-2 top-1' : 'absolute right-0 top-0'} ui-icon-btn z-50 w-auto px-2.5 text-[11px] font-bold uppercase tracking-wide ${open ? 'border-amber-400/60 text-amber-300' : ''}`}
+        className={`${topRow ? 'fixed right-2 top-1' : 'absolute right-0 top-0'} ui-icon-btn z-50 w-auto px-2.5 text-[11px] font-bold uppercase tracking-wide ${open ? 'border-amber-400/60 text-amber-300' : ''}`}
       >
         {open ? 'Close' : 'Log'}
       </button>
@@ -3848,17 +4071,21 @@ export function BoardView() {
                   <StadiumContext.Provider value={openStadium}>
                     <DragContext.Provider value={drag}>
                       {replaying && <ReplayBar />}
+                      {/* (The bar floats in the top row; on a wide screen the board starts below it.) */}
+                      {replaying && !portrait && (
+                        <div aria-hidden style={{ height: REPLAY_BAR_HEIGHT }} />
+                      )}
                       <div
                         className="relative flex gap-3"
-                        // (Phones have a top bar for the menu and log buttons: main's pt-10. A replay's controls sit above the board.)
+                        // (Phones have a top bar for the menu and log buttons: main's pt-10. A replay's controls sit in that row.)
                         style={{
-                          height: `calc(100dvh - ${portrait ? '2.5rem' : '1rem'}${replaying ? ` - ${REPLAY_BAR_HEIGHT}` : ''})`,
+                          height: `calc(100dvh - ${portrait ? '2.5rem' : '1rem'}${replaying && !portrait ? ` - ${REPLAY_BAR_HEIGHT}` : ''})`,
                         }}
                       >
                         <div
                           style={
                             {
-                              ...(portrait ? PORTRAIT_STYLE : BOARD_STYLE),
+                              ...(portrait ? portraitStyle() : boardStyle(replaying)),
                               '--slots': slots,
                               '--cols': Math.ceil(slots / 2),
                               '--attach': attach,

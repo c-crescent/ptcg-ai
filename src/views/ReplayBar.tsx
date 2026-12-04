@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { waitForAnimations } from '../ui/animationQueue';
 import type { PlayerId } from '../engine/types';
 import { BOT_ACTION_DELAY_MS, useGameStore } from '../store/gameStore';
 import { formatLogLine } from '../ui/historyLog';
+import { usePortrait } from '../ui/usePortrait';
 import { flipLine, stepLines, turnJump, type ReplayTimeline } from '../ui/replaySession';
 
-/** The bar's height plus its gap: the board below it is this much shorter. */
-export const REPLAY_BAR_HEIGHT = '5.25rem';
+/** The space the bar takes above the board where it isn't in the phone's top bar (the desktop's board starts below it). */
+export const REPLAY_BAR_HEIGHT = '2.5rem';
 /** A small control icon: filled shapes, or (stroke) lines. */
 function Icon({ d, stroke = false }: { d: string; stroke?: boolean }) {
   return (
@@ -25,7 +26,7 @@ function Icon({ d, stroke = false }: { d: string; stroke?: boolean }) {
   );
 }
 
-const STEP_BTN = 'ui-icon-btn w-auto gap-1 px-2 text-xs font-bold disabled:opacity-40';
+const STEP_BTN = 'ui-icon-btn w-auto gap-1 px-1.5 text-xs sm:px-2 font-bold disabled:opacity-40';
 /** The pause between actions while playing: the bot's own pace in a game, so the board settles between them. */
 const PLAY_MS = BOT_ACTION_DELAY_MS;
 
@@ -44,6 +45,27 @@ export function ReplayBar() {
   const last = session ? session.timeline.states.length - 1 : 0;
   const stepRef = useRef(step);
   stepRef.current = step;
+  // Phones: the seek bar is a button that opens downwards. Wide screens: it stays in the row.
+  const portrait = usePortrait();
+  const [seekOpen, setSeekOpen] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+
+  // The seek panel closes on a click anywhere else, or Escape.
+  useEffect(() => {
+    if (!seekOpen) return;
+    const onDown = (event: PointerEvent) => {
+      if (!barRef.current?.contains(event.target as Node)) setSeekOpen(false);
+    };
+    const onEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSeekOpen(false);
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, [seekOpen]);
 
   const timeline = session?.timeline;
   const go = (to: number) => {
@@ -92,110 +114,159 @@ export function ReplayBar() {
   const lines = stepLines(timeline, step).map((line) =>
     formatLogLine(session.side === 'player' ? line : flipLine(line)),
   );
-  const action = step > 0 ? timeline.data.actions[step - 1] : null;
   const turnNo = timeline.turnAt[step];
-  const viewer = session.side === 'player' ? 'player 1' : 'player 2';
   const stopped =
     timeline.divergedAt !== null && step === last
       ? `Replay stops here: action ${timeline.divergedAt + 1} is not accepted by this version of the rules engine.`
       : null;
 
   return (
+    // In the top row, between the menu button (left) and the Log button (right).
     <div
-      className="ui-panel relative z-50 mx-auto mb-1 flex h-[4.75rem] w-[min(44rem,100%)] flex-col gap-1 overflow-hidden bg-surface/95 px-2 py-1.5"
+      className="pointer-events-none fixed inset-x-0 top-1 z-50 flex justify-center pl-11 pr-16"
       role="group"
       aria-label="Replay controls"
     >
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          className={STEP_BTN}
-          onClick={() => turn(-1)}
-          disabled={step === 0}
-          title="Previous turn (Shift+←)"
-        >
-          <Icon d="M6 5v14M19 5L9 12l10 7z" />
-          Turn
-        </button>
-        <button
-          type="button"
-          className={STEP_BTN}
-          onClick={() => go(step - 1)}
-          disabled={step === 0}
-          title="Previous action (←)"
-        >
-          <Icon d="M15 5l-8 7 8 7z" />
-        </button>
-        <button
-          type="button"
-          className={`${STEP_BTN} ${playing ? 'border-amber-400/60 text-amber-300' : ''}`}
-          onClick={() => setPlaying(step >= last ? false : !playing)}
-          disabled={step >= last}
-          title={playing ? 'Pause' : 'Play'}
-        >
-          {playing ? <Icon d="M8 5v14M16 5v14" stroke /> : <Icon d="M7 4l13 8-13 8z" />}
-        </button>
-        <button
-          type="button"
-          className={STEP_BTN}
-          onClick={() => go(step + 1)}
-          disabled={step >= last}
-          title="Next action (→)"
-        >
-          <Icon d="M9 5l8 7-8 7z" />
-        </button>
-        <button
-          type="button"
-          className={STEP_BTN}
-          onClick={() => turn(1)}
-          disabled={step >= last}
-          title="Next turn (Shift+→)"
-        >
-          Turn
-          <Icon d="M18 5v14M5 5l10 7-10 7z" />
-        </button>
-        <input
-          type="range"
-          min={0}
-          max={last}
-          value={step}
-          onChange={(e) => {
-            setPlaying(false);
-            go(Number(e.target.value));
-          }}
-          aria-label="Action"
-          className="mx-1 min-w-0 flex-1 accent-amber-400"
-        />
-        <span className="shrink-0 text-[11px] tabular-nums text-slate-300">
-          {step}/{last}
-        </span>
-        <button
-          type="button"
-          className={STEP_BTN}
-          onClick={flipSide}
-          title="View from the other side"
-        >
-          Side
-        </button>
-        <button type="button" className={STEP_BTN} onClick={exit} title="Back to the replay screen">
-          <Icon d="M6 6l12 12M18 6L6 18" stroke />
-        </button>
-      </div>
-      <div className="px-1 text-[11px] leading-snug text-slate-400">
-        <span className="font-bold uppercase tracking-wide text-amber-300">
-          {turnNo === 0 ? 'Setup' : `Turn ${turnNo}`}
-        </span>
-        {action ? ` · ${action.type}` : ' · starting…'}
-        <span className="text-slate-500"> · seen from {viewer}</span>
-        {lines.slice(-2).map(({ who, text }, i) => (
-          <div
-            key={i}
-            className={who === 'player' ? 'text-sky-300' : who === 'bot' ? 'text-amber-300' : ''}
+      <div ref={barRef} className="pointer-events-auto relative w-full max-w-[44rem]">
+        <div className="flex w-full items-center gap-1">
+          <button
+            type="button"
+            className={STEP_BTN}
+            onClick={() => turn(-1)}
+            disabled={step === 0}
+            title="Previous turn (Shift+←)"
           >
-            {text}
+            <Icon d="M6 5v14M19 5L9 12l10 7z" />
+            <span className="hidden sm:inline">Turn</span>
+          </button>
+          <button
+            type="button"
+            className={STEP_BTN}
+            onClick={() => go(step - 1)}
+            disabled={step === 0}
+            title="Previous action (←)"
+          >
+            <Icon d="M15 5l-8 7 8 7z" />
+          </button>
+          <button
+            type="button"
+            className={`${STEP_BTN} ${playing ? 'border-amber-400/60 text-amber-300' : ''}`}
+            onClick={() => setPlaying(step >= last ? false : !playing)}
+            disabled={step >= last}
+            title={playing ? 'Pause' : 'Play'}
+          >
+            {playing ? <Icon d="M8 5v14M16 5v14" stroke /> : <Icon d="M7 4l13 8-13 8z" />}
+          </button>
+          <button
+            type="button"
+            className={STEP_BTN}
+            onClick={() => go(step + 1)}
+            disabled={step >= last}
+            title="Next action (→)"
+          >
+            <Icon d="M9 5l8 7-8 7z" />
+          </button>
+          <button
+            type="button"
+            className={STEP_BTN}
+            onClick={() => turn(1)}
+            disabled={step >= last}
+            title="Next turn (Shift+→)"
+          >
+            <span className="hidden sm:inline">Turn</span>
+            <Icon d="M18 5v14M5 5l10 7-10 7z" />
+          </button>
+          {portrait ? (
+            <button
+              type="button"
+              className={`${STEP_BTN} min-w-0 flex-1 justify-center ${seekOpen ? 'border-amber-400/60 text-amber-300' : ''}`}
+              onClick={() => setSeekOpen((open) => !open)}
+              aria-expanded={seekOpen}
+              title="Seek through the game"
+            >
+              <span className="truncate tabular-nums">
+                <span className="font-bold uppercase text-amber-300">
+                  {turnNo === 0 ? 'Setup' : `T${turnNo}`}
+                </span>{' '}
+                {step}/{last}
+              </span>
+              <Icon d={seekOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} stroke />
+            </button>
+          ) : (
+            <>
+              <input
+                type="range"
+                min={0}
+                max={last}
+                value={step}
+                onChange={(e) => go(Number(e.target.value))}
+                aria-label="Action"
+                className="mx-1 min-w-0 flex-1 accent-amber-400"
+              />
+              <span className="shrink-0 text-[11px] tabular-nums text-slate-300">
+                <span className="font-bold uppercase text-amber-300">
+                  {turnNo === 0 ? 'Setup' : `T${turnNo}`}
+                </span>{' '}
+                {step}/{last}
+              </span>
+              <button
+                type="button"
+                className={STEP_BTN}
+                onClick={flipSide}
+                title={`View from the other side (now seen from ${session.side === 'player' ? 'player 1' : 'player 2'})`}
+              >
+                Side
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className={STEP_BTN}
+            onClick={exit}
+            title="Back to the replay screen"
+          >
+            <Icon d="M6 6l12 12M18 6L6 18" stroke />
+          </button>
+        </div>
+        {portrait && seekOpen && (
+          <div className="ui-panel absolute inset-x-0 top-full mt-1 flex flex-col gap-1 bg-surface/95 px-3 py-2">
+            <input
+              type="range"
+              min={0}
+              max={last}
+              value={step}
+              onChange={(e) => go(Number(e.target.value))}
+              aria-label="Action"
+              className="w-full accent-amber-400"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-400">
+                Seen from {session.side === 'player' ? 'player 1' : 'player 2'}
+              </span>
+              <button
+                type="button"
+                className={STEP_BTN}
+                onClick={flipSide}
+                title="View from the other side"
+              >
+                Switch side
+              </button>
+            </div>
+            <div className="text-[11px] leading-snug text-slate-400">
+              {lines.slice(-2).map(({ who, text }, i) => (
+                <div
+                  key={i}
+                  className={
+                    who === 'player' ? 'text-sky-300' : who === 'bot' ? 'text-amber-300' : ''
+                  }
+                >
+                  {text}
+                </div>
+              ))}
+              {stopped && <div className="text-rose-300">{stopped}</div>}
+            </div>
           </div>
-        ))}
-        {stopped && <div className="text-rose-300">{stopped}</div>}
+        )}
       </div>
     </div>
   );
