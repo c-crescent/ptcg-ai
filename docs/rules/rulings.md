@@ -128,3 +128,11 @@ without asking the owner.
   Transformation Tome: everything attached, damage, conditions and turns in play stay on the new Pokémon. It needs one
   Ogerpon ex in each place. (Card text.)
 
+## Healing Items
+
+- Poké Vital A heals up to 150 from one damaged Pokémon (Active or Benched) and can't be played with none damaged.
+  "Can't be put into your hand or deck from the discard pile": `canReturnFromDiscard` (helpers.ts) must be used by any
+  effect that returns Trainer cards; the Max Rod / Miracle Headset / Tarragon / Great Haul Net filters already do.
+- Tasty Rice Ball heals the Active Pokémon 30, and 30 more for each other copy in the discard pile (the card being
+  played is not there yet). It can't be played when the Active Pokémon has no damage. (Card text.)
+

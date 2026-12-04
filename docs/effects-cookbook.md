@@ -70,6 +70,8 @@ and `ctx.attack`, never the printed card's name, so a copy behaves.
 **"Discard / shuffle N Energy from this Pokemon" with the player choosing**: a choice over its Energy with `energyCost: N`
 (Torrential Pump): the picks must pay it as a Retreat Cost does, so a doubled Energy counts as two.
 
+**Returning cards from the discard pile to the hand or the deck**: filter with `canReturnFromDiscard(cardId)` (helpers.ts): Poké Vital A "can't be put into your hand or deck from the discard pile". Pokémon, Energy and Supporter filters never meet it, but an effect that takes Items or any Trainer must.
+
 **Counting attached Energy**: use `energyOn(state, pokemon)` (passives.ts), never `energyCards.length`: one card can
 provide two (Wild Growth). `energyCards` is for moving or discarding cards. Test for a type with
 `hasEnergyType` / `isEnergyType`, never `provides` or `===`: Prism Energy is `'Any'`.

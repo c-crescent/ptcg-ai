@@ -1,7 +1,7 @@
 import { discardOptions, handOptions } from '../choice';
 import { CARD_DB } from '../../cards/data';
 import { CHOICE_HANDLERS, deckSearch, startChoice } from '../effects';
-import { isBasicEnergyOfType, log } from '../helpers';
+import { canReturnFromDiscard, isBasicEnergyOfType, log } from '../helpers';
 import { shuffle } from '../rng';
 import { beginSearch, matchesFilter } from '../search';
 import type { CardFilter, ChoiceOption, GameState, PendingChoice, PlayerId } from '../types';
@@ -13,7 +13,8 @@ import type { EffectModule } from './registry';
  */
 
 const isPokemon = (cardId: string): boolean => CARD_DB[cardId]?.supertype === 'Pokemon';
-const matches = (filter: CardFilter) => (cardId: string) => matchesFilter(CARD_DB[cardId], filter);
+const matches = (filter: CardFilter) => (cardId: string) =>
+  canReturnFromDiscard(cardId) && matchesFilter(CARD_DB[cardId], filter);
 
 /** Recovery: take the best cards the choice allows (Pokemon with more Prize cards first, then Supporters, Energy). */
 const recoveryValue = (option: ChoiceOption): number => {

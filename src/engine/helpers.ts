@@ -114,3 +114,14 @@ export function discardStadium(state: GameState): void {
   state.stadiumPartner = null;
   state.stadiumOwner = null;
 }
+
+/** Cards that can't be put into the hand or the deck from the discard pile (Poké Vital A). */
+const NOT_RETURNABLE = new Set(['Poké Vital A']);
+
+/**
+ * Whether an effect that returns cards from the discard pile to the hand or the deck may take this card. Every such
+ * effect that could meet a Trainer must filter with it.
+ */
+export function canReturnFromDiscard(cardId: string): boolean {
+  return !NOT_RETURNABLE.has(CARD_DB[cardId]?.name ?? '');
+}

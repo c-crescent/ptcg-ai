@@ -18,6 +18,7 @@ import {
 } from '../effects';
 
 import { effects as attach } from './attach';
+import { effects as healing } from './healing';
 import { effects as evolve } from './evolve';
 import { effects as recovery } from './recovery';
 import { effects as searches } from './searches';
@@ -45,7 +46,7 @@ export interface EffectModule {
   stadiums?: Record<string, StadiumEffectImplementation>;
 }
 
-const MODULES: EffectModule[] = [searches, topCards, recovery, attach, evolve];
+const MODULES: EffectModule[] = [searches, topCards, recovery, attach, evolve, healing];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {
   for (const [key, value] of Object.entries(entries ?? {})) {
