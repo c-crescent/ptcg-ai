@@ -1,5 +1,4 @@
 import type { Condition, DeckStrategy } from './types';
-import { exp } from '../exp';
 
 /**
  * The user: Night Stretcher can bring Fezandipiti ex back after a Knock Out to draw off it. Benched only with a
@@ -80,15 +79,12 @@ export const dragapult: DeckStrategy = {
   },
   // Not from Munkidori, which survives a Fighting attack and attacks back (+0.6 against Mega Lucario). (Turn 1 only:
   // -0.4; only when the retreat is paid without a Fire or Psychic: -0.9.)
-  // Never retreat into Budew early for Itchy Pollen
-  earlyLead: exp('dpultNoBudewLead')
-    ? undefined
-    : {
-        card: 'Budew',
-        turns: 2,
-        maxRetreat: 1,
-        except: ['Munkidori'],
-      },
+  earlyLead: {
+    card: 'Budew',
+    turns: 2,
+    maxRetreat: 1,
+    except: ['Munkidori'],
+  },
   // The user: the turn's one manual attachment comes just behind setting up the first board pieces (0-2: the two
   // lines and Munkidori). (1 or 3 changes next to nothing against Mega Lucario.)
   energyAfterBoard: 2,
@@ -115,26 +111,21 @@ export const dragapult: DeckStrategy = {
     // 2-Prize Fezandipiti ex on the Bench is a Boss's Orders or Heave-Ho Catcher target. Removed.)
     // Crushing Hammer is a coin flip: played before the rest of the turn, so the turn is decided knowing the result.
     // (Against Mega Lucario, never playing it measured -8.4: Energy denial is the deck's strongest disruption.)
-    // Crushing Hammer played last in the turn (after draws and setup) instead of first
-    { card: 'Crushing Hammer', use: exp('dpultHammerLast') ? 'fallback' : 'prefer' },
+    { card: 'Crushing Hammer', use: 'prefer' },
     // The user's order: Lillie's Determination sets the board up (after the Drakloak and Fezandipiti draws), then
     // Crispin finds the Energy for attacks, and Rosa's Encouragement speeds Energy up later.
     {
       card: 'Crispin',
       use: 'prefer',
       // The user: also to fire Phantom Dive this turn, if a Drakloak is left after the evolution.
-      // Crispin preferred all game, setup included (not only once set up or for Phantom Dive)
-      when: exp('dpultCrispinAlways')
-        ? undefined
-        : { any: [{ not: { settingUp: true } }, { accelerationAttacks: true }] },
+      when: { any: [{ not: { settingUp: true } }, { accelerationAttacks: true }] },
     },
     {
       card: "Rosa's Encouragement",
       use: 'prefer',
       when: {
         all: [
-          // Rosa's Encouragement preferred before a Dragapult ex is in play (Energy onto the Dreepy line early)
-          ...(exp('dpultRosaEarly') ? [] : [{ count: 'Dragapult ex', in: 'play' } as Condition]),
+          { count: 'Dragapult ex', in: 'play' },
           { count: { kind: 'Basic Energy' }, in: 'discard' },
         ],
       },

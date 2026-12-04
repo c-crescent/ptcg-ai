@@ -1,3 +1,6 @@
+import { exp } from './exp';
+import { evalSearchAction } from './evalSearch';
+import { searchAction } from './rollout';
 import {
   abilityUnavailableReason,
   handAbilityName,
@@ -1302,6 +1305,20 @@ function chainsAction(state: GameState, me: PlayerId, benchIndex: number): Actio
  * Deterministic given the state, so it is easy to test and can later be swapped for a searching AI.
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
+  const greedy = greedyAction(state, me);
+  return (
+    (ROLLOUT && searchAction(state, me, greedy)) ||
+    (EVAL_SEARCH && evalSearchAction(state, me, greedy)) ||
+    greedy
+  );
+}
+
+// With an Attack available, play the greedy move and each Attack out on a guess at the hidden cards and take the best (rollout.ts)
+const ROLLOUT = exp('rollout');
+// Same candidates, scored by a learned position score after the turn ends instead of rollouts: far cheaper (evalModel.ts, scripts/train-eval.mjs). Use instead of rollout
+const EVAL_SEARCH = exp('evalSearch');
+
+export function greedyAction(state: GameState, me: PlayerId): Action {
   const action = pickAction(state, me);
   if (action.type === 'Retreat' && !action.discardEnergy) return payRetreat(state, action);
   if (action.type === 'UseAbility' && action.target === 'active')

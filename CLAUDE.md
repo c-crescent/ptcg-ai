@@ -1,16 +1,12 @@
 # CLAUDE.md
 
-Pokémon TCG game in the browser, with a rules engine and bot opponents. React 18 + TypeScript (strict) + Vite + Tailwind + Zustand + Zod. Tests are Vitest in a Node environment.
+Pokémon TCG game in the browser, with a rules engine and bot opponents.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Vite dev server |
 | `npm test` | Vitest, single run (about 7s, about 400 tests) |
-| `npx vitest run src/engine/effects.test.ts` | One test file |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint` | ESLint |
 | `npm run check` | typecheck, then lint, then tests. Run before finishing a change |
 | `npm run build` | typecheck, then `vite build` (about 6s) |
 | `npm run smoke` | Headless Chromium plays the first turns of a game, also with the bot worker blocked. Needs `npx playwright install chromium` the first time. Output goes to `.smoke/` |
@@ -31,12 +27,7 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 
 - `src/engine/`: the pure rules engine. `actions.ts` holds the rules and the `applyAction` reducer. `types.ts` has the game state. `effects.ts` has Trainer and attack effects. `abilities.ts` has Abilities and activated Stadiums. Other files: `search.ts`, `choice.ts`, `passives.ts`, `lasting.ts`, `tools.ts`, `legendary.ts`, `damage.ts`, `status.ts`, `rng.ts`. `helpers.ts` imports nothing from the engine, so anything may use it. `testUtils.ts` has the test builders.
 - `src/ai/`: the bot. `bot.ts` picks actions. `bot.worker.ts` and `botClient.ts` run it in a Web Worker (it falls back to the main thread). `plan.ts`, `koPlan.ts`, `situation.ts`, `threat.ts`, `needs.ts`, `outcome.ts`, `moves.ts` and `conditions.ts` are the heuristics. `strategy/` holds the per-deck plans (`megaLucario.ts` is the only deck-specific one so far, `general.ts` is the generic one, `validate.ts` checks plans).
-- `src/opponents/`: the 11 opponent decks as `decks/*.txt` plus `ai-profiles.json`.
-- `src/cards/`: card data (generated `cards.json`), deck-list parsing, deck rules, images.
-- `src/store/gameStore.ts`: Zustand store joining the engine, the bot and the UI.
-- `src/views/`, `src/ui/`: React views, drag and drop, animation queue, badges.
 - `data/`: raw card inputs. `cards.json`, `card-extras.json` and `tcgdex-sets.json` are tracked. `*.db*` and `*.failures.json` are git-ignored.
-- `docs/`: see below.
 
 ## Engine conventions
 
@@ -51,17 +42,9 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents. React 1
 
 ## Experiment switches (for the tune GUI)
 
-**The owner runs the tuning; agents manage the switches.** The owner runs self-play with `npm run tune-gui`, which lists every `exp('name')` call in `src/` as a switch they can try. Agents don't start tuning runs (`tune-gui`, `auto-tune.mjs`, `screen.mjs`, or `tune-par.mjs` / `compare-par.mjs` beyond the 20-game smoke check below) unless the owner asks for one in that conversation. They use a lot of CPU and the owner reads the results in the GUI. When a question needs measuring, add or adjust the switches and end with a reminder for the owner to run them, naming the switches, the deck and the opponents to pick.
+**The owner runs the tuning; agents manage the switches.** The owner runs self-play with `npm run tune-gui`, which lists every `exp('name')` call in `src/` as a switch they can try. Agents don't start tuning runs (`tune-gui`, `auto-tune.mjs`, `screen.mjs`, or `tune-par.mjs` / `compare-par.mjs` beyond the 20-game smoke check in the `exp-switches` skill) unless the owner asks for one in that conversation. They use a lot of CPU and the owner reads the results in the GUI. When a question needs measuring, add or adjust the switches and end with a reminder for the owner to run them, naming the switches, the deck and the opponents to pick.
 
-Agents do the rest: adding switches, keeping their comments accurate, reading reports the owner points them to (`.tune/auto-report-*.md`), and removing switches once decided. When you write a bot strategy change whose effect on win rate isn't certain, put it behind a switch so it shows up in the GUI:
-
-- **Off is the committed behaviour.** `exp('name')` is false unless the switch is on, so the code with it off must play exactly as before. Put the new behaviour in the `true` branch.
-- **Put it in the deck's strategy file** (`src/ai/strategy/<deck>.ts`, the file with `deck: '…'`). The GUI lists it under that deck. A switch in shared code (`bot.ts`, `plan.ts`, …) is listed for every deck.
-- **Write a one-line `//` comment on the line directly above the `exp(...)` line** saying what the switch changes, e.g. `// Boss's Orders only once the board is set up`. The GUI shows only that one line as the description (a longer comment above it is not included), with the code line and the next one. If Prettier would wrap the `exp(...)` away from its comment, put it in a named constant (`const RED_CARD_HAND = exp('alakRedCardHand6') ? 6 : 4;`). Before handing over, check that the switch changes games at all; one that never fires against the decks with a bot plan only wastes the owner's runs. In a ternary chain, end the line above with the comment instead (`: // what the next switch does`, as in `alakazam.ts`). Mentions inside comments are not counted as switches.
-- **Names:** short camelCase, unique across `src/`, descriptive (`bossAfterSetup`, not `test1`). Alternatives of one idea can share a stem (`bossA`, `bossB`, `bossC`). The GUI can turn several on at once (`a,b`), so switches should either combine sensibly or say in their comment that they exclude each other.
-- **Check it builds and plays:** run `npm run check`, and a short self-play with the switch on: `EXP=name PAR_DECK="…" PAR_OPP="…" node scripts/tune-par.mjs 20 1000 10 smoke`.
-- **Hand it over:** finish with a short "to run in the tune GUI" note: deck, opponents, which switches to set to Try or Always on, and a suggested number of games (300 to screen, 1000 to confirm a small difference).
-- **When the owner settles one:** make the winner the plain code and delete the switch and its losing branch. Don't leave decided switches behind.
+Agents do the rest: adding switches, keeping their comments accurate, reading reports the owner points them to (`.tune/auto-report-*.md`), and removing switches once decided. When you write a bot strategy change whose effect on win rate isn't certain, put it behind a switch so it shows up in the GUI. Follow the `exp-switches` skill (`.claude/skills/exp-switches/SKILL.md`) for how to write, check, hand over and remove a switch.
 
 ## Docs
 

@@ -1,0 +1,4 @@
+{
+  "names": ["prizes", "activeHp", "energy", "bench", "hand", "hpLeft", "deck"],
+  "w": [1.5, 0.8, 0.5, 0.3, 0.1, 0.8, 0.1]
+}

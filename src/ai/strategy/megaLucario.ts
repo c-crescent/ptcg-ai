@@ -1,13 +1,8 @@
 import type { DeckStrategy } from './types';
-import { exp } from '../exp';
 
 /** The early game, for what this deck does differently then: the bot's first 3 turns. */
 const early = { turn: { max: 3 } };
 const late = { late: true };
-// Searches take damage, gust and Energy cards all game, not only late
-const lateSearch = exp('lucDamageSearchAlways') ? undefined : late;
-// Air Balloon onto Mega Lucario ex first all game, not only late
-const balloonOnLucario = exp('lucBalloonOnLucario') ? undefined : late;
 
 /** Mega Lucario, as described (the notes are the instructions' own words). */
 export const megaLucario: DeckStrategy = {
@@ -25,8 +20,7 @@ export const megaLucario: DeckStrategy = {
   attackers: { main: ['Mega Lucario ex'], secondary: ['Hariyama', 'Solrock'] },
   // "Mega Lucario can be treated as a liability if another healthy Mega Lucario is ready to attack and the
   // damaged one can retreat."
-  // Never swap out a damaged Mega Lucario ex for a healthy one
-  swapWhenDamaged: exp('lucNoSwap') ? [] : ['Mega Lucario ex'],
+  swapWhenDamaged: ['Mega Lucario ex'],
   // "Attach energy to Solrock / Riolu to prepare for Mega Lucario next turn depending on the HP of the
   // opponent."
   buildMainFirst: true,
@@ -37,7 +31,7 @@ export const megaLucario: DeckStrategy = {
     {
       card: 'Air Balloon',
       to: 'Mega Lucario ex',
-      when: balloonOnLucario,
+      when: late,
     },
     { card: 'Air Balloon', to: 'Makuhita' },
     { card: 'Air Balloon', to: 'Solrock' },
@@ -45,8 +39,6 @@ export const megaLucario: DeckStrategy = {
   priorities: {
     // "Riolu for fast evolution attack or Solrock for early strong attack."
     setupActive: [
-      // Solrock always starts Active when there is one (an early attacker), ahead of Riolu
-      ...(exp('lucSolrockLead') ? [{ card: 'Solrock' }] : []),
       { card: 'Riolu', when: { count: 'Mega Lucario ex', in: 'hand' } },
       { card: 'Solrock', when: { count: 'Lunatone', in: 'hand' } },
       { card: 'Riolu' },
@@ -54,26 +46,22 @@ export const megaLucario: DeckStrategy = {
     ],
     // "Early game fetch setup. Late game fetch damage, gust, energy."
     search: [
-      { card: { purpose: 'boost' }, when: lateSearch },
-      { card: { purpose: 'gust' }, when: lateSearch },
-      { card: { kind: 'Basic Energy' }, when: lateSearch },
+      { card: { purpose: 'boost' }, when: late },
+      { card: { purpose: 'gust' }, when: late },
+      { card: { kind: 'Basic Energy' }, when: late },
     ],
     // "Discard extra pieces of setup (spare Lunatones etc), early energy, or what doesn't apply." (Spare pieces
     // are discarded first by every deck; Gravity Mountain and the like are in the general strategy.)
-    // Basic Energy is not discarded first early on (kept for attachments instead of relying on Aura Jab)
-    discard: exp('lucKeepEarlyEnergy')
-      ? []
-      : [{ card: { kind: 'Basic Energy' }, when: early, note: 'Aura Jab takes it back' }],
+    discard: [{ card: { kind: 'Basic Energy' }, when: early, note: 'Aura Jab takes it back' }],
   },
   attacks: [
     {
       pokemon: 'Mega Lucario ex',
       attack: 'Aura Jab',
       use: 'prefer',
-      // Aura Jab preferred whenever Energy is in the discard pile, not only when the Bench needs it
-      when: exp('lucAuraJabAlways')
-        ? { count: { kind: 'Basic Energy' }, in: 'discard' }
-        : { all: [{ count: { kind: 'Basic Energy' }, in: 'discard' }, { benchNeedsEnergy: true }] },
+      when: {
+        all: [{ count: { kind: 'Basic Energy' }, in: 'discard' }, { benchNeedsEnergy: true }],
+      },
       note: 'Aura Jab early on to help flow energy to Makuhita and other Riolus for later game.',
     },
   ],
