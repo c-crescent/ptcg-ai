@@ -119,6 +119,8 @@ const BOT_HOLDS = new Set([
   "Larry's Skill",
   // Needs 2 copies and a swap the bot can't judge yet.
   'Transformation Tome',
+  // Swaps Pokémon from its hand; the bot can't judge which are worth putting back.
+  'Perrin',
 ]);
 /** Abilities the bot leaves alone for now: it would switch out and Poison its own Pokemon every turn. */
 const BOT_HOLDS_ABILITIES = new Set(['Subjugating Chains']);

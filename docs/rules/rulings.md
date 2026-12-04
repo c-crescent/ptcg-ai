@@ -98,3 +98,12 @@ without asking the owner.
   other cards are shuffled back into the deck. Deduction Kit: "any order" is one panel taking all 3 cards, the first
   picked on top; the other option shuffles the 3 onto the bottom. (Card text.)
 
+## Recovering cards
+
+- Max Rod, Miracle Headset and Tarragon take at least 1 card (they can't be played with nothing to take) and up to
+  their limit; "any combination" is one pick of mixed cards. (Card text.)
+- Great Haul Net: only a half that has cards to move is offered, and the card can't be played when neither has any.
+  With both chosen, the Pokémon half is done first, then the Energy half, each asking for 1 to 3 cards. (Card text.)
+- Perrin returns 0 to 2 Pokémon from the hand ("if you do": returning none finds nothing); the Pokémon found can be
+  the same ones just returned. It can't be played without a Pokémon in hand. The bot never plays Perrin.
+

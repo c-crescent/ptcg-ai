@@ -17,6 +17,7 @@ import {
   type TrainerEffect,
 } from '../effects';
 
+import { effects as recovery } from './recovery';
 import { effects as searches } from './searches';
 import { effects as topCards } from './topCards';
 
@@ -42,7 +43,7 @@ export interface EffectModule {
   stadiums?: Record<string, StadiumEffectImplementation>;
 }
 
-const MODULES: EffectModule[] = [searches, topCards];
+const MODULES: EffectModule[] = [searches, topCards, recovery];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {
   for (const [key, value] of Object.entries(entries ?? {})) {
