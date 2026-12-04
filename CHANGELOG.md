@@ -4,7 +4,7 @@ What's new in each version of the game. Newest changes are at the top.
 
 ## [Unreleased]
 
-## [0.1.1] - 2026-12-04
+## [0.2.0] - 2026-12-04
 
 ### New
 
