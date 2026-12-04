@@ -394,3 +394,14 @@ without asking the owner.
   own name included), shuffles the revealed Pokémon back into the deck and discards the other cards.
 - "Pokémon V" is matched by name (V, VMAX, VSTAR); the card data has no V Pokémon yet.
 - Sandy Shocks ignores Weakness only; Resistance still applies.
+
+## Batch I: self-damage, healing and switching
+
+- "This Pokémon also does N damage to itself" is not damage from an attack: Weakness, Resistance and damage-reducing
+  effects do not apply, and it can Knock Out the attacker (both players then take Prize cards as usual).
+- "Heal N damage from this Pokémon" heals after the attack's damage; Legendary Trench doubles it. Healing a Pokémon with no
+  damage is allowed and heals nothing.
+- "Heal from 1 of your Pokémon" (Dolliv, Spritzee) is a choice among the damaged Pokémon; with none damaged, nothing
+  happens. The bot picks the most damaged one.
+- Push Down and Whirlwind switch out the Defending Pokémon after the damage; the opponent chooses the new Active Pokémon.
+  Nothing happens with an empty Bench or when the damage already Knocked the Defending Pokémon Out.

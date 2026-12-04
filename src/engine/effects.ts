@@ -1396,7 +1396,7 @@ const headsBonus =
  * "Switch out your opponent's Active Pokemon to the Bench. (Your opponent chooses the new Active
  * Pokemon.)" The chooser is the opponent, in the middle of this player's turn.
  */
-function switchOutDefender({ state, player, opponent, attacker, defender, attack }: AttackContext) {
+export function switchOutDefender({ state, player, opponent, attacker, defender, attack }: AttackContext) {
   // Nothing to switch with, or the damage already Knocked it Out (that is handled as a Knock Out).
   const bench = state.players[opponent].bench;
   if (bench.length === 0 || remainingHp(defender, state) <= 0) return;
