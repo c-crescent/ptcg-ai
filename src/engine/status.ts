@@ -1,5 +1,5 @@
 import { CARD_DB } from '../cards/data';
-import { log, stadiumName } from './helpers';
+import { isItemPokemon, log, stadiumName } from './helpers';
 import { abilityWorking, attackEffectsPreventedReason } from './passives';
 import type { GameState, PlayerId, PokemonInPlay, StatusCondition } from './types';
 
@@ -27,6 +27,8 @@ export function applyStatus(pokemon: PokemonInPlay, status: StatusCondition): vo
  * Returns the source of the protection, or null.
  */
 function conditionShield(state: GameState, pokemon: PokemonInPlay): string | null {
+  // The Antique Fossils: "This card can't be affected by any Special Conditions."
+  if (isItemPokemon(pokemon.card)) return pokemon.card.name;
   if (stadiumName(state) === 'Festival Grounds' && pokemon.energyCards.length > 0)
     return 'Festival Grounds';
   if (

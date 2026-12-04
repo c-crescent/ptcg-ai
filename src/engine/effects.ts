@@ -15,6 +15,10 @@ import {
   energyFrom,
   isEnergyType,
   noteActiveHit,
+  abilityWorking,
+  armorReduction,
+  jawPenalty,
+  sailShielded,
 } from './passives';
 import {
   discardOptions,
@@ -1302,7 +1306,9 @@ export function placeDamageCounters(
   attacker: PokemonInPlay | null,
   source: string,
 ): boolean {
-  const reason = countersPreventedReason(state, sourceOwner, targetOwner, slot, target, attacker);
+  const reason = sailShielded(state, target)
+    ? 'Protective Sail'
+    : countersPreventedReason(state, sourceOwner, targetOwner, slot, target, attacker);
   if (reason !== null) {
     log(state, `${source}: damage counters on ${target.card.name} were prevented (${reason}).`);
     return false;
@@ -2161,8 +2167,25 @@ export function onActivePokemonDamaged(
   attacker: PokemonInPlay | null,
   defender: PokemonInPlay,
 ): void {
-  if (!toolsActive(state)) return;
   const defenderOwner = other(attackerOwner);
+  // Antique Skull Fossil's Spiny Skull: 3 damage counters on the Attacking Pokemon (even if the fossil was Knocked Out).
+  if (attacker && abilityWorking(state, defender, 'Spiny Skull')) {
+    const side = state.players[attackerOwner];
+    const slot = side.active === attacker ? 'active' : side.bench.indexOf(attacker);
+    if (slot !== -1) {
+      placeDamageCounters(
+        state,
+        defenderOwner,
+        attackerOwner,
+        slot,
+        attacker,
+        3,
+        null,
+        'Spiny Skull',
+      );
+    }
+  }
+  if (!toolsActive(state)) return;
   const tools = workingTools(state, defender);
   if (tools.includes('Lucky Helmet')) {
     drawUpTo(state, defenderOwner, 2);
@@ -2310,6 +2333,12 @@ export function swapWithActive(state: GameState, owner: PlayerId, benchSlot: num
   const incoming = side.bench[benchSlot];
   if (!incoming) return;
   const outgoing = side.active;
+  // Antique Sail Fossil: an opponent's Supporter can't move it.
+  const shielded = [incoming, outgoing].find((pokemon) => pokemon && sailShielded(state, pokemon));
+  if (shielded) {
+    log(state, `Protective Sail: ${shielded.card.name} isn't affected by the Supporter.`);
+    return;
+  }
   if (outgoing) {
     clearStatus(outgoing);
     side.bench[benchSlot] = outgoing;
@@ -2372,7 +2401,13 @@ export function rankTargets(
           ? 0
           : slot === 'active'
             ? computeAttackDamage({ name: '', cost: [], damage: base }, attacker, pokemon, state)
-            : Math.max(0, base - attackPenalty(state, attacker));
+            : Math.max(
+                0,
+                base -
+                  attackPenalty(state, attacker) -
+                  jawPenalty(state, attacker) -
+                  armorReduction(state, attacker, pokemon),
+              );
       const knockOut = damage > 0 && damage >= remainingHp(pokemon, state);
       return [{ slot, pokemon, damage, knockOut }];
     })
@@ -3537,7 +3572,12 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       const damage =
         pick.slot === 'active' && attacker
           ? computeAttackDamage(attack, attacker, target, state)
-          : Math.max(0, base - (attacker ? attackPenalty(state, attacker) : 0));
+          : Math.max(
+              0,
+              base -
+                (attacker ? attackPenalty(state, attacker) + jawPenalty(state, attacker) : 0) -
+                armorReduction(state, attacker, target),
+            );
       target.damageCounters += Math.round(damage / 10);
       if (damage > 0) (state.attackHits ??= []).push({ instanceId: target.instanceId, damage });
       // Tools that act on damage to the Active Pokemon wait until the attack is done.

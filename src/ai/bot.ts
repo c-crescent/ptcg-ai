@@ -37,7 +37,8 @@ import {
   paysEnergyCost,
   retreatCostOf,
 } from '../engine/passives';
-import { isBasicEnergy, isBasicEnergyOfType } from '../engine/helpers';
+import { DISCARD_FROM_PLAY, isBasicEnergy, isBasicEnergyOfType } from '../engine/helpers';
+import { FOSSILS } from '../engine/cards/fossils';
 import { heldAttachable } from '../engine/choice';
 import '../engine/cards/registry';
 import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
@@ -141,6 +142,8 @@ const BOT_HOLDS = new Set([
   'Tool Scrapper',
   // Looks at the opponent's deck and benches from it: the bot's search answer reads only its own.
   'Accompanying Flute',
+  // The Antique Fossils: a 60-HP wall on the Bench the bot has no plan for.
+  ...FOSSILS,
   "Roxie's Performance",
 ]);
 
@@ -159,7 +162,7 @@ const BOT_PLAY_RULES: Record<string, (mine: number, theirs: number) => boolean> 
   "Team Rocket's Archer": (mine) => mine <= 3,
 };
 /** Abilities the bot leaves alone for now: it would switch out and Poison its own Pokemon every turn. */
-const BOT_HOLDS_ABILITIES = new Set(['Subjugating Chains']);
+const BOT_HOLDS_ABILITIES = new Set(['Subjugating Chains', DISCARD_FROM_PLAY]);
 
 /** Pokemon whose Ability is only worth it while they occupy a Bench space (the others work as they are played). */
 const HOLDS_A_SPACE = new Set(['Shaymin']);

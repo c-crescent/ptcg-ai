@@ -376,6 +376,10 @@ export function damagePreventedReason(
     if (protectedBy) return protectedBy;
   }
   if (slot === 'active') return null;
+  // Antique Plume Fossil's Plume Protection: on the Bench, damage from the opponent's attacks is prevented.
+  if (attackerOwner !== targetOwner && abilityWorking(state, target, 'Plume Protection')) {
+    return 'Plume Protection';
+  }
   // Tera: damage to it on the Bench is prevented, whoever attacks.
   if (isTera(target.card)) return `${target.card.name} is a Tera Pokémon on the Bench`;
   // Flower Curtain: the opponent's attacks do no damage to Benched Pokemon without a Rule Box.
@@ -411,6 +415,10 @@ export function attackEffectsPreventedReason(
     abilitiesActive(state, target)
   ) {
     return "Emperor's Stance";
+  }
+  // Antique Cover Fossil's Protective Cover: all effects of the opponent's attacks on it are prevented.
+  if (attackerOwner !== targetOwner && abilityWorking(state, target, 'Protective Cover')) {
+    return 'Protective Cover';
   }
   // Mist Energy: the effects of the opponent's attacks on the Pokemon it is attached to are prevented.
   if (
@@ -487,9 +495,15 @@ export function attackCostOf(
   pokemon: PokemonInPlay,
   attack: Attack,
 ): EnergyType[] {
-  const cost: EnergyType[] = plasmaBane(state, pokemon, attack) ? ['Colorless'] : attack.cost;
+  let cost: EnergyType[] = plasmaBane(state, pokemon, attack) ? ['Colorless'] : attack.cost;
   if (stadiumName(state) === 'Nighttime Mine' && isTera(pokemon.card)) {
-    return [...cost, 'Colorless'];
+    cost = [...cost, 'Colorless'];
+  }
+  // Antique Root Fossil's Primal Root: while it is the opponent's Active Pokemon, attacks of Basic Pokemon cost [C] more.
+  const owner = state.players ? ownerOf(state, pokemon) : null;
+  const facing = owner ? state.players[owner === 'player' ? 'bot' : 'player'].active : null;
+  if (facing && isBasicPokemon(pokemon.card) && abilityWorking(state, facing, 'Primal Root')) {
+    cost = [...cost, 'Colorless'];
   }
   return cost;
 }
@@ -518,4 +532,45 @@ export function onPutOnBench(state: GameState, player: PlayerId, pokemon: Pokemo
   if (!isBasicPokemon(pokemon.card) || pokemon.card.type === 'Darkness') return;
   pokemon.damageCounters += 2;
   state.log.push(`Risky Ruins: ${pokemon.card.name} got 2 damage counters.`);
+}
+
+/**
+ * Antique Jaw Fossil's Intimidating Jaw: while it is the Active Pokemon, attacks used by the opponent's Active Pokemon
+ * do 30 less damage (before Weakness and Resistance).
+ */
+export function jawPenalty(state: GameState, attacker: PokemonInPlay): number {
+  const owner = state.players ? ownerOf(state, attacker) : null;
+  if (!owner || state.players[owner].active !== attacker) return 0;
+  const facing = state.players[owner === 'player' ? 'bot' : 'player'].active;
+  return facing && abilityWorking(state, facing, 'Intimidating Jaw') ? 30 : 0;
+}
+
+/**
+ * Antique Armor Fossil's Protective Armor: while it is the Active Pokemon, all of its player's Pokemon take 10 less
+ * damage from the opponent's attacks (after Weakness and Resistance).
+ */
+export function armorReduction(
+  state: GameState,
+  attacker: PokemonInPlay | null,
+  defender: PokemonInPlay,
+): number {
+  // (A bare state, as the damage calculation's own tests use, has no players.)
+  if (!state.players) return 0;
+  const owner = ownerOf(state, defender);
+  if (attacker && owner === ownerOf(state, attacker)) return 0;
+  const active = owner ? state.players[owner].active : null;
+  return active && abilityWorking(state, active, 'Protective Armor') ? 10 : 0;
+}
+
+/**
+ * Antique Sail Fossil's Protective Sail: the effects of a Supporter the opponent plays from their hand are prevented
+ * on it. True while such a Supporter is being played and this Pokemon is that player's opponent's.
+ */
+export function sailShielded(state: GameState, pokemon: PokemonInPlay): boolean {
+  const zone = state.playZone;
+  if (!zone || !abilityWorking(state, pokemon, 'Protective Sail')) return false;
+  const card = CARD_DB[zone.cardId];
+  if (card?.supertype !== 'Trainer' || !(card.subtypes ?? []).includes('Supporter')) return false;
+  const owner = ownerOf(state, pokemon);
+  return owner !== null && owner !== zone.player;
 }

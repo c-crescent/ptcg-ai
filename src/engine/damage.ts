@@ -5,7 +5,7 @@ import {
   damageReduction,
   exAttackPrevention,
 } from './lasting';
-import { damageBonus, effectiveHp, weaknessOf } from './passives';
+import { armorReduction, damageBonus, effectiveHp, jawPenalty, weaknessOf } from './passives';
 import { query } from './query';
 import type { Attack, GameState, PokemonInPlay } from './types';
 
@@ -52,7 +52,7 @@ export function computeAttackDamage(
   let dmg = query('attackDamageBeforeWeakness', attack.damage, ctx);
   dmg += damageBonus(state, attacker, defender);
   // Growl on the attacker. An attack can't do less than nothing, and then there is no Weakness to apply.
-  dmg = Math.max(0, dmg - attackPenalty(state, attacker));
+  dmg = Math.max(0, dmg - attackPenalty(state, attacker) - jawPenalty(state, attacker));
   if (dmg === 0) return 0;
 
   if (
@@ -78,6 +78,7 @@ export function computeAttackDamage(
     }
     // "Takes 30 less damage from attacks (after applying Weakness and Resistance)": a lasting effect.
     if (!attack.ignoreDefenderEffects) dmg -= damageReduction(state, defender);
+    dmg -= armorReduction(state, attacker, defender);
   }
 
   return Math.max(0, dmg);

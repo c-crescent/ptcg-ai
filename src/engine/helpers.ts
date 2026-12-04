@@ -124,6 +124,14 @@ export function isAncient(card: CardDef): boolean {
   return card.supertype === 'Pokemon' && ANCIENT.has(card.name.replace(/ ex$/, ''));
 }
 
+/** The tag of an Item card played as a Pokémon (the Antique Fossils): its in-play card carries it. */
+export const ITEM_POKEMON = 'Item Pokémon';
+/** The button such a card has in play: "At any time during your turn, you may discard this card from play." */
+export const DISCARD_FROM_PLAY = 'Discard from Play';
+export function isItemPokemon(card: CardDef): boolean {
+  return hasTag(card, ITEM_POKEMON);
+}
+
 /** Discard the Stadium in play (both halves of a Legendary Stadium) to the pile of the player who played it. */
 export function discardStadium(state: GameState): void {
   if (state.stadium !== null && state.stadiumOwner !== null) {

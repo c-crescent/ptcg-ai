@@ -29,15 +29,17 @@ const ofKind = (kind: ReturnType<typeof trainerKind>) =>
       !(card.name in TRAINER_EFFECTS) &&
       !isLegendaryStadium(card), // two-half Stadiums have their own tests
   );
-// Every real Supporter has an effect by now, so the Supporter tests use two plain stand-ins (registered here and
-// removed again afterwards: test files share the card database).
-const STAND_INS: CardDef[] = [1, 2, 3].map((n) => ({
-  id: `TEST-SUPPORTER-${n}`,
-  name: `Test Supporter ${n}`,
-  supertype: 'Trainer',
-  subtypes: ['Supporter'],
-  text: 'Nothing happens.',
-}));
+// Nearly every real Supporter and Item has an effect by now, so these tests use plain stand-ins (registered here
+// and removed again afterwards: test files share the card database).
+const STAND_INS: CardDef[] = (['Supporter', 'Item'] as const).flatMap((kind) =>
+  [1, 2, 3].map((n) => ({
+    id: `TEST-${kind.toUpperCase()}-${n}`,
+    name: `Test ${kind} ${n}`,
+    supertype: 'Trainer' as const,
+    subtypes: [kind],
+    text: 'Nothing happens.',
+  })),
+);
 for (const card of STAND_INS) {
   CARD_LIST.push(card);
   CARD_DB[card.id] = card;

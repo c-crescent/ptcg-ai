@@ -3,6 +3,7 @@ import { CARD_DB } from '../../cards/data';
 import { addDamageBoost, startChoice } from '../effects';
 import { discardStadium, inPlay, isBasicEnergy, log, other } from '../helpers';
 import { addSideEffect } from '../lasting';
+import { sailShielded } from '../passives';
 import type { ChoiceOption, GameState, PlayerId, PokemonInPlay } from '../types';
 import type { EffectModule } from './registry';
 
@@ -15,11 +16,18 @@ const isSpecialEnergy = (cardId: string) =>
   CARD_DB[cardId]?.supertype === 'Energy' && !isBasicEnergy(cardId);
 const name = (cardId: string) => CARD_DB[cardId].name;
 
+/** Antique Sail Fossil: a Supporter of the opponent does nothing to it (it may still be chosen). */
+function shielded(state: GameState, pokemon: PokemonInPlay): boolean {
+  if (!sailShielded(state, pokemon)) return false;
+  log(state, `Protective Sail: ${pokemon.card.name} isn't affected by the Supporter.`);
+  return true;
+}
+
 /** Take `cardId` off the Pokémon at this option and put it in its owner's discard pile. */
 function discardAttached(state: GameState, pick: ChoiceOption): void {
   if (pick.kind !== 'energy' && pick.kind !== 'tool') return;
   const pokemon = optionPokemon(state, pick);
-  if (!pokemon) return;
+  if (!pokemon || shielded(state, pokemon)) return;
   const list = pick.kind === 'energy' ? pokemon.energyCards : pokemon.tools;
   const [cardId] = list.splice(pick.index, 1);
   if (!cardId) return;
@@ -41,6 +49,7 @@ function discardPicks(state: GameState, picks: ChoiceOption[]): void {
 
 /** Discard every Tool and Special Energy of a Pokémon, as Megaton Blower does. */
 function stripPokemon(state: GameState, owner: PlayerId, pokemon: PokemonInPlay): number {
+  if (shielded(state, pokemon)) return 0;
   const specials = pokemon.energyCards.filter(isSpecialEnergy);
   const tools = pokemon.tools;
   pokemon.energyCards = pokemon.energyCards.filter((id) => !isSpecialEnergy(id));
@@ -211,7 +220,7 @@ export const effects: EffectModule = {
     ruffianTarget: {
       resolve: (state, choice, [pick]) => {
         const pokemon = optionPokemon(state, pick);
-        if (!pokemon || pick.kind !== 'pokemon') return;
+        if (!pokemon || pick.kind !== 'pokemon' || shielded(state, pokemon)) return;
         const owner = pick.owner;
         if (pokemon.tools.length > 0) {
           const [tool] = pokemon.tools.splice(0, 1);

@@ -12,6 +12,7 @@ import {
   stadiumName,
   discardStadium,
   other,
+  DISCARD_FROM_PLAY,
 } from './helpers';
 import { abilitiesActive, abilityOffReason, onPutOnBench, hasEnergyType } from './passives';
 import { adrenaTargets, deckSearch, setEvolveHook, startChoice, rapidVernier } from './effects';
@@ -409,7 +410,8 @@ export function abilityUnavailableReason(
   const ability = pokemon?.card.abilities?.[abilityIndex];
   if (!pokemon || !ability) return 'No such Ability';
 
-  const off = abilityOffReason(state, pokemon, ability);
+  // An Antique Fossil's "discard this card from play" is a rule of the card, not an Ability: no lock stops it.
+  const off = ability.name === DISCARD_FROM_PLAY ? null : abilityOffReason(state, pokemon, ability);
   if (off) return off;
   const implementation = IMPLEMENTATIONS[implementationKey(pokemon, ability.name)];
   if (!implementation) return describeUnimplemented(ability.effect);

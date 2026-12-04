@@ -87,3 +87,11 @@ card is paid for. The card waits in the play zone until its searches / choices a
    Use `cardNamed('Name', 'Attack')` to get the card (a printing that has that attack).
 3. If it adds UI (a prompt, a popup line), check it in the browser once; the generic bars and popups usually already cover it.
 4. Update the card's row in `docs/card-effects.md`.
+
+## Items played as Pokémon
+
+An Item that is played "as if it were a Basic Pokémon" (the Antique Fossils) is a `TrainerEffect` whose `play` clears
+`state.playZone` (so the card isn't discarded) and puts a `PokemonInPlay` on the Bench whose card is a Pokémon form
+of the Item, tagged `ITEM_POKEMON` (helpers.ts): see `fossilForm` in `src/engine/cards/fossils.ts`. Its named effect is
+listed as an Ability on that form, so `abilityWorking` checks find it. `isItemPokemon` marks the rules every such card
+shares (no Special Conditions, no retreat).

@@ -30,7 +30,7 @@ import {
   abilityWorking,
   effectiveHp,
 } from './passives';
-import { hasTag } from './helpers';
+import { hasTag, isItemPokemon } from './helpers';
 import { mulberry32Step, shuffle } from './rng';
 import { CARD_DB, buildDeck } from '../cards/data';
 import {
@@ -1047,6 +1047,7 @@ export function retreatUnavailableReason(
   const owner = state.players[player];
   const active = owner.active;
   if (!active || !owner.bench[benchIndex]) return 'Nothing to switch with';
+  if (isItemPokemon(active.card)) return `${active.card.name} can't retreat`;
   if (isImmobilized(active)) {
     return `${active.status.includes('Asleep') ? 'Asleep' : 'Paralyzed'} Pokémon can't retreat`;
   }

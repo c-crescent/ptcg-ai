@@ -23,6 +23,7 @@ import { effects as drawHand } from './drawHand';
 import { effects as switching } from './switching';
 import { effects as discards } from './discards';
 import { effects as opponentHand } from './opponentHand';
+import { effects as fossils } from './fossils';
 import { effects as evolve } from './evolve';
 import { effects as recovery } from './recovery';
 import { effects as searches } from './searches';
@@ -50,7 +51,7 @@ export interface EffectModule {
   stadiums?: Record<string, StadiumEffectImplementation>;
 }
 
-const MODULES: EffectModule[] = [searches, topCards, recovery, attach, evolve, healing, drawHand, switching, discards, opponentHand];
+const MODULES: EffectModule[] = [searches, topCards, recovery, attach, evolve, healing, drawHand, switching, discards, opponentHand, fossils];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {
   for (const [key, value] of Object.entries(entries ?? {})) {

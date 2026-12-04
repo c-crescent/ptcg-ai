@@ -241,3 +241,27 @@ without asking the owner.
 - Dusk Ball: the 7 cards at the bottom are looked at; 1 Pokémon is revealed and taken; "put the remaining cards back
   on top ... shuffle your deck afterward" ends with the whole deck shuffled, so the remaining cards are simply
   shuffled in.
+
+## Batch B6: the Antique Fossils (Items played as Pokémon)
+
+- An Antique Fossil is an Item everywhere but in play: it is played from the hand during the player's turn only
+  (Item locks stop it: Budew's Itchy Pollen today; Frillish, Galvantula ex, Jellicent ex and Tyranitar, still to be
+  built, must lock Items through `trainerUnavailableReason` too, so they cover fossils), onto the Bench, never during setup, and it doesn't count as a Basic Pokémon for the mulligan
+  check (owner decision). In play it is a 60-HP Basic [C] Pokémon with no attacks, no Weakness or Resistance, worth
+  1 Prize card; Stage 1 Pokémon evolve from it by name. Knocked Out or discarded, the Item card goes to the discard
+  pile.
+- The named effect of each fossil (Protective Armor, Primal Root, ...) is an Ability (owner decision): Ability locks
+  such as Team Rocket's Watchtower turn it off. "Can't be affected by any Special Conditions and can't retreat" is
+  rules text and always applies. "At any time during your turn, you may discard this card from play" is a button
+  (`Discard from Play`) that no lock stops; it gives no Prize cards, and discarding the Active Pokémon asks for a
+  new one (or loses the game with an empty Bench).
+- Protective Armor: 10 less damage after Weakness and Resistance to every Pokémon of its player, from the opponent's
+  attacks, Benched ones included. Intimidating Jaw: 30 less from attacks by the opponent's Active Pokémon, before
+  Weakness and Resistance, whatever they hit. Plume Protection: damage from the opponent's attacks to it on the Bench
+  is prevented. Primal Root: the opponent's Basic Pokémon's attacks cost [C] more. Spiny Skull: 3 damage counters on
+  the Attacking Pokémon after the attack damaged it in the Active Spot, even if it was Knocked Out (counters from an
+  Ability). Protective Cover: the effects of the opponent's attacks on it are prevented (damage is not).
+- Protective Sail (owner decision): an opponent's Supporter may still choose the Sail Fossil, but does nothing to it
+  while the Supporter is being played: it isn't switched in or out, no damage counters are placed on it, and none
+  of its Energy or Tools are discarded. Healing is not blocked.
+- The bot holds the fossils.
