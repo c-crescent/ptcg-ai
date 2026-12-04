@@ -19,6 +19,7 @@ import {
   abilityWorking,
   armorReduction,
   jawPenalty,
+  ownerOf,
   sailShielded,
 } from './passives';
 import {
@@ -1120,8 +1121,20 @@ const metalEnergyIndices = (state: GameState, pokemon: PokemonInPlay): number[] 
 /** Energy cards an attack of this Pokemon discarded from it: Boomerang Energy will come back. */
 function noteAttackDiscard(state: GameState, pokemon: PokemonInPlay, cardIds: string[]): void {
   for (const cardId of cardIds) {
-    if (CARD_DB[cardId]?.name !== 'Boomerang Energy') continue;
-    (state.returningEnergy ??= []).push({ instanceId: pokemon.instanceId, cardId });
+    const name = CARD_DB[cardId]?.name;
+    if (name === 'Boomerang Energy') {
+      (state.returningEnergy ??= []).push({ instanceId: pokemon.instanceId, cardId });
+    } else if (name === 'Nitro Fire Energy' && pokemon.card.type === 'Fire') {
+      // Discarded by an effect of an attack of the [R] Pokemon it was on: back to its player's hand afterwards.
+      const owner = ownerOf(state, pokemon);
+      if (owner) {
+        (state.returningEnergy ??= []).push({
+          instanceId: pokemon.instanceId,
+          cardId,
+          toHand: owner,
+        });
+      }
+    }
   }
 }
 
@@ -2187,6 +2200,24 @@ export function onActivePokemonDamaged(
         3,
         null,
         'Spiny Skull',
+      );
+    }
+  }
+  // Spiky Energy: 2 damage counters on the Attacking Pokemon, even if the holder was Knocked Out.
+  if (attacker) {
+    const side = state.players[attackerOwner];
+    const slot = side.active === attacker ? 'active' : side.bench.indexOf(attacker);
+    const spiky = defender.energyCards.filter((id) => CARD_DB[id]?.name === 'Spiky Energy').length;
+    for (let n = 0; n < spiky && slot !== -1; n++) {
+      placeDamageCounters(
+        state,
+        defenderOwner,
+        attackerOwner,
+        slot,
+        attacker,
+        2,
+        null,
+        'Spiky Energy',
       );
     }
   }

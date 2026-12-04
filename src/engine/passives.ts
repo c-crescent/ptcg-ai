@@ -127,6 +127,20 @@ export function energyFrom(
   cardId: string,
 ): ProvidedEnergy[] {
   const type = CARD_DB[cardId]?.provides ?? 'Colorless';
+  switch (CARD_DB[cardId]?.name) {
+    // Ignition Energy: [C], or [C][C][C] on an Evolution Pokemon.
+    case 'Ignition Energy':
+      return pokemon.card.evolvesFrom ? ['Colorless', 'Colorless', 'Colorless'] : ['Colorless'];
+    // Legacy Energy: every type, 1 at a time.
+    case 'Legacy Energy':
+      return ['Any'];
+    // Neo Upper Energy: [C], or 2 of every type on a Stage 2 Pokemon.
+    case 'Neo Upper Energy':
+      return (pokemon.card.subtypes ?? []).includes('Stage 2') ? ['Any', 'Any'] : ['Colorless'];
+    // Team Rocket's Energy: 2 in any combination of [P] and [D].
+    case "Team Rocket's Energy":
+      return ['PsychicOrDarkness', 'PsychicOrDarkness'];
+  }
   // Prism Energy: every type, one at a time, but only while on a Basic Pokemon.
   if (CARD_DB[cardId]?.name === 'Prism Energy' && isBasicPokemon(pokemon.card)) return ['Any'];
   if (!isBasicEnergyOfType(cardId, 'Grass')) return [type];
@@ -140,7 +154,9 @@ export function energyFrom(
  */
 /** Whether one provided Energy counts as this type. */
 export const isEnergyType = (energy: ProvidedEnergy, type: EnergyType): boolean =>
-  energy === type || energy === 'Any';
+  energy === type ||
+  energy === 'Any' ||
+  (energy === 'PsychicOrDarkness' && (type === 'Psychic' || type === 'Darkness'));
 
 /** Whether one of the Energy attached to this Pokemon counts as this type. */
 export const hasEnergyType = (
@@ -317,7 +333,14 @@ export function damageBonus(
   // Postwick: Hop's Pokemon (both players') do 30 more to the opponent's Active Pokemon.
   const postwick =
     stadiumName(state) === 'Postwick' && attacker.card.name.startsWith("Hop's ") ? 30 : 0;
-  const standing = mochi + bangle + cheer + postwick + toolDamageBonus(state, attacker, defender);
+  // Voltaic Lightning Energy: +20 from the [L] Pokemon it is attached to (each one attached).
+  const voltaic =
+    attacker.card.type === 'Lightning'
+      ? 20 *
+        attacker.energyCards.filter((id) => CARD_DB[id]?.name === 'Voltaic Lightning Energy').length
+      : 0;
+  const standing =
+    mochi + bangle + cheer + voltaic + postwick + toolDamageBonus(state, attacker, defender);
   // (A bare state, as the damage calculation's own tests use, has no turn to take boosts from.)
   if (!state.turnFlags?.damageBoosts || owner !== state.turn) return standing;
   return state.turnFlags.damageBoosts.reduce((total, boost) => {
@@ -387,6 +410,13 @@ export function retreatCostOf(
   if (isBasicPokemon(pokemon.card) && hasPassive(state, owner, 'Skyliner')) {
     return { cost: 0, source: printed > 0 ? 'Skyliner' : null };
   }
+  // Magnetic Metal Energy: the [M] Pokemon it is attached to has no Retreat Cost.
+  if (
+    pokemon.card.type === 'Metal' &&
+    pokemon.energyCards.some((id) => CARD_DB[id]?.name === 'Magnetic Metal Energy')
+  ) {
+    return { cost: 0, source: printed > 0 ? 'Magnetic Metal Energy' : null };
+  }
   // Gravity Gemstone makes it [C] more for both Active Pokemon; Air Balloon and Rescue Board take some off.
   const gem = pokemon === state.players[owner].active ? gravityGemstoneAddition(state) : 0;
   const balloon = retreatToolReduction(state, pokemon);
@@ -434,6 +464,14 @@ export function damagePreventedReason(
   if (attackerOwner !== targetOwner && abilityWorking(state, target, 'Plume Protection')) {
     return 'Plume Protection';
   }
+  // Shadowy Darkness Energy: damage from the opponent's attacks to the [D] Pokemon it is on is prevented on the Bench.
+  if (
+    attackerOwner !== targetOwner &&
+    target.card.type === 'Darkness' &&
+    target.energyCards.some((id) => CARD_DB[id]?.name === 'Shadowy Darkness Energy')
+  ) {
+    return 'Shadowy Darkness Energy';
+  }
   // Tera: damage to it on the Bench is prevented, whoever attacks.
   if (isTera(target.card)) return `${target.card.name} is a Tera Pokémon on the Bench`;
   // Flower Curtain: the opponent's attacks do no damage to Benched Pokemon without a Rule Box.
@@ -480,6 +518,14 @@ export function attackEffectsPreventedReason(
     target.energyCards.some((id) => CARD_DB[id]?.name === 'Mist Energy')
   ) {
     return 'Mist Energy';
+  }
+  // Rocky Fighting Energy: the same for the [F] Pokemon it is attached to.
+  if (
+    attackerOwner !== targetOwner &&
+    target.card.type === 'Fighting' &&
+    target.energyCards.some((id) => CARD_DB[id]?.name === 'Rocky Fighting Energy')
+  ) {
+    return 'Rocky Fighting Energy';
   }
   return null;
 }

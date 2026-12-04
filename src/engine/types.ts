@@ -10,8 +10,11 @@ export type EnergyType =
   | 'Metal'
   | 'Dragon';
 
-/** What one Energy provides: a type, or 'Any' for one that counts as every type (Prism Energy on a Basic). */
-export type ProvidedEnergy = EnergyType | 'Any';
+/**
+ * What one Energy provides: a type, 'Any' for one that counts as every type (Prism Energy on a Basic), or
+ * 'PsychicOrDarkness' for one that counts as [P] or [D] (Team Rocket's Energy provides two of them).
+ */
+export type ProvidedEnergy = EnergyType | 'Any' | 'PsychicOrDarkness';
 
 export type Supertype = 'Pokemon' | 'Trainer' | 'Energy';
 
@@ -507,8 +510,10 @@ export interface GameState {
   damagedByAttack?: { attacker: string; defender: string } | null;
   /** The attack a copying attack chose, about to be carried out. */
   copiedAttack?: AttackRef | null;
-  /** Energy an attack discarded that comes back after it (Boomerang Energy), by the Pokemon it was on. */
-  returningEnergy?: { instanceId: string; cardId: string }[];
+  /** The Legacy Energy effect (1 fewer Prize card) has been used by this player this game. */
+  legacyUsed?: Partial<Record<PlayerId, boolean>>;
+  /** Energy an attack discarded that comes back after it (Boomerang Energy, or to the hand: Nitro Fire Energy). */
+  returningEnergy?: { instanceId: string; cardId: string; toHand?: PlayerId }[];
   /** A deck search waiting for its player to choose (see PendingSearch). */
   pendingSearch: PendingSearch | null;
   /** A choice of Pokemon / cards waiting for its player (see PendingChoice). */

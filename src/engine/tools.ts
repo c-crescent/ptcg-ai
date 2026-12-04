@@ -35,14 +35,30 @@ export const retreatToolReduction = (state: GameState, pokemon: PokemonInPlay): 
  * Lillie's Pearl: if the Lillie's Pokemon it is attached to is Knocked Out by damage from an attack, the
  * opponent takes 1 fewer Prize card. How many fewer Prize cards the opponent takes for this Pokemon.
  */
-export function prizeReduction(state: GameState, victim: PokemonInPlay): number {
+export function prizeReduction(state: GameState, victim: PokemonInPlay, owner?: PlayerId): number {
   const pearl = victim.card.name.startsWith("Lillie's ")
     ? countTool(state, victim, "Lillie's Pearl")
     : 0;
   // Legendary Summit (a Stadium): 1 fewer for a [C] Pokemon, either player's.
   const summit =
     stadiumName(state) === 'Legendary Summit' && victim.card.type === 'Colorless' ? 1 : 0;
-  return pearl + summit;
+  return pearl + summit + legacyReduction(state, victim, owner);
+}
+
+/**
+ * Legacy Energy: 1 fewer Prize card when the Pokemon it is attached to is Knocked Out by an attack, once per game for
+ * each player. Reads only; `prizesFor` (actions.ts) records that it was used.
+ */
+export function legacyReduction(state: GameState, victim: PokemonInPlay, given?: PlayerId): number {
+  const owner =
+    given ??
+    (state.players
+      ? (['player', 'bot'] as const).find((id) =>
+          [state.players[id].active, ...state.players[id].bench].some((p) => p === victim),
+        )
+      : undefined);
+  if (!owner || state.legacyUsed?.[owner]) return 0;
+  return victim.energyCards.some((id) => CARD_DB[id]?.name === 'Legacy Energy') ? 1 : 0;
 }
 
 /** Whether `defender` is an Active Pokémon ex (the tag the Tools below look at). */

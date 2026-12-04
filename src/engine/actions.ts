@@ -12,7 +12,7 @@ import {
   inPlay,
 } from './helpers';
 import { attackBlock, pruneEffects, retreatBlock, namedAttackBlock } from './lasting';
-import { prizeReduction, workingTools } from './tools';
+import { legacyReduction, prizeReduction, workingTools } from './tools';
 import { halvesOf, isLegendaryStadium } from './legendary';
 import {
   aceSpecLocked,
@@ -321,7 +321,9 @@ export function canPayCost(energy: ProvidedEnergy[], cost: EnergyType[]): boolea
   for (const type of typed) {
     // Its own type first, so an Energy of every type is kept for what nothing else can pay.
     const exact = pool.indexOf(type);
-    const index = exact >= 0 ? exact : pool.indexOf('Any');
+    const either =
+      type === 'Psychic' || type === 'Darkness' ? pool.indexOf('PsychicOrDarkness') : -1;
+    const index = exact >= 0 ? exact : either >= 0 ? either : pool.indexOf('Any');
     if (index === -1) return false;
     pool.splice(index, 1);
   }
@@ -365,20 +367,35 @@ function takePrizes(state: GameState, playerId: PlayerId, count: number): void {
 }
 
 /** The Prize cards taken for a Knocked Out Pokemon: its value, less what Lillie's Pearl takes off for an attack. */
-function prizesFor(state: GameState, pokemon: PokemonInPlay, byAttack: boolean): number {
-  const fewer = byAttack ? prizeReduction(state, pokemon) : 0;
+function prizesFor(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  byAttack: boolean,
+  owner: PlayerId,
+): number {
+  const fewer = byAttack ? prizeReduction(state, pokemon, owner) : 0;
+  const prizes = knockOutPrizes(state, pokemon, byAttack, owner);
+  if (byAttack && legacyReduction(state, pokemon, owner) > 0) {
+    // "This effect of your Legacy Energy can't be applied more than once per game."
+    (state.legacyUsed ??= {})[owner] = true;
+  }
   if (fewer > 0)
     log(
       state,
-      `${pokemon.card.name}'s Lillie's Pearl / Legendary Summit: ${fewer} fewer Prize card.`,
+      `${pokemon.card.name}: ${fewer} fewer Prize card (Lillie's Pearl, Legacy Energy or Legendary Summit).`,
     );
-  return knockOutPrizes(state, pokemon, byAttack);
+  return prizes;
 }
 
 /** The Prize cards a Knock Out of this Pokemon would give as things stand (reads only; the bot plans with it). */
-export function knockOutPrizes(state: GameState, pokemon: PokemonInPlay, byAttack = true): number {
+export function knockOutPrizes(
+  state: GameState,
+  pokemon: PokemonInPlay,
+  byAttack = true,
+  owner?: PlayerId,
+): number {
   const value = pokemon.card.prizeValue ?? 1;
-  return byAttack ? Math.max(0, value - prizeReduction(state, pokemon)) : value;
+  return byAttack ? Math.max(0, value - prizeReduction(state, pokemon, owner)) : value;
 }
 
 /**
@@ -497,7 +514,7 @@ function resolveKnockOut(
   const briar =
     byDamage && state.turnFlags.briar && state.turnFlags.teraHit === knockedOut.instanceId ? 1 : 0;
   if (briar) log(state, `Briar: ${attackerId} takes 1 more Prize card.`);
-  takePrizes(state, attackerId, prizesFor(state, knockedOut, byDamage) + briar);
+  takePrizes(state, attackerId, prizesFor(state, knockedOut, byDamage, victimId) + briar);
   if (victim.bench.length > 0 && !state.pendingPromotions.includes(victimId)) {
     state.pendingPromotions.push(victimId);
   }
@@ -536,7 +553,7 @@ function resolveBenchKnockOuts(
       name: pokemon.card.name,
       turn: state.turnNumber,
     });
-    takePrizes(state, attackerId, prizesFor(state, pokemon, byAttack));
+    takePrizes(state, attackerId, prizesFor(state, pokemon, byAttack, victimId));
   }
   return knockedOut;
 }
@@ -558,6 +575,17 @@ function resolveAttackKnockOuts(state: GameState, attackerId: PlayerId): void {
  */
 function settleKnockOuts(state: GameState): void {
   if (state.phase === 'game-over' || state.phase === 'setup') return;
+  // Team Rocket's Energy on anything but a Team Rocket's Pokemon (put there by an effect) is discarded.
+  for (const side of Object.values(state.players)) {
+    for (const pokemon of inPlay(state, side.id)) {
+      if (pokemon.card.name.startsWith("Team Rocket's ")) continue;
+      const gone = pokemon.energyCards.filter((id) => CARD_DB[id]?.name === "Team Rocket's Energy");
+      if (gone.length === 0) continue;
+      pokemon.energyCards = pokemon.energyCards.filter((id) => !gone.includes(id));
+      side.discard.push(...gone);
+      log(state, `Team Rocket's Energy was discarded from ${pokemon.card.name}.`);
+    }
+  }
   let any = false;
   for (const victim of ['player', 'bot'] as const) {
     const taker = other(victim);
@@ -840,7 +868,18 @@ function finishAttackStep(state: GameState, player: PlayerId): void {
 
 /** Put back the Energy an attack discarded from a Pokemon that is still in play (Boomerang Energy). */
 function returnEnergy(state: GameState): void {
-  for (const { instanceId, cardId } of state.returningEnergy ?? []) {
+  for (const { instanceId, cardId, toHand } of state.returningEnergy ?? []) {
+    if (toHand) {
+      // Nitro Fire Energy: into the hand, whether or not the Pokemon is still in play.
+      const side = state.players[toHand];
+      const at = side.discard.lastIndexOf(cardId);
+      if (at >= 0) {
+        side.discard.splice(at, 1);
+        side.hand.push(cardId);
+        log(state, `${CARD_DB[cardId].name} was put into ${toHand}'s hand.`);
+      }
+      continue;
+    }
     for (const owner of Object.values(state.players)) {
       const pokemon = inPlay(state, owner.id).find((p) => p.instanceId === instanceId);
       const index = owner.discard.lastIndexOf(cardId);
@@ -1108,6 +1147,14 @@ function finishTurn(state: GameState, player: PlayerId): void {
       return;
     }
   }
+  // Ignition Energy: "discard it at the end of your turn."
+  for (const pokemon of inPlay(state, player)) {
+    const gone = pokemon.energyCards.filter((id) => CARD_DB[id]?.name === 'Ignition Energy');
+    if (gone.length === 0) continue;
+    pokemon.energyCards = pokemon.energyCards.filter((id) => !gone.includes(id));
+    state.players[player].discard.push(...gone);
+    log(state, `${gone.length} Ignition Energy was discarded from ${pokemon.card.name}.`);
+  }
   pokemonCheckup(state, player);
   if (resolveWinners(state)) return;
   if (state.pendingPromotions.length > 0) {
@@ -1328,7 +1375,15 @@ export function canAttachEnergy(
     return false;
   const owner = state.players[player];
   if (!owner.hand.includes(cardId) || CARD_DB[cardId]?.supertype !== 'Energy') return false;
-  return Boolean(target === 'active' ? owner.active : owner.bench[target]);
+  const pokemon = target === 'active' ? owner.active : owner.bench[target];
+  // Team Rocket's Energy can only be attached to a Team Rocket's Pokemon.
+  if (
+    CARD_DB[cardId].name === "Team Rocket's Energy" &&
+    !pokemon?.card.name.startsWith("Team Rocket's ")
+  ) {
+    return false;
+  }
+  return Boolean(pokemon);
 }
 
 /**

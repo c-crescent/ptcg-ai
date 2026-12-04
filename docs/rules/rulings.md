@@ -320,3 +320,24 @@ without asking the owner.
   (`turnFlags.supporterName`).
 - The bot uses the draw, search and heal Stadium effects, and never Prism Tower, Mystery Garden, Lumiose City or
   Surfing Beach.
+
+## Batch E: Special Energy
+
+- What an Energy provides is worked out in `energyFrom` (passives.ts): Ignition Energy [C] ([C][C][C] on an Evolution
+  Pokémon, a card with an "evolves from"), Legacy Energy every type (1), Neo Upper Energy [C] (2 of every type on a
+  Stage 2). Team Rocket's Energy provides two `PsychicOrDarkness` units: each pays one [P] or one [D] (or a [C]), and
+  counts as [P] and [D] for "for each Energy" text.
+- Ignition Energy is discarded at the end of its player's turn, after Powerglass and before Pokémon Checkup, whichever
+  turn it was attached.
+- Legacy Energy (card text): 1 fewer Prize card when its Pokémon is Knocked Out by attack damage, once per game for each
+  player (`legacyUsed`). A second Legacy Energy does not add to it, and it adds to Lillie's Pearl and Legendary Summit.
+- Team Rocket's Energy can't be attached from the hand to anything but a Team Rocket's Pokémon; one put on another
+  Pokémon by an effect is discarded as soon as the action is done.
+- Nitro Fire Energy discarded from its [R] Pokémon by that Pokémon's attack goes to its player's hand after the attack's
+  damage and effects (even if the Pokémon was Knocked Out), by the same step that returns Boomerang Energy.
+- Rocky Fighting Energy stops effects of the opponent's attacks (Special Conditions, switching, counters) on its [F]
+  Pokémon, like Mist Energy; damage still applies. Shadowy Darkness Energy prevents attack damage to its [D] Pokémon on
+  the Bench. Spiky Energy puts 2 counters on the Attacking Pokémon (each Spiky Energy), even if the holder was Knocked
+  Out. Voltaic Lightning Energy adds +20 for each one on the attacking [L] Pokémon. Magnetic Metal Energy: no Retreat
+  Cost for its [M] Pokémon.
+- The bot has none of these in its decks, so it has no rules for them.

@@ -46,6 +46,17 @@ export function TypeBadge({ type, compact = false }: { type: ProvidedEnergy; com
       />
     );
   }
+  if (type === 'PsychicOrDarkness') {
+    return (
+      <span
+        title="[P] or [D]"
+        role="img"
+        aria-label="Psychic or Darkness"
+        className={`inline-block shrink-0 rounded-full align-middle ring-1 ring-white/40 ${size}`}
+        style={{ background: 'linear-gradient(90deg, #c026d3 50%, #1e293b 50%)' }}
+      />
+    );
+  }
   const style = TYPE_STYLE[type];
   return (
     <span
