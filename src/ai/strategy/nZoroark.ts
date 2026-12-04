@@ -112,9 +112,18 @@ const smallDeck: Condition = {
 };
 /**
  * N's Zekrom, the copy for the 250 (Rampaging Thunder, which locks the Zoroark) and Shred (through effects): once a
- * Zoroark ex is in play. Against Dragapult only with a piece of the 250 combo at hand; N's Reshiram's Powerful Rage
- * (20 for each damage counter on the Zoroark) is the copy there otherwise.
+ * Zoroark ex is in play. Against Dragapult only with a piece of the 250 combo at hand, or once the Reshiram is
+ * gone for good (prized or discarded: then the Zekrom is the copy source, for Rampaging Thunder or Shred in place
+ * of Reshiram's Powerful Rage).
  */
+const reshiramGone: Condition = {
+  all: [
+    againstDragapult,
+    { count: "N's Reshiram", in: 'play', max: 0 },
+    { count: "N's Reshiram", in: 'hand', max: 0 },
+    { count: "N's Reshiram", in: 'deck', max: 0 },
+  ],
+};
 const zekromWanted: Condition = {
   any: [
     againstAlakazam,
@@ -122,7 +131,7 @@ const zekromWanted: Condition = {
       all: [
         { count: "N's Zoroark ex", in: 'play' },
         {
-          any: [{ not: againstDragapult }, comboAtHand],
+          any: [{ not: againstDragapult }, comboAtHand, reshiramGone],
         },
       ],
     },
@@ -198,6 +207,20 @@ export const nZoroark: DeckStrategy = {
       when: { count: "N's Zoroark ex", in: 'play', min: 2 },
       note: 'the user: Adrena-Brain helps finish Knock Outs',
     },
+    // In ahead of the duel when their Budew shows up first (going second, our own Budew can't be searched
+    // out under the Item lock): Adrena-Brain is ready when the Phantom Dive spread lands, or moves the
+    // duel damage onto their Budew.
+    {
+      card: 'Munkidori',
+      when: {
+        all: [
+          { count: 'Budew', in: 'play', of: 'opponent' },
+          { count: 'Munkidori', in: 'play', max: 1 },
+          { not: budewDuel },
+          { not: { count: "N's Zoroark ex", in: 'play', min: 2 } },
+        ],
+      },
+    },
   ],
   attackers: { main: ["N's Zoroark ex"], secondary: ['Pecharunt ex', 'Budew'] },
   buildMainFirst: true,
@@ -225,6 +248,14 @@ export const nZoroark: DeckStrategy = {
     { card: { kind: 'Basic Energy' }, to: "N's Zoroark ex", upTo: 2, when: { canAttack: false } },
     // The user: late game, Pecharunt ex for an alternate attacker.
     { card: { kind: 'Basic Energy' }, to: 'Pecharunt ex', upTo: 2, when: { late: true } },
+    // Its Energy ahead of the damage on the board, so Adrena-Brain is ready when the spread lands
+    // (or to beat their Budew in the duel).
+    {
+      card: { kind: 'Basic Energy' },
+      to: 'Munkidori',
+      upTo: 1,
+      when: { count: 'Budew', in: 'play', of: 'opponent' },
+    },
     {
       card: { kind: 'Basic Energy' },
       to: 'Munkidori',
