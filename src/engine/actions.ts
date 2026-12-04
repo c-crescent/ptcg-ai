@@ -658,6 +658,7 @@ function resolveAttach(
   if (held.benchOnly && target === 'active') return false;
   const pokemon = target === 'active' ? owner.active : owner.bench[target];
   if (!pokemon) return false;
+  if (held.targetType && pokemon.card.type !== held.targetType) return false;
   const cardId = held.cards[cardIndex];
   pokemon.energyCards.push(cardId);
   held.used.push(cardIndex);
@@ -693,7 +694,7 @@ function resolveChoice(state: GameState, player: PlayerId, picks: number[]): boo
  */
 function continueAfter(state: GameState, then: PendingChoice['then']): void {
   popQueuedChoice(state); // a choice that was started while another was pending comes next
-  const next = state.pendingChoice ?? state.pendingSearch;
+  const next = state.pendingChoice ?? state.pendingSearch ?? state.pendingAttach;
   if (next) {
     next.then ??= then;
     return;
@@ -855,7 +856,7 @@ function performCopiedAttack(
  * another attack to use; otherwise the attack is over. Attacking ends the turn (rulebook p.13).
  */
 function finishAttackStep(state: GameState, player: PlayerId): void {
-  const waiting = state.pendingChoice ?? state.pendingSearch;
+  const waiting = state.pendingChoice ?? state.pendingSearch ?? state.pendingAttach;
   if (waiting) {
     // Knock Outs wait too: they are all resolved together once the attack has fully resolved.
     waiting.then ??= { kind: 'afterAttack', player };

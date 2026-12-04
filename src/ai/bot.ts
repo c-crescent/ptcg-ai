@@ -449,6 +449,24 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
       : -1;
     if (at >= 0) index = at;
   }
+  if (index >= 0 && held.targetType) {
+    // Tail Generator: only Pokémon of one type; the Active one first, else the Benched one with the most Energy.
+    const side = state.players[me];
+    const fits = (pokemon: PokemonInPlay | null | undefined) =>
+      pokemon?.card.type === held.targetType;
+    if (fits(side.active))
+      return { type: 'ResolveAttach', player: me, card: index, target: 'active' };
+    let best = -1;
+    side.bench.forEach((pokemon, slot) => {
+      if (
+        fits(pokemon) &&
+        (best < 0 || pokemon.energyCards.length > side.bench[best].energyCards.length)
+      )
+        best = slot;
+    });
+    if (best < 0) return { type: 'FinishAttach', player: me };
+    return { type: 'ResolveAttach', player: me, card: index, target: best };
+  }
   if (index >= 0 && held.benchOnly) {
     // Heavy Baton: the Benched Pokémon with the most Energy already (the one closest to attacking).
     const bench = state.players[me].bench;

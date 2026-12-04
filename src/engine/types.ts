@@ -236,6 +236,8 @@ export interface PendingAttach {
   limit?: number;
   /** Only the Benched Pokemon may be chosen (Heavy Baton). */
   benchOnly?: boolean;
+  /** Only Pokemon of this type may be chosen (Tail Generator: "your [L] Pokémon"). */
+  targetType?: EnergyType;
   then?: SearchFollowUp;
 }
 

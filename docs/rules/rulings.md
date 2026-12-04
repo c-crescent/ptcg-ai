@@ -405,3 +405,18 @@ without asking the owner.
   happens. The bot picks the most damaged one.
 - Push Down and Whirlwind switch out the Defending Pokémon after the damage; the opponent chooses the new Active Pokémon.
   Nothing happens with an empty Bench or when the damage already Knocked the Defending Pokémon Out.
+
+## Batch J: the discard pile
+
+- Counts read the discard pile as it is when the damage is worked out. Kyogre's Riptide counts the Basic [W] Energy
+  cards first and shuffles those cards into the deck after the attack's damage.
+- "Ancient card" (Roaring Moon, Vengeance Fletching) counts the Pokémon with the Ancient trait (the list in
+  `helpers.ts`) and cards whose name starts with "Ancient". The card data has no Ancient marker, so Ancient Tools and
+  Items not named that way are not counted.
+- "Put up to 3 Pokémon from your discard pile onto your Bench" asks for the cards (a Pokémon of any Stage, as the card
+  says), is limited by the room on the Bench, and does nothing with a full Bench. Neutralization Zone cannot be taken.
+- Attaching Energy from the discard pile "in any way you like" (Morpeko, Dedenne) holds the cards chosen and attaches
+  them one by one; the player may stop, and what is left goes back to the discard pile. Dedenne's Tail Generator takes at
+  most as many cards as there are Energy cards attached to all of the opponent's Pokémon (counting cards, not what
+  they provide), and the cards may only go on [L] Pokémon (new `targetType` of a held attach).
+- Regi Charge attaches straight to the attacking Pokémon.

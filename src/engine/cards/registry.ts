@@ -35,6 +35,7 @@ import { effects as conditions } from './conditions';
 import { effects as coinFlips } from './coinFlips';
 import { effects as damageScaling } from './damageScaling';
 import { effects as selfEffects } from './selfEffects';
+import { effects as discardPile } from './discardPile';
 
 /**
  * Card effects live in small files next to this one (`src/engine/cards/<group>.ts`), one per group of similar
@@ -77,6 +78,7 @@ const MODULES: EffectModule[] = [
   coinFlips,
   damageScaling,
   selfEffects,
+  discardPile,
 ];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {
