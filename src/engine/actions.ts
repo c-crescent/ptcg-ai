@@ -41,6 +41,7 @@ import {
   isFuture,
   isTera,
 } from './passives';
+import { abilityExtraPrizes, abilityPrizeReduction, faintingSpell } from './koAbilities';
 import { hasTag, isBasicEnergy, isItemPokemon, removeFromPlay } from './helpers';
 import { mulberry32Step, shuffle } from './rng';
 import { CARD_DB, buildDeck } from '../cards/data';
@@ -384,7 +385,9 @@ function prizesFor(
   byAttack: boolean,
   owner: PlayerId,
 ): number {
-  const fewer = byAttack ? prizeReduction(state, pokemon, owner) : 0;
+  const fewer = byAttack
+    ? prizeReduction(state, pokemon, owner) + abilityPrizeReduction(state, pokemon, owner)
+    : 0;
   const prizes = knockOutPrizes(state, pokemon, byAttack, owner);
   if (byAttack && legacyReduction(state, pokemon, owner) > 0) {
     // "This effect of your Legacy Energy can't be applied more than once per game."
@@ -406,7 +409,14 @@ export function knockOutPrizes(
   owner?: PlayerId,
 ): number {
   const value = (pokemon.card.prizeValue ?? 1) + (byAttack ? (pokemon.extraPrizes ?? 0) : 0);
-  return byAttack ? Math.max(0, value - prizeReduction(state, pokemon, owner)) : value;
+  return byAttack
+    ? Math.max(
+        0,
+        value -
+          prizeReduction(state, pokemon, owner) -
+          abilityPrizeReduction(state, pokemon, owner),
+      )
+    : value;
 }
 
 /**
@@ -415,10 +425,12 @@ export function knockOutPrizes(
  */
 function durableBodySaves(state: GameState, pokemon: PokemonInPlay): boolean {
   if (!isKnockedOut(pokemon, state) || pokemon.knockedOutByEffect) return false;
-  if (!abilityWorking(state, pokemon, 'Durable Body')) return false;
+  // Durable Body, Tenacious Body: the same coin flip.
+  const name = ['Durable Body', 'Tenacious Body'].find((n) => abilityWorking(state, pokemon, n));
+  if (!name) return false;
   if (flipCoinLogged(state) !== 'heads') return false;
   pokemon.damageCounters = Math.max(0, Math.floor((effectiveHp(state, pokemon) - 10) / 10));
-  log(state, `${pokemon.card.name}'s Durable Body: it is not Knocked Out and has 10 HP left.`);
+  log(state, `${pokemon.card.name}'s ${name}: it is not Knocked Out and has 10 HP left.`);
   return true;
 }
 
@@ -526,7 +538,14 @@ function resolveKnockOut(
   const briar =
     byDamage && state.turnFlags.briar && state.turnFlags.teraHit === knockedOut.instanceId ? 1 : 0;
   if (briar) log(state, `Briar: ${attackerId} takes 1 more Prize card.`);
-  takePrizes(state, attackerId, prizesFor(state, knockedOut, byDamage, victimId) + briar);
+  takePrizes(
+    state,
+    attackerId,
+    prizesFor(state, knockedOut, byDamage, victimId) +
+      briar +
+      abilityExtraPrizes(state, attackerId, knockedOut, byDamage, true),
+  );
+  if (byDamage) faintingSpell(state, knockedOut, attackerId);
   if (victim.bench.length > 0 && !state.pendingPromotions.includes(victimId)) {
     state.pendingPromotions.push(victimId);
   }
@@ -566,7 +585,14 @@ function resolveBenchKnockOuts(
       turn: state.turnNumber,
       ...(byAttack && !pokemon.knockedOutByEffect ? { byAttack: true } : {}),
     });
-    takePrizes(state, attackerId, prizesFor(state, pokemon, byAttack, victimId));
+    const byDamage = byAttack && !pokemon.knockedOutByEffect;
+    takePrizes(
+      state,
+      attackerId,
+      prizesFor(state, pokemon, byAttack, victimId) +
+        abilityExtraPrizes(state, attackerId, pokemon, byDamage, false),
+    );
+    if (byDamage) faintingSpell(state, pokemon, attackerId);
   }
   return knockedOut;
 }

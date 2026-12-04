@@ -73,7 +73,12 @@ describe('playing an Antique Fossil', () => {
 
   it("is an Item: Budew's Itchy Pollen stops it from being played", () => {
     const { state, id } = setup('Antique Skull Fossil');
-    const lock = { kind: 'handLock', lock: 'Item', player: 'player', source: 'Itchy Pollen' } as const;
+    const lock = {
+      kind: 'handLock',
+      lock: 'Item',
+      player: 'player',
+      source: 'Itchy Pollen',
+    } as const;
     state.sideEffects = [{ ...lock, from: state.turnNumber, until: state.turnNumber }];
     expect(trainerUnavailableReason(state, 'player', id)).toMatch(/Itchy Pollen/);
     expect(play(state, id)).toBe(state);

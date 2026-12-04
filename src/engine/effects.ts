@@ -2328,6 +2328,16 @@ export function onActivePokemonDamaged(
       );
     }
   }
+  // Incandescent Body (Heatran), Poison Point (Scolipede): the Attacking Pokemon is now Burned / Poisoned (even if
+  // this Pokemon was Knocked Out). An Ability's effect, not an attack's, so effect prevention doesn't stop it.
+  if (attacker && state.players[attackerOwner].active === attacker) {
+    if (abilityWorking(state, defender, 'Incandescent Body')) {
+      inflictStatus(state, attackerOwner, 'Burned');
+    }
+    if (abilityWorking(state, defender, 'Poison Point')) {
+      inflictStatus(state, attackerOwner, 'Poisoned');
+    }
+  }
   // Spiky Energy: 2 damage counters on the Attacking Pokemon, even if the holder was Knocked Out.
   if (attacker) {
     const side = state.players[attackerOwner];

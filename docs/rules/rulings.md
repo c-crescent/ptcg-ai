@@ -611,3 +611,26 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Aroma Shot**: recovers after the damage, including Poison counters beyond 1.
 - **Metronome, Foul Play, Gemstone Mimicry**: the options are the Defending Pokémon's attacks, except one with the
   copying attack's own name (it would only ask again). Gemstone Mimicry does nothing unless the Defending Pokémon is Tera.
+
+## Batch R: triggers (on play, on evolve, Knocked Out, damaged)
+
+- **Where they live:** the on-play ones are `onPlayAbilities` in `cards/triggerAbilities.ts`. The Knock Out and
+  damage ones are rules, in `koAbilities.ts` (called from `resolveKnockOut` / `resolveBenchKnockOuts`), `damage.ts`
+  (Resolute Heart) and `onActivePokemonDamaged` (Heatran, Scolipede).
+- **Fewer Prize cards** (Shadowy Concealment, Oh No You Don't, Fragile Husk) are added to `knockOutPrizes`, so the bot's
+  estimates see them. "An ex attacked" means the opponent's Active Pokémon has the `ex` tag (Mega ex too). Shadowy
+  Concealment is applied once however many Mega Gengar ex are in play. Fragile Husk takes all the Prize cards away.
+- **Resolute Heart:** works in `putAttackDamage` like Survival Brace: the Pokémon had no damage counters and the attack's
+  damage would Knock it Out. Damage that isn't from an attack (counters put on it) doesn't trigger it.
+- **Tenacious Body:** the same coin flip as Durable Body (heads: not Knocked Out, 10 HP left).
+- **Greedy Eater:** 1 more Prize card when the damage of the Active Hydreigon ex's attack Knocks Out a Basic Pokémon (Active
+  or Benched).
+- **Wonder Kiss:** only when the opponent's *Active* Pokémon is Knocked Out, whatever the cause; one coin flip however
+  many Togekiss are in play.
+- **Fainting Spell:** after Gengar ex is Knocked Out by attack damage (Active or Benched), heads Knocks Out the opponent's
+  Active Pokémon (the attacker). Gengar's owner takes the Prize cards for it. A Knock Out by an effect, so Durable Body
+  and the like don't save it.
+- **Incandescent Body, Poison Point:** the Attacking Pokémon is made Burned / Poisoned if it is still the Active Pokémon,
+  even when the Ability's Pokémon was Knocked Out. An Ability's effect, so Emperor's Stance and Mist Energy don't stop it.
+- **Inviting Wink:** the player may take 0 or more of the Basic Pokémon in the revealed hand, up to the opponent's free Bench
+  spaces. **Haphazard Hammer:** the player picks the Energy; heads only. **Sudden Shearing:** nothing if their deck is empty.

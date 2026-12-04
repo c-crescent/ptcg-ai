@@ -9,6 +9,7 @@ import {
 } from './lasting';
 import { berryNames, discardTools, toolReduction, workingTools } from './tools';
 import {
+  abilityWorking,
   armorReduction,
   damageBonus,
   effectiveHp,
@@ -187,6 +188,17 @@ function putAttackDamage(
     pokemon.damageCounters = (hp - 10) / 10;
     discardTools(state, owner, pokemon, ['Survival Brace']);
     log(state, `${pokemon.card.name} hung on with 10 HP (Survival Brace).`);
+    return;
+  }
+  // Resolute Heart (Pikachu ex): at full HP, damage that would Knock it Out leaves it with 10 HP.
+  if (
+    damage > 0 &&
+    pokemon.damageCounters === 0 &&
+    damage >= hp &&
+    abilityWorking(state, pokemon, 'Resolute Heart')
+  ) {
+    pokemon.damageCounters = (hp - 10) / 10;
+    log(state, `${pokemon.card.name} hung on with 10 HP (Resolute Heart).`);
     return;
   }
   pokemon.damageCounters += Math.round(damage / 10);
