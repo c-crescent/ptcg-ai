@@ -43,6 +43,10 @@ function describeRest(search: PendingSearch): string | null {
   }
   if (search.rest === 'shuffle') return 'Your deck is shuffled afterwards.';
   if (search.rest === 'bottom') return 'The cards you don’t take go to the bottom of your deck.';
+  if (search.rest === 'shuffleBottom') {
+    return 'The cards you don’t take are shuffled and go to the bottom of your deck.';
+  }
+  if (search.rest === 'discard') return 'The cards you don’t take are discarded.';
   return null;
 }
 

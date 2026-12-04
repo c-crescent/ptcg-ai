@@ -18,6 +18,7 @@ import {
 } from '../effects';
 
 import { effects as searches } from './searches';
+import { effects as topCards } from './topCards';
 
 /**
  * Card effects live in small files next to this one (`src/engine/cards/<group>.ts`), one per group of similar
@@ -41,7 +42,7 @@ export interface EffectModule {
   stadiums?: Record<string, StadiumEffectImplementation>;
 }
 
-const MODULES: EffectModule[] = [searches];
+const MODULES: EffectModule[] = [searches, topCards];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {
   for (const [key, value] of Object.entries(entries ?? {})) {

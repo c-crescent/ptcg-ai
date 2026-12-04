@@ -112,7 +112,7 @@ export interface PendingSearch {
   max: number;
   destination: SearchDestination;
   /** What happens to the cards that were looked at and not taken. */
-  rest: 'shuffle' | 'bottom' | 'keep';
+  rest: 'shuffle' | 'bottom' | 'shuffleBottom' | 'discard' | 'keep';
   /** "Reveal them": the cards taken are named in the log (the opponent sees them). */
   reveal?: boolean;
   /**
@@ -210,7 +210,7 @@ export interface PendingAttach {
   /** 'one': exactly one is attached and the effect ends; 'any': one by one until done or none are left. */
   count: 'one' | 'any';
   /** Where the cards that are not attached go when the effect ends. */
-  leftover: 'hand' | 'bottom';
+  leftover: 'hand' | 'bottom' | 'shuffle';
   /** Indices (into `cards`) already attached. */
   used: number[];
   /** Attach to this Pokemon of the player's (Active or Bench slot) without asking which. */

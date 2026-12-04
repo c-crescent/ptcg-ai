@@ -88,4 +88,13 @@ without asking the owner.
 - The bot never plays Brilliant Blender or Larry's Skill: it has no plan for discarding its own cards.
 - No Technical Machine Tool is in the card pool yet; TM Machine's filter (Tool with "Technical Machine" in its name)
   is untested against a real card.
+- Looking at the top cards (Roto-Stick, Drayton, Explorer's Guidance, Grimsley's Move, Hassel, Waitress, Deduction
+  Kit): the player sees only the top N; cards not taken are shuffled back into the deck, discarded (Explorer's
+  Guidance) or shuffled onto the bottom (Grimsley's Move). Drayton takes at most one Pokémon and one Trainer.
+  Explorer's Guidance puts exactly 2 into the hand (all of them if fewer are left). (Card text.)
+- Grimsley's Move can't be used on either player's first turn (turn 1 and 2). Only a Basic [D] Pokémon can go to the
+  Bench. Hassel needs a Pokémon of yours Knocked Out during the opponent's last turn (`knockedOutTurn`).
+- Waitress: the top 6 cards are held while the player picks one Basic Energy and a Pokémon (or stops with none); the
+  other cards are shuffled back into the deck. Deduction Kit: "any order" is one panel taking all 3 cards, the first
+  picked on top; the other option shuffles the 3 onto the bottom. (Card text.)
 

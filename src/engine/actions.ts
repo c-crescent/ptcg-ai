@@ -517,6 +517,10 @@ function finishAttach(state: GameState, held: PendingAttach): void {
         `${held.player} put ${others.map((id) => CARD_DB[id].name).join(', ')} into their hand.`,
       );
     }
+  } else if (held.leftover === 'shuffle') {
+    // "Shuffle the other cards back into your deck."
+    owner.deck = shuffle([...owner.deck, ...others], state);
+    log(state, `${held.player} shuffled the other cards back into their deck.`);
   } else {
     // "Shuffle the other cards and put them on the bottom of your deck."
     owner.deck.push(...shuffle(others, state));
@@ -1264,6 +1268,17 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
     // The cards that were looked at and not taken go to the bottom, in the order they were.
     for (const cardId of looked) owner.deck.splice(owner.deck.lastIndexOf(cardId), 1);
     owner.deck.push(...looked);
+  } else if (search.rest === 'shuffleBottom' || search.rest === 'discard') {
+    // "Shuffle the other cards and put them on the bottom" / "Discard the other cards".
+    for (const cardId of looked) owner.deck.splice(owner.deck.lastIndexOf(cardId), 1);
+    if (search.rest === 'discard') {
+      owner.discard.push(...looked);
+      if (looked.length > 0) {
+        log(state, `${player} discarded ${looked.map((id) => CARD_DB[id].name).join(', ')}.`);
+      }
+    } else {
+      owner.deck.push(...shuffle(looked, state));
+    }
   } else if (search.rest === 'shuffle') {
     // "Shuffle your deck, then put those cards on top of it": the cards put there stay there.
     const onTop = search.destination === 'top' ? taken.length : 0;
