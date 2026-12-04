@@ -4,8 +4,18 @@ What's new in each version of the game. Newest changes are at the top.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-04
+
 ### New
 
+- **Every card now works.** The last cards that did nothing when played are built: all Trainers, attacks and Abilities in
+  the card data now have their effects. That covers Energy that moves or attaches in new ways, Abilities that place or heal
+  damage counters, Abilities that protect Pokémon, Abilities that change HP, Retreat Cost, attack costs and damage, Abilities
+  that block attacks or stop the opponent playing Items, Tools or Pokémon, and a handful of one-off Abilities.
+- **Hand and setup Abilities.** Abilities that work from your hand (such as Klinklang's) can be used from the hand, Cinderace
+  can start in the Active Spot, and Eevee, Luxio and Eevee ex can evolve earlier or into more Pokémon, as their cards say.
+- **Bot decks with their own plan.** The bot plays Alakazam and Zoroark decks with a game plan of their own, and its plans for
+  existing decks were tuned.
 - **Replay Menu**. Feed an exported game log to view it from both sides at any point.
 - **See the bot's hand.** Turn on "Show bot's hand" in the game menu to see the cards the bot is holding, next to
   the End Turn button. It's meant for testing, so you can check why the bot plays the way it does. The setting is
