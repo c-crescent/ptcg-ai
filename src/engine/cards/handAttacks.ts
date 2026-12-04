@@ -1,6 +1,13 @@
 import { CARD_DB } from '../../cards/data';
 import { discardOptions, energyOptions, handOptions, optionPokemon } from '../choice';
-import { type AttackContext, returnActiveToHand, startChoice } from '../effects';
+import { computeAttackDamage, remainingHp } from '../damage';
+import {
+  type AttackContext,
+  type AttackEffect,
+  type AttackQuestion,
+  returnActiveToHand,
+  startChoice,
+} from '../effects';
 import { log } from '../helpers';
 import { energyFrom, energyOn, isEnergyType } from '../passives';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../types';
@@ -63,36 +70,74 @@ const clearPaid = ({ attacker }: AttackContext) => {
   paid.delete(attacker);
 };
 
-/** Cards discarded by an add-on before the damage (Shooting Moons, Rocket Feathers): read by `damage`. */
+/** Cards discarded before the damage (Shooting Moons, Rocket Feathers): read by `damage`. */
 const discardedCount = new WeakMap<PokemonInPlay, number>();
 
-/** "You may discard any number of <cards> from your hand, and this attack does `per` (more) damage for each." */
+/**
+ * The bot's picks among `options`: the fewest that Knock Out the Defending Pokémon (by `damageWith`, before Weakness
+ * and Resistance); if none do, all of them when `allIfNoKnockOut`, else none.
+ */
+function fewestToKnockOut(
+  ctx: AttackContext,
+  max: number,
+  damageWith: (count: number) => number,
+  allIfNoKnockOut: boolean,
+): number[] {
+  const { state, attacker, defender, attack } = ctx;
+  const left = remainingHp(defender, state);
+  const dealt = (count: number) =>
+    computeAttackDamage({ ...attack, damage: damageWith(count) }, attacker, defender, state);
+  let count = 0;
+  while (count <= max && dealt(count) < left) count += 1;
+  const n = count <= max ? count : allIfNoKnockOut ? max : 0;
+  return Array.from({ length: n }, (_, index) => index);
+}
+
+/**
+ * "You may discard up to `limit` <cards> from your hand, and this attack does `per` (more) damage for each." The
+ * player picks the cards before the attack (AttackEffect.picks).
+ */
 const discardForDamage = (
   test: (id: string) => boolean,
   limit: number,
   per: number,
   more: boolean,
-  prompt: string,
-) => ({
-  addon: {
-    prompt,
-    available: ({ state, player }: AttackContext) => hand(state, player).some(test),
-    pay: ({ state, player, attacker, attack }: AttackContext) => {
-      const cards = hand(state, player).filter(test).slice(0, limit);
-      discardedCount.set(attacker, cards.length);
-      discardHandCards(state, player, cards, attack.name);
+  what: string,
+): AttackEffect => {
+  const damageWith = (ctx: AttackContext, count: number) =>
+    (more ? ctx.attack.damage : 0) + per * count;
+  const question = (ctx: AttackContext): AttackQuestion | null => {
+    const options = handOptions(ctx.state, ctx.player, test);
+    if (options.length === 0) return null;
+    const max = Math.min(limit, options.length);
+    return {
+      prompt: `Choose up to ${max} ${what} from your hand to discard: ${per} ${more ? 'more ' : ''}damage for each.`,
+      options,
+      min: 0,
+      max,
+      // Without a Knock Out, Rocket Feathers (no damage of its own) still discards all; Shooting Moons keeps them.
+      bot: fewestToKnockOut(ctx, max, (count) => damageWith(ctx, count), !more),
+    };
+  };
+  return {
+    picks: question,
+    before: (ctx) => {
+      const options = handOptions(ctx.state, ctx.player, test);
+      const ids = (ctx.picks ?? []).flatMap((index) => {
+        const option = options[index];
+        return option?.kind === 'hand' ? [option.cardId] : [];
+      });
+      discardedCount.set(ctx.attacker, ids.length);
+      discardHandCards(ctx.state, ctx.player, ids, ctx.attack.name);
     },
-  },
-  damage: ({ state, player, attacker, attack, addon }: AttackContext): number => {
-    const count =
-      discardedCount.get(attacker) ??
-      (addon === true ? Math.min(limit, hand(state, player).filter(test).length) : 0);
-    return (more ? attack.damage : 0) + per * count;
-  },
-  after: ({ attacker }: AttackContext) => {
-    discardedCount.delete(attacker);
-  },
-});
+    // While the bot only estimates the attack, it counts what it would discard.
+    damage: (ctx) =>
+      damageWith(ctx, discardedCount.get(ctx.attacker) ?? question(ctx)?.bot.length ?? 0),
+    after: ({ attacker }) => {
+      discardedCount.delete(attacker);
+    },
+  };
+};
 
 /** Hold cards taken from the hand for the player to attach one by one ("in any way you like"). */
 function holdFromHand(
@@ -171,19 +216,13 @@ export const effects: EffectModule = {
         clearPaid(ctx);
       },
     },
-    'Mega Clefable ex|Shooting Moons': discardForDamage(
-      isEnergyCard,
-      4,
-      40,
-      true,
-      'Discard up to 4 Energy cards from your hand for 40 more damage each?',
-    ),
+    'Mega Clefable ex|Shooting Moons': discardForDamage(isEnergyCard, 4, 40, true, 'Energy cards'),
     "Team Rocket's Honchkrow|Rocket Feathers": discardForDamage(
       isTeamRocketSupporter,
       99,
       60,
       false,
-      'Discard your "Team Rocket" Supporter cards for 60 damage each?',
+      '"Team Rocket" Supporter cards',
     ),
     // "You may discard any number of cards from your hand."
     'Slowpoke|All-You-Can-Yeet': {
@@ -211,23 +250,48 @@ export const effects: EffectModule = {
     // "Before doing damage, you may attach any number of Basic [W] Energy cards from your hand to this Pokémon."
     // Yes attaches all of them.
     'Gorebyss|Crescendo Wave': {
-      addon: {
-        prompt: 'Attach all the Basic [W] Energy cards in your hand to this Pokémon first?',
-        available: ({ state, player }) => hand(state, player).some(isBasicEnergyOf('Water')),
-        pay: ({ state, player, attacker }) => {
-          const side = state.players[player];
-          const water = side.hand.filter(isBasicEnergyOf('Water'));
-          side.hand = side.hand.filter((id) => !isBasicEnergyOf('Water')(id));
-          attacker.energyCards.push(...water);
+      // "You may attach any number of Basic [W] Energy cards from your hand to this Pokémon. This attack does 30
+      // damage for each [W] Energy attached to this Pokémon." Chosen before the attack; the bot attaches them all.
+      picks: ({ state, player }) => {
+        const options = handOptions(state, player, isBasicEnergyOf('Water'));
+        return options.length === 0
+          ? null
+          : {
+              prompt:
+                'Choose any number of Basic [W] Energy cards from your hand to attach to this Pokémon.',
+              options,
+              min: 0,
+              max: options.length,
+              bot: options.map((_, index) => index),
+            };
+      },
+      before: ({ state, player, attacker, picks }) => {
+        const side = state.players[player];
+        const options = handOptions(state, player, isBasicEnergyOf('Water'));
+        const at = (picks ?? []).flatMap((index) => {
+          const option = options[index];
+          return option?.kind === 'hand' ? [option.index] : [];
+        });
+        const water = at.map((index) => side.hand[index]);
+        side.hand = side.hand.filter((_, index) => !at.includes(index));
+        attacker.energyCards.push(...water);
+        if (water.length > 0) {
           log(
             state,
             `${player} attached ${water.length} Basic [W] Energy to ${attacker.card.name}.`,
           );
-        },
-        free: () => true,
+        }
       },
-      damage: ({ state, attacker }) =>
-        30 * energyOn(state, attacker).filter((energy) => isEnergyType(energy, 'Water')).length,
+      damage: ({ state, player, attacker, picks }) => {
+        // Estimating (no picks yet): as if every Basic [W] Energy in the hand were attached.
+        const pending =
+          picks === undefined ? hand(state, player).filter(isBasicEnergyOf('Water')).length : 0;
+        return (
+          30 *
+          (energyOn(state, attacker).filter((energy) => isEnergyType(energy, 'Water')).length +
+            pending)
+        );
+      },
     },
 
     // ---- back into the hand ----

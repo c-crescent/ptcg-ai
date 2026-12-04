@@ -463,7 +463,7 @@ export interface GameState {
   badgeRedo?: {
     snapshot: Omit<GameState, 'badgeRedo'>;
     player: PlayerId;
-    attack: { index: number; benchSource?: number; addon: boolean };
+    attack: { index: number; benchSource?: number; addon: boolean; picks?: number[] };
     heads: number;
     tails: number;
   };

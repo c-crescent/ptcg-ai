@@ -437,11 +437,12 @@ without asking the owner.
 - Okidogi ex is Poisoned only when the search attached at least 1 Energy (a search hook, `SEARCH_HOOKS`).
 - "Discard N cards from your hand. If you can't, this attack does nothing" (Ceruledge, Decidueye, Hydrapple) discards
   before the damage; Basic Energy cards of a type are all alike, so no choice is asked.
-- **Simplified, because an add-on is a yes/no question asked before the attack:** "you may discard any number / up to
-  4 cards ... for N damage each" (Mega Clefable ex, Team Rocket's Honchkrow) and "you may attach any number of Basic [W]
-  Energy cards from your hand" (Gorebyss) are yes = all of them (up to 4 for Mega Clefable ex), no = none. Choosing a
-  number in between is not offered yet. Doublade reveals every Honedge, Doublade and Aegislash in the hand, since
-  revealing costs nothing.
+- "You may discard any number / up to 4 cards ... for N damage each" (Mega Clefable ex, Team Rocket's Honchkrow) and
+  "you may attach any number of Basic [W] Energy cards from your hand" (Gorebyss) ask before the attack which cards
+  (`AttackEffect.picks`, added in Batch M), any number from none up to the limit. The bot discards the fewest that
+  Knock Out the Defending Pokémon. When nothing it can discard Knocks Out, Honchkrow, whose attack does no damage of
+  its own, discards all of them, and Mega Clefable ex discards none. The bot's Gorebyss attaches every Basic [W]
+  Energy. Doublade reveals every Honedge, Doublade and Aegislash in the hand, since revealing costs nothing.
 - Mega Greninja ex puts the first [W] Energy attached into the hand; Zarude puts all of them.
 - Team Rocket's Crobat ex: yes is asked before the attack; afterwards its Energy and Tools are discarded and the
   Pokémon (with the cards it evolved from) goes to the hand.
@@ -463,3 +464,25 @@ without asking the owner.
 - Intense Kiss and Corrosive Sludge put an effect on the Defending Pokémon (`discardAtEndOfTurn`): at the end of its
   owner's next turn, after "end of turn" Energy and before Pokémon Checkup, it is discarded with all attached cards (no
   Prize cards). Like other effects on the Defending Pokémon, it ends when that Pokémon leaves the Active Spot or evolves.
+
+## Batch M: discarding Energy
+
+- "Discard N Energy from this Pokémon" discards N Energy cards, which its player picks. A card that provides 2 Energy
+  still counts as 1 card. This is a simplification: by the rules it could count for 2. With N or fewer cards attached,
+  all of them are discarded without a question.
+- "Discard an Energy from your opponent's Active Pokémon": the attacking player picks the card. When an effect prevents
+  the attack's effects on that Pokémon, nothing is discarded. Hydreigon discards one card for each heads and Lugia ex
+  one for each heads before tails, never more than are attached. Fully Singe does nothing unless the Defending Pokémon
+  is a Pokémon ex.
+- Cursed Edge and Corrosive Liquid skip any of the opponent's Pokémon that an effect protects from attack effects.
+  Reaping Dash strips the Defending Pokémon before the damage is worked out, so a Tool that would reduce the damage no
+  longer does.
+- "Discard up to N ... this attack does X damage for each card you discarded": the attack asks before it is carried
+  out (`AttackEffect.picks`). The player picks the cards; none is allowed. The attack is then declared again with the
+  picks, and the cards are discarded just before the damage. A failed Confusion flip discards nothing. "Any amount"
+  (Mega Charizard X ex, Raging Bolt ex) offers every matching card. Steel Burst has no choice: it discards all [M]
+  Energy.
+- Dynamic Blaze checks the Defending Pokémon when the attack starts, for both the 140 more damage and the discard.
+- Onyx takes the Prize card after discarding the Energy. Taking the last Prize card wins once the attack is over.
+- Disaster Shock's yes discards 2 [L] Energy cards (Basic Energy first) and is offered only when 2 are attached.
+  Riotous Blasting's yes discards everything, which may be nothing.

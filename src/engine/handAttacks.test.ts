@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { applyAction } from './actions';
+import { chooseAction } from '../ai/bot';
 import { CARD_LIST } from '../cards/data';
 import {
   advanceTo,
@@ -54,6 +55,8 @@ function attackWith(key: string, tweak?: Tweak, addon?: boolean): GameState {
     ...(addon !== undefined ? { addon } : {}),
   });
 }
+const choose = (state: GameState, picks: number[]) =>
+  applyAction(state, { type: 'ResolveChoice', player: 'player', picks });
 const dealt = (state: GameState) => state.attackHits?.[0]?.damage ?? 0;
 const printed = (key: string): number => {
   const [cardName, attackName] = key.split('|');
@@ -137,23 +140,43 @@ describe('discarding from the hand', () => {
     expect(me(short).hand).toHaveLength(5);
   });
 
-  it('Mega Clefable ex: up to 4 Energy discarded for 40 more each', () => {
+  it('Mega Clefable ex: up to 4 Energy, chosen before the attack, 40 more each', () => {
     const key = 'Mega Clefable ex|Shooting Moons';
-    const yes = attackWith(key, hand(...Array(5).fill(E('Fire')), item), true);
-    expect(dealt(yes)).toBe(printed(key) + 160);
-    expect(me(yes).hand).toHaveLength(2);
-    const no = attackWith(key, hand(E('Fire')), false);
-    expect(dealt(no)).toBe(printed(key));
-    expect(me(no).hand).toHaveLength(1);
+    const asked = attackWith(key, hand(...Array(5).fill(E('Fire')), item));
+    expect(asked.pendingChoice).toMatchObject({ min: 0, max: 4 });
+    expect(asked.pendingChoice!.options).toHaveLength(5); // the item isn't offered
+    expect(choose(asked, [0, 1, 2, 3, 4])).toBe(asked);
+    const two = choose(asked, [0, 3]);
+    expect(dealt(two)).toBe(printed(key) + 80);
+    expect(me(two).hand).toHaveLength(4);
+    const none = choose(asked, []);
+    expect(dealt(none)).toBe(printed(key));
+    expect(me(none).hand).toHaveLength(6);
   });
 
   it("Team Rocket's Honchkrow: 60 for each Team Rocket Supporter discarded", () => {
     const key = "Team Rocket's Honchkrow|Rocket Feathers";
     const ariana = named("Team Rocket's Ariana").id;
-    const yes = attackWith(key, hand(ariana, ariana, named('Ultra Ball').id), true);
-    expect(dealt(yes)).toBe(120);
-    expect(me(yes).hand).toEqual([named('Ultra Ball').id]);
-    expect(dealt(attackWith(key, hand(ariana), false))).toBe(0);
+    const asked = attackWith(key, hand(ariana, ariana, named('Ultra Ball').id));
+    expect(asked.pendingChoice?.max).toBe(2);
+    const both = choose(asked, [0, 1]);
+    expect(dealt(both)).toBe(120);
+    expect(me(both).hand).toEqual([named('Ultra Ball').id]);
+    expect(dealt(choose(asked, [1]))).toBe(60);
+    // The bot can't Knock Out the 900 HP wall, so it discards both: they are all the damage there is.
+    expect(dealt(applyAction(asked, chooseAction(asked, 'player')))).toBe(120);
+  });
+
+  it('the bot discards only what Knocks Out (Shooting Moons)', () => {
+    const key = 'Mega Clefable ex|Shooting Moons';
+    const asked = attackWith(key, (s) => {
+      hand(...Array(4).fill(E('Fire')))(s);
+      s.players.bot.active!.card = wall({ hp: printed(key) + 40 });
+    });
+    const done = applyAction(asked, chooseAction(asked, 'player'));
+    expect(me(done).discard).toEqual([E('Fire')]); // one is enough (the hand also got a Prize card)
+    const tough = attackWith(key, hand(...Array(4).fill(E('Fire'))));
+    expect(me(applyAction(tough, chooseAction(tough, 'player'))).hand).toHaveLength(4);
   });
 
   it('Slowpoke: any number of cards, chosen after the attack', () => {
@@ -197,11 +220,13 @@ describe('Energy from the hand', () => {
     const water = named('Gorebyss', 'Crescendo Wave')
       .attacks!.find((a) => a.name === 'Crescendo Wave')!
       .cost.filter((t) => t === 'Water').length;
-    const no = attackWith(key, hand(E('Water'), E('Water')), false);
-    expect(dealt(no)).toBe(30 * water);
-    const yes = attackWith(key, hand(E('Water'), E('Water')), true);
-    expect(dealt(yes)).toBe(30 * (water + 2));
-    expect(me(yes).hand).toEqual([]);
+    const asked = attackWith(key, hand(E('Water'), E('Fire'), E('Water')));
+    expect(asked.pendingChoice).toMatchObject({ min: 0, max: 2 });
+    expect(dealt(choose(asked, []))).toBe(30 * water);
+    const one = choose(asked, [1]);
+    expect(dealt(one)).toBe(30 * (water + 1));
+    expect(me(one).hand).toEqual([E('Water'), E('Fire')]);
+    expect(dealt(applyAction(asked, chooseAction(asked, 'player')))).toBe(30 * (water + 2));
   });
 });
 

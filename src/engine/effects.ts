@@ -1068,7 +1068,25 @@ export interface AttackContext {
   attack: Attack;
   /** The player took the attack's optional add-on (see AttackEffect.addon). */
   addon?: boolean;
+  /**
+   * The answer to the attack's question before it (AttackEffect.picks), as indices into its options. Undefined
+   * while the bot is only estimating the attack.
+   */
+  picks?: number[];
 }
+
+/** An attack's question before anything happens ("discard up to 2 Energy from this Pokémon ... for each"). */
+export interface AttackQuestion {
+  prompt: string;
+  options: ChoiceOption[];
+  min: number;
+  max: number;
+  /** What the bot answers (and what an attack copied without the question takes). */
+  bot: number[];
+}
+
+/** The handler name of an attack's question (AttackEffect.picks): the reducer declares the attack again. */
+export const ATTACK_PICKS = 'attackPicks';
 
 /** An optional add-on of an attack: "You may <cost> and have this attack do <more>". */
 export interface AttackAddon {
@@ -1109,6 +1127,11 @@ export interface AttackEffect {
   ignoreWeaknessAndResistance?: boolean;
   /** Something the player may choose to add to the attack, asked before it is carried out. */
   addon?: AttackAddon;
+  /**
+   * A choice the attack asks for before it is carried out (after its add-on), or null when there is nothing to
+   * choose. The picks reach `before`, `damage` and `after` as `ctx.picks`, indices into the same options.
+   */
+  picks?: (ctx: AttackContext) => AttackQuestion | null;
   /** Damage the attack does to Pokemon its user picks, described for the bot's estimates (`after` deals it). */
   chosen?: ChosenDamage;
   /** "Before doing damage, ...": carried out before the damage is worked out (N's Joltik). */
@@ -1131,7 +1154,7 @@ const metalEnergyIndices = (state: GameState, pokemon: PokemonInPlay): number[] 
   );
 
 /** Energy cards an attack of this Pokemon discarded from it: Boomerang Energy will come back. */
-function noteAttackDiscard(state: GameState, pokemon: PokemonInPlay, cardIds: string[]): void {
+export function noteAttackDiscard(state: GameState, pokemon: PokemonInPlay, cardIds: string[]): void {
   for (const cardId of cardIds) {
     const name = CARD_DB[cardId]?.name;
     if (name === 'Boomerang Energy') {
@@ -2642,6 +2665,16 @@ export function newActiveScore(state: GameState, pokemon: PokemonInPlay): number
 }
 
 export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
+  [ATTACK_PICKS]: {
+    // The reducer answers it by declaring the attack again (see AttackEffect.picks).
+    resolve: () => {},
+    bot: (_state, choice) =>
+      String(choice.data?.bot ?? '')
+        .split('|')
+        .filter(Boolean)
+        .map(Number),
+  },
+
   vernierEnergy: {
     resolve: (state, choice, [pick]) => {
       if (pick?.kind !== 'energy') return; // Done

@@ -64,7 +64,7 @@ const turn = (start: GameState) => {
   for (let i = 0; i < 14; i += 1) {
     const action: Action = chooseAction(state, 'bot');
     done.push(
-      `${action.type}${'cardId' in action ? `:${CARD_DB[action.cardId].name}` : ''}${'picks' in action ? `:${action.picks.length}` : ''}`,
+      `${action.type}${'cardId' in action ? `:${CARD_DB[action.cardId].name}` : ''}${'picks' in action && action.picks ? `:${action.picks.length}` : ''}`,
     );
     if (action.type === 'Attack' || action.type === 'EndTurn') break;
     const next = applyAction(state, action);

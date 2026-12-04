@@ -187,3 +187,16 @@ const NOT_RETURNABLE = new Set(['Poké Vital A']);
 export function canReturnFromDiscard(cardId: string): boolean {
   return !NOT_RETURNABLE.has(CARD_DB[cardId]?.name ?? '');
 }
+
+/** Take up to `count` Prize cards into the hand (all that remain if there are fewer). */
+export function takePrizes(state: GameState, playerId: PlayerId, count: number): void {
+  const player = state.players[playerId];
+  let taken = 0;
+  while (taken < count && player.prizes.length > 0) {
+    const prize = player.prizes.pop();
+    if (prize) player.hand.push(prize);
+    taken += 1;
+  }
+  if (taken > 0) (state.prizeLog ??= []).push({ player: playerId, turn: state.turnNumber, count: taken });
+  if (taken > 0) log(state, `${playerId} took ${taken} prize card${taken === 1 ? '' : 's'}.`);
+}

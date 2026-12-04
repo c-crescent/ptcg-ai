@@ -10,6 +10,7 @@ import {
   other,
   stadiumName,
   inPlay,
+  takePrizes,
 } from './helpers';
 import { attackBlock, pruneEffects, retreatBlock, namedAttackBlock } from './lasting';
 import { legacyReduction, prizeReduction, workingTools } from './tools';
@@ -65,6 +66,7 @@ import {
   askBenchTrim,
   askPowerglass,
   ATTACK_EFFECTS,
+  ATTACK_PICKS,
   SEARCH_HOOKS,
   beginEvolveChoice,
   deckSearch,
@@ -122,6 +124,8 @@ export type Action =
       benchSource?: number;
       /** The answer to the attack's optional add-on (asked first when the attack has one). */
       addon?: boolean;
+      /** The answer to the attack's own question before it (AttackEffect.picks): indices into its options. */
+      picks?: number[];
     }
   | {
       type: 'Retreat';
@@ -358,18 +362,6 @@ function drawCards(
   }
 }
 
-/** Take up to `count` Prize cards into the hand (all that remain if there are fewer). */
-function takePrizes(state: GameState, playerId: PlayerId, count: number): void {
-  const player = state.players[playerId];
-  let taken = 0;
-  while (taken < count && player.prizes.length > 0) {
-    const prize = player.prizes.pop();
-    if (prize) player.hand.push(prize);
-    taken += 1;
-  }
-  if (taken > 0) (state.prizeLog ??= []).push({ player: playerId, turn: state.turnNumber, count: taken });
-  if (taken > 0) log(state, `${playerId} took ${taken} prize card${taken === 1 ? '' : 's'}.`);
-}
 
 /** The Prize cards taken for a Knocked Out Pokemon: its value, less what Lillie's Pearl takes off for an attack. */
 function prizesFor(
@@ -719,12 +711,13 @@ function attackContext(
   player: PlayerId,
   attack: Attack,
   addon: boolean,
+  picks?: number[],
 ): AttackContext | null {
   const opponent = other(player);
   const attacker = state.players[player].active;
   const defender = state.players[opponent].active;
   return attacker && defender
-    ? { state, player, opponent, attacker, defender, attack, addon }
+    ? { state, player, opponent, attacker, defender, attack, addon, picks }
     : null;
 }
 
@@ -771,7 +764,11 @@ function answerBacktrackBadge(state: GameState, yes: boolean): void {
   if (!active || !declared) return;
   const effect =
     ATTACK_EFFECTS[attackKey(declared.tool ?? declared.source.card.name, declared.attack)];
-  performAttack(state, redo.player, declared.attack, effect, redo.attack.addon);
+  performAttack(state, redo.player, declared.attack, effect, redo.attack.addon, {
+    index: redo.attack.index,
+    benchSource: redo.attack.benchSource,
+    picks: redo.attack.picks,
+  });
 }
 
 /** Carry an attack out: its damage, then its effects. Its add-on has been decided and paid for. */
@@ -781,15 +778,19 @@ function performAttack(
   attack: Attack,
   effect: AttackEffect | undefined,
   addon: boolean,
-  /** The declared attack, when Backtrack Badge may offer to flip its coins again. */
-  declared?: { index: number; benchSource?: number },
+  /** The declared attack, when Backtrack Badge may offer to flip its coins again, and the answer to its question. */
+  declared?: { index: number; benchSource?: number; picks?: number[] },
 ): void {
   const snapshot = declared && badgeAvailable(state, player) ? cloneState(state) : null;
   const flipsBefore = state.coinFlips?.length ?? 0;
-  const context = attackContext(state, player, attack, addon);
+  const context = attackContext(state, player, attack, addon, declared?.picks);
   if (context) {
     const { attacker, defender } = context;
     attacker.attackedTurn = state.turnNumber;
+    // An attack whose question was never asked (a copied one) takes the answer the bot would give.
+    if (effect?.picks && context.picks === undefined) {
+      context.picks = effect.picks(context)?.bot ?? [];
+    }
     effect?.before?.(context);
     // Some attacks do not simply deal their printed damage (coin flips, bonuses for Energy, ...).
     const base = {
@@ -1769,6 +1770,39 @@ export function applyAction(state: GameState, action: Action): GameState {
         return next;
       }
       if (effect?.addon && action.addon === true && !effect.addon.available(context)) return state;
+      // The attack's own question before it ("discard up to 2 Energy ... 120 damage for each"): asked now, and
+      // answered by a ResolveChoice that declares the attack again with the picks.
+      if (effect?.picks) {
+        const question = effect.picks(context);
+        if (action.picks === undefined && question) {
+          next.pendingChoice = {
+            player: action.player,
+            source: attack.name,
+            prompt: question.prompt,
+            options: question.options,
+            min: question.min,
+            max: question.max,
+            handler: ATTACK_PICKS,
+            data: {
+              index: attackIndex,
+              ...(benchSource === undefined ? {} : { benchSource }),
+              ...(action.addon === undefined ? {} : { addon: action.addon ? 1 : 0 }),
+              bot: question.bot.join('|'),
+            },
+          };
+          return next;
+        }
+        if (action.picks !== undefined) {
+          const asked = question ?? { options: [], min: 0, max: 0 };
+          const picks = action.picks;
+          const valid =
+            picks.length >= Math.min(asked.min, asked.options.length) &&
+            picks.length <= asked.max &&
+            new Set(picks).size === picks.length &&
+            picks.every((pick) => Number.isInteger(pick) && pick >= 0 && pick < asked.options.length);
+          if (!valid) return state;
+        }
+      }
 
       next.turnFlags.attacked = true;
       next.turnFlags.teraHit = undefined;
@@ -1800,6 +1834,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       performAttack(next, action.player, attack, effect, action.addon === true, {
         index: attackIndex,
         benchSource,
+        picks: action.picks,
       });
       break;
     }
@@ -1924,6 +1959,21 @@ export function applyAction(state: GameState, action: Action): GameState {
     }
 
     case 'ResolveChoice': {
+      const asked = next.pendingChoice;
+      if (asked?.handler === ATTACK_PICKS) {
+        // The answer to an attack's question: declare the attack again with it.
+        if (asked.player !== action.player || !validPicks(asked, action.picks)) return state;
+        next.pendingChoice = null;
+        const { index, benchSource, addon } = asked.data ?? {};
+        return applyAction(next, {
+          type: 'Attack',
+          player: action.player,
+          attackIndex: Number(index),
+          ...(benchSource === undefined ? {} : { benchSource: Number(benchSource) }),
+          ...(addon === undefined ? {} : { addon: addon === 1 }),
+          picks: action.picks,
+        });
+      }
       if (!resolveChoice(next, action.player, action.picks)) return state;
       break;
     }
