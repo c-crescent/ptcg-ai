@@ -72,6 +72,7 @@ describe('chosen damage', () => {
   it('is described for every attack that picks its targets', () => {
     expect(chosen.map((key) => key.split('|')[1]).sort()).toEqual([
       'Cruel Arrow',
+      'Flamebody Cannon',
       'Linear Attack',
       'Sonic Ripper',
       'Thunder Raid',

@@ -685,6 +685,35 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
       }),
   },
 
+  // "You must play 2 Transformation Tome cards at once." The second copy is discarded as a cost.
+  'Transformation Tome': {
+    unavailable: (state, player) => {
+      const copies = state.players[player].hand.filter(
+        (id) => CARD_DB[id].name === 'Transformation Tome',
+      );
+      if (copies.length < 2) return 'You must play 2 Transformation Tome cards at once';
+      if (discardOptions(state, player, tomeBasic).length === 0) {
+        return 'No Basic Pokémon in your discard pile';
+      }
+      return tomeTargets(state, player).length > 0 ? null : 'You have no Basic Pokémon in play';
+    },
+    play: (state, player, source) => {
+      const owner = state.players[player];
+      const second = owner.hand.findIndex((id) => CARD_DB[id].name === 'Transformation Tome');
+      if (second >= 0) owner.discard.push(...owner.hand.splice(second, 1));
+      startChoice(state, {
+        player,
+        source,
+        prompt:
+          'Choose a Basic Pokémon in your discard pile to switch with 1 of your Basic Pokémon in play.',
+        options: discardOptions(state, player, tomeBasic),
+        min: 1,
+        max: 1,
+        handler: 'tomeDiscard',
+      });
+    },
+  },
+
   'Sacred Ash': {
     unavailable: (state, player) =>
       discardOptions(state, player, isPokemonCard).length > 0
@@ -1454,6 +1483,26 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   "N's Reshiram|Powerful Rage": {
     // "20 damage for each damage counter on this Pokemon."
     damage: ({ attacker, attack }) => attack.damage * attacker.damageCounters,
+  },
+
+  // "30 damage for each Basic Energy card in your opponent's discard pile."
+  "N's Darmanitan|Back Draft": {
+    damage: ({ state, opponent, attack }) =>
+      attack.damage * state.players[opponent].discard.filter(isBasicEnergy).length,
+  },
+
+  // "Discard all Energy from this Pokemon, and this attack also does 90 damage to 1 of your opponent's Benched Pokemon."
+  "N's Darmanitan|Flamebody Cannon": {
+    chosen: { damage: 90, count: 1, from: 'bench' },
+    after: ({ state, player, opponent, attacker, attack }) => {
+      discardAllEnergy(state, player, attacker);
+      startChoice(state, {
+        ...attackTargetChoice(state, player, opponent, attack.name, 90),
+        prompt:
+          "Choose 1 of your opponent's Benched Pokémon to take 90 damage. (No Weakness or Resistance for Benched Pokémon.)",
+        options: pokemonOptions(state, opponent, (_, slot) => slot !== 'active'),
+      });
+    },
   },
 
   'Cacturne|Linear Attack': {
@@ -2300,6 +2349,17 @@ function attackTargetChoice(
     handler: 'attackTarget',
     data: { damage, attack: attackName },
   };
+}
+
+const tomeBasic = (cardId: string): boolean => isBasicPokemon(CARD_DB[cardId]);
+
+/** Basic Pokemon in play with no Evolution on them: what Transformation Tome can switch. */
+function tomeTargets(state: GameState, player: PlayerId): ChoiceOption[] {
+  return pokemonOptions(
+    state,
+    player,
+    (pokemon) => isBasicPokemon(pokemon.card) && pokemon.evolvedFrom.length === 0,
+  );
 }
 
 /** Basic Pokemon of `player` that Rare Candy could evolve with a Stage 2 card from their hand. */
@@ -3196,6 +3256,44 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
         then: choice.then,
       });
     },
+  },
+
+  tomeDiscard: {
+    resolve: (state, choice, [pick]) => {
+      if (pick.kind !== 'discard') return;
+      startChoice(state, {
+        player: choice.player,
+        source: choice.source,
+        prompt: `Choose the Basic Pokémon in play to switch with ${CARD_DB[pick.cardId].name}.`,
+        options: tomeTargets(state, choice.player),
+        min: 1,
+        max: 1,
+        handler: 'tomeSwap',
+        data: { cardId: pick.cardId },
+        then: choice.then,
+      });
+    },
+    bot: () => [0],
+  },
+
+  // The new Pokemon takes over the old one's place with everything on it, turns in play included: if the old one
+  // could evolve, so can the new one.
+  tomeSwap: {
+    resolve: (state, choice, [pick]) => {
+      const owner = state.players[choice.player];
+      const pokemon = optionPokemon(state, pick);
+      const cardId = String(choice.data?.cardId);
+      const index = owner.discard.indexOf(cardId);
+      if (!pokemon || index < 0) return;
+      owner.discard.splice(index, 1);
+      owner.discard.push(pokemon.card.id);
+      log(
+        state,
+        `${choice.player} switched ${pokemon.card.name} with ${CARD_DB[cardId].name} from their discard pile.`,
+      );
+      pokemon.card = CARD_DB[cardId];
+    },
+    bot: () => [0],
   },
 
   rareCandyCard: {

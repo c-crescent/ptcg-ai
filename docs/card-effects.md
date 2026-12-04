@@ -89,12 +89,12 @@ Every card in this deck is now implemented.
 
 Scanned 2026-12-03 against the new list. Every other card was already built (shared with Alakazam Dudunsparce and others).
 
-| Card                                  | Status                                                                                       |
-| ------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Mega Froslass ex: Resentful Refrain   | ✅ 50× the cards in the opponent's hand (`damage`)                                           |
-| Mega Froslass ex: Absolute Snow       | ✅ 150, then Asleep (`inflictStatus`)                                                        |
-| Bubbly Water Energy                   | ✅ `conditionShield` (status.ts), shared with Festival Grounds; only on a [W] Pokémon       |
-| Psyduck ASC 39                        | ⚠️ not in the card data: the MEP Psyduck (Damp) stands in until the ASC printing is fetched |
+| Card                                | Status                                                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| Mega Froslass ex: Resentful Refrain | ✅ 50× the cards in the opponent's hand (`damage`)                                          |
+| Mega Froslass ex: Absolute Snow     | ✅ 150, then Asleep (`inflictStatus`)                                                       |
+| Bubbly Water Energy                 | ✅ `conditionShield` (status.ts), shared with Festival Grounds; only on a [W] Pokémon       |
+| Psyduck ASC 39                      | ⚠️ not in the card data: the MEP Psyduck (Damp) stands in until the ASC printing is fetched |
 
 ## Dragapult
 
@@ -267,6 +267,18 @@ only checked once nothing is pending any more (no choice, search, attach or yes 
 `settleKnockOuts` while one is, and an attack that is still asking questions resolves its Knock Outs in `continueAfter`. So
 the Active Pokémon (from the attack's damage) and every Benched Pokémon that fell are Knocked Out together and their Prize
 cards are taken at the same time.
+
+## Tatsugiri, N's Darumaka, N's Darmanitan, Transformation Tome
+
+Not in any opponent deck yet; engine only. Tests: `src/engine/tatsugiriTome.test.ts`.
+
+| Card                                     | Status                                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Tatsugiri (TWM): Attract Customers, Surf | ✅ Active only, once per turn; top 6, take 1 Supporter, shuffle the rest                                                 |
+| N's Darumaka                             | ✅ (plain damage attacks)                                                                                                |
+| N's Darmanitan: Back Draft               | ✅ 30 × Basic Energy cards in the opponent's discard pile                                                                |
+| N's Darmanitan: Flamebody Cannon         | ✅ discards its Energy, 90 to a Benched Pokémon (no Weakness / Resistance)                                               |
+| Transformation Tome                      | ✅ second copy discarded as a cost; the bot never plays it (`BOT_HOLDS`). Tatsugiri ex (SSP-142) is not implemented yet. |
 
 ## Decisions made (please confirm or correct)
 

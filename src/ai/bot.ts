@@ -108,7 +108,14 @@ import {
 } from './sequence';
 import type { DeckStrategy } from './strategy/types';
 
-const BOT_HOLDS = new Set(['Switch', 'Energy Switch', "AZ's Tranquility", 'Surfer']);
+const BOT_HOLDS = new Set([
+  'Switch',
+  'Energy Switch',
+  "AZ's Tranquility",
+  'Surfer',
+  // Needs 2 copies and a swap the bot can't judge yet.
+  'Transformation Tome',
+]);
 /** Abilities the bot leaves alone for now: it would switch out and Poison its own Pokemon every turn. */
 const BOT_HOLDS_ABILITIES = new Set(['Subjugating Chains']);
 
