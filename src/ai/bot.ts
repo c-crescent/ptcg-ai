@@ -144,6 +144,8 @@ const BOT_HOLDS = new Set([
   'Accompanying Flute',
   // The Antique Fossils: a 60-HP wall on the Bench the bot has no plan for.
   ...FOSSILS,
+  // Devolving its own Pokémon: no plan for it.
+  'Strange Timepiece',
   "Roxie's Performance",
 ]);
 

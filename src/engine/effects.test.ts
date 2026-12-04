@@ -3,7 +3,6 @@ import { applyAction, canPlayTrainer, trainerUnavailableReason } from './actions
 import { abilityUnavailableReason } from './abilities';
 import { searchChoices } from './search';
 import { chooseAction } from '../ai/bot';
-import { TRAINER_EFFECTS } from './effects';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import {
   advanceTo,
@@ -193,16 +192,23 @@ describe('hand Trainers', () => {
   });
 
   it('a Trainer with no implemented effect says so in the log', () => {
-    const unbuilt = CARD_LIST.find(
-      (c) =>
-        c.supertype === 'Trainer' &&
-        !(c.subtypes ?? []).includes('Stadium') &&
-        !(c.name in TRAINER_EFFECTS) &&
-        !(c.subtypes ?? []).includes('Tool') &&
-        !(c.subtypes ?? []).includes('Supporter'),
-    )!;
-    const state = play(withCardInHand(turnState(), unbuilt.id), unbuilt.id);
-    expect(state.log.at(-1)).toContain('not implemented yet');
+    // Every Item in the pool has an effect by now: a stand-in, removed again (test files share the card database).
+    const unbuilt: CardDef = {
+      id: 'TEST-UNBUILT-ITEM',
+      name: 'Test Unbuilt Item',
+      supertype: 'Trainer',
+      subtypes: ['Item'],
+      text: 'Something not built.',
+    };
+    CARD_LIST.push(unbuilt);
+    CARD_DB[unbuilt.id] = unbuilt;
+    try {
+      const state = play(withCardInHand(turnState(), unbuilt.id), unbuilt.id);
+      expect(state.log.at(-1)).toContain('not implemented yet');
+    } finally {
+      CARD_LIST.splice(CARD_LIST.indexOf(unbuilt), 1);
+      delete CARD_DB[unbuilt.id];
+    }
   });
 });
 

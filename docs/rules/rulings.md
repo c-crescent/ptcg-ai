@@ -265,3 +265,13 @@ without asking the owner.
   while the Supporter is being played: it isn't switched in or out, no damage counters are placed on it, and none
   of its Energy or Tools are discarded. Healing is not blocked.
 - The bot holds the fossils.
+
+## Batch B7: Strange Timepiece (devolving)
+
+- Strange Timepiece picks 1 of the player's evolved [P] Pokémon (the type of its top card), then how many Evolution
+  cards go to the hand (1 up to all of them, down to the Basic). Damage, Energy and Tools stay; Special Conditions
+  and attack effects end, as when a Pokémon evolves. A Pokémon left with damage at least its HP is Knocked Out once
+  the card is done. "Can't evolve this turn": the Pokémon counts as put into play this turn (`turnPlayed`), the same
+  mark evolving leaves. (Card text.) `devolve` in `src/engine/cards/devolve.ts` is the shared step for later devolve
+  effects; a fossil at the bottom of the stack becomes its Pokémon form again.
+- The bot holds Strange Timepiece.
