@@ -7,7 +7,7 @@ import {
   isBasicPokemon,
   stadiumName,
 } from './helpers';
-import { allAttackPrevention, exAttackPrevention } from './lasting';
+import { allAttackPrevention, basicDamagePrevention, exAttackPrevention } from './lasting';
 import { hpToolBonus, retreatToolReduction, workingTools } from './tools';
 import type {
   Attack,
@@ -99,6 +99,10 @@ export function abilityOffReason(
 
 const hasAbility = (pokemon: PokemonInPlay, name: string): boolean =>
   (pokemon.card.abilities ?? []).some((ability) => ability.name === name);
+
+/** Whether this Pokemon has the Ability `name` and it is working (Dopey Face, Durable Body). */
+export const abilityWorking = (state: GameState, pokemon: PokemonInPlay, name: string): boolean =>
+  hasAbility(pokemon, name) && abilitiesActive(state, pokemon);
 
 /** Whether `owner` has a Pokemon in play whose passive Ability `name` is working. */
 const hasPassive = (state: GameState, owner: PlayerId, name: string): boolean =>
@@ -365,7 +369,9 @@ export function damagePreventedReason(
 ): string | null {
   if (attackerOwner !== targetOwner) {
     const protectedBy =
-      exAttackPrevention(state, target, attacker) ?? allAttackPrevention(state, target);
+      exAttackPrevention(state, target, attacker) ??
+      allAttackPrevention(state, target) ??
+      basicDamagePrevention(state, target, attacker);
     if (protectedBy) return protectedBy;
   }
   if (slot === 'active') return null;

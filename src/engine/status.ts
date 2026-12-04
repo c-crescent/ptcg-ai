@@ -1,6 +1,6 @@
 import { CARD_DB } from '../cards/data';
 import { log, stadiumName } from './helpers';
-import { attackEffectsPreventedReason } from './passives';
+import { abilityWorking, attackEffectsPreventedReason } from './passives';
 import type { GameState, PlayerId, PokemonInPlay, StatusCondition } from './types';
 
 /**
@@ -27,7 +27,8 @@ export function applyStatus(pokemon: PokemonInPlay, status: StatusCondition): vo
  * Returns the source of the protection, or null.
  */
 function conditionShield(state: GameState, pokemon: PokemonInPlay): string | null {
-  if (stadiumName(state) === 'Festival Grounds' && pokemon.energyCards.length > 0) return 'Festival Grounds';
+  if (stadiumName(state) === 'Festival Grounds' && pokemon.energyCards.length > 0)
+    return 'Festival Grounds';
   if (
     pokemon.card.type === 'Water' &&
     pokemon.energyCards.some((id) => CARD_DB[id]?.name === 'Bubbly Water Energy')
@@ -62,6 +63,8 @@ export function inflictStatus(
 ): boolean {
   const active = state.players[player].active;
   if (!active || conditionShield(state, active)) return false;
+  // Dopey Face: this Pokemon can't be Confused.
+  if (status === 'Confused' && abilityWorking(state, active, 'Dopey Face')) return false;
   if (
     attackerOwner !== undefined &&
     attackEffectsPreventedReason(

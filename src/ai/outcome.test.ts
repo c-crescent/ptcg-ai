@@ -71,6 +71,7 @@ describe('chosen damage', () => {
 
   it('is described for every attack that picks its targets', () => {
     expect(chosen.map((key) => key.split('|')[1]).sort()).toEqual([
+      "Bug's Cannon",
       'Cruel Arrow',
       'Linear Attack',
       'Sonic Ripper',

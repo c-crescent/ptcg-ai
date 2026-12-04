@@ -26,6 +26,8 @@ import {
   paysEnergyCost,
   retreatCostOf,
   noteActiveHit,
+  abilityWorking,
+  effectiveHp,
 } from './passives';
 import { hasTag } from './helpers';
 import { mulberry32Step, shuffle } from './rng';
@@ -371,6 +373,19 @@ export function knockOutPrizes(state: GameState, pokemon: PokemonInPlay, byAttac
 }
 
 /**
+ * Durable Body: a Pokemon that would be Knocked Out by damage from an attack flips a coin; on heads it stays
+ * with 10 HP left. Returns true when it was saved.
+ */
+function durableBodySaves(state: GameState, pokemon: PokemonInPlay): boolean {
+  if (!isKnockedOut(pokemon, state) || pokemon.knockedOutByEffect) return false;
+  if (!abilityWorking(state, pokemon, 'Durable Body')) return false;
+  if (flipCoinLogged(state) !== 'heads') return false;
+  pokemon.damageCounters = Math.max(0, Math.floor((effectiveHp(state, pokemon) - 10) / 10));
+  log(state, `${pokemon.card.name}'s Durable Body: it is not Knocked Out and has 10 HP left.`);
+  return true;
+}
+
+/**
  * Knock Out the Active Pokemon if it has no HP left (rulebook p.14): it and everything attached go
  * to the discard pile and the opponent takes Prize cards (its `prizeValue`: Mega ex 3, ex 2, else 1).
  * If the owner still has Benched Pokemon they must choose a new Active; that choice is queued in
@@ -385,6 +400,7 @@ function resolveKnockOut(
 ): boolean {
   const victim = state.players[victimId];
   if (!victim.active || !isKnockedOut(victim.active, state)) return false;
+  if (byAttack && durableBodySaves(state, victim.active)) return false;
 
   const knockedOut = victim.active;
   log(state, `${knockedOut.card.name} was knocked out!`);
@@ -423,6 +439,7 @@ function resolveBenchKnockOuts(
   for (let index = victim.bench.length - 1; index >= 0; index -= 1) {
     const pokemon = victim.bench[index];
     if (!isKnockedOut(pokemon, state)) continue;
+    if (byAttack && durableBodySaves(state, pokemon)) continue;
     knockedOut = true;
     log(state, `${pokemon.card.name} was knocked out!`);
     victim.discard.push(

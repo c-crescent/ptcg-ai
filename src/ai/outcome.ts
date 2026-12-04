@@ -48,7 +48,12 @@ function directOutcome(state: GameState, me: PlayerId, cardName: string, attack:
       const pokemon = slot === 'active' ? opponent.active! : opponent.bench[slot];
       return chosen.only?.(pokemon) ?? true;
     });
-    for (const hit of rankTargets(state, me, slots, chosen.damage).slice(0, chosen.count)) {
+    for (const hit of rankTargets(
+      state,
+      me,
+      slots,
+      typeof chosen.damage === 'function' ? chosen.damage(state, attacker) : chosen.damage,
+    ).slice(0, chosen.count)) {
       if (chosen.onlyToKnockOut && !hit.knockOut) continue;
       dealt.set(hit.pokemon, (dealt.get(hit.pokemon) ?? 0) + hit.damage);
     }

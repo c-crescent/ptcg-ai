@@ -75,3 +75,14 @@ These 10 decks will later be used to build the AI heuristics.
 - Plasma Bane (`attackCostOf`) and Damp (`abilityOffReason`), which can't trigger between these 10 decks. Mew ex
   borrowing Trifrost doesn't get Plasma Bane. No Ability that Knocks Out its user (Cursed Blast, Overvolt Discharge)
   is built yet, so for now Damp only changes the reason shown for it.
+
+## Rescan 2026-12-04 (11 decks)
+
+The Alakazam, Hydrapple, Mega Lopunny and Slowking decks had 7 effects with no engine code.
+
+- Batch 1, built (`batch1.test.ts`): Mini Drain (heal 10), Charm (same `weakened` effect as Growl), Coated Attack
+  (new lasting kind `preventDamageFromBasic`: damage only, effects still apply; read in `computeAttackDamage` and
+  `damagePreventedReason`), Bug's Cannon (chosen target, 20 per [G]; `ChosenDamage.damage` may now be a function so
+  the bot can estimate it), Ghostly Blow (5 counters on a chosen Benched Pokémon, handler `placeCounters`).
+- Batch 2, built: Dopey Face (`inflictStatus` refuses Confused) and Durable Body (`durableBodySaves` in actions.ts, run
+  before an attack's Knock Out is resolved). Rulings and a known gap are in `docs/rules/rulings.md`. All 7 are done.

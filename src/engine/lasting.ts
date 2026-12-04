@@ -55,6 +55,19 @@ export function allAttackPrevention(state: GameState, target: PokemonInPlay): st
   return effect ? effect.source : null;
 }
 
+/** Why damage from attacks by this (Basic) attacker is prevented right now (Coated Attack), or null. Effects are not. */
+export function basicDamagePrevention(
+  state: GameState,
+  target: PokemonInPlay,
+  attacker: PokemonInPlay | null | undefined,
+): string | null {
+  if (!attacker || !(attacker.card.subtypes ?? []).includes('Basic')) return null;
+  const effect = activeEffects(state, target).find(
+    (entry) => entry.kind === 'preventDamageFromBasic',
+  );
+  return effect ? effect.source : null;
+}
+
 /** How much less damage attacks do to this Pokemon right now (after Weakness and Resistance). */
 export function damageReduction(state: GameState, pokemon: PokemonInPlay): number {
   return activeEffects(state, pokemon).reduce(
@@ -135,7 +148,9 @@ export function describeEffects(
                 ? `Attacks do ${effect.amount} less damage`
                 : effect.kind === 'preventAll'
                   ? 'Damage and effects of attacks are prevented'
-                  : 'Damage and effects of attacks by Pokémon ex are prevented';
+                  : effect.kind === 'preventDamageFromBasic'
+                    ? 'Damage from attacks by Basic Pokémon is prevented'
+                    : 'Damage and effects of attacks by Pokémon ex are prevented';
     return `${what} ${when} ${turn} (${effect.source})`;
   });
 }

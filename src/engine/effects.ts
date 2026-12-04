@@ -1035,8 +1035,13 @@ export interface AttackAddon {
   free?: (ctx: AttackContext) => boolean;
 }
 
+/** Bug's Cannon: 20 for each [G] Energy attached to the attacker. */
+const bugsCannonDamage = (state: GameState, attacker: PokemonInPlay): number =>
+  20 * energyOn(state, attacker).filter((energy) => isEnergyType(energy, 'Grass')).length;
+
 export interface ChosenDamage {
-  damage: number;
+  /** A number, or a function of the attacker for attacks that scale (Bug's Cannon). */
+  damage: number | ((state: GameState, attacker: PokemonInPlay) => number);
   /** How many different Pokemon. */
   count: number;
   /** Any of the opponent's, or Benched ones only. */
@@ -1665,6 +1670,63 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   },
 
   'Applin|Tumbling Attack': { damage: headsBonus(20) },
+
+  'Applin|Mini Drain': {
+    // "Heal 10 damage from this Pokemon."
+    after: ({ state, player, attacker }) => {
+      const healed = healDamage(attacker, 10);
+      if (healed > 0) log(state, `${player} healed ${healed} damage from ${attacker.card.name}.`);
+    },
+  },
+
+  'Dipplin|Coated Attack': {
+    // "During your opponent's next turn, prevent all damage done to this Pokemon by attacks from Basic Pokemon."
+    after: ({ state, attacker, attack }) =>
+      addEffect(state, attacker, {
+        kind: 'preventDamageFromBasic',
+        source: attack.name,
+        inTurns: 1,
+      }),
+  },
+
+  'Buneary|Charm': {
+    // "Attacks used by the Defending Pokemon do 20 less damage (before applying Weakness and Resistance)."
+    after: (context) => onDefenderNextTurn(context, { kind: 'weakened', amount: 20 }),
+  },
+
+  "Genesect|Bug's Cannon": {
+    // "20 damage to 1 of your opponent's Pokemon for each [G] Energy attached to this Pokemon."
+    chosen: { damage: bugsCannonDamage, count: 1, from: 'any' },
+    after: ({ state, player, opponent, attacker, attack }) =>
+      startChoice(
+        state,
+        attackTargetChoice(state, player, opponent, attack.name, bugsCannonDamage(state, attacker)),
+      ),
+  },
+
+  'Annihilape|Ghostly Blow': {
+    // "Place 5 damage counters on 1 of your opponent's Benched Pokemon."
+    after: ({ state, player, opponent, attacker, attack }) => {
+      const options = pokemonOptions(
+        state,
+        opponent,
+        (pokemon, slot) =>
+          slot !== 'active' &&
+          countersPreventedReason(state, player, opponent, slot, pokemon, attacker) === null,
+      );
+      if (options.length === 0) return;
+      startChoice(state, {
+        player,
+        source: attack.name,
+        prompt: "Choose 1 of your opponent's Benched Pokémon to take 5 damage counters.",
+        options,
+        min: 1,
+        max: 1,
+        handler: 'placeCounters',
+        data: { count: 5 },
+      });
+    },
+  },
   'Cacnea|Knock Away': { damage: headsBonus(10) },
 
   'Dipplin|Do the Wave': {
@@ -3030,6 +3092,24 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       const left = Number(choice.data?.left) - 1;
       if (left > 0)
         placeCounterChoice(state, choice.player, opponent, choice.source, left, choice.then);
+    },
+    bot: weakestFirst,
+  },
+
+  placeCounters: {
+    resolve: (state, choice, [pick]) => {
+      const target = optionPokemon(state, pick);
+      if (!target || pick.kind !== 'pokemon') return;
+      placeDamageCounters(
+        state,
+        choice.player,
+        other(choice.player),
+        pick.slot,
+        target,
+        Number(choice.data?.count ?? 1),
+        state.players[choice.player].active,
+        choice.source,
+      );
     },
     bot: weakestFirst,
   },

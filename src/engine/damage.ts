@@ -1,4 +1,10 @@
-import { allAttackPrevention, attackPenalty, damageReduction, exAttackPrevention } from './lasting';
+import {
+  allAttackPrevention,
+  attackPenalty,
+  basicDamagePrevention,
+  damageReduction,
+  exAttackPrevention,
+} from './lasting';
 import { damageBonus, effectiveHp, weaknessOf } from './passives';
 import { query } from './query';
 import type { Attack, GameState, PokemonInPlay } from './types';
@@ -34,7 +40,11 @@ export function computeAttackDamage(
   if (attack.damage <= 0) return 0;
   // Acerola's Mischief: nothing an opposing Pokemon ex's attack does to this Pokemon.
   if (!attack.ignoreDefenderEffects) {
-    if (exAttackPrevention(state, defender, attacker) || allAttackPrevention(state, defender))
+    if (
+      exAttackPrevention(state, defender, attacker) ||
+      allAttackPrevention(state, defender) ||
+      basicDamagePrevention(state, defender, attacker)
+    )
       return 0;
   }
 

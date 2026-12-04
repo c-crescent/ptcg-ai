@@ -274,6 +274,8 @@ export type PokemonEffect = (
   | { kind: 'preventFromEx' }
   /** Dunsparce's Dig: all damage from and effects of attacks done to this Pokemon are prevented. */
   | { kind: 'preventAll' }
+  /** Coated Attack: damage from attacks by the opponent's Basic Pokemon is prevented (effects still apply). */
+  | { kind: 'preventDamageFromBasic' }
 ) & {
   source: string;
   from: number;

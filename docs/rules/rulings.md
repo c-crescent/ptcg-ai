@@ -62,3 +62,10 @@ without asking the owner.
 - Knock Outs are checked only once nothing is pending (no choice, search, attach or yes / no), so every Pokémon that
   fell to one effect is Knocked Out together and their Prizes are taken at the same time. (Rulebook p.14; see
   `card-effects.md`, "Knock Outs wait for the effect to finish".)
+- Durable Body (Annihilape PBL): checked when an attack's damage would Knock the Pokémon Out, before the Knock Out is
+  resolved. Heads leaves it at 10 HP left (damage counters = HP - 10). It is not asked for Knock Outs from other causes
+  (an Ability, HP dropping, Pokémon-Checkup damage). Known gap: damage counters placed by an attack are not told apart
+  from damage, so they can trigger it too, and a Knock Out that waits for a choice (a chosen-target attack) is settled
+  later and skips it. (Card text; the compendium was not checked, 2026-12-04.)
+- Dopey Face (Slowpoke MEP): the Pokémon can't be Confused while the Ability works; its other Special Conditions and
+  the rest of the attack are unaffected. (Card text.)
