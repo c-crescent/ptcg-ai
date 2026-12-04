@@ -11,6 +11,7 @@ import {
   mainState,
   makeMon,
   nextTurn,
+  rngFor,
   withActive,
   withBench,
 } from './testUtils';
@@ -126,5 +127,159 @@ describe("attacks that can't be used again", () => {
     const grass = basicEnergyOf('Grass')!.id;
     const done = attack(game(holder('Iron Leaves ex', 'Prism Edge', [grass])), 'Prism Edge');
     expect(reason(nextTurn(done), 'Prism Edge')).toBe("Can't attack (Prism Edge)");
+  });
+});
+
+describe('Batch O, part 1: lasting effects (next turn)', () => {
+  /** A real attacker with no Weakness and plenty of HP, so the numbers are the attack's own. */
+  const sturdy = (name: string, move: string) => {
+    const mon = holder(name, move);
+    mon.card = { ...mon.card, hp: 990, weakness: undefined, resistance: undefined };
+    return mon;
+  };
+  const cast = (name: string, move: string, rng?: 'heads' | 'tails') => {
+    const state = game(sturdy(name, move));
+    if (rng) state.rngState = rngFor(rng);
+    return { state, done: attack(state, move) };
+  };
+  const hitsFor = (state: GameState) => dealtToPlayer(attack(state, 'Hit', 'bot'));
+
+  it("A: the Defending Pokémon can't retreat on its next turn, then can", () =>
+    eachRow(
+      [
+        ['Bulbasaur', 'Bind Down'],
+        ['Hydreigon ex', 'Dark Bite'],
+        ['Yveltal', 'Clutch'],
+        ["Hop's Trevenant", 'Corner'],
+      ],
+      (name, move) => {
+        const { done } = cast(name, move);
+        expect(applyAction(done, { type: 'Retreat', player: 'bot', benchIndex: 0 })).toBe(done);
+        const later = nextTurn(nextTurn(done));
+        expect(applyAction(later, { type: 'Retreat', player: 'bot', benchIndex: 0 })).not.toBe(
+          later,
+        );
+      },
+    ));
+
+  it("B1: this Pokémon can't attack next turn, then can", () =>
+    eachRow(
+      [
+        ['Archaludon', 'Iron Blaster'],
+        ['Aegislash', 'Metal Slash'],
+        ['Flareon ex', 'Carnelian'],
+        ['Palafin ex', 'Giga Impact'],
+      ],
+      (name, move) => {
+        const { done } = cast(name, move);
+        expect(reason(nextTurn(done), move)).toBe(`Can't attack (${move})`);
+        expect(reason(nextTurn(nextTurn(nextTurn(done))), move)).toBeNull();
+      },
+    ));
+
+  it("B1: Raikou ex's lock is only on tails", () => {
+    expect(reason(nextTurn(cast('Raikou ex', 'Power Rush', 'tails').done), 'Power Rush')).toBe(
+      "Can't attack (Power Rush)",
+    );
+    expect(
+      reason(nextTurn(cast('Raikou ex', 'Power Rush', 'heads').done), 'Power Rush'),
+    ).toBeNull();
+  });
+
+  it("B2: the named attack can't be used next turn, then can", () =>
+    eachRow(
+      [
+        ['Scyther', 'Slashing Strike'],
+        ['Koraidon ex', 'Impact Blow'],
+        ['Feraligatr', 'Giant Wave'],
+        ['Zacian ex', 'Slashing Strike'],
+      ],
+      (name, move) => {
+        const { done } = cast(name, move);
+        expect(reason(nextTurn(done), move)).toBe(`Can't use ${move} this turn`);
+        expect(reason(nextTurn(nextTurn(nextTurn(done))), move)).toBeNull();
+      },
+    ));
+
+  it('C: this Pokémon takes less damage on the next turn only', () =>
+    eachRow(
+      [
+        ['Clamperl', 'Shell Press', 10],
+        ['Aggron', 'Guard Claw', 50],
+        ['Cosmoem', 'Stiffen', 60],
+        ['Varoom', 'Rigidify', 30],
+      ],
+      (name, move, amount) => {
+        const { done } = cast(name, move);
+        expect(hitsFor(done)).toBe(Math.max(0, 50 - amount));
+        expect(hitsFor(nextTurn(nextTurn(done)))).toBe(50);
+      },
+    ));
+
+  it("D: the Defending Pokémon's attacks do less damage on its next turn only", () =>
+    eachRow(
+      [
+        ['Nidoran♀', 'Growl', 30],
+        ['Marowak', 'Growl', 40],
+        ['Mega Pyroar ex', 'Ferocious Bellow', 50],
+        ['Sylveon ex', 'Magical Charm', 100],
+      ],
+      (name, move, amount) => {
+        const { done } = cast(name, move);
+        expect(hitsFor(done)).toBe(Math.max(0, 50 - amount));
+        expect(hitsFor(nextTurn(nextTurn(done)))).toBe(50);
+      },
+    ));
+
+  it('E: damage from Basic Pokémon is prevented next turn only', () =>
+    eachRow(
+      [
+        ['Archaludon', 'Coated Attack'],
+        ['Golbat', 'Covert Flight'],
+        ['Mega Manectric ex', 'Flash Ray'],
+      ],
+      (name, move) => {
+        const { done } = cast(name, move);
+        expect(hitsFor(done)).toBe(0);
+        expect(hitsFor(nextTurn(nextTurn(done)))).toBe(50);
+      },
+    ));
+
+  it('F: heads prevents all damage next turn, tails does not; Trumbeak does nothing on tails', () => {
+    eachRow(
+      [
+        ['Marill', 'Hide'],
+        ["Hop's Phantump", 'Splashing Dodge'],
+        ['Trumbeak', 'Fly'],
+      ],
+      (name, move) => {
+        expect(hitsFor(cast(name, move, 'heads').done)).toBe(0);
+        expect(hitsFor(cast(name, move, 'tails').done)).toBe(50);
+      },
+    );
+    const heads = cast('Trumbeak', 'Fly', 'heads').done;
+    expect(heads.players.bot.active!.damageCounters).toBe(3);
+    expect(cast('Trumbeak', 'Fly', 'tails').done.players.bot.active!.damageCounters).toBe(0);
+  });
+
+  it("K: Slakoth heals 60 and can't retreat on its next turn", () => {
+    const slakoth = sturdy('Slakoth', 'Take It Easy');
+    slakoth.damageCounters = 8;
+    const done = attack(game(slakoth), 'Take It Easy');
+    expect(done.players.player.active!.damageCounters).toBe(2);
+    const later = nextTurn(done);
+    later.players.player.active!.card = { ...later.players.player.active!.card, retreat: 0 };
+    expect(applyAction(later, { type: 'Retreat', player: 'player', benchIndex: 0 })).toBe(later);
+    const after = nextTurn(nextTurn(later));
+    after.players.player.active!.card = { ...after.players.player.active!.card, retreat: 0 };
+    expect(applyAction(after, { type: 'Retreat', player: 'player', benchIndex: 0 })).not.toBe(
+      after,
+    );
+  });
+
+  it('L: Tyrogue adds 30 for each heads before the first tails', () => {
+    const { done } = cast('Tyrogue', 'Pow-Pow Punching');
+    const dealt = done.players.bot.active!.damageCounters * 10;
+    expect(dealt >= 10 && (dealt - 10) % 30 === 0).toBe(true);
   });
 });

@@ -519,3 +519,16 @@ without asking the owner.
   Pokémon from being chosen.
 - Hammer-lanche discards the top 6 before the damage and counts the Basic [W] Energy cards among them. The bot can't see
   the deck, so its estimate is 0.
+
+## Batch O: Lasting effects (next turn), part 1
+
+Source for all of these: the card texts in `src/cards/cards.json`; no ruling beyond the rulebook was needed.
+
+- "During your next turn, this Pokémon can't attack" and "can't use attacks" are the same effect (`cantAttack`, 2 turns from now). "Can't use <this attack>" is `cantUseAttack` for that attack only.
+- The effects on this Pokémon (damage reduction, preventing damage from Basic Pokémon, preventing all damage and effects) go away if it moves to the Bench or evolves, as every lasting effect does (`lasting.ts`).
+- Effects on the Defending Pokémon (can't retreat, weakened) are stopped by effect prevention (Mist Energy, Emperor's Stance), as `onDefenderNextTurn` does.
+- Raikou ex, Power Rush: the lock applies only on tails (its text); the 200 damage is done either way.
+- Trumbeak, Fly: one coin. Tails: the attack does nothing (no damage, no protection). Heads: the damage, and the protection for the opponent's next turn.
+- Slakoth, Take It Easy: "During your next turn, this Pokémon can't retreat" is read as lasting through the owner's next turn (2 turns from now), so it also blocks retreating then, not on the opponent's turn in between.
+- Tyrogue, Pow-Pow Punching: flip until tails, 30 more damage for each heads (10 + 30 per heads).
+- "Takes N less damage" is applied after Weakness and Resistance; "do N less damage" (Growl and the like) before them, as the card texts say.

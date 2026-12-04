@@ -1525,7 +1525,7 @@ export const cantRetreatNextTurn = (context: AttackContext): void =>
   onDefenderNextTurn(context, { kind: 'cantRetreat' });
 
 /** "During your next turn, this Pokemon can't use <this attack>." */
-const notAgainNextTurn = ({ state, attacker, attack }: AttackContext): void =>
+export const notAgainNextTurn = ({ state, attacker, attack }: AttackContext): void =>
   addEffect(state, attacker, {
     kind: 'cantUseAttack',
     attack: attack.name,
@@ -1534,7 +1534,7 @@ const notAgainNextTurn = ({ state, attacker, attack }: AttackContext): void =>
   });
 
 /** "During your next turn, this Pokemon can't attack." */
-const cantAttackNextTurn = ({ state, attacker, attack }: AttackContext): void =>
+export const cantAttackNextTurn = ({ state, attacker, attack }: AttackContext): void =>
   addEffect(state, attacker, { kind: 'cantAttack', source: attack.name, inTurns: 2 });
 
 /** "Discard all Energy from this Pokemon." */
