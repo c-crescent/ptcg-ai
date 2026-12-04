@@ -42,6 +42,7 @@ import { effects as drawSearch } from './drawSearch';
 import { effects as handAttacks } from './handAttacks';
 import { effects as energyCount } from './energyCount';
 import { effects as energyDiscard } from './energyDiscard';
+import { effects as disruption } from './disruption';
 
 /**
  * Card effects live in small files next to this one (`src/engine/cards/<group>.ts`), one per group of similar
@@ -91,6 +92,7 @@ const MODULES: EffectModule[] = [
   handAttacks,
   energyCount,
   energyDiscard,
+  disruption,
 ];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {

@@ -1,7 +1,7 @@
 import { cloneState } from './clone';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { attackDamageDetail, computeAttackDamage, dealAttackDamage, remainingHp } from './damage';
-import { addEffect, attackPenalty } from './lasting';
+import { addEffect, addSideEffect, attackPenalty } from './lasting';
 import { berryNames, discardTools, toolReduction } from './tools';
 import { toolsActive, workingTools } from './tools';
 import {
@@ -1121,6 +1121,8 @@ export interface AttackEffect {
   ignoreDefenderEffects?: boolean;
   /** "If you go first, you can use this attack during your first turn." */
   firstTurn?: boolean;
+  /** "You can use this attack only if ...": why it can't be used right now, or null. */
+  unavailable?: (state: GameState, player: PlayerId) => string | null;
   /** "This attack's damage isn't affected by Weakness" (Magnetic Burst). */
   ignoreWeakness?: boolean;
   /** "This attack's damage isn't affected by Weakness or Resistance" (Cosmic Beam). */
@@ -1510,7 +1512,8 @@ export function onDefenderNextTurn(
   effect:
     | { kind: 'cantRetreat' }
     | { kind: 'weakened'; amount: number }
-    | { kind: 'discardAtEndOfTurn' },
+    | { kind: 'discardAtEndOfTurn' }
+    | { kind: 'noEnergyFromHand' },
 ): void {
   if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) {
     log(state, `${attack.name}: its effect on ${defender.card.name} was prevented.`);
@@ -1973,8 +1976,14 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   'Budew|Itchy Pollen': {
     // "During your opponent's next turn, they can't play any Item cards from their hand." An effect on the
     // player, not on a Pokemon, so it can't be prevented by what protects the Defending Pokemon.
-    after: ({ state, opponent }) => {
-      (state.itemLockTurn ??= {})[opponent] = state.turnNumber + 1;
+    after: ({ state, opponent, attack }) => {
+      addSideEffect(state, {
+        kind: 'handLock',
+        lock: 'Item',
+        player: opponent,
+        source: attack.name,
+        inTurns: 1,
+      });
       log(state, `${opponent} can't play Item cards during their next turn.`);
     },
   },

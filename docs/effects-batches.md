@@ -6,19 +6,18 @@ group, a "batch", at a time. This page is the plan and the routine, so another a
 
 ## Status (2026-12-04)
 
-519 effects left: 336 attacks and 183 Abilities.
+462 effects left: 279 attacks and 183 Abilities.
 
 Done, one commit each: B1–B7 (Trainers, Fossils, devolving), C (Tools), D (Stadiums), E (Special Energy), F (Special
 Conditions), G (coin flips), H (damage scaling, 4daaaef), I (self-damage, heal, switch, e7f50c1), J (discard pile,
 8010042), K (draw, search, the hand, b1b07f0), L (counting Energy, leaving play, d3d5fbc), M (discarding Energy,
-f6df5bc).
+f6df5bc), N (the opponent's hand and deck, `cards/disruption.ts`).
 
-Next, in this order. The group names are the checklist's headings, and the counts are from the checklist as of
-f6df5bc:
+Next, in this order. The group names are the checklist's headings, and the counts are from the checklist after
+Batch N:
 
 | Batch | Checklist group                            | Cards | Module to create                 |
 | ----- | ------------------------------------------ | ----- | -------------------------------- |
-| N     | AT Opponent hand / deck disruption         | 57    | `cards/disruption.ts`            |
 | O     | AT Lasting effects (next turn)             | 103   | `cards/lastingAttacks.ts`        |
 | P     | AT Chosen-target / Bench / counters damage | 153   | `cards/targets.ts` (may split)   |
 | Q     | AT Other                                   | 23    | `cards/otherAttacks.ts`          |

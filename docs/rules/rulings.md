@@ -486,3 +486,36 @@ without asking the owner.
 - Onyx takes the Prize card after discarding the Energy. Taking the last Prize card wins once the attack is over.
 - Disaster Shock's yes discards 2 [L] Energy cards (Basic Energy first) and is offered only when 2 are attached.
   Riotous Blasting's yes discards everything, which may be nothing.
+
+## Batch N: the opponent's hand and deck
+
+- "During your opponent's next turn, they can't play any Item / Supporter / Stadium cards from their hand", "can't play
+  any Pokémon from their hand to evolve" and Quaking Fist are side effects on the opponent (`handLock`). They are not
+  effects on the Defending Pokémon, so nothing that protects a Pokémon from attack effects stops them. Budew's Itchy
+  Pollen uses the same lock now.
+- Quaking Fist: each Trainer card the opponent tries to use from their hand (Items, Supporters, Stadiums and Tools
+  attached from the hand) needs heads. On tails the card is discarded instead, and still counts as the turn's Supporter
+  or Stadium. Only the half that was played of a Legendary Stadium is discarded. (Our reading; no ruling found.)
+- Cursed Roots stops Energy cards attached from the hand with the turn's attachment. Abilities that attach from the hand
+  are not stopped yet.
+- Scorching Earth discards only a Stadium the opponent played, and the lock follows only when it did.
+- Scream (Scream Tail ex) can be used only on turn 2, the first turn of the player going second.
+- Milling and hand discards are not effects on a Pokémon, so they can't be prevented. "Random" cards are drawn with the
+  game's seeded random numbers.
+- Land Collapse looks at the Supporter played this turn. The card data marks no card as Ancient or Future: the Ancient
+  Supporters are listed by name (Explorer's Guidance, Professor Sada's Vitality), Future Pokémon are the "Iron ..."
+  ones, and the Future Trainers in the data are Prime Catcher and Reboot Pod.
+- Revealing a hand writes every card in it to the log. Mega Absol ex, Luxray ex and N's Purrloin choose any card there.
+  Lickitung chooses up to 2 Basic Pokémon, no more than the opponent's Bench has room for.
+- Look-Alike Show offers only Supporters whose conditions the attacking player meets. The Supporter's effect is used by
+  the attacking player, and the card stays in the opponent's hand.
+- Haughty Order shuffles the opponent's deck before the chosen attack is used. The attack is used without its Energy
+  cost, as with other attacks used as this attack. Choosing none is allowed.
+- Banette, Salazzle and the second half of Hacking ask the opponent to choose from their own hand. Salazzle's "evolved
+  from Salandit during this turn" means the Salazzle was evolved this turn and the card under it is Salandit.
+- Upthrusting Horns takes 2 Energy cards (both or none, or all of them when fewer are attached). Effect prevention stops
+  it.
+- Mystical Eyes devolves the chosen evolved Pokémon by one Stage, as Strange Timepiece does. Effect prevention protects a
+  Pokémon from being chosen.
+- Hammer-lanche discards the top 6 before the damage and counts the Basic [W] Energy cards among them. The bot can't see
+  the deck, so its estimate is 0.

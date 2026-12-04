@@ -144,7 +144,6 @@ const FLIP_FIELDS: ReadonlySet<string> = new Set([
   'firstPlayer',
   'setup',
   'knockedOutTurn',
-  'itemLockTurn',
   'pendingPromotions',
   'promotionResume',
   'pendingSearch',

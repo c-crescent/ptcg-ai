@@ -67,7 +67,19 @@ attack); `switchOutDefender` and `returnActiveToHand` (effects.ts). History on t
 `attackedTurn`, `extraPrizes`, and `GameState.prizeLog`.
 
 **An effect on the Defending Pokémon during its owner's next turn**: `onDefenderNextTurn` (effects.ts), which checks
-effect prevention; `discardAtEndOfTurn` discards it at the end of that turn.
+effect prevention; `discardAtEndOfTurn` discards it at the end of that turn, `noEnergyFromHand` stops Energy from the
+hand being attached to it.
+
+**"During your opponent's next turn, they can't play any Item / Supporter / Stadium cards" (or evolve from the hand, or
+Quaking Fist's coin)**: `addSideEffect(state, { kind: 'handLock', lock, player: opponent, source, inTurns: 1 })`;
+`handLockReason` (lasting.ts) is what the rules check.
+
+**"You can use this attack only if ..."**: `AttackEffect.unavailable(state, player)` returns the reason, shown like
+any other reason the attack can't be used.
+
+**The opponent's hand**: `revealHand` and `chooseFromHand` (cards/opponentHand.ts) for "reveals their hand ... you
+choose"; a choice whose `player` is the opponent over `handOptions(state, opponent)` for "your opponent chooses".
+`newPokemon` (cards/discardPile.ts) makes a Pokémon put into play by an effect.
 
 **What a search does after its cards are placed**: `PendingSearch.hook` names a function in `SEARCH_HOOKS` (an
 `EffectModule` can add `searchHooks`). `PendingAttach.targetType` / `targetRule` limit which Pokémon may get the card.

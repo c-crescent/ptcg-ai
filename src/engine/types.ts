@@ -317,6 +317,8 @@ export type PokemonEffect = (
   | { kind: 'preventDamageFromBasic' }
   /** Intense Kiss: at the end of the turn it is in force, the Pokemon and all attached cards are discarded. */
   | { kind: 'discardAtEndOfTurn' }
+  /** Cursed Roots: Energy can't be attached from its owner's hand to this Pokemon. */
+  | { kind: 'noEnergyFromHand' }
 ) & {
   source: string;
   from: number;
@@ -338,7 +340,15 @@ export type SideEffect =
     | { kind: 'typeReduction'; type: EnergyType; amount: number }
     /** Roxie's Performance: this player's Poisoned Pokemon can't retreat. */
     | { kind: 'poisonedCantRetreat' }
+    /**
+     * This player can't play these from their hand (Itchy Pollen: Items, Scream: Supporters, Scorching Earth: Stadiums,
+     * Evolution Jammer: Pokemon to evolve), or (Quaking Fist, 'trainerFlip') flips a coin for each Trainer card they
+     * try to use from their hand: tails, it is discarded instead.
+     */
+    | { kind: 'handLock'; lock: HandLock }
   ) & { player: PlayerId; source: string; from: number; until: number };
+
+export type HandLock = 'Item' | 'Supporter' | 'Stadium' | 'evolve' | 'trainerFlip';
 
 export interface PokemonInPlay {
   instanceId: string;
@@ -519,8 +529,6 @@ export interface GameState {
   setup: SetupState | null;
   /** The turn number in which each player's Pokemon were last Knocked Out (null = never). */
   knockedOutTurn: Record<PlayerId, number | null>;
-  /** The turn number in which a player can't play Item cards (Budew's Itchy Pollen), if any. */
-  itemLockTurn?: Partial<Record<PlayerId, number>>;
   /** Both players won at the same time: the game ended in a tie (winner is null). */
   tie: boolean;
   /** This is a tiebreaker game: the first player to take a Prize card wins (rulebook p.21). */

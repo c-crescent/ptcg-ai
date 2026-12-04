@@ -1,5 +1,6 @@
 import { applyAction, canPlayTrainer, createInitialState } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
+import { handLockReason } from '../../engine/lasting';
 import type { GameState, PlayerId } from '../../engine/types';
 import { OPPONENT_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
@@ -204,7 +205,7 @@ export function playRecorded(
         zoroarks.length > 0 && most >= 2 && me.active?.card.name !== "N's Zoroark ex"
           ? 'notActive'
           : '',
-        state.itemLockTurn?.[seat] === state.turnNumber ? 'itemLock' : '',
+        handLockReason(state, seat, 'Item') ? 'itemLock' : '',
         me.bench.length >= me.benchLimit ? 'benchFull' : '',
       ].filter(Boolean);
       for (const r of reasons.length ? reasons : ['other'])

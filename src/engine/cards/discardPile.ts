@@ -43,7 +43,7 @@ const perCard = (per: number, test: (card: CardDef) => boolean) => (ctx: AttackC
   per * countOwn(test)(ctx);
 
 /** A Pokémon in play for a card put there by an effect (it was played this turn). */
-function newPokemon(card: CardDef, state: GameState): PokemonInPlay {
+export function newPokemon(card: CardDef, state: GameState): PokemonInPlay {
   const pokemon: PokemonInPlay = {
     instanceId: `mon-${state.instanceCounter}`,
     card,

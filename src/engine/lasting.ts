@@ -1,5 +1,12 @@
 import { hasTag, inPlay } from './helpers';
-import type { GameState, PlayerId, PokemonEffect, PokemonInPlay, SideEffect } from './types';
+import type {
+  GameState,
+  HandLock,
+  PlayerId,
+  PokemonEffect,
+  PokemonInPlay,
+  SideEffect,
+} from './types';
 
 /**
  * Attack effects that last until a later turn. They are stored on the Pokemon (`PokemonInPlay.effects`)
@@ -53,6 +60,26 @@ function activeSideEffects(state: GameState, player: PlayerId): SideEffect[] {
       effect.from <= state.turnNumber &&
       state.turnNumber <= effect.until,
   );
+}
+
+/** Why this player can't play this kind of card from their hand right now (`handLock` side effects), or null. */
+export function handLockReason(state: GameState, player: PlayerId, lock: HandLock): string | null {
+  const effect = activeSideEffects(state, player).find(
+    (entry) => entry.kind === 'handLock' && entry.lock === lock,
+  );
+  if (!effect) return null;
+  const what =
+    lock === 'evolve'
+      ? "Can't evolve Pokémon from the hand"
+      : lock === 'trainerFlip'
+        ? 'Trainer cards need heads'
+        : `Can't play ${lock} cards`;
+  return `${what} (${effect.source})`;
+}
+
+/** Whether Energy can be attached from its owner's hand to this Pokemon right now (Cursed Roots). */
+export function energyFromHandBlocked(state: GameState, pokemon: PokemonInPlay): boolean {
+  return activeEffects(state, pokemon).some((entry) => entry.kind === 'noEnergyFromHand');
 }
 
 /** Whose Pokemon this is (null when it is not in play). */

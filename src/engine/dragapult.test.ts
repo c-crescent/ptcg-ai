@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { applyAction } from './actions';
+import { handLockReason } from './lasting';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { chooseAction, runBotSearch } from '../ai/bot';
 import {
@@ -232,7 +233,7 @@ describe('Budew: Itchy Pollen', () => {
     let state = withActive(turnState(), 'player', mon('Budew'));
     state = withActive(state, 'bot', mon('Empoleon ex'));
     state = attack(state, 'Itchy Pollen');
-    expect(state.itemLockTurn?.bot).toBe(state.turnNumber); // the turn passed to the bot
+    expect(handLockReason(state, 'bot', 'Item')).toMatch(/Itchy Pollen/); // the turn passed to the bot
     // bot's turn
     const hammer = named('Crushing Hammer').id;
     state = withHand(state, 'bot', [hammer]);

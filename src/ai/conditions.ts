@@ -1,6 +1,7 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
 import { canPlayTrainer, other } from '../engine/actions';
+import { handLockReason } from '../engine/lasting';
 import { abilityKind } from './abilityKind';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { retreatShortfall } from './moves';
@@ -262,7 +263,7 @@ export function holds(
     return (state.stadium ? CARD_DB[state.stadium].name : null) === when.stadium;
   if ('attacksTwice' in when) return attacksTwice(state, me) === when.attacksTwice;
   if ('itemsLocked' in when)
-    return (state.itemLockTurn?.[me] === state.turnNumber) === when.itemsLocked;
+    return (handLockReason(state, me, 'Item') !== null) === when.itemsLocked;
   if ('goingFirst' in when) return (state.firstPlayer === me) === when.goingFirst;
   if ('drawComing' in when) return drawComing(state, me) === when.drawComing;
   if ('listKnown' in when) return listKnown(state, me) === when.listKnown;

@@ -12,7 +12,14 @@ import {
   inPlay,
   takePrizes,
 } from './helpers';
-import { attackBlock, pruneEffects, retreatBlock, namedAttackBlock } from './lasting';
+import {
+  attackBlock,
+  energyFromHandBlocked,
+  handLockReason,
+  pruneEffects,
+  retreatBlock,
+  namedAttackBlock,
+} from './lasting';
 import { legacyReduction, prizeReduction, workingTools } from './tools';
 import { halvesOf, isLegendaryStadium } from './legendary';
 import {
@@ -1272,6 +1279,10 @@ export function attackUnavailableReason(
   if (!attack) return 'No such attack';
   const named = namedAttackBlock(state, active, attack.name);
   if (named) return named;
+  const own = ATTACK_EFFECTS[
+    attackKey(declaredAttack(state, active, attackIndex, benchSource)?.tool ?? active.card.name, attack)
+  ]?.unavailable?.(state, player);
+  if (own) return own;
   if (!canPayCost(energyOn(state, active), attackCostOf(state, active, attack))) {
     return 'Not enough Energy';
   }
@@ -1317,6 +1328,7 @@ export function canEvolve(
   if (!owner.hand.includes(cardId)) return false;
   const card = CARD_DB[cardId];
   if (!card || card.supertype !== 'Pokemon' || !card.evolvesFrom) return false;
+  if (handLockReason(state, player, 'evolve')) return false;
   const pokemon = target === 'active' ? owner.active : owner.bench[target];
   if (!pokemon) return false;
   if (pokemon.card.name !== card.evolvesFrom) return false;
@@ -1341,6 +1353,23 @@ function isAceSpecBlocked(state: GameState, player: PlayerId, cardId: string): b
   return Boolean(card) && hasTag(card, 'ACE SPEC') && aceSpecLocked(state, player);
 }
 
+/**
+ * Quaking Fist: a Trainer card used from the hand needs heads. On tails it is discarded instead (it was taken from the
+ * hand already), and counts as the turn's Supporter or Stadium. Returns true when that happened.
+ */
+function trainerFlipFails(state: GameState, player: PlayerId, card: CardDef): boolean {
+  const locked = handLockReason(state, player, 'trainerFlip');
+  if (!locked || flipCoinLogged(state) === 'heads') return false;
+  state.players[player].discard.push(card.id);
+  if (trainerKind(card) === 'Supporter') {
+    state.turnFlags.supporterPlayed = true;
+    state.turnFlags.supporterName = card.name;
+  }
+  if (trainerKind(card) === 'Stadium') state.turnFlags.stadiumPlayed = true;
+  log(state, `${player} flipped tails: ${card.name} was discarded instead (${locked.replace(/.*\(|\)$/g, '')}).`);
+  return true;
+}
+
 export function trainerUnavailableReason(
   state: GameState,
   player: PlayerId,
@@ -1351,8 +1380,10 @@ export function trainerUnavailableReason(
   const card = CARD_DB[cardId];
   if (!card || card.supertype !== 'Trainer') return 'Not a Trainer card';
   if (isAceSpecBlocked(state, player, cardId)) return "Can't play ACE SPEC cards (ACE Nullifier)";
-  if (trainerKind(card) === 'Item' && state.itemLockTurn?.[player] === state.turnNumber) {
-    return "Can't play Item cards (Itchy Pollen)";
+  const kind = trainerKind(card);
+  if (kind === 'Item' || kind === 'Supporter' || kind === 'Stadium') {
+    const locked = handLockReason(state, player, kind);
+    if (locked) return locked;
   }
   let reason: string | null;
   switch (trainerKind(card)) {
@@ -1435,7 +1466,7 @@ export function canAttachEnergy(
   ) {
     return false;
   }
-  return Boolean(pokemon);
+  return Boolean(pokemon) && !energyFromHandBlocked(state, pokemon!);
 }
 
 /**
@@ -1665,6 +1696,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       const player = next.players[action.player];
       const card = CARD_DB[action.cardId];
       player.hand.splice(player.hand.indexOf(action.cardId), 1);
+      if (trainerFlipFails(next, action.player, card)) break;
 
       if (trainerKind(card) === 'Stadium') {
         // A Stadium stays in play; the one it replaces (both halves of a Legendary Stadium) goes to its
@@ -1725,6 +1757,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       const target = action.target === 'active' ? player.active : player.bench[action.target];
       if (!target) return state;
       player.hand.splice(player.hand.indexOf(action.cardId), 1);
+      if (trainerFlipFails(next, action.player, CARD_DB[action.cardId])) break;
       target.tools.push(action.cardId);
       log(next, `${action.player} attached ${CARD_DB[action.cardId].name} to ${target.card.name}.`);
       break;

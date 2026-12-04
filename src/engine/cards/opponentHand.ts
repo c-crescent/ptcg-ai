@@ -3,6 +3,7 @@ import { deckSearch, startChoice } from '../effects';
 import { log, other } from '../helpers';
 import { beginSearch } from '../search';
 import type { GameState, PlayerId } from '../types';
+import { newPokemon } from './discardPile';
 import type { EffectModule } from './registry';
 
 /**
@@ -20,7 +21,7 @@ const handPositions = (state: GameState, opponent: PlayerId, test: (cardId: stri
   state.players[opponent].hand.flatMap((cardId, index) => (test(cardId) ? [index] : []));
 
 /** "Your opponent reveals their hand": every card is named in the log. */
-function revealHand(state: GameState, opponent: PlayerId): void {
+export function revealHand(state: GameState, opponent: PlayerId): void {
   const names = state.players[opponent].hand.map((id) => kindOf(id).name);
   log(
     state,
@@ -32,13 +33,18 @@ function revealHand(state: GameState, opponent: PlayerId): void {
  * Choose among the cards of the revealed hand that pass `test`. The options are the cards' names (`data.at` keeps
  * where each is in the hand), and `data.to` says where the chosen ones go.
  */
-function chooseFromHand(
+export function chooseFromHand(
   state: GameState,
   player: PlayerId,
   source: string,
   opponent: PlayerId,
   test: (cardId: string) => boolean,
-  { max, to, prompt }: { max: number; to: 'discard' | 'bottom'; prompt: string },
+  {
+    max,
+    to,
+    prompt,
+    min = 1,
+  }: { max: number; to: 'discard' | 'bottom' | 'bench'; prompt: string; min?: number },
 ): void {
   revealHand(state, opponent);
   const at = handPositions(state, opponent, test);
@@ -50,7 +56,7 @@ function chooseFromHand(
       kind: 'mode' as const,
       label: kindOf(state.players[opponent].hand[index]).name,
     })),
-    min: 1,
+    min: Math.min(min, at.length),
     max,
     handler: 'takeFromOpponentHand',
     data: { opponent, to, at: at.join(',') },
@@ -138,13 +144,19 @@ export const effects: EffectModule = {
         const chosen = picks.flatMap((pick) =>
           pick.kind === 'mode' ? [at[choice.options.indexOf(pick)]] : [],
         );
-        const cards = chosen.map((index) => side.hand[index]);
-        side.hand = side.hand.filter((_, index) => !chosen.includes(index));
+        const room = side.benchLimit - side.bench.length;
+        const cards = chosen
+          .map((index) => side.hand[index])
+          .slice(0, choice.data?.to === 'bench' ? Math.max(room, 0) : undefined);
+        const taken = chosen.slice(0, cards.length);
+        side.hand = side.hand.filter((_, index) => !taken.includes(index));
         if (choice.data?.to === 'bottom') side.deck.push(...cards);
-        else side.discard.push(...cards);
+        else if (choice.data?.to === 'bench') {
+          for (const id of cards) side.bench.push(newPokemon(kindOf(id), state));
+        } else side.discard.push(...cards);
         log(
           state,
-          `${choice.player} ${choice.data?.to === 'bottom' ? 'put on the bottom of the deck' : 'discarded'} ${cards
+          `${choice.player} ${choice.data?.to === 'bottom' ? 'put on the bottom of the deck' : choice.data?.to === 'bench' ? 'put onto the Bench' : 'discarded'} ${cards
             .map((id) => kindOf(id).name)
             .join(', ')} from ${opponent}'s hand.`,
         );
