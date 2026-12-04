@@ -46,12 +46,18 @@ export type DropAction = (state: GameState, cardId: string) => Action | null;
 export const dropOnPokemon =
   (target: 'active' | number): DropAction =>
   (state, cardId) => {
-    // An Energy card held by a card effect (Crispin) is dragged as "held:<index>".
+    // Energy cards held by a card effect (Crispin, Metal Maker) are dragged as "held:<index>,<index>,...".
     if (cardId.startsWith('held:')) {
-      const index = Number(cardId.slice('held:'.length));
+      const [card, ...others] = cardId.slice('held:'.length).split(',').map(Number);
       const held = state.pendingAttach;
-      return held?.player === 'player' && heldAttachable(held, index)
-        ? { type: 'ResolveAttach', player: 'player', card: index, target }
+      return held?.player === 'player' && [card, ...others].every((i) => heldAttachable(held, i))
+        ? {
+            type: 'ResolveAttach',
+            player: 'player',
+            card,
+            target,
+            ...(others.length > 0 ? { others } : {}),
+          }
         : null;
     }
     if (canAttachEnergy(state, 'player', cardId, target)) {

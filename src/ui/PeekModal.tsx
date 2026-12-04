@@ -31,14 +31,24 @@ export function PeekModal({
           {children}
         </div>
       )}
-      <button
-        type="button"
-        onClick={() => setPeeking((value) => !value)}
-        aria-pressed={peeking}
-        className="fixed bottom-4 right-6 z-[120] whitespace-nowrap rounded-full border border-amber-400/60 bg-surface px-4 py-2 text-xs font-bold uppercase tracking-wide text-amber-300 shadow-lg hover:bg-amber-400/10"
-      >
-        {peeking ? 'Return' : 'View board'}
-      </button>
+      <PeekButton peeking={peeking} onToggle={() => setPeeking((value) => !value)} />
     </>
+  );
+}
+
+/**
+ * The "View board" / "Return" button, pinned to the bottom right of the screen. PeekModal uses it, and so do the
+ * prompt bars of card effects (which keep their picks while hidden).
+ */
+export function PeekButton({ peeking, onToggle }: { peeking: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={peeking}
+      className="fixed bottom-4 right-6 z-[120] whitespace-nowrap rounded-full border border-amber-400/60 bg-surface px-4 py-2 text-xs font-bold uppercase tracking-wide text-amber-300 shadow-lg hover:bg-amber-400/10"
+    >
+      {peeking ? 'Return' : 'View board'}
+    </button>
   );
 }

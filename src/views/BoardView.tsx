@@ -33,6 +33,7 @@ import {
 } from '../ui/PokemonBadges';
 import type { StatusCondition } from '../engine/types';
 import { ORDER, playAnimation, useAnimationsBusy } from '../ui/animationQueue';
+import { PeekButton } from '../ui/PeekModal';
 import { Presence } from '../ui/Presence';
 import { BRACKET_TYPES } from '../ui/TypeBadge';
 import {
@@ -50,7 +51,7 @@ import {
   touchDragActive,
   useDropTarget,
 } from './dragdrop';
-import { trainerUnavailableReason } from '../engine/actions';
+import { trainerUnavailableReason, type Action } from '../engine/actions';
 import {
   abilityUsedThisTurn,
   handAbilityName,
@@ -134,26 +135,49 @@ const ChoiceContext = createContext<ChoiceContextValue>({
 });
 
 /**
- * Energy cards a search held back (Crispin): shown in the prompt bar, and the player picks one and
- * then the Pokemon to attach it to (or drags it onto the Pokemon). The other goes to the hand.
+ * Energy cards a search held back (Crispin, Metal Maker): shown in the prompt bar. The player picks one (or, for "any
+ * number" effects, several) and then the Pokemon to attach them to, or drags them onto the Pokemon.
  */
 interface AttachContextValue {
   held: PendingAttach | null;
-  /** Index (into held.cards) of the Energy card picked up, if any. */
-  selected: number | null;
+  /** Indices (into held.cards) of the Energy cards picked up, in the order picked. */
+  selected: number[];
+  /** Pick up this card, or put it back. */
   select: (index: number) => void;
-  /** Attach the picked-up Energy card to this Pokemon. */
+  /** Pick up every card that can still be attached ("any number" effects), or put them all back. */
+  selectAll: () => void;
+  /** Attach the picked-up Energy cards to this Pokemon. */
   place: (target: 'active' | number) => void;
   /** End an "any number" effect (Metal Maker) early. */
   finish: () => void;
 }
 const AttachContext = createContext<AttachContextValue>({
   held: null,
-  selected: null,
+  selected: [],
   select: () => {},
+  selectAll: () => {},
   place: () => {},
   finish: () => {},
 });
+
+/** The ResolveAttach action that attaches these held cards (at least one) to one Pokemon. */
+function attachHeld(cards: number[], target: 'active' | number): Action {
+  const [card, ...others] = cards;
+  return {
+    type: 'ResolveAttach',
+    player: 'player',
+    card,
+    target,
+    ...(others.length > 0 ? { others } : {}),
+  };
+}
+
+/**
+ * "View board" for the prompts of card effects (the choice, attach and yes / no bars, and the discard pile opened for
+ * a choice): while true they are hidden so the board under them can be seen. Their picks are kept, and the board can
+ * still be clicked to answer.
+ */
+const PeekContext = createContext(false);
 
 /** Opens the details popup for a Pokemon in play (see PokemonPopup). */
 const PopupContext = createContext<(target: PopupTarget) => void>(() => {});
@@ -181,8 +205,8 @@ function usePokemonClick(): (
   const { choice, find, toggle } = useContext(ChoiceContext);
   const attach = useContext(AttachContext);
   return (target, owner = 'player') => {
-    if (attach.held && attach.selected !== null && owner === 'player') {
-      // An Energy card held by a card effect is picked up: clicking your Pokemon attaches it.
+    if (attach.held && attach.selected.length > 0 && owner === 'player') {
+      // Energy cards held by a card effect are picked up: clicking your Pokemon attaches them.
       return () => attach.place(target);
     }
     if (choice) {
@@ -882,7 +906,7 @@ function PokemonUnit({
   const { choice, picks, find, toggle } = useContext(ChoiceContext);
   const attachTarget = useContext(AttachContext);
   const attachable =
-    attachTarget.held !== null && attachTarget.selected !== null && owner === 'player';
+    attachTarget.held !== null && attachTarget.selected.length > 0 && owner === 'player';
   const pokemonPick = choice
     ? find((o) => o.kind === 'pokemon' && o.owner === owner && o.slot === target)
     : -1;
@@ -1852,14 +1876,21 @@ function PokemonGhosts() {
  * and then click the Pokemon to attach it to. The rest of the bar lets clicks through to the board.
  */
 function AttachBar() {
-  const { held, selected, select, finish } = useContext(AttachContext);
+  const { held, selected, select, selectAll, finish } = useContext(AttachContext);
   const state = useGameStore((s) => s.state);
   const { setDragging } = useContext(DragContext);
   const { setHovered } = useContext(PreviewContext);
   const portrait = usePortrait();
   if (!held) return <Presence>{null}</Presence>;
   const any = held.count === 'any';
-  const anyLeft = held.cards.some((_, index) => heldAttachable(held, index));
+  const usable = held.cards.flatMap((_, index) => (heldAttachable(held, index) ? [index] : []));
+  const anyLeft = usable.length > 0;
+  // "Any number" with 2 or more left: they can all go to one Pokemon at once.
+  const several = any && usable.length > 1 && (held.limit ?? Infinity) - held.used.length > 1;
+  const allPicked = several && usable.every((index) => selected.includes(index));
+  /** What dragging the card at `index` carries: the picked-up cards when it is one of them. */
+  const dragged = (index: number) =>
+    `held:${(selected.includes(index) ? selected : [index]).join(',')}`;
   const canStop = any || held.optional === true;
   const targetName =
     held.fixedTarget === undefined
@@ -1881,11 +1912,11 @@ function AttachBar() {
           <div className="text-xs leading-snug text-slate-200">
             {targetName
               ? anyLeft
-                ? `Click an Energy you can attach to attach it to ${targetName} right away; the other cards are shuffled and put on the bottom of your deck. Done takes nothing.`
+                ? `Click an Energy you can attach to attach it to ${targetName} right away${several ? ', or Attach all' : ''}; the other cards are shuffled and put on the bottom of your deck. Done takes nothing.`
                 : 'No Energy to attach here. Press Done: the cards are shuffled and put on the bottom of your deck.'
               : any
                 ? anyLeft
-                  ? 'Select an Energy you can attach, then the Pokémon to attach it to (or drag it onto a Pokémon), one at a time. Done ends the effect; the other cards are shuffled and put on the bottom of your deck.'
+                  ? 'Select one or more Energy (or Select all), then the Pokémon to attach them to, or drag them onto a Pokémon. Repeat for other Pokémon. Done ends the effect; the other cards are shuffled and put on the bottom of your deck.'
                   : 'There is nothing left to attach. Press Done: the other cards are shuffled and put on the bottom of your deck.'
                 : 'Select the Energy to attach, then the Pokémon to attach it to (or drag the Energy onto a Pokémon). The other Energy goes to your hand.'}
           </div>
@@ -1898,21 +1929,22 @@ function AttachBar() {
           {held.cards.map((cardId, index) => {
             const usable = heldAttachable(held, index);
             const used = held.used.includes(index);
+            const picked = selected.includes(index);
             return (
               <Slot
                 key={`${index}-${cardId}`}
                 cardId={cardId}
-                selected={selected === index}
-                choosable={usable && selected !== index}
+                selected={picked}
+                choosable={usable && !picked}
                 onClick={usable ? () => select(index) : undefined}
                 draggable={usable}
                 onPointerDown={
                   usable
                     ? (event) =>
-                        beginTouchDrag(event, `held:${index}`, {
+                        beginTouchDrag(event, dragged(index), {
                           onStart: () => {
                             setHovered(null);
-                            setDragging(`held:${index}`);
+                            setDragging(dragged(index));
                           },
                           onEnd: () => setDragging(null),
                         })
@@ -1920,10 +1952,10 @@ function AttachBar() {
                 }
                 onDragStart={(event) => {
                   if (touchDragActive()) return event.preventDefault();
-                  event.dataTransfer.setData('text/plain', `held:${index}`);
+                  event.dataTransfer.setData('text/plain', dragged(index));
                   event.dataTransfer.effectAllowed = 'move';
                   setHovered(null);
-                  setDragging(`held:${index}`);
+                  setDragging(dragged(index));
                 }}
                 onDragEnd={() => setDragging(null)}
                 size={{ width: 'calc(var(--cw) * 0.75)', aspectRatio: '5 / 7' }}
@@ -1939,6 +1971,19 @@ function AttachBar() {
               </Slot>
             );
           })}
+          {several && (
+            <button
+              type="button"
+              onClick={selectAll}
+              className={`${BUTTON} ${portrait ? 'w-full' : ''}`}
+            >
+              {held.fixedTarget !== undefined
+                ? 'Attach all'
+                : allPicked
+                  ? 'Select none'
+                  : 'Select all'}
+            </button>
+          )}
           {canStop && (
             <button
               type="button"
@@ -2997,6 +3042,7 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
   const stadiumOwner = useGameStore((s) => s.state.stadiumOwner);
   const [holdStaged, setHoldStaged] = useState(false);
   const openStadium = useContext(StadiumContext);
+  const peeking = useContext(PeekContext);
   // A card effect asking for the Stadium: clicking it picks it instead of opening its details.
   const { choice, picks, find, toggle } = useContext(ChoiceContext);
   const stadiumPick = choice ? find((option) => option.kind === 'stadium') : -1;
@@ -3074,9 +3120,13 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
             : { right: 0, bottom: 'calc(50% + 2.75rem)', width: 'min(42rem, 92vw)' }
         }
       >
-        <ChoiceBar />
-        <AttachBar />
-        <ConfirmBar />
+        {peeking ? null : (
+          <>
+            <ChoiceBar />
+            <AttachBar />
+            <ConfirmBar />
+          </>
+        )}
       </div>
 
       <CardPreview inset={inset} />
@@ -3573,6 +3623,19 @@ export function BoardView() {
   const choiceKey = choice
     ? `${choice.handler}|${choice.source}|${choice.options.length}|${logLength}`
     : '';
+  // "View board" for the prompts (see PeekContext). A new prompt, or a step taken while looking, shows them again.
+  const pendingConfirm = useGameStore((s) => s.state.pendingConfirm);
+  const promptHeld = useGameStore((s) => s.state.pendingAttach?.player === 'player');
+  const promptUp =
+    !animating &&
+    !replaying &&
+    (choice !== null || promptHeld || pendingConfirm?.player === 'player');
+  const [peeking, setPeeking] = useState(false);
+  // The deck search popup has its own View board button.
+  const searchOpen = useGameStore((s) => s.state.pendingSearch?.player === 'player');
+  useEffect(() => {
+    setPeeking(false);
+  }, [choiceKey, promptUp, pendingConfirm, logLength]);
   const [choiceSelection, setChoiceSelection] = useState<{ key: string; picks: number[] }>({
     key: '',
     picks: [],
@@ -3638,37 +3701,55 @@ export function BoardView() {
   const pendingAttach = useGameStore((s) => s.state.pendingAttach);
   const held =
     pendingAttach?.player === 'player' && !animating && !replaying ? pendingAttach : null;
-  const [heldSelected, setHeldSelected] = useState<number | null>(null);
+  const [heldSelected, setHeldSelected] = useState<number[]>([]);
   useEffect(() => {
-    if (!held) setHeldSelected(null);
+    if (!held) setHeldSelected([]);
   }, [held]);
   const selectHeld = useCallback(
     (index: number) => {
       if (!held || !heldAttachable(held, index)) return;
       if (held.fixedTarget !== undefined) {
         // The Energy always goes to the same Pokemon (Ruler's Roar): one click attaches it.
-        setHeldSelected(null);
-        dispatchAction({
-          type: 'ResolveAttach',
-          player: 'player',
-          card: index,
-          target: held.fixedTarget,
-        });
+        setHeldSelected([]);
+        dispatchAction(attachHeld([index], held.fixedTarget));
         return;
       }
-      setHeldSelected((current) => (current === index ? null : index));
+      setHeldSelected((current) =>
+        current.includes(index)
+          ? current.filter((picked) => picked !== index)
+          : held.count === 'any'
+            ? // "Any number": several can go to one Pokemon, up to what may still be attached.
+              [...current, index].slice(
+                0,
+                held.limit === undefined ? undefined : held.limit - held.used.length,
+              )
+            : [index],
+      );
     },
     [held, dispatchAction],
   );
+  const selectAllHeld = useCallback(() => {
+    if (!held || held.count !== 'any') return;
+    const usable = held.cards
+      .map((_, index) => index)
+      .filter((index) => heldAttachable(held, index))
+      .slice(0, held.limit === undefined ? undefined : held.limit - held.used.length);
+    if (held.fixedTarget !== undefined) {
+      setHeldSelected([]);
+      if (usable.length > 0) dispatchAction(attachHeld(usable, held.fixedTarget));
+      return;
+    }
+    setHeldSelected((current) => (current.length === usable.length ? [] : usable));
+  }, [held, dispatchAction]);
   const finishHeld = useCallback(() => {
-    setHeldSelected(null);
+    setHeldSelected([]);
     dispatchAction({ type: 'FinishAttach', player: 'player' });
   }, [dispatchAction]);
   const placeHeld = useCallback(
     (target: 'active' | number) => {
-      if (!held || heldSelected === null) return;
-      setHeldSelected(null);
-      dispatchAction({ type: 'ResolveAttach', player: 'player', card: heldSelected, target });
+      if (!held || heldSelected.length === 0) return;
+      setHeldSelected([]);
+      dispatchAction(attachHeld(heldSelected, target));
     },
     [held, heldSelected, dispatchAction],
   );
@@ -3677,10 +3758,11 @@ export function BoardView() {
       held,
       selected: heldSelected,
       select: selectHeld,
+      selectAll: selectAllHeld,
       place: placeHeld,
       finish: finishHeld,
     }),
-    [held, heldSelected, selectHeld, placeHeld, finishHeld],
+    [held, heldSelected, selectHeld, selectAllHeld, placeHeld, finishHeld],
   );
   // A choice among cards in a discard pile opens that pile by itself.
   const choiceDiscardOwner =
@@ -3758,78 +3840,90 @@ export function BoardView() {
       <SelectionContext.Provider value={selection}>
         <ChoiceContext.Provider value={choiceValue}>
           <AttachContext.Provider value={attachValue}>
-            <PopupContext.Provider value={openPopup}>
-              <DiscardContext.Provider value={openDiscard}>
-                <StadiumContext.Provider value={openStadium}>
-                  <DragContext.Provider value={drag}>
-                    {replaying && <ReplayBar />}
-                    <div
-                      className="relative flex gap-3"
-                      // (Phones have a top bar for the menu and log buttons: main's pt-10. A replay's controls sit above the board.)
-                      style={{
-                        height: `calc(100dvh - ${portrait ? '2.5rem' : '1rem'}${replaying ? ` - ${REPLAY_BAR_HEIGHT}` : ''})`,
-                      }}
-                    >
+            <PeekContext.Provider value={peeking}>
+              <PopupContext.Provider value={openPopup}>
+                <DiscardContext.Provider value={openDiscard}>
+                  <StadiumContext.Provider value={openStadium}>
+                    <DragContext.Provider value={drag}>
+                      {replaying && <ReplayBar />}
                       <div
-                        style={
-                          {
-                            ...(portrait ? PORTRAIT_STYLE : BOARD_STYLE),
-                            '--slots': slots,
-                            '--cols': Math.ceil(slots / 2),
-                            '--attach': attach,
-                          } as CSSProperties
-                        }
-                        className="flex min-w-0 flex-1 flex-col gap-1"
+                        className="relative flex gap-3"
+                        // (Phones have a top bar for the menu and log buttons: main's pt-10. A replay's controls sit above the board.)
+                        style={{
+                          height: `calc(100dvh - ${portrait ? '2.5rem' : '1rem'}${replaying ? ` - ${REPLAY_BAR_HEIGHT}` : ''})`,
+                        }}
                       >
-                        {/* The board's width is set by the bench; the hand below is independent of it. */}
                         <div
-                          className={`mx-auto flex min-h-0 max-w-full flex-1 flex-col gap-1 ${portrait ? 'w-full' : 'w-fit'}`}
+                          style={
+                            {
+                              ...(portrait ? PORTRAIT_STYLE : BOARD_STYLE),
+                              '--slots': slots,
+                              '--cols': Math.ceil(slots / 2),
+                              '--attach': attach,
+                            } as CSSProperties
+                          }
+                          className="flex min-w-0 flex-1 flex-col gap-1"
                         >
-                          <BenchRow id="bot" mirrored />
-                          <MiddleSection onHeight={setPreviewHeight} />
-                          <BenchRow id="player" />
+                          {/* The board's width is set by the bench; the hand below is independent of it. */}
+                          <div
+                            className={`mx-auto flex min-h-0 max-w-full flex-1 flex-col gap-1 ${portrait ? 'w-full' : 'w-fit'}`}
+                          >
+                            <BenchRow id="bot" mirrored />
+                            <MiddleSection onHeight={setPreviewHeight} />
+                            <BenchRow id="player" />
+                          </div>
+                          <Hand />
+                          {(
+                            peeking && choiceDiscardOwner
+                              ? null
+                              : (choiceDiscardOwner ?? discardView)
+                          ) ? (
+                            <DiscardPanel
+                              owner={choiceDiscardOwner ?? discardView!.owner}
+                              zone={choiceDiscardOwner ? 'discard' : discardView!.zone}
+                              onClose={closeDiscard}
+                              onCard={(cardId) => {
+                                setHovered(null);
+                                setDiscardCard(cardId);
+                              }}
+                              cardOpen={discardCard !== null}
+                            />
+                          ) : null}
                         </div>
-                        <Hand />
-                        {(choiceDiscardOwner ?? discardView) ? (
-                          <DiscardPanel
-                            owner={choiceDiscardOwner ?? discardView!.owner}
-                            zone={choiceDiscardOwner ? 'discard' : discardView!.zone}
-                            onClose={closeDiscard}
-                            onCard={(cardId) => {
-                              setHovered(null);
-                              setDiscardCard(cardId);
-                            }}
-                            cardOpen={discardCard !== null}
-                          />
-                        ) : null}
+                        <LogDock />
                       </div>
-                      <LogDock />
-                    </div>
-                    {popup ? (
-                      <PokemonPopup
-                        popup={popup}
-                        imageHeight={previewHeight}
-                        onClose={closePopup}
-                        onRetreat={startRetreat}
-                      />
-                    ) : null}
-                    <PokemonGhosts />
-                    {!replaying && <DeckSearchPopup />}
-                    {stadiumOpen ? (
-                      <StadiumPopup imageHeight={previewHeight} onClose={closeStadium} />
-                    ) : null}
-                    {discardCard ? (
-                      <CardPopup
-                        cardId={discardCard}
-                        note={`In ${discardView?.owner === 'bot' ? "the opponent's" : 'your'} ${discardView?.zone === 'deck' ? 'deck' : 'discard pile'}`}
-                        imageHeight={previewHeight}
-                        onClose={closeDiscardCard}
-                      />
-                    ) : null}
-                  </DragContext.Provider>
-                </StadiumContext.Provider>
-              </DiscardContext.Provider>
-            </PopupContext.Provider>
+                      {promptUp && !popup && !stadiumOpen && !discardCard && !searchOpen ? (
+                        <PeekButton
+                          peeking={peeking}
+                          onToggle={() => setPeeking((value) => !value)}
+                        />
+                      ) : null}
+                      {popup ? (
+                        <PokemonPopup
+                          popup={popup}
+                          imageHeight={previewHeight}
+                          onClose={closePopup}
+                          onRetreat={startRetreat}
+                        />
+                      ) : null}
+                      <PokemonGhosts />
+                      {!replaying && <DeckSearchPopup />}
+                      {stadiumOpen ? (
+                        <StadiumPopup imageHeight={previewHeight} onClose={closeStadium} />
+                      ) : null}
+                      {discardCard ? (
+                        <CardPopup
+                          cardId={discardCard}
+                          note={`In ${discardView?.owner === 'bot' ? "the opponent's" : 'your'} ${discardView?.zone === 'deck' ? 'deck' : 'discard pile'}`}
+                          imageHeight={previewHeight}
+                          onClose={closeDiscardCard}
+                        />
+                      ) : null}
+                    </DragContext.Provider>
+                  </StadiumContext.Provider>
+                </DiscardContext.Provider>
+              </PopupContext.Provider>
+            </PeekContext.Provider>
           </AttachContext.Provider>
         </ChoiceContext.Provider>
       </SelectionContext.Provider>

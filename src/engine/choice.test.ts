@@ -459,6 +459,33 @@ describe('Metal Maker (look at the top 4, attach any number of Basic Metal Energ
     expect([...deck.slice(2)].sort()).toEqual([fire.id, lightning.id].sort());
   });
 
+  it('attaches several (or all) of them to one Pokémon in one action', () => {
+    const state = start([metal.id, fire.id, metal.id, metal.id]);
+    const several = (cards: number[], target: 'active' | number = 0, from = state) =>
+      applyAction(from, {
+        type: 'ResolveAttach',
+        player: 'player',
+        card: cards[0],
+        target,
+        others: cards.slice(1),
+      });
+    const two = several([0, 3]);
+    expect(two.players.player.bench[0].energyCards).toEqual([metal.id, metal.id]);
+    expect(two.pendingAttach).not.toBeNull(); // the third can still go elsewhere
+    expect(attach(two, 2, 'active').players.player.active!.energyCards).toEqual([metal.id]);
+    const all = several([0, 2, 3]);
+    expect(all.players.player.bench[0].energyCards).toHaveLength(3);
+    expect(all.pendingAttach).toBeNull();
+    expect(several([0, 1])).toBe(state); // the Fire Energy can't be: nothing is attached
+    expect(several([0, 0])).toBe(state); // the same card twice
+    const limited = structuredClone(state);
+    limited.pendingAttach!.limit = 2;
+    expect(several([0, 2, 3], 0, limited)).toBe(limited);
+    const one = structuredClone(state);
+    one.pendingAttach!.count = 'one';
+    expect(several([0, 2], 0, one)).toBe(one);
+  });
+
   it('can be ended early with Done: unattached Metal Energy also goes to the bottom', () => {
     let state = start([metal.id, metal.id, fire.id, lightning.id]);
     state = attach(state, 0, 'active');

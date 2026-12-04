@@ -149,7 +149,14 @@ export type Action =
   // Answers a pending choice of Pokemon / cards (see engine/choice.ts): indices into its options
   | { type: 'ResolveChoice'; player: PlayerId; picks: number[] }
   // Attaches one of the Energy cards a search held (Crispin); the others go to the hand
-  | { type: 'ResolveAttach'; player: PlayerId; card: number; target: 'active' | number }
+  | {
+      type: 'ResolveAttach';
+      player: PlayerId;
+      card: number;
+      target: 'active' | number;
+      /** More held cards attached to the same Pokemon in the same action ("any number" effects only). */
+      others?: number[];
+    }
   // Ends an attach-any-number effect (Metal Maker) early; the cards not attached go where it says
   | { type: 'FinishAttach'; player: PlayerId }
   // Yes / no for an optional Ability that triggers when a Pokemon is played (Last-Ditch Catch)
@@ -361,7 +368,6 @@ function drawCards(
     player.hand.push(card);
   }
 }
-
 
 /** The Prize cards taken for a Knocked Out Pokemon: its value, less what Lillie's Pearl takes off for an attack. */
 function prizesFor(
@@ -1799,7 +1805,9 @@ export function applyAction(state: GameState, action: Action): GameState {
             picks.length >= Math.min(asked.min, asked.options.length) &&
             picks.length <= asked.max &&
             new Set(picks).size === picks.length &&
-            picks.every((pick) => Number.isInteger(pick) && pick >= 0 && pick < asked.options.length);
+            picks.every(
+              (pick) => Number.isInteger(pick) && pick >= 0 && pick < asked.options.length,
+            );
           if (!valid) return state;
         }
       }
@@ -1954,7 +1962,21 @@ export function applyAction(state: GameState, action: Action): GameState {
     }
 
     case 'ResolveAttach': {
-      if (!resolveAttach(next, action.player, action.card, action.target)) return state;
+      const cards = [action.card, ...(action.others ?? [])];
+      const held = next.pendingAttach;
+      // Several at once: only where several may be attached, each once, and within the limit.
+      if (
+        cards.length > 1 &&
+        (!held ||
+          held.count !== 'any' ||
+          new Set(cards).size !== cards.length ||
+          (held.limit !== undefined && held.used.length + cards.length > held.limit))
+      ) {
+        return state;
+      }
+      // Each card in turn; any that can't be attached rejects the whole action (`next` is a copy).
+      if (!cards.every((card) => resolveAttach(next, action.player, card, action.target)))
+        return state;
       break;
     }
 
