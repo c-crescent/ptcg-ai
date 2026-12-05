@@ -193,10 +193,15 @@ export function boardRecovery(state: GameState, me: PlayerId, plan: DeckStrategy
     const playable = card.evolvesFrom
       ? [side.active, ...side.bench].some((p, index) => {
           if (!p || p.card.name !== card.evolvesFrom) return false;
-          const taken = { ...state, players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } } };
+          const taken = {
+            ...state,
+            players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } },
+          };
           const target = index === 0 ? 'active' : index - 1;
           // (Not the key attacker onto the last drawing Pokemon unless it attacks: `evolveOnlyToAttack`.)
-          return canEvolve(taken, me, id, target) && keyEvolutionAllowed(taken, me, plan, id, target);
+          return (
+            canEvolve(taken, me, id, target) && keyEvolutionAllowed(taken, me, plan, id, target)
+          );
         })
       : side.bench.length < side.benchLimit;
     if (playable) best = { id, want };
@@ -255,17 +260,18 @@ export function energyGoal(state: GameState, plan: DeckStrategy, pokemon: Pokemo
   const costs = attacks.map((attack) => attackCostOf(state, pokemon, attack));
   const now = energyOn(state, pokemon);
   // What the deck asks beyond the attack costs (Excadrill's 5, against decks with something big to Knock Out).
-  const benchmark = owner ? energyBenchmark(state, owner, plan, goal.name) : 0;
+  const entry = owner ? energyBenchmark(state, owner, plan, goal.name) : undefined;
+  const benchmark = entry?.total ?? 0;
+  const extra = !!owner && holds(state, owner, plan, entry?.extraWhen);
   const short = Math.max(0, benchmark - now.length, ...costs.map((cost) => shortfall(now, cost)));
-  return { rank: goal.rank, evolved, costs, short };
+  return { rank: goal.rank, evolved, costs, short, benchmark, extra };
 }
 
 /** The Energy the plan wants on this attacker, by the first benchmark whose condition holds (0 for none). */
-function energyBenchmark(state: GameState, me: PlayerId, plan: DeckStrategy, name: string): number {
-  const found = (plan.energyBenchmarks ?? []).find(
+function energyBenchmark(state: GameState, me: PlayerId, plan: DeckStrategy, name: string) {
+  return (plan.energyBenchmarks ?? []).find(
     (entry) => entry.pokemon === name && holds(state, me, plan, entry.when),
   );
-  return found?.total ?? 0;
 }
 
 /** Whether a Benched attacker, or one on the way, is short of Energy. */
@@ -277,7 +283,12 @@ export const benchNeedsEnergy = (state: GameState, me: PlayerId, plan: DeckStrat
  * turn, as it doesn't bring the key attack this turn (the Active evolved into the key attacker from the hand
  * counts). It waits in hand instead.
  */
-export function wastedOnActive(state: GameState, me: PlayerId, plan: DeckStrategy, cardId: string): boolean {
+export function wastedOnActive(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+): boolean {
   if (!plan.keyAttack) return false;
   const active = state.players[me].active;
   if (!active || threatTo(state, me, active) < remainingHp(active, state)) return false;
@@ -311,7 +322,8 @@ export function attackerEnergy(
       if (target === 'active' && wastedOnActive(state, me, plan, cardId)) return [];
       const then = [...now, ...energyFrom(state, pokemon, cardId)];
       const helped = goal.costs.filter((cost) => shortfall(then, cost) < shortfall(now, cost));
-      if (helped.length === 0) return [];
+      const toBenchmark = goal.evolved && goal.extra && now.length < goal.benchmark;
+      if (helped.length === 0 && !toBenchmark) return [];
       const enables =
         target === 'active' &&
         goal.evolved &&
@@ -329,7 +341,7 @@ export function attackerEnergy(
           ? 0
           : 1;
       // An Energy of the type an attack asks for before one that only fills its Colorless (Darkness is not Fire).
-      const typed = helped.some((cost) =>
+      const typed = (helped.length > 0 ? helped : goal.costs).some((cost) =>
         energyFrom(state, pokemon, cardId).some((type) => cost.includes(type as EnergyType)),
       )
         ? 0

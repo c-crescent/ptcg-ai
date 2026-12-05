@@ -330,6 +330,7 @@ export function mayEvolve(
     )
   )
     return false;
+  if (target === 'active' && holdActiveForSwap(state, me, plan, cardId)) return false;
   // The user: Dragapult ex only when it can use Phantom Dive that turn (see keyAttack.ts).
   if (!keyEvolutionAllowed(state, me, plan, cardId, target)) return false;
   const kept = plan.board?.some((piece) => piece.card === card.evolvesFrom);
@@ -343,6 +344,31 @@ export function mayEvolve(
   return target === 'active' && prizesNow(evolved, me) > prizesNow(state, me);
 }
 
+/**
+ * Evolving the Active would raise its Retreat Cost past the Energy on it, while a Benched Pokemon is on its way to
+ * becoming the main attacker and take its place: wait with the Active (retreat first, evolve it after).
+ */
+function holdActiveForSwap(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+): boolean {
+  const { active, bench } = state.players[me];
+  if (!active || state.turnFlags.retreated || attackerRank(plan, active.card.name) !== null)
+    return false;
+  const paid = energyOn(state, active).length;
+  const now = retreatCostOf(state, me, active).cost;
+  const evolved = evolvedCopy(state, me, cardId, 'active');
+  const after = retreatCostOf(evolved, me, evolved.players[me].active!).cost;
+  if (now > paid || after <= paid) return false;
+  // (The Evolution may still be in the deck: Genesect ex fetches it later in the turn.)
+  return bench.some((p) => {
+    const grows = growsInto(plan, p.card.name);
+    return grows?.rank === 0 && grows.name !== p.card.name;
+  });
+}
+
 const copies = (ids: string[], name: string) =>
   ids.filter((id) => CARD_DB[id].name === name).length;
 
@@ -352,10 +378,9 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
   const { hand, active, bench } = state.players[me];
   const inPlay = [active, ...bench].flatMap((p) => (p ? [p.card] : []));
   const duplicate = copies(hand, card.name) > 1;
-  // Never the only Energy before this turn's attachment.
+  // Never the only Energy in hand: it is the attachment of this turn, or of the next (Lunar Cycle may still spend it).
   const lastEnergy =
     card.supertype === 'Energy' &&
-    !state.turnFlags.energyAttached &&
     hand.filter((id) => CARD_DB[id].supertype === 'Energy').length === 1;
   if (lastEnergy) return -30;
   // What the plan holds on to (`keep`, most important first) goes after everything else.
@@ -415,7 +440,10 @@ export function canSpare(
   if (stranded(state, me)) return others.length >= cost;
   // A search the plan prefers just now (Secret Box during setup) gives up anything but what the plan keeps.
   const preferred = (plan.uses ?? []).some(
-    (rule) => rule.use === 'prefer' && matches(plan, rule.card, cardId) && holds(state, me, plan, rule.when),
+    (rule) =>
+      rule.use === 'prefer' &&
+      matches(plan, rule.card, cardId) &&
+      holds(state, me, plan, rule.when),
   );
   const floor = preferred ? -99 : 0;
   return others.filter((id) => discardScore(state, me, plan, id) >= floor).length >= cost;

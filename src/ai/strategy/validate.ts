@@ -125,6 +125,7 @@ export function deckProblems(strategy: DeckStrategy, deckCards: Iterable<string>
   strategy.energyBenchmarks?.forEach((entry, i) => {
     card(scope, entry.pokemon, `energyBenchmarks[${i}]`);
     condition(scope, entry.when, `energyBenchmarks[${i}]`);
+    condition(scope, entry.extraWhen, `energyBenchmarks[${i}]`);
   });
   strategy.benchOnly?.forEach((entry, i) => {
     card(scope, entry.card, `benchOnly[${i}]`);

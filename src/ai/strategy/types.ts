@@ -88,8 +88,11 @@ export type Condition =
   | { all: Condition[] }
   | { any: Condition[] }
   | { not: Condition }
-  /** How many such cards are in a zone. Without a range: at least one. */
-  | ({ count: CardSelector; in: Zone; of?: Side } & Range)
+  /**
+   * How many such cards are in a zone. Without a range: at least one. `main`: only the opponent's main attackers
+   * (by their deck's plan) count; all of them when their plan names none.
+   */
+  | ({ count: CardSelector; in: Zone; of?: Side; main?: boolean } & Range)
   /** The number of the bot's own turn (1 is its first). */
   | { turn: Range }
   | { goingFirst: boolean }
@@ -133,6 +136,10 @@ export type Condition =
   | { knockedOutLastTurn: boolean }
   /** An attack of the bot's Active Pokemon is usable now. */
   | { canAttack: boolean }
+  /** The opponent's main or secondary attacker (by their deck's plan) has HP in the range; true when their plan is unknown. */
+  | { opponentMainHp: Range }
+  /** A copy of this Trainer is in hand and can be played now. */
+  | { canPlay: CardName }
   /** The Pokemon's activated Ability can be used now. */
   | { abilityReady: CardName }
   /** One of the bot's Mega Evolution Pokemon ex is low, and healed fully the opponent couldn't KO it in a turn. */
@@ -231,6 +238,8 @@ export interface AttackRule {
   attack: string;
   use: 'only' | 'never' | 'prefer';
   when?: Condition;
+  /** For `prefer`: counts only when the attack takes a Prize (a tie between attacks that Knock Out). */
+  onKnockOut?: boolean;
   /** Which of the opponent's Pokemon to aim at, for attacks that choose. */
   targets?: Preference[];
   note?: string;
@@ -303,7 +312,14 @@ export interface DeckStrategy {
    * How much Energy a Pokemon should have before the bot looks elsewhere, best first (the first entry whose
    * `when` holds): its attack costs are the least it asks for, this is what it asks for beyond them.
    */
-  energyBenchmarks?: { pokemon: CardName; total: number; when?: Condition; note?: string }[];
+  energyBenchmarks?: {
+    pokemon: CardName;
+    total: number;
+    when?: Condition;
+    /** Energy beyond the attack costs is put there only while this holds (the `energyToBenchmark` switch). */
+    extraWhen?: Condition;
+    note?: string;
+  }[];
   /**
    * The order a search that takes Evolution Pokemon to the hand (Genesect ex's Ability) wants them, a name once per
    * copy: ["Metang", "Mega Excadrill ex", "Metang"] is a first Metang, a first Excadrill, then a second Metang.

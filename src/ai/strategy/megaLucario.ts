@@ -52,7 +52,10 @@ export const megaLucario: DeckStrategy = {
     ],
     // "Discard extra pieces of setup (spare Lunatones etc), early energy, or what doesn't apply." (Spare pieces
     // are discarded first by every deck; Gravity Mountain and the like are in the general strategy.)
-    discard: [{ card: { kind: 'Basic Energy' }, when: early, note: 'Aura Jab takes it back' }],
+    discard: [
+      { card: 'Switch', when: early, note: 'Not needed while setting up; the Energy is.' },
+      { card: { kind: 'Basic Energy' }, when: early, note: 'Aura Jab takes it back' },
+    ],
   },
   attacks: [
     {

@@ -86,6 +86,8 @@ export const megaExcadrill: DeckStrategy = {
           { count: { kind: 'Pokemon', hp: { min: 201 } }, in: 'remaining', of: 'opponent' },
         ],
       },
+      // Only when one of their attackers has more than 200 HP (Alakazam's 140 and Clefairy's don't need the extra Energy)
+      extraWhen: { opponentMainHp: { min: 201 } },
       note: 'The opponent has Pokemon that 200 damage does not Knock Out',
     },
   ],
@@ -117,7 +119,33 @@ export const megaExcadrill: DeckStrategy = {
       note: 'Energy for the retreat comes from Metal Maker, so Excadrill keeps all of its own.',
     },
   ],
+  uses: [
+    // Judge ahead of Brock's Scouting from the third turn on, when the opponent holds 6+ cards
+    {
+      card: 'Judge',
+      use: 'prefer',
+      when: { all: [{ turn: { min: 3 } }, { handSize: { min: 6 }, of: 'opponent' }] },
+      note: 'Free disruption into a loaded hand, instead of another search.',
+    },
+    // Pokégear 3.0 after Buddy-Buddy Poffin and Metallic Signal: they thin the deck first, so it finds Petrel more often
+    {
+      card: 'Pokégear 3.0',
+      use: 'only',
+      when: {
+        all: [{ not: { canPlay: 'Buddy-Buddy Poffin' } }, { not: { abilityReady: 'Genesect ex' } }],
+      },
+      note: 'Poffin and Metallic Signal first: a thinner deck makes the Supporter search likelier to hit.',
+    },
+  ],
   attacks: [
+    // Undermine instead of Maximum Drilling when both Knock Out: the same Prize, and it discards 2 of their cards
+    {
+      pokemon: 'Mega Excadrill ex',
+      attack: 'Undermine',
+      use: 'prefer',
+      onKnockOut: true,
+      note: 'Same Knock Out, and it discards the top 2 cards of their deck.',
+    },
     {
       pokemon: 'Genesect ex',
       attack: 'Protect Charge',

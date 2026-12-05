@@ -1,6 +1,3 @@
-import { exp } from './exp';
-import { evalSearchAction } from './evalSearch';
-import { searchAction } from './rollout';
 import {
   abilityUnavailableReason,
   handAbilityName,
@@ -1305,18 +1302,8 @@ function chainsAction(state: GameState, me: PlayerId, benchIndex: number): Actio
  * Deterministic given the state, so it is easy to test and can later be swapped for a searching AI.
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
-  const greedy = greedyAction(state, me);
-  return (
-    (ROLLOUT && searchAction(state, me, greedy)) ||
-    (EVAL_SEARCH && evalSearchAction(state, me, greedy)) ||
-    greedy
-  );
+  return greedyAction(state, me);
 }
-
-// With an Attack available, play the greedy move and each Attack out on a guess at the hidden cards and take the best (rollout.ts)
-const ROLLOUT = exp('rollout');
-// Same candidates, scored by a learned position score after the turn ends instead of rollouts: far cheaper (evalModel.ts, scripts/train-eval.mjs). Use instead of rollout
-const EVAL_SEARCH = exp('evalSearch');
 
 export function greedyAction(state: GameState, me: PlayerId): Action {
   const action = pickAction(state, me);
@@ -1577,10 +1564,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (active && opponentActive && canAttack(state, me)) {
     // Its own attacks and any it can borrow (Memory Helix): the one that takes the most Prizes, then one the
     // plan prefers just now, then the most damage (the printed number settles a tie).
-    const prefers = (entry: { source: PokemonInPlay; attack: Attack }) =>
+    const prefers = (entry: {
+      source: PokemonInPlay;
+      attack: Attack;
+      outcome: { prizes: number };
+    }) =>
       !!plan?.attacks?.some(
         (rule) =>
           rule.use === 'prefer' &&
+          (!rule.onKnockOut || entry.outcome.prizes > 0) &&
           rule.pokemon === entry.source.card.name &&
           rule.attack === entry.attack.name &&
           holds(state, me, plan, rule.when),

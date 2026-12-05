@@ -13,8 +13,8 @@ const early: Condition = { turn: { max: 3 } };
 export const GENERAL_STRATEGY: GeneralStrategy = {
   sequence: [],
   priorities: {
-    // "...what doesn't apply (Gravity Mountain against an enemy without a Stage 2)." Dead is dead for good: a
-    // Stage 2 that isn't out yet can still come, so it is the opponent's whole list that counts, not what is
+    // "...what doesn't apply (Gravity Mountain against an enemy whose main attacker isn't a Stage 2)." Dead is dead
+    // for good: a Stage 2 that isn't out yet can still come, so it is the opponent's whole list that counts, not what is
     // in play.
     discard: [
       {
@@ -37,7 +37,14 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
         when: {
           all: [
             { listKnown: true },
-            { not: { count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' } },
+            {
+              not: {
+                count: { kind: 'Stage 2 Pokemon' },
+                main: true,
+                in: 'remaining',
+                of: 'opponent',
+              },
+            },
           ],
         },
       },
@@ -93,8 +100,8 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     {
       card: 'Gravity Mountain',
       use: 'only',
-      when: { count: { kind: 'Stage 2 Pokemon' }, in: 'play', of: 'opponent' },
-      note: 'Play it against a Stage 2 deck to help KO, otherwise fodder.',
+      when: { count: { kind: 'Stage 2 Pokemon' }, main: true, in: 'play', of: 'opponent' },
+      note: 'Play it against a main attacker that is a Stage 2 to help KO, otherwise fodder.',
     },
     {
       card: "Wally's Compassion",

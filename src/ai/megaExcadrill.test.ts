@@ -172,7 +172,7 @@ describe('the Mega Excadrill plan', () => {
       expect(now.players.bot.active!.energyCards.length).toBe(2); // Genesect ex retreats for 2
       expect(
         now.players.bot.bench.find((p) => p.card.name === 'Mega Excadrill ex')!.energyCards,
-      ).toHaveLength(3);
+      ).toHaveLength(5); // the other 2 go to the Excadrill, up to its benchmark of 5
       expect(chooseAction(now, 'bot')).toMatchObject({ type: 'Retreat', benchIndex: 0 });
     });
 

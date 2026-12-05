@@ -5,7 +5,7 @@ import { handLockReason } from '../engine/lasting';
 import { abilityKind } from './abilityKind';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { retreatShortfall } from './moves';
-import { benchNeedsEnergy, boardRecovery, isLateGame } from './plan';
+import { benchNeedsEnergy, boardRecovery, isLateGame, planFor } from './plan';
 import { settingUp, usableAttacks } from './situation';
 import { attackOutcome } from './outcome';
 import { bestLine } from './koPlan';
@@ -100,6 +100,8 @@ export const SUPPORTED = [
   'damageOn',
   'canAttack',
   'itemsLocked',
+  'canPlay',
+  'opponentMainHp',
 ];
 
 /**
@@ -229,6 +231,23 @@ export function holds(
     const last = state.knockedOutTurn[me];
     return (last !== null && last === state.turnNumber - 1) === when.knockedOutLastTurn;
   }
+  if ('opponentMainHp' in when) {
+    // The opponent's main or secondary attacker, by their deck's plan: HP in the range. No plan: assumed so.
+    const attackers = planFor(state, other(me))?.attackers;
+    const names = [...(attackers?.main ?? []), ...(attackers?.secondary ?? [])];
+    if (names.length === 0) return true;
+    return CARD_LIST.some(
+      (card) =>
+        card.supertype === 'Pokemon' &&
+        names.includes(card.name) &&
+        within(card.hp ?? 0, when.opponentMainHp),
+    );
+  }
+  if ('canPlay' in when) {
+    return state.players[me].hand.some(
+      (id) => CARD_DB[id].name === when.canPlay && canPlayTrainer(state, me, id),
+    );
+  }
   if ('abilityReady' in when) return abilityReady(state, me, when.abilityReady);
   if ('healWouldSave' in when) return (savedByHealing(state, me) !== null) === when.healWouldSave;
   if ('benchHasRoom' in when) {
@@ -283,7 +302,10 @@ export function holds(
       ),
       remaining: when.of === 'opponent' ? threatCards(state, me).map((c) => c.id) : [],
     };
-    const count = zones[when.in].filter((id) => matches(plan, when.count, id)).length;
+    const mains = when.main ? planFor(state, other(me))?.attackers?.main : undefined;
+    const count = zones[when.in].filter(
+      (id) => matches(plan, when.count, id) && (!mains?.length || mains.includes(CARD_DB[id].name)),
+    ).length;
     return within(count, { min: when.min ?? (when.max === undefined ? 1 : 0), max: when.max });
   }
   return false;
