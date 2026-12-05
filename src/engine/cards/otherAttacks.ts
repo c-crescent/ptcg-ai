@@ -31,7 +31,7 @@ function stripDefenderTools({ state, player, opponent, attacker, defender }: Att
   if (defender.tools.length === 0) return;
   if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) return;
   state.players[opponent].discard.push(...defender.tools);
-  log(state, `${defender.card.name}: ${defender.tools.length} Pokémon Tool(s) were discarded.`);
+  log(state, `${defender.card.name}: ${defender.tools.map((id) => CARD_DB[id].name).join(', ')} was discarded.`);
   defender.tools = [];
 }
 

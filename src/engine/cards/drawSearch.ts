@@ -63,8 +63,9 @@ const discardHandAndDraw =
   (count: number) =>
   (ctx: AttackContext): void => {
     const side = ctx.state.players[ctx.player];
-    side.discard.push(...side.hand.splice(0));
-    log(ctx.state, `${ctx.player} discarded their hand (${ctx.attack.name}).`);
+    const dropped = side.hand.splice(0);
+    side.discard.push(...dropped);
+    log(ctx.state, `${ctx.player} discarded their hand (${ctx.attack.name}): ${dropped.map((id) => CARD_DB[id].name).join(', ') || 'no cards'}.`);
     draw(count)(ctx);
   };
 

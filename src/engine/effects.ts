@@ -3354,9 +3354,10 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
     resolve: (state, choice, picks) => {
       const owner = state.players[choice.player];
       const indices = picks.flatMap((pick) => (pick.kind === 'hand' ? [pick.index] : []));
-      owner.discard.push(...indices.map((index) => owner.hand[index]));
+      const dropped = indices.map((index) => owner.hand[index]);
+      owner.discard.push(...dropped);
       owner.hand = owner.hand.filter((_, index) => !indices.includes(index));
-      log(state, `${choice.player} discarded ${indices.length} cards from their hand.`);
+      log(state, `${choice.player} discarded ${dropped.map((id) => CARD_DB[id].name).join(', ')} from their hand.`);
       beginSearch(state, {
         ...deckSearch(choice.player, choice.source, {
           filter: {
@@ -3790,7 +3791,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       const discarded = indices.map((index) => owner.hand[index]);
       owner.hand = owner.hand.filter((_, index) => !indices.includes(index));
       owner.discard.push(...discarded);
-      log(state, `${choice.player} discarded ${discarded.length} cards from their hand.`);
+      log(state, `${choice.player} discarded ${discarded.map((id) => CARD_DB[id].name).join(', ')} from their hand.`);
       beginSearch(
         state,
         deckSearch(choice.player, choice.source, {

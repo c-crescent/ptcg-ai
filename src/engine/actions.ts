@@ -1944,14 +1944,18 @@ export function applyAction(state: GameState, action: Action): GameState {
       // (when no choice was given) the first ones attached.
       const chosen = action.discardEnergy ?? defaultEnergyPayment(next, active, cost);
       if (!paysEnergyCost(next, active, chosen, cost)) return state;
-      player.discard.push(...chosen.map((index) => active.energyCards[index]));
+      const paid = chosen.map((index) => active.energyCards[index]);
+      player.discard.push(...paid);
       active.energyCards = active.energyCards.filter((_, index) => !chosen.includes(index));
       clearStatus(active); // moving to the Bench ends Special Conditions
       player.bench.splice(action.benchIndex, 1);
       player.active = incoming;
       player.bench.push(active);
       next.turnFlags.retreated = true;
-      log(next, `${action.player} retreated to ${incoming.card.name}.`);
+      log(
+        next,
+        `${action.player} retreated to ${incoming.card.name}${paid.length ? ` (discarded ${paid.map((id) => CARD_DB[id].name).join(', ')})` : ''}.`,
+      );
       swirlingProse(next, action.player);
       break;
     }

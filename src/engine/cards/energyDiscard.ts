@@ -272,7 +272,7 @@ function discardAllForDamage(per: number, type: EnergyType): AttackEffect {
       state.players[player].discard.push(...gone);
       noteAttackDiscard(state, attacker, gone);
       discardedCount.set(attacker, gone.length);
-      log(state, `${player} discarded ${gone.length} [${type}] Energy from ${attacker.card.name}.`);
+      log(state, `${player} discarded ${gone.map((id) => CARD_DB[id].name).join(', ')} from ${attacker.card.name}.`);
     },
     damage: (ctx) => per * (discardedCount.get(ctx.attacker) ?? cards(ctx).length),
     after: ({ attacker }) => {
@@ -471,7 +471,7 @@ export const effects: EffectModule = {
           const gone = at.map((index) => attacker.energyCards.splice(index, 1)[0]);
           state.players[player].discard.push(...gone);
           noteAttackDiscard(state, attacker, gone);
-          log(state, `${player} discarded 2 [L] Energy from ${attacker.card.name}.`);
+          log(state, `${player} discarded ${gone.map((id) => CARD_DB[id].name).join(', ')} from ${attacker.card.name}.`);
         },
       },
       after: (ctx) => {
