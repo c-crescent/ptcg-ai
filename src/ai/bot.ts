@@ -106,6 +106,7 @@ import {
   abilityKind,
   canFetch,
   neededCard,
+  missingPiece,
   orderForNeed,
   worksOnlyActive,
   type AbilityKind,
@@ -1116,6 +1117,23 @@ function usableNow(state: GameState, me: PlayerId, plan: DeckStrategy, id: strin
 }
 
 /**
+ * A Basic the board wants is in the deck and a Supporter that shuffles the hand away is to be played: the hand is
+ * lost anyway, so a search that finds the Basic may pay with any of it).
+ */
+function handLostAnyway(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+  return (
+    missingPiece(state, me, plan) !== null &&
+    // (This turn's Energy goes on first: the search must not pay with it.)
+    (state.turnFlags.energyAttached ||
+      !state.players[me].hand.some((id) => CARD_DB[id].supertype === 'Energy')) &&
+    !state.turnFlags.supporterPlayed &&
+    state.players[me].hand.some(
+      (id) => purposesOf(id).includes('shuffleDraw') && canPlayTrainer(state, me, id),
+    )
+  );
+}
+
+/**
  * The Trainers in hand the bot may play now: only ones the rules currently allow (Supporter/Stadium limits,
  * first-turn Supporter ban). Items and Supporters whose effect isn't implemented yet would just be thrown
  * away. (Switch and Energy Switch need a plan the bot doesn't have yet, so it keeps them.)
@@ -1136,7 +1154,7 @@ function playableTrainers(
       return !set && !!plan && switchTarget(state, me, plan) !== null;
     }
     // A card that costs discards waits until that many can be spared.
-    if (!canSpare(state, me, rulesFor(plan), id)) return false;
+    if (!canSpare(state, me, rulesFor(plan), id) && !handLostAnyway(state, me, plan)) return false;
     if (searchForLater(state, me, plan, id)) return false;
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
@@ -1171,7 +1189,8 @@ function trainerOrder(
 /**
  * The next Ability worth using, in the order of a turn: ones that search the deck (and any that do neither)
  * before ones that draw from it, so a draw sees the thinned deck; and a draw waits while a card that searches
- * is still to be played. `gated: false` leaves that wait out (nothing else is left to be played first).
+ * is still to be played, unless it costs a discard (Trade). `gated: false` leaves that wait out (nothing else is
+ * left to be played first).
  */
 function nextAbility(
   state: GameState,
@@ -1234,6 +1253,16 @@ function nextAbility(
   const searching =
     order.some((id) => CARD_DB[id].subtypes?.includes('Item') && searches(id)) ||
     (!!supporter && searches(supporter));
+  // Trade (a draw that costs a discard) comes before any search: it also feeds the search's discards.
+  const trade = found.find((entry) => {
+    const at = entry.action.type === 'UseAbility' ? entry.action : null;
+    const pokemon = at && (at.target === 'active' ? player.active : player.bench[at.target]);
+    return (
+      !!pokemon &&
+      /discard a card from your hand/i.test(pokemon.card.abilities![at.abilityIndex].effect)
+    );
+  });
+  if (trade) return trade.action;
   return !gated || !searching ? found[0].action : null;
 }
 
@@ -1391,7 +1420,21 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   // The best Knock Out of the turn, before anything is spent or discarded that it needs.
   const toKnockOut = lineMove(state, me);
-  if (toKnockOut) return beforeLeaving(state, me, toKnockOut);
+  if (toKnockOut) {
+    // Draw first: a free draw Ability (Trade) before an Item search in the line sees the card it would find.
+    if (
+      toKnockOut.type === 'UseTrainer' &&
+      CARD_DB[toKnockOut.cardId].subtypes?.includes('Item') &&
+      purposesOf(toKnockOut.cardId).includes('search')
+    ) {
+      const draw = nextAbility(state, me, plan, { gated: false });
+      if (draw?.type === 'UseAbility') {
+        const at = draw.target === 'active' ? player.active : player.bench[draw.target];
+        if (at && abilityKind(at.card.abilities![draw.abilityIndex]) === 'draw') return draw;
+      }
+    }
+    return beforeLeaving(state, me, toKnockOut);
+  }
   const set = knockOutNow(state, me); // set up for one: don't move or heal it away
 
   // A hand attacker Candied on the Bench comes up for its Knock Out (see handAttack.ts).

@@ -357,6 +357,12 @@ function holdActiveForSwap(
   const { active, bench } = state.players[me];
   if (!active || state.turnFlags.retreated || attackerRank(plan, active.card.name) !== null)
     return false;
+  // The Active itself becomes the main attacker (a Zorua into the Zoroark ex that attacks): no swap to wait for.
+  if (
+    growsInto(plan, active.card.name)?.rank === 0 &&
+    CARD_DB[cardId].evolvesFrom === active.card.name
+  )
+    return false;
   const paid = energyOn(state, active).length;
   const now = retreatCostOf(state, me, active).cost;
   const evolved = evolvedCopy(state, me, cardId, 'active');

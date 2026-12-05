@@ -5,7 +5,7 @@ import { TRAINER_EFFECTS } from '../engine/effects';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { threatCards } from './knowledge';
 import { abilityNeeded, HITS_BENCH } from './needs';
-import { canFetch, neededCard } from './sequence';
+import { canFetch, missingPiece, neededCard } from './sequence';
 import { DISCARD_COST, purposesOf, settingUp } from './situation';
 import type { DeckStrategy } from './strategy/types';
 
@@ -53,6 +53,8 @@ export function isDeadCard(
   if (card.supertype === 'Trainer' && isItem(card) && purposesOf(card.id).includes('search')) {
     if (settingUp(state, me)) return false;
     // (A search that can't find the card being waited on is dead too.)
+    // (Nor while the board lacks a Basic it wants that the deck holds, a copy attacker.)
+    if (missingPiece(state, me, plan)) return false;
     const need = neededCard(state, me, plan);
     return (
       !need ||

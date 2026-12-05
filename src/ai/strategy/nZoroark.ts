@@ -577,6 +577,19 @@ export const nZoroark: DeckStrategy = {
           ],
         },
       },
+      // The user: Trade must not throw away the Ultra Ball that finds the copy attacker (Reshiram / Zekrom).
+      // (Kept while no copy attacker is on the board or in hand and one is in the deck.)
+      {
+        card: 'Ultra Ball',
+        when: {
+          all: [
+            { any: [zekromWanted, reshiramWanted] },
+            { count: ["N's Zekrom", "N's Reshiram"], in: 'play', max: 0 },
+            { count: ["N's Zekrom", "N's Reshiram"], in: 'hand', max: 0 },
+            { count: ["N's Zekrom", "N's Reshiram"], in: 'deck', min: 1 },
+          ],
+        },
+      },
       // The only Pecharunt ex: the pivot (Chains), kept through discards
       { card: 'Pecharunt ex', when: { not: { count: 'Pecharunt ex', in: 'play' } } },
       { card: "N's Zoroark ex", when: { count: "N's Zorua", in: 'play' } },
@@ -600,6 +613,8 @@ export const nZoroark: DeckStrategy = {
         when: { not: { count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' } },
       },
       { card: "N's Castle", when: { stadium: "N's Castle" } },
+      // The user: Meowth ex in hand is dead weight once the Supporters it fetches are in hand, a better Trade discard than a Stadium.
+      { card: 'Meowth ex', when: { not: { settingUp: true } } },
       { card: 'Buddy-Buddy Poffin', when: { not: { settingUp: true } } },
       { card: 'Ultra Ball', when: { not: { settingUp: true } } },
       { card: 'Poké Pad', when: { not: { settingUp: true } } },

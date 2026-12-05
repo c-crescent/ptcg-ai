@@ -5,7 +5,7 @@ import { estimateAttackDamage } from '../engine/effects';
 import { hasRuleBox } from '../engine/passives';
 import type { GameState, PlayerId } from '../engine/types';
 import { wantedSwap } from './moves';
-import { energyGoal, growsInto, noMoreOf, preEvolutions } from './plan';
+import { boardSlots, energyGoal, growsInto, noMoreOf, preEvolutions } from './plan';
 import { gustTarget, purposesOf, settingUp, usableAttacks } from './situation';
 import type { DeckStrategy } from './strategy/types';
 
@@ -107,6 +107,25 @@ function openingNeed(state: GameState, me: PlayerId, plan: DeckStrategy | null):
     return { kind: 'opening', finds };
   }
   return null;
+}
+
+/**
+ * A Basic the plan's board still wants (a copy attacker) that is in the deck, not in hand, with room on the Bench.
+ * A search Item stays worth playing while the board lacks one.
+ */
+export function missingPiece(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+): Need | null {
+  const { hand, deck, bench, benchLimit } = state.players[me];
+  if (!plan || bench.length >= benchLimit) return null;
+  const slot = boardSlots(plan, state, me).find(
+    (s) => s.occupant === null && !CARD_DB[s.card]?.evolvesFrom,
+  );
+  if (!slot) return null;
+  const finds = (id: string) => CARD_DB[id].name === slot.card;
+  return !hand.some(finds) && deck.some(finds) ? { kind: 'evolution', finds } : null;
 }
 
 function work(state: GameState, me: PlayerId, plan: DeckStrategy | null): Need | null {
