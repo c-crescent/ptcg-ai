@@ -83,14 +83,18 @@ export function neededCard(state: GameState, me: PlayerId, plan: DeckStrategy | 
 /**
  * The card the opening is waiting on (see `DeckStrategy.opening`), while the board is being set up: the first
  * in the list that isn't in hand and is in the deck, and what finds it (a Supporter that searches for it, an
- * Item that finds that Supporter). Nothing once one of them is in hand: the way to the board is held.
+ * Item that finds that Supporter). Nothing once one of them is in hand: the way to the board is held. Nor with 2
+ * or fewer Bench spaces left and one of its Items in hand (Poffin fills them: no Trolley is looked for).
  */
 function openingNeed(state: GameState, me: PlayerId, plan: DeckStrategy | null): Need | null {
   if (!plan?.opening?.length || !settingUp(state, me)) return null;
   const { hand, deck, bench, benchLimit } = state.players[me];
   // (Nothing to set up a Bench for when it is full.)
   if (bench.length >= benchLimit) return null;
-  for (const name of plan.opening) {
+  const { opening } = plan;
+  const heldItem = hand.some((id) => isItem(id) && opening.includes(CARD_DB[id].name));
+  if (benchLimit - bench.length <= 2 && heldItem) return null;
+  for (const name of opening) {
     if (hand.some((id) => CARD_DB[id].name === name)) return null;
     const wanted = deck.filter((id) => CARD_DB[id].name === name);
     if (wanted.length === 0) continue;

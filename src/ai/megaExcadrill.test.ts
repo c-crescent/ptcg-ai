@@ -349,6 +349,14 @@ describe('the Mega Excadrill plan', () => {
     expect(found(mon('Mega Excadrill ex', 3), full(), ['Pokégear 3.0'])).toEqual(['Judge']);
   });
 
+  it('does not fetch Precious Trolley with one Bench space and a Poffin in hand', () => {
+    const bench = [mon('Genesect ex'), mon('Metang'), mon('Metang'), mon('Drilbur')];
+    let state = game(mon('Mega Excadrill ex', 4), bench, [PETREL, POFFIN], { turn: 4 });
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: PETREL });
+    state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.hand).not.toContain(TROLLEY);
+  });
+
   it('holds Kieran unless its damage is what Knocks Out their ex', () => {
     const KIERAN = named('Kieran');
     const played = (attacker: PokemonInPlay, theirs: PokemonInPlay) => {

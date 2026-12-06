@@ -71,7 +71,20 @@ export const megaExcadrill: DeckStrategy = {
       {
         card: ['Precious Trolley', 'Buddy-Buddy Poffin'],
         from: petrel,
-        when: { benchHasRoom: true },
+        // (Not with 2 or fewer spaces and a Poffin in hand to fill them.)
+        when: {
+          all: [
+            { benchHasRoom: true },
+            {
+              not: {
+                all: [
+                  { count: 'Buddy-Buddy Poffin', in: 'hand' },
+                  { count: { kind: 'Pokemon' }, in: 'bench', min: 3 },
+                ],
+              },
+            },
+          ],
+        },
       },
       { card: 'Pokégear 3.0', from: petrel },
       { card: 'Judge', from: petrel },
