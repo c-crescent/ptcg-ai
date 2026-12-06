@@ -1,8 +1,12 @@
 import type { Condition, DeckStrategy } from './types';
 
 const late = { late: true };
-/** Something in the opponent's deck could Knock Out a Drilbur (70 HP) in one attack: true against most decks. */
-const threatensDrilbur: Condition = { opponentKnocksOut: 'Drilbur' };
+const petrel = ["Team Rocket's Petrel"];
+/**
+ * Against Dragapult, Fezandipiti ex is set up early to snipe with Cruel Arrow: while they still have a Dreepy or
+ * Drakloak to come, or in play.
+ */
+const dreepyLine: Condition = { count: ['Dreepy', 'Drakloak'], in: 'remaining', of: 'opponent' };
 
 /**
  * Mega Excadrill, as described (the notes are the instructions' own words).
@@ -16,6 +20,7 @@ export const megaExcadrill: DeckStrategy = {
   // "If Trolley cannot be found, fall back to Buddy-Buddy Poffin, Brock's Scouting (prefers to find Genesect +1),
   // and Drilbur's Call for Family attack to set up the ideal bench."
   opening: ['Precious Trolley', 'Buddy-Buddy Poffin', "Brock's Scouting"],
+  goFirst: false,
   priorities: {
     // Drilbur starts Active: its Call for Family finds more Basics, and it is the one that evolves into Mega
     // Excadrill by turn 2. Then Beldum (the Metang line); the rest follow the general order.
@@ -34,14 +39,50 @@ export const megaExcadrill: DeckStrategy = {
         first: true,
         when: { all: [{ settingUp: true }, { not: { count: 'Genesect ex', in: 'play' } }] },
       },
+      // Petrel, once the opening's cards are found: "prioritise non-supporters, then other supporters", with
+      // Switch / Kieran, Jumbo Ice Cream, Energy Recycler, Watchtower when called for, and Judge after the Items.
+      { card: 'Switch', from: petrel, first: true, when: { attackerWaiting: true } },
+      { card: 'Kieran', from: petrel, when: { attackerWaiting: true } },
+      { card: 'Jumbo Ice Cream', from: petrel, when: { healWouldSave: true } },
+      {
+        card: 'Energy Recycler',
+        from: petrel,
+        when: {
+          all: [
+            { count: 'Metal Energy', in: 'deck', max: 4 },
+            { count: 'Metal Energy', in: 'discard' },
+          ],
+        },
+      },
+      {
+        card: "Team Rocket's Watchtower",
+        from: petrel,
+        when: {
+          all: [
+            { not: { stadium: "Team Rocket's Watchtower" } },
+            {
+              count: { kind: 'Pokemon', type: 'Colorless', ability: true },
+              in: 'remaining',
+              of: 'opponent',
+            },
+          ],
+        },
+      },
+      {
+        card: ['Precious Trolley', 'Buddy-Buddy Poffin'],
+        from: petrel,
+        when: { benchHasRoom: true },
+      },
+      { card: 'Pokégear 3.0', from: petrel },
+      { card: 'Judge', from: petrel },
     ],
   },
-  // Genesect ex's search: the first Metang (to start Metal Maker), the first Excadrill, the second and third Metang,
-  // the second Excadrill, then Metagross. A copy already in hand or in play takes its place, and the rest move up.
+  // Genesect ex's search: two Metang (to get Metal Maker going), the first Excadrill, the third Metang, the second
+  // Excadrill, then Metagross. A copy already in hand or in play takes its place, and the rest move up.
   evolutionSearch: [
     'Metang',
-    'Mega Excadrill ex',
     'Metang',
+    'Mega Excadrill ex',
     'Metang',
     'Mega Excadrill ex',
     'Metagross',
@@ -53,17 +94,17 @@ export const megaExcadrill: DeckStrategy = {
   board: [
     { card: 'Genesect ex' },
     { card: 'Metang', note: 'from Beldum: evolve as fast as possible, to start Metal Maker' },
+    { card: 'Fezandipiti ex', when: dreepyLine },
     { card: 'Mega Excadrill ex', note: 'from Drilbur' },
-    { card: 'Metang', note: 'the second Beldum' },
     {
-      card: 'Mega Excadrill ex',
-      when: threatensDrilbur,
-      note: 'The opponent can Knock Out a Drilbur: a second one ahead of the third Beldum (or both, with room)',
+      card: 'Genesect ex',
+      when: { threatened: 'Genesect ex' },
+      note: 'The opponent can Knock Out the first: a second takes over the search',
     },
+    { card: 'Metang', note: 'the second Beldum' },
     { card: 'Metang', note: 'the third Beldum' },
     {
       card: 'Mega Excadrill ex',
-      when: { not: threatensDrilbur },
       note: 'a second Drilbur when there is room; Call for Family fills the Bench too',
     },
   ],
@@ -75,6 +116,10 @@ export const megaExcadrill: DeckStrategy = {
   // "Build Excadrill to whatever benchmark is needed ... but use it to attack as soon as possible, because 90
   // damage is relevant early. Then load up a Metang on the Bench to prepare for Metagross later."
   buildMainFirst: true,
+  lead: { card: 'Fezandipiti ex', when: dreepyLine },
+  chargers: ['Metang'],
+  // An unready Mega Excadrill ex is promoted when the hand's Energy plus Metal Maker should let it attack next turn.
+  promoteUnreadyMain: true,
   energyBenchmarks: [
     {
       pokemon: 'Mega Excadrill ex',
@@ -94,12 +139,22 @@ export const megaExcadrill: DeckStrategy = {
   // "Fezandipiti ex: bench it only after a Knock Out (draw 3). Skarmory ex: a one-time sniping finisher, not a
   // setup piece" (to take the last Prizes).
   benchOnly: [
-    { card: 'Fezandipiti ex', needed: true },
+    // One Genesect ex on the board is enough; a second only when the opponent could Knock Out the first (or the
+    // Active would be alone).
+    {
+      card: 'Genesect ex',
+      when: {
+        any: [
+          { not: { count: 'Genesect ex', in: 'play' } },
+          { threatened: 'Genesect ex' },
+          { not: { count: { kind: 'Pokemon' }, in: 'bench' } },
+        ],
+      },
+    },
+    { card: 'Fezandipiti ex', needed: true, when: dreepyLine },
     { card: 'Mega Skarmory ex', when: late },
   ],
-  // Not yet built: choosing the target of Cruel Arrow and Sonic Ripper. "Fezandipiti: early game important Bench
-  // pieces it can kill in 1 hit, like Drakloak. Skarmory: to take the last Prizes." Both currently take the
-  // weakest target (see `weakestFirst` in the engine's choice handlers).
+  // Not yet built: choosing Sonic Ripper's target ("Skarmory: to take the last Prizes"); it takes the weakest.
   lines: [
     {
       name: 'Metal Maker pays the retreat',
@@ -138,6 +193,13 @@ export const megaExcadrill: DeckStrategy = {
     },
   ],
   attacks: [
+    // "Fez should be used to target Drakloaks, especially ones with Energy, then Dreepy, before the rest."
+    {
+      pokemon: 'Fezandipiti ex',
+      attack: 'Cruel Arrow',
+      use: 'prefer',
+      targets: [{ card: 'Drakloak', energized: true }, { card: 'Drakloak' }, { card: 'Dreepy' }],
+    },
     // Undermine instead of Maximum Drilling when both Knock Out: the same Prize, and it discards 2 of their cards
     {
       pokemon: 'Mega Excadrill ex',

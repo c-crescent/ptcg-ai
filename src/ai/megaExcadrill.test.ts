@@ -12,8 +12,8 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
-import { chooseAction, chooseSetupAction } from './bot';
-import { energyGoal, planFor } from './plan';
+import { chooseAction, choosePromotion, chooseSetupAction } from './bot';
+import { attackerEnergy, energyGoal, planFor } from './plan';
 import { megaExcadrill } from './strategy/megaExcadrill';
 import { usableAttacks } from './situation';
 
@@ -144,7 +144,10 @@ describe('the Mega Excadrill plan', () => {
       abilityIndex: 0,
     });
     const found = taken(state, ['Mega Excadrill ex', 'Metang', 'Metagross']);
-    expect(found.hand.sort()).toEqual(['Mega Excadrill ex', 'Metang']);
+    expect(found.state.players.bot.hand.map((id) => CARD_DB[id].name)).toEqual([
+      'Metang',
+      'Metang',
+    ]);
   });
 
   describe('Metal Maker pays the retreat', () => {
@@ -251,32 +254,139 @@ describe('the Mega Excadrill plan', () => {
     });
   });
 
-  describe('a second Drilbur when the opponent can Knock Out one', () => {
-    // One place left on the Bench: the third Beldum or the second Drilbur.
-    const pick = (theirs: PokemonInPlay, list?: string[]) => {
+  it('takes the third Beldum before the second Drilbur', () => {
+    // One place left on the Bench.
+    const state = game(
+      mon('Genesect ex'),
+      [mon('Beldum'), mon('Drilbur'), mon('Beldum'), mon('Fezandipiti ex')],
+      [POFFIN],
+    );
+    const used = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: POFFIN });
+    const bench = taken(used, []).state.players.bot.bench.map((p) => p.card.name);
+    expect(bench.filter((name) => name === 'Beldum')).toHaveLength(3);
+  });
+
+  it('benches no second Genesect ex, unless the first can be Knocked Out or the Active is alone', () => {
+    const GENESECT = named('Genesect ex');
+    /** Whether it is benched, once the bot is past its searches. */
+    const second = (bench: PokemonInPlay[], theirs?: PokemonInPlay) => {
+      let state = game(mon('Genesect ex'), bench, [GENESECT], { theirs });
+      for (let i = 0; i < 8; i += 1) {
+        const action = chooseAction(state, 'bot');
+        if (action.type === 'PlayBasicToBench' && action.cardId === GENESECT) return true;
+        if (action.type === 'Attack' || action.type === 'EndTurn') break;
+        state = applyAction(state, action);
+      }
+      return false;
+    };
+    const hitter = dummy(990, { attacks: [{ name: 'Smash', cost: [], damage: 300, text: '' }] });
+    expect(second([mon('Beldum')], hitter)).toBe(true);
+    expect(second([mon('Beldum')])).toBe(false);
+    expect(second([])).toBe(true);
+  });
+
+  it('gives Fezandipiti ex its Energy first while they have a Dreepy line', () => {
+    const target = (against: string) => {
       const state = game(
-        mon('Genesect ex'),
-        [mon('Beldum'), mon('Drilbur'), mon('Beldum'), mon('Fezandipiti ex')],
-        [POFFIN],
-        { turn: 2, theirs },
+        mon('Drilbur'),
+        [mon('Mega Excadrill ex'), mon('Fezandipiti ex')],
+        [ENERGY],
+        { against },
       );
-      // (The opponent's open list: Energy only, when nothing of theirs should be a threat.)
-      if (list) state.deckLists = { ...state.deckLists!, player: list };
-      const used = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: POFFIN });
-      const out = taken(used, ['Beldum', 'Drilbur']).state.players.bot.bench.map(
-        (p) => p.card.name,
+      return attackerEnergy(state, 'bot', megaExcadrill)?.target;
+    };
+    expect(target('Dragapult')).toBe(1);
+    expect(target('Hydrapple')).toBe(0);
+  });
+
+  it('aims Cruel Arrow at a Drakloak with Energy, then a Drakloak, then a Dreepy', () => {
+    const aim = (bench: PokemonInPlay[]) => {
+      let state = game(mon('Fezandipiti ex', 3), [], []);
+      state = withBench(state, 'player', bench);
+      state = applyAction(state, { type: 'Attack', player: 'bot', attackIndex: 0 });
+      const action = chooseAction(state, 'bot');
+      if (action.type !== 'ResolveChoice') return null;
+      const option = state.pendingChoice!.options[action.picks[0]];
+      return option.kind === 'pokemon' ? option.slot : null;
+    };
+    const weak = dummy(30);
+    expect(aim([weak, mon('Dreepy'), mon('Drakloak'), mon('Drakloak', 1)])).toBe(2 + 1);
+    expect(aim([weak, mon('Dreepy'), mon('Drakloak')])).toBe(2);
+    expect(aim([weak, mon('Dreepy')])).toBe(1);
+  });
+
+  it('does not search for Petrel with Petrel', () => {
+    let state = game(mon('Drilbur'), [mon('Beldum')], [PETREL]);
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: PETREL });
+    state = applyAction(state, chooseAction(state, 'bot'));
+    const hand = state.players.bot.hand.map((id) => CARD_DB[id].name);
+    expect(hand).toHaveLength(1);
+    expect(hand).not.toContain("Team Rocket's Petrel");
+  });
+
+  it('takes with Petrel: a Switch for a stuck attacker, else an Item, and Judge only after the Items', () => {
+    const found = (active: PokemonInPlay, bench: PokemonInPlay[], without: string[] = []) => {
+      let state = game(active, bench, [PETREL], { turn: 4 });
+      // (Nothing of theirs for Watchtower to shut off.)
+      state.deckLists!.player = Array(40).fill(ENERGY);
+      state.players.bot.deck = state.players.bot.deck.filter(
+        (id) => !without.includes(CARD_DB[id].name),
       );
-      return out;
+      state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: PETREL });
+      state = applyAction(state, chooseAction(state, 'bot'));
+      return state.players.bot.hand.map((id) => CARD_DB[id].name);
+    };
+    const full = () => [
+      mon('Metang'),
+      mon('Metang'),
+      mon('Metang'),
+      mon('Genesect ex'),
+      mon('Drilbur'),
+    ];
+    const stuck = [mon('Mega Excadrill ex', 3), ...full().slice(1)];
+    expect(found(mon('Metang'), stuck)).toEqual(['Switch']);
+    expect(found(mon('Mega Excadrill ex', 3), full())).toEqual(['Pokégear 3.0']);
+    expect(found(mon('Mega Excadrill ex', 3), full(), ['Pokégear 3.0'])).toEqual(['Judge']);
+  });
+
+  it('holds Kieran unless its damage is what Knocks Out their ex', () => {
+    const KIERAN = named('Kieran');
+    const played = (attacker: PokemonInPlay, theirs: PokemonInPlay) => {
+      const action = chooseAction(game(attacker, [], [KIERAN], { turn: 3, theirs }), 'bot');
+      return action.type === 'UseTrainer' && action.cardId === KIERAN;
+    };
+    const theirEx = (hp = 220) => dummy(hp, { tags: ['ex'] });
+    expect(played(mon('Mega Excadrill ex', 3), theirEx())).toBe(true);
+    expect(played(mon('Mega Excadrill ex', 3), dummy(220, { tags: [] }))).toBe(false);
+    // 230 is short of 300; 200 Knocks Out 200 without help.
+    expect(played(mon('Mega Excadrill ex', 3), theirEx(300))).toBe(false);
+    expect(played(mon('Mega Excadrill ex', 3), theirEx(200))).toBe(false);
+    expect(played(mon('Fezandipiti ex', 3), theirEx())).toBe(false);
+  });
+
+  describe('promotion after a Knock Out', () => {
+    const promoted = (prizes: number) => {
+      const state = game(
+        mon('Drilbur'),
+        [mon('Metang'), mon('Mega Excadrill ex'), mon('Metang'), mon('Beldum')],
+        [ENERGY],
+        { turn: 3 },
+      );
+      state.players.player.prizes = state.players.player.prizes.slice(0, prizes);
+      state.players.bot.active = null;
+      const action = choosePromotion(
+        { ...state, phase: 'promotion', pendingPromotions: ['bot'] },
+        'bot',
+      );
+      return action?.type === 'Promote' ? action.benchIndex : null;
     };
 
-    it('takes the second Drilbur when their deck could Knock a Drilbur Out', () => {
-      expect(pick(dummy()).filter((name) => name === 'Drilbur')).toHaveLength(2);
+    it('sends up the hardest hitter when any Knock Out wins them the game', () => {
+      expect(promoted(1)).toBe(1);
     });
 
-    it('takes the third Beldum when nothing in their deck could Knock a Drilbur Out', () => {
-      expect(
-        pick(dummy(), Array(40).fill(ENERGY)).filter((name) => name === 'Beldum'),
-      ).toHaveLength(3);
+    it("sends up the unready Excadrill when next turn's Energy should let it attack", () => {
+      expect(promoted(5)).toBe(1);
     });
   });
 
@@ -384,16 +494,19 @@ describe('the Mega Excadrill plan', () => {
       expect([...found.hand, ...found.bench].sort()).toEqual(['Beldum', 'Drilbur']);
     });
 
-    it('takes the first Metang and the first Excadrill from an empty hand', () => {
-      expect(search([])).toEqual(['Mega Excadrill ex', 'Metang']);
+    it('takes the first two Metang from an empty hand', () => {
+      expect(search([])).toEqual(['Metang', 'Metang']);
     });
 
     it('moves on to the Excadrill and a second Metang when a Metang is held', () => {
       expect(search(['Metang'])).toEqual(['Mega Excadrill ex', 'Metang']);
     });
 
-    it('takes the second and third Metang when the first of each is held', () => {
-      expect(search(['Metang', 'Mega Excadrill ex'])).toEqual(['Metang', 'Metang']);
+    it('takes the third Metang and second Excadrill after two Metang and an Excadrill', () => {
+      expect(search(['Metang', 'Metang', 'Mega Excadrill ex'])).toEqual([
+        'Mega Excadrill ex',
+        'Metang',
+      ]);
     });
   });
 

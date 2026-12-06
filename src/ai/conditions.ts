@@ -13,7 +13,8 @@ import { listKnown, threatCards } from './knowledge';
 import { handShort } from './handAttack';
 import { benchCountersThreaten, benchSnipers, disarms, opponentAceSpecUsed } from './matchup';
 import { isTera } from '../engine/passives';
-import { couldKnockOut, savedByHealing } from './threat';
+import { couldKnockOut, savedByHealing, threatTo } from './threat';
+import { remainingHp } from '../engine/damage';
 import { accelerationAttacks, keyRecovery } from './keyAttack';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { CardKind, CardSelector, Condition, DeckStrategy, Range } from './strategy/types';
@@ -83,6 +84,7 @@ export const SUPPORTED = [
   'handShortOfKnockOut',
   'abilityReady',
   'healWouldSave',
+  'threatened',
   'listKnown',
   'goingFirst',
   'attacksTwice',
@@ -250,6 +252,12 @@ export function holds(
   }
   if ('abilityReady' in when) return abilityReady(state, me, when.abilityReady);
   if ('healWouldSave' in when) return (savedByHealing(state, me) !== null) === when.healWouldSave;
+  if ('threatened' in when) {
+    const side = state.players[me];
+    return [side.active, ...side.bench].some(
+      (p) => p?.card.name === when.threatened && threatTo(state, me, p) >= remainingHp(p, state),
+    );
+  }
   if ('benchHasRoom' in when) {
     const side = state.players[me];
     return side.bench.length < side.benchLimit === when.benchHasRoom;

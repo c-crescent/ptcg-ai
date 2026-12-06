@@ -49,6 +49,7 @@ function condition(scope: Scope, when: Condition | undefined, at: string): void 
   else if ('any' in when) when.any.forEach((part) => condition(scope, part, at));
   else if ('not' in when) condition(scope, when.not, at);
   else if ('opponentKnocksOut' in when) card(scope, when.opponentKnocksOut, at);
+  else if ('threatened' in when) card(scope, when.threatened, at);
   else if ('count' in when) card(scope, when.count, at, when.of === 'opponent');
   else if ('energyOn' in when) card(scope, when.energyOn, at, when.of === 'opponent');
   else if ('damageOn' in when) card(scope, when.damageOn, at, when.of === 'opponent');

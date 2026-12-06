@@ -329,7 +329,8 @@ export function attackerEnergy(
         goal.evolved &&
         !hasEnergyToAttack(state, pokemon) &&
         helped.some((cost) => shortfall(then, cost) === 0);
-      const first = plan.buildMainFirst
+      const leads = plan.lead?.card === pokemon.card.name && holds(state, me, plan, plan.lead.when);
+      const usual = plan.buildMainFirst
         ? enables && knockOut(cardId)
           ? 0
           : goal.rank === 0
@@ -340,6 +341,7 @@ export function attackerEnergy(
         : enables
           ? 0
           : 1;
+      const first = leads ? Math.min(usual, 0.5) : usual;
       // An Energy of the type an attack asks for before one that only fills its Colorless (Darkness is not Fire).
       const typed = (helped.length > 0 ? helped : goal.costs).some((cost) =>
         energyFrom(state, pokemon, cardId).some((type) => cost.includes(type as EnergyType)),

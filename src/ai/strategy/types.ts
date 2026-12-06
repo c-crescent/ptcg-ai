@@ -144,6 +144,8 @@ export type Condition =
   | { abilityReady: CardName }
   /** One of the bot's Mega Evolution Pokemon ex is low, and healed fully the opponent couldn't KO it in a turn. */
   | { healWouldSave: boolean }
+  /** The opponent's board could Knock Out one of the bot's Pokemon of this name next turn (see `threatTo`). */
+  | { threatened: CardName }
   /** The game is late (see `LATE_GAME_PRIZES`). */
   | { late: boolean }
   /** A Benched attacker, or one on the way to being, is short of Energy. */
@@ -199,6 +201,8 @@ export interface Preference {
   /** Stop preferring it once this many are already where the choice leads (e.g. one Meganium in play). */
   upTo?: number;
   when?: Condition;
+  /** Only one with Energy attached (an attack's `targets`). */
+  energized?: boolean;
   /** For a search: before even the one card the turn is waiting on (see `neededCard`). */
   first?: boolean;
   /** For a search: only in searches by these cards or Abilities (their names), not in every one. */
@@ -330,6 +334,12 @@ export interface DeckStrategy {
   benchOnly?: { card: CardName; when?: Condition; needed?: boolean; note?: string }[];
   /** The ideal board by early to mid game, most important first (final forms: their lines are worked out). */
   board?: BoardPiece[];
+  /** Pokemon whose Ability puts Energy on the board each turn (Metang's Metal Maker): about 1 from each. */
+  chargers?: CardName[];
+  /** A main attacker short of Energy is still promoted when next turn's Energy should let it attack. */
+  promoteUnreadyMain?: boolean;
+  /** While `when` holds, this attacker gets Energy first (only a Knock Out now by a main attacker goes ahead). */
+  lead?: { card: CardName; when: Condition; note?: string };
   /** Who does the attacking. */
   attackers?: { main: CardName[]; secondary?: CardName[] };
   /**

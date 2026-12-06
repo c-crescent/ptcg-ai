@@ -42,7 +42,13 @@ import { DISCARD_FROM_PLAY, isBasicEnergy, isBasicEnergyOfType } from '../engine
 import { FOSSILS } from '../engine/cards/fossils';
 import { heldAttachable } from '../engine/choice';
 import '../engine/cards/registry';
-import { botChoicePicks, botTakesAddon, TRAINER_EFFECTS } from '../engine/effects';
+import {
+  botChoicePicks,
+  botTakesAddon,
+  estimateAttackDamage,
+  rankTargets,
+  TRAINER_EFFECTS,
+} from '../engine/effects';
 import { distinctKey, picksFitModes, searchChoices, searchLimits } from '../engine/search';
 import type { Attack, CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import {
@@ -231,6 +237,8 @@ function searchScore(
   source = '',
 ): number {
   const card = CARD_DB[cardId];
+  // A Trainer never searches for another copy of itself (Petrel for Petrel) while there is anything else.
+  if (card.name === source) return 500;
   // A preference limited to some searches (`from`) counts only for those.
   const fromHere = (entry: { from?: string[] }) => !entry.from || entry.from.includes(source);
   // The key attack's own searches: an acceleration's Energy, a draw's pick (see keyAttack.ts).
@@ -248,8 +256,12 @@ function searchScore(
       holds(state, me, plan, entry.when),
   );
   if (first >= 0 && !held) return first - 400;
+  // A search by an Ability (Genesect ex's) follows `evolutionSearch` to the letter: ahead of the card the turn is
+  // waiting on, and whether or not there is anything to evolve yet.
+  const byAbility = CARD_LIST.some((c) => c.abilities?.some((a) => a.name === source));
   // The one card the turn is waiting on comes before everything else.
-  if (neededCard(state, me, plan)?.finds(cardId)) return -300;
+  if (!(byAbility && plan.evolutionSearch) && neededCard(state, me, plan)?.finds(cardId))
+    return -300;
   // Evolutions in the plan's order, each copy in hand or in play filling one of its places. Only once what it
   // evolves from is in play or in hand: otherwise the Basics come first and the evolution has nowhere to go.
   const side = state.players[me];
@@ -258,7 +270,7 @@ function searchScore(
     !!base &&
     (side.hand.some((id) => CARD_DB[id].name === base) ||
       [side.active, ...side.bench].some((p) => p?.card.name === base));
-  if (toHand && hasBase && plan.evolutionSearch) {
+  if (toHand && (hasBase || (byAbility && base)) && plan.evolutionSearch) {
     const have =
       side.hand.filter((id) => CARD_DB[id].name === card.name).length +
       [side.active, ...side.bench].filter((p) => p?.card.name === card.name).length;
@@ -707,6 +719,39 @@ function janinePicks(
   return resolve(wants.slice(0, 2).map((entry) => entry.index));
 }
 
+/**
+ * The Pokemon the plan's `targets` for this attack pick for its chosen damage (Cruel Arrow: Drakloak first), the
+ * one with the most Energy among equals. Null to leave the usual pick: no rule, none of them can be damaged, or
+ * the usual one wins the game.
+ */
+function plannedTarget(state: GameState, me: PlayerId): number | null {
+  const choice = state.pendingChoice!;
+  const plan = planFor(state, me);
+  const attacker = state.players[me].active?.card.name;
+  const rule = plan?.attacks?.find(
+    (entry) => entry.pokemon === attacker && entry.attack === choice.data?.attack,
+  );
+  if (!plan || !rule?.targets) return null;
+  const slots = choice.options.flatMap((o) => (o.kind === 'pokemon' ? [o.slot] : []));
+  const hits = rankTargets(state, me, slots, Number(choice.data?.damage ?? 0));
+  const best = hits[0];
+  if (best?.knockOut && (best.pokemon.card.prizeValue ?? 1) >= state.players[me].prizes.length) {
+    return null;
+  }
+  for (const entry of rule.targets) {
+    const found = hits
+      .filter(
+        (hit) =>
+          hit.damage > 0 &&
+          matches(plan, entry.card, hit.pokemon.card.id) &&
+          (!entry.energized || hit.pokemon.energyCards.length > 0),
+      )
+      .sort((a, b) => b.pokemon.energyCards.length - a.pokemon.energyCards.length)[0];
+    if (found) return slots.indexOf(found.slot);
+  }
+  return null;
+}
+
 export function chooseChoiceAction(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
   if (!choice || choice.player !== me) return null;
@@ -728,6 +773,10 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
   }
   if (choice.handler === 'janineSecretArt') return janinePicks(state, me, choice);
+  if (choice.handler === 'attackTarget') {
+    const index = plannedTarget(state, me);
+    if (index !== null) return { type: 'ResolveChoice', player: me, picks: [index] };
+  }
   if (choice.handler === 'copyAttack') {
     const attacks = choice.options.flatMap((option) => (option.kind === 'attack' ? [option] : []));
     const index = bestCopy({ ...state, pendingChoice: null }, me, attacks);
@@ -837,6 +886,31 @@ function sacrifice(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: 
 }
 
 /**
+ * The attacks this Benched Pokemon could use on the bot's next turn, promoted: `sure` with what is attached plus
+ * one Energy from the hand, otherwise counting on 1 more from each of the plan's `chargers` left on the Bench.
+ */
+function nextAttacks(state: GameState, me: PlayerId, plan: DeckStrategy, index: number) {
+  const { bench, hand, deck } = state.players[me];
+  const pokemon = bench[index];
+  const energy = energyOn(state, pokemon);
+  const attachments = [
+    [],
+    ...hand
+      .filter((id) => CARD_DB[id].supertype === 'Energy')
+      .map((id) => energyFrom(state, pokemon, id)),
+  ];
+  // shortcut: a Beldum that could evolve first isn't counted, nor is how much Energy is left to find.
+  const charges = deck.some((id) => CARD_DB[id].supertype === 'Energy')
+    ? bench.filter((p, i) => i !== index && plan.chargers?.includes(p.card.name)).length
+    : 0;
+  return (pokemon.card.attacks ?? []).flatMap((attack) => {
+    const cost = attackCostOf(state, pokemon, attack);
+    const short = Math.min(...attachments.map((more) => shortfall([...energy, ...more], cost)));
+    return short <= charges ? [{ damage: attack.damage, sure: short === 0 }] : [];
+  });
+}
+
+/**
  * Pick the Benched Pokemon to promote: one that can attack, then more Energy and HP. With a plan, of those
  * that take the most Prizes the one that gives up the fewest if it falls: the dear main attacker is held back
  * while a cheaper one does the same job.
@@ -858,14 +932,37 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
     (pokemon.card.prizeValue ?? 1) * 5;
   const plan = planFor(state, me);
   if (!plan) return score;
+  // With so few Prizes left to the opponent that any Knock Out wins them the game, there is nothing to save:
+  // whoever can hit hardest next turn goes up (damage that counts on a charger at half).
+  const left = state.players[other(me)].prizes.length;
+  if (state.players[me].bench.every((p) => prizeValue(state, p) >= left)) {
+    const hits = nextAttacks(state, me, plan, index).map((a) => a.damage * (a.sure ? 1 : 0.5));
+    if (hits.length > 0) {
+      return 1e10 + prizesAsActive(state, me, index) * 1e8 + Math.max(...hits) * 10 + score;
+    }
+  }
   // A deck with walls for its key attacker decides by them (see keyAttack.ts).
   const keyed = keyPromotionScore(state, me, plan, pokemon);
   if (keyed !== null) return keyed + score;
   const rank = attackerRank(plan, pokemon.card.name);
   const ready = rank !== null && hasEnergyToAttack(state, pokemon);
   // "Either the main attacker or someone with free retreat", then a ready secondary one.
+  // A main attacker that should get there next turn counts as nearly ready (`promoteUnreadyMain`).
+  const charged =
+    !ready &&
+    rank === 0 &&
+    !!plan.promoteUnreadyMain &&
+    nextAttacks(state, me, plan, index).length > 0;
   const bonus =
-    ready && rank === 0 ? 100000 : retreatsFree(state, me, pokemon) ? 60000 : ready ? 50000 : 0;
+    ready && rank === 0
+      ? 100000
+      : retreatsFree(state, me, pokemon)
+        ? 60000
+        : charged
+          ? 55000
+          : ready
+            ? 50000
+            : 0;
   const stepsBack = shouldStepBack(state, me, plan, pokemon);
   const risk =
     (isLiability(plan, pokemon.card) ? (isExposed(state, me, plan, pokemon) ? 1000000 : 50) : 0) +
@@ -877,7 +974,7 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
     rank !== null && taken > 0 && taken === most
       ? 2000000 - prizeValue(state, pokemon) * 300000
       : 0;
-  const sacrificed = ready ? 0 : sacrifice(state, me, plan, pokemon);
+  const sacrificed = ready || charged ? 0 : sacrifice(state, me, plan, pokemon);
   return score + bonus - risk + sparing + sacrificed - lineGuard(state, me, plan, pokemon);
 }
 
@@ -1134,6 +1231,31 @@ function handLostAnyway(state: GameState, me: PlayerId, plan: DeckStrategy | nul
 }
 
 /**
+ * Kieran does something: it brings up a Pokemon the plan wants Active, or its damage is what Knocks Out the
+ * Active (their ex or V only; not an attack that picks its target, like Cruel Arrow). Otherwise it is held.
+ */
+function kieranHelps(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+  if (plan && wantedSwap(state, me, plan, { trapped: isTrapped(state, me) }) !== null) return true;
+  const played = applyAction(state, {
+    type: 'UseTrainer',
+    player: me,
+    cardId: state.players[me].hand.find((id) => CARD_DB[id].name === 'Kieran')!,
+  });
+  // (With an empty Bench the damage is the only mode, and is taken without asking.)
+  const modes = played.pendingChoice?.options.length;
+  const boosted = modes
+    ? applyAction(played, { type: 'ResolveChoice', player: me, picks: [modes - 1] })
+    : played;
+  const target = state.players[other(me)].active;
+  const knocksOut = (at: GameState) =>
+    !!target &&
+    usableAttacks(state, me).some(
+      (entry) => estimateAttackDamage(at, me, entry, 'active') >= remainingHp(target, state),
+    );
+  return !knocksOut(state) && knocksOut(boosted);
+}
+
+/**
  * The Trainers in hand the bot may play now: only ones the rules currently allow (Supporter/Stadium limits,
  * first-turn Supporter ban). Items and Supporters whose effect isn't implemented yet would just be thrown
  * away. (Switch and Energy Switch need a plan the bot doesn't have yet, so it keeps them.)
@@ -1153,6 +1275,7 @@ function playableTrainers(
     if (CARD_DB[id].name === 'Switch') {
       return !set && !!plan && switchTarget(state, me, plan) !== null;
     }
+    if (CARD_DB[id].name === 'Kieran' && !kieranHelps(state, me, plan)) return false;
     // A card that costs discards waits until that many can be spared.
     if (!canSpare(state, me, rulesFor(plan), id) && !handLostAnyway(state, me, plan)) return false;
     if (searchForLater(state, me, plan, id)) return false;
