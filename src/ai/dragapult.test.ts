@@ -1,14 +1,22 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
-import { applyAction } from '../engine/actions';
+import { applyAction, createInitialState } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { OPPONENT_DECKS } from '../opponents';
-import { advanceTo, mainState, makeMon, withActive, withBench, withHand } from '../engine/testUtils';
+import {
+  advanceTo,
+  mainState,
+  makeMon,
+  withActive,
+  withBench,
+  withHand,
+} from '../engine/testUtils';
 import type { GameState, PokemonInPlay } from '../engine/types';
-import { chooseAction } from './bot';
-import { keyRecovery } from './keyAttack';
+import { chooseAction, chooseSetupAction } from './bot';
+import { keyEvolutionAllowed, keyRecovery } from './keyAttack';
+import { bestLine } from './koPlan';
 import { boardRecovery, planFor } from './plan';
-import { trainerPriority } from './situation';
+import { trainersToPlay, trainerPriority } from './situation';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
 const FIRE = named('Fire Energy');
@@ -20,7 +28,12 @@ const mon = (name: string, energy: string[] = []): PokemonInPlay =>
 
 const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
 /** The bot's 3rd turn, playing Dragapult against Mega Lucario, with this board, hand and discard pile. */
-function game(active: PokemonInPlay, bench: PokemonInPlay[], hand: string[], discard: string[]): GameState {
+function game(
+  active: PokemonInPlay,
+  bench: PokemonInPlay[],
+  hand: string[],
+  discard: string[],
+): GameState {
   let state = structuredClone(advanceTo(mainState('bot'), 5));
   while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
   state.deckNames = { bot: 'Dragapult', player: 'Mega Lucario' };
@@ -43,7 +56,8 @@ function stretcherTakes(state: GameState): string {
   let next = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: STRETCHER });
   const before = next.players.bot.hand.slice();
   next = applyAction(next, chooseAction(next, 'bot'));
-  const gained = next.players.bot.hand.find((id, i) => before[i] !== id) ?? next.players.bot.hand.at(-1)!;
+  const gained =
+    next.players.bot.hand.find((id, i) => before[i] !== id) ?? next.players.bot.hand.at(-1)!;
   return CARD_DB[gained].name;
 }
 
@@ -51,11 +65,12 @@ const plays = (state: GameState) => trainerPriority(state, 'bot', STRETCHER, tru
 
 describe('Dragapult: Night Stretcher (the user: setup early on, Phantom Dive, Fezandipiti ex)', () => {
   it('takes back the Dragapult ex just Knocked Out, onto a Drakloak with Fire and Psychic', () => {
-    const state = game(mon('Drakloak', [FIRE, PSYCHIC]), [mon('Munkidori', [DARKNESS])], [STRETCHER], [
-      named('Dragapult ex'),
-      named('Dreepy'),
-      FIRE,
-    ]);
+    const state = game(
+      mon('Drakloak', [FIRE, PSYCHIC]),
+      [mon('Munkidori', [DARKNESS])],
+      [STRETCHER],
+      [named('Dragapult ex'), named('Dreepy'), FIRE],
+    );
     const plan = planFor(state, 'bot')!;
     expect(CARD_DB[keyRecovery(state, 'bot', plan)!].name).toBe('Dragapult ex');
     expect(plays(state)).toBe(true);
@@ -63,11 +78,12 @@ describe('Dragapult: Night Stretcher (the user: setup early on, Phantom Dive, Fe
   });
 
   it('takes back the Energy that completes Phantom Dive with the turn attachment', () => {
-    const state = game(mon('Dragapult ex', [FIRE]), [mon('Drakloak'), mon('Drakloak')], [STRETCHER], [
-      named('Dreepy'),
-      PSYCHIC,
-      FIRE,
-    ]);
+    const state = game(
+      mon('Dragapult ex', [FIRE]),
+      [mon('Drakloak'), mon('Drakloak')],
+      [STRETCHER],
+      [named('Dreepy'), PSYCHIC, FIRE],
+    );
     expect(plays(state)).toBe(true);
     expect(stretcherTakes(state)).toBe('Psychic Energy');
   });
@@ -86,10 +102,12 @@ describe('Dragapult: Night Stretcher (the user: setup early on, Phantom Dive, Fe
   });
 
   it('takes back Fezandipiti ex after a Knock Out, to draw with Flip the Script', () => {
-    const state = game(mon('Dragapult ex', [FIRE, PSYCHIC]), [mon('Drakloak')], [STRETCHER], [
-      named('Fezandipiti ex'),
-      DARKNESS,
-    ]);
+    const state = game(
+      mon('Dragapult ex', [FIRE, PSYCHIC]),
+      [mon('Drakloak')],
+      [STRETCHER],
+      [named('Fezandipiti ex'), DARKNESS],
+    );
     state.knockedOutTurn = { ...state.knockedOutTurn, bot: state.turnNumber - 1 };
     expect(plays(state)).toBe(true);
     expect(stretcherTakes(state)).toBe('Fezandipiti ex');
@@ -98,7 +116,12 @@ describe('Dragapult: Night Stretcher (the user: setup early on, Phantom Dive, Fe
   it('does not count a Dragapult ex for the last Drakloak that could not attack (evolve only to attack)', () => {
     const lone = game(mon('Budew'), [mon('Drakloak')], [STRETCHER], [named('Dragapult ex')]);
     expect(boardRecovery(lone, 'bot', planFor(lone, 'bot')!)).toBeNull();
-    const two = game(mon('Budew'), [mon('Drakloak'), mon('Drakloak')], [STRETCHER], [named('Dragapult ex')]);
+    const two = game(
+      mon('Budew'),
+      [mon('Drakloak'), mon('Drakloak')],
+      [STRETCHER],
+      [named('Dragapult ex')],
+    );
     expect(CARD_DB[boardRecovery(two, 'bot', planFor(two, 'bot')!)!].name).toBe('Dragapult ex');
   });
 });
@@ -118,7 +141,12 @@ describe('Dragapult: no Dreepy or Drakloak moved Active for a Knock Out (the use
     return { moves, active: state.players.bot.active!.card.name };
   }
   const board = () => {
-    const state = game(mon('Munkidori', [DARKNESS]), [mon('Drakloak', [FIRE, PSYCHIC]), mon('Budew')], [], []);
+    const state = game(
+      mon('Munkidori', [DARKNESS]),
+      [mon('Drakloak', [FIRE, PSYCHIC]), mon('Budew')],
+      [],
+      [],
+    );
     const opponent = withActive(state, 'player', mon('Dunsparce'));
     return withBench(opponent, 'player', [mon('Abra')]);
   };
@@ -135,5 +163,170 @@ describe('Dragapult: no Dreepy or Drakloak moved Active for a Knock Out (the use
     const { moves, active } = turn(state);
     expect(active).toBe('Drakloak');
     expect(moves.at(-1)!.type).toBe('Attack');
+  });
+});
+
+describe('Dragapult: the starting Active', () => {
+  const active = (opponent: string) => {
+    let state = createInitialState(7, {
+      playerDeck: deckOf(opponent),
+      botDeck: deckOf('Dragapult'),
+      deckNames: { player: opponent, bot: 'Dragapult' },
+    });
+    state = withHand(state, 'bot', ['Dreepy', 'Munkidori', 'Dunsparce', 'Budew'].map(named));
+    const action = chooseSetupAction({ ...state, firstPlayer: 'bot' }, 'bot');
+    return action?.type === 'SetActive' ? CARD_DB[action.cardId].name : null;
+  };
+
+  it('is Munkidori against Fighting attackers only', () => {
+    expect(active('Mega Lucario')).toBe('Munkidori');
+    expect(active('Mega Excadrill')).toBe('Budew');
+  });
+});
+
+describe('Dragapult: Buddy-Buddy Poffin', () => {
+  it('takes only 1 Budew, even with room for a second (the user)', () => {
+    const poffin = named('Buddy-Buddy Poffin');
+    const state = game(mon('Dreepy'), [mon('Dreepy')], [poffin], []);
+    state.turnNumber = 1; // the Budew preference is for turns 1-2
+    const searching = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: poffin });
+    const action = chooseAction(searching, 'bot');
+    const taken = action.type === 'ResolveSearch' ? action.picks : [];
+    const names = taken.map((i) => CARD_DB[searching.players.bot.deck[i]].name);
+    expect(names.filter((n) => n === 'Budew')).toHaveLength(1);
+  });
+});
+
+describe('Dragapult: the user’s turn-by-turn corrections', () => {
+  it('uses Items before Unfair Stamp shuffles them away', () => {
+    const state = game(
+      mon('Dragapult ex'),
+      [mon('Dreepy')],
+      ['Unfair Stamp', 'Poké Pad'].map(named),
+      [],
+    );
+    expect(trainersToPlay(state, 'bot', state.players.bot.hand)[0]).toBe(named('Poké Pad'));
+  });
+
+  it('leaves the last Bench space for the missing Munkidori rather than take a Dunsparce', () => {
+    const poffin = named('Buddy-Buddy Poffin');
+    const state = game(
+      mon('Dreepy'),
+      [mon('Drakloak'), mon('Dreepy'), mon('Dreepy')],
+      [poffin],
+      [],
+    );
+    const searching = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: poffin });
+    const action = chooseAction(searching, 'bot');
+    const taken = action.type === 'ResolveSearch' ? action.picks : [];
+    expect(taken.map((i) => CARD_DB[searching.players.bot.deck[i]].name)).toEqual(['Budew']);
+  });
+
+  it('puts Phantom Dive counters to bring big Pokemon to 200 HP: 5 on Mega Skarmory ex, 1 on Genesect ex', () => {
+    let state = game(mon('Dragapult ex', [FIRE, PSYCHIC]), [], [], []);
+    const skarmory = mon('Mega Skarmory ex');
+    skarmory.damageCounters = 1;
+    state = withActive(state, 'player', mon('Mega Excadrill ex'));
+    state = withBench(state, 'player', [mon('Metang'), mon('Genesect ex'), skarmory]);
+    const dive = CARD_DB[named('Dragapult ex')].attacks!.findIndex(
+      (a) => a.name === 'Phantom Dive',
+    );
+    state = applyAction(state, { type: 'Attack', player: 'bot', attackIndex: dive });
+    while (state.pendingChoice) state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.player.bench.map((p) => p.damageCounters)).toEqual([0, 1, 6]);
+  });
+
+  it('burns a Poffin that would find nothing before Unfair Stamp shuffles it back', () => {
+    const poffin = named('Buddy-Buddy Poffin');
+    const state = game(
+      mon('Dragapult ex', [FIRE, PSYCHIC]),
+      [mon('Dreepy')],
+      [named('Unfair Stamp'), poffin],
+      [],
+    );
+    state.players.bot.deck = state.players.bot.deck.filter(
+      (id) => CARD_DB[id].supertype !== 'Pokemon',
+    );
+    state.knockedOutTurn.bot = state.turnNumber - 1;
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: poffin });
+  });
+});
+
+describe('Dragapult: Darkness Energy (the user: not on the Dragapult line)', () => {
+  it('stays in hand rather than go on a Dreepy or Drakloak', () => {
+    const state = game(mon('Budew'), [mon('Dreepy'), mon('Drakloak')], [DARKNESS], []);
+    expect(chooseAction(state, 'bot').type).not.toBe('AttachEnergy');
+  });
+
+  it('stays off a Benched Dragapult ex for a Knock Out short of the game', () => {
+    const state = game(mon('Budew'), [mon('Dragapult ex')], [DARKNESS], []);
+    state.players.player.active!.damageCounters = 2;
+    expect(bestLine(state, 'bot')).toBeNull();
+    const last = structuredClone(state); // (bestLine is cached by state)
+    last.players.bot.prizes = last.players.bot.prizes.slice(0, 1);
+    expect(bestLine(last, 'bot')?.wins).toBe(true);
+  });
+
+  it('keeps a Drakloak that would need it for Jet Headbutt, but evolves one with Psychic', () => {
+    const pult = named('Dragapult ex');
+    const evolves = (energy: string[], hand: string[]) => {
+      const state = game(mon('Drakloak', energy), [mon('Drakloak')], [pult, ...hand], []);
+      return keyEvolutionAllowed(state, 'bot', planFor(state, 'bot')!, pult, 'active');
+    };
+    expect(evolves([], [DARKNESS])).toBe(false);
+    expect(evolves([PSYCHIC], [DARKNESS])).toBe(true);
+  });
+
+  it('lets a doomed Active Drakloak fall with another on the Bench, and saves a lone one', () => {
+    const pult = named('Dragapult ex');
+    const evolves = (bench: PokemonInPlay[]) => {
+      const active = mon('Drakloak');
+      active.damageCounters = 6; // 30 HP left: Riolu can finish it, not a Dragapult ex
+      const state = game(active, bench, [pult, DARKNESS], []);
+      state.players.player.active!.energyCards = [named('Fighting Energy')];
+      return keyEvolutionAllowed(state, 'bot', planFor(state, 'bot')!, pult, 'active');
+    };
+    expect(evolves([mon('Drakloak')])).toBe(false);
+    expect(evolves([mon('Budew')])).toBe(true);
+  });
+
+  it('goes on for a Jet Headbutt that takes the last Prize', () => {
+    const pult = named('Dragapult ex');
+    const state = game(mon('Drakloak'), [mon('Drakloak')], [pult, DARKNESS], []);
+    state.players.bot.prizes = state.players.bot.prizes.slice(0, 1);
+    state.players.player.active!.damageCounters = 2; // Riolu within Jet Headbutt's 70
+    expect(keyEvolutionAllowed(state, 'bot', planFor(state, 'bot')!, pult, 'active')).toBe(true);
+    let next = state;
+    for (let step = 0; step < 6 && !next.winner; step += 1) {
+      next = applyAction(next, chooseAction(next, 'bot'));
+    }
+    expect(next.winner).toBe('bot');
+  });
+});
+
+describe('Dragapult: Rosa’s Encouragement (the user: only Fire or Psychic, onto Dragapult ex)', () => {
+  const rosa = named("Rosa's Encouragement");
+  const position = (bench: PokemonInPlay[], discard: string[]) => {
+    const state = game(mon('Dragapult ex', [FIRE, PSYCHIC]), bench, [rosa], discard);
+    state.players.player.prizes = state.players.player.prizes.slice(0, 2); // behind, so Rosa is legal
+    return state;
+  };
+
+  it('is held when it could only add Darkness, or nothing a Dragapult ex lacks', () => {
+    for (const state of [
+      position([mon('Dragapult ex')], [DARKNESS]),
+      position([], [FIRE, PSYCHIC]),
+    ]) {
+      expect(trainerPriority(state, 'bot', rosa, true)).toBeNull();
+    }
+  });
+
+  it('puts Fire and Psychic, not Darkness, on the Dragapult ex that lacks them', () => {
+    let state = position([mon('Dragapult ex')], [DARKNESS, FIRE, PSYCHIC]);
+    expect(trainerPriority(state, 'bot', rosa, true)).not.toBeNull();
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: rosa });
+    while (state.pendingChoice) state = applyAction(state, chooseAction(state, 'bot'));
+    const on = state.players.bot.bench[0].energyCards.map((id) => CARD_DB[id].name).sort();
+    expect(on).toEqual(['Fire Energy', 'Psychic Energy']);
   });
 });

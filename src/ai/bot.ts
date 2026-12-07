@@ -430,6 +430,19 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   choices.sort(
     (a, b) => score(a.cardId, copyOf.get(a.index)) - score(b.cardId, copyOf.get(b.index)),
   );
+  // A search preference's `upTo`: no more of it once that many are in play, held (a search to hand) or picked.
+  const capped = (cardId: string) =>
+    !!plan?.priorities?.search?.some((entry) => {
+      if (entry.upTo === undefined || !matches(plan, entry.card, cardId)) return false;
+      if (entry.from && !entry.from.includes(search.source)) return false;
+      const side = state.players[me];
+      const names = [
+        ...[side.active, ...side.bench].flatMap((p) => (p ? [p.card.name] : [])),
+        ...(toHand ? side.hand : []).map((id) => CARD_DB[id].name),
+        ...picks.map((i) => CARD_DB[side.deck[i]].name),
+      ];
+      return names.filter((name) => name === CARD_DB[cardId].name).length >= entry.upTo;
+    });
   for (const choice of choices) {
     if (picks.length >= max) break;
     if (!choice.valid) continue;
@@ -445,6 +458,18 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
       !free &&
       picks.length >= searchLimits(state, search).min &&
       overfilled(state, me, plan, choice.cardId, picks, search.destination)
+    ) {
+      continue;
+    }
+    if (plan && picks.length >= searchLimits(state, search).min && capped(choice.cardId)) continue;
+    // The user: a Pokemon off the board plan leaves a Bench space for each board piece still missing.
+    if (
+      plan?.keyAttack &&
+      search.destination === 'bench' &&
+      picks.length >= searchLimits(state, search).min &&
+      boardWant(boardSlots(plan, state, me), CARD_DB[choice.cardId]) === null &&
+      state.players[me].benchLimit - state.players[me].bench.length - picks.length <=
+        boardSlots(plan, state, me).filter((slot) => slot.occupant === null).length
     ) {
       continue;
     }
@@ -1710,10 +1735,22 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   const trainer = spendable[0];
   // A dead Item is burned before a Supporter that might shuffle the hand away (or when nothing else is left).
-  const burn =
-    !trainer || CARD_DB[trainer].subtypes?.includes('Supporter')
-      ? cardToBurn(state, me, plan)
+  // The user: with the hand about to be shuffled away, a free search is played first even if it finds nothing.
+  const lost =
+    plan?.keyAttack && trainer && purposesOf(trainer).includes('shuffleDraw')
+      ? player.hand.find(
+          (id) =>
+            CARD_DB[id].subtypes?.includes('Item') &&
+            purposesOf(id).includes('search') &&
+            !(CARD_DB[id].name in DISCARD_COST) &&
+            canPlayTrainer(state, me, id),
+        )
       : null;
+  const burn =
+    lost ??
+    (!trainer || CARD_DB[trainer].subtypes?.includes('Supporter')
+      ? cardToBurn(state, me, plan)
+      : null);
   if (burn && maySpend(state, me, plan, burn))
     return { type: 'UseTrainer', player: me, cardId: burn };
   if (trainer) {

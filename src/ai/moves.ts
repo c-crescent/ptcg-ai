@@ -22,6 +22,7 @@ import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engin
 import { holds, matches } from './conditions';
 import {
   keyAttackThisTurn,
+  keyEnergy,
   keyEvolutionAllowed,
   keyReady,
   keyRecovery,
@@ -33,6 +34,7 @@ import {
   attackerRank,
   boardRecovery,
   boardSlots,
+  planFor,
   boardWant,
   energyGoal,
   growsInto,
@@ -690,10 +692,34 @@ function counterTargets(
   });
 }
 
+/**
+ * The user: with no Knock Out to take, a big Pokemon is brought down to the key attack's damage (200), for a
+ * Boss's Orders to finish later: the most Prizes the counters left can get there, then the closest. Null: none.
+ */
+function bigSetup(
+  state: GameState,
+  me: PlayerId,
+  targets: CounterTarget[],
+  left: number,
+): number | null {
+  const plan = planFor(state, me);
+  const reach = state.players[me].active?.card.attacks?.find(
+    (attack) => attack.name === plan?.keyAttack?.attack,
+  )?.damage;
+  if (!reach || targets.some((target) => target.need <= left)) return null;
+  const short = (target: CounterTarget) => Math.ceil((target.hp - reach) / 10);
+  const rank = (target: CounterTarget) =>
+    short(target) <= left ? 1000 + target.prizes * 100 - short(target) : -short(target);
+  const big = targets.filter((target) => target.hp > reach);
+  return big.sort((a, b) => rank(b) - rank(a))[0]?.index ?? null;
+}
+
 /** Phantom Dive's counters, one at a time (Benched Pokemon only). */
 function counterPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
   const left = Number(choice.data?.left ?? 0);
-  const index = left > 0 ? bestCounterTarget(counterTargets(state, me, choice, 0), left) : null;
+  const targets = counterTargets(state, me, choice, 0);
+  const index =
+    left > 0 ? (bigSetup(state, me, targets, left) ?? bestCounterTarget(targets, left)) : null;
   return index === null ? leastWasted(state, me, choice) : [index];
 }
 
@@ -904,8 +930,14 @@ function rosaPick(
   choice: PendingChoice,
 ): { energy: number[] | null; target: number[] | null } {
   const side = state.players[me];
+  // The user: a key-attack deck gives it only the key attack's types (not Darkness), and only to its key attacker.
+  const plan = planFor(state, me);
+  const keyed = plan?.keyAttack ? plan : null;
+  const fits = (cardId: string) => !keyed || keyEnergy(keyed, cardId);
   const stage2 = [side.active, ...side.bench].flatMap((pokemon, at) =>
-    pokemon && pokemon.card.subtypes?.includes('Stage 2')
+    pokemon &&
+    pokemon.card.subtypes?.includes('Stage 2') &&
+    (!keyed || pokemon.card.name === keyed.keyAttack!.pokemon)
       ? [{ pokemon, slot: at === 0 ? ('active' as const) : at - 1 }]
       : [],
   );
@@ -923,7 +955,14 @@ function rosaPick(
     let found: { picks: number[]; slot: 'active' | number; key: number[] } | null = null;
     for (const set of sets) {
       for (const { pokemon, slot } of stage2) {
-        const key = [dearest(pokemon, set.cards), slot === 'active' ? 0 : 1, -set.cards.length];
+        // (One the cards bring nothing comes last: not onto a Dragapult ex that is ready already.)
+        const idle = dearest(pokemon, set.cards) < dearest(pokemon, []) ? 0 : 1;
+        const key = [
+          idle,
+          dearest(pokemon, set.cards),
+          slot === 'active' ? 0 : 1,
+          -set.cards.length,
+        ];
         if (!found || lexLess(key, found.key)) found = { picks: set.picks, slot, key };
       }
     }
@@ -931,9 +970,11 @@ function rosaPick(
   };
   if (choice.handler === 'rosaEnergy') {
     const options = choice.options.flatMap((option, index) =>
-      option.kind === 'discard' ? [{ index, cardId: option.cardId }] : [],
+      option.kind === 'discard' && fits(option.cardId) ? [{ index, cardId: option.cardId }] : [],
     );
-    const sets: { cards: string[]; picks: number[] }[] = [];
+    const sets: { cards: string[]; picks: number[] }[] = keyed
+      ? options.map((option) => ({ cards: [option.cardId], picks: [option.index] }))
+      : [];
     for (let i = 0; i < options.length; i += 1) {
       for (let j = i + 1; j < options.length; j += 1) {
         sets.push({

@@ -198,7 +198,10 @@ export interface Step {
 /** "Prefer this card": used wherever the bot must pick between cards or Pokemon. */
 export interface Preference {
   card: CardSelector;
-  /** Stop preferring it once this many are already where the choice leads (e.g. one Meganium in play). */
+  /**
+   * Stop preferring it once this many are already where the choice leads (e.g. one Meganium in play). For a
+   * search: take no more once that many are in play, held or picked.
+   */
   upTo?: number;
   when?: Condition;
   /** Only one with Energy attached (an attack's `targets`). */

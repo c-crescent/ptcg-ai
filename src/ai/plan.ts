@@ -12,8 +12,8 @@ import type {
 } from '../engine/types';
 import { isExposed } from './prizeMap';
 import { strategyFor } from './strategy/decks';
-import { holds } from './conditions';
-import { keyAttacker, keyEvolutionAllowed, keyShort } from './keyAttack';
+import { holds, matches } from './conditions';
+import { keyAttacker, keyEvolutionAllowed, keyShort, winsWith } from './keyAttack';
 import { threatTo } from './threat';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
@@ -319,7 +319,20 @@ export function attackerEnergy(
     if (!goal || isExposed(state, me, plan, pokemon)) return [];
     const now = energyOn(state, pokemon);
     return energyCards.flatMap((cardId) => {
-      if (target === 'active' && wastedOnActive(state, me, plan, cardId)) return [];
+      const wins = target === 'active' && !!plan.keyAttack && winsWith(state, me, plan, cardId);
+      if (target === 'active' && !wins && wastedOnActive(state, me, plan, cardId)) return [];
+      // The user: a reserved Energy (Darkness) goes only to who it is reserved for, not on toward Jet Headbutt,
+      // unless that wins the game.
+      const reservedFor = (plan.attach ?? []).filter(
+        (rule) => rule.card && matches(plan, rule.card, cardId),
+      );
+      if (
+        plan.keyAttack &&
+        !wins &&
+        reservedFor.length > 0 &&
+        !reservedFor.some((rule) => matches(plan, rule.to, pokemon.card.id))
+      )
+        return [];
       const then = [...now, ...energyFrom(state, pokemon, cardId)];
       const helped = goal.costs.filter((cost) => shortfall(then, cost) < shortfall(now, cost));
       const toBenchmark = goal.evolved && goal.extra && now.length < goal.benchmark;

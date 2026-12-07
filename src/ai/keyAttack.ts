@@ -1,5 +1,5 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { canEvolve } from '../engine/actions';
+import { applyAction, canEvolve } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { matches } from './conditions';
@@ -119,7 +119,12 @@ export function keyRecovery(state: GameState, me: PlayerId, plan: DeckStrategy):
     const evolveId = at.players[me].hand.find((id) => CARD_DB[id].name === card.name);
     return at.players[me].bench.some((pokemon, index) => {
       if (pokemon.card.name === card.name) return keyShort(at, me, plan, [], pokemon) === 0;
-      if (!evolveId || pokemon.card.name !== card.evolvesFrom || !canEvolve(at, me, evolveId, index)) return false;
+      if (
+        !evolveId ||
+        pokemon.card.name !== card.evolvesFrom ||
+        !canEvolve(at, me, evolveId, index)
+      )
+        return false;
       return keyShort(at, me, plan, [], { ...pokemon, card: CARD_DB[evolveId] }) === 0;
     });
   };
@@ -131,7 +136,10 @@ export function keyRecovery(state: GameState, me: PlayerId, plan: DeckStrategy):
     tried.add(found.name);
     const basicEnergy = found.supertype === 'Energy' && !!found.subtypes?.includes('Basic');
     if (!basicEnergy && found.name !== card.name) continue;
-    const taken = { ...state, players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } } };
+    const taken = {
+      ...state,
+      players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } },
+    };
     if (reach(taken)) return id;
   }
   return null;
@@ -155,6 +163,28 @@ function drawerLeft(
 }
 
 /**
+ * Whether this Energy on the Active, evolved into the key attacker first if it can be, wins the game with an attack
+ * this turn (the user: Darkness for a Jet Headbutt that takes the last Prize).
+ */
+export function winsWith(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+): boolean {
+  const found = keyAttacker(state, me, plan);
+  if (!found) return false;
+  let next = found.evolve
+    ? applyAction(state, { type: 'Evolve', player: me, cardId: found.evolve, target: 'active' })
+    : state;
+  next = applyAction(next, { type: 'AttachEnergy', player: me, cardId, target: 'active' });
+  return (found.pokemon.card.attacks ?? []).some(
+    (_, attackIndex) =>
+      applyAction(next, { type: 'Attack', player: me, attackIndex }).winner === me,
+  );
+}
+
+/**
  * Whether to evolve into the key attacker (`evolveOnlyToAttack`): freely while another drawing Pokemon (`keepOne`)
  * stays in play; the last one only when the evolved Pokemon can use the key attack this turn (the Active, with the
  * manual attachment), otherwise it would lose the last draw for nothing.
@@ -168,19 +198,35 @@ export function keyEvolutionAllowed(
 ): boolean {
   if (!plan.keyAttack?.evolveOnlyToAttack || CARD_DB[cardId].name !== plan.keyAttack.pokemon)
     return true;
-  // Option 2 (the user's): only the last drawing Pokemon (Drakloak) is held back; with another left, evolve.
-  if (drawerLeft(state, me, plan, target)) return true;
-  if (target !== 'active') return false;
-  const active = state.players[me].active;
-  if (!active) return false;
+  const { active, bench, hand } = state.players[me];
   // The Active drawer falls next turn anyway, and evolved it would not: it evolves (+0.7 against Mega Lucario; the
   // last Drakloak, alone in play, held Dragapult ex in hand and lost the game to Bench-out).
-  const evolved = { ...active, card: CARD_DB[cardId] };
-  if (
+  const evolved = active && { ...active, card: CARD_DB[cardId] };
+  // (The user: with a Drakloak left on the Bench, the Active one may be sacrificed instead.)
+  const another = drawerLeft(state, me, plan, target);
+  const saved =
+    !another &&
+    target === 'active' &&
+    !!evolved &&
     threatTo(state, me, active) >= remainingHp(active, state) &&
-    threatTo(state, me, evolved) < remainingHp(evolved, state)
-  )
-    return true;
+    threatTo(state, me, evolved) < remainingHp(evolved, state);
+  // The user: one that would need the reserved Energy (Darkness) for Jet Headbutt stays a Drakloak, to draw.
+  const attached = (target === 'active' ? active : bench[target])?.energyCards ?? [];
+  const inHand = target === 'active' && !state.turnFlags.energyAttached ? hand : [];
+  const reserved = (id: string) =>
+    (plan.attach ?? []).some((rule) => rule.card && matches(plan, rule.card, id));
+  const needsReserved =
+    ![...attached, ...inHand].some((id) => keyEnergy(plan, id)) &&
+    [...attached, ...inHand].some(reserved);
+  if (needsReserved && !saved) {
+    return (
+      target === 'active' && inHand.some((id) => reserved(id) && winsWith(state, me, plan, id))
+    );
+  }
+  // Option 2 (the user's): only the last drawing Pokemon (Drakloak) is held back; with another left, evolve.
+  if (another) return true;
+  if (target !== 'active' || !active) return false;
+  if (saved) return true;
   return keyAttackThisTurn(state, me, plan, { ...active, card: CARD_DB[cardId] });
 }
 

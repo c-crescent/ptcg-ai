@@ -271,6 +271,10 @@ const STALL_GUST = 2.5;
 export const DISCARD_COST: Record<string, number> = { 'Ultra Ball': 2, 'Secret Box': 3 };
 const costsDiscards = (cardId: string) => CARD_DB[cardId].name in DISCARD_COST;
 
+/** Where a card goes by what it does to the hand: other Items, then one that shuffles it (Unfair Stamp), then Supporters. */
+const handOrder = (cardId: string) =>
+  isSupporter(cardId) ? 2 : purposesOf(cardId).includes('shuffleDraw') ? 1 : 0;
+
 /** The order to play Trainers in: Items first (a new hand would lose them), each by what is called for. */
 export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): string[] {
   return hand
@@ -280,7 +284,7 @@ export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): 
     })
     .sort(
       (a, b) =>
-        Number(isSupporter(a.cardId)) - Number(isSupporter(b.cardId)) ||
+        handOrder(a.cardId) - handOrder(b.cardId) ||
         // A free search may find what a paid one would have been spent on.
         Number(costsDiscards(a.cardId)) - Number(costsDiscards(b.cardId)) ||
         a.priority - b.priority,

@@ -467,6 +467,19 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     const front = at.players[me].active;
     return !!front && front.instanceId !== before && guarded.includes(front.card.name);
   };
+  // The user: a reserved Energy (Darkness) goes off whom it is reserved for only to win, or to pay a retreat.
+  const misplaces = (steps: Action[]) =>
+    !!plan?.keyAttack &&
+    steps.some((step) => {
+      if (step.type !== 'AttachEnergy') return false;
+      if (step.target === 'active' && steps.some((later) => later.type === 'Retreat')) return false;
+      const { active, bench } = clear.players[me];
+      const onto = step.target === 'active' ? active! : bench[step.target];
+      const rules = (plan.attach ?? []).filter(
+        (rule) => rule.card && matches(plan, rule.card, step.cardId),
+      );
+      return rules.length > 0 && !rules.some((rule) => matches(plan, rule.to, onto.card.id));
+    });
   let found: Line | null = null;
   let plain = 0; // the most without gusting
   const gusting: Line[] = [];
@@ -498,7 +511,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     for (const { position: at, results } of tried) {
       for (const { slot, prizes, wins } of results) {
         if (prizes === 0) continue;
-        if (!wins && exposes(at.state)) continue;
+        if (!wins && (exposes(at.state) || misplaces(at.steps))) continue;
         const used: (GustSource | null)[] = slot === 'active' ? [null] : sources;
         for (const source of used) {
           const line: Line = {

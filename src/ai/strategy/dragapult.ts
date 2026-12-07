@@ -14,6 +14,16 @@ const fezandipitiBack: Condition = {
   ],
 };
 
+/** The user: Rosa's Encouragement only to put a Fire or Psychic onto a Dragapult ex that lacks it. */
+const rosaHelps: Condition = {
+  any: (['Fire', 'Psychic'] as const).map((type) => ({
+    all: [
+      { count: { kind: 'Basic Energy', type }, in: 'discard' },
+      { energyOn: 'Dragapult ex', type, min: 0, max: 0 },
+    ],
+  })),
+};
+
 /**
  * Dragapult, v2: learned from self-play against Mega Lucario and Mega Excadrill (see docs/ai/dragapult-tuning.md),
  * then tuned against Mega Lucario over 4000-game paired runs (docs/ai/dragapult-vs-lucario-log.md). Two Dreepy
@@ -120,16 +130,8 @@ export const dragapult: DeckStrategy = {
       // The user: also to fire Phantom Dive this turn, if a Drakloak is left after the evolution.
       when: { any: [{ not: { settingUp: true } }, { accelerationAttacks: true }] },
     },
-    {
-      card: "Rosa's Encouragement",
-      use: 'prefer',
-      when: {
-        all: [
-          { count: 'Dragapult ex', in: 'play' },
-          { count: { kind: 'Basic Energy' }, in: 'discard' },
-        ],
-      },
-    },
+    { card: "Rosa's Encouragement", use: 'only', when: rosaHelps },
+    { card: "Rosa's Encouragement", use: 'prefer', when: rosaHelps },
     // The user: Night Stretcher is reserved for important setup early on, or for Phantom Dive (the Energy, or the
     // Dragapult ex just Knocked Out), and can bring Fezandipiti ex back to draw. (It was played whenever the discard
     // pile held anything: 166 of 253 Fire and Psychic Energy taken back sat in hand at the end of the turn.)
@@ -261,6 +263,8 @@ export const dragapult: DeckStrategy = {
       },
       {
         card: 'Budew',
+        // The user: only 1 is searched for.
+        upTo: 1,
         // The user: Budew is searched for with Buddy-Buddy Poffin and Poké Pad, not Ultra Ball. Poké Pad measured
         // worse (-1.6 / -0.8 against Poffin alone), so only Poffin for now.
         from: ['Buddy-Buddy Poffin'],
@@ -274,9 +278,19 @@ export const dragapult: DeckStrategy = {
       },
     ],
     // Guide: "one of the best users of Budew's Itchy Pollen, which prevents Items and slows down the opponent".
-    // Munkidori comes first when it is in the opening hand (part of +1.9 against Mega Lucario: it survives a Fighting
-    // attack and attacks back), and Budew still leads early by retreating into it (`earlyLead`).
-    setupActive: [{ card: 'Munkidori' }, { card: 'Budew' }, { card: 'Dreepy' }],
+    // The user's order: Budew, Dunsparce (free retreat, can be sacrificed), Munkidori, Dreepy; Munkidori ahead of
+    // all against Fighting attackers (it resists them). Not measured.
+    setupActive: [
+      {
+        card: 'Munkidori',
+        // `main`: a stray Fighting Basic (Mega Excadrill's Drilbur) doesn't count.
+        when: { count: { type: 'Fighting' }, in: 'remaining', of: 'opponent', main: true },
+      },
+      { card: 'Budew' },
+      { card: 'Dunsparce' },
+      { card: 'Munkidori' },
+      { card: 'Dreepy' },
+    ],
   },
   attacks: [
     {
