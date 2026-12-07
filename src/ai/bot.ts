@@ -11,6 +11,9 @@ import {
   benchedEnergy,
   porygonFinish,
   porygonPick,
+  crowdsMurkrow,
+  refillBench,
+  refillPick,
   drainsDeck,
   evolveTargets,
   heldForGiovanni,
@@ -1174,6 +1177,7 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       !isDeadCard(state, me, plan, CARD_DB[id]) &&
       !noMoreOf(state, me, plan, CARD_DB[id].name) &&
       !heldBack(state, me, plan, CARD_DB[id]) &&
+      !crowdsMurkrow(state, me, id) &&
       !spent(id),
   );
   const wanted = allowed
@@ -1555,7 +1559,15 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
 }
 
 export function greedyAction(state: GameState, me: PlayerId): Action {
+  const refill = refillPick(state, me);
+  if (refill) return refill;
   const action = pickAction(state, me);
+  // Before the turn ends: an empty Bench loses to one Knock Out (not asked when the attack wins).
+  if (action.type === 'Attack' || action.type === 'EndTurn') {
+    const next = applyAction(state, action);
+    const filling = next.winner === me ? null : refillBench(state, me);
+    if (filling) return filling;
+  }
   if (action.type === 'Retreat' && !action.discardEnergy) return payRetreat(state, action);
   if (action.type === 'UseAbility' && action.target === 'active')
     return powerFirst(state, me) ?? action;

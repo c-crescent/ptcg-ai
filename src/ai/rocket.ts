@@ -4,6 +4,7 @@ import { stadiumEffectUnavailableReason } from '../engine/abilities';
 import { energyOn, retreatCostOf } from '../engine/passives';
 import { estimateAttackDamage } from '../engine/effects';
 import { holds } from './conditions';
+import { searchChoices } from '../engine/search';
 import { veilWanted } from './strategy/rocketHonchkrow';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { bestPayable } from './moves';
@@ -524,4 +525,69 @@ export function heldForGiovanni(state: GameState, me: PlayerId, index: number): 
   const line = (p: PokemonInPlay) => p.card.name === PORYGON || p.card.name === PORYGON2;
   const { bench } = state.players[me];
   return line(bench[index]) && bench.filter(line).length === 1;
+}
+
+const MURKROW = "Team Rocket's Murkrow";
+const PROTON = "Team Rocket's Proton";
+const isBasic = (id: string) => CARD_DB[id].supertype === 'Pokemon' && !CARD_DB[id].evolvesFrom;
+/** Which Basic to bring first to an empty Bench. */
+const basicRank = (id: string) => [MURKROW, PORYGON].indexOf(CARD_DB[id].name) + 1 || 3;
+
+/**
+ * The user: every Basic is benched, as long as spaces stay for the Murkrow not Prized (those in hand or deck).
+ * An empty Bench takes anyone.
+ */
+export function crowdsMurkrow(state: GameState, me: PlayerId, cardId: string): boolean {
+  const { hand, deck, bench, benchLimit } = state.players[me];
+  if (planFor(state, me)?.deck !== "Rocket's Honchkrow" || bench.length === 0) return false;
+  if (CARD_DB[cardId].name === MURKROW) return false;
+  const coming = [...hand, ...deck].filter((id) => CARD_DB[id].name === MURKROW).length;
+  return benchLimit - bench.length - 1 < coming;
+}
+
+/**
+ * The user: no turn ends with an empty Bench while a card can still fill it. The next move toward that: a Basic
+ * from hand, else Proton, Poke Pad, Night Stretcher, or Transceiver / Petrel for one of those.
+ */
+export function refillBench(state: GameState, me: PlayerId): Action | null {
+  const { hand, deck, discard, bench } = state.players[me];
+  if (planFor(state, me)?.deck !== "Rocket's Honchkrow" || bench.length > 0) return null;
+  if (state.phase !== 'main' || state.turn !== me) return null;
+  const held = hand.find(isBasic);
+  if (held) return { type: 'PlayBasicToBench', player: me, cardId: held };
+  const findable = deck.some(isBasic);
+  const protonLeft = deck.some((id) => CARD_DB[id].name === PROTON);
+  const outs: [string, boolean][] = [
+    [PROTON, findable],
+    ['Poké Pad', findable],
+    ['Night Stretcher', discard.some(isBasic)],
+    [TRANSCEIVER, findable && protonLeft && !state.turnFlags.supporterPlayed],
+    [PETREL, findable && deck.some((id) => CARD_DB[id].name === 'Poké Pad')],
+  ];
+  for (const [name, useful] of outs) {
+    const cardId = useful
+      ? hand.find((id) => CARD_DB[id].name === name && canPlayTrainer(state, me, id))
+      : undefined;
+    if (cardId) return { type: 'UseTrainer', player: me, cardId };
+  }
+  return null;
+}
+
+/** With an empty Bench and no Basic in hand, what Proton, the Poke Pad or Night Stretcher takes: Basics. */
+export function refillPick(state: GameState, me: PlayerId): Action | null {
+  const { hand, bench } = state.players[me];
+  if (planFor(state, me)?.deck !== "Rocket's Honchkrow") return null;
+  if (bench.length > 0 || hand.some(isBasic)) return null;
+  const { pendingSearch: search, pendingChoice: choice } = state;
+  if (search && (search.source === PROTON || search.source === 'Poké Pad')) {
+    const picks = searchChoices(state, search)
+      .filter((found) => found.valid && isBasic(found.cardId))
+      .sort((a, b) => basicRank(a.cardId) - basicRank(b.cardId))
+      .slice(0, search.max)
+      .map((found) => found.index);
+    return picks.length > 0 ? { type: 'ResolveSearch', player: me, picks } : null;
+  }
+  if (choice?.source !== 'Night Stretcher') return null;
+  const index = choice.options.findIndex((o) => o.kind === 'discard' && isBasic(o.cardId));
+  return index < 0 ? null : { type: 'ResolveChoice', player: me, picks: [index] };
 }

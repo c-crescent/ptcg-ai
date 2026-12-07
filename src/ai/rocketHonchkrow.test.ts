@@ -155,6 +155,8 @@ describe("Rocket's Honchkrow bot", () => {
     const state = withActive(table([], 'Mega Lucario ex'), 'bot', murkrow);
     // (A closed list, so no Veil target: the filler deck holds Abra.)
     delete state.deckLists;
+    // A third Pokemon: on a thin board both are worth having.
+    state.players.bot.bench.push(makeMon(named("Team Rocket's Murkrow")));
     state.players.bot.deck = [
       ...supporters('Proton', 'Ariana'),
       id("Team Rocket's Porygon"),
@@ -431,5 +433,32 @@ describe("Rocket's Honchkrow bot", () => {
     expect(names(play(veiled(supporters('Ariana'), [])))).toContain(krow);
     const attack = veiled(supporters('Giovanni', 'Giovanni'), [id("Team Rocket's Energy")]);
     expect(chooseAction(attack, 'bot')).toMatchObject({ type: 'Evolve', target: 'active' });
+  });
+
+  it('fills an empty Bench before the turn ends, with whatever can', () => {
+    const lone = (hand: string[], deck: string[], discard: string[] = []) => {
+      const state = table(hand, 'Mega Lucario ex');
+      state.players.bot.bench = [];
+      state.players.bot.deck = deep(deck);
+      state.players.bot.discard = discard;
+      return play(state).players.bot.bench.map((p) => p.card.name);
+    };
+    const articuno = "Team Rocket's Articuno";
+    expect(lone([id('Poké Pad')], [id(articuno)])).toEqual([articuno]);
+    expect(lone([id('Night Stretcher')], [], [id("Team Rocket's Porygon")])).toEqual([
+      "Team Rocket's Porygon",
+    ]);
+    expect(lone(supporters('Proton'), [id(articuno)])).toEqual([articuno]);
+  });
+
+  it('keeps Bench spaces for the Murkrow still to come', () => {
+    const state = table([id("Team Rocket's Porygon"), id("Team Rocket's Articuno")], 'Solrock');
+    state.players.bot.bench = [
+      makeMon(named("Team Rocket's Murkrow")),
+      makeMon(named("Team Rocket's Murkrow")),
+    ];
+    // 3 spaces, 2 Murkrow left: one other Basic only.
+    state.players.bot.deck = deep([id("Team Rocket's Murkrow"), id("Team Rocket's Murkrow")]);
+    expect(play(state).players.bot.bench).toHaveLength(3);
   });
 });

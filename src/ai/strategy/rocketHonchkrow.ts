@@ -26,6 +26,9 @@ const none = (card: string, where: 'hand' | 'play'): Condition => ({
 
 const murkrowLeft: Condition = { count: MURKROW, in: 'deck' };
 
+/** Fewer than 3 Pokemon in play: any Basic is worth fetching, Murkrow or not. */
+const thinBoard: Condition = { count: { kind: 'Pokemon' }, in: 'play', max: 2 };
+
 /** Proton can be played now and still has Murkrow to find. */
 const protonPending: Condition = { all: [{ canPlay: PROTON }, murkrowLeft] };
 
@@ -161,7 +164,7 @@ export const rocketHonchkrow: DeckStrategy = {
     { card: ['Poké Pad', 'Night Stretcher'], use: 'never', when: protonPending },
     { card: PROTON, use: 'prefer', when: protonFirst },
     // With no Murkrow left to find, Petrel and the others go first.
-    { card: PROTON, use: 'fallback', when: { not: murkrowLeft } },
+    { card: PROTON, use: 'fallback', when: { not: { any: [murkrowLeft, thinBoard] } } },
     // She draws to 8: already worth it with 6 cards in hand.
     {
       card: ARIANA,
@@ -220,7 +223,7 @@ export const rocketHonchkrow: DeckStrategy = {
         card: PROTON,
         first: true,
         from: [TRANSCEIVER],
-        when: { all: [{ turn: { max: 2 } }, murkrowLeft] },
+        when: { all: [{ turn: { max: 2 } }, { any: [murkrowLeft, thinBoard] }] },
       },
       // Deceit: Proton while there are Murkrow to find, else Ariana to draw, else Archer. Never Giovanni.
       { card: PROTON, first: true, from: ['Deceit'], when: murkrowLeft },
@@ -263,8 +266,8 @@ export const rocketHonchkrow: DeckStrategy = {
       { card: 'Night Stretcher', from: [PETREL] },
       { card: TRANSCEIVER, from: [PETREL] },
       { card: 'Brave Bangle', upTo: 0, from: [PETREL], when: { not: bangleUsable } },
-      // Articuno is not worth a search unless its Veil is wanted.
-      { card: ARTICUNO, upTo: 0, when: { not: veilWanted } },
+      // Articuno is not worth a search unless its Veil is wanted or the board is thin.
+      { card: ARTICUNO, upTo: 0, when: { not: { any: [veilWanted, thinBoard] } } },
     ],
   },
 };
