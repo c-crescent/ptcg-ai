@@ -75,8 +75,26 @@ const giovanniInHand = (state: GameState, me: PlayerId) =>
     (id) => CARD_DB[id].name === GIOVANNI && canPlayTrainer(state, me, id),
   );
 
+/** Miracle Headset played to take Giovanni back from the discard pile, or null. */
+function headsetGiovanni(state: GameState, me: PlayerId): Reached | null {
+  const { hand, discard } = state.players[me];
+  const cardId = hand.find((id) => CARD_DB[id].name === 'Miracle Headset');
+  if (!cardId || !discard.some((id) => CARD_DB[id].name === GIOVANNI)) return null;
+  const play: Action = { type: 'UseTrainer', player: me, cardId };
+  const asked = after(state, play);
+  if (!asked) return null;
+  if (!asked.pendingChoice) return { state: asked, steps: [play] };
+  const pick: Action = {
+    type: 'ResolveChoice',
+    player: me,
+    picks: headsetPicks(asked.pendingChoice),
+  };
+  const next = after(asked, pick);
+  return next && { state: next, steps: [play, pick] };
+}
+
 /**
- * Every way Giovanni can be played now, from the hand or fetched by Transceiver, with and without reloading the
+ * Every way Giovanni can be played now, from the hand or fetched by Transceiver or Miracle Headset, with and without reloading the
  * hand first: the position after both switches (and after the turn's Energy onto the new Active, if that is still
  * to come), the moves to it, and which of their Benched Pokemon was gusted.
  */
@@ -87,7 +105,7 @@ export function giovanniPlays(state: GameState, me: PlayerId): (Reached & { gust
   if (players[other(me)].bench.length === 0) return [];
   const base = giovanniInHand(state, me)
     ? { state, steps: [] }
-    : transceive(state, me, (name) => name === GIOVANNI);
+    : (transceive(state, me, (name) => name === GIOVANNI) ?? headsetGiovanni(state, me));
   if (!base || !giovanniInHand(base.state, me)) return [];
   const full = reload(base, me);
   return [base, ...(full.steps.length > base.steps.length ? [full] : [])].flatMap((from) =>
@@ -185,8 +203,45 @@ const PORYGON2 = "Team Rocket's Porygon2";
 const PETREL = "Team Rocket's Petrel";
 const FACTORY = "Team Rocket's Factory";
 
+/** Night Stretcher played for the Porygon2 in the discard pile, or null. */
+function stretch(state: GameState, me: PlayerId): Reached | null {
+  const { hand, discard } = state.players[me];
+  const cardId = hand.find((id) => CARD_DB[id].name === 'Night Stretcher');
+  if (!cardId || !discard.some((id) => CARD_DB[id].name === PORYGON2)) return null;
+  const play: Action = { type: 'UseTrainer', player: me, cardId };
+  const asked = after(state, play);
+  if (!asked) return null;
+  if (!asked.pendingChoice) return { state: asked, steps: [play] };
+  const index = asked.pendingChoice.options.findIndex(
+    (o) => o.kind === 'discard' && CARD_DB[o.cardId].name === PORYGON2,
+  );
+  const pick: Action = { type: 'ResolveChoice', player: me, picks: [index] };
+  const next = index < 0 ? null : after(asked, pick);
+  return next && { state: next, steps: [play, pick] };
+}
+
+/** Night Stretcher's pick on the way to a Porygon2 Knock Out: it, when that takes more than any other card. */
+export function porygonRecover(state: GameState, me: PlayerId): Action | null {
+  const choice = state.pendingChoice;
+  if (choice?.source !== 'Night Stretcher') return null;
+  const isPorygon2 = (o: PendingChoice['options'][number]) =>
+    o.kind === 'discard' && CARD_DB[o.cardId].name === PORYGON2;
+  const index = choice.options.findIndex(isPorygon2);
+  if (index < 0) return null;
+  const take = (k: number): Action => ({ type: 'ResolveChoice', player: me, picks: [k] });
+  const taken = after(state, take(index));
+  const route = taken && porygonRoute(taken, me);
+  if (!route) return null;
+  const others = choice.options.map((option, k) => {
+    const next = isPorygon2(option) ? null : after(state, take(k));
+    return next ? worth(next, me) : 0;
+  });
+  return worth(route.state, me) > Math.max(0, ...others) ? take(index) : null;
+}
+
 /**
- * The way to a Porygon2 that can attack: it is searched for (Poke Pad, or Petrel for the Pad) and evolved into, the
+ * The way to a Porygon2 that can attack: it is searched for (Poke Pad, or Petrel for the Pad) or recovered (Night
+ * Stretcher) and evolved into, the
  * Active one, else a Benched one for Giovanni to bring up. The moves, and the position after them; the Knock Out
  * search takes it from there (Giovanni, Ignition, Brave Bangle).
  */
@@ -209,10 +264,11 @@ function porygonRoute(state: GameState, me: PlayerId): Reached | null {
     const next = after(asked, pick);
     return next && { state: next, steps: [...from.steps, play, pick] };
   };
-  let at: Reached | null = { state, steps: [] };
-  if (!held(at.state, PORYGON2)) {
-    if (!held(at.state, 'Poké Pad')) at = search(at, PETREL, 'Poké Pad');
-    at = at && search(at, 'Poké Pad', PORYGON2);
+  const start: Reached = { state, steps: [] };
+  let at: Reached | null = start;
+  if (!held(state, PORYGON2)) {
+    if (!held(state, 'Poké Pad')) at = search(start, PETREL, 'Poké Pad');
+    at = (at && search(at, 'Poké Pad', PORYGON2)) ?? stretch(state, me);
   }
   const cardId = at && held(at.state, PORYGON2);
   if (!at || !cardId) return null;

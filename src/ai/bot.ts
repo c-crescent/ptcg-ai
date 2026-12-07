@@ -11,6 +11,7 @@ import {
   benchedEnergy,
   porygonFinish,
   porygonPick,
+  porygonRecover,
   crowdsMurkrow,
   refillBench,
   refillPick,
@@ -1559,7 +1560,7 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
 }
 
 export function greedyAction(state: GameState, me: PlayerId): Action {
-  const refill = refillPick(state, me);
+  const refill = porygonRecover(state, me) ?? refillPick(state, me);
   if (refill) return refill;
   const action = pickAction(state, me);
   // Before the turn ends: an empty Bench loses to one Knock Out (not asked when the attack wins).

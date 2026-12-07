@@ -461,4 +461,45 @@ describe("Rocket's Honchkrow bot", () => {
     state.players.bot.deck = deep([id("Team Rocket's Murkrow"), id("Team Rocket's Murkrow")]);
     expect(play(state).players.bot.bench).toHaveLength(3);
   });
+
+  it('wins with a Porygon2 recovered by Night Stretcher', () => {
+    const state = withActive(
+      table([id('Night Stretcher'), id('Ignition Energy')], 'Mega Lucario ex', ['Solrock']),
+      'bot',
+      makeMon(named("Team Rocket's Porygon")),
+    );
+    state.players.bot.discard = [
+      ...Array<string>(17).fill(supporters('Archer')[0]),
+      id("Team Rocket's Murkrow"),
+      id("Team Rocket's Porygon2"),
+    ];
+    state.players.bot.prizes = state.players.bot.prizes.slice(0, 1);
+    state.players.bot.deck = deep([]);
+    expect(play(state).winner).toBe('bot');
+  });
+
+  it('takes Giovanni back with Miracle Headset for a gust Knock Out', () => {
+    const state = table(
+      [id('Miracle Headset'), ...supporters('Proton', 'Proton', 'Proton')],
+      'Mega Lucario ex',
+      ['Riolu'],
+    );
+    state.players.bot.bench = [structuredClone(state.players.bot.active!)];
+    state.players.bot.bench[0].instanceId = 'second';
+    state.players.bot.discard = supporters('Giovanni');
+    state.players.bot.deck = deep([]);
+    expect(play(state).players.player.discard).toContain(id('Riolu'));
+  });
+
+  it("pays a Basic's retreat with Ignition to bring up a Knock Out", () => {
+    const state = table(
+      [id('Ignition Energy'), ...supporters('Proton', 'Proton', 'Proton')],
+      'Solrock',
+      [],
+    );
+    state.players.bot.bench = [state.players.bot.active!];
+    state.players.bot.active = makeMon(named("Team Rocket's Articuno"));
+    state.players.bot.deck = deep([]);
+    expect(play(state).winner).toBe('bot');
+  });
 });
