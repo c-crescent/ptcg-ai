@@ -1,4 +1,12 @@
 import {
+  recoverCard,
+  trimPicks,
+  trimWorthIt,
+  vernierPicks,
+  vernierPlay,
+  vernierWorthIt,
+} from './box';
+import {
   arianaFirst,
   GIOVANNI,
   giovanniChoice,
@@ -115,7 +123,15 @@ import {
   keyTargetOrder,
   accelerateBeforeDraw,
 } from './keyAttack';
-import { bestLine, knockOutNow, lineMove, mainLine } from './koPlan';
+import {
+  bestLine,
+  crispinStep,
+  switchStep,
+  stretchStep,
+  knockOutNow,
+  lineMove,
+  mainLine,
+} from './koPlan';
 import {
   canSpare,
   forWally,
@@ -124,6 +140,7 @@ import {
   planPicks,
   energyByRule,
   earlyLead,
+  drawerSlot,
   idleSwap,
   retreatShortfall,
   retreatsFree,
@@ -435,6 +452,8 @@ function overfilled(
 export function chooseSearchAction(state: GameState, me: PlayerId): Action | null {
   const search = state.pendingSearch;
   if (!search || search.player !== me) return null;
+  const fed = crispinStep(state, me);
+  if (fed) return fed;
   const { max, min } = searchLimits(state, search);
   // A dead search is played for nothing: it takes no card.
   if (min === 0 && deadSource(state, me, planFor(state, me), search.source)) {
@@ -559,6 +578,8 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
 export function chooseAttachAction(state: GameState, me: PlayerId): Action | null {
   const held = state.pendingAttach;
   if (!held || held.player !== me) return null;
+  const fed = crispinStep(state, me);
+  if (fed) return fed;
   let index = held.cards.findIndex((_, i) => heldAttachable(held, i));
   // Of several held Energy (Crispin's), the one the attackers want most.
   const plan = planFor(state, me);
@@ -715,10 +736,13 @@ function attachTarget(state: GameState, me: PlayerId, cardId: string): 'active' 
 }
 
 /**
- * Not Rapid Vernier (like Switch, it needs a plan), and Snow Sink only on a Stadium that isn't the bot's own.
+ * Rapid Vernier only for a Knock Out, and Snow Sink on a Stadium that isn't the bot's own or to shed liabilities.
  */
 function botUsesAbility(state: GameState, me: PlayerId, key: string): boolean {
-  if (key === 'Iron Leaves ex|Rapid Vernier') return false;
+  if (key === 'Iron Leaves ex|Rapid Vernier') {
+    const found = planFor(state, me);
+    return !!found?.vernier && vernierWorthIt(state, me, found);
+  }
   // Heals all damage but discards the Energy: the bot keeps its Energy.
   if (key === 'Whimsicott|Wafting Heal') return false;
   // An on-play Ability follows the plan's `uses` rules too (Psychic Draw not into a deck-out).
@@ -733,7 +757,9 @@ function botUsesAbility(state: GameState, me: PlayerId, key: string): boolean {
     );
     if (!allowed) return false;
   }
-  if (key === 'Chien-Pao|Snow Sink') return state.stadiumOwner !== me;
+  if (key === 'Chien-Pao|Snow Sink') {
+    return state.stadiumOwner !== me || (!!plan?.trimOwnStadium && trimWorthIt(state, me));
+  }
   if (key === 'Hariyama|Heave-Ho Catcher') {
     return (
       bestLine(state, me, { heaved: true })?.source === 'heave' ||
@@ -848,6 +874,14 @@ function plannedTarget(state: GameState, me: PlayerId): number | null {
 export function chooseChoiceAction(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
   if (!choice || choice.player !== me) return null;
+  const switching = switchStep(state, me) ?? stretchStep(state, me);
+  if (switching) return switching;
+  const recovering = planFor(state, me);
+  if (choice.source === 'Night Stretcher' && recovering?.recover) {
+    const wanted = recoverCard({ ...state, pendingChoice: null }, me, recovering);
+    const index = choice.options.findIndex((o) => o.kind === 'discard' && o.cardId === wanted);
+    if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
+  }
   // A gust brings up the Pokemon it was played for.
   if (choice.handler === 'bossOrders' && choice.source !== GIOVANNI) {
     const heaved = choice.source === 'Heave-Ho Catcher';
@@ -942,6 +976,12 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
       (option) => option.kind === 'pokemon' && option.slot === slot,
     );
     if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
+  }
+  if (plan?.trimOwnStadium && choice.handler === 'benchTrim') {
+    return { type: 'ResolveChoice', player: me, picks: trimPicks(state, me, choice) };
+  }
+  if (plan?.vernier && choice.handler === 'vernierEnergy') {
+    return { type: 'ResolveChoice', player: me, picks: vernierPicks(state, me, choice) };
   }
   const planned = planPicks({ ...state, pendingChoice: null }, me, rulesFor(plan), choice);
   return { type: 'ResolveChoice', player: me, picks: planned ?? botChoicePicks(state, choice) };
@@ -1225,6 +1265,32 @@ function heldBack(state: GameState, me: PlayerId, plan: DeckStrategy, card: Card
 }
 
 /**
+ * Chien-Pao waits for a Stadium worth discarding, Iron Leaves ex for its Knock Out (`vernierPlay` benches it), and
+ * the last space of a wide Bench is Chien-Pao's.
+ */
+function boxHolds(state: GameState, me: PlayerId, plan: DeckStrategy, name: string): boolean {
+  const { bench, benchLimit, hand, deck } = state.players[me];
+  // Iron Leaves ex comes down only by `vernierPlay`, or onto an empty Bench with no other Basic to be had.
+  if (plan.vernier && name === 'Iron Leaves ex') {
+    const other = (id: string) =>
+      CARD_DB[id].name === 'Ultra Ball' ||
+      (isBasicPokemon(CARD_DB[id]) && CARD_DB[id].name !== name);
+    return bench.length > 0 || hand.some(other);
+  }
+  if (bench.length === 0) return false;
+  if (!plan.trimOwnStadium) return false;
+  if (name === 'Chien-Pao') {
+    const theirs = !!state.stadium && state.stadiumOwner !== me;
+    return !theirs && !trimWorthIt(state, me, 1);
+  }
+  return (
+    benchLimit > 5 &&
+    bench.length === benchLimit - 1 &&
+    [...hand, ...deck].some((id) => CARD_DB[id].name === 'Chien-Pao')
+  );
+}
+
+/**
  * The Basic Pokemon card to bench, if any. With a plan: what the board is missing first, then one whose
  * Ability is needed; others only while that leaves room for the rest of the board; no liability late in the
  * game unless its Ability is needed or the Bench is empty.
@@ -1249,7 +1315,8 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       !noMoreOf(state, me, plan, CARD_DB[id].name) &&
       !heldBack(state, me, plan, CARD_DB[id]) &&
       !crowdsMurkrow(state, me, id) &&
-      !spent(id),
+      !spent(id) &&
+      !boxHolds(state, me, plan, CARD_DB[id].name),
   );
   const wanted = allowed
     .flatMap((id) => {
@@ -1273,9 +1340,10 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const found = spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
   // A key-attack deck's lone Active: any Basic is benched rather than lose the game to one Knock Out, the fewest
   // Prizes first (Fezandipiti ex included; part of +0.6 against Mega Lucario, see `stranded`).
-  if (!found && plan.keyAttack && player.bench.length === 0 && state.phase === 'main') {
+  const lone = plan.keyAttack || plan.trimOwnStadium;
+  if (!found && lone && player.bench.length === 0 && state.phase === 'main') {
     return basics
-      .slice()
+      .filter((id) => !boxHolds(state, me, plan, CARD_DB[id].name))
       .sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0];
   }
   return found;
@@ -1396,6 +1464,39 @@ function kieranHelps(state: GameState, me: PlayerId, plan: DeckStrategy | null):
   return !knocksOut(state) && knocksOut(boosted);
 }
 
+/** Whether this search (tried out on a copy) takes nothing that would go into play (`searchOnlyToUse`). */
+function findsNothing(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  cardId: string,
+): boolean {
+  if (!plan?.searchOnlyToUse || !['Cyrano', 'Ultra Ball'].includes(CARD_DB[cardId].name)) {
+    return false;
+  }
+  let after = applyAction(state, { type: 'UseTrainer', player: me, cardId });
+  if (after === state) return false;
+  for (let i = 0; i < 3; i += 1) {
+    const action = chooseChoiceAction(after, me) ?? chooseSearchAction(after, me);
+    if (!action) break;
+    after = applyAction(after, action);
+  }
+  const before = [...state.players[me].hand];
+  const side = after.players[me];
+  const taken = side.hand.filter((id) => {
+    const at = before.indexOf(id);
+    if (at >= 0) before.splice(at, 1);
+    return at < 0;
+  });
+  return !taken.some((id) => {
+    if (!isBasicPokemon(CARD_DB[id])) return !heldBack(after, me, plan, CARD_DB[id]);
+    // (As if it were the only Basic held.)
+    const hand = side.hand.filter((x) => x === id || !isBasicPokemon(CARD_DB[x]));
+    const only = { ...after, players: { ...after.players, [me]: { ...side, hand } } };
+    return basicToBench(only, me) !== undefined;
+  });
+}
+
 /**
  * The Trainers in hand the bot may play now: only ones the rules currently allow (Supporter/Stadium limits,
  * first-turn Supporter ban). Items and Supporters whose effect isn't implemented yet would just be thrown
@@ -1419,6 +1520,9 @@ function playableTrainers(
     if (CARD_DB[id].name === "AZ's Tranquility") {
       return !set && !!plan?.drawer && tranquilityTarget(state, me, plan) !== null;
     }
+    if (CARD_DB[id].name === 'Night Stretcher' && plan?.recover) {
+      return recoverCard(state, me, plan) !== null;
+    }
     if (CARD_DB[id].name === 'Energy Switch') {
       return !!plan && energySwitchMove(state, me, plan) !== null;
     }
@@ -1426,6 +1530,7 @@ function playableTrainers(
     // A card that costs discards waits until that many can be spared.
     if (!canSpare(state, me, rulesFor(plan), id) && !handLostAnyway(state, me, plan)) return false;
     if (searchForLater(state, me, plan, id)) return false;
+    if (findsNothing(state, me, plan, id)) return false;
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
       (CARD_DB[id].name in TRAINER_EFFECTS &&
@@ -1595,7 +1700,8 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   if (!plan) return null;
   // Not on the first turn of the game, except to lead with the early Pokemon (Budew), even before it can attack.
   const active = state.players[me].active;
-  if (state.turnNumber === 1 && !(active && earlyLead(state, me, plan, active) !== null))
+  const toDraw = !!plan.drawerPays && drawerSlot(state, me, plan) !== null;
+  if (state.turnNumber === 1 && !toDraw && !(active && earlyLead(state, me, plan, active) !== null))
     return null;
   // An Active that can shuffle itself away for free (Abra's Teleporter) does that instead of paying a retreat, or
   // when it can't retreat at all; the promotion then brings up the Pokemon wanted.
@@ -1653,10 +1759,40 @@ export function chooseAction(state: GameState, me: PlayerId): Action {
   return greedyAction(state, me);
 }
 
+/**
+ * The retreat that keeps the game going: the Active is worth all their remaining Prizes and falls next turn, and the
+ * attack doesn't win first (`retreatLastPrizes`).
+ */
+function stepOut(state: GameState, me: PlayerId, action: Action): Action | null {
+  const plan = planFor(state, me);
+  const { active, bench } = state.players[me];
+  const left = state.players[other(me)].prizes.length;
+  if (!plan?.retreatLastPrizes || !active || state.phase !== 'main') return null;
+  if (prizeValue(state, active) < left) return null;
+  if (threatTo(state, me, active) < remainingHp(active, state)) return null;
+  if (action.type === 'Attack' && applyAction(state, action).winner === me) return null;
+  // (The one that stands up best to them, of those they can't end it with.)
+  const spare = (pokemon: PokemonInPlay) =>
+    remainingHp(pokemon, state) - threatTo(state, me, pokemon);
+  const index = bench
+    .map((pokemon, i) => ({ pokemon, i }))
+    .filter(
+      ({ pokemon, i }) =>
+        prizeValue(state, pokemon) < left && retreatUnavailableReason(state, me, i) === null,
+    )
+    .sort((a, b) => spare(b.pokemon) - spare(a.pokemon))[0]?.i;
+  if (index === undefined) return null;
+  return payRetreat(state, { type: 'Retreat', player: me, benchIndex: index });
+}
+
 export function greedyAction(state: GameState, me: PlayerId): Action {
   const refill = porygonRecover(state, me) ?? refillPick(state, me);
   if (refill) return refill;
   const action = pickAction(state, me);
+  if (action.type === 'Attack' || action.type === 'EndTurn') {
+    const back = stepOut(state, me, action);
+    if (back) return back;
+  }
   // Before the turn ends: an empty Bench loses to one Knock Out (not asked when the attack wins).
   if (action.type === 'Attack' || action.type === 'EndTurn') {
     const next = applyAction(state, action);
@@ -1751,6 +1887,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const stick = arianaPlanned(state, me, plan) ? null : rotoStickFirst(state, me);
   if (stick) return stick;
 
+  const leaves = vernierPlay(state, me, plan, () => bestLine(state, me)?.prizes ?? 0);
+  if (leaves) return leaves;
+
   // The best Knock Out of the turn, before anything is spent or discarded that it needs.
   const drawing = plan ? drawThenSwitch(state, me, plan) : null;
   if (drawing) return drawing;
@@ -1786,7 +1925,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     if (
       handAbilityName(cardId) &&
       handAbilityUnavailableReason(state, me, cardId) === null &&
-      (!plan || mayBench(state, me, plan, CARD_DB[cardId]))
+      (!plan ||
+        (mayBench(state, me, plan, CARD_DB[cardId]) && !heldBack(state, me, plan, CARD_DB[cardId])))
     ) {
       return { type: 'UseAbilityFromHand', player: me, cardId };
     }
@@ -1845,7 +1985,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // first. It goes early only when something depends on it: a Knock Out being set up, a retreat that needs it
   // paid for, or a Supporter about to shuffle it away with the rest of the hand.
   // The hand is hoarded for a hand attack (see handAttack.ts), except for the Energy the Active can't attack without.
-  const attachment = (): Action | null => {
+  const chosenAttachment = (): Action | null => {
     // Digging for a Powerful Hand Knock Out: Enriching Energy draws 4.
     const dig = digAttachment(state, me, plan);
     if (dig) return dig;
@@ -1871,6 +2011,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
     // The turn's Energy pays the retreat when it is the last one needed, so a set-up attacker can come up.
     const toRetreat = lastingFirst(player.hand).find((id) => CARD_DB[id].supertype === 'Energy');
     if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
+      return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
+    }
+    // One short of the retreat to the drawer, with nothing to attack with: the Energy pays it.
+    if (
+      toRetreat &&
+      plan?.drawerPays &&
+      retreatCostOf(state, me, active).cost - energyOn(state, active).length === 1 &&
+      drawerSlot(state, me, plan, true) !== null
+    ) {
       return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
     }
     const safe = benchedEnergy(state, me);
@@ -1926,6 +2075,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
     (!!next && purposesOf(next).includes('shuffleDraw')) ||
     // Ariana draws up to a hand size: a card out of the hand first is a card more.
     (!!next && CARD_DB[next].name === "Team Rocket's Ariana");
+  const attachment = (): Action | null => {
+    const shuffling = !!next && purposesOf(next).includes('shuffleDraw');
+    const found = chosenAttachment();
+    return plan?.noWastedEnergy ? unwasted(state, me, plan, found, shuffling) : found;
+  };
   const early = attachNow ? attachment() : digAttachment(state, me, plan);
   if (early) return early;
 
@@ -2030,6 +2184,89 @@ function pickAction(state: GameState, me: PlayerId): Action {
   return { type: 'EndTurn', player: me };
 }
 
+const PRISM_USERS = new Set([
+  "Lillie's Clefairy ex",
+  'Moltres',
+  'Passimian',
+  'Wellspring Mask Ogerpon ex',
+  'Mega Kangaskhan ex',
+]);
+
+/** Whether this attachment is no Prism Energy, or one well spent: on a Pokemon that needs it, or for an attack now. */
+function prismFits(state: GameState, me: PlayerId, found: Action & { type: 'AttachEnergy' }) {
+  if (CARD_DB[found.cardId].name !== 'Prism Energy') return true;
+  const { active, bench } = state.players[me];
+  const target = found.target === 'active' ? active! : bench[found.target];
+  const armed = { ...target, energyCards: [...target.energyCards, found.cardId] };
+  const plan = planFor(state, me)!;
+  if (prismReserved(state, me, plan)) return target.card.name === plan.prismOnly!.card;
+  return PRISM_USERS.has(target.card.name) || hasEnergyToAttack(state, armed);
+}
+
+const prismReserved = (state: GameState, me: PlayerId, plan: DeckStrategy): boolean =>
+  !!plan.prismOnly && holds(state, me, plan, plan.prismOnly.when);
+
+/**
+ * The attachment chosen, moved to the Bench when it would die with an Active that still couldn't attack or retreat,
+ * and made anyway when the hand is about to be shuffled away (`noWastedEnergy`).
+ */
+function unwasted(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  found: Action | null,
+  shuffling: boolean,
+): Action | null {
+  const { active, bench, hand } = state.players[me];
+  if (!active || state.turnFlags.energyAttached) return found;
+  if (plan.holdPrism && found?.type === 'AttachEnergy' && !prismFits(state, me, found)) {
+    const other = hand.find((id) => isBasicEnergy(id));
+    found = other ? { ...found, cardId: other } : null;
+  }
+  // With nothing else to attach, the reserved Prism goes to its Pokemon when that gives it its attack.
+  const prism = hand.find((id) => CARD_DB[id].name === 'Prism Energy');
+  if (!found && prism && prismReserved(state, me, plan)) {
+    const spots = ['active' as const, ...bench.map((_, index) => index)];
+    const target = spots.find((spot) => {
+      const pokemon = spot === 'active' ? active : bench[spot];
+      return pokemon.card.name === plan.prismOnly!.card && !hasEnergyToAttack(state, pokemon);
+    });
+    if (target !== undefined) return { type: 'AttachEnergy', player: me, cardId: prism, target };
+  }
+  const keeper = (plan.manualAttach?.spare ?? [])
+    .map((name) => bench.findIndex((p) => p.card.name === name))
+    .find((index) => index >= 0);
+  if (found?.type === 'AttachEnergy' && found.target === 'active') {
+    const armed = { ...active, energyCards: [...active.energyCards, found.cardId] };
+    const wasted =
+      threatTo(state, me, active) >= remainingHp(active, state) &&
+      !hasEnergyToAttack(state, armed) &&
+      retreatCostOf(state, me, active).cost > energyOn(state, armed).length;
+    if (!wasted) return found;
+    return keeper === undefined ? null : { ...found, target: keeper };
+  }
+  // An Energy with nowhere to go: the least wanted first, onto an Active still short of its retreat.
+  const least = ['Fighting Energy', 'Water Energy', 'Psychic Energy', 'Grass Energy'];
+  const rank = (id: string) => (least.indexOf(CARD_DB[id].name) + 5) % 5;
+  const cardId = hand
+    .filter(
+      (id) =>
+        CARD_DB[id].supertype === 'Energy' &&
+        !(CARD_DB[id].name === 'Prism Energy' && prismReserved(state, me, plan)),
+    )
+    .sort((a, b) => rank(a) - rank(b))[0];
+  if (found || !cardId) return found;
+  const toRetreat =
+    bench.length > 0 &&
+    isBasicEnergy(cardId) &&
+    retreatCostOf(state, me, active).cost > energyOn(state, active).length &&
+    threatTo(state, me, active) < remainingHp(active, state);
+  if (!toRetreat && !shuffling) return null;
+  const target = toRetreat ? 'active' : (keeper ?? 'active');
+  const attach: Action = { type: 'AttachEnergy', player: me, cardId, target };
+  return applyAction(state, attach) === state ? null : attach;
+}
+
 /** The turn's Energy when it helps no attacker: onto `spare`, best first (see `manualAttach`). */
 function spareAttachment(
   state: GameState,
@@ -2078,6 +2315,7 @@ export function energySwitchMove(state: GameState, me: PlayerId, plan: DeckStrat
     .filter(
       ({ pokemon, slot }) =>
         attackerRank(plan, pokemon.card.name) !== null &&
+        (!plan.switchOnto || plan.switchOnto.includes(pokemon.card.name)) &&
         (slot === 'active' ||
           !spots.some(
             (s) => s.pokemon.card.name === pokemon.card.name && hasEnergyToAttack(state, s.pokemon),
@@ -2094,6 +2332,8 @@ export function energySwitchMove(state: GameState, me: PlayerId, plan: DeckStrat
     if (missing <= byHand || missing - byHand > switches) continue;
     for (const from of spots) {
       if (from === to || spots.length < 2) continue;
+      // (One of the `switchOnto` attackers keeps what it has.)
+      if (plan.switchOnto?.includes(from.pokemon.card.name)) continue;
       if (attackerRank(plan, from.pokemon.card.name) !== null) {
         if (hasEnergyToAttack(state, from.pokemon)) continue;
       }

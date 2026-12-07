@@ -1,0 +1,291 @@
+import type { Condition, DeckStrategy } from './types';
+
+const KANG = 'Mega Kangaskhan ex';
+const CLEFAIRY = "Lillie's Clefairy ex";
+const TEAL = 'Teal Mask Ogerpon ex';
+const WELLSPRING = 'Wellspring Mask Ogerpon ex';
+
+const theirEx = (weakness: 'Psychic' | 'Fire'): Condition => ({
+  count: { weakness, ex: true },
+  in: 'remaining',
+  of: 'opponent',
+});
+const vsPsychicWeak = theirEx('Psychic'); // Mega Lucario ex: Clefairy and Latias ex do the attacking
+const vsFireWeak = theirEx('Fire'); // Mega Excadrill ex, Teal Mask: Moltres
+// Fairy Zone makes their Dragons (Dragapult ex) weak to Psychic, which no card prints.
+const vsDragon: Condition = {
+  count: { type: 'Dragon', ex: true },
+  in: 'remaining',
+  of: 'opponent',
+};
+const clefairyMatchup: Condition = { any: [vsPsychicWeak, vsDragon] };
+const clefairyIn = (zone: 'play' | 'hand' | 'deck'): Condition => ({ count: CLEFAIRY, in: zone });
+const gone = (card: string): Condition => ({ count: card, in: 'discard' });
+/** The user: Clefairy's matchup with it out, where every Benched Pokemon adds damage to Full Moon Rondo. */
+const wide: Condition = { all: [clefairyMatchup, { count: CLEFAIRY, in: 'play' }] };
+const kangHurt: Condition = { damageOn: KANG, min: 150 };
+const grassLeft: Condition = { count: 'Grass Energy', in: 'deck' };
+/**
+ * Prize mapping (the user): a Kangaskhan is down, and another attacker goes first. With 3 Prizes left to them, any
+ * 2-Prize one makes them need 8. With 2 left, only Clefairy wearing Lillie's Pearl (1 Prize) does better than
+ * Kangaskhan: anything worth 2 ends the game all the same.
+ */
+const pearlClefairy: Condition = {
+  all: [
+    {
+      any: [
+        { count: CLEFAIRY, in: 'play' },
+        { count: CLEFAIRY, in: 'hand' },
+      ],
+    },
+    {
+      any: [
+        { count: "Lillie's Pearl", in: 'play' },
+        { count: "Lillie's Pearl", in: 'hand' },
+      ],
+    },
+  ],
+};
+const kangDown: Condition = {
+  all: [
+    { count: KANG, in: 'discard' },
+    {
+      any: [
+        { prizesLeft: { min: 3, max: 3 }, of: 'opponent' },
+        { all: [{ prizesLeft: { min: 2, max: 2 }, of: 'opponent' }, pearlClefairy] },
+      ],
+    },
+  ],
+};
+
+/** Neither in play nor in hand. */
+const missing = (card: string): Condition => ({
+  all: [
+    { count: card, in: 'play', max: 0 },
+    { count: card, in: 'hand', max: 0 },
+  ],
+});
+/** Two of the board's Pokemon are to be found: Cyrano's job, not Ultra Ball's. */
+const twoMissing: Condition = {
+  any: [
+    { all: [missing(KANG), missing('Latias ex')] },
+    { all: [missing(KANG), missing(TEAL)] },
+    { all: [missing('Latias ex'), missing(TEAL)] },
+  ],
+};
+
+/** The user: Talonflame ex only if it attacks by turn 2, which takes Crispin and a Latias ex. */
+const talonEarly: Condition = {
+  all: [
+    { turn: { max: 2 } },
+    {
+      any: [
+        { count: 'Talonflame ex', in: 'play' },
+        {
+          all: [
+            { count: 'Crispin', in: 'hand' },
+            {
+              any: [
+                { count: 'Latias ex', in: 'play' },
+                { count: 'Latias ex', in: 'hand' },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+const talonLeads: Condition = {
+  all: [
+    talonEarly,
+    { count: 'Talonflame ex', in: 'play' },
+    { not: { energyOn: 'Talonflame ex', min: 2 } },
+  ],
+};
+const pump: Condition = { pumpDoubleKnockOut: true };
+
+const opening: DeckStrategy = {
+  deck: 'Basic Box',
+  plan: 'Kangaskhan draws and attacks; Teal Mask loads Energy; the other Basics answer a Weakness or a matchup.',
+  goFirst: true,
+  // The user: one healthy Kangaskhan, Latias ex and a Teal Mask (while it has Grass to draw); the rest as called for.
+  board: [
+    { card: KANG, when: { any: [{ not: vsPsychicWeak }, { not: gone(KANG) }] } },
+    { card: TEAL, when: grassLeft },
+    { card: 'Talonflame ex', when: talonEarly },
+    { card: 'Latias ex' },
+    { card: KANG, when: { all: [kangHurt, { not: vsPsychicWeak }] } },
+    { card: CLEFAIRY, when: clefairyMatchup },
+    { card: WELLSPRING, when: pump },
+    { card: 'Moltres', when: vsFireWeak },
+  ],
+  swapWhenDamaged: [KANG],
+  attackers: {
+    main: [KANG, 'Talonflame ex'],
+    secondary: [CLEFAIRY, WELLSPRING, 'Moltres', 'Passimian', 'Latias ex'],
+  },
+  buildMainFirst: true,
+  // (Entries don't rank against each other, so their conditions keep them apart.)
+  lead: [
+    { card: 'Talonflame ex', when: talonLeads },
+    // The user: against Mega Lucario Clefairy first; against Dragapult the first Kangaskhan, then the first Clefairy,
+    // then whoever gets the Knock Out.
+    {
+      card: KANG,
+      when: {
+        all: [
+          { not: talonLeads },
+          { not: vsPsychicWeak },
+          { not: { all: [vsDragon, gone(KANG)] } },
+          { not: { energyOn: KANG, min: 3 } },
+        ],
+      },
+    },
+    {
+      card: CLEFAIRY,
+      when: {
+        all: [
+          { not: talonLeads },
+          { any: [vsPsychicWeak, { energyOn: KANG, min: 3 }, { all: [vsDragon, gone(KANG)] }] },
+          { not: { all: [vsDragon, gone(CLEFAIRY)] } },
+          { not: { energyOn: CLEFAIRY, min: 2 } },
+        ],
+      },
+    },
+    { card: 'Moltres', when: { all: [vsFireWeak, { not: { energyOn: 'Moltres', min: 1 } }] } },
+    { card: WELLSPRING, when: pump },
+  ],
+  benchOnly: [
+    // The user: no more than 1 Kangaskhan all game against Mega Lucario.
+    {
+      card: KANG,
+      when: {
+        any: [
+          { all: [{ count: KANG, in: 'play', max: 0 }, { not: gone(KANG) }] },
+          {
+            all: [{ not: vsPsychicWeak }, { any: [{ count: KANG, in: 'play', max: 0 }, kangHurt] }],
+          },
+        ],
+      },
+    },
+    {
+      card: TEAL,
+      when: { any: [{ all: [{ count: TEAL, in: 'play', max: 0 }, grassLeft] }, wide] },
+    },
+    { card: 'Latias ex', when: { any: [{ count: 'Latias ex', in: 'play', max: 0 }, wide] } },
+    { card: CLEFAIRY, when: { any: [clefairyMatchup, kangDown] } },
+    { card: WELLSPRING, when: { any: [pump, wide] } },
+    { card: 'Talonflame ex', when: talonEarly },
+    { card: 'Fezandipiti ex', needed: true, when: { knockedOutLastTurn: true } },
+    {
+      card: 'Passimian',
+      when: { count: { weakness: 'Fighting', ex: true }, in: 'play', of: 'opponent' },
+    },
+    { card: 'Moltres', when: vsFireWeak },
+  ],
+  // Grass by hand, so Prism Energy is kept for whoever needs another type.
+  manualAttach: { first: 'Grass Energy', spare: [KANG, TEAL, CLEFAIRY] },
+  // The user: Teal Mask (3 Grass for little) isn't built up, and isn't a liability for that.
+  liabilities: ['Meowth ex', 'Fezandipiti ex'],
+  noWastedEnergy: true,
+  // The user: Night Stretcher recovers the matchup's attacker, or key Energy.
+  recover: [
+    { card: 'Moltres', when: vsFireWeak },
+    { card: CLEFAIRY, when: clefairyMatchup },
+    { card: KANG, when: { not: vsPsychicWeak } },
+  ],
+  // The user: no Energy Switch for Sob or the like.
+  switchOnto: [KANG, CLEFAIRY],
+  switchForKnockOut: true,
+  retreatLastPrizes: true,
+  holdPrism: true,
+  // The user: against Excadrill or Hydrapple, Prism Energy is Moltres' only Fire.
+  prismOnly: { card: 'Moltres', when: vsFireWeak },
+  drawAmongLiabilities: true,
+  energySwitch: true,
+  energyForKnockOut: true,
+  drawer: KANG,
+  drawerPays: true,
+  guardLastPrizes: true,
+  trimOwnStadium: true,
+  searchOnlyToUse: true,
+  vernier: true,
+  attach: [{ card: "Lillie's Pearl", to: CLEFAIRY }],
+  uses: [
+    {
+      card: 'Area Zero Underdepths',
+      use: 'only',
+      when: {
+        any: [
+          { stadiumOwner: 'opponent' },
+          {
+            all: [
+              { count: { tera: true }, in: 'play' },
+              { count: { kind: 'Pokemon' }, in: 'bench', min: 3 },
+            ],
+          },
+        ],
+      },
+    },
+    { card: 'Cyrano', use: 'prefer', when: { count: { kind: 'Pokemon' }, in: 'play', max: 2 } },
+    { card: 'Cyrano', use: 'prefer', when: twoMissing },
+    { card: 'Ultra Ball', use: 'never', when: { all: [{ canPlay: 'Cyrano' }, twoMissing] } },
+    { card: 'Crispin', use: 'prefer', when: { benchNeedsEnergy: true } },
+  ],
+  priorities: {
+    setupActive: [
+      { card: KANG },
+      { card: TEAL },
+      { card: 'Latias ex' },
+      { card: 'Chien-Pao' },
+      { card: 'Moltres' },
+      { card: 'Passimian' },
+      { card: CLEFAIRY },
+    ],
+    search: [
+      // Last-Ditch Catch: Cyrano with 2 or fewer Pokemon besides Meowth ex, else Crispin.
+      {
+        card: 'Cyrano',
+        from: ['Last-Ditch Catch'],
+        first: true,
+        when: { count: { kind: 'Pokemon' }, in: 'play', max: 3 },
+      },
+      { card: 'Crispin', from: ['Last-Ditch Catch'], first: true },
+      // The user: Cyrano takes the board's Pokemon, not Meowth ex.
+      { card: 'Meowth ex', from: ['Cyrano'], upTo: 0 },
+      { card: WELLSPRING, upTo: 1, when: pump },
+    ],
+    keep: [
+      { card: 'Night Stretcher' },
+      { card: 'Cyrano', when: twoMissing },
+      {
+        card: "Lillie's Pearl",
+        when: { any: (['play', 'hand', 'deck'] as const).map((zone) => clefairyIn(zone)) },
+      },
+      { card: 'Prism Energy' },
+      { card: 'Area Zero Underdepths' },
+    ],
+    discard: [
+      { card: 'Talonflame ex', when: { turn: { min: 3 } } },
+      { card: 'Meowth ex', when: { not: { settingUp: true } } },
+    ],
+  },
+};
+
+/** The same deck while a second Kangaskhan must be kept back (see `kangDown`). */
+const prizeMapped: DeckStrategy = {
+  ...opening,
+  attackers: {
+    main: [CLEFAIRY],
+    secondary: [WELLSPRING, 'Moltres', 'Passimian', 'Latias ex'],
+  },
+  liabilities: [KANG, 'Meowth ex', 'Fezandipiti ex'],
+  board: [{ card: CLEFAIRY }, ...opening.board!],
+  lead: [{ card: CLEFAIRY, when: { not: { energyOn: CLEFAIRY, min: 2 } } }],
+  manualAttach: { first: 'Grass Energy', spare: [TEAL, CLEFAIRY] },
+  drawer: undefined,
+};
+
+/** Basic Box, as described by the user (2026-12-07). */
+export const basicBox: DeckStrategy = { ...opening, later: { when: kangDown, plan: prizeMapped } };

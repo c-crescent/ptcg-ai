@@ -169,6 +169,8 @@ export type Condition =
   | { handShortOfKnockOut: boolean }
   /** The opponent has a Pokemon whose attack damages Benched Pokemon without a Rule Box (see `matchup.ts`). */
   | { benchSnipers: boolean }
+  /** Torrential Pump would Knock Out their Active and a Benched Pokemon (see `box.ts`). */
+  | { pumpDoubleKnockOut: boolean }
   /** Damage counters the opponent can place on the Bench next turn would Knock Out one of the bot's. */
   | { benchCountersThreaten: boolean }
   /** The Knock Out search's best line this turn plays this Trainer (see `koPlan.ts`). */
@@ -431,6 +433,41 @@ export interface DeckStrategy {
    * on `spare` (best first), else stays in hand.
    */
   manualAttach?: { first: CardName; spare: CardName[] };
+  /** The strategy followed instead of this one while `when` holds. */
+  later?: { when: Condition; plan: DeckStrategy };
+  /** The turn's Energy is attached to pay the Active's retreat to the `drawer`, from the first turn on. */
+  drawerPays?: boolean;
+  /** Cyrano and Ultra Ball are held when what they would take wouldn't be put into play now. */
+  searchOnlyToUse?: boolean;
+  /**
+   * The turn's Energy isn't left on an Active about to be Knocked Out that still couldn't attack, and is attached
+   * somewhere before a card shuffles the hand away.
+   */
+  noWastedEnergy?: boolean;
+  /**
+   * Late in the game, a Pokemon whose Ability is needed is still benched when a Benched one worth as many Prizes is
+   * there already.
+   */
+  drawAmongLiabilities?: boolean;
+  /** The Knock Out search also plays Energy Switch. */
+  switchForKnockOut?: boolean;
+  /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
+  retreatLastPrizes?: boolean;
+  /** Prism Energy waits for a Pokemon that needs its type, or an attack it completes. */
+  holdPrism?: boolean;
+  /** Energy Switch outside a Knock Out line only powers these, and takes nothing off them. */
+  switchOnto?: CardName[];
+  /**
+   * Night Stretcher is kept for these (the first that applies, with none in hand or play), a Basic Energy that
+   * completes a `switchOnto` attacker's attack, or a Knock Out line.
+   */
+  recover?: { card: CardName; when?: Condition }[];
+  /** While `when` holds, Prism Energy goes on `card` alone (a Knock Out line may still use it). */
+  prismOnly?: { card: CardName; when: Condition };
+  /** Chien-Pao's Snow Sink discards our own Area Zero to shed liabilities (see `box.ts`). */
+  trimOwnStadium?: boolean;
+  /** Iron Leaves ex is held until Rapid Vernier takes a Knock Out or a needed switch (see `box.ts`). */
+  vernier?: boolean;
   /** Energy Switch is played when it brings an attacker its attack (see `energySwitchMove`). */
   energySwitch?: boolean;
   /**

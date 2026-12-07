@@ -134,6 +134,10 @@ export function deckProblems(strategy: DeckStrategy, deckCards: Iterable<string>
     condition(scope, entry.when, `benchOnly[${i}]`);
   });
   card(scope, Object.keys(strategy.setUpAtMost ?? {}), 'setUpAtMost');
+  strategy.recover?.forEach((entry, i) => {
+    card(scope, entry.card, `recover[${i}]`);
+    condition(scope, entry.when, `recover[${i}]`);
+  });
   strategy.lines?.forEach((line) => {
     condition(scope, line.when, `line "${line.name}"`);
     steps(scope, line.steps, `line "${line.name}"`);

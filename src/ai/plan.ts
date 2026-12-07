@@ -29,7 +29,9 @@ export function planFor(state: GameState, me: PlayerId): DeckStrategy | null {
   const strategy = strategyFor(state.deckNames?.[me] ?? '');
   if (!strategy) return null;
   const written = (strategy.board?.length ?? 0) + (strategy.attackers?.main.length ?? 0);
-  return written > 0 ? strategy : null;
+  if (written === 0) return null;
+  const { later } = strategy;
+  return later && holds(state, me, strategy, later.when) ? later.plan : strategy;
 }
 
 const PLAIN: DeckStrategy = { deck: '' };

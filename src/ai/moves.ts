@@ -1,3 +1,4 @@
+import { isBasicEnergy } from '../engine/helpers';
 import { headsetPicks } from './rocket';
 import { cloneState } from '../engine/clone';
 import { abilityKind } from './abilityKind';
@@ -156,14 +157,23 @@ export const mayLinger = (state: GameState, me: PlayerId, pokemon: PokemonInPlay
  * The `drawer` to retreat into for free, to draw: only when no attacker can attack this turn, counting the turn's
  * attachment, Crispin and Energy Switch (the one retreat would be spent).
  */
-function drawerSlot(state: GameState, me: PlayerId, plan: DeckStrategy): number | null {
+export function drawerSlot(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  paying = false,
+): number | null {
   const { active, bench, hand } = state.players[me];
   if (!plan.drawer || !active || active.card.name === plan.drawer) return null;
   if (state.turnFlags.retreated || state.turnFlags.abilitiesUsed.includes('name:Run Errand')) {
     return null;
   }
   const index = bench.findIndex((pokemon) => pokemon.card.name === plan.drawer);
-  if (index < 0 || retreatCostOf(state, me, active).cost > 0) return null;
+  if (index < 0) return null;
+  // (A `drawerPays` deck pays for it: now, or `paying` with the Energy about to be attached.)
+  const free = retreatCostOf(state, me, active).cost <= 0;
+  const pays = !!plan.drawerPays && (paying || retreatUnavailableReason(state, me, index) === null);
+  if (!free && !pays) return null;
   if (!mayLinger(state, me, bench[index])) return null;
   const held = (name: string) => hand.filter((id) => CARD_DB[id].name === name).length;
   const byHand =
@@ -171,14 +181,39 @@ function drawerSlot(state: GameState, me: PlayerId, plan: DeckStrategy): number 
       ? 1
       : 0;
   const coming = byHand + held('Energy Switch') + Math.min(1, held('Crispin'));
-  const mayAttack = [active, ...bench].some(
-    (pokemon) =>
-      attackerRank(plan, pokemon.card.name) !== null &&
-      (pokemon.card.attacks ?? []).some(
-        (attack) =>
-          shortfall(energyOn(state, pokemon), attackCostOf(state, pokemon, attack)) <= coming,
-      ),
-  );
+  // A `drawerPays` deck looks at what the held Energy can really pay (Psychic is no use to Moltres), and knows that
+  // nothing attacks on the first turn of the game.
+  // (Energy Switch moves Basic Energy only: it brings Moltres no Fire from the Prism-only board.)
+  const movable = (pokemon: PokemonInPlay) =>
+    plan.drawerPays && held('Energy Switch')
+      ? [active, ...bench]
+          .filter((other) => other !== pokemon)
+          .flatMap((other) => other.energyCards.filter((id) => isBasicEnergy(id)))
+      : [];
+  const ways = (pokemon: PokemonInPlay) => {
+    const byAttaching =
+      plan.drawerPays && byHand
+        ? hand
+            .filter((id) => CARD_DB[id].supertype === 'Energy')
+            .map((id) => [...energyOn(state, pokemon), ...energyFrom(state, pokemon, id)])
+        : [energyOn(state, pokemon)];
+    return byAttaching.flatMap((energy) => [
+      energy,
+      ...movable(pokemon).map((id) => [...energy, ...energyFrom(state, pokemon, id)]),
+    ]);
+  };
+  const more = plan.drawerPays ? coming - byHand - held('Energy Switch') : coming;
+  const mayAttack =
+    !(plan.drawerPays && state.turnNumber === 1) &&
+    [active, ...bench].some(
+      (pokemon) =>
+        attackerRank(plan, pokemon.card.name) !== null &&
+        (pokemon.card.attacks ?? []).some((attack) =>
+          ways(pokemon).some(
+            (energy) => shortfall(energy, attackCostOf(state, pokemon, attack)) <= more,
+          ),
+        ),
+    );
   return mayAttack ? null : index;
 }
 

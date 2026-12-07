@@ -124,6 +124,9 @@ export const mayBench = (
         Infinity) &&
     !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length })) ||
   state.players[me].bench.length === 0 ||
+  (!!plan.drawAmongLiabilities &&
+    abilityNeeded(state, me, plan, card.name) &&
+    state.players[me].bench.some((p) => (p.card.prizeValue ?? 1) >= (card.prizeValue ?? 1))) ||
   (abilityNeeded(state, me, plan, card.name) &&
     !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length }) &&
     !(plan.guardLastPrizes && state.players[other(me)].prizes.length <= (card.prizeValue ?? 1)));

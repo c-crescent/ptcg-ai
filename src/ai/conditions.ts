@@ -3,6 +3,7 @@ import { abilityUnavailableReason } from '../engine/abilities';
 import { canPlayTrainer, other } from '../engine/actions';
 import { handLockReason } from '../engine/lasting';
 import { abilityKind } from './abilityKind';
+import { pumpDoubleKnockOut } from './box';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { retreatShortfall } from './moves';
 import { benchNeedsEnergy, boardRecovery, isLateGame, planFor } from './plan';
@@ -83,6 +84,7 @@ export const SUPPORTED = [
   'prizesLeft',
   'energyOn',
   'benchSnipers',
+  'pumpDoubleKnockOut',
   'opponentAceSpecUsed',
   'benchCountersThreaten',
   'lineUses',
@@ -267,6 +269,8 @@ export function holds(
     );
   }
   if ('abilityReady' in when) return abilityReady(state, me, when.abilityReady);
+  if ('pumpDoubleKnockOut' in when)
+    return pumpDoubleKnockOut(state, me) === when.pumpDoubleKnockOut;
   if ('healWouldSave' in when) return (savedByHealing(state, me) !== null) === when.healWouldSave;
   if ('threatened' in when) {
     const side = state.players[me];

@@ -1,5 +1,5 @@
 import { giovanniPlays, headsetPicks, TRANSCEIVER, transceive } from './rocket';
-import { CARD_DB } from '../cards/data';
+import { CARD_DB, CARD_LIST } from '../cards/data';
 import {
   applyAction,
   canAttachEnergy,
@@ -10,9 +10,10 @@ import {
   other,
   retreatUnavailableReason,
   type Action,
+  canPayCost,
 } from '../engine/actions';
 import { abilityUnavailableReason } from '../engine/abilities';
-import { abilitiesActive } from '../engine/passives';
+import { abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
 import { isLateGame, lastingFirst, planFor, preEvolutions } from './plan';
@@ -21,7 +22,7 @@ import { purposesOf, usableAttacks } from './situation';
 import { holds, matches } from './conditions';
 import { threatCards } from './knowledge';
 import { searchChoices } from '../engine/search';
-import { hasTag } from '../engine/helpers';
+import { hasTag, isBasicEnergy } from '../engine/helpers';
 
 /**
  * The best Knock Out the bot can get this turn, looked for before anything else is spent: evolving,
@@ -47,6 +48,8 @@ export interface Line {
   source: GustSource | null;
   /** How easy the target is by the prize map (see `targetEase`): of lines taking the same, the lower. */
   ease: number;
+  /** The attacker is Confused: half the time the attack fails. */
+  shaky?: boolean;
 }
 
 const BOSS = "Boss's Orders";
@@ -109,28 +112,78 @@ function crispined<T extends Position>(position: T, me: PlayerId): T[] {
   const play: Action = { type: 'UseTrainer', player: me, cardId: card };
   const asked = after(state, play);
   if (!asked?.pendingSearch) return [position];
-  // One of each type.
+  // Every pair of types (in name order, so the same line is found again once Crispin is asking: `crispinStep`).
   const choices = searchChoices(asked, asked.pendingSearch).filter((c) => c.valid);
-  const picks = [...new Map(choices.map((c) => [c.cardId, c.index])).values()].slice(0, 2);
-  const pick: Action = { type: 'ResolveSearch', player: me, picks };
-  const held = after(asked, pick);
-  if (!held) return [position];
+  const types = [...new Map(choices.map((c) => [CARD_DB[c.cardId].name, c.index]))]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, index]) => index);
+  const pairs =
+    types.length < 2
+      ? [types]
+      : types.flatMap((first, i) => types.slice(i + 1).map((second) => [first, second]));
   const found = [position];
-  // With one type left in the deck there is nothing to attach: the card goes to the hand (for Golden Flame).
-  if (!held.pendingAttach) {
-    const steps = [...position.steps, play, pick];
-    found.push({ ...position, state: held, steps, cost: position.cost + 1.2 });
-  }
-  held.pendingAttach?.cards.forEach((_, index) => {
-    for (const target of spots(held, me)) {
-      const attach: Action = { type: 'ResolveAttach', player: me, card: index, target };
-      const next = after(held, attach);
-      if (!next || next.pendingAttach || next.pendingChoice || next.pendingSearch) continue;
-      const steps = [...position.steps, play, pick, attach];
-      found.push({ ...position, state: next, steps, cost: position.cost + 1.2 });
+  // (With the turn's attachment made, the card that goes to the hand changes nothing: one try per attached card.)
+  const tried = new Set<string>();
+  for (const picks of pairs) {
+    const pick: Action = { type: 'ResolveSearch', player: me, picks };
+    const held = after(asked, pick);
+    if (!held) continue;
+    // With one type left in the deck there is nothing to attach: the card goes to the hand (for Golden Flame).
+    if (!held.pendingAttach) {
+      const steps = [...position.steps, play, pick];
+      found.push({ ...position, state: held, steps, cost: position.cost + 1.2 });
     }
-  });
+    held.pendingAttach?.cards.forEach((id, index) => {
+      for (const target of spots(held, me)) {
+        const key = `${id}|${target}`;
+        if (state.turnFlags.energyAttached && tried.has(key)) continue;
+        tried.add(key);
+        const attach: Action = { type: 'ResolveAttach', player: me, card: index, target };
+        const next = after(held, attach);
+        if (!next || next.pendingAttach || next.pendingChoice || next.pendingSearch) continue;
+        const steps = [...position.steps, play, pick, attach];
+        found.push({ ...position, state: next, steps, cost: position.cost + 1.2 });
+      }
+    });
+  }
   return found;
+}
+
+/**
+ * Crispin's answer while it asks (which two Energy, then which one goes where): the ones its Knock Out line was
+ * found with, read again from before it was played. Null without such a line.
+ */
+export function crispinStep(state: GameState, me: PlayerId): Action | null {
+  const { pendingSearch, pendingAttach } = state;
+  if ((pendingSearch ?? pendingAttach)?.source !== 'Crispin') return null;
+  if (!planFor(state, me)?.energyForKnockOut) return null;
+  const crispin = CARD_LIST.find((c) => c.name === 'Crispin')!.id;
+  const side = state.players[me];
+  const before: GameState = {
+    ...state,
+    pendingSearch: null,
+    pendingAttach: null,
+    playZone: null,
+    turnFlags: { ...state.turnFlags, supporterPlayed: false },
+    players: {
+      ...state.players,
+      [me]: {
+        ...side,
+        hand: [...side.hand, crispin],
+        deck: [...side.deck, ...(pendingAttach?.cards ?? [])],
+      },
+    },
+  };
+  const steps = bestLine(before, me)?.steps ?? [];
+  const at = steps.findIndex((s) => s.type === 'UseTrainer' && s.cardId === crispin);
+  const [play, pick, attach] = at < 0 ? [] : steps.slice(at);
+  if (pick?.type !== 'ResolveSearch') return null;
+  if (pendingSearch) return pick;
+  if (attach?.type !== 'ResolveAttach') return null;
+  const asked = after(before, play);
+  const wanted = asked && after(asked, pick)?.pendingAttach?.cards[attach.card];
+  const card = pendingAttach!.cards.indexOf(wanted ?? '');
+  return card < 0 ? null : { ...attach, card };
 }
 
 /** For an `energyForKnockOut` deck: this position, and the one after Golden Flame (once the manual Energy is down). */
@@ -165,6 +218,115 @@ function flamed<T extends Position>(position: T, me: PlayerId): T[] {
   return [position];
 }
 
+/**
+ * For a `switchForKnockOut` deck: this position, and each Energy Switch that gives a Pokemon an attack it couldn't
+ * pay for. (Onto the Pokemon this turn's Energy went to, when that is a Benched one: that is who is to come up.)
+ */
+function switched<T extends Position>(position: T, me: PlayerId): T[] {
+  const { state } = position;
+  const card = find(state.players[me].hand, 'Energy Switch');
+  if (!planFor(state, me)?.switchForKnockOut || !card || !canPlayTrainer(state, me, card)) {
+    return [position];
+  }
+  const play: Action = { type: 'UseTrainer', player: me, cardId: card };
+  const asked = after(state, play);
+  const found = [position];
+  const tried = new Set<string>();
+  asked?.pendingChoice?.options.forEach((option, k) => {
+    if (option.kind !== 'energy') return;
+    const side = state.players[me];
+    const from = option.slot === 'active' ? side.active : side.bench[option.slot];
+    const energy = from?.energyCards[option.index];
+    // (Two of a kind on one Pokemon are the same move.)
+    if (tried.has(`${option.slot}|${energy}`)) return;
+    tried.add(`${option.slot}|${energy}`);
+    const source: Action = { type: 'ResolveChoice', player: me, picks: [k] };
+    const where = after(asked, source);
+    where?.pendingChoice?.options.forEach((target, j) => {
+      if (target.kind !== 'pokemon') return;
+      if (typeof position.charged === 'number' && position.charged !== target.slot) return;
+      const pick: Action = { type: 'ResolveChoice', player: me, picks: [j] };
+      const next = after(where, pick);
+      if (!next || next.pendingChoice) return;
+      const at = (game: GameState) => {
+        const { active, bench } = game.players[me];
+        return target.slot === 'active' ? active! : bench[target.slot];
+      };
+      const payable = (game: GameState) =>
+        (at(game).card.attacks ?? []).filter((attack) =>
+          canPayCost(energyOn(game, at(game)), attackCostOf(game, at(game), attack)),
+        ).length;
+      if (payable(next) <= payable(state)) return;
+      const steps = [...position.steps, play, source, pick];
+      const charged = target.slot === 'active' ? position.charged : target.slot;
+      found.push({ ...position, state: next, steps, charged, cost: position.cost + 1 });
+    });
+  });
+  return found;
+}
+
+/** Energy Switch's two questions, answered as its Knock Out line has it (as `crispinStep` does). */
+export function switchStep(state: GameState, me: PlayerId): Action | null {
+  const choice = state.pendingChoice;
+  if (choice?.source !== 'Energy Switch' || !planFor(state, me)?.switchForKnockOut) return null;
+  const card = CARD_LIST.find((c) => c.name === 'Energy Switch')!.id;
+  const side = state.players[me];
+  const before: GameState = {
+    ...state,
+    pendingChoice: null,
+    playZone: null,
+    players: { ...state.players, [me]: { ...side, hand: [...side.hand, card] } },
+  };
+  const steps = bestLine(before, me)?.steps ?? [];
+  const at = steps.findIndex(
+    (s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === 'Energy Switch',
+  );
+  if (at < 0) return null;
+  return steps[at + (choice.handler === 'energySwitchSource' ? 1 : 2)] ?? null;
+}
+
+/** For a `recover` deck: this position, and each Basic Energy Night Stretcher takes back for the attachment. */
+function stretched<T extends Position>(position: T, me: PlayerId): T[] {
+  const { state } = position;
+  const card = find(state.players[me].hand, 'Night Stretcher');
+  if (!planFor(state, me)?.recover || state.turnFlags.energyAttached) return [position];
+  if (!card || !canPlayTrainer(state, me, card)) return [position];
+  const play: Action = { type: 'UseTrainer', player: me, cardId: card };
+  const asked = after(state, play);
+  const found = [position];
+  const tried = new Set<string>();
+  asked?.pendingChoice?.options.forEach((option, k) => {
+    if (option.kind !== 'discard' || !isBasicEnergy(option.cardId)) return;
+    if (tried.has(option.cardId)) return;
+    tried.add(option.cardId);
+    const pick: Action = { type: 'ResolveChoice', player: me, picks: [k] };
+    const next = after(asked, pick);
+    if (!next || next.pendingChoice) return;
+    const steps = [...position.steps, play, pick];
+    found.push({ ...position, state: next, steps, cost: position.cost + 1.5 });
+  });
+  return found;
+}
+
+/** Night Stretcher's pick, when a Knock Out line plays it (as `crispinStep` does). */
+export function stretchStep(state: GameState, me: PlayerId): Action | null {
+  const choice = state.pendingChoice;
+  if (choice?.source !== 'Night Stretcher' || !planFor(state, me)?.recover) return null;
+  const card = CARD_LIST.find((c) => c.name === 'Night Stretcher')!.id;
+  const side = state.players[me];
+  const before: GameState = {
+    ...state,
+    pendingChoice: null,
+    playZone: null,
+    players: { ...state.players, [me]: { ...side, hand: [...side.hand, card] } },
+  };
+  const steps = bestLine(before, me)?.steps ?? [];
+  const at = steps.findIndex(
+    (s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === 'Night Stretcher',
+  );
+  return at < 0 ? null : steps[at + 1];
+}
+
 /** Evolving (or not), then Energy (or not), then who is Active. */
 function positions(
   state: GameState,
@@ -189,6 +351,7 @@ function positions(
   }
 
   const charged = evolved
+    .flatMap((p) => stretched(p, me))
     .flatMap((p) => crispined(p, me))
     .flatMap((position) => {
       const found = [position];
@@ -214,6 +377,7 @@ function positions(
   // Benched Darkness Pokemon. (The Active alone, a Benched one alone, or the Active and one Benched.)
   const janined = charged
     .flatMap((p) => flamed(p, me))
+    .flatMap((p) => switched(p, me))
     .flatMap((position) => {
       const janine = find(position.state.players[me].hand, "Janine's Secret Art");
       if (!janine || !canPlayTrainer(position.state, me, janine)) return [position];
@@ -557,14 +721,20 @@ function outcomes(state: GameState, me: PlayerId, slots: Target[], sources: Gust
   });
 }
 
-const better = (a: Line, b: Line | null) =>
-  !b ||
-  Number(a.wins) - Number(b.wins) > 0 ||
-  (a.wins === b.wins &&
-    (a.prizes > b.prizes ||
-      (a.prizes === b.prizes &&
-        // (A win is a win: the cheaper one. Otherwise the target the prize map likes.)
-        (a.wins || a.ease === b.ease ? a.cost < b.cost : a.ease < b.ease))));
+/** What a line is worth, a Confused attacker's at half. */
+const odds = (line: Line, value: number) => (line.shaky ? value / 2 : value);
+
+const better = (a: Line, b: Line | null) => {
+  if (!b) return true;
+  const wins = odds(a, Number(a.wins)) - odds(b, Number(b.wins));
+  if (wins !== 0) return wins > 0;
+  const prizes = odds(a, a.prizes) - odds(b, b.prizes);
+  if (prizes !== 0) return prizes > 0;
+  // (Sure before a coin flip.)
+  if (!a.shaky !== !b.shaky) return !a.shaky;
+  // (A win is a win: the cheaper one. Otherwise the target the prize map likes.)
+  return a.wins || a.ease === b.ease ? a.cost < b.cost : a.ease < b.ease;
+};
 
 const COSTS: Record<GustSource, number> = { heave: 0.5, boss: 1, meowth: 2.5 };
 
@@ -699,6 +869,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
             gust: slot === 'active' ? null : slot,
             source,
             ease: ease(slot),
+            shaky: at.state.players[me].active?.status.includes('Confused'),
           };
           if (source) gusting.push(line);
           else {
