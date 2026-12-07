@@ -4,6 +4,21 @@ What's new in each version of the game. Newest changes are at the top.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
+### New
+
+- **Rocket's Honchkrow.** A new opponent deck, played by the bot with a game plan of its own. It sets up with Team Rocket's
+  Murkrow, saves Supporters to power Honchkrow's Rocket Feathers, and uses Giovanni, Transceiver, Roto-Stick, Miracle
+  Headset and Brave Bangle to reach Knock Outs.
+
+### Improved
+
+- **Smarter bot decks.** The bot's plans for Dragapult, Mega Excadrill and N's Zoroark were tuned.
+- **Attacks whose damage varies** now show in the Pokémon's popup what they would do right now, or the range when it is
+  decided while attacking.
+- **History log.** It now names the cards that are discarded, such as the Energy paid to retreat.
+
 ## [0.2.0] - 2026-12-04
 
 ### New

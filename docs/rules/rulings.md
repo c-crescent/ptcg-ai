@@ -438,9 +438,9 @@ without asking the owner.
   before the damage; Basic Energy cards of a type are all alike, so no choice is asked.
 - "You may discard any number / up to 4 cards ... for N damage each" (Mega Clefable ex, Team Rocket's Honchkrow) and
   "you may attach any number of Basic [W] Energy cards from your hand" (Gorebyss) ask before the attack which cards
-  (`AttackEffect.picks`, added in Batch M), any number from none up to the limit. The bot discards the fewest that
-  Knock Out the Defending Pokémon. When nothing it can discard Knocks Out, Honchkrow, whose attack does no damage of
-  its own, discards all of them, and Mega Clefable ex discards none. The bot's Gorebyss attaches every Basic [W]
+  (`AttackEffect.picks`, added in Batch M), any number from none up to the limit. Mega Clefable ex's bot discards the fewest that
+  Knock Out the Defending Pokémon, else none. Honchkrow's discards what Knocks Out, else what Knocks Out in two attacks,
+  else none, and more than 3 on a 1-Prize Pokémon only to win (owner decision, 2026-12-07). The bot's Gorebyss attaches every Basic [W]
   Energy. Doublade reveals every Honedge, Doublade and Aegislash in the hand, since revealing costs nothing.
 - Mega Greninja ex puts the first [W] Energy attached into the hand; Zarude puts all of them.
 - Team Rocket's Crobat ex: yes is asked before the attack; afterwards its Energy and Tools are discarded and the

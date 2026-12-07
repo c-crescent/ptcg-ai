@@ -3,6 +3,7 @@ import { dragapult } from './dragapult';
 import { megaExcadrill } from './megaExcadrill';
 import { megaLucario } from './megaLucario';
 import { nZoroark } from './nZoroark';
+import { rocketHonchkrow } from './rocketHonchkrow';
 import type { DeckStrategy } from './types';
 
 /**
@@ -43,6 +44,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
     attackers: { main: [], secondary: [] },
   },
   nZoroark,
+  rocketHonchkrow,
   {
     deck: 'Slowking',
     board: [],

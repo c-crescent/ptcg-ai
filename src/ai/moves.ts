@@ -1,3 +1,4 @@
+import { headsetPicks } from './rocket';
 import { cloneState } from '../engine/clone';
 import { abilityKind } from './abilityKind';
 import { CARD_DB } from '../cards/data';
@@ -222,6 +223,7 @@ export function energyByRule(state: GameState, me: PlayerId, plan: DeckStrategy)
       if (rule.card && !matches(plan, rule.card, cardId)) continue;
       for (const [index, pokemon] of spots.entries()) {
         if (!pokemon || !matches(plan, rule.to, pokemon.card.id)) continue;
+        if (rule.spot && (index === 0) !== (rule.spot === 'active')) continue;
         if (rule.upTo !== undefined && pokemon.energyCards.length >= rule.upTo) continue;
         const target = index === 0 ? 'active' : index - 1;
         if (canAttachEnergy(state, me, cardId, target)) {
@@ -533,6 +535,9 @@ export function planPicks(
       return at < 0 ? 0 : a.key[at] - b.key[at];
     });
     if (scored.length > 0) return [scored[0].index];
+  }
+  if (choice.handler === 'discardToHand' && choice.source === 'Miracle Headset') {
+    return headsetPicks(choice);
   }
   if (choice.handler === 'discardToHand') return recoverPick(state, me, plan, choice);
   if (choice.handler === 'adrenaTarget') return adrenaPick(state, me, plan, choice);

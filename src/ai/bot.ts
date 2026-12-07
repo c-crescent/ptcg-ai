@@ -1,4 +1,15 @@
 import {
+  arianaFirst,
+  GIOVANNI,
+  giovanniChoice,
+  rotoStickFirst,
+  spoilsKnockOut,
+  TRANSCEIVER,
+  transceiverPick,
+  unstick,
+  waitsForAriana,
+} from './rocket';
+import {
   abilityUnavailableReason,
   handAbilityName,
   handAbilityUnavailableReason,
@@ -390,6 +401,10 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   // A dead search is played for nothing: it takes no card.
   if (min === 0 && deadSource(state, me, planFor(state, me), search.source)) {
     return { type: 'ResolveSearch', player: me, picks: [] };
+  }
+  if (search.source === TRANSCEIVER) {
+    const index = transceiverPick(state, me);
+    if (index !== null) return { type: 'ResolveSearch', player: me, picks: [index] };
   }
   // Valid cards in deck order; with a "different types" rule a card whose type is already taken is skipped.
   const picks: number[] = [];
@@ -783,7 +798,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   const choice = state.pendingChoice;
   if (!choice || choice.player !== me) return null;
   // A gust brings up the Pokemon it was played for.
-  if (choice.handler === 'bossOrders') {
+  if (choice.handler === 'bossOrders' && choice.source !== GIOVANNI) {
     const heaved = choice.source === 'Heave-Ho Catcher';
     // (Boss's Orders has been played, so the line is read as before it.)
     const before = { ...state, turnFlags: { ...state.turnFlags, supporterPlayed: false } };
@@ -832,6 +847,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     }
     return { type: 'ResolveChoice', player: me, picks: [pick] };
   }
+  if (choice.source === GIOVANNI) return giovanniChoice(state, me, choice);
   const plan = planFor(state, me);
   // Rare Candy for a hand attack goes on the Basic it was played for (see `candyTarget`).
   if (choice.handler === 'rareCandyTarget' && plan?.handAttack) {
@@ -1322,6 +1338,8 @@ function playableTrainers(
     (id) =>
       worthPlaying(id) &&
       canPlayTrainer(state, me, id) &&
+      !spoilsKnockOut(state, me, id) &&
+      !(waitsForAriana(id) && arianaFirst(state, me)) &&
       (candy(id) || !isDeadCard(state, me, plan, CARD_DB[id])),
   );
 }
@@ -1584,9 +1602,17 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   const plan = planFor(state, me);
 
+  const stick = arianaFirst(state, me) ? null : rotoStickFirst(state, me);
+  if (stick) return stick;
+
   // The best Knock Out of the turn, before anything is spent or discarded that it needs.
   const toKnockOut = lineMove(state, me);
   if (toKnockOut) {
+    const ariana =
+      toKnockOut.type === 'UseTrainer' && waitsForAriana(toKnockOut.cardId)
+        ? arianaFirst(state, me)
+        : null;
+    if (ariana) return { type: 'UseTrainer', player: me, cardId: ariana };
     // Draw first: a free draw Ability (Trade) before an Item search in the line sees the card it would find.
     if (
       toKnockOut.type === 'UseTrainer' &&
@@ -1673,6 +1699,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
     if (guard) return guard;
     const found = attachmentFor();
     if (!found || found.type !== 'AttachEnergy' || !active) return found;
+    // Ignition Energy is gone at the end of the turn: only onto an Active Evolution Pokemon, to attack now.
+    if (
+      CARD_DB[found.cardId].name === 'Ignition Energy' &&
+      (found.target !== 'active' || !active.card.evolvesFrom || state.turnNumber === 1)
+    )
+      return null;
     const needed = found.target === 'active' && !hasEnergyToAttack(state, active);
     return maySpend(state, me, plan, found.cardId, needed) ? found : null;
   };
@@ -1751,6 +1783,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     active?.card.name === 'Elgyem' && !!plan && holds(state, me, plan, { disarms: true });
   const retreat = set || holding ? null : planRetreat(state, me);
   if (retreat) return beforeLeaving(state, me, retreat);
+  const stuck = set ? null : unstick(state, me);
+  if (stuck) return stuck;
 
   const trainer = spendable[0];
   // A dead Item is burned before a Supporter that might shuffle the hand away (or when nothing else is left).

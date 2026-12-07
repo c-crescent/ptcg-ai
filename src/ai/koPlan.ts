@@ -1,3 +1,4 @@
+import { giovanniPlays, headsetPicks, TRANSCEIVER, transceive } from './rocket';
 import { CARD_DB } from '../cards/data';
 import {
   applyAction,
@@ -331,11 +332,21 @@ function extras(state: GameState, me: PlayerId): Action[] {
   const supporter = hand.find(
     (id) => purposesOf(id).includes('boost') && !!CARD_DB[id].subtypes?.includes('Supporter'),
   );
+  // Brave Bangle on the Active, when that is what makes the Knock Out.
+  const bangle = find(hand, 'Brave Bangle');
+  const worn: Action[] =
+    bangle && canAttachTool(state, me, bangle, 'active')
+      ? [{ type: 'AttachTool', player: me, cardId: bangle, target: 'active' }]
+      : [];
+  // Every Transceiver, ahead of the one Miracle Headset.
+  const transceivers = hand.filter((id) => CARD_DB[id].name === TRANSCEIVER);
+  const headset = find(hand, 'Miracle Headset');
   const moves: Action[] = [
     ...stadiums.slice(0, 1),
     ...boosts,
     ...(supporter ? [supporter] : []),
   ].map(play);
+  moves.push(...transceivers.map(play), ...worn, ...(headset ? [play(headset)] : []));
   // Munkidori's Adrena-Brain: up to 3 damage counters from one of ours onto their Active (the user's finisher).
   spots(state, me).forEach((target) => {
     const side = state.players[me];
@@ -483,7 +494,21 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
   let found: Line | null = null;
   let plain = 0; // the most without gusting
   const gusting: Line[] = [];
+  const switching: Line[] = []; // Team Rocket's Giovanni: our switch and the gust in one card
   for (const position of positions(clear, me, heaved)) {
+    for (const found of giovanniPlays(position.state, me)) {
+      const [result] = outcomes(found.state, me, ['active'], []);
+      if (!result || result.prizes === 0) continue;
+      switching.push({
+        prizes: result.prizes,
+        wins: result.wins,
+        cost: position.cost + 1,
+        steps: [...position.steps, ...found.steps],
+        gust: null,
+        source: null,
+        ease: ease(found.gusted),
+      });
+    }
     if (usableAttacks(position.state, me).length === 0) continue;
     const sources = gustSources(position.state, me, position.heave, fetching);
     const slots: Target[] = [
@@ -495,10 +520,30 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     let boosted = position;
     const tried = [{ position, results: bare }];
     for (const action of extras(position.state, me)) {
-      const next =
+      // (Transceiver is its search too: two moves.)
+      const fetched =
+        action.type === 'UseTrainer' && CARD_DB[action.cardId].name === TRANSCEIVER
+          ? transceive(boosted.state, me)
+          : null;
+      if (fetched) {
+        boosted = {
+          ...boosted,
+          state: fetched.state,
+          steps: [...boosted.steps, ...fetched.steps],
+          cost: boosted.cost + 1,
+        };
+        tried.push({ position: boosted, results: outcomes(fetched.state, me, slots, sources) });
+        continue;
+      }
+      let next =
         action.type === 'UseAbility'
           ? adrenaOnActive(boosted.state, me, action)
           : after(boosted.state, action);
+      // Miracle Headset: the Supporters it takes back are more cards for Rocket Feathers.
+      if (next?.pendingChoice?.source === 'Miracle Headset') {
+        const picks = headsetPicks(next.pendingChoice);
+        next = after(next, { type: 'ResolveChoice', player: me, picks });
+      }
       if (!next || next.pendingChoice || next.pendingSearch) continue;
       boosted = {
         ...boosted,
@@ -531,6 +576,10 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
         }
       }
     }
+  }
+  // Giovanni is for a Knock Out that takes more than there is without him.
+  for (const line of switching) {
+    if ((line.wins || line.prizes > plain) && better(line, found)) found = line;
   }
   // A gust is worth it to win, or for 2 or more Prizes and more than without; Meowth ex is not risked late
   // for less than the game. For the same Prizes as without, it is worth it to go round an Active the Prize

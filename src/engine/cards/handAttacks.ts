@@ -1,3 +1,4 @@
+import type { ChoiceOption } from '../types';
 import { CARD_DB } from '../../cards/data';
 import { discardOptions, energyOptions, handOptions, optionPokemon } from '../choice';
 import { computeAttackDamage, remainingHp } from '../damage';
@@ -75,13 +76,12 @@ const discardedCount = new WeakMap<PokemonInPlay, number>();
 
 /**
  * The bot's picks among `options`: the fewest that Knock Out the Defending Pokémon (by `damageWith`, before Weakness
- * and Resistance); if none do, all of them when `allIfNoKnockOut`, else none.
+ * and Resistance); if none do, none.
  */
 function fewestToKnockOut(
   ctx: AttackContext,
   max: number,
   damageWith: (count: number) => number,
-  allIfNoKnockOut: boolean,
 ): number[] {
   const { state, attacker, defender, attack } = ctx;
   const left = remainingHp(defender, state);
@@ -89,8 +89,57 @@ function fewestToKnockOut(
     computeAttackDamage({ ...attack, damage: damageWith(count) }, attacker, defender, state);
   let count = 0;
   while (count <= max && dealt(count) < left) count += 1;
-  const n = count <= max ? count : allIfNoKnockOut ? max : 0;
+  const n = count <= max ? count : 0;
   return Array.from({ length: n }, (_, index) => index);
+}
+
+/**
+ * Rocket Feathers, as the deck's owner plays it: discard what Knocks Out; else what Knocks Out in two attacks (else
+ * nothing). More than 3 on a 1-Prize Pokemon only to win. Given up first: Proton, Petrel, Archer, then Giovanni before
+ * Ariana (Ariana before Giovanni once either player has 3 Prizes or fewer), keeping the last Ariana / Giovanni when
+ * the deck holds no other.
+ */
+function featherPicks(
+  ctx: AttackContext,
+  options: ChoiceOption[],
+  damageWith: (count: number) => number,
+): number[] {
+  const { state, player, attacker, defender, attack } = ctx;
+  const left = remainingHp(defender, state);
+  const dealt = (count: number) =>
+    computeAttackDamage({ ...attack, damage: damageWith(count) }, attacker, defender, state);
+  const counts = Array.from({ length: options.length + 1 }, (_, count) => count);
+  const side = state.players[player];
+  const prizes = defender.card.prizeValue ?? 1;
+  const wins = prizes >= side.prizes.length || state.players[ctx.opponent].bench.length === 0;
+  const knockOut = counts.find((count) => dealt(count) >= left);
+  const wanted =
+    knockOut !== undefined && (knockOut <= 3 || prizes > 1 || wins)
+      ? knockOut
+      : (counts.find((count) => 2 * dealt(count) >= left) ?? 0);
+  const late = Object.values(state.players).some((found) => found.prizes.length <= 3);
+  const order = [
+    'Proton',
+    'Petrel',
+    'Archer',
+    ...(late ? ['Ariana', 'Giovanni'] : ['Giovanni', 'Ariana']),
+  ];
+  const seen = new Set<string>();
+  const rank = (option: ChoiceOption) => {
+    const name = option.kind === 'hand' ? nameOf(option.cardId) : '';
+    const short = name.replace("Team Rocket's ", '');
+    const last =
+      (short === 'Ariana' || short === 'Giovanni') &&
+      !seen.has(name) &&
+      !side.deck.some((id) => nameOf(id) === name);
+    seen.add(name);
+    return order.indexOf(short) + (last ? order.length : 0);
+  };
+  return options
+    .map((option, index) => ({ index, rank: rank(option) }))
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, wanted)
+    .map((entry) => entry.index);
 }
 
 /**
@@ -103,6 +152,7 @@ const discardForDamage = (
   per: number,
   more: boolean,
   what: string,
+  botPicks?: typeof featherPicks,
 ): AttackEffect => {
   const damageWith = (ctx: AttackContext, count: number) =>
     (more ? ctx.attack.damage : 0) + per * count;
@@ -115,8 +165,10 @@ const discardForDamage = (
       options,
       min: 0,
       max,
-      // Without a Knock Out, Rocket Feathers (no damage of its own) still discards all; Shooting Moons keeps them.
-      bot: fewestToKnockOut(ctx, max, (count) => damageWith(ctx, count), !more),
+      // Without a Knock Out, Shooting Moons keeps its cards; Rocket Feathers has its own picks.
+      bot:
+        botPicks?.(ctx, options, (count) => damageWith(ctx, count)) ??
+        fewestToKnockOut(ctx, max, (count) => damageWith(ctx, count)),
     };
   };
   return {
@@ -225,6 +277,7 @@ export const effects: EffectModule = {
       60,
       false,
       '"Team Rocket" Supporter cards',
+      featherPicks,
     ),
     // "You may discard any number of cards from your hand."
     'Slowpoke|All-You-Can-Yeet': {

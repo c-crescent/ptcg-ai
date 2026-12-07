@@ -163,8 +163,8 @@ describe('discarding from the hand', () => {
     expect(dealt(both)).toBe(120);
     expect(me(both).hand).toEqual([named('Ultra Ball').id]);
     expect(dealt(choose(asked, [1]))).toBe(60);
-    // The bot can't Knock Out the 900 HP wall, so it discards both: they are all the damage there is.
-    expect(dealt(applyAction(asked, chooseAction(asked, 'player')))).toBe(120);
+    // The bot can't Knock Out the 900 HP wall, even in two attacks, so it keeps them.
+    expect(dealt(applyAction(asked, chooseAction(asked, 'player')))).toBe(0);
   });
 
   it('the bot discards only what Knocks Out (Shooting Moons)', () => {
