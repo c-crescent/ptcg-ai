@@ -841,6 +841,14 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
   }
   if (choice.handler === 'janineSecretArt') return janinePicks(state, me, choice);
+  if (choice.handler === 'attachFromDiscard' && choice.source === "N's PP Up") {
+    // Onto whoever then has a Knock Out (see koPlan.ts); otherwise the plan's own pick, below.
+    const knocksOut = choice.options.findIndex((_, index) => {
+      const next = applyAction(state, { type: 'ResolveChoice', player: me, picks: [index] });
+      return next !== state && !next.pendingChoice && !!bestLine(next, me);
+    });
+    if (knocksOut >= 0) return { type: 'ResolveChoice', player: me, picks: [knocksOut] };
+  }
   if (choice.handler === 'attackTarget') {
     const index = plannedTarget(state, me);
     if (index !== null) return { type: 'ResolveChoice', player: me, picks: [index] };

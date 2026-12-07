@@ -157,7 +157,34 @@ function positions(
     return found;
   });
 
-  return janined.flatMap((position) => {
+  // N's PP Up: an Energy from the discard pile onto a Benched N's Pokemon, to come up and attack.
+  const pumped = janined.flatMap((position) => {
+    const ppUp = find(position.state.players[me].hand, "N's PP Up");
+    if (!ppUp || !canPlayTrainer(position.state, me, ppUp)) return [position];
+    const play: Action = { type: 'UseTrainer', player: me, cardId: ppUp };
+    const asked = after(position.state, play);
+    // (Which Basic Energy: the first.)
+    const energy: Action = { type: 'ResolveChoice', player: me, picks: [0] };
+    const where = asked && after(asked, energy);
+    if (!where) return [position];
+    const found = [position];
+    const add = (state: GameState, steps: Action[]) =>
+      found.push({
+        ...position,
+        state,
+        steps: [...position.steps, ...steps],
+        cost: position.cost + 1,
+      });
+    if (!where.pendingChoice) add(where, [play, energy]);
+    where.pendingChoice?.options.forEach((_, k) => {
+      const pick: Action = { type: 'ResolveChoice', player: me, picks: [k] };
+      const next = after(where, pick);
+      if (next && !next.pendingChoice) add(next, [play, energy, pick]);
+    });
+    return found;
+  });
+
+  return pumped.flatMap((position) => {
     // (As it stands: not for Energy on the Bench, which changes nothing there.)
     const found = typeof position.charged === 'number' ? [] : [position];
     const at = position.state;

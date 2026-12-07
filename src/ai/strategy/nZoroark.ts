@@ -172,6 +172,9 @@ const fezDig: Condition = {
   ],
 };
 
+/** The user: Budew is only benched early. */
+const budewEarly: Condition = { turn: { max: 2 } };
+
 const zekromPiece: BoardPiece = {
   card: "N's Zekrom",
   when: zekromWanted,
@@ -182,9 +185,26 @@ const reshiramPiece: BoardPiece = {
   when: reshiramWanted,
   note: 'the user: Night Joker copies Powerful Rage against Dragapult, Virtuous Flame (170, no lock) against small decks',
 };
-const thirdZoroark: BoardPiece = { card: "N's Zoroark ex", note: 'the user: at least 3 Zoroarks' };
-// N's Reshiram's board place comes first, then the Zekrom, then the third Zoroark ex
-const zekromAndThird = [reshiramPiece, zekromPiece, thirdZoroark];
+const thirdZoroark: BoardPiece = { card: "N's Zoroark ex", note: 'the user: a flex place' };
+/**
+ * The user's ideal Bench: 2 Zoroark ex, 1 copier, Pecharunt ex and 2 flex places (3rd Zoroark ex, Munkidori,
+ * Fezandipiti ex, 2nd copier, or Budew early). The copier is N's Reshiram where wanted (and not discarded, the
+ * Zekrom then being the 2nd), else N's Zekrom.
+ */
+const reshiramFirst: Condition = {
+  all: [reshiramWanted, { count: "N's Reshiram", in: 'discard', max: 0 }],
+};
+const copiersAndPecharunt: BoardPiece[] = [
+  { ...reshiramPiece, when: reshiramFirst },
+  { ...zekromPiece, when: { all: [zekromWanted, { not: reshiramFirst }] } },
+  {
+    card: 'Pecharunt ex',
+    when: { count: "N's Zoroark ex", in: 'play' },
+    note: 'the user: Chains, part of the ideal Bench',
+  },
+  { ...zekromPiece, when: { all: [zekromWanted, reshiramFirst] } },
+  thirdZoroark,
+];
 
 /**
  * N's Zoroark, as described by the user (2026-12-03).
@@ -205,9 +225,9 @@ export const nZoroark: DeckStrategy = {
   board: [
     { card: "N's Zoroark ex", note: 'the first attacker and Trade' },
     { card: "N's Zoroark ex", note: 'the second' },
-    ...zekromAndThird,
+    ...copiersAndPecharunt,
     { card: 'Fezandipiti ex', when: fezDig },
-    { card: 'Budew', when: { turn: { max: 2 } }, note: 'the user: Budew if possible' },
+    { card: 'Budew', when: budewEarly, note: 'the user: Budew if possible' },
     // Benched under Risky Ruins: its 20 damage moves onto their Pokemon for free.
     {
       card: 'Munkidori',
@@ -249,6 +269,7 @@ export const nZoroark: DeckStrategy = {
     { card: "N's Reshiram", when: reshiramWanted },
     { card: 'Fezandipiti ex', needed: true, when: fezDig },
     { card: 'Munkidori', when: { not: fezDig } },
+    { card: 'Budew', when: budewEarly },
     {
       card: 'Pecharunt ex',
       when: { any: [{ late: true }, { count: "N's Zoroark ex", in: 'play' }] },

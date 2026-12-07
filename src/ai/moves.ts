@@ -84,6 +84,18 @@ export function shouldStepBack(
 const ready = (state: GameState, plan: DeckStrategy, pokemon: PokemonInPlay) =>
   attackerRank(plan, pokemon.card.name) !== null && hasEnergyToAttack(state, pokemon);
 
+/** The plan's `attacks` rules leave it nothing to use (Night Joker with no copy source on the Bench). */
+const ruledOut = (state: GameState, me: PlayerId, plan: DeckStrategy, { card }: PokemonInPlay) =>
+  !!card.attacks?.every((attack) =>
+    plan.attacks?.some(
+      (rule) =>
+        rule.pokemon === card.name &&
+        rule.attack === attack.name &&
+        rule.use !== 'prefer' &&
+        holds(state, me, plan, rule.when) !== (rule.use === 'only'),
+    ),
+  );
+
 /**
  * The Benched Pokemon the plan wants Active instead, or null: a ready attacker when the Active isn't one (or
  * should step back); something else when the Active is a liability late in the game, or `trapped`.
@@ -109,7 +121,10 @@ export function wantedSwap(
     .map((pokemon, index) => ({
       index,
       pokemon,
-      rank: ready(state, plan, pokemon) ? attackerRank(plan, pokemon.card.name)! : 2,
+      rank:
+        ready(state, plan, pokemon) && !ruledOut(state, me, plan, pokemon)
+          ? attackerRank(plan, pokemon.card.name)!
+          : 2,
     }))
     .filter(({ pokemon, rank }) => {
       if (isExposed(state, me, plan, pokemon)) return false;

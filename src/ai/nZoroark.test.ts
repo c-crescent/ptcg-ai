@@ -14,6 +14,7 @@ import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction } from './bot';
 import { holds } from './conditions';
 import { bestLine } from './koPlan';
+import { wantedSwap } from './moves';
 import { nZoroark } from './strategy/nZoroark';
 import { eachRow } from '../eachRow';
 
@@ -72,6 +73,21 @@ function play(state: GameState): { moves: Action[]; state: GameState } {
 }
 
 describe("N's Zoroark plan", () => {
+  it('leaves a charged Zoroark ex on the Bench while it has nothing for Night Joker to copy', () => {
+    const state = withBench(withActive(locked(), 'bot', mon('Munkidori')), 'bot', [
+      mon("N's Zoroark ex", 2),
+      mon('Pecharunt ex'),
+    ]);
+    expect(wantedSwap(state, 'bot', nZoroark)).toBeNull();
+  });
+
+  it("charges a Benched Zoroark ex with N's PP Up and the turn's Energy to get past the lock", () => {
+    let state = locked([named("N's PP Up").id, DARK]);
+    state = withBench(state, 'bot', [mon("N's Zoroark ex"), mon("N's Zekrom")]);
+    state.players.bot.discard = [DARK];
+    expect(play(state).moves.at(-1)?.type).toBe('Attack');
+  });
+
   it('attacks from the Bench with Janine, the turn’s Energy and Subjugating Chains, no retreat paid', () => {
     let state = locked([named("Janine's Secret Art").id, DARK]);
     state = withActive(state, 'bot', mon("N's Zekrom"));
