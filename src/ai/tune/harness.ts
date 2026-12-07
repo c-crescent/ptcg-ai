@@ -28,12 +28,20 @@ const deckOf = (name: string) => {
   return found.cards;
 };
 
-export function playGame(subject: string, opponent: string, index: number, baseSeed = 1000): GameResult {
+export function playGame(
+  subject: string,
+  opponent: string,
+  index: number,
+  baseSeed = 1000,
+): GameResult {
   const first = index % 2 === 0;
   const seat: PlayerId = (index >> 1) % 2 === 0 ? 'player' : 'bot';
   const other: PlayerId = seat === 'player' ? 'bot' : 'player';
   const seed = baseSeed + index;
-  const decks = { [seat]: deckOf(subject), [other]: deckOf(opponent) } as Record<PlayerId, string[]>;
+  const decks = { [seat]: deckOf(subject), [other]: deckOf(opponent) } as Record<
+    PlayerId,
+    string[]
+  >;
   let state = createInitialState(seed, {
     playerDeck: decks.player,
     botDeck: decks.bot,

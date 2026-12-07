@@ -131,7 +131,12 @@ export function disarmIndex(state: GameState, me: PlayerId): number | null {
   const now = strongest(state, target, target.energyCards);
   if (now < 0) return null;
   const index = target.energyCards.findIndex(
-    (_, at) => strongest(state, target, target.energyCards.filter((__, i) => i !== at)) < now,
+    (_, at) =>
+      strongest(
+        state,
+        target,
+        target.energyCards.filter((__, i) => i !== at),
+      ) < now,
   );
   return index < 0 ? null : index;
 }
