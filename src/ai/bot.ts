@@ -18,6 +18,7 @@ import {
   drainsDeck,
   evolveTargets,
   heldForGiovanni,
+  guardedKrow,
 } from './rocket';
 import {
   abilityUnavailableReason,
@@ -1044,7 +1045,9 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
       : 0;
   const sacrificed = ready || charged ? 0 : sacrifice(state, me, plan, pokemon);
   // (Outweighs any readiness bonus, not a Knock Out it makes from there: `sparing`.)
-  const held = heldForGiovanni(state, me, index) ? 150000 : 0;
+  // (A guarded Murkrow goes up after even the Porygon held for Giovanni.)
+  const held =
+    (heldForGiovanni(state, me, index) ? 150000 : 0) + (guardedKrow(state, me, index) ? 200000 : 0);
   return score + bonus - risk - held + sparing + sacrificed - lineGuard(state, me, plan, pokemon);
 }
 

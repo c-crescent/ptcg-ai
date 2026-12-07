@@ -67,7 +67,8 @@ function readSwitches() {
     const text = readFileSync(file, 'utf8');
     // exp.ts defines the switches, and its comments mention exp('name') as an example.
     if (!text.includes('exp(') || file.endsWith(join('ai', 'exp.ts'))) continue;
-    const deck = text.match(/deck:\s*['"]([^'"]+)['"]/)?.[1] ?? '';
+    // (Up to the matching quote: "Rocket's Honchkrow" holds an apostrophe.)
+    const deck = text.match(/deck:\s*(['"])(.+?)\1/)?.[2] ?? '';
     const lines = text.split('\n');
     lines.forEach((line, i) => {
       if (/^\s*(\/\/|\*|\/\*)/.test(line)) return; // a mention in a comment is not a switch

@@ -285,8 +285,19 @@ describe("Rocket's Honchkrow bot", () => {
     });
   });
 
-  it('puts Brave Bangle on Honchkrow ahead of need', () => {
-    expect(chooseAction(table([id('Brave Bangle')], 'Solrock'), 'bot')).toMatchObject({
+  it('attaches for Hammer In only when it takes a Knock Out', () => {
+    // 100 damage: enough for Riolu, not for Mega Lucario ex.
+    const ignition = id('Ignition Energy');
+    expect(play(table([ignition], 'Riolu')).players.player.discard).toContain(id('Riolu'));
+    expect(play(table([ignition], 'Mega Lucario ex')).players.bot.hand).toContain(ignition);
+  });
+
+  it('holds Brave Bangle until Ariana is about to draw', () => {
+    const bangle = id('Brave Bangle');
+    expect(play(table([bangle], 'Solrock')).players.bot.hand).toContain(bangle);
+    const state = table([bangle, ...supporters('Ariana')], 'Solrock');
+    state.players.bot.deck = deep([]);
+    expect(chooseAction(state, 'bot')).toMatchObject({
       type: 'AttachTool',
       target: 'active',
     });
@@ -330,7 +341,7 @@ describe("Rocket's Honchkrow bot", () => {
     expect(play(state).players.bot.hand).toContain(id("Team Rocket's Energy"));
   });
 
-  it('with no Energy, evolves on the Bench and keeps Brave Bangle off the Active', () => {
+  it('with no Energy, evolves on the Bench and holds Brave Bangle', () => {
     const state = withActive(
       table([id("Team Rocket's Honchkrow"), id('Brave Bangle')], 'Solrock'),
       'bot',
@@ -339,10 +350,24 @@ describe("Rocket's Honchkrow bot", () => {
     state.players.bot.deck = [];
     const { active, bench } = play(state).players.bot;
     expect([active!.card.name, active!.tools]).toEqual(["Team Rocket's Murkrow", []]);
-    expect([bench[0].card.name, bench[0].tools]).toEqual([
-      "Team Rocket's Honchkrow",
-      [id('Brave Bangle')],
-    ]);
+    expect([bench[0].card.name, bench[0].tools]).toEqual(["Team Rocket's Honchkrow", []]);
+  });
+
+  it('holds Honchkrow, and keeps a charged Murkrow back at promotion', () => {
+    const krow = id("Team Rocket's Honchkrow");
+    const charged = () =>
+      makeMon(named("Team Rocket's Murkrow"), { energyCards: [id("Team Rocket's Energy")] });
+    const state = withActive(table([krow], 'Solrock'), 'bot', charged());
+    state.players.bot.bench = [makeMon(named("Team Rocket's Articuno"))];
+    state.players.bot.deck = [];
+    expect(play(state).players.bot.hand).toContain(krow);
+
+    const fallen = table([], 'Solrock');
+    fallen.players.bot.active = null;
+    fallen.players.bot.bench = [charged(), makeMon(named("Team Rocket's Articuno"))];
+    fallen.phase = 'promotion';
+    fallen.pendingPromotions = ['bot'];
+    expect(chooseAction(fallen, 'bot')).toMatchObject({ type: 'Promote', benchIndex: 1 });
   });
 
   it('plays Proton before Poke Pad or Night Stretcher', () => {

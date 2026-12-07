@@ -135,14 +135,20 @@ export const rocketHonchkrow: DeckStrategy = {
   ],
   // Rocket's Energy goes on Honchkrow (or the Murkrow to be), keeping Ignition for Porygon2.
   attach: [
-    // Bangle goes on ahead of need: a card out of the hand is one more for Ariana to draw.
+    // The user: Bangle is held until Ariana is about to draw (a card out of the hand is one more for her), or it
+    // takes a Knock Out (koPlan.ts).
     // The Active only when it has Energy for an attack: otherwise it just falls with the Tool.
-    { card: 'Brave Bangle', to: HONCHKROW, spot: 'bench' },
+    { card: 'Brave Bangle', to: HONCHKROW, spot: 'bench', when: { canPlay: ARIANA } },
     {
       card: 'Brave Bangle',
       to: HONCHKROW,
       spot: 'active',
-      when: { any: [{ canAttack: true }, { count: { kind: 'Energy' }, in: 'hand' }] },
+      when: {
+        all: [
+          { canPlay: ARIANA },
+          { any: [{ canAttack: true }, { count: { kind: 'Energy' }, in: 'hand' }] },
+        ],
+      },
     },
     { card: ENERGY, to: HONCHKROW, upTo: 1 },
     { card: ENERGY, to: MURKROW, upTo: 1 },

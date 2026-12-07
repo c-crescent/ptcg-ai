@@ -516,6 +516,21 @@ function underVeil(state: GameState, me: PlayerId): boolean {
   );
 }
 
+/**
+ * No Supporter for Rocket Feathers, and nothing else hits with the Energy already on. (Not counting an Energy
+ * from hand toward Hammer In: the plan never attaches one for it.)
+ */
+function idleKrow(state: GameState, me: PlayerId, cardId: string): boolean {
+  if (state.players[me].hand.some(isAmmo)) return false;
+  const evolved = after(state, { type: 'Evolve', player: me, cardId, target: 'active' });
+  return (
+    !!evolved &&
+    !usableAttacks(evolved, me).some(
+      (entry) => estimateAttackDamage(evolved, me, entry, 'active') > 0,
+    )
+  );
+}
+
 /** Evolving the Active gives it an attack that does something this turn. */
 function evolvesToHit(state: GameState, me: PlayerId, cardId: string): boolean {
   const evolved = after(state, { type: 'Evolve', player: me, cardId, target: 'active' });
@@ -554,6 +569,8 @@ export function evolveTargets(
     return [];
   }
   if (!active || active.card.name !== CARD_DB[cardId].evolvesFrom) return targets;
+  if (CARD_DB[cardId].name.endsWith('Honchkrow') && idleKrow(state, me, cardId))
+    return targets.filter((target) => target !== 'active');
   const powered =
     active.energyCards.length > 0 ||
     (!state.turnFlags.energyAttached && hand.some((id) => CARD_DB[id].supertype === 'Energy'));
@@ -584,6 +601,13 @@ export function heldForGiovanni(state: GameState, me: PlayerId, index: number): 
 }
 
 const MURKROW = "Team Rocket's Murkrow";
+
+/** The user: a Murkrow with Energy is the next attacker, not a body to put in front. */
+export function guardedKrow(state: GameState, me: PlayerId, index: number): boolean {
+  if (planFor(state, me)?.deck !== "Rocket's Honchkrow") return false;
+  const pokemon = state.players[me].bench[index];
+  return pokemon.card.name === MURKROW && pokemon.energyCards.length > 0;
+}
 const PROTON = "Team Rocket's Proton";
 const isBasic = (id: string) => CARD_DB[id].supertype === 'Pokemon' && !CARD_DB[id].evolvesFrom;
 /** Which Basic to bring first to an empty Bench. */
