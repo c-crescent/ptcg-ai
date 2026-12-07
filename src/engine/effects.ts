@@ -1165,6 +1165,8 @@ export interface AttackEffect {
   before?: (ctx: AttackContext) => void;
   /** The attack's damage when it is not simply the printed number (before Weakness / Resistance). */
   damage?: (ctx: AttackContext) => number;
+  /** `damage` depends on which cards are in its user's hand, not just how many. */
+  readsHand?: boolean;
   /**
    * Damage counters the attack places on the Defending Pokemon, described for the bot's estimates (`after` places
    * them): no Weakness or Resistance, and nothing when an effect prevents counters.
@@ -1287,26 +1289,70 @@ export function estimateAttackDamage(
 }
 
 /**
- * The damage, in HP, of the counters an attack places on the Defending Pokemon as things stand (Powerful Hand: 2 per
- * card in hand), for showing next to the attack; null for an attack that places none. `sourceName` is the card the
- * attack is printed on. Read on a copy, since an effect's code only describes.
+ * What an attack comes to as things stand, for showing next to it (R Command: 20 per Team Rocket Supporter in the
+ * discard pile; Powerful Hand: its damage counters as damage), as [lowest, highest]: they differ when its user decides
+ * while attacking (Rocket Feathers: how many cards to discard). Before Weakness and Resistance. Null when the printed
+ * number is all there is to show: nothing varies, or it isn't known (a coin flip, the deck, a hidden hand).
+ * `sourceName` is the card the attack is printed on.
  */
-export function attackCounterDamage(
+export function attackLiveDamage(
   state: GameState,
   player: PlayerId,
   attacker: PokemonInPlay,
   attack: Attack,
   sourceName: string = attacker.card.name,
-): number | null {
+): [number, number] | null {
   const effect = ATTACK_EFFECTS[`${sourceName}|${attack.name}`];
-  if (!effect?.counters) return null;
-  const copy = cloneState({ ...state, log: [] });
-  // Before the opponent has an Active (setup), the count still reads off the attacker's side.
-  const defender = copy.players[other(player)].active ?? attacker;
-  return (
-    10 *
-    effect.counters({ state: copy, player, opponent: other(player), attacker, defender, attack })
-  );
+  if (!effect?.damage && !effect?.counters) return null;
+  // A fresh copy for each answer: `before` carries it out, and may remember it against the attacker.
+  const fresh = (): AttackContext => {
+    const copy = cloneState({ ...state, log: [] });
+    const own =
+      inPlay(copy, player).find((pokemon) => pokemon.instanceId === attacker.instanceId) ??
+      structuredClone(attacker);
+    // Before the opponent has an Active (setup), a counter count still reads off the attacker's side.
+    const defender = copy.players[other(player)].active ?? own;
+    return { state: copy, player, opponent: other(player), attacker: own, defender, attack };
+  };
+  if (effect.counters) {
+    const total = attack.damage + 10 * effect.counters(fresh());
+    return [total, total];
+  }
+  // shortcut: a `before` with nothing to decide keeps the printed number, even the few whose total is already
+  // certain (discard all [M] Energy); mark those individually if wanted.
+  if (!effect.damage || (effect.before && !effect.picks)) return null;
+  if (!state.players[other(player)].active) return null;
+  // The viewer is 'player': the cards in the other hand are hidden.
+  if (effect.readsHand && player !== 'player') return null;
+
+  const totals: number[] = [];
+  const work = (context: AttackContext): boolean => {
+    const dice = context.state.rngState;
+    totals.push(effect.damage!(context));
+    return context.state.rngState === dice;
+  };
+  if (effect.picks) {
+    const question = effect.picks(fresh());
+    const first = (count: number) => Array.from({ length: count }, (_, index) => index);
+    // The fewest, the most, and each single option (Undulating Slice's options are the counts themselves).
+    const answers = !question
+      ? [[]]
+      : [
+          first(question.min),
+          first(question.max),
+          ...(question.min <= 1 ? question.options.map((_, index) => [index]) : []),
+        ];
+    for (const picks of answers) {
+      const context = { ...fresh(), picks };
+      effect.before?.(context);
+      if (!work(context)) return null;
+    }
+  } else {
+    const context = fresh();
+    const answers = effect.addon?.available(context) ? [false, true] : [false];
+    for (const addon of answers) if (!work({ ...context, addon })) return null;
+  }
+  return [Math.min(...totals), Math.max(...totals)];
 }
 
 /**
@@ -3357,7 +3403,10 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       const dropped = indices.map((index) => owner.hand[index]);
       owner.discard.push(...dropped);
       owner.hand = owner.hand.filter((_, index) => !indices.includes(index));
-      log(state, `${choice.player} discarded ${dropped.map((id) => CARD_DB[id].name).join(', ')} from their hand.`);
+      log(
+        state,
+        `${choice.player} discarded ${dropped.map((id) => CARD_DB[id].name).join(', ')} from their hand.`,
+      );
       beginSearch(state, {
         ...deckSearch(choice.player, choice.source, {
           filter: {
@@ -3791,7 +3840,10 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       const discarded = indices.map((index) => owner.hand[index]);
       owner.hand = owner.hand.filter((_, index) => !indices.includes(index));
       owner.discard.push(...discarded);
-      log(state, `${choice.player} discarded ${discarded.map((id) => CARD_DB[id].name).join(', ')} from their hand.`);
+      log(
+        state,
+        `${choice.player} discarded ${discarded.map((id) => CARD_DB[id].name).join(', ')} from their hand.`,
+      );
       beginSearch(
         state,
         deckSearch(choice.player, choice.source, {

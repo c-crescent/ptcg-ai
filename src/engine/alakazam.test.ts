@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { applyAction } from './actions';
-import { attackCounterDamage } from './effects';
+import { attackLiveDamage } from './effects';
 import {
   aceSpecLocked,
   attackCostOf,
@@ -276,11 +276,34 @@ describe('damage counters (Powerful Hand, Battle Cage)', () => {
     const state = structuredClone(turnState());
     const alakazam = mon('Alakazam');
     state.players.player.hand = Array.from({ length: 6 }, () => named('Shaymin').id);
-    expect(attackCounterDamage(state, 'player', alakazam, alakazam.card.attacks![0])).toBe(120);
+    expect(attackLiveDamage(state, 'player', alakazam, alakazam.card.attacks![0])).toEqual([
+      120, 120,
+    ]);
     state.players.player.hand = [];
-    expect(attackCounterDamage(state, 'player', alakazam, alakazam.card.attacks![0])).toBe(0);
-    const solrock = mon('Solrock');
-    expect(attackCounterDamage(state, 'player', solrock, solrock.card.attacks![0])).toBeNull();
+    expect(attackLiveDamage(state, 'player', alakazam, alakazam.card.attacks![0])).toEqual([0, 0]);
+    // No effect code: the printed number stands.
+    const shaymin = mon('Shaymin');
+    expect(attackLiveDamage(state, 'player', shaymin, shaymin.card.attacks![0])).toBeNull();
+  });
+
+  it('shows damage that varies with something known, not with a coin flip', () => {
+    const state = withActive(turnState(), 'bot', mon('Solrock'));
+    state.players.player.discard = [named("Team Rocket's Ariana").id];
+    const live = (name: string) => {
+      const pokemon = mon(name);
+      return attackLiveDamage(state, 'player', pokemon, pokemon.card.attacks![0]);
+    };
+    expect(live("Team Rocket's Porygon2")).toEqual([20, 20]);
+    expect(live('Zorua')).toBeNull();
+
+    // Decided while attacking: a range, worked out without touching the game.
+    const ariana = named("Team Rocket's Ariana").id;
+    state.players.player.hand = [ariana, ariana];
+    expect(live("Team Rocket's Honchkrow")).toEqual([0, 120]);
+    expect(state.players.player.hand).toHaveLength(2);
+    const poliwrath = mon('Poliwrath');
+    const uppercut = poliwrath.card.attacks![1];
+    expect(attackLiveDamage(state, 'player', poliwrath, uppercut)).toEqual([120, 240]);
   });
 
   it('places none with an empty hand, and can Knock Out', () => {

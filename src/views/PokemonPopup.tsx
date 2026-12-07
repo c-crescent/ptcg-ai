@@ -7,7 +7,7 @@ import { abilityUnavailableReason } from '../engine/abilities';
 import { attackUnavailableReason, retreatUnavailableReason } from '../engine/actions';
 import { CARD_DB, damageLabel } from '../cards/data';
 import { remainingHp } from '../engine/damage';
-import { attackCounterDamage } from '../engine/effects';
+import { attackLiveDamage } from '../engine/effects';
 import {
   borrowedAttacks,
   effectiveHp,
@@ -25,10 +25,8 @@ import { attackCostOf } from '../engine/passives';
 import { toolsActive } from '../engine/tools';
 import type { Attack, CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 
-/**
- * The number shown next to an attack: its printed damage, or for one that places damage counters (Powerful Hand)
- * what they come to right now, as damage.
- */
+/** The number shown next to an attack: what it comes to right now when that is known (a range when
+ * it is decided while attacking), else its printed damage. */
 function attackLabel(
   state: GameState,
   owner: PlayerId,
@@ -36,9 +34,10 @@ function attackLabel(
   attack: Attack,
   sourceName?: string,
 ): string | undefined {
-  const counters = attackCounterDamage(state, owner, pokemon, attack, sourceName);
-  if (counters === null) return damageLabel(attack);
-  return `${attack.damage + counters}`;
+  const live = attackLiveDamage(state, owner, pokemon, attack, sourceName);
+  if (live === null) return damageLabel(attack);
+  const [low, high] = live;
+  return low === high ? `${low}` : `[${low} - ${high}]`;
 }
 
 export interface PopupTarget {

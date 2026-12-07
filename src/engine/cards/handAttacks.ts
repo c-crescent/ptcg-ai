@@ -120,6 +120,7 @@ const discardForDamage = (
     };
   };
   return {
+    readsHand: true,
     picks: question,
     before: (ctx) => {
       const options = handOptions(ctx.state, ctx.player, test);
@@ -191,6 +192,7 @@ export const effects: EffectModule = {
     },
     // "Reveal any number of Honedge, Doublade, and Aegislash from your hand": all of them (revealing costs nothing).
     'Doublade|Weaponized Swords': {
+      readsHand: true,
       damage: ({ state, player }) =>
         60 *
         hand(state, player).filter((id) =>
@@ -250,6 +252,7 @@ export const effects: EffectModule = {
     // "Before doing damage, you may attach any number of Basic [W] Energy cards from your hand to this Pokémon."
     // Yes attaches all of them.
     'Gorebyss|Crescendo Wave': {
+      readsHand: true,
       // "You may attach any number of Basic [W] Energy cards from your hand to this Pokémon. This attack does 30
       // damage for each [W] Energy attached to this Pokémon." Chosen before the attack; the bot attaches them all.
       picks: ({ state, player }) => {
