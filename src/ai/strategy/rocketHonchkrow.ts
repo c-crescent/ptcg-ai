@@ -1,4 +1,3 @@
-import { exp } from '../exp';
 import type { Condition, DeckStrategy } from './types';
 
 const MURKROW = "Team Rocket's Murkrow";
@@ -25,8 +24,10 @@ const none = (card: string, where: 'hand' | 'play'): Condition => ({
   not: { count: card, in: where },
 });
 
-// Ariana already with 6 cards in hand (she draws to 8), not only with 4 or fewer
-const ARIANA_HAND = exp('honchArianaEarly') ? 6 : 4;
+/** Early (the first 3 turns) with fewer than 3 Pokemon out: Proton fills the board, Ariana can wait. */
+const protonFirst: Condition = {
+  all: [{ turn: { max: 3 } }, { count: { kind: 'Pokemon' }, in: 'play', max: 2 }],
+};
 
 /**
  * Rocket's Honchkrow, as described by the owner (2026-12-07).
@@ -77,8 +78,18 @@ export const rocketHonchkrow: DeckStrategy = {
     },
   ],
   uses: [
-    { card: PROTON, use: 'prefer', when: { turn: { max: 2 } } },
-    { card: ARIANA, use: 'prefer', when: { handSize: { max: ARIANA_HAND } } },
+    { card: PROTON, use: 'prefer', when: protonFirst },
+    // She draws to 8: already worth it with 6 cards in hand.
+    {
+      card: ARIANA,
+      use: 'prefer',
+      when: {
+        all: [
+          { handSize: { max: 6 } },
+          { not: { all: [protonFirst, { count: PROTON, in: 'hand' }] } },
+        ],
+      },
+    },
     // Only with a small hand and no Ariana to draw with.
     { card: ARCHER, use: 'only', when: { all: [{ handSize: { max: 4 } }, none(ARIANA, 'hand')] } },
     {

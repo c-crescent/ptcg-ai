@@ -1339,7 +1339,6 @@ function playableTrainers(
       worthPlaying(id) &&
       canPlayTrainer(state, me, id) &&
       !spoilsKnockOut(state, me, id) &&
-      !(waitsForAriana(id) && arianaFirst(state, me)) &&
       (candy(id) || !isDeadCard(state, me, plan, CARD_DB[id])),
   );
 }
@@ -1352,7 +1351,21 @@ function trainerOrder(
   set: boolean,
 ): string[] {
   const ordered = trainersToPlay(state, me, playableTrainers(state, me, plan, set));
-  return orderForNeed(state, me, plan, ordered);
+  const needed = orderForNeed(state, me, plan, ordered);
+  // Transceiver and Roto-Stick wait for Ariana only when she is the Supporter about to be played.
+  const supporter = needed.find((id) => CARD_DB[id].subtypes?.includes('Supporter'));
+  return supporter && supporter === arianaFirst(state, me)
+    ? needed.filter((id) => !waitsForAriana(id))
+    : needed;
+}
+
+/** Ariana's card id when she is this turn's planned Supporter and goes ahead of the items that wait for her. */
+function arianaPlanned(state: GameState, me: PlayerId, plan: DeckStrategy | null): string | null {
+  const ariana = arianaFirst(state, me);
+  const supporter =
+    ariana &&
+    trainerOrder(state, me, plan, false).find((id) => CARD_DB[id].subtypes?.includes('Supporter'));
+  return supporter === ariana ? ariana : null;
 }
 
 /**
@@ -1602,7 +1615,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   const plan = planFor(state, me);
 
-  const stick = arianaFirst(state, me) ? null : rotoStickFirst(state, me);
+  const stick = arianaPlanned(state, me, plan) ? null : rotoStickFirst(state, me);
   if (stick) return stick;
 
   // The best Knock Out of the turn, before anything is spent or discarded that it needs.
@@ -1610,7 +1623,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (toKnockOut) {
     const ariana =
       toKnockOut.type === 'UseTrainer' && waitsForAriana(toKnockOut.cardId)
-        ? arianaFirst(state, me)
+        ? arianaPlanned(state, me, plan)
         : null;
     if (ariana) return { type: 'UseTrainer', player: me, cardId: ariana };
     // Draw first: a free draw Ability (Trade) before an Item search in the line sees the card it would find.

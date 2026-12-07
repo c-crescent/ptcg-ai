@@ -229,7 +229,7 @@ export function headsetPicks(choice: PendingChoice): number[] {
 
 /**
  * The user: Transceiver and Roto-Stick wait until after Ariana, who draws more with fewer cards in hand. Her card
- * id while she is still to be played first: not when the turn's Knock Out takes Giovanni, or needs her in hand.
+ * id while she can go first (the bot also asks that she is the Supporter it means to play): not when the turn's Knock Out takes Giovanni, or needs her in hand.
  */
 export function arianaFirst(state: GameState, me: PlayerId): string | null {
   const { hand } = state.players[me];

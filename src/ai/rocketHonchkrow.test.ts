@@ -111,9 +111,20 @@ describe("Rocket's Honchkrow bot", () => {
       'Solrock',
     );
     state.players.bot.deck = supporters('Petrel', 'Archer', 'Proton', 'Proton', 'Proton');
+    // A third Pokemon, or Proton would be this turn's Supporter.
+    state.players.bot.bench.push(makeMon(named("Team Rocket's Murkrow")));
     expect(chooseAction(state, 'bot')).toMatchObject({
       type: 'UseTrainer',
       cardId: id("Team Rocket's Ariana"),
+    });
+  });
+
+  it('puts Proton ahead of Ariana early with fewer than 3 Pokemon', () => {
+    const state = table(supporters('Ariana', 'Proton'), 'Solrock');
+    state.players.bot.deck = supporters('Petrel', 'Archer');
+    expect(chooseAction(state, 'bot')).toMatchObject({
+      type: 'UseTrainer',
+      cardId: id("Team Rocket's Proton"),
     });
   });
 });
