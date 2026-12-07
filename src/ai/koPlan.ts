@@ -243,7 +243,9 @@ function positions(
     // Subjugating Chains (Pecharunt ex) brings a Benched Darkness Pokemon in, Poisoned (Binding Mochi then adds
     // 40). After a retreat it brings the one that just left straight back: the user's reset of Rampaging
     // Thunder's lock, which ends when the Pokemon goes to the Bench.
-    return [...found, ...found.flatMap((reached) => chained(reached, me))];
+    // (Chains needs no retreat first: Energy put on the Bench can come up by it alone.)
+    const from = typeof position.charged === 'number' ? [position, ...found] : found;
+    return [...found, ...from.flatMap((reached) => chained(reached, me))];
   });
 }
 

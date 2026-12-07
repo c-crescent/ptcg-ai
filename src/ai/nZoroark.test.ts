@@ -72,6 +72,14 @@ function play(state: GameState): { moves: Action[]; state: GameState } {
 }
 
 describe("N's Zoroark plan", () => {
+  it('attacks from the Bench with Janine, the turn’s Energy and Subjugating Chains, no retreat paid', () => {
+    let state = locked([named("Janine's Secret Art").id, DARK]);
+    state = withActive(state, 'bot', mon("N's Zekrom"));
+    state = withBench(state, 'bot', [mon("N's Zoroark ex"), mon('Pecharunt ex')]);
+    state.players.bot.deck = [DARK, ...state.players.bot.deck];
+    expect(play(state).moves.at(-1)?.type).toBe('Attack');
+  });
+
   it("resets Rampaging Thunder's lock: N's Castle, retreat, then Subjugating Chains brings the Zoroark back", () => {
     const castle = named("N's Castle").id;
     const line = bestLine(locked([castle]), 'bot');

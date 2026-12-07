@@ -369,6 +369,11 @@ export interface DeckStrategy {
    */
   guardLastPrizes?: boolean;
   /**
+   * With no attack to make and one of `guard` Active, Subjugating Chains brings the Benched `fodder` up as the
+   * turn's last move, to be Knocked Out in its place.
+   */
+  shield?: { guard: CardName[]; fodder: CardName };
+  /**
    * The attack the deck is built around (Phantom Dive), and what serves it (see `keyAttack.ts`): its attacker is
    * evolved into only when it can use it that turn; `draws` (Recon Directive) keep the Energy that brings it this
    * turn first; `accelerators` (Crispin) take the missing type first; `keepOne` is the drawing Pokemon to keep one

@@ -162,6 +162,16 @@ const budewDuel: Condition = {
   ],
 };
 
+/** A Knock Out left no Zoroark ex ready: Fezandipiti ex digs (Flip the Script) before Munkidori takes its place. */
+const fezDig: Condition = {
+  all: [
+    { knockedOutLastTurn: true },
+    { not: zoroarkReady },
+    { count: 'Fezandipiti ex', in: 'play', max: 0 },
+    { count: 'Fezandipiti ex', in: 'discard', max: 0 },
+  ],
+};
+
 const zekromPiece: BoardPiece = {
   card: "N's Zekrom",
   when: zekromWanted,
@@ -196,6 +206,7 @@ export const nZoroark: DeckStrategy = {
     { card: "N's Zoroark ex", note: 'the first attacker and Trade' },
     { card: "N's Zoroark ex", note: 'the second' },
     ...zekromAndThird,
+    { card: 'Fezandipiti ex', when: fezDig },
     { card: 'Budew', when: { turn: { max: 2 } }, note: 'the user: Budew if possible' },
     // Benched under Risky Ruins: its 20 damage moves onto their Pokemon for free.
     {
@@ -236,13 +247,15 @@ export const nZoroark: DeckStrategy = {
   benchOnly: [
     { card: "N's Zekrom", when: zekromWanted },
     { card: "N's Reshiram", when: reshiramWanted },
-    { card: 'Fezandipiti ex', needed: true },
+    { card: 'Fezandipiti ex', needed: true, when: fezDig },
+    { card: 'Munkidori', when: { not: fezDig } },
     {
       card: 'Pecharunt ex',
       when: { any: [{ late: true }, { count: "N's Zoroark ex", in: 'play' }] },
     },
   ],
   guardLastPrizes: true,
+  shield: { guard: ["N's Zekrom", "N's Reshiram", "N's Zoroark ex"], fodder: "N's Zorua" },
 
   // Zekrom is the copy source on the Bench: never powered by hand. Night Joker needs 2.
   energyBenchmarks: [{ pokemon: "N's Zoroark ex", total: 2 }],
@@ -423,6 +436,7 @@ export const nZoroark: DeckStrategy = {
     // The user: Boss's Orders for the 2-Prize Pokemon.
     target: [{ card: { ex: true } }],
     search: [
+      { card: 'Fezandipiti ex', first: true, when: fezDig },
       // The early goal: 3 Zoroark ex on turn 2. With a Zorua waiting, Ultra Ball takes its Zoroark ex, and a search
       // for Items (Secret Box) takes the Ultra Ball that finds it.
       {

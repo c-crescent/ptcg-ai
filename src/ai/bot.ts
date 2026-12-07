@@ -864,7 +864,9 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     // No Knock Out either way: the Pokemon the plan wants Active (see `planRetreat`).
     const plan = planFor(state, me);
     const wanted =
-      most <= 0 && plan ? wantedSwap({ ...state, pendingChoice: null }, me, plan) : null;
+      most <= 0 && plan
+        ? (wantedSwap({ ...state, pendingChoice: null }, me, plan) ?? fodderSlot(state, me, plan))
+        : null;
     if (wanted !== null) {
       const index = choice.options.findIndex(
         (option) => option.kind === 'pokemon' && option.slot === wanted,
@@ -1537,6 +1539,14 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   return canRetreat ? { type: 'Retreat', player: me, benchIndex } : null;
 }
 
+/** The Bench slot of the `shield` fodder, when the Active is one it should go up for. */
+function fodderSlot(state: GameState, me: PlayerId, plan: DeckStrategy): number | null {
+  const { active, bench } = state.players[me];
+  if (!active || !plan.shield?.guard.includes(active.card.name)) return null;
+  const index = bench.findIndex((pokemon) => pokemon.card.name === plan.shield!.fodder);
+  return index >= 0 ? index : null;
+}
+
 /** Subjugating Chains from a Benched Pecharunt ex, when it can bring that Benched Pokemon in. */
 function chainsAction(state: GameState, me: PlayerId, benchIndex: number): Action | null {
   const { bench } = state.players[me];
@@ -1891,6 +1901,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (idle !== null && retreatUnavailableReason(state, me, idle) === null) {
     return beforeLeaving(state, me, { type: 'Retreat', player: me, benchIndex: idle });
   }
+
+  const fodder = plan && usableAttacks(state, me).length === 0 ? fodderSlot(state, me, plan) : null;
+  const shielding = fodder === null ? null : chainsAction(state, me, fodder);
+  if (shielding) return shielding;
 
   if (active && opponentActive && canAttack(state, me)) {
     // Its own attacks and any it can borrow (Memory Helix): the one that takes the most Prizes, then one the
