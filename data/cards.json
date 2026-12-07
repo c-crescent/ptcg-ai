@@ -7572,7 +7572,7 @@
       }
     ],
     "ability_name": "Dynamotor",
-    "ability_effect": "Once during your turn (before your attack), you may attach a [L] Energy card from your discard pile to 1 of your Benched Pokémon.",
+    "ability_effect": "Once during your turn, you may attach a Basic [L] Energy card from your discard pile to 1 of your Benched Pokémon.",
     "trait_name": null,
     "trait_effect": null,
     "effect": null,

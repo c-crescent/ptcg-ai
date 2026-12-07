@@ -182,7 +182,11 @@ describe('Energy attached from the hand or the discard pile by an Ability', () =
     expect(done.players.player.discard).toHaveLength(2);
 
     // Eelektrik: a [L] Energy card to a Benched Pokémon.
-    state = game(mon('Eelektrik', 'Dynamotor'), { discard: [energy('Lightning')] });
+    // A Special Energy in the discard pile isn't a [L] Energy card.
+    const voltaic = CARD_LIST.find((c) => c.name === 'Voltaic Lightning Energy')!.id;
+    state = game(mon('Eelektrik', 'Dynamotor'), { discard: [voltaic] });
+    expect(reason(state, 'Dynamotor')).toBe('No Basic [L] Energy card in your discard pile');
+    state = game(mon('Eelektrik', 'Dynamotor'), { discard: [voltaic, energy('Lightning')] });
     const dynamo = use(state, 'Dynamotor');
     expect(attach(dynamo, 0, 'active')).toBe(dynamo);
     expect(attach(dynamo, 0, 0).players.player.bench[0].energyCards).toEqual([energy('Lightning')]);

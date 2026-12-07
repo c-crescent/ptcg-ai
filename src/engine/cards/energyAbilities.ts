@@ -268,11 +268,13 @@ export const effects: EffectModule = {
       hold: perName(1),
       count: 'one',
     }),
-    // "Attach a [L] Energy card from your discard pile to 1 of your Benched Pokémon." (Special Energy that provides [L] too.)
+    // "Attach a [L] Energy card from your discard pile to 1 of your Benched Pokémon." A Special Energy provides [L] only
+    // while attached, so in the discard pile it isn't a [L] Energy card.
     'Eelektrik|Dynamotor': attachAbility('Dynamotor', {
       from: 'discard',
-      filter: { supertype: 'Energy', type: 'Lightning' },
-      noun: '[L] Energy card',
+      filter: basic('Lightning'),
+      noun: 'Basic [L] Energy card',
+      hold: perName(1),
       count: 'one',
       benchOnly: true,
     }),

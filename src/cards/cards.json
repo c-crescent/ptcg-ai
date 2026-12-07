@@ -5157,13 +5157,13 @@
     "abilities": [
       {
         "name": "Dynamotor",
-        "effect": "Once during your turn (before your attack), you may attach a [L] Energy card from your discard pile to 1 of your Benched Pokémon."
+        "effect": "Once during your turn, you may attach a Basic [L] Energy card from your discard pile to 1 of your Benched Pokémon."
       }
     ],
     "attacks": [
       { "name": "Electric Ball", "cost": ["Lightning", "Lightning", "Colorless"], "damage": 50 }
     ],
-    "text": "Dynamotor: Once during your turn (before your attack), you may attach a [L] Energy card from your discard pile to 1 of your Benched Pokémon."
+    "text": "Dynamotor: Once during your turn, you may attach a Basic [L] Energy card from your discard pile to 1 of your Benched Pokémon."
   },
   {
     "id": "SCR-113",

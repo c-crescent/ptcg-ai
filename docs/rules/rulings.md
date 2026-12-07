@@ -785,3 +785,8 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Swirling Prose:** only for a Pokémon that moves to the Bench during its owner's turn (their retreat or their own switch).
 - **Hero's Spirit:** Palafin ex can't be played from the hand, even during setup.
 
+
+## Special Energy outside play
+
+- **Eelektrik (Dynamotor):** a Special Energy provides its type only while attached, so Voltaic Lightning Energy in the
+  discard pile is not a "[L] Energy card" and only Basic [L] Energy can be attached. Source: owner decision (2026-12-07).
