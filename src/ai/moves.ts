@@ -7,6 +7,7 @@ import {
   canPayCost,
   canAttachTool,
   canAttack,
+  canEvolve,
   canPlayTrainer,
   retreatUnavailableReason,
   type Action,
@@ -103,6 +104,7 @@ export function wantedSwap(
   const liability = isLiability(plan, active.card);
   const unready = attackerRank(plan, active.card.name) !== null;
   const mustLeave = isExposed(state, me, plan, active) || (trapped && (liability || unready));
+  const idle = isIdle(state, me, plan);
   const options = bench
     .map((pokemon, index) => ({
       index,
@@ -112,6 +114,10 @@ export function wantedSwap(
     .filter(({ pokemon, rank }) => {
       if (isExposed(state, me, plan, pokemon)) return false;
       if (!keySwapAllowed(state, me, plan, pokemon)) return false;
+      // Not just to Jet Headbutt: Budew attacks instead (`idleSwap`). A Knock Out is the KO planner's.
+      if (idle && pokemon.card.name === plan.keyAttack?.pokemon) {
+        if (!keyReady(state, me, plan, pokemon)) return false;
+      }
       // A damaged one steps back only for a healthy copy of itself.
       if (stepBack) {
         return rank < 2 && pokemon.card.name === active.card.name && !isDamaged(state, pokemon);
@@ -141,6 +147,42 @@ export function earlyLead(
   if (retreatCostOf(state, me, active).cost > lead.maxRetreat) return null;
   const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);
   return index >= 0 ? index : null;
+}
+
+/**
+ * `earlyLead.whenIdle`: where an Active with no attack and a free retreat goes, asked only once the rest of the
+ * turn is done (one retreat a turn). A Drakloak that can evolve and use the key attack from the Active Spot comes
+ * first, then the lead (Budew) while nothing on the Bench has the key attack ready.
+ */
+export function idleSwap(state: GameState, me: PlayerId, plan: DeckStrategy): number | null {
+  const lead = plan.earlyLead;
+  const { bench, hand } = state.players[me];
+  if (!lead || !isIdle(state, me, plan)) return null;
+  const evolving = bench.findIndex((pokemon, index) =>
+    hand.some(
+      (id) =>
+        CARD_DB[id].name === plan.keyAttack?.pokemon &&
+        canEvolve(state, me, id, index) &&
+        keyReady(state, me, plan, { ...pokemon, card: CARD_DB[id] }),
+    ),
+  );
+  if (evolving >= 0) return evolving;
+  if (bench.some((pokemon) => keyReady(state, me, plan, pokemon))) return null;
+  return bench.findIndex((pokemon) => pokemon.card.name === lead.card);
+}
+
+/** `whenIdle` applies: the lead is benched, and the Active has a free retreat and no attack to use. */
+function isIdle(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const lead = plan.earlyLead;
+  const { active, bench } = state.players[me];
+  return (
+    !!lead?.whenIdle &&
+    !!active &&
+    active.card.name !== lead.card &&
+    bench.some((pokemon) => pokemon.card.name === lead.card) &&
+    retreatCostOf(state, me, active).cost === 0 &&
+    usableAttacks(state, me).length === 0
+  );
 }
 
 /**

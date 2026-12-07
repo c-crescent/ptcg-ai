@@ -20,6 +20,7 @@ import {
   supporterAttacks,
 } from './keyAttack';
 import { bestLine } from './koPlan';
+import { idleSwap, wantedSwap } from './moves';
 import { attackerEnergy, boardRecovery, planFor } from './plan';
 import { stallGust, trainersToPlay, trainerPriority } from './situation';
 
@@ -168,6 +169,48 @@ describe('Dragapult: no Dreepy or Drakloak moved Active for a Knock Out (the use
     const { moves, active } = turn(state);
     expect(active).toBe('Drakloak');
     expect(moves.at(-1)!.type).toBe('Attack');
+  });
+});
+
+describe('Dragapult: an idle Dunsparce makes way (whenIdle)', () => {
+  // The deck's printing: free retreat (the JTG one costs 1).
+  const dunsparce = (energy: string[] = []) =>
+    makeMon(CARD_DB['TEF-128'], { energyCards: energy, turnPlayed: 0 });
+  const swap = (
+    active: PokemonInPlay,
+    others: PokemonInPlay[] = [],
+    hand: string[] = [],
+    whenIdle = true,
+  ) => {
+    const state = game(active, [mon('Budew'), ...others], hand, []);
+    const plan = planFor(state, 'bot')!;
+    return idleSwap(state, 'bot', { ...plan, earlyLead: { ...plan.earlyLead!, whenIdle } });
+  };
+
+  it('does not retreat early into a Dragapult ex that could only Jet Headbutt', () => {
+    const state = game(dunsparce(), [mon('Budew'), mon('Dragapult ex', [FIRE])], [], []);
+    const plan = planFor(state, 'bot')!;
+    const idle = { ...plan, earlyLead: { ...plan.earlyLead!, whenIdle: true } };
+    const off = { ...plan, earlyLead: { ...plan.earlyLead!, whenIdle: false } };
+    expect(wantedSwap(state, 'bot', off)).toBe(1);
+    expect(wantedSwap(state, 'bot', idle)).toBeNull();
+    expect(idleSwap(state, 'bot', idle)).toBe(0);
+  });
+
+  it('into Budew only with the option on, with no attack to use and a free retreat', () => {
+    expect(swap(dunsparce())).toBe(0);
+    expect(swap(dunsparce(), [], [], false)).toBeNull();
+    expect(swap(dunsparce([DARKNESS]))).toBeNull(); // Gnaw
+    expect(swap(mon('Dreepy'))).toBeNull(); // retreat costs 1
+  });
+
+  it('not into Budew with Phantom Dive ready; into the Drakloak that can evolve and dive', () => {
+    const PULT = named('Dragapult ex');
+    expect(swap(dunsparce(), [mon('Dragapult ex', [FIRE, PSYCHIC])])).toBeNull();
+    expect(swap(dunsparce(), [mon('Drakloak', [FIRE, PSYCHIC])], [PULT])).toBe(1);
+    expect(swap(dunsparce(), [mon('Drakloak', [FIRE])], [PULT, PSYCHIC])).toBe(1);
+    expect(swap(dunsparce(), [mon('Drakloak', [FIRE])], [PULT])).toBe(0); // no Psychic to add
+    expect(swap(dunsparce(), [mon('Drakloak', [FIRE, PSYCHIC])])).toBe(0); // no Dragapult ex
   });
 });
 

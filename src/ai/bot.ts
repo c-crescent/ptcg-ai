@@ -113,6 +113,7 @@ import {
   planPicks,
   energyByRule,
   earlyLead,
+  idleSwap,
   retreatShortfall,
   retreatsFree,
   shouldStepBack,
@@ -1882,6 +1883,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   const last = attachment();
   if (last) return last;
+
+  const idle = plan ? idleSwap(state, me, plan) : null;
+  if (idle !== null && retreatUnavailableReason(state, me, idle) === null) {
+    return beforeLeaving(state, me, { type: 'Retreat', player: me, benchIndex: idle });
+  }
 
   if (active && opponentActive && canAttack(state, me)) {
     // Its own attacks and any it can borrow (Memory Helix): the one that takes the most Prizes, then one the

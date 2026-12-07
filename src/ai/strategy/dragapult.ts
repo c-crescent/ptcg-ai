@@ -96,6 +96,8 @@ export const dragapult: DeckStrategy = {
     turns: 2,
     maxRetreat: 1,
     except: ['Munkidori'],
+    // The tester: an idle Dunsparce passed turn after turn with Budew benched. Not measured.
+    whenIdle: true,
   },
   // The user: the turn's one manual attachment comes just behind setting up the first board pieces (0-2: the two
   // lines and Munkidori). (1 or 3 changes next to nothing against Mega Lucario.)
