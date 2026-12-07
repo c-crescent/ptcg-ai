@@ -1159,8 +1159,16 @@ function PokemonUnit({
       toggle(attachedPick(kind, index)); // a card effect is asking for this card
       return;
     }
+    if (pokemonPick >= 0) {
+      toggle(pokemonPick); // asking for the Pokemon: its attached cards are part of the target
+      return;
+    }
     const direct = onPokemon(target, owner);
-    if (owner === 'player' && direct && (selected !== null || phase === 'promotion')) {
+    if (
+      owner === 'player' &&
+      direct &&
+      (selected !== null || phase === 'promotion' || attachable)
+    ) {
       direct();
     } else {
       openPopup({ owner, target, attachment: { kind, index } });
@@ -2129,6 +2137,51 @@ function ConfirmBar() {
  * discard pile: what to pick, how many are chosen, and Done for "up to N" effects. Picks that fill
  * the effect resolve it on their own, so there is nothing to confirm in that case.
  */
+/**
+ * Upright phones: the strips beside a Pokemon are too thin to tap, so the attached Energy and Tools a card effect
+ * asks about are also listed in the bar, full size, under the name of the Pokemon holding them.
+ */
+function BarAttached() {
+  const { choice, picks, toggle } = useContext(ChoiceContext);
+  const players = useGameStore((s) => s.state.players);
+  const portrait = usePortrait();
+  const attached = (choice?.options ?? []).flatMap((option, index) =>
+    option.kind === 'energy' || option.kind === 'tool' ? [{ option, index }] : [],
+  );
+  if (!portrait || attached.length === 0) return null;
+  return (
+    <div className="pointer-events-auto flex max-h-[30dvh] flex-wrap justify-center gap-2 overflow-y-auto p-1">
+      {attached.map(({ option, index }) => {
+        const side = players[option.owner];
+        const holder = option.slot === 'active' ? side.active : side.bench[option.slot];
+        const where = option.slot === 'active' ? 'Active' : `Bench ${option.slot + 1}`;
+        const label = `${option.owner === 'bot' ? 'Opp. ' : ''}${where}`;
+        return (
+          <button
+            key={index}
+            type="button"
+            aria-pressed={picks.includes(index)}
+            aria-label={`${CARD_DB[option.cardId].name} on ${label}, ${holder?.card.name}`}
+            onClick={() => toggle(index)}
+            className="flex flex-col items-center"
+            style={{ width: 'var(--cw)' }}
+          >
+            <Slot
+              selected={picks.includes(index)}
+              choosable
+              size={{ width: '100%', aspectRatio: '5 / 7' }}
+            >
+              <CardFace cardId={option.cardId} />
+            </Slot>
+            <span className="mt-1 w-full truncate text-[10px] text-slate-300">{label}</span>
+            <span className="w-full truncate text-[10px] text-slate-400">{holder?.card.name}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Choices made in the bar itself: the attacks a copying attack can use, or a card's "choose 1". */
 function BarOptions() {
   const { choice, toggle } = useContext(ChoiceContext);
@@ -2201,6 +2254,7 @@ function ChoiceBar() {
           <span className="shrink-0 text-xs text-slate-400">{count}</span>
         )}
         <BarOptions />
+        <BarAttached />
         {/* Upright phones: the buttons share a full-width row at the bottom of the bar. */}
         <div className={portrait ? 'flex gap-2 [&>button]:flex-1' : 'contents'}>
           {cancel && (
