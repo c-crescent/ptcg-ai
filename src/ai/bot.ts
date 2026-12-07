@@ -1333,6 +1333,13 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     !HOLDS_A_SPACE.has(CARD_DB[id].name) || room >= 2 || player.bench.length === 0;
   const needed = allowed.find((id) => abilityNeeded(state, me, plan, CARD_DB[id].name) && fits(id));
   if (needed) return needed;
+  // The early lead (Budew), when it would be retreated into this turn (`earlyLead.bench`).
+  const lead = plan.earlyLead?.bench && player.active ? plan.earlyLead.card : undefined;
+  const leadId = lead && allowed.find((id) => CARD_DB[id].name === lead);
+  if (leadId && !player.bench.some((p) => p.card.name === lead)) {
+    const benched = applyAction(state, { type: 'PlayBasicToBench', player: me, cardId: leadId });
+    if (earlyLead(benched, me, plan, benched.players[me].active!) !== null) return leadId;
+  }
   // A deck that sets up all game benches these whenever there is room (see `keepBenching`).
   const restock = allowed.find((id) => plan.keepBenching?.includes(CARD_DB[id].name));
   if (restock) return restock;

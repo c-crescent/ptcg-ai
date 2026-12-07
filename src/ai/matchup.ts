@@ -25,7 +25,7 @@ const SNIPED = /(\d+) damage to (?:1|2|3|each) of your opponent's (?:Benched )?P
 /** Fezandipiti ex snipes too, but counts only once it is in play with Energy (it is in almost every list). */
 const ONLY_CHARGED = new Set(['Fezandipiti ex']);
 
-const snipes = (card: CardDef) =>
+export const snipes = (card: CardDef) =>
   (card.attacks ?? []).some((attack) => SNIPE.test(attack.text ?? ''));
 
 /** The opponent has a Pokemon whose attack damages Benched Pokemon without a Rule Box. */

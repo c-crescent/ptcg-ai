@@ -18,6 +18,7 @@ import {
   rulesFor,
 } from './plan';
 import { targetEase } from './prizeMap';
+import { snipes } from './matchup';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy, Purpose } from './strategy/types';
 
@@ -136,6 +137,18 @@ export function stallGust(state: GameState, me: PlayerId): number | null {
   const opponent = other(me);
   const side = state.players[opponent];
   if (!side.active || !hasEnergyToAttack(state, side.active)) return null;
+  if (plan.gustOffSniper && snipes(side.active.card)) {
+    const shield = side.bench
+      .map((pokemon, benchSlot) => ({ pokemon, benchSlot }))
+      .filter(({ pokemon }) => !snipes(pokemon.card))
+      .sort(
+        (a, b) =>
+          retreatCostOf(state, opponent, b.pokemon).cost -
+            retreatCostOf(state, opponent, a.pokemon).cost ||
+          (b.pokemon.card.hp ?? 0) - (a.pokemon.card.hp ?? 0),
+      )[0];
+    if (shield) return shield.benchSlot;
+  }
   const found = side.bench
     .map((pokemon, benchSlot) => ({
       benchSlot,

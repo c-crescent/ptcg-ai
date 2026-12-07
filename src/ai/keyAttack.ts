@@ -10,6 +10,7 @@ import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/pas
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { matches } from './conditions';
 import { shortfall } from './plan';
+import { benchSnipers } from './matchup';
 import { couldKnockOut, threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import type { DeckStrategy } from './strategy/types';
@@ -263,6 +264,8 @@ export function keyEvolutionAllowed(
   target: 'active' | number,
 ): boolean {
   if (!plan.keyAttack?.evolveOnlyToAttack || CARD_DB[cardId].name !== plan.keyAttack.pokemon)
+    return true;
+  if (plan.keyAttack.evolveWhenSniped && target !== 'active' && benchSnipers(state, me))
     return true;
   const { active, bench, hand } = state.players[me];
   // The Active drawer falls next turn anyway, and evolved it would not: it evolves (+0.7 against Mega Lucario; the

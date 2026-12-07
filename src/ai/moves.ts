@@ -1,3 +1,4 @@
+import { abilityUnavailableReason } from '../engine/abilities';
 import { isBasicEnergy } from '../engine/helpers';
 import { headsetPicks } from './rocket';
 import { cloneState } from '../engine/clone';
@@ -217,6 +218,20 @@ export function drawerSlot(
   return mayAttack ? null : index;
 }
 
+/** Some Pokemon in play can use the key attack this turn from the Active Spot, evolving from the hand if need be. */
+function keyWithinReach(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const { active, bench, hand } = state.players[me];
+  const reaches = (pokemon: PokemonInPlay, target: 'active' | number) =>
+    keyReady(state, me, plan, pokemon) ||
+    hand.some(
+      (id) =>
+        CARD_DB[id].name === plan.keyAttack?.pokemon &&
+        canEvolve(state, me, id, target) &&
+        keyReady(state, me, plan, { ...pokemon, card: CARD_DB[id] }),
+    );
+  return (!!active && reaches(active, 'active')) || bench.some(reaches);
+}
+
 /** The Benched Pokemon the plan wants to lead with early (`earlyLead`), when it is still worth the retreat. */
 export function earlyLead(
   state: GameState,
@@ -227,7 +242,8 @@ export function earlyLead(
   const lead = plan.earlyLead;
   if (!lead || active.card.name === lead.card) return null;
   if (lead.except?.includes(active.card.name)) return null;
-  if (!holds(state, me, plan, { turn: { max: lead.turns } })) return null;
+  const shielding = lead.untilKeyReady && !keyWithinReach(state, me, plan);
+  if (!shielding && !holds(state, me, plan, { turn: { max: lead.turns } })) return null;
   if (retreatCostOf(state, me, active).cost > lead.maxRetreat) return null;
   const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);
   return index >= 0 ? index : null;
@@ -464,6 +480,14 @@ export function mayEvolve(
   if (target === 'active' && holdActiveForSwap(state, me, plan, cardId)) return false;
   // The user: Dragapult ex only when it can use Phantom Dive that turn (see keyAttack.ts).
   if (!keyEvolutionAllowed(state, me, plan, cardId, target)) return false;
+  // The user: a drawing Pokemon (Drakloak) uses its Ability (Recon Directive) before it evolves into the key attacker.
+  const from = target === 'active' ? state.players[me].active : state.players[me].bench[target];
+  if (
+    card.name === plan.keyAttack?.pokemon &&
+    from?.card.abilities?.length &&
+    abilityUnavailableReason(state, me, target, 0) === null
+  )
+    return false;
   const kept = plan.board?.some((piece) => piece.card === card.evolvesFrom);
   if (!kept) return true;
   const slots = boardSlots(plan, state, me);

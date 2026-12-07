@@ -20,7 +20,7 @@ import {
   supporterAttacks,
 } from './keyAttack';
 import { bestLine } from './koPlan';
-import { idleSwap, wantedSwap } from './moves';
+import { idleSwap, mayEvolve, wantedSwap } from './moves';
 import { attackerEnergy, boardRecovery, planFor } from './plan';
 import { stallGust, trainersToPlay, trainerPriority } from './situation';
 
@@ -190,8 +190,9 @@ describe('Dragapult: an idle Dunsparce makes way (whenIdle)', () => {
   it('does not retreat early into a Dragapult ex that could only Jet Headbutt', () => {
     const state = game(dunsparce(), [mon('Budew'), mon('Dragapult ex', [FIRE])], [], []);
     const plan = planFor(state, 'bot')!;
-    const idle = { ...plan, earlyLead: { ...plan.earlyLead!, whenIdle: true } };
-    const off = { ...plan, earlyLead: { ...plan.earlyLead!, whenIdle: false } };
+    const lead = { ...plan.earlyLead!, untilKeyReady: false };
+    const idle = { ...plan, earlyLead: { ...lead, whenIdle: true } };
+    const off = { ...plan, earlyLead: { ...lead, whenIdle: false } };
     expect(wantedSwap(state, 'bot', off)).toBe(1);
     expect(wantedSwap(state, 'bot', idle)).toBeNull();
     expect(idleSwap(state, 'bot', idle)).toBe(0);
@@ -313,6 +314,18 @@ describe('Dragapult: Darkness Energy (the user: not on the Dragapult line)', () 
     const last = structuredClone(state); // (bestLine is cached by state)
     last.players.bot.prizes = last.players.bot.prizes.slice(0, 1);
     expect(bestLine(last, 'bot')?.wins).toBe(true);
+  });
+
+  it('uses Recon Directive before the Drakloak evolves (the user)', () => {
+    const pult = named('Dragapult ex');
+    const state = game(mon('Drakloak', [FIRE, PSYCHIC]), [mon('Drakloak')], [pult], []);
+    const plan = planFor(state, 'bot')!;
+    expect(mayEvolve(state, 'bot', plan, pult, 'active')).toBe(false);
+    state.turnFlags.abilitiesUsed = [
+      'name:Recon Directive',
+      `pokemon:${state.players.bot.active!.instanceId}:Recon Directive`,
+    ];
+    expect(mayEvolve(state, 'bot', plan, pult, 'active')).toBe(true);
   });
 
   it('keeps a Drakloak that would need it for Jet Headbutt, but evolves one with Psychic', () => {
@@ -438,5 +451,38 @@ describe("Dragapult: the user's game, seed 70102", () => {
     expect(accelerateBeforeDraw(state, 'bot', plan, 3)).toBe(false);
     const diving = game(mon('Dragapult ex'), bench, [CRISPIN, FIRE], []);
     expect(accelerateBeforeDraw(diving, 'bot', planFor(diving, 'bot')!, 3)).toBe(true);
+  });
+});
+
+describe('Dragapult: shielding the Bench (the user)', () => {
+  const pult = named('Dragapult ex');
+  const sniper = () => mon('Fezandipiti ex', [FIRE, FIRE, FIRE]);
+
+  it('still retreats into Budew late, while no Dragapult ex can Phantom Dive', () => {
+    const state = game(mon('Meowth ex', [FIRE]), [mon('Budew')], [], []);
+    expect(wantedSwap(state, 'bot', planFor(state, 'bot')!)).toBe(0);
+    // Not when a Benched Drakloak can come up, evolve and Phantom Dive: the retreat is for that.
+    const dive = game(
+      mon('Meowth ex', [FIRE]),
+      [mon('Budew'), mon('Drakloak', [FIRE, PSYCHIC])],
+      [pult],
+      [],
+    );
+    expect(wantedSwap(dive, 'bot', planFor(dive, 'bot')!)).not.toBe(0);
+  });
+
+  it('evolves the last Benched Drakloak into Dragapult ex against a sniper', () => {
+    let state = game(mon('Budew'), [mon('Drakloak')], [pult], []);
+    const may = () => keyEvolutionAllowed(state, 'bot', planFor(state, 'bot')!, pult, 0);
+    expect(may()).toBe(false);
+    state = withActive(state, 'player', sniper());
+    expect(may()).toBe(true);
+  });
+
+  it("Boss's Orders a non-sniper up in front of a sniping Active", () => {
+    let state = game(mon('Budew'), [], [], []);
+    state = withActive(state, 'player', sniper());
+    state = withBench(state, 'player', [mon('Mega Excadrill ex', [FIRE, FIRE, FIRE])]);
+    expect(stallGust(state, 'bot')).toBe(0);
   });
 });

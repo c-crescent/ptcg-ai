@@ -61,6 +61,8 @@ export const dragapult: DeckStrategy = {
   // The guide's Boss's Orders "also used as an Energy denial card": only while Phantom Dive is out of reach, setup
   // included (the user, 2026-12-07; the earlier set-up-board-only version measured -0.6 against Mega Lucario).
   gustToStall: true,
+  // The user: Boss's Orders up a big non-sniper (Mega Excadrill ex) while Fezandipiti ex snipes from the Active
+  gustOffSniper: true,
   // Fezandipiti ex isn't benched for its draw when its 2 Prizes would be the opponent's last (part of +1.2 against
   // Mega Lucario; read game 100038: benched at 3-2 and gusted for the game).
   guardLastPrizes: true,
@@ -79,6 +81,8 @@ export const dragapult: DeckStrategy = {
     // The user: the last Drakloak evolves only to Phantom Dive that turn (option 2; evolving every Drakloak only
     // to attack measured -2.0 / -2.6).
     evolveOnlyToAttack: true,
+    // The user: a Benched Drakloak evolves into Tera Dragapult ex while the opponent can snipe the Bench (game 7000)
+    evolveWhenSniped: true,
     spread: 6,
     // (Walls in front while no Dragapult ex can attack: neutral as a promotion rule, -3.3 with the retreat
     // restriction; not used. See docs/ai/dragapult-tuning.md.) What a key attack also brings for this deck (see
@@ -98,6 +102,10 @@ export const dragapult: DeckStrategy = {
     except: ['Munkidori'],
     // The tester: an idle Dunsparce passed turn after turn with Budew benched. Not measured.
     whenIdle: true,
+    // (Benched even when the board's slots fill the Bench: game 7003, Fezandipiti ex sat Active instead.)
+    bench: true,
+    // The user: Budew shields the Bench until a Dragapult ex can Phantom Dive, not just for 2 turns
+    untilKeyReady: true,
   },
   // The user: the turn's one manual attachment comes just behind setting up the first board pieces (0-2: the two
   // lines and Munkidori). (1 or 3 changes next to nothing against Mega Lucario.)

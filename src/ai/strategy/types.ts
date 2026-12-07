@@ -378,6 +378,11 @@ export interface DeckStrategy {
    */
   gustToStall?: boolean;
   /**
+   * With `gustToStall`: while their Active snipes the Bench (Fezandipiti ex), gust up the Benched Pokemon with
+   * the dearest retreat that doesn't, so the sniper is stuck behind it (see `stallGust`).
+   */
+  gustOffSniper?: boolean;
+  /**
    * Late in the game, a Pokemon worth the opponent's last Prizes is never benched for its Ability, whatever its
    * draw may bring (Fezandipiti ex with 2 Prizes left to them: a gust ends the game).
    */
@@ -403,6 +408,8 @@ export interface DeckStrategy {
     keepOne?: CardName;
     /** Evolve into the key attacker only when it can use the key attack that turn. */
     evolveOnlyToAttack?: boolean;
+    /** A Benched one evolves into the key attacker anyway while the opponent can snipe the Bench (Tera shields it). */
+    evolveWhenSniped?: boolean;
     /**
      * While no key attacker can attack, these go Active instead (best first), and the drawing Pokemon and an
      * unready key attacker are held back on the Bench (see `keyPromotionScore`).
@@ -415,6 +422,8 @@ export interface DeckStrategy {
    * A Pokemon to retreat into early in the game for its attack (Budew's Itchy Pollen), while the bot's turn is
    * at most `turns` and the retreat costs at most `maxRetreat`, and the Active isn't one of `except`.
    * `whenIdle`: also later in the game, as the turn's last move (see `idleSwap`).
+   * `untilKeyReady`: past `turns` too, while nothing in play can use the key attack this turn (see `keyWithinReach`).
+   * `bench`: benched from the hand even when the board's slots leave no spare space, while the lead would be wanted.
    */
   earlyLead?: {
     card: CardName;
@@ -422,6 +431,8 @@ export interface DeckStrategy {
     maxRetreat: number;
     except?: CardName[];
     whenIdle?: boolean;
+    bench?: boolean;
+    untilKeyReady?: boolean;
   };
   /**
    * Where an Energy for the turn's attachment ranks among the board's wants when searching or drawing to the
