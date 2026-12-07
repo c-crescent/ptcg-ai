@@ -26,6 +26,20 @@ const none = (card: string, where: 'hand' | 'play'): Condition => ({
 
 const murkrowLeft: Condition = { count: MURKROW, in: 'deck' };
 
+/** Proton can be played now and still has Murkrow to find. */
+const protonPending: Condition = { all: [{ canPlay: PROTON }, murkrowLeft] };
+
+/**
+ * An attacker is Active to wear a Brave Bangle.
+ * shortcut: counts any Bangle already attached as the Active's; ask per Pokemon if a second Bangle is ever missed.
+ */
+const bangleUsable: Condition = {
+  all: [{ count: [HONCHKROW, PORYGON2], in: 'active' }, none('Brave Bangle', 'play')],
+};
+const bangleWanted: Condition = {
+  all: [bangleUsable, { count: { ex: true }, in: 'active', of: 'opponent' }],
+};
+
 /** One Pokemon in play and none in hand to join it: a single Knock Out loses the game. */
 const stranded: Condition = {
   all: [
@@ -119,7 +133,14 @@ export const rocketHonchkrow: DeckStrategy = {
   // Rocket's Energy goes on Honchkrow (or the Murkrow to be), keeping Ignition for Porygon2.
   attach: [
     // Bangle goes on ahead of need: a card out of the hand is one more for Ariana to draw.
-    { card: 'Brave Bangle', to: HONCHKROW },
+    // The Active only when it has Energy for an attack: otherwise it just falls with the Tool.
+    { card: 'Brave Bangle', to: HONCHKROW, spot: 'bench' },
+    {
+      card: 'Brave Bangle',
+      to: HONCHKROW,
+      spot: 'active',
+      when: { any: [{ canAttack: true }, { count: { kind: 'Energy' }, in: 'hand' }] },
+    },
     { card: ENERGY, to: HONCHKROW, upTo: 1 },
     { card: ENERGY, to: MURKROW, upTo: 1 },
     {
@@ -136,6 +157,8 @@ export const rocketHonchkrow: DeckStrategy = {
     { pokemon: MURKROW, attack: 'Deceit', use: 'prefer', when: noNextSupporter },
   ],
   uses: [
+    // Proton finds the Basics for free: before Poke Pad or Night Stretcher is spent on one.
+    { card: ['Poké Pad', 'Night Stretcher'], use: 'never', when: protonPending },
     { card: PROTON, use: 'prefer', when: protonFirst },
     // With no Murkrow left to find, Petrel and the others go first.
     { card: PROTON, use: 'fallback', when: { not: murkrowLeft } },
@@ -234,16 +257,12 @@ export const rocketHonchkrow: DeckStrategy = {
         from: [PETREL],
         when: { count: { kind: 'Supporter' }, in: 'discard', min: 2 },
       },
-      {
-        card: 'Brave Bangle',
-        first: true,
-        from: [PETREL],
-        when: { count: { ex: true }, in: 'active', of: 'opponent' },
-      },
+      { card: 'Brave Bangle', first: true, from: [PETREL], when: bangleWanted },
       { card: 'Roto-Stick', from: [PETREL] },
       { card: 'Poké Pad', from: [PETREL] },
       { card: 'Night Stretcher', from: [PETREL] },
       { card: TRANSCEIVER, from: [PETREL] },
+      { card: 'Brave Bangle', upTo: 0, from: [PETREL], when: { not: bangleUsable } },
       // Articuno is not worth a search unless its Veil is wanted.
       { card: ARTICUNO, upTo: 0, when: { not: veilWanted } },
     ],

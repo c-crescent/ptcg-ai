@@ -9,6 +9,10 @@ import {
   unstick,
   waitsForAriana,
   benchedEnergy,
+  porygonFinish,
+  porygonPick,
+  evolveTargets,
+  heldForGiovanni,
 } from './rocket';
 import {
   abilityUnavailableReason,
@@ -413,6 +417,8 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   if (min === 0 && deadSource(state, me, planFor(state, me), search.source)) {
     return { type: 'ResolveSearch', player: me, picks: [] };
   }
+  const toPorygon = porygonPick(state, me, search.source);
+  if (toPorygon !== null) return { type: 'ResolveSearch', player: me, picks: [toPorygon] };
   if (search.source === TRANSCEIVER) {
     const index = transceiverPick(state, me);
     if (index !== null) return { type: 'ResolveSearch', player: me, picks: [index] };
@@ -1031,7 +1037,9 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
       ? 2000000 - prizeValue(state, pokemon) * 300000
       : 0;
   const sacrificed = ready || charged ? 0 : sacrifice(state, me, plan, pokemon);
-  return score + bonus - risk + sparing + sacrificed - lineGuard(state, me, plan, pokemon);
+  // (Outweighs any readiness bonus, not a Knock Out it makes from there: `sparing`.)
+  const held = heldForGiovanni(state, me, index) ? 150000 : 0;
+  return score + bonus - risk - held + sparing + sacrificed - lineGuard(state, me, plan, pokemon);
 }
 
 /**
@@ -1628,6 +1636,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   const plan = planFor(state, me);
 
+  const finish = porygonFinish(state, me);
+  if (finish) return finish;
+
   const stick = arianaPlanned(state, me, plan) ? null : rotoStickFirst(state, me);
   if (stick) return stick;
 
@@ -1678,7 +1689,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
       me,
       plan,
       cardId,
-      keyTargetOrder(state, me, plan, cardId, targets),
+      keyTargetOrder(state, me, plan, cardId, evolveTargets(state, me, cardId, targets)),
     )) {
       if (
         canEvolve(state, me, cardId, target) &&

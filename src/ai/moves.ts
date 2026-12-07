@@ -198,6 +198,7 @@ export function toolToAttach(state: GameState, me: PlayerId, plan: DeckStrategy)
       if (rule.card && !matches(plan, rule.card, cardId)) continue;
       for (const [index, pokemon] of spots.entries()) {
         if (!pokemon || !matches(plan, rule.to, pokemon.card.id)) continue;
+        if (rule.spot && (index === 0) !== (rule.spot === 'active')) continue;
         const target = index === 0 ? 'active' : index - 1;
         if (canAttachTool(state, me, cardId, target)) {
           return { type: 'AttachTool', player: me, cardId, target };

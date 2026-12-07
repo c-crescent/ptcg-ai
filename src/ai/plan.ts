@@ -344,6 +344,12 @@ export function attackerEnergy(
         (target !== 'active' || !pokemon.card.evolvesFrom || state.turnNumber === 1)
       )
         return [];
+      // Team Rocket's Energy gives 2 of the 3 R Command wants: kept for Honchkrow.
+      if (
+        CARD_DB[cardId].name === "Team Rocket's Energy" &&
+        /^Team Rocket's Porygon/.test(pokemon.card.name)
+      )
+        return [];
       const wins = target === 'active' && !!plan.keyAttack && winsWith(state, me, plan, cardId);
       if (target === 'active' && !wins && wastedOnActive(state, me, plan, cardId)) return [];
       if (!wins && offType(state, plan, pokemon, cardId)) return [];

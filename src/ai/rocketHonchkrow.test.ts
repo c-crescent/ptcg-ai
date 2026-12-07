@@ -292,4 +292,82 @@ describe("Rocket's Honchkrow bot", () => {
     expect(done.players.bot.hand).toEqual(supporters('Ariana'));
     expect(done.players.player.active!.damageCounters).toBe(6);
   });
+
+  it('finishes with Porygon2 found through Petrel, drawing for a Bangle when just short', () => {
+    // R Command: 20 per Rocket Supporter in the discard pile, Petrel included, against 340 HP.
+    const finish = (discarded: number, extra: string[]) => {
+      const state = withActive(
+        table([...supporters('Petrel'), id('Ignition Energy')], 'Mega Lucario ex', ['Solrock']),
+        'bot',
+        makeMon(named("Team Rocket's Porygon")),
+      );
+      state.players.bot.discard = Array(discarded).fill(supporters('Archer')[0]);
+      state.players.bot.prizes = state.players.bot.prizes.slice(0, 2);
+      state.players.bot.deck = [id('Poké Pad'), id("Team Rocket's Porygon2"), ...extra];
+      state.stadium = id("Team Rocket's Factory");
+      state.stadiumOwner = 'bot';
+      return play(state).winner;
+    };
+    expect(finish(16, [])).toBe('bot'); // 340
+    expect(finish(15, [id('Brave Bangle'), id('Brave Bangle')])).toBe('bot'); // 320 + 30
+  });
+
+  it("keeps Team Rocket's Energy off Porygon", () => {
+    const state = withActive(
+      table([id("Team Rocket's Energy")], 'Solrock'),
+      'bot',
+      makeMon(named("Team Rocket's Porygon")),
+    );
+    state.players.bot.bench = [];
+    expect(play(state).players.bot.hand).toContain(id("Team Rocket's Energy"));
+  });
+
+  it('with no Energy, evolves on the Bench and keeps Brave Bangle off the Active', () => {
+    const state = withActive(
+      table([id("Team Rocket's Honchkrow"), id('Brave Bangle')], 'Solrock'),
+      'bot',
+      makeMon(named("Team Rocket's Murkrow")),
+    );
+    state.players.bot.deck = [];
+    const { active, bench } = play(state).players.bot;
+    expect([active!.card.name, active!.tools]).toEqual(["Team Rocket's Murkrow", []]);
+    expect([bench[0].card.name, bench[0].tools]).toEqual([
+      "Team Rocket's Honchkrow",
+      [id('Brave Bangle')],
+    ]);
+  });
+
+  it('plays Proton before Poke Pad or Night Stretcher', () => {
+    const state = table(
+      [id('Poké Pad'), id('Night Stretcher'), ...supporters('Proton')],
+      'Solrock',
+    );
+    state.players.bot.deck = [id("Team Rocket's Murkrow"), id("Team Rocket's Murkrow")];
+    state.players.bot.discard = [id("Team Rocket's Murkrow")];
+    expect(chooseAction(state, 'bot')).toMatchObject({ cardId: supporters('Proton')[0] });
+  });
+
+  it('keeps a Porygon on the Bench, and brings it up as Porygon2 with Giovanni', () => {
+    const state = table(
+      [...supporters('Giovanni'), id('Ignition Energy'), id('Poké Pad')],
+      'Solrock',
+      ['Mega Lucario ex'],
+    );
+    state.players.bot.bench = [makeMon(named("Team Rocket's Porygon"))];
+    state.players.bot.deck = [id("Team Rocket's Porygon2")];
+    state.players.bot.discard = Array(17).fill(supporters('Archer')[0]);
+    state.players.bot.prizes = state.players.bot.prizes.slice(0, 3);
+    state.players.bot.active = makeMon(named("Team Rocket's Murkrow"));
+    expect(play(state).winner).toBe('bot'); // 18 x 20 = 360 on the gusted 340 HP
+
+    const fallen = table([], 'Solrock');
+    fallen.players.bot.bench = [
+      makeMon(named("Team Rocket's Porygon")),
+      makeMon(named("Team Rocket's Murkrow")),
+    ];
+    fallen.players.bot.active = null;
+    fallen.phase = 'promotion';
+    fallen.pendingPromotions = ['bot'];
+    expect(chooseAction(fallen, 'bot')).toMatchObject({ type: 'Promote', benchIndex: 1 });
+  });
 });

@@ -1,5 +1,6 @@
 import { CARD_DB } from '../cards/data';
 import { applyAction, canPlayTrainer, other, type Action } from '../engine/actions';
+import { stadiumEffectUnavailableReason } from '../engine/abilities';
 import { energyOn, retreatCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { bestPayable } from './moves';
@@ -175,6 +176,93 @@ export function rotoStickFirst(state: GameState, me: PlayerId): Action | null {
   return worth(lucky, me) > worth(state, me) ? { type: 'UseTrainer', player: me, cardId } : null;
 }
 
+const PORYGON = "Team Rocket's Porygon";
+const PORYGON2 = "Team Rocket's Porygon2";
+const PETREL = "Team Rocket's Petrel";
+const FACTORY = "Team Rocket's Factory";
+
+/**
+ * The way to a Porygon2 that can attack: it is searched for (Poke Pad, or Petrel for the Pad) and evolved into, the
+ * Active one, else a Benched one for Giovanni to bring up. The moves, and the position after them; the Knock Out
+ * search takes it from there (Giovanni, Ignition, Brave Bangle).
+ */
+function porygonRoute(state: GameState, me: PlayerId): Reached | null {
+  const { active, bench } = state.players[me];
+  if (active?.card.name === PORYGON2) return { state, steps: [] };
+  const target =
+    active?.card.name === PORYGON ? 'active' : bench.findIndex((p) => p.card.name === PORYGON);
+  if (target === -1) return null;
+  const held = (at: GameState, name: string) =>
+    at.players[me].hand.find((id) => CARD_DB[id].name === name);
+  const search = (from: Reached, trainer: string, wanted: string): Reached | null => {
+    const cardId = held(from.state, trainer);
+    if (!cardId) return null;
+    const play: Action = { type: 'UseTrainer', player: me, cardId };
+    const asked = after(from.state, play);
+    const index = asked?.players[me].deck.findIndex((id) => CARD_DB[id].name === wanted) ?? -1;
+    if (!asked || index < 0) return null;
+    const pick: Action = { type: 'ResolveSearch', player: me, picks: [index] };
+    const next = after(asked, pick);
+    return next && { state: next, steps: [...from.steps, play, pick] };
+  };
+  let at: Reached | null = { state, steps: [] };
+  if (!held(at.state, PORYGON2)) {
+    if (!held(at.state, 'Poké Pad')) at = search(at, PETREL, 'Poké Pad');
+    at = at && search(at, 'Poké Pad', PORYGON2);
+  }
+  const cardId = at && held(at.state, PORYGON2);
+  if (!at || !cardId) return null;
+  const evolve: Action = { type: 'Evolve', player: me, cardId, target };
+  const next = after(at.state, evolve);
+  return next && { state: next, steps: [...at.steps, evolve] };
+}
+
+/**
+ * Short of winning with Porygon2 only for want of a Brave Bangle that is still in the deck: the move toward
+ * Team Rocket's Factory's draw, when the route leaves it open.
+ */
+function factoryGamble(route: Reached, me: PlayerId): Action | null {
+  const { deck, hand } = route.state.players[me];
+  const bangle = deck.find((id) => CARD_DB[id].name === 'Brave Bangle');
+  if (!bangle) return null;
+  const side = { ...route.state.players[me], hand: [...hand, bangle] };
+  const lucky = { ...route.state, players: { ...route.state.players, [me]: side } };
+  if (worth(lucky, me) < 10) return null;
+  const use: Action = { type: 'UseStadium', player: me };
+  if (after(route.state, use)) return use;
+  const cardId = hand.find((id) => CARD_DB[id].name === FACTORY);
+  const play: Action | null = cardId ? { type: 'UseTrainer', player: me, cardId } : null;
+  const played = play && after(route.state, play);
+  return played && after(played, use) ? play : null;
+}
+
+/**
+ * The next move toward a Porygon2 Knock Out the Knock Out search can't see: one that takes more than it finds,
+ * or the win a Factory draw may complete.
+ */
+export function porygonFinish(state: GameState, me: PlayerId): Action | null {
+  if (state.phase !== 'main' || state.turn !== me || state.turnNumber === 1) return null;
+  const route = porygonRoute(state, me);
+  if (!route) return null;
+  const now = worth(state, me);
+  if (route.steps.length > 0 && worth(route.state, me) > now) return route.steps[0];
+  if (now >= 10) return null;
+  const draw = factoryGamble(route, me);
+  return draw && (route.steps[0] ?? draw);
+}
+
+/** Petrel's or the Poke Pad's pick while on that route: its place in the deck, or null. */
+export function porygonPick(state: GameState, me: PlayerId, source: string): number | null {
+  const wanted = source === PETREL ? 'Poké Pad' : source === 'Poké Pad' ? PORYGON2 : null;
+  const index = state.players[me].deck.findIndex((id) => CARD_DB[id].name === wanted);
+  const next =
+    index < 0 ? null : after(state, { type: 'ResolveSearch', player: me, picks: [index] });
+  const route = next && porygonRoute(next, me);
+  if (!next || !route) return null;
+  const better = worth(route.state, me) > worth(next, me) || worth(route.state, me) >= 10;
+  return better || factoryGamble(route, me) ? index : null;
+}
+
 /** Lower is better to leave in the opponent's Active Spot: unable to attack, then unable to retreat. */
 function threatening(state: GameState, owner: PlayerId, pokemon: PokemonInPlay): number {
   const energy = energyOn(state, pokemon).length;
@@ -300,4 +388,41 @@ export function spoilsKnockOut(state: GameState, me: PlayerId, cardId: string): 
   hand.splice(hand.indexOf(cardId), 1);
   const without = { ...state, players: { ...state.players, [me]: { ...side, hand } } };
   return (bestLine(without, me)?.prizes ?? 0) < line.prizes;
+}
+
+/**
+ * Where an Evolution goes with no Energy for the Active to attack with: the Bench, so it isn't lost before it
+ * swings. Nowhere yet while a draw (Ariana, the Factory) may still bring the Energy.
+ */
+export function evolveTargets(
+  state: GameState,
+  me: PlayerId,
+  cardId: string,
+  targets: ('active' | number)[],
+): ('active' | number)[] {
+  const { active, hand } = state.players[me];
+  if (!/^Team Rocket's (Honchkrow|Porygon2)$/.test(CARD_DB[cardId].name)) return targets;
+  if (!active || active.card.name !== CARD_DB[cardId].evolvesFrom) return targets;
+  const powered =
+    active.energyCards.length > 0 ||
+    (!state.turnFlags.energyAttached && hand.some((id) => CARD_DB[id].supertype === 'Energy'));
+  if (powered) return targets;
+  const drawing =
+    hand.some(
+      (id) => CARD_DB[id].name === "Team Rocket's Ariana" && canPlayTrainer(state, me, id),
+    ) ||
+    (!!state.stadium &&
+      CARD_DB[state.stadium].name === FACTORY &&
+      stadiumEffectUnavailableReason(state, me) === null);
+  return drawing ? [] : targets.filter((target) => target !== 'active');
+}
+
+/**
+ * The user: a Porygon is kept on the Bench, for Giovanni to bring up as Porygon2 late. Whether promoting this one
+ * would leave none there.
+ */
+export function heldForGiovanni(state: GameState, me: PlayerId, index: number): boolean {
+  const line = (p: PokemonInPlay) => p.card.name === PORYGON || p.card.name === PORYGON2;
+  const { bench } = state.players[me];
+  return line(bench[index]) && bench.filter(line).length === 1;
 }
