@@ -1,3 +1,4 @@
+import { keyAttacker, keyAttackThisTurn, supporterAttacks } from './keyAttack';
 import { CARD_DB } from '../cards/data';
 import { isBasicPokemon } from '../engine/helpers';
 import { applyAction, attackUnavailableReason, canAttack, other } from '../engine/actions';
@@ -123,13 +124,15 @@ export function gustTarget(
 }
 
 /**
- * A gust for Energy denial (the deck's `gustToStall`): with no Prize to take by a gust, and the board set up,
+ * A gust for Energy denial (the deck's `gustToStall`): with no Prize to take by a gust, and no key attack this turn,
  * the opposing Benched Pokemon that can't attack and can't pay its retreat, while their Active can attack, so
  * their next attachment goes on retreating instead of attacking. The dearest retreat first. Null for none.
  */
 export function stallGust(state: GameState, me: PlayerId): number | null {
   const plan = planFor(state, me);
-  if (!plan?.gustToStall || settingUp(state, me)) return null;
+  if (!plan?.gustToStall) return null;
+  const key = plan.keyAttack && keyAttacker(state, me, plan);
+  if (key && keyAttackThisTurn(state, me, plan, key.pokemon)) return null;
   const opponent = other(me);
   const side = state.players[opponent];
   if (!side.active || !hasEnergyToAttack(state, side.active)) return null;
@@ -277,7 +280,12 @@ const handOrder = (cardId: string) =>
 
 /** The order to play Trainers in: Items first (a new hand would lose them), each by what is called for. */
 export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): string[] {
+  const plan = planFor(state, me);
+  // The hand isn't shuffled away while it holds the Supporter that brings the key attack this turn.
+  const holding =
+    !!plan && state.players[me].hand.some((id) => supporterAttacks(state, me, plan, id));
   return hand
+    .filter((cardId) => !holding || !purposesOf(cardId).includes('shuffleDraw'))
     .flatMap((cardId) => {
       const priority = trainerPriority(state, me, cardId, true);
       return priority === null ? [] : [{ cardId, priority }];

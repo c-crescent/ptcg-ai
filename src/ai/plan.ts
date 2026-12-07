@@ -13,7 +13,7 @@ import type {
 import { isExposed } from './prizeMap';
 import { strategyFor } from './strategy/decks';
 import { holds, matches } from './conditions';
-import { keyAttacker, keyEvolutionAllowed, keyShort, winsWith } from './keyAttack';
+import { keyAttacker, keyEvolutionAllowed, keyShort, winsWith, keyEnergy } from './keyAttack';
 import { threatTo } from './threat';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
@@ -274,6 +274,18 @@ function energyBenchmark(state: GameState, me: PlayerId, plan: DeckStrategy, nam
   );
 }
 
+/** The user: a key attack's Energy that none of this Pokemon's attacks (or evolved ones) asks for. */
+export function offType(
+  state: GameState,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+  cardId: string,
+): boolean {
+  if (!plan.keyAttack || !keyEnergy(plan, cardId)) return false;
+  const type = (CARD_DB[cardId].provides ?? CARD_DB[cardId].type) as EnergyType;
+  return !energyGoal(state, plan, pokemon)?.costs.some((cost) => cost.includes(type));
+}
+
 /** Whether a Benched attacker, or one on the way, is short of Energy. */
 export const benchNeedsEnergy = (state: GameState, me: PlayerId, plan: DeckStrategy): boolean =>
   state.players[me].bench.some((pokemon) => (energyGoal(state, plan, pokemon)?.short ?? 0) > 0);
@@ -321,6 +333,7 @@ export function attackerEnergy(
     return energyCards.flatMap((cardId) => {
       const wins = target === 'active' && !!plan.keyAttack && winsWith(state, me, plan, cardId);
       if (target === 'active' && !wins && wastedOnActive(state, me, plan, cardId)) return [];
+      if (!wins && offType(state, plan, pokemon, cardId)) return [];
       // The user: a reserved Energy (Darkness) goes only to who it is reserved for, not on toward Jet Headbutt,
       // unless that wins the game.
       const reservedFor = (plan.attach ?? []).filter(

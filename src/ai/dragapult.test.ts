@@ -13,10 +13,15 @@ import {
 } from '../engine/testUtils';
 import type { GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction, chooseSetupAction } from './bot';
-import { keyEvolutionAllowed, keyRecovery } from './keyAttack';
+import {
+  accelerateBeforeDraw,
+  keyEvolutionAllowed,
+  keyRecovery,
+  supporterAttacks,
+} from './keyAttack';
 import { bestLine } from './koPlan';
-import { boardRecovery, planFor } from './plan';
-import { trainersToPlay, trainerPriority } from './situation';
+import { attackerEnergy, boardRecovery, planFor } from './plan';
+import { stallGust, trainersToPlay, trainerPriority } from './situation';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
 const FIRE = named('Fire Energy');
@@ -328,5 +333,67 @@ describe('Dragapult: Rosa’s Encouragement (the user: only Fire or Psychic, ont
     while (state.pendingChoice) state = applyAction(state, chooseAction(state, 'bot'));
     const on = state.players.bot.bench[0].energyCards.map((id) => CARD_DB[id].name).sort();
     expect(on).toEqual(['Fire Energy', 'Psychic Energy']);
+  });
+});
+
+describe("Dragapult: the user's game, seed 70101", () => {
+  it('keeps Fire off Munkidori, but lets Psychic on for Mind Bend', () => {
+    const state = game(mon('Budew'), [mon('Munkidori')], [FIRE], []);
+    const energy = () => attackerEnergy(state, 'bot', planFor(state, 'bot')!);
+    expect(energy()).toBeNull();
+    state.players.bot.hand = [PSYCHIC];
+    expect(energy()).toMatchObject({ target: 0 });
+  });
+
+  it("uses Boss's Orders to strand a Benched Pokemon during setup", () => {
+    const boss = named("Boss's Orders");
+    let state = game(mon('Budew'), [], [boss], []);
+    state = withActive(state, 'player', mon('Fezandipiti ex', [FIRE, FIRE, FIRE]));
+    state = withBench(state, 'player', [mon('Beldum'), mon('Mega Excadrill ex')]);
+    expect(stallGust(state, 'bot')).toBe(1);
+    expect(trainerPriority(state, 'bot', boss, true)).not.toBeNull();
+  });
+});
+
+describe("Dragapult: the user's game, seed 70102", () => {
+  const ROSA = named("Rosa's Encouragement");
+  const CRISPIN = named('Crispin');
+
+  it("does not Unfair Stamp away the Rosa's that brings Phantom Dive", () => {
+    const stamp = named('Unfair Stamp');
+    const state = game(mon('Dragapult ex', [PSYCHIC]), [mon('Dreepy')], [ROSA, stamp], [FIRE]);
+    state.knockedOutTurn.bot = state.turnNumber - 1;
+    state.players.player.prizes = state.players.player.prizes.slice(0, 1);
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: ROSA });
+  });
+
+  it("keeps the Rosa's for a Benched Dragapult ex the turn's attachment can bring up", () => {
+    const bench = [mon('Dragapult ex')];
+    const hand = [ROSA, DARKNESS];
+    const state = game(mon('Munkidori'), bench, hand, [FIRE, PSYCHIC]);
+    state.players.player.prizes = state.players.player.prizes.slice(0, 1);
+    const plan = planFor(state, 'bot')!;
+    expect(supporterAttacks(state, 'bot', plan, ROSA)).toBe(true);
+    state.turnFlags.energyAttached = true;
+    expect(supporterAttacks(state, 'bot', plan, ROSA)).toBe(false);
+  });
+
+  it('promotes the Dreepy with no Energy', () => {
+    const state = game(mon('Budew'), [mon('Dreepy', [FIRE, PSYCHIC]), mon('Dreepy')], [], []);
+    state.players.bot.active = null;
+    state.phase = 'promotion';
+    state.pendingPromotions = ['bot'];
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Promote', benchIndex: 1 });
+  });
+
+  it('draws with Flip the Script before Crispin, unless Crispin is needed for Phantom Dive now', () => {
+    const bench = [mon('Fezandipiti ex'), mon('Drakloak')];
+    const state = game(mon('Budew'), bench, [CRISPIN], []);
+    state.knockedOutTurn.bot = state.turnNumber - 1;
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseAbility', target: 0 });
+    const plan = planFor(state, 'bot')!;
+    expect(accelerateBeforeDraw(state, 'bot', plan, 3)).toBe(false);
+    const diving = game(mon('Dragapult ex'), bench, [CRISPIN, FIRE], []);
+    expect(accelerateBeforeDraw(diving, 'bot', planFor(diving, 'bot')!, 3)).toBe(true);
   });
 });

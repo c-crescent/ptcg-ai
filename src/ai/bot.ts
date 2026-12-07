@@ -67,6 +67,7 @@ import {
   rulesFor,
   shortfall,
   wastedOnActive,
+  offType,
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
@@ -79,6 +80,7 @@ import {
   keyEnergy,
   keyPromotionScore,
   keyTargetOrder,
+  accelerateBeforeDraw,
 } from './keyAttack';
 import { bestLine, knockOutNow, lineMove } from './koPlan';
 import {
@@ -1007,7 +1009,7 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
  * For a deck with a key attack (Dragapult), what promotion weighs beyond the usual score, subtracted from it:
  * - a key attacker that can't attack yet goes in front as a wall while the opponent can't Knock it Out next turn
  *   (Dragapult ex's 320 HP soaks Aura Jab), ahead of single-Prize walls (+0.3 against Mega Lucario);
- * - Dreepy and Drakloak go in front last, unless it becomes the key attacker this turn and attacks: Lucario
+ * - Dreepy and Drakloak go in front last (the least Energy first), unless it becomes the key attacker this turn and attacks: Lucario
  *   Knocks Out whatever is Active, and a line lost there is a Dragapult ex that never comes (+0.4);
  * - a 2-Prize Pokemon that doesn't attack (Meowth ex, Fezandipiti ex) goes in front last of all (+0.4).
  */
@@ -1029,7 +1031,8 @@ function lineGuard(
     !!keyId &&
     CARD_DB[keyId].evolvesFrom === name &&
     keyAttackThisTurn(state, me, plan, { ...pokemon, card: CARD_DB[keyId] });
-  return dives ? 0 : 3_000_000;
+  // The user: of those, the one with the least Energy goes up.
+  return dives ? 0 : 3_000_000 + pokemon.energyCards.length * 1000;
 }
 
 /**
@@ -1411,6 +1414,21 @@ function nextAbility(
     );
   });
   if (trade) return trade.action;
+  // The user: Crispin waits for Flip the Script (see `accelerateBeforeDraw`).
+  const flip = found.find((entry) => {
+    const at = entry.action.type === 'UseAbility' ? entry.action : null;
+    const pokemon = at && (at.target === 'active' ? player.active : player.bench[at.target]);
+    return pokemon?.card.abilities![at!.abilityIndex].name === 'Flip the Script';
+  });
+  if (
+    flip &&
+    supporter &&
+    plan?.keyAttack?.accelerators?.includes(CARD_DB[supporter].name) &&
+    !order.some((id) => CARD_DB[id].subtypes?.includes('Item') && searches(id)) &&
+    !accelerateBeforeDraw(state, me, plan, 3)
+  ) {
+    return flip.action;
+  }
   return !gated || !searching ? found[0].action : null;
 }
 
@@ -1688,6 +1706,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
         CARD_DB[id].supertype === 'Energy' &&
         !(plan?.attach ?? []).some((rule) => rule.card && matches(plan!, rule.card, id)) &&
         !(plan?.keyAttack && keyEnergy(plan, id) && !energyGoal(state, plan, active)) &&
+        !(plan && offType(state, plan, active, id)) &&
         !(plan && keyEnergy(plan, id) && wastedOnActive(state, me, plan, id)),
     );
     if (energyCard && hasEnergyToAttack(state, active)) {

@@ -58,8 +58,9 @@ export const dragapult: DeckStrategy = {
   // Learned against Mega Lucario: Dunsparce evolves into the single-Prize Dudunsparce (draw 3), never the 2-Prize
   // Dudunsparce ex, which sat Active and gave up 2 Prizes.
   neverEvolveInto: ['Dudunsparce ex'],
-  // (The guide's Boss's Orders "also used as an Energy denial card", `gustToStall`, measured -0.6 against Mega
-  // Lucario over 8000 fresh games, -0.8 on the dev seeds: the Supporter is worth more as a draw or a Prize. Off.)
+  // The guide's Boss's Orders "also used as an Energy denial card": only while Phantom Dive is out of reach, setup
+  // included (the user, 2026-12-07; the earlier set-up-board-only version measured -0.6 against Mega Lucario).
+  gustToStall: true,
   // Fezandipiti ex isn't benched for its draw when its 2 Prizes would be the opponent's last (part of +1.2 against
   // Mega Lucario; read game 100038: benched at 3-2 and gusted for the game).
   guardLastPrizes: true,
@@ -73,6 +74,7 @@ export const dragapult: DeckStrategy = {
     attack: 'Phantom Dive',
     draws: ['Recon Directive'],
     accelerators: ['Crispin'],
+    fromDiscard: ["Rosa's Encouragement"],
     keepOne: 'Drakloak',
     // The user: the last Drakloak evolves only to Phantom Dive that turn (option 2; evolving every Drakloak only
     // to attack measured -2.0 / -2.6).

@@ -356,7 +356,7 @@ export interface DeckStrategy {
   setUpAtMost?: Partial<Record<CardName, number>>;
   /**
    * Boss's Orders also denies Energy: with no Prize to gust for, it brings up a Benched Pokemon that can't pay
-   * its retreat, so the opponent's attachment goes on retreating (see `stallGust`).
+   * its retreat, so the opponent's attachment goes on retreating. Not while the key attack can be used (see `stallGust`).
    */
   gustToStall?: boolean;
   /**
@@ -375,6 +375,8 @@ export interface DeckStrategy {
     attack: string;
     draws?: string[];
     accelerators?: CardName[];
+    /** Supporters that attach the key attack's Energy from the discard pile (Rosa's Encouragement). */
+    fromDiscard?: CardName[];
     keepOne?: CardName;
     /** Evolve into the key attacker only when it can use the key attack that turn. */
     evolveOnlyToAttack?: boolean;

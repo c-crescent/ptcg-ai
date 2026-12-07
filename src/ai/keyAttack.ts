@@ -1,5 +1,11 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { applyAction, canEvolve } from '../engine/actions';
+import {
+  applyAction,
+  canEvolve,
+  canPlayTrainer,
+  retreatUnavailableReason,
+} from '../engine/actions';
+import { isBasicEnergy, isBasicEnergyOfType } from '../engine/helpers';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { matches } from './conditions';
@@ -97,6 +103,66 @@ export function accelerationAttacks(state: GameState, me: PlayerId, plan: DeckSt
   if (short === 0 || keyAttackThisTurn(state, me, plan, found.pokemon)) return false;
   if (short > (state.turnFlags.energyAttached ? 1 : 2)) return false;
   return drawerLeft(state, me, plan, found.evolve ? 'active' : null);
+}
+
+/**
+ * Whether this Supporter in hand is what brings the key attack this turn: Crispin for the Active, Rosa's
+ * Encouragement for the Active or a Benched key attacker that can come up.
+ */
+export function supporterAttacks(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+): boolean {
+  const key = plan.keyAttack;
+  if (!key || !canPlayTrainer(state, me, cardId)) return false;
+  const name = CARD_DB[cardId].name;
+  if (key.accelerators?.includes(name)) return accelerationAttacks(state, me, plan);
+  if (!key.fromDiscard?.includes(name)) return false;
+  const found = keyAttacker(state, me, plan)?.pokemon;
+  const discard = state.players[me].discard.filter(isBasicEnergy);
+  const reaches = (pokemon: PokemonInPlay, extra: string[] = []) =>
+    keyShort(state, me, plan, [...discard, ...extra], pokemon) === 0;
+  if (
+    found &&
+    !keyAttackThisTurn(state, me, plan, found) &&
+    reaches(found, manualHelp(state, me, plan, found))
+  )
+    return true;
+  // The user: a Benched one too, as the turn's attachment is then free to pay the Active's retreat.
+  return state.players[me].bench.some((pokemon, slot) => {
+    if (pokemon.card.name !== key.pokemon || keyShort(state, me, plan, [], pokemon) === 0)
+      return false;
+    if (retreatUnavailableReason(state, me, slot) === null)
+      return reaches(pokemon, manualHelp(state, me, plan, pokemon));
+    const paysRetreat = state.players[me].hand.some((id) => {
+      const attach = { type: 'AttachEnergy', player: me, cardId: id, target: 'active' } as const;
+      const next = applyAction(state, attach);
+      return next !== state && retreatUnavailableReason(next, me, slot) === null;
+    });
+    return paysRetreat && reaches(pokemon);
+  });
+}
+
+/**
+ * The user: the acceleration Supporter goes before a draw of this many only when it brings the key attack this turn
+ * and the draw could take the last of a missing type from the deck.
+ */
+export function accelerateBeforeDraw(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  draw: number,
+): boolean {
+  const found = keyAttacker(state, me, plan);
+  if (!found || !accelerationAttacks(state, me, plan)) return false;
+  const attached = energyOn(state, found.pokemon);
+  return (keyCost(state, plan, found.pokemon) ?? []).some(
+    (type) =>
+      !attached.includes(type) &&
+      state.players[me].deck.filter((id) => isBasicEnergyOfType(id, type)).length <= draw,
+  );
 }
 
 /**

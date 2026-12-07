@@ -104,7 +104,9 @@ half going first, seats alternating, fixed seeds). Not part of `npm test`.
 - **Munkidori** moves counters to Knock Outs, counting the attack still to come on the Active.
 - **Night Stretcher** (the user's) is kept for Phantom Dive this turn (the missing Energy, or the Dragapult ex just Knocked Out), a board piece while setting up, or Fezandipiti ex after a Knock Out to draw again.
 - **Crushing Hammer** goes first in the turn and hits the Energy that stops an attack.
-- **Boss's Orders** strands a Pokemon that can't pay its retreat when there is no Prize to gust for (guide).
+- **Boss's Orders** strands a Pokemon that can't pay its retreat when there is no Prize to gust for and Phantom Dive is out of reach, setup included (guide; the user, 2026-12-07, seed 70101; not measured).
+- **No hand shuffle (Unfair Stamp, Judge, Lillie's) while the hand holds the Rosa's or Crispin that brings Phantom Dive this turn** (Rosa's also for a Benched Dragapult ex, the turn's attachment paying the retreat); **among Dreepy and Drakloak the least Energy is promoted**; **Crispin waits for Flip the Script** unless the draw could take the last of a missing type (the user, 2026-12-07, seed 70102; not measured).
+- **Fire and Psychic go only on a Pokemon with an attack asking for that type** (the user, 2026-12-07: no Fire on Munkidori; not measured).
 
 ## Still open
 About 60% of losses never use Phantom Dive: roughly half never reach Dragapult ex, the rest reach it without a Fire and a Psychic. Only 8 Energy are in the deck, so the next levers are Night Stretcher for Energy, Crispin timing and Munkidori's use of damage. Crushing Hammer, Boss's Orders as Energy denial and Fezandipiti's Cruel Arrow are untested.
