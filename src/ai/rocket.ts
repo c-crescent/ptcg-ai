@@ -2,6 +2,7 @@ import { CARD_DB } from '../cards/data';
 import { applyAction, canPlayTrainer, other, type Action } from '../engine/actions';
 import type { GameState, PendingChoice, PlayerId } from '../engine/types';
 import { bestLine } from './koPlan';
+import { lastingFirst } from './plan';
 
 /** Team Rocket's cards that need their own handling: Giovanni, Miracle Headset, Supporters held as ammunition. */
 
@@ -103,7 +104,7 @@ function switched(from: Reached, me: PlayerId): (Reached & { gusted: number })[]
         return next ? walk(next, [...steps, pick], slot) : [];
       });
     }
-    const charged = at.players[me].hand
+    const charged = lastingFirst(at.players[me].hand)
       .filter((id) => CARD_DB[id].supertype === 'Energy')
       .flatMap((id) => {
         const attach: Action = { type: 'AttachEnergy', player: me, cardId: id, target: 'active' };

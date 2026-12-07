@@ -64,6 +64,7 @@ import { distinctKey, picksFitModes, searchChoices, searchLimits } from '../engi
 import type { Attack, CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import {
   attackerEnergy,
+  lastingFirst,
   attackerRank,
   boardSlots,
   boardWant,
@@ -260,6 +261,15 @@ function searchScore(
     (toHand ? drawScore(state, me, plan, cardId, source) : null);
   if (keyed !== null) return keyed;
   const held = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
+  // Not wanted at all (`upTo: 0`): last, so it is taken only when the search must take something.
+  const refused = plan.priorities?.search?.some(
+    (entry) =>
+      entry.upTo === 0 &&
+      fromHere(entry) &&
+      matches(plan, entry.card, cardId) &&
+      holds(state, me, plan, entry.when),
+  );
+  if (refused) return 600;
   // What the plan puts even before the card the turn is waiting on (Genesect ex, for Brock's Scouting).
   const first = (plan.priorities?.search ?? []).findIndex(
     (entry) =>
@@ -452,6 +462,8 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
     !!plan?.priorities?.search?.some((entry) => {
       if (entry.upTo === undefined || !matches(plan, entry.card, cardId)) return false;
       if (entry.from && !entry.from.includes(search.source)) return false;
+      // (`upTo: 0` is "not at all while this holds".)
+      if (entry.upTo === 0 && !holds(state, me, plan, entry.when)) return false;
       const side = state.players[me];
       const names = [
         ...[side.active, ...side.bench].flatMap((p) => (p ? [p.card.name] : [])),
@@ -1718,13 +1730,16 @@ function pickAction(state: GameState, me: PlayerId): Action {
       (found.target !== 'active' || !active.card.evolvesFrom || state.turnNumber === 1)
     )
       return null;
+    // Nor for an attack that would do nothing (Rocket Feathers with no Supporter to discard).
+    if (CARD_DB[found.cardId].name === 'Ignition Energy' && !hitsWith(state, me, found))
+      return null;
     const needed = found.target === 'active' && !hasEnergyToAttack(state, active);
     return maySpend(state, me, plan, found.cardId, needed) ? found : null;
   };
   const attachmentFor = (): Action | null => {
     if (!active || state.turnFlags.energyAttached) return null;
     // The turn's Energy pays the retreat when it is the last one needed, so a set-up attacker can come up.
-    const toRetreat = player.hand.find((id) => CARD_DB[id].supertype === 'Energy');
+    const toRetreat = lastingFirst(player.hand).find((id) => CARD_DB[id].supertype === 'Energy');
     if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
       return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
     }
@@ -1775,7 +1790,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const attachNow =
     set ||
     (swap !== null && retreatUnavailableReason(state, me, swap) !== null) ||
-    (!!next && purposesOf(next).includes('shuffleDraw'));
+    (!!next && purposesOf(next).includes('shuffleDraw')) ||
+    // Ariana draws up to a hand size: a card out of the hand first is a card more.
+    (!!next && CARD_DB[next].name === "Team Rocket's Ariana");
   const early = attachNow ? attachment() : digAttachment(state, me, plan);
   if (early) return early;
 
@@ -1866,6 +1883,14 @@ function pickAction(state: GameState, me: PlayerId): Action {
   }
 
   return { type: 'EndTurn', player: me };
+}
+
+/** Whether, after this attachment, the Active has an attack that does damage. */
+function hitsWith(state: GameState, me: PlayerId, attach: Action): boolean {
+  const next = applyAction(state, attach);
+  return usableAttacks(next, me).some(
+    (entry) => estimateAttackDamage(next, me, entry, 'active') > 0,
+  );
 }
 
 /** Prefer a Basic that gives up fewer Prizes, then the one with the most HP. */

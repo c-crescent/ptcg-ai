@@ -15,7 +15,7 @@ import { abilityUnavailableReason } from '../engine/abilities';
 import { abilitiesActive } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
-import { isLateGame, planFor, preEvolutions } from './plan';
+import { isLateGame, lastingFirst, planFor, preEvolutions } from './plan';
 import { OFF_ROUTE, targetEase } from './prizeMap';
 import { purposesOf, usableAttacks } from './situation';
 import { holds, matches } from './conditions';
@@ -111,7 +111,8 @@ function positions(
   const charged = evolved.flatMap((position) => {
     const found = [position];
     const hand = position.state.players[me].hand;
-    for (const cardId of distinct(hand, (id) => CARD_DB[id].supertype === 'Energy')) {
+    // (Of two Energy that do the same, the line found first is kept: the one that stays attached.)
+    for (const cardId of lastingFirst(distinct(hand, (id) => CARD_DB[id].supertype === 'Energy'))) {
       for (const target of spots(position.state, me)) {
         if (!canAttachEnergy(position.state, me, cardId, target)) continue;
         const action: Action = { type: 'AttachEnergy', player: me, cardId, target };

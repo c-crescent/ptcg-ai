@@ -24,9 +24,11 @@ const none = (card: string, where: 'hand' | 'play'): Condition => ({
   not: { count: card, in: where },
 });
 
+const murkrowLeft: Condition = { count: MURKROW, in: 'deck' };
+
 /** Early (the first 3 turns) with fewer than 3 Pokemon out: Proton fills the board, Ariana can wait. */
 const protonFirst: Condition = {
-  all: [{ turn: { max: 3 } }, { count: { kind: 'Pokemon' }, in: 'play', max: 2 }],
+  all: [{ turn: { max: 3 } }, { count: { kind: 'Pokemon' }, in: 'play', max: 2 }, murkrowLeft],
 };
 
 /**
@@ -52,11 +54,9 @@ export const rocketHonchkrow: DeckStrategy = {
   attackers: { main: [HONCHKROW], secondary: [PORYGON2] },
   buildMainFirst: true,
   promoteUnreadyMain: true,
-  keepBenching: [MURKROW],
-  benchOnly: [
-    { card: ARTICUNO, when: veilWanted },
-    { card: PORYGON, when: { late: true } },
-  ],
+  // Articuno in every matchup: a card out of the hand is one more for Ariana to draw.
+  keepBenching: [MURKROW, ARTICUNO],
+  benchOnly: [{ card: PORYGON, when: { late: true } }],
   // Rocket's Energy goes on Honchkrow (or the Murkrow to be), keeping Ignition for Porygon2.
   attach: [
     { card: ENERGY, to: HONCHKROW, upTo: 1 },
@@ -79,6 +79,8 @@ export const rocketHonchkrow: DeckStrategy = {
   ],
   uses: [
     { card: PROTON, use: 'prefer', when: protonFirst },
+    // With no Murkrow left to find, Petrel and the others go first.
+    { card: PROTON, use: 'fallback', when: { not: murkrowLeft } },
     // She draws to 8: already worth it with 6 cards in hand.
     {
       card: ARIANA,
@@ -119,7 +121,16 @@ export const rocketHonchkrow: DeckStrategy = {
       },
       { card: MURKROW, first: true, from: [PROTON] },
       // Transceiver: Proton to set up, Giovanni to free a stuck Porygon / Articuno, else Ariana.
-      { card: PROTON, first: true, from: [TRANSCEIVER], when: { turn: { max: 2 } } },
+      {
+        card: PROTON,
+        first: true,
+        from: [TRANSCEIVER],
+        when: { all: [{ turn: { max: 2 } }, murkrowLeft] },
+      },
+      // Deceit: Proton while there are Murkrow to find, else Ariana to draw, else Giovanni.
+      { card: PROTON, first: true, from: ['Deceit'], when: murkrowLeft },
+      { card: ARIANA, first: true, from: ['Deceit'] },
+      { card: GIOVANNI, first: true, from: ['Deceit'] },
       {
         card: GIOVANNI,
         first: true,
@@ -151,6 +162,8 @@ export const rocketHonchkrow: DeckStrategy = {
       { card: 'Poké Pad', from: [PETREL] },
       { card: 'Night Stretcher', from: [PETREL] },
       { card: TRANSCEIVER, from: [PETREL] },
+      // Articuno is not worth a search unless its Veil is wanted.
+      { card: ARTICUNO, upTo: 0, when: { not: veilWanted } },
     ],
   },
 };

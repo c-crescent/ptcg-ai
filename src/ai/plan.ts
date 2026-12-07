@@ -308,6 +308,13 @@ export function wastedOnActive(
   return !key || keyShort(state, me, plan, [cardId], key.pokemon) !== 0;
 }
 
+/** Ignition Energy is discarded at the end of the turn: any other Energy is tried first. */
+export const lastingFirst = (ids: string[]): string[] =>
+  [...ids].sort(
+    (a, b) =>
+      Number(CARD_DB[a].name === 'Ignition Energy') - Number(CARD_DB[b].name === 'Ignition Energy'),
+  );
+
 /**
  * The Energy to attach this turn and where: toward an attacker's attacks. First one that lets the Active
  * attacker attack, then main attackers before secondary ones, evolved before not, the Active first, and the
@@ -321,7 +328,7 @@ export function attackerEnergy(
   knockOut: (cardId: string) => boolean = () => false,
 ): { cardId: string; target: 'active' | number } | null {
   const player = state.players[me];
-  const energyCards = player.hand.filter((id) => CARD_DB[id].supertype === 'Energy');
+  const energyCards = lastingFirst(player.hand.filter((id) => CARD_DB[id].supertype === 'Energy'));
   const spots = [
     ...(player.active ? [{ pokemon: player.active, target: 'active' as const }] : []),
     ...player.bench.map((pokemon, target) => ({ pokemon, target })),
@@ -331,6 +338,12 @@ export function attackerEnergy(
     if (!goal || isExposed(state, me, plan, pokemon)) return [];
     const now = energyOn(state, pokemon);
     return energyCards.flatMap((cardId) => {
+      // Ignition is only for an Active Evolution that attacks this turn.
+      if (
+        CARD_DB[cardId].name === 'Ignition Energy' &&
+        (target !== 'active' || !pokemon.card.evolvesFrom || state.turnNumber === 1)
+      )
+        return [];
       const wins = target === 'active' && !!plan.keyAttack && winsWith(state, me, plan, cardId);
       if (target === 'active' && !wins && wastedOnActive(state, me, plan, cardId)) return [];
       if (!wins && offType(state, plan, pokemon, cardId)) return [];
