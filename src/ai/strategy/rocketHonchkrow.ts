@@ -15,7 +15,7 @@ const FACTORY = "Team Rocket's Factory";
 const ENERGY = "Team Rocket's Energy";
 
 /** Dragapult or Alakazam across the table: Articuno's Repelling Veil is wanted. */
-const veilWanted: Condition = {
+export const veilWanted: Condition = {
   count: ['Dreepy', 'Drakloak', 'Dragapult ex', 'Abra', 'Kadabra', 'Alakazam'],
   in: 'remaining',
   of: 'opponent',

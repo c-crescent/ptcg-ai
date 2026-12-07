@@ -11,6 +11,7 @@ import {
   benchedEnergy,
   porygonFinish,
   porygonPick,
+  drainsDeck,
   evolveTargets,
   heldForGiovanni,
 } from './rocket';
@@ -1360,6 +1361,7 @@ function playableTrainers(
       worthPlaying(id) &&
       canPlayTrainer(state, me, id) &&
       !spoilsKnockOut(state, me, id) &&
+      !drainsDeck(state, me, { type: 'UseTrainer', player: me, cardId: id }) &&
       (candy(id) || !isDeadCard(state, me, plan, CARD_DB[id])),
   );
 }
@@ -1689,7 +1691,13 @@ function pickAction(state: GameState, me: PlayerId): Action {
       me,
       plan,
       cardId,
-      keyTargetOrder(state, me, plan, cardId, evolveTargets(state, me, cardId, targets)),
+      keyTargetOrder(
+        state,
+        me,
+        plan,
+        cardId,
+        evolveTargets(state, me, cardId, targets, arianaPlanned(state, me, plan) !== null),
+      ),
     )) {
       if (
         canEvolve(state, me, cardId, target) &&
@@ -1712,7 +1720,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (
     stadiumEffectName(state) &&
     !BOT_SKIPS_STADIUM.has(stadiumEffectName(state)!) &&
-    stadiumEffectUnavailableReason(state, me) === null
+    stadiumEffectUnavailableReason(state, me) === null &&
+    !drainsDeck(state, me, { type: 'UseStadium', player: me })
   ) {
     return { type: 'UseStadium', player: me };
   }

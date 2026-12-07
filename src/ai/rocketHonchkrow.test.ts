@@ -17,6 +17,9 @@ const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
 const id = (name: string) => named(name).id;
 const supporters = (...names: string[]) => names.map((n) => id(`Team Rocket's ${n}`));
 
+/** A deck with these cards in it, deep enough to draw and search from. */
+const deep = (cards: string[]) => [...cards, ...Array<string>(8).fill(id('Solrock'))];
+
 /** The bot's turn with a powered Honchkrow, against `theirs` Active and Bench. */
 function table(hand: string[], theirs: string, bench: string[] = ['Solrock']): GameState {
   let state = structuredClone(advanceTo(mainState('bot'), 5));
@@ -72,7 +75,7 @@ describe("Rocket's Honchkrow bot", () => {
     );
     state.players.bot.bench = [structuredClone(state.players.bot.active!)];
     state.players.bot.bench[0].instanceId = 'second';
-    state.players.bot.deck = supporters('Ariana', 'Giovanni');
+    state.players.bot.deck = deep(supporters('Ariana', 'Giovanni'));
     expect(play(state).players.player.discard).toContain(id('Riolu'));
   });
 
@@ -80,13 +83,13 @@ describe("Rocket's Honchkrow bot", () => {
     // 110 HP: 2 cards. One is held, Transceiver brings the second.
     const state = table([id("Team Rocket's Transceiver"), ...supporters('Proton')], 'Solrock');
     state.turnFlags.supporterPlayed = true;
-    state.players.bot.deck = supporters('Petrel');
+    state.players.bot.deck = deep(supporters('Petrel'));
     expect(play(state).players.player.discard).toContain(id('Solrock'));
   });
 
   it('plays Roto-Stick first when it could make a Knock Out', () => {
     const state = table([id('Roto-Stick'), ...supporters('Proton')], 'Solrock');
-    state.players.bot.deck = supporters('Petrel', 'Archer');
+    state.players.bot.deck = supporters('Petrel', 'Archer', ...Array(8).fill('Proton'));
     expect(chooseAction(state, 'bot')).toMatchObject({
       type: 'UseTrainer',
       cardId: id('Roto-Stick'),
@@ -110,7 +113,7 @@ describe("Rocket's Honchkrow bot", () => {
       [id("Team Rocket's Transceiver"), id('Roto-Stick'), ...supporters('Ariana', 'Proton')],
       'Solrock',
     );
-    state.players.bot.deck = supporters('Petrel', 'Archer', 'Proton', 'Proton', 'Proton');
+    state.players.bot.deck = supporters('Petrel', 'Archer', ...Array(8).fill('Proton'));
     // A third Pokemon, or Proton would be this turn's Supporter.
     state.players.bot.bench.push(makeMon(named("Team Rocket's Murkrow")));
     expect(chooseAction(state, 'bot')).toMatchObject({
@@ -121,7 +124,10 @@ describe("Rocket's Honchkrow bot", () => {
 
   it('puts Proton ahead of Ariana early with fewer than 3 Pokemon', () => {
     const state = table(supporters('Ariana', 'Proton'), 'Solrock');
-    state.players.bot.deck = [...supporters('Petrel', 'Archer'), id("Team Rocket's Murkrow")];
+    state.players.bot.deck = [
+      ...supporters('Petrel', 'Archer', ...Array(8).fill('Proton')),
+      id("Team Rocket's Murkrow"),
+    ];
     expect(chooseAction(state, 'bot')).toMatchObject({
       type: 'UseTrainer',
       cardId: id("Team Rocket's Proton"),
@@ -191,7 +197,7 @@ describe("Rocket's Honchkrow bot", () => {
       'bot',
       makeMon(named("Team Rocket's Murkrow")),
     );
-    state.players.bot.deck = supporters('Proton', 'Ariana');
+    state.players.bot.deck = deep(supporters('Proton', 'Ariana'));
     const done = play(state);
     expect(done.players.bot.active!.energyCards).toEqual([]);
     expect(done.players.bot.bench[0].energyCards).toEqual([id("Team Rocket's Energy")]);
@@ -205,7 +211,7 @@ describe("Rocket's Honchkrow bot", () => {
       'bot',
       makeMon(named("Team Rocket's Porygon")),
     );
-    state.players.bot.deck = supporters('Petrel', 'Archer');
+    state.players.bot.deck = deep(supporters('Petrel', 'Archer'));
     state.turnFlags.supporterPlayed = true;
     expect(play(state).players.bot.hand).toEqual(expect.arrayContaining(items));
   });
@@ -247,7 +253,7 @@ describe("Rocket's Honchkrow bot", () => {
   it('fetches Poke Pad with Petrel when a lone Pokemon has no Basic to join it', () => {
     const state = table(supporters('Petrel'), 'Solrock');
     state.players.bot.bench = [];
-    state.players.bot.deck = [id("Team Rocket's Factory"), id('Poké Pad')];
+    state.players.bot.deck = deep([id("Team Rocket's Factory"), id('Poké Pad')]);
     const asked = applyAction(state, {
       type: 'UseTrainer',
       player: 'bot',
@@ -255,7 +261,7 @@ describe("Rocket's Honchkrow bot", () => {
     });
     expect(chooseAction(asked, 'bot')).toMatchObject({ picks: [1] });
     // And the Poke Pad takes a Basic, not the Honchkrow.
-    state.players.bot.deck = [id("Team Rocket's Honchkrow"), id("Team Rocket's Murkrow")];
+    state.players.bot.deck = deep([id("Team Rocket's Honchkrow"), id("Team Rocket's Murkrow")]);
     const pad = applyAction(withHand(state, 'bot', [id('Poké Pad')]), {
       type: 'UseTrainer',
       player: 'bot',
@@ -270,7 +276,7 @@ describe("Rocket's Honchkrow bot", () => {
       'bot',
       makeMon(named("Team Rocket's Murkrow")),
     );
-    state.players.bot.deck = supporters('Ariana');
+    state.players.bot.deck = deep(supporters('Ariana'));
     expect(chooseAction(state, 'bot')).toMatchObject({
       type: 'UseTrainer',
       cardId: id("Team Rocket's Transceiver"),
@@ -286,7 +292,7 @@ describe("Rocket's Honchkrow bot", () => {
 
   it('dumps spare Supporters on a multi-Prize wall it cannot take in two, to draw more with Ariana', () => {
     const state = table(supporters('Petrel', 'Ariana'), 'Mega Lucario ex', []);
-    state.players.bot.deck = supporters('Giovanni', 'Ariana');
+    state.players.bot.deck = deep(supporters('Giovanni', 'Ariana'));
     state.turnFlags.supporterPlayed = true;
     const done = play(state);
     expect(done.players.bot.hand).toEqual(supporters('Ariana'));
@@ -342,7 +348,7 @@ describe("Rocket's Honchkrow bot", () => {
       [id('Poké Pad'), id('Night Stretcher'), ...supporters('Proton')],
       'Solrock',
     );
-    state.players.bot.deck = [id("Team Rocket's Murkrow"), id("Team Rocket's Murkrow")];
+    state.players.bot.deck = deep([id("Team Rocket's Murkrow"), id("Team Rocket's Murkrow")]);
     state.players.bot.discard = [id("Team Rocket's Murkrow")];
     expect(chooseAction(state, 'bot')).toMatchObject({ cardId: supporters('Proton')[0] });
   });
@@ -369,5 +375,61 @@ describe("Rocket's Honchkrow bot", () => {
     fallen.phase = 'promotion';
     fallen.pendingPromotions = ['bot'];
     expect(chooseAction(fallen, 'bot')).toMatchObject({ type: 'Promote', benchIndex: 1 });
+  });
+
+  it('stops drawing before the deck runs out', () => {
+    const state = table(supporters('Ariana'), 'Solrock');
+    state.players.bot.deck = supporters('Proton', 'Proton', 'Proton', 'Proton');
+    expect(play(state).players.bot.deck).toHaveLength(4);
+
+    // Searches too: Roto-Stick could take 4, Petrel only 1 (4 are left after him).
+    const search = (card: string) => {
+      const low = table([card], 'Mega Lucario ex');
+      low.players.bot.deck = [id('Poké Pad'), ...supporters('Proton', 'Proton', 'Proton')];
+      return chooseAction(low, 'bot').type;
+    };
+    expect(search(id('Roto-Stick'))).not.toBe('UseTrainer');
+    expect(search(supporters('Petrel')[0])).toBe('UseTrainer');
+
+    // The Energy the last Honchkrow needs to win is down there: drawn anyway.
+    const winning = table(supporters('Ariana', 'Proton', 'Proton'), 'Solrock', []);
+    winning.players.bot.active!.energyCards = [];
+    winning.players.bot.deck = [id('Ignition Energy'), id('Ignition Energy')];
+    expect(play(winning).winner).toBe('bot');
+  });
+
+  it('leaves a veiled Basic in front of Alakazam, else brings Honchkrow up with Giovanni', () => {
+    const stuck = (theirs: string) => {
+      const state = table(supporters('Giovanni'), theirs, ['Solrock']);
+      state.players.bot.active = makeMon(named("Team Rocket's Articuno"));
+      state.players.bot.bench = [
+        makeMon(named("Team Rocket's Porygon")),
+        makeMon(named("Team Rocket's Honchkrow")),
+      ];
+      return play(state).players.bot;
+    };
+    expect(stuck('Alakazam').hand).toEqual(supporters('Giovanni'));
+    expect(stuck('Solrock').discard).toContain(supporters('Giovanni')[0]);
+  });
+
+  it("stays unevolved under Articuno's Veil, except to attack or to thin the hand for Ariana", () => {
+    // (The filler deck holds Abra: the Veil is wanted.)
+    const veiled = (hand: string[], energy: string[]) => {
+      const state = table([id("Team Rocket's Honchkrow"), ...hand], 'Solrock');
+      state.players.bot.active = makeMon(named("Team Rocket's Murkrow"), { energyCards: energy });
+      state.players.bot.bench = [
+        makeMon(named("Team Rocket's Articuno")),
+        makeMon(named("Team Rocket's Murkrow")),
+      ];
+      state.players.bot.deck = Array(10).fill(id("Team Rocket's Porygon"));
+      return state;
+    };
+    const names = (state: GameState) =>
+      [state.players.bot.active!, ...state.players.bot.bench].map((p) => p.card.name);
+    const krow = "Team Rocket's Honchkrow";
+    expect(names(play(veiled([], [])))).not.toContain(krow);
+    expect(names(play(veiled(supporters('Ariana'), [])))).toContain(krow);
+    const attack = veiled(supporters('Giovanni', 'Giovanni'), [id("Team Rocket's Energy")]);
+    expect(chooseAction(attack, 'bot')).toMatchObject({ type: 'Evolve', target: 'active' });
   });
 });

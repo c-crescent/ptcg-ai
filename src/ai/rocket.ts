@@ -2,11 +2,14 @@ import { CARD_DB } from '../cards/data';
 import { applyAction, canPlayTrainer, other, type Action } from '../engine/actions';
 import { stadiumEffectUnavailableReason } from '../engine/abilities';
 import { energyOn, retreatCostOf } from '../engine/passives';
+import { estimateAttackDamage } from '../engine/effects';
+import { holds } from './conditions';
+import { veilWanted } from './strategy/rocketHonchkrow';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { bestPayable } from './moves';
 import { usableAttacks } from './situation';
 import { bestLine } from './koPlan';
-import { lastingFirst } from './plan';
+import { lastingFirst, planFor } from './plan';
 
 /** Team Rocket's cards that need their own handling: Giovanni, Miracle Headset, Supporters held as ammunition. */
 
@@ -165,7 +168,7 @@ export function rotoStickFirst(state: GameState, me: PlayerId): Action | null {
   const cardId = side.hand.find(
     (id) => CARD_DB[id].name === 'Roto-Stick' && canPlayTrainer(state, me, id),
   );
-  if (!cardId) return null;
+  if (!cardId || drainsDeck(state, me, { type: 'UseTrainer', player: me, cardId })) return null;
   // The most it could bring: 4, a Giovanni among them if the deck holds one.
   const hoped = side.deck
     .filter(isAmmo)
@@ -297,11 +300,25 @@ export function giovanniChoice(state: GameState, me: PlayerId, choice: PendingCh
     const tie = !pokemon
       ? 0
       : option.kind === 'pokemon' && option.owner === me
-        ? pokemon.energyCards.length
+        ? // Honchkrow first; a Porygon stays back (see `heldForGiovanni`).
+          pokemon.energyCards.length +
+          (pokemon.card.name === "Team Rocket's Honchkrow" ? 100 : 0) -
+          (pokemon.card.name.startsWith(PORYGON) ? 100 : 0)
         : -threatening(state, other(me), pokemon);
     return (next ? value(next) : 0) * 10000 + tie;
   });
   return { type: 'ResolveChoice', player: me, picks: [scores.indexOf(Math.max(...scores))] };
+}
+
+/** Repelling Veil already keeps Alakazam's damage counters off this Basic: it may stay as a wall. */
+function veiled(state: GameState, me: PlayerId, pokemon: PokemonInPlay): boolean {
+  const mine = [state.players[me].active, ...state.players[me].bench];
+  const theirs = [state.players[other(me)].active, ...state.players[other(me)].bench];
+  return (
+    !pokemon.card.evolvesFrom &&
+    mine.some((p) => p?.card.name === "Team Rocket's Articuno") &&
+    theirs.some((p) => !!p && /^(Abra|Kadabra|Alakazam)$/.test(p.card.name))
+  );
 }
 
 /**
@@ -314,6 +331,7 @@ export function unstick(state: GameState, me: PlayerId): Action | null {
   if (!cardId || !active || state.players[me].deck.length === 0) return null;
   if (!/^Team Rocket's (Porygon|Articuno)/.test(active.card.name)) return null;
   if (state.turnFlags.retreated || active.energyCards.length > 0) return null;
+  if (veiled(state, me, active)) return null;
   return bench.some((p) => p.card.name === "Team Rocket's Honchkrow")
     ? { type: 'UseTrainer', player: me, cardId }
     : null;
@@ -353,6 +371,45 @@ export function headsetPicks(choice: PendingChoice): number[] {
     .map((entry) => entry.index);
 }
 
+/** Cards the Rocket draws leave in the deck, for the turns still to be drawn. */
+const RESERVE = 3;
+
+/** The most each search takes out of the deck (it only asks after the card is played). */
+const SEARCHES: Record<string, number> = {
+  'Roto-Stick': 4,
+  "Team Rocket's Proton": 3,
+  "Team Rocket's Petrel": 1,
+  "Team Rocket's Transceiver": 1,
+  'Poké Pad': 1,
+};
+
+/**
+ * A Rocket draw or search that would leave the deck nearly empty: not worth losing by deck-out, unless what is left
+ * in it could win this turn.
+ */
+export function drainsDeck(state: GameState, me: PlayerId, action: Action): boolean {
+  const cardId = action.type === 'UseTrainer' ? action.cardId : state.stadium;
+  if (!cardId || !planFor(state, me)) return false;
+  if (planFor(state, me)!.deck !== "Rocket's Honchkrow") return false;
+  const { name } = CARD_DB[cardId];
+  const draws =
+    action.type === 'UseStadium'
+      ? name === FACTORY
+      : name === "Team Rocket's Ariana" || name === "Team Rocket's Archer";
+  const takes = action.type === 'UseTrainer' ? (SEARCHES[name] ?? 0) : 0;
+  if (!draws && !takes) return false;
+  const next = after(state, action);
+  if (!next) return false;
+  const { deck, hand } = next.players[me];
+  const left = deck.length - takes;
+  if (left >= RESERVE || left >= state.players[me].deck.length) return false;
+  if (worth(state, me) >= 10) return true; // (Winning already: nothing to draw for.)
+  // As if the whole deck were in hand, the order of its cards being unknown.
+  const side = { ...state.players[me], hand: [...hand, ...deck] };
+  const flags = { ...state, turnFlags: next.turnFlags };
+  return worth({ ...flags, players: { ...state.players, [me]: side } }, me) < 10;
+}
+
 /**
  * The user: Transceiver and Roto-Stick wait until after Ariana, who draws more with fewer cards in hand. Her card
  * id while she can go first (the bot also asks that she is the Supporter it means to play): not when the turn's Knock Out takes Giovanni, or needs her in hand.
@@ -363,6 +420,7 @@ export function arianaFirst(state: GameState, me: PlayerId): string | null {
     (id) => CARD_DB[id].name === "Team Rocket's Ariana" && canPlayTrainer(state, me, id),
   );
   if (!ariana || spoilsKnockOut(state, me, ariana)) return null;
+  if (drainsDeck(state, me, { type: 'UseTrainer', player: me, cardId: ariana })) return null;
   const gusts = bestLine(state, me)?.steps.some(
     (step) => step.type === 'UseTrainer' && CARD_DB[step.cardId].name === GIOVANNI,
   );
@@ -390,30 +448,71 @@ export function spoilsKnockOut(state: GameState, me: PlayerId, cardId: string): 
   return (bestLine(without, me)?.prizes ?? 0) < line.prizes;
 }
 
+/** Against Dragapult or Alakazam with an Articuno out: what stays a Basic stays under Repelling Veil. */
+function underVeil(state: GameState, me: PlayerId): boolean {
+  const { active, bench } = state.players[me];
+  const plan = planFor(state, me);
+  return (
+    [active, ...bench].some((p) => p?.card.name === "Team Rocket's Articuno") &&
+    !!plan &&
+    holds(state, me, plan, veilWanted)
+  );
+}
+
+/** Evolving the Active gives it an attack that does something this turn. */
+function evolvesToHit(state: GameState, me: PlayerId, cardId: string): boolean {
+  const evolved = after(state, { type: 'Evolve', player: me, cardId, target: 'active' });
+  if (!evolved) return false;
+  const charged = lastingFirst(evolved.players[me].hand).flatMap(
+    (id) =>
+      after(evolved, { type: 'AttachEnergy', player: me, cardId: id, target: 'active' }) ?? [],
+  );
+  return [evolved, ...charged].some((at) =>
+    usableAttacks(at, me).some((entry) => estimateAttackDamage(at, me, entry, 'active') > 0),
+  );
+}
+
 /**
  * Where an Evolution goes with no Energy for the Active to attack with: the Bench, so it isn't lost before it
  * swings. Nowhere yet while a draw (Ariana, the Factory) may still bring the Energy.
+ *
+ * Under the Veil (the user): only the Active, to attack, or anywhere to leave `Ariana` one more card to draw.
  */
 export function evolveTargets(
   state: GameState,
   me: PlayerId,
   cardId: string,
   targets: ('active' | number)[],
+  arianaNext: boolean,
 ): ('active' | number)[] {
   const { active, hand } = state.players[me];
   if (!/^Team Rocket's (Honchkrow|Porygon2)$/.test(CARD_DB[cardId].name)) return targets;
+  if (underVeil(state, me)) {
+    // She draws to 8: with 9 cards (herself among them) or fewer, one less is one more drawn.
+    const thins = arianaNext && hand.length <= 9;
+    const hits = evolvesToHit(state, me, cardId);
+    if (thins) return hits ? targets : targets.filter((target) => target !== 'active');
+    if (hits) return targets.filter((target) => target === 'active');
+    // (No Energy yet: wait and see what is drawn, then ask again.)
+    return [];
+  }
   if (!active || active.card.name !== CARD_DB[cardId].evolvesFrom) return targets;
   const powered =
     active.energyCards.length > 0 ||
     (!state.turnFlags.energyAttached && hand.some((id) => CARD_DB[id].supertype === 'Energy'));
   if (powered) return targets;
+  const drawn = (action: Action) => !drainsDeck(state, me, action);
   const drawing =
     hand.some(
-      (id) => CARD_DB[id].name === "Team Rocket's Ariana" && canPlayTrainer(state, me, id),
+      (id) =>
+        CARD_DB[id].name === "Team Rocket's Ariana" &&
+        canPlayTrainer(state, me, id) &&
+        drawn({ type: 'UseTrainer', player: me, cardId: id }),
     ) ||
     (!!state.stadium &&
       CARD_DB[state.stadium].name === FACTORY &&
-      stadiumEffectUnavailableReason(state, me) === null);
+      stadiumEffectUnavailableReason(state, me) === null &&
+      drawn({ type: 'UseStadium', player: me }));
   return drawing ? [] : targets.filter((target) => target !== 'active');
 }
 
