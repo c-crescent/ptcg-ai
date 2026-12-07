@@ -26,6 +26,52 @@ const none = (card: string, where: 'hand' | 'play'): Condition => ({
 
 const murkrowLeft: Condition = { count: MURKROW, in: 'deck' };
 
+/** One Pokemon in play and none in hand to join it: a single Knock Out loses the game. */
+const stranded: Condition = {
+  all: [
+    { count: { kind: 'Pokemon' }, in: 'play', max: 1 },
+    { not: { count: { kind: 'Basic Pokemon' }, in: 'hand' } },
+  ],
+};
+
+/** No Supporter in hand to count on next turn (Giovanni is only for a Knock Out, so he doesn't count). */
+const noNextSupporter: Condition = {
+  not: {
+    any: [
+      { count: [ARIANA, PETREL, ARCHER], in: 'hand' },
+      { all: [{ count: PROTON, in: 'hand' }, murkrowLeft] },
+    ],
+  },
+};
+
+/** This turn's Supporter is still to be found: none has been played, and none in hand is going to be. */
+const supporterWanted: Condition = {
+  all: [
+    { supporterPlayed: false },
+    {
+      not: {
+        any: [
+          { canPlay: ARIANA },
+          { canPlay: PETREL },
+          { all: [{ canPlay: PROTON }, murkrowLeft] },
+          { all: [{ canPlay: ARCHER }, { handSize: { max: 4 } }] },
+        ],
+      },
+    },
+  ],
+};
+
+const roomForTwo: Condition = { count: { kind: 'Pokemon' }, in: 'bench', max: 3 };
+
+/** Honchkrow or Porygon2 is up, with Energy on it or in hand: this turn can attack. */
+const attackerReady: Condition = {
+  all: [
+    { turn: { min: 2 } },
+    { count: [HONCHKROW, PORYGON2], in: 'active' },
+    { any: [{ canAttack: true }, { count: { kind: 'Energy' }, in: 'hand' }] },
+  ],
+};
+
 /** Early (the first 3 turns) with fewer than 3 Pokemon out: Proton fills the board, Ariana can wait. */
 const protonFirst: Condition = {
   all: [{ turn: { max: 3 } }, { count: { kind: 'Pokemon' }, in: 'play', max: 2 }, murkrowLeft],
@@ -43,6 +89,7 @@ export const rocketHonchkrow: DeckStrategy = {
   plan: 'Many Murkrow into Honchkrow; Supporters in hand are the damage; highest Prizes first.',
   goFirst: true,
   opening: [PROTON],
+  openingWhen: murkrowLeft,
   board: [
     { card: HONCHKROW },
     { card: HONCHKROW },
@@ -54,11 +101,25 @@ export const rocketHonchkrow: DeckStrategy = {
   attackers: { main: [HONCHKROW], secondary: [PORYGON2] },
   buildMainFirst: true,
   promoteUnreadyMain: true,
-  // Articuno in every matchup: a card out of the hand is one more for Ariana to draw.
-  keepBenching: [MURKROW, ARTICUNO],
-  benchOnly: [{ card: PORYGON, when: { late: true } }],
+  // Articuno and Porygon in every matchup: a card out of the hand is one more for Ariana to draw.
+  keepBenching: [MURKROW, ARTICUNO, PORYGON],
+  // For the last spaces: the first Articuno, then Porygon, then another Articuno.
+  benchOnly: [
+    {
+      card: ARTICUNO,
+      when: { any: [none(ARTICUNO, 'play'), none(PORYGON, 'hand'), roomForTwo] },
+    },
+    {
+      card: PORYGON,
+      when: {
+        any: [{ count: ARTICUNO, in: 'play' }, none(ARTICUNO, 'hand'), roomForTwo],
+      },
+    },
+  ],
   // Rocket's Energy goes on Honchkrow (or the Murkrow to be), keeping Ignition for Porygon2.
   attach: [
+    // Bangle goes on ahead of need: a card out of the hand is one more for Ariana to draw.
+    { card: 'Brave Bangle', to: HONCHKROW },
     { card: ENERGY, to: HONCHKROW, upTo: 1 },
     { card: ENERGY, to: MURKROW, upTo: 1 },
     {
@@ -70,12 +131,9 @@ export const rocketHonchkrow: DeckStrategy = {
   ],
   attacks: [
     { pokemon: PORYGON, attack: 'Hacking', use: 'never' },
-    {
-      pokemon: MURKROW,
-      attack: 'Deceit',
-      use: 'prefer',
-      when: { all: [{ settingUp: true }, none(PROTON, 'hand')] },
-    },
+    // Deceit only with no Supporter to count on next turn.
+    { pokemon: MURKROW, attack: 'Deceit', use: 'only', when: noNextSupporter },
+    { pokemon: MURKROW, attack: 'Deceit', use: 'prefer', when: noNextSupporter },
   ],
   uses: [
     { card: PROTON, use: 'prefer', when: protonFirst },
@@ -107,6 +165,20 @@ export const rocketHonchkrow: DeckStrategy = {
       },
     },
     { card: 'Night Stretcher', use: 'only', when: { recoveryBuilds: true } },
+    // Supporters fetched on a turn with no attack are only there to be shuffled away: held, unless this turn's
+    // Supporter is still to be found (or, early, Proton is). The Knock Out search plays them itself.
+    {
+      card: TRANSCEIVER,
+      use: 'only',
+      when: {
+        any: [
+          attackerReady,
+          supporterWanted,
+          { all: [{ turn: { max: 2 } }, murkrowLeft, none(PROTON, 'hand')] },
+        ],
+      },
+    },
+    { card: 'Roto-Stick', use: 'only', when: { any: [attackerReady, supporterWanted] } },
   ],
   priorities: {
     setupActive: [{ card: MURKROW }, { card: PORYGON }, { card: ARTICUNO }],
@@ -127,10 +199,11 @@ export const rocketHonchkrow: DeckStrategy = {
         from: [TRANSCEIVER],
         when: { all: [{ turn: { max: 2 } }, murkrowLeft] },
       },
-      // Deceit: Proton while there are Murkrow to find, else Ariana to draw, else Giovanni.
+      // Deceit: Proton while there are Murkrow to find, else Ariana to draw, else Archer. Never Giovanni.
       { card: PROTON, first: true, from: ['Deceit'], when: murkrowLeft },
       { card: ARIANA, first: true, from: ['Deceit'] },
-      { card: GIOVANNI, first: true, from: ['Deceit'] },
+      { card: ARCHER, first: true, from: ['Deceit'] },
+      { card: GIOVANNI, upTo: 0, from: ['Deceit'] },
       {
         card: GIOVANNI,
         first: true,
@@ -139,7 +212,16 @@ export const rocketHonchkrow: DeckStrategy = {
       },
       { card: ARIANA, from: [TRANSCEIVER] },
       { card: GIOVANNI, from: [TRANSCEIVER] },
-      // Petrel: Factory, Headset, Bangle, then the rest, Transceiver last.
+      // Petrel: with a lone Pokemon and no Basic to bench, Poke Pad for one comes before anything.
+      {
+        card: 'Poké Pad',
+        first: true,
+        from: [PETREL],
+        when: stranded,
+      },
+      { card: MURKROW, first: true, from: ['Poké Pad'], when: stranded },
+      { card: PORYGON, first: true, from: ['Poké Pad'], when: stranded },
+      // Then Factory, Headset, Bangle, then the rest, Transceiver last.
       {
         card: FACTORY,
         first: true,

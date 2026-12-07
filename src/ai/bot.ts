@@ -8,6 +8,7 @@ import {
   transceiverPick,
   unstick,
   waitsForAriana,
+  benchedEnergy,
 } from './rocket';
 import {
   abilityUnavailableReason,
@@ -1743,6 +1744,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
       return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
     }
+    const safe = benchedEnergy(state, me);
+    if (safe) return safe;
     const toAttacker = plan
       ? attackerEnergy(state, me, plan, (cardId) => knockOutWith(state, me, cardId))
       : null;

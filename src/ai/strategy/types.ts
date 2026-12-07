@@ -132,6 +132,8 @@ export type Condition =
   | { damageOn: CardSelector; of?: Side; min?: number; max?: number }
   /** The bot has an attack, usable now, that Knocks Out one of these. */
   | { canKnockOut: 'active' | 'bench' | 'any' }
+  /** Whether this turn's Supporter has been played. */
+  | { supporterPlayed: boolean }
   /** Any of the bot's Pokemon was Knocked Out during the opponent's last turn. */
   | { knockedOutLastTurn: boolean }
   /** An attack of the bot's Active Pokemon is usable now. */
@@ -315,6 +317,8 @@ export interface DeckStrategy {
    * searches for it, the Item that finds that Supporter). Once one is in hand the search is over.
    */
   opening?: CardName[];
+  /** The opening is only looked for while this holds (Proton: while there is a Murkrow left to find). */
+  openingWhen?: Condition;
   /**
    * How much Energy a Pokemon should have before the bot looks elsewhere, best first (the first entry whose
    * `when` holds): its attack costs are the least it asks for, this is what it asks for beyond them.

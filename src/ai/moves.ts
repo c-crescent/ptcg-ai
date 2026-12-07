@@ -536,7 +536,7 @@ export function planPicks(
     });
     if (scored.length > 0) return [scored[0].index];
   }
-  if (choice.handler === 'discardToHand' && choice.source === 'Miracle Headset') {
+  if (choice.handler === 'recoverToHand' && choice.source === 'Miracle Headset') {
     return headsetPicks(choice);
   }
   if (choice.handler === 'discardToHand') return recoverPick(state, me, plan, choice);
@@ -913,7 +913,7 @@ function leastWasted(state: GameState, me: PlayerId, choice: PendingChoice): num
 }
 
 /** The most printed damage among the attacks this Pokemon has the Energy for (-1 for none). */
-function bestPayable(state: GameState, pokemon: PokemonInPlay): number {
+export function bestPayable(state: GameState, pokemon: PokemonInPlay): number {
   const energy = energyOn(state, pokemon);
   return Math.max(
     -1,

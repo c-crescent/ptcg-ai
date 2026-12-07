@@ -184,4 +184,112 @@ describe("Rocket's Honchkrow bot", () => {
       cardId: id("Team Rocket's Articuno"),
     });
   });
+
+  it('keeps a Supporter instead of Deceit, with the Energy on the Bench', () => {
+    const state = withActive(
+      table([id("Team Rocket's Energy"), ...supporters('Archer')], 'Solrock'),
+      'bot',
+      makeMon(named("Team Rocket's Murkrow")),
+    );
+    state.players.bot.deck = supporters('Proton', 'Ariana');
+    const done = play(state);
+    expect(done.players.bot.active!.energyCards).toEqual([]);
+    expect(done.players.bot.bench[0].energyCards).toEqual([id("Team Rocket's Energy")]);
+    expect(done.players.bot.hand).toEqual(supporters('Archer'));
+  });
+
+  it('holds Roto-Stick and Transceiver on a turn with no attack', () => {
+    const items = [id('Roto-Stick'), id("Team Rocket's Transceiver")];
+    const state = withActive(
+      table([...items, ...supporters('Giovanni')], 'Solrock', []),
+      'bot',
+      makeMon(named("Team Rocket's Porygon")),
+    );
+    state.players.bot.deck = supporters('Petrel', 'Archer');
+    state.turnFlags.supporterPlayed = true;
+    expect(play(state).players.bot.hand).toEqual(expect.arrayContaining(items));
+  });
+
+  it('takes the last Bench space for the first Articuno, then Porygon', () => {
+    const state = table([id("Team Rocket's Porygon"), id("Team Rocket's Articuno")], 'Solrock');
+    const murkrow = () => makeMon(named("Team Rocket's Murkrow"));
+    state.players.bot.bench = [murkrow(), murkrow(), murkrow(), murkrow()];
+    expect(chooseAction(state, 'bot')).toMatchObject({ cardId: id("Team Rocket's Articuno") });
+    state.players.bot.bench[3] = makeMon(named("Team Rocket's Articuno"));
+    expect(chooseAction(state, 'bot')).toMatchObject({ cardId: id("Team Rocket's Porygon") });
+  });
+
+  it('takes Ariana back first with Miracle Headset', () => {
+    const state = table([id('Miracle Headset')], 'Solrock');
+    state.players.bot.discard = supporters('Proton', 'Petrel', 'Ariana');
+    const asked = applyAction(state, {
+      type: 'UseTrainer',
+      player: 'bot',
+      cardId: id('Miracle Headset'),
+    });
+    const done = applyAction(asked, chooseAction(asked, 'bot'));
+    expect(done.players.bot.hand).toContain(supporters('Ariana')[0]);
+  });
+
+  it('gusts the Pokemon least able to attack when there is no Knock Out', () => {
+    const state = table(supporters('Giovanni'), 'Solrock', ['Mega Lucario ex', 'Mega Lucario ex']);
+    state.players.player.bench[0].energyCards = [id('Fighting Energy'), id('Fighting Energy')];
+    const bare = state.players.player.bench[1].instanceId;
+    let at = applyAction(state, {
+      type: 'UseTrainer',
+      player: 'bot',
+      cardId: supporters('Giovanni')[0],
+    });
+    while (at.pendingChoice) at = applyAction(at, chooseAction(at, 'bot'));
+    expect(at.players.player.active!.instanceId).toBe(bare);
+  });
+
+  it('fetches Poke Pad with Petrel when a lone Pokemon has no Basic to join it', () => {
+    const state = table(supporters('Petrel'), 'Solrock');
+    state.players.bot.bench = [];
+    state.players.bot.deck = [id("Team Rocket's Factory"), id('Poké Pad')];
+    const asked = applyAction(state, {
+      type: 'UseTrainer',
+      player: 'bot',
+      cardId: supporters('Petrel')[0],
+    });
+    expect(chooseAction(asked, 'bot')).toMatchObject({ picks: [1] });
+    // And the Poke Pad takes a Basic, not the Honchkrow.
+    state.players.bot.deck = [id("Team Rocket's Honchkrow"), id("Team Rocket's Murkrow")];
+    const pad = applyAction(withHand(state, 'bot', [id('Poké Pad')]), {
+      type: 'UseTrainer',
+      player: 'bot',
+      cardId: id('Poké Pad'),
+    });
+    expect(chooseAction(pad, 'bot')).toMatchObject({ picks: [1] });
+  });
+
+  it("uses Transceiver when the Supporters in hand cannot be this turn's", () => {
+    const state = withActive(
+      table([id("Team Rocket's Transceiver"), ...supporters('Giovanni')], 'Solrock', []),
+      'bot',
+      makeMon(named("Team Rocket's Murkrow")),
+    );
+    state.players.bot.deck = supporters('Ariana');
+    expect(chooseAction(state, 'bot')).toMatchObject({
+      type: 'UseTrainer',
+      cardId: id("Team Rocket's Transceiver"),
+    });
+  });
+
+  it('puts Brave Bangle on Honchkrow ahead of need', () => {
+    expect(chooseAction(table([id('Brave Bangle')], 'Solrock'), 'bot')).toMatchObject({
+      type: 'AttachTool',
+      target: 'active',
+    });
+  });
+
+  it('dumps spare Supporters on a multi-Prize wall it cannot take in two, to draw more with Ariana', () => {
+    const state = table(supporters('Petrel', 'Ariana'), 'Mega Lucario ex', []);
+    state.players.bot.deck = supporters('Giovanni', 'Ariana');
+    state.turnFlags.supporterPlayed = true;
+    const done = play(state);
+    expect(done.players.bot.hand).toEqual(supporters('Ariana'));
+    expect(done.players.player.active!.damageCounters).toBe(6);
+  });
 });

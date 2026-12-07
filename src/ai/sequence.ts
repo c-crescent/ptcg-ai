@@ -4,6 +4,7 @@ import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
 import { hasRuleBox } from '../engine/passives';
 import type { GameState, PlayerId } from '../engine/types';
+import { holds } from './conditions';
 import { wantedSwap } from './moves';
 import { boardSlots, energyGoal, growsInto, noMoreOf, preEvolutions } from './plan';
 import { gustTarget, purposesOf, settingUp, usableAttacks } from './situation';
@@ -88,6 +89,7 @@ export function neededCard(state: GameState, me: PlayerId, plan: DeckStrategy | 
  */
 function openingNeed(state: GameState, me: PlayerId, plan: DeckStrategy | null): Need | null {
   if (!plan?.opening?.length || !settingUp(state, me)) return null;
+  if (!holds(state, me, plan, plan.openingWhen)) return null;
   const { hand, deck, bench, benchLimit } = state.players[me];
   // (Nothing to set up a Bench for when it is full.)
   if (bench.length >= benchLimit) return null;

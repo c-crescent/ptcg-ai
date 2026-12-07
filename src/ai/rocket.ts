@@ -1,6 +1,9 @@
 import { CARD_DB } from '../cards/data';
 import { applyAction, canPlayTrainer, other, type Action } from '../engine/actions';
-import type { GameState, PendingChoice, PlayerId } from '../engine/types';
+import { energyOn, retreatCostOf } from '../engine/passives';
+import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
+import { bestPayable } from './moves';
+import { usableAttacks } from './situation';
 import { bestLine } from './koPlan';
 import { lastingFirst } from './plan';
 
@@ -172,7 +175,18 @@ export function rotoStickFirst(state: GameState, me: PlayerId): Action | null {
   return worth(lucky, me) > worth(state, me) ? { type: 'UseTrainer', player: me, cardId } : null;
 }
 
-/** Giovanni's two questions: the picks that lead to the best Knock Out, else the Pokemon with the most Energy. */
+/** Lower is better to leave in the opponent's Active Spot: unable to attack, then unable to retreat. */
+function threatening(state: GameState, owner: PlayerId, pokemon: PokemonInPlay): number {
+  const energy = energyOn(state, pokemon).length;
+  const { cost } = retreatCostOf(state, owner, pokemon);
+  const attacks = Number(bestPayable(state, pokemon) >= 0);
+  return attacks * 1000 + Number(energy >= cost) * 100 + energy * 10 - cost;
+}
+
+/**
+ * Giovanni's two questions: the picks that lead to the best Knock Out. Without one, our Pokemon with the most
+ * Energy comes up, and theirs least able to attack or get away.
+ */
 export function giovanniChoice(state: GameState, me: PlayerId, choice: PendingChoice): Action {
   const value = (at: GameState): number => {
     if (at.pendingChoice) {
@@ -188,11 +202,16 @@ export function giovanniChoice(state: GameState, me: PlayerId, choice: PendingCh
   };
   const scores = choice.options.map((option, index) => {
     const next = after(state, { type: 'ResolveChoice', player: me, picks: [index] });
-    const energy =
-      option.kind === 'pokemon' && typeof option.slot === 'number' && option.owner !== 'player'
-        ? (state.players[me].bench[option.slot]?.energyCards.length ?? 0)
-        : 0;
-    return (next ? value(next) : 0) * 100 + energy;
+    const pokemon =
+      option.kind === 'pokemon' && typeof option.slot === 'number'
+        ? state.players[option.owner].bench[option.slot]
+        : undefined;
+    const tie = !pokemon
+      ? 0
+      : option.kind === 'pokemon' && option.owner === me
+        ? pokemon.energyCards.length
+        : -threatening(state, other(me), pokemon);
+    return (next ? value(next) : 0) * 10000 + tie;
   });
   return { type: 'ResolveChoice', player: me, picks: [scores.indexOf(Math.max(...scores))] };
 }
@@ -210,6 +229,24 @@ export function unstick(state: GameState, me: PlayerId): Action | null {
   return bench.some((p) => p.card.name === "Team Rocket's Honchkrow")
     ? { type: 'UseTrainer', player: me, cardId }
     : null;
+}
+
+/**
+ * An Active Murkrow that wouldn't use Deceit even with the Energy: its Team Rocket's Energy goes to a Benched
+ * Murkrow, out of the way of the next attack.
+ */
+export function benchedEnergy(state: GameState, me: PlayerId): Action | null {
+  const { active, bench, hand } = state.players[me];
+  if (active?.card.name !== "Team Rocket's Murkrow") return null;
+  const cardId = hand.find((id) => CARD_DB[id].name === "Team Rocket's Energy");
+  const target = bench.findIndex(
+    (p) => p.card.name === "Team Rocket's Murkrow" && p.energyCards.length === 0,
+  );
+  if (!cardId || target < 0) return null;
+  const charged = after(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' });
+  const deceits =
+    !!charged && usableAttacks(charged, me).some((entry) => entry.attack.name === 'Deceit');
+  return deceits ? null : { type: 'AttachEnergy', player: me, cardId, target };
 }
 
 /** Miracle Headset takes 2: Ariana (to draw) and Giovanni first, though any is ammunition. */

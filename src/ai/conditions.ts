@@ -92,6 +92,7 @@ export const SUPPORTED = [
   'benchHasRoom',
   'drawComing',
   'knockedOutLastTurn',
+  'supporterPlayed',
   'accelerationAttacks',
   'recoveryAttacks',
   'recoveryBuilds',
@@ -229,6 +230,7 @@ export function holds(
     return (keyRecovery(state, me, plan) !== null) === when.recoveryAttacks;
   if ('recoveryBuilds' in when)
     return (boardRecovery(state, me, plan) !== null) === when.recoveryBuilds;
+  if ('supporterPlayed' in when) return state.turnFlags.supporterPlayed === when.supporterPlayed;
   if ('knockedOutLastTurn' in when) {
     const last = state.knockedOutTurn[me];
     return (last !== null && last === state.turnNumber - 1) === when.knockedOutLastTurn;

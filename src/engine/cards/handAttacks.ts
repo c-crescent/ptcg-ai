@@ -95,7 +95,8 @@ function fewestToKnockOut(
 
 /**
  * Rocket Feathers, as the deck's owner plays it: discard what Knocks Out; else what Knocks Out in two attacks (else
- * nothing). More than 3 on a 1-Prize Pokemon only to win. Given up first: Proton, Petrel, Archer, then Giovanni before
+ * nothing, except against a Pokemon worth 2+ Prizes: see `spare` below). More than 3 on a 1-Prize Pokemon only to
+ * win. Given up first: Proton, Petrel, Archer, then Giovanni before
  * Ariana (Ariana before Giovanni once either player has 3 Prizes or fewer), keeping the last Ariana / Giovanni when
  * the deck holds no other.
  */
@@ -113,10 +114,10 @@ function featherPicks(
   const prizes = defender.card.prizeValue ?? 1;
   const wins = prizes >= side.prizes.length || state.players[ctx.opponent].bench.length === 0;
   const knockOut = counts.find((count) => dealt(count) >= left);
-  const wanted =
+  const hits =
     knockOut !== undefined && (knockOut <= 3 || prizes > 1 || wins)
       ? knockOut
-      : (counts.find((count) => 2 * dealt(count) >= left) ?? 0);
+      : counts.find((count) => 2 * dealt(count) >= left);
   const late = Object.values(state.players).some((found) => found.prizes.length <= 3);
   const order = [
     'Proton',
@@ -135,10 +136,21 @@ function featherPicks(
     seen.add(name);
     return order.indexOf(short) + (last ? order.length : 0);
   };
-  return options
-    .map((option, index) => ({ index, rank: rank(option) }))
-    .sort((a, b) => a.rank - b.rank)
-    .slice(0, wanted)
+  const ranked = options
+    .map((option, index) => ({ index, rank: rank(option), option }))
+    .sort((a, b) => a.rank - b.rank);
+  if (hits !== undefined) return ranked.slice(0, hits).map((entry) => entry.index);
+  // No Knock Out in two against a multi-Prize Pokemon: while an Ariana is in hand or still in the deck, the other
+  // Supporters are dumped so that she draws more. One Ariana stays, and one Giovanni when it is
+  // late or the deck holds no other.
+  const has = (ids: string[], name: string) => ids.some((id) => nameOf(id) === name);
+  const ariana = "Team Rocket's Ariana";
+  const drawing = has(side.hand, ariana) || has(side.deck, ariana);
+  if (prizes < 2 || !drawing) return [];
+  const kept = new Set([ariana]);
+  if (late || !has(side.deck, "Team Rocket's Giovanni")) kept.add("Team Rocket's Giovanni");
+  return ranked
+    .filter(({ option }) => !(option.kind === 'hand' && kept.delete(nameOf(option.cardId))))
     .map((entry) => entry.index);
 }
 
