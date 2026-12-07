@@ -568,6 +568,8 @@ export interface GameState {
   coinFlips?: ('heads' | 'tails')[];
   /** How many times each player's hand was shuffled into their deck (the board then shows every card of it leaving). */
   handShuffles?: Partial<Record<PlayerId, number>>;
+  /** The same for a whole hand discarded (Carmine). */
+  handDiscards?: Partial<Record<PlayerId, number>>;
   /** The latest Item or Supporter that was played (for the board's animation of it arriving in the play zone). */
   lastPlayed?: { seq: number; player: PlayerId; cardId: string };
   /** The latest Ability or Stadium effect that was used (for the board's animation). */

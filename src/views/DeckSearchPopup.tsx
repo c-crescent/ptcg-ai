@@ -409,6 +409,7 @@ export function DeckSearchPopup() {
                 <div
                   ref={trackRef}
                   onScroll={measure}
+                  onWheel={(event) => event.currentTarget.scrollBy({ left: event.deltaY })}
                   onPointerDown={onTrackDown}
                   onPointerMove={onTrackMove}
                   onPointerUp={onTrackUp}

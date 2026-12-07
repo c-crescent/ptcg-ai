@@ -1,7 +1,7 @@
 import { CARD_DB } from '../../cards/data';
 import { handOptions, optionPokemon, pokemonOptions } from '../choice';
 import { type AttackContext, deckSearch, startChoice } from '../effects';
-import { drawUpTo, flipCoinLogged, healDamage, inPlay, log } from '../helpers';
+import { discardHand, drawUpTo, flipCoinLogged, healDamage, inPlay, log } from '../helpers';
 import { beginSearch, matchesFilter } from '../search';
 import { inflictStatus } from '../status';
 import { isFuture, isTera } from '../passives';
@@ -62,9 +62,7 @@ const mayDrawUntil = (size: number) => ({
 const discardHandAndDraw =
   (count: number) =>
   (ctx: AttackContext): void => {
-    const side = ctx.state.players[ctx.player];
-    const dropped = side.hand.splice(0);
-    side.discard.push(...dropped);
+    const dropped = discardHand(ctx.state, ctx.player);
     log(ctx.state, `${ctx.player} discarded their hand (${ctx.attack.name}): ${dropped.map((id) => CARD_DB[id].name).join(', ') || 'no cards'}.`);
     draw(count)(ctx);
   };

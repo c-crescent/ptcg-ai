@@ -352,7 +352,7 @@ export function CardPopup({
   /** Extra context shown under the name, e.g. "In your discard pile". */
   note?: string;
   /** An effect the card can be used for from here (an activated Stadium): enabled, or muted with the reason. */
-  action?: { label: string; reason: string | null; onUse: () => void };
+  action?: { reason: string | null; onUse: () => void };
   imageHeight: number;
   onClose: () => void;
 }) {
@@ -437,18 +437,19 @@ export function CardPopup({
               Provides <TypeBadge type={card.provides} compact /> {card.provides} Energy.
             </p>
           ) : null}
-          {!isPokemon && card.text ? (
-            <div className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-sm leading-snug text-slate-300">
-              <EffectText text={card.text} />
-            </div>
-          ) : null}
           {action ? (
             <ActionRow
               label="Stadium"
-              title={action.label}
+              title={card.name}
               reason={action.reason}
               onUse={action.onUse}
-            />
+            >
+              {card.text ? <EffectText text={card.text} /> : null}
+            </ActionRow>
+          ) : !isPokemon && card.text ? (
+            <div className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-sm leading-snug text-slate-300">
+              <EffectText text={card.text} />
+            </div>
           ) : null}
           {isPokemon && (card.weakness || card.resistance) ? (
             <p className="flex flex-wrap items-center gap-3 text-xs text-slate-400">

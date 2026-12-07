@@ -51,6 +51,7 @@ import {
   isBasicEnergyOfType,
   isBasicPokemon,
   log,
+  noteHandToDeck,
   other,
   shuffleHandIntoDeck,
 } from './helpers';
@@ -522,6 +523,7 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
       const hand = shuffle(opponent.hand, state);
       opponent.hand = [];
       opponent.deck.push(...hand);
+      noteHandToDeck(state, other(player));
       log(state, `${other(player)} put their hand on the bottom of their deck.`);
       if (hand.length > 0) {
         drawUpTo(state, other(player), 3);

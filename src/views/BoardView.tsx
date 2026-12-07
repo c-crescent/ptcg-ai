@@ -1724,9 +1724,11 @@ function PokemonGhosts() {
   const [ghosts, setGhosts] = useState<Ghost[]>([]);
   const [impacts, setImpacts] = useState<Impact[]>([]);
   const seenHits = useRef(state.attackHits?.length ?? 0);
-  // A hand shuffled into the deck leaves entirely, the cards that are drawn again included.
+  // A hand shuffled into the deck or discarded leaves entirely, the cards that are drawn again included.
   const handShuffles = state.handShuffles?.player ?? 0;
   const seenHandShuffles = useRef(handShuffles);
+  const handDiscards = state.handDiscards?.player ?? 0;
+  const seenHandDiscards = useRef(handDiscards);
   useLayoutEffect(() => {
     const current = new Map<string, GhostSnapshotEntry>();
     document.querySelectorAll<HTMLElement>('[data-track]').forEach((element) => {
@@ -1746,6 +1748,8 @@ function PokemonGhosts() {
     handMode.current = mode;
     const handReshuffled = handShuffles !== seenHandShuffles.current;
     seenHandShuffles.current = handShuffles;
+    const handDiscarded = handDiscards !== seenHandDiscards.current;
+    seenHandDiscards.current = handDiscards;
     const newLog = state.log.length >= seenLog.current ? state.log.slice(seenLog.current) : null;
     seenLog.current = state.log.length;
     const hits = state.attackHits ?? [];
@@ -1780,7 +1784,8 @@ function PokemonGhosts() {
           });
         }
         const gone =
-          !now || (before.kind === 'hand' && (handReshuffled || now.count < before.count));
+          !now || (before.kind === 'hand' &&
+            (handReshuffled || handDiscarded || now.count < before.count));
         if (!gone || (before.kind === 'hand' && !sameHandMode)) continue;
         nextKey.current += 1;
         const knockedOut =
@@ -1792,7 +1797,9 @@ function PokemonGhosts() {
             ? document.querySelector<HTMLElement>(`[data-discard="${before.owner}"]`)
             : before.kind === 'hand' && handReshuffled
               ? document.querySelector<HTMLElement>('[data-deck="player"]') // into the deck
-              : null;
+              : before.kind === 'hand' && handDiscarded
+                ? document.querySelector<HTMLElement>('[data-discard="player"]')
+                : null;
         let fly: CSSProperties = {};
         if (pile) {
           const to = pile.getBoundingClientRect();
@@ -1814,7 +1821,7 @@ function PokemonGhosts() {
                 : 'anim-vanish'
               : before.kind === 'hand'
                 ? pile
-                  ? 'anim-fly-discard' // a hand shuffled into the deck flies there
+                  ? 'anim-fly-discard' // a whole hand flies to the deck or the discard pile
                   : 'anim-hand-out'
                 : pile
                   ? 'anim-fly-discard'
@@ -1894,7 +1901,7 @@ function PokemonGhosts() {
       }
     }
     snapshot.current = current;
-  }, [state, animations, handShuffles]);
+  }, [state, animations, handShuffles, handDiscards]);
   return (
     <>
       {ghosts.map((ghost) => {
@@ -3075,7 +3082,7 @@ function LegendaryStadium({
   );
 }
 
-/** The Stadium in play: its card and text, with a button for its effect when it has one (Community Center). */
+/** The Stadium in play: its card and text, whose text is clickable when it has an effect to use (Community Center). */
 function StadiumPopup({ imageHeight, onClose }: { imageHeight: number; onClose: () => void }) {
   const state = useGameStore((s) => s.state);
   const dispatch = useGameStore((s) => s.dispatch);
@@ -3095,7 +3102,6 @@ function StadiumPopup({ imageHeight, onClose }: { imageHeight: number; onClose: 
       action={
         name
           ? {
-              label: `Use ${name}`,
               reason: stadiumEffectUnavailableReason(state, 'player'),
               onUse: () => {
                 dispatch({ type: 'UseStadium', player: 'player' });
@@ -3429,14 +3435,17 @@ function Hand() {
   // Cards that came from the Prize cards fly in from the left (where the prizes are), not from the deck's side.
   const prizeCount = useGameStore((s) => s.state.players.player.prizes.length);
   const prevPrizes = useRef(prizeCount);
-  // A hand shuffled into the deck (Lillie's Determination) is gone entirely, even the cards that are drawn again.
-  const handShuffles = useGameStore((s) => s.state.handShuffles?.player ?? 0);
-  const seenHandShuffles = useRef(handShuffles);
+  // A hand shuffled into the deck (Lillie's Determination) or discarded (Carmine) is gone entirely, even the cards
+  // that are drawn again.
+  const handsGone = useGameStore(
+    (s) => (s.state.handShuffles?.player ?? 0) + (s.state.handDiscards?.player ?? 0),
+  );
+  const seenHandsGone = useRef(handsGone);
   useLayoutEffect(() => {
     const counts = new Map<string, number>();
-    const reshuffled = handShuffles !== seenHandShuffles.current;
-    seenHandShuffles.current = handShuffles;
-    if (!reshuffled) for (const id of prevHand.current) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const replaced = handsGone !== seenHandsGone.current;
+    seenHandsGone.current = handsGone;
+    if (!replaced) for (const id of prevHand.current) counts.set(id, (counts.get(id) ?? 0) + 1);
     prevHand.current = hand;
     // (A new game resets the prizes too: that is not a prize being taken.)
     const taken = phase === 'setup' ? 0 : Math.max(0, prevPrizes.current - prizeCount);
@@ -3473,7 +3482,7 @@ function Hand() {
         );
       },
     });
-  }, [hand, animations, prizeCount, phase, handShuffles]);
+  }, [hand, animations, prizeCount, phase, handsGone]);
   useEffect(
     () => () => {
       if (freshTimer.current) clearTimeout(freshTimer.current);
@@ -3550,6 +3559,7 @@ function Hand() {
             } as CSSProperties)
           : { height: 'calc(var(--cw) * 1.4)' }
       }
+      onWheel={(event) => event.currentTarget.scrollBy({ left: event.deltaY })}
       className={
         portrait
           ? 'relative z-20 flex w-full shrink-0 snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'

@@ -128,6 +128,7 @@ describe('Carmine / Gwynn / Kofu / Naveen', () => {
     const done = play(state, id);
     expect(hand(done)).toBe(5);
     expect(done.players.player.discard.filter((c) => c === energy)).toHaveLength(4);
+    expect(done.handDiscards?.player).toBe(1); // the board redraws the whole hand
     const first = structuredClone(state);
     first.turnNumber = 1;
     first.turn = 'player';

@@ -2,12 +2,14 @@ import { handOptions } from '../choice';
 import { CARD_DB } from '../../cards/data';
 import { handValue, startChoice, type TrainerEffect } from '../effects';
 import {
+  discardHand,
   drawUpTo,
   flipCoinLogged,
   hasRuleBox,
   inPlay,
   isAncient,
   log,
+  noteHandToDeck,
   other,
   shuffleHandIntoDeck,
 } from '../helpers';
@@ -124,6 +126,7 @@ function handsToBottom(state: GameState): boolean {
     if (side.hand.length > 0) any = true;
     side.deck = [...side.deck, ...shuffle(side.hand, state)];
     side.hand = [];
+    noteHandToDeck(state, id);
   }
   return any;
 }
@@ -189,6 +192,7 @@ export const effects: EffectModule = {
         const count = side.hand.length;
         side.deck = [...side.deck, ...shuffle(side.hand, state)];
         side.hand = [];
+        noteHandToDeck(state, opponent);
         log(state, `${opponent} put ${count} cards from their hand on the bottom of their deck.`);
         draw(state, opponent, count);
       },
@@ -200,8 +204,7 @@ export const effects: EffectModule = {
       play: (state, player) => {
         const side = state.players[player];
         log(state, `${player} discarded their hand (${side.hand.length} cards).`);
-        side.discard.push(...side.hand);
-        side.hand = [];
+        discardHand(state, player);
         draw(state, player, 5);
       },
     },

@@ -3,7 +3,7 @@ import { handOptions } from '../choice';
 import { type AbilityImplementation } from '../abilities';
 import { type ChoiceHandler, deckSearch, handValue, startChoice } from '../effects';
 import type { CardFilter, EnergyType, GameState, PlayerId } from '../types';
-import { drawUpTo, isBasicEnergyOfType, log, other, shuffleHandIntoDeck } from '../helpers';
+import { drawUpTo, isBasicEnergyOfType, log, noteHandToDeck, other, shuffleHandIntoDeck } from '../helpers';
 import { isTera } from '../passives';
 import { shuffle } from '../rng';
 import { discardOptions } from '../choice';
@@ -222,6 +222,7 @@ export const effects: EffectModule = {
         // Shuffled first, so the order of the bottom cards isn't the order of the hand (bottom-of-deck looks exist).
         opponent.deck.push(...shuffle(hand, state));
         opponent.hand = [];
+        noteHandToDeck(state, other(ctx.player));
         drawUpTo(state, other(ctx.player), 4);
         log(
           state,

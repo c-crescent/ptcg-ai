@@ -1,6 +1,6 @@
 import { handOptions } from '../choice';
 import { CHOICE_HANDLERS, deckSearch, startChoice, type TrainerEffect } from '../effects';
-import { flipCoinLogged, log } from '../helpers';
+import { discardHand, flipCoinLogged, log } from '../helpers';
 import { beginSearch } from '../search';
 import type { CardFilter, EnergyType, GameState, PendingSearch, PlayerId } from '../types';
 import type { EffectModule } from './registry';
@@ -189,8 +189,7 @@ export const effects: EffectModule = {
       play: (state, player, source) => {
         const owner = state.players[player];
         log(state, `${player} discarded their hand (${owner.hand.length} cards).`);
-        owner.discard.push(...owner.hand);
-        owner.hand = [];
+        discardHand(state, player);
         beginSearch(
           state,
           deckSearch(player, source, {

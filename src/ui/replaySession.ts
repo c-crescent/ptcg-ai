@@ -136,6 +136,7 @@ const FLIP_FIELDS: ReadonlySet<string> = new Set([
   'deckNames',
   'deckLists',
   'handShuffles',
+  'handDiscards',
   'lastPlayed',
   'lastAbility',
   'players',

@@ -81,7 +81,21 @@ export function shuffleHandIntoDeck(state: GameState, player: PlayerId): void {
   const side = state.players[player];
   side.deck = shuffle([...side.deck, ...side.hand], state);
   side.hand = [];
+  noteHandToDeck(state, player);
+}
+
+/** A whole hand went into the deck (shuffled in, or put on the bottom). */
+export function noteHandToDeck(state: GameState, player: PlayerId): void {
   (state.handShuffles ??= {})[player] = (state.handShuffles[player] ?? 0) + 1;
+}
+
+/** Discard a player's whole hand, returning the cards. */
+export function discardHand(state: GameState, player: PlayerId): string[] {
+  const side = state.players[player];
+  const dropped = side.hand.splice(0);
+  side.discard.push(...dropped);
+  (state.handDiscards ??= {})[player] = (state.handDiscards[player] ?? 0) + 1;
+  return dropped;
 }
 
 let healBlocker: ((state: GameState, pokemon: PokemonInPlay) => boolean) | null = null;
