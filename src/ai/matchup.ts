@@ -19,6 +19,9 @@ import type { DeckStrategy } from './strategy/types';
  */
 const SNIPE = /damage to (?:1|2|3|each) of your opponent's (?:Benched )?Pok.mon(?! ex)/i;
 
+/** How much a sniping attack does ("100 damage to 1 of your opponent's Pokémon"). */
+const SNIPED = /(\d+) damage to (?:1|2|3|each) of your opponent's (?:Benched )?Pok.mon/i;
+
 /** Fezandipiti ex snipes too, but counts only once it is in play with Energy (it is in almost every list). */
 const ONLY_CHARGED = new Set(['Fezandipiti ex']);
 
@@ -51,6 +54,27 @@ export function benchCountersThreaten(state: GameState, me: PlayerId): boolean {
   );
   if (counters === 0) return false;
   return state.players[me].bench.some((pokemon) => remainingHp(pokemon, state) <= counters * 10);
+}
+
+/** The most damage their Pokemon in play can put on one Benched Pokemon next turn: counters, or a sniping attack. */
+function benchReach(state: GameState, me: PlayerId): number {
+  const side = state.players[other(me)];
+  const inPlay = [side.active, ...side.bench].flatMap((p) => (p ? [p] : []));
+  const counters = inPlay.reduce((sum, p) => sum + (BENCH_COUNTERS[p.card.name] ?? 0), 0);
+  const snipe = inPlay
+    .filter((p) => !ONLY_CHARGED.has(p.card.name) || p.energyCards.length > 0)
+    .flatMap((p) => p.card.attacks ?? [])
+    .map((attack) => Number(attack.text?.match(SNIPED)?.[1] ?? 0));
+  return Math.max(counters * 10, ...snipe);
+}
+
+/** The Active ex would be Knocked Out on the Bench, and wouldn't after AZ's Tranquility's 80. */
+export function benchHealSaves(state: GameState, me: PlayerId): boolean {
+  const active = state.players[me].active;
+  if (!active || !hasTag(active.card, 'ex') || active.damageCounters === 0) return false;
+  const reach = benchReach(state, me);
+  const left = remainingHp(active, state);
+  return left <= reach && left + Math.min(80, active.damageCounters * 10) > reach;
 }
 
 /** Phantom Dive's damage counters (Drakloak evolves into it). Not Adrena-Brain: an Ability, which Mist doesn't stop. */

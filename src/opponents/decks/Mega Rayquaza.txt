@@ -1,11 +1,10 @@
 Pokémon: 15
 4 Mega Kangaskhan ex MEG 104
 2 Mega Rayquaza ex DLR 84
-2 Talonflame ex DLR 88
+3 Talonflame ex DLR 88
 2 Ethan's Ho-Oh ex DRI 39
 2 Latias ex SSP 76
 1 Meowth ex POR 62
-1 Iron Thorns ex TWM 77
 1 Fezandipiti ex ASC 142
 
 Trainer: 30

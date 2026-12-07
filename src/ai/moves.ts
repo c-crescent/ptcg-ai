@@ -145,7 +145,41 @@ export function wantedSwap(
         a.rank - b.rank ||
         Number(keyReady(state, me, plan, b.pokemon)) - Number(keyReady(state, me, plan, a.pokemon)),
     );
-  return options[0]?.index ?? null;
+  return options[0]?.index ?? drawerSlot(state, me, plan);
+}
+
+/** Whether this Pokemon can be left Active: two hits like the opponent's best wouldn't Knock it Out. */
+export const mayLinger = (state: GameState, me: PlayerId, pokemon: PokemonInPlay): boolean =>
+  2 * threatTo(state, me, pokemon) < remainingHp(pokemon, state);
+
+/**
+ * The `drawer` to retreat into for free, to draw: only when no attacker can attack this turn, counting the turn's
+ * attachment, Crispin and Energy Switch (the one retreat would be spent).
+ */
+function drawerSlot(state: GameState, me: PlayerId, plan: DeckStrategy): number | null {
+  const { active, bench, hand } = state.players[me];
+  if (!plan.drawer || !active || active.card.name === plan.drawer) return null;
+  if (state.turnFlags.retreated || state.turnFlags.abilitiesUsed.includes('name:Run Errand')) {
+    return null;
+  }
+  const index = bench.findIndex((pokemon) => pokemon.card.name === plan.drawer);
+  if (index < 0 || retreatCostOf(state, me, active).cost > 0) return null;
+  if (!mayLinger(state, me, bench[index])) return null;
+  const held = (name: string) => hand.filter((id) => CARD_DB[id].name === name).length;
+  const byHand =
+    !state.turnFlags.energyAttached && hand.some((id) => CARD_DB[id].supertype === 'Energy')
+      ? 1
+      : 0;
+  const coming = byHand + held('Energy Switch') + Math.min(1, held('Crispin'));
+  const mayAttack = [active, ...bench].some(
+    (pokemon) =>
+      attackerRank(plan, pokemon.card.name) !== null &&
+      (pokemon.card.attacks ?? []).some(
+        (attack) =>
+          shortfall(energyOn(state, pokemon), attackCostOf(state, pokemon, attack)) <= coming,
+      ),
+  );
+  return mayAttack ? null : index;
 }
 
 /** The Benched Pokemon the plan wants to lead with early (`earlyLead`), when it is still worth the retreat. */

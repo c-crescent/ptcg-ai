@@ -1,0 +1,241 @@
+import type { Condition, DeckStrategy } from './types';
+
+const missing = (card: string): Condition => ({
+  all: [
+    { count: card, in: 'play', max: 0 },
+    { count: card, in: 'hand', max: 0 },
+    { count: card, in: 'deck' },
+  ],
+});
+/** Cyrano's three: Latias, Talonflame, Ho-Oh. */
+const cyranoWanted: Condition = {
+  any: ['Latias ex', 'Talonflame ex', "Ethan's Ho-Oh ex"].map(missing),
+};
+const talonflameUp: Condition = { energyOn: 'Talonflame ex', min: 2 };
+/** Talon Hunt's 150 Knocks Out every attacker they have. */
+const smallDeck: Condition = { not: { opponentMainHp: { min: 151 } } };
+const rayquazaWanted: Condition = {
+  all: [
+    {
+      any: [
+        { not: smallDeck },
+        { count: 'Talonflame ex', in: 'discard', min: 3 },
+        // With no Kangaskhan it is the Mega that lets Talonflame in.
+        {
+          all: [
+            { count: 'Mega Kangaskhan ex', in: 'play', max: 0 },
+            { count: 'Mega Kangaskhan ex', in: 'hand', max: 0 },
+          ],
+        },
+      ],
+    },
+    // The second waits until the first is gone or badly hurt.
+    {
+      any: [
+        { count: 'Mega Rayquaza ex', in: 'play', max: 0 },
+        { damageOn: 'Mega Rayquaza ex', min: 140 },
+      ],
+    },
+  ],
+};
+const attackerOut: Condition = { count: ['Talonflame ex', 'Mega Rayquaza ex'], in: 'play' };
+/** Something Cyrano would fetch that is wanted. */
+const cyranoUseful: Condition = {
+  any: [
+    cyranoWanted,
+    missing('Mega Kangaskhan ex'),
+    { all: [missing('Mega Rayquaza ex'), rayquazaWanted] },
+  ],
+};
+/** Something Ultra Ball would fetch that is wanted now. */
+const ultraBallUseful: Condition = {
+  any: [
+    cyranoUseful,
+    { all: [{ knockedOutLastTurn: true }, missing('Fezandipiti ex')] },
+    // Meowth ex for a Supporter, with none to play.
+    {
+      all: [
+        { supporterPlayed: false },
+        { count: { kind: 'Supporter' }, in: 'hand', max: 0 },
+        missing('Meowth ex'),
+      ],
+    },
+  ],
+};
+const evolutionAbility: Condition = {
+  count: { kind: 'Evolution Pokemon', ability: true },
+  in: 'play',
+  of: 'opponent',
+};
+const bigHand: Condition = { handSize: { min: 5 }, of: 'opponent' };
+const BLOWTORCH_TARGETS = ["Hero's Cape", 'Legacy Energy'];
+/** The Stadiums that hurt this deck (Gravity Mountain: Talonflame ex is a Stage 2). */
+const harmfulStadium: Condition = {
+  any: [{ stadium: "Team Rocket's Watchtower" }, { stadium: 'Gravity Mountain' }],
+};
+
+/** Mega Rayquaza, as described by the user (2026-12-07): see docs/ai/mega-rayquaza.md. */
+export const megaRayquaza: DeckStrategy = {
+  deck: 'Mega Rayquaza',
+  plan: 'Kangaskhan draws, Talonflame attacks first, Storm Emerald counts every Energy in play.',
+  goFirst: true,
+  board: [
+    { card: 'Mega Kangaskhan ex' },
+    { card: 'Latias ex' },
+    { card: 'Talonflame ex' },
+    { card: "Ethan's Ho-Oh ex" },
+    { card: 'Mega Rayquaza ex', when: rayquazaWanted },
+    { card: 'Talonflame ex' },
+  ],
+  attackers: { main: ['Talonflame ex'], secondary: ['Mega Rayquaza ex'] },
+  swapWhenDamaged: ['Mega Rayquaza ex'],
+  benchOnly: [
+    { card: 'Mega Rayquaza ex', when: rayquazaWanted },
+    { card: 'Fezandipiti ex', needed: true, when: { knockedOutLastTurn: true } },
+  ],
+  // One Talonflame ex first, then Mega Rayquaza ex, before a second Talonflame.
+  lead: [
+    { card: 'Talonflame ex', when: { not: talonflameUp } },
+    { card: 'Mega Rayquaza ex', when: talonflameUp },
+  ],
+  // Lightning by hand, so Fire stays for Golden Flame. Kangaskhan only when there is no attacker.
+  manualAttach: {
+    first: 'Lightning Energy',
+    spare: ['Mega Rayquaza ex', 'Talonflame ex', 'Mega Kangaskhan ex'],
+  },
+  energySwitch: true,
+  energyForKnockOut: true,
+  drawer: 'Mega Kangaskhan ex',
+  uses: [
+    {
+      card: "Ethan's Ho-Oh ex",
+      use: 'only',
+      when: {
+        any: [
+          { energyAttached: true },
+          {
+            all: [
+              {
+                count: ['Talonflame ex', 'Mega Rayquaza ex', 'Mega Kangaskhan ex'],
+                in: 'play',
+                max: 0,
+              },
+              { count: 'Lightning Energy', in: 'hand' },
+            ],
+          },
+        ],
+      },
+      note: 'the user: Golden Flame after the manual attachment, or with no one for it and Lightning to keep',
+    },
+    { card: 'Ultra Ball', use: 'only', when: ultraBallUseful },
+    { card: 'Cyrano', use: 'only', when: cyranoUseful },
+    { card: 'Cyrano', use: 'prefer', when: cyranoWanted },
+    { card: 'Crispin', use: 'only', when: attackerOut, note: 'the user: not with no attacker out' },
+    { card: 'Crispin', use: 'prefer', when: { not: cyranoWanted } },
+    // Tranquility: to heal out of reach of their Bench damage, else (no other Supporter) to draw with Kangaskhan.
+    { card: "AZ's Tranquility", use: 'prefer', when: { benchHealSaves: true } },
+    { card: "AZ's Tranquility", use: 'fallback' },
+    // With no better Supporter it stacks next turn's draws, even after Run Errand (over the general "only with a
+    // draw still to come").
+    {
+      card: "Ciphermaniac's Codebreaking",
+      use: 'prefer',
+      when: {
+        not: {
+          any: [
+            { all: [{ canPlay: 'Cyrano' }, cyranoUseful] },
+            { canPlay: "Lillie's Determination" },
+            { all: [{ canPlay: 'Crispin' }, attackerOut] },
+          ],
+        },
+      },
+    },
+    { card: 'Unfair Stamp', use: 'fallback' },
+    { card: 'Special Red Card', use: 'only', when: bigHand },
+    { card: 'Judge', use: 'only', when: bigHand },
+    {
+      card: 'Judge',
+      use: 'prefer',
+      when: {
+        all: [
+          bigHand,
+          { not: cyranoWanted },
+          { not: { all: [{ canPlay: 'Crispin' }, attackerOut] } },
+        ],
+      },
+    },
+    {
+      card: 'Legendary Pyroduct',
+      use: 'only',
+      when: { any: [{ stadiumOwner: 'opponent' }, evolutionAbility] },
+    },
+    {
+      card: 'Blowtorch',
+      use: 'only',
+      when: { any: [harmfulStadium, { count: BLOWTORCH_TARGETS, in: 'play', of: 'opponent' }] },
+    },
+  ],
+  attacks: [
+    {
+      pokemon: "Ethan's Ho-Oh ex",
+      attack: 'Shining Feathers',
+      use: 'only',
+      when: { attackTakes: { min: 1 } },
+      note: 'the user: never unless it Knocks Out',
+    },
+  ],
+  priorities: {
+    setupActive: [{ card: 'Mega Kangaskhan ex' }],
+    search: [
+      {
+        card: 'Crispin',
+        from: ['Talon Hunt'],
+        upTo: 1,
+        first: true,
+        when: { energySetsUpKnockOut: 'Crispin' },
+      },
+      {
+        card: 'Energy Switch',
+        from: ['Talon Hunt'],
+        first: true,
+        when: { energySetsUpKnockOut: 'Energy Switch' },
+      },
+      { card: 'Legendary Pyroduct', from: ['Talon Hunt'], when: evolutionAbility },
+      // With no Pokemon missing, Crispin builds Mega Rayquaza ex even short of a Knock Out.
+      {
+        card: 'Crispin',
+        from: ['Talon Hunt'],
+        upTo: 1,
+        when: {
+          all: [{ not: cyranoUseful }, { not: { energyOn: 'Mega Rayquaza ex', min: 3 } }],
+        },
+      },
+      { card: "Boss's Orders", from: ['Talon Hunt'], upTo: 1 },
+      // In play already, it can't be played again.
+      { card: 'Legendary Pyroduct', upTo: 0, when: { stadium: 'Legendary Pyroduct' } },
+      // No other Talonflame ex while one is still waiting on the Bench.
+      { card: 'Talonflame ex', upTo: 0, when: { count: 'Talonflame ex', in: 'bench' } },
+      // The user: the missing Pokemon (Rayquaza), not Meowth ex.
+      { card: 'Meowth ex', from: ['Talon Hunt'], upTo: 0 },
+    ],
+    keep: [{ card: 'Mega Rayquaza ex' }, { card: 'Fire Energy' }],
+    discard: [
+      {
+        card: 'Blowtorch',
+        when: {
+          all: [
+            { listKnown: true },
+            {
+              not: {
+                count: [...BLOWTORCH_TARGETS, "Team Rocket's Watchtower", 'Gravity Mountain'],
+                in: 'remaining',
+                of: 'opponent',
+              },
+            },
+          ],
+        },
+      },
+      { card: 'Meowth ex', when: { not: { settingUp: true } } },
+    ],
+  },
+};

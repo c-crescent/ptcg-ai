@@ -3502,12 +3502,18 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       state.players[pick.owner].discard.push(cardId);
       log(state, `${choice.player} discarded ${CARD_DB[cardId].name} from ${pokemon.card.name}.`);
     },
-    // Never its own Stadium while there is something of the opponent's to take.
+    // Never its own Stadium while there is something of the opponent's to take. Hero's Cape and Legacy Energy first,
+    // then the Stadium.
     bot: (state, choice) => {
-      const theirs = choice.options.findIndex(
-        (option) => option.kind !== 'stadium' || state.stadiumOwner !== choice.player,
-      );
-      return [Math.max(0, theirs)];
+      const rank = (option: ChoiceOption): number => {
+        if (option.kind === 'stadium') return state.stadiumOwner === choice.player ? 3 : 1;
+        if (option.kind !== 'tool' && option.kind !== 'energy') return 3;
+        const pokemon = optionPokemon(state, option);
+        const id = (option.kind === 'tool' ? pokemon?.tools : pokemon?.energyCards)?.[option.index];
+        return ["Hero's Cape", 'Legacy Energy'].includes(CARD_DB[id ?? '']?.name) ? 0 : 2;
+      };
+      const ranks = choice.options.map(rank);
+      return [ranks.indexOf(Math.min(...ranks))];
     },
   },
 

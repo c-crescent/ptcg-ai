@@ -2,6 +2,7 @@ import { alakazam } from './alakazam';
 import { dragapult } from './dragapult';
 import { megaExcadrill } from './megaExcadrill';
 import { megaLucario } from './megaLucario';
+import { megaRayquaza } from './megaRayquaza';
 import { nZoroark } from './nZoroark';
 import { rocketHonchkrow } from './rocketHonchkrow';
 import type { DeckStrategy } from './types';
@@ -38,11 +39,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
     attackers: { main: [], secondary: [] },
   },
   megaLucario,
-  {
-    deck: 'Mega Rayquaza',
-    board: [],
-    attackers: { main: [], secondary: [] },
-  },
+  megaRayquaza,
   nZoroark,
   rocketHonchkrow,
   {

@@ -132,6 +132,12 @@ export type Condition =
   | { damageOn: CardSelector; of?: Side; min?: number; max?: number }
   /** The bot has an attack, usable now, that Knocks Out one of these. */
   | { canKnockOut: 'active' | 'bench' | 'any' }
+  /** The Active ex is within reach of their Bench damage, and AZ's Tranquility's 80 heals it out of it. */
+  | { benchHealSaves: boolean }
+  /** No attacker Knocks Out next turn without this card (Crispin, Energy Switch), and one does with it. */
+  | { energySetsUpKnockOut: 'Crispin' | 'Energy Switch' }
+  /** Whether this turn's manual Energy attachment has been made. */
+  | { energyAttached: boolean }
   /** Whether this turn's Supporter has been played. */
   | { supporterPlayed: boolean }
   /** Any of the bot's Pokemon was Knocked Out during the opponent's last turn. */
@@ -304,6 +310,12 @@ export interface BoardPiece {
   note?: string;
 }
 
+export interface Lead {
+  card: CardName;
+  when: Condition;
+  note?: string;
+}
+
 /** What one deck adds. Its entries come before the general ones. */
 export interface DeckStrategy {
   /** The deck's name: its file name in `src/opponents/decks/`. */
@@ -345,8 +357,8 @@ export interface DeckStrategy {
   chargers?: CardName[];
   /** A main attacker short of Energy is still promoted when next turn's Energy should let it attack. */
   promoteUnreadyMain?: boolean;
-  /** While `when` holds, this attacker gets Energy first (only a Knock Out now by a main attacker goes ahead). */
-  lead?: { card: CardName; when: Condition; note?: string };
+  /** While `when` holds, this attacker (or each of these) gets Energy first (only a Knock Out now by a main attacker goes ahead). */
+  lead?: Lead | Lead[];
   /** Who does the attacking. */
   attackers?: { main: CardName[]; secondary?: CardName[] };
   /**
@@ -414,6 +426,20 @@ export interface DeckStrategy {
    * hand with none in hand: just behind the board piece of this rank (2 = after the first three).
    */
   energyAfterBoard?: number;
+  /**
+   * The turn's attachment: `first` is the Energy used when either would do, and one that helps no attacker goes only
+   * on `spare` (best first), else stays in hand.
+   */
+  manualAttach?: { first: CardName; spare: CardName[] };
+  /** Energy Switch is played when it brings an attacker its attack (see `energySwitchMove`). */
+  energySwitch?: boolean;
+  /**
+   * The Pokemon that draws from the Active Spot (Run Errand): retreated into for free when nothing can attack (see
+   * `drawerSlot`), and what AZ's Tranquility brings up (see `tranquilityTarget`).
+   */
+  drawer?: CardName;
+  /** The Knock Out search plays Crispin and Golden Flame: more Energy on the board (Storm Emerald counts it). */
+  energyForKnockOut?: boolean;
   /** Evolution cards never played onto a Pokemon (a 2-Prize evolution where a 1-Prize one does the job). */
   neverEvolveInto?: CardName[];
   /**

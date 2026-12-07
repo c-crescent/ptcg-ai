@@ -8,6 +8,7 @@ import {
 import { expect } from 'vitest';
 import { actingPlayer, chooseAction, runBotSetup } from '../ai/bot';
 import { CARD_LIST } from '../cards/data';
+import { OPPONENT_DECKS } from '../opponents';
 import { mulberry32Step } from './rng';
 import type { CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } from './types';
 
@@ -139,4 +140,24 @@ export function playBotGame(seed: number, options: NewGameOptions, label: string
   }
   expect(state.phase, label).toBe('game-over');
   return evolutions;
+}
+
+/**
+ * Every other opponent deck, from `first`, plays one game with its plan against the next deck, so each deck is
+ * played on both sides. Two halves in two files, so that they run in parallel.
+ */
+export function playPlanGames(first: 0 | 1): void {
+  OPPONENT_DECKS.forEach((deck, number) => {
+    if (number % 2 !== first) return;
+    const other = OPPONENT_DECKS[(number + 1) % OPPONENT_DECKS.length];
+    playBotGame(
+      101 + number,
+      {
+        playerDeck: deck.cards,
+        botDeck: other.cards,
+        deckNames: { player: deck.name, bot: other.name },
+      },
+      `${deck.name} vs ${other.name}`,
+    );
+  });
 }

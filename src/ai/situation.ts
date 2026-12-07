@@ -1,6 +1,6 @@
 import { keyAttacker, keyAttackThisTurn, supporterAttacks } from './keyAttack';
 import { CARD_DB } from '../cards/data';
-import { isBasicPokemon } from '../engine/helpers';
+import { isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 import { applyAction, attackUnavailableReason, canAttack, other } from '../engine/actions';
 import { holds, matches } from './conditions';
 import { savedByHealing } from './threat';
@@ -19,7 +19,7 @@ import {
 } from './plan';
 import { targetEase } from './prizeMap';
 import { GENERAL_STRATEGY } from './strategy/general';
-import type { Purpose } from './strategy/types';
+import type { DeckStrategy, Purpose } from './strategy/types';
 
 /**
  * What the situation calls for, with or without a deck plan: whether setting up is still the job, whether a
@@ -298,4 +298,73 @@ export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): 
         a.priority - b.priority,
     )
     .map((entry) => entry.cardId);
+}
+
+/**
+ * Whether Crispin or Energy Switch is what lets an attacker Knock Out next turn: their Active (the Bench once that
+ * is down), counting one attachment from the hand.
+ * shortcut: one card at a time, a Knock Out needing both isn't seen.
+ */
+export function energySetsUpKnockOut(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  card: 'Crispin' | 'Energy Switch',
+): boolean {
+  const { active, bench, hand, deck } = state.players[me];
+  const mine = [active, ...bench].flatMap((p) => (p ? [p] : []));
+  const theirs = state.players[other(me)];
+  const standing = theirs.active && remainingHp(theirs.active, state) > 0 ? theirs.active : null;
+  const targets = standing ? [standing] : theirs.bench;
+  const oneOfEach = (ids: string[]) => [...new Set(ids.filter((id) => isBasicEnergy(id)))];
+  const held = oneOfEach(hand);
+  const byHand = held.length > 0 ? held.map((id) => [id]) : [[]];
+
+  const knocksOutWith = (attacker: PokemonInPlay, added: string[], from?: PokemonInPlay) =>
+    (from ? from.energyCards : [null]).some((moved, index) => {
+      const give = (p: PokemonInPlay) => {
+        if (p === attacker) {
+          const more = moved ? [...added, moved] : added;
+          return { ...p, energyCards: [...p.energyCards, ...more] };
+        }
+        return p === from ? { ...p, energyCards: p.energyCards.filter((_, i) => i !== index) } : p;
+      };
+      return targets.some((target) => {
+        const next: GameState = {
+          ...state,
+          phase: 'main',
+          turn: me,
+          pendingSearch: null,
+          pendingChoice: null,
+          turnFlags: { ...state.turnFlags, attacked: false, attackUsed: undefined },
+          players: {
+            ...state.players,
+            [me]: {
+              ...state.players[me],
+              active: give(attacker),
+              bench: mine.filter((p) => p !== attacker).map(give),
+            },
+            [other(me)]: { ...theirs, active: target },
+          },
+        };
+        return usableAttacks(next, me).some((e) => knocksOut(next, me, e, 'active'));
+      });
+    });
+
+  const attackers = mine.filter((p) => attackerRank(plan, p.card.name) !== null);
+  if (attackers.some((a) => byHand.some((added) => knocksOutWith(a, added)))) return false;
+  if (card === 'Energy Switch') {
+    return attackers.some((a) =>
+      mine.some((from) => from !== a && byHand.some((added) => knocksOutWith(a, added, from))),
+    );
+  }
+  // Crispin attaches one type; with no Energy in hand the other is the turn's attachment.
+  const found = oneOfEach(deck);
+  return attackers.some((a) =>
+    found.some((first) =>
+      (held.length > 0 ? held : found.filter((id) => id !== first).concat('')).some((second) =>
+        knocksOutWith(a, second ? [first, second] : [first]),
+      ),
+    ),
+  );
 }

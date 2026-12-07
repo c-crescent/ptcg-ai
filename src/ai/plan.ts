@@ -1,6 +1,7 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { attackCostOf, effectiveHp, energyFrom, energyOn, ownerOf } from '../engine/passives';
 import { remainingHp } from '../engine/damage';
+import { handAbilityName } from '../engine/abilities';
 import { canEvolve, canPayCost } from '../engine/actions';
 import type {
   CardDef,
@@ -166,7 +167,10 @@ export function boardWant(slots: Slot[], card: CardDef, taken = 0): number | nul
     .filter((slot) => {
       const line = [slot.card, ...preEvolutions(slot.card)];
       if (!line.includes(card.name)) return false;
-      return card.evolvesFrom ? slot.occupant === card.evolvesFrom : slot.occupant === null;
+      // (One that enters from the hand by its Ability, Talonflame ex, is looked for like a Basic.)
+      return card.evolvesFrom && !handAbilityName(card.id)
+        ? slot.occupant === card.evolvesFrom
+        : slot.occupant === null;
     })
     .map((slot) => slot.rank)
     .sort((a, b) => a - b);
@@ -328,7 +332,10 @@ export function attackerEnergy(
   knockOut: (cardId: string) => boolean = () => false,
 ): { cardId: string; target: 'active' | number } | null {
   const player = state.players[me];
-  const energyCards = lastingFirst(player.hand.filter((id) => CARD_DB[id].supertype === 'Energy'));
+  const first = (id: string) => Number(CARD_DB[id].name === plan.manualAttach?.first);
+  const energyCards = lastingFirst(player.hand.filter((id) => CARD_DB[id].supertype === 'Energy'))
+    // (A stable sort: only the plan's first Energy moves up.)
+    .sort((a, b) => first(b) - first(a));
   const spots = [
     ...(player.active ? [{ pokemon: player.active, target: 'active' as const }] : []),
     ...player.bench.map((pokemon, target) => ({ pokemon, target })),
@@ -374,7 +381,9 @@ export function attackerEnergy(
         goal.evolved &&
         !hasEnergyToAttack(state, pokemon) &&
         helped.some((cost) => shortfall(then, cost) === 0);
-      const leads = plan.lead?.card === pokemon.card.name && holds(state, me, plan, plan.lead.when);
+      const leads = [plan.lead ?? []]
+        .flat()
+        .some((lead) => lead.card === pokemon.card.name && holds(state, me, plan, lead.when));
       const usual = plan.buildMainFirst
         ? enables && knockOut(cardId)
           ? 0

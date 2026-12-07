@@ -6,12 +6,18 @@ import { abilityKind } from './abilityKind';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { retreatShortfall } from './moves';
 import { benchNeedsEnergy, boardRecovery, isLateGame, planFor } from './plan';
-import { settingUp, usableAttacks } from './situation';
+import { energySetsUpKnockOut, settingUp, usableAttacks } from './situation';
 import { attackOutcome } from './outcome';
 import { bestLine } from './koPlan';
 import { listKnown, threatCards } from './knowledge';
 import { handShort } from './handAttack';
-import { benchCountersThreaten, benchSnipers, disarms, opponentAceSpecUsed } from './matchup';
+import {
+  benchCountersThreaten,
+  benchHealSaves,
+  benchSnipers,
+  disarms,
+  opponentAceSpecUsed,
+} from './matchup';
 import { isTera } from '../engine/passives';
 import { couldKnockOut, savedByHealing, threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
@@ -97,6 +103,9 @@ export const SUPPORTED = [
   'recoveryAttacks',
   'recoveryBuilds',
   'attackTakes',
+  'energyAttached',
+  'benchHealSaves',
+  'energySetsUpKnockOut',
   'stadium',
   'canKnockOut',
   'stadiumOwner',
@@ -230,6 +239,11 @@ export function holds(
     return (keyRecovery(state, me, plan) !== null) === when.recoveryAttacks;
   if ('recoveryBuilds' in when)
     return (boardRecovery(state, me, plan) !== null) === when.recoveryBuilds;
+  if ('benchHealSaves' in when) return benchHealSaves(state, me) === when.benchHealSaves;
+  if ('energySetsUpKnockOut' in when) {
+    return energySetsUpKnockOut(state, me, plan, when.energySetsUpKnockOut);
+  }
+  if ('energyAttached' in when) return state.turnFlags.energyAttached === when.energyAttached;
   if ('supporterPlayed' in when) return state.turnFlags.supporterPlayed === when.supporterPlayed;
   if ('knockedOutLastTurn' in when) {
     const last = state.knockedOutTurn[me];

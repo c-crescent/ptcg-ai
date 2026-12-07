@@ -1,0 +1,76 @@
+# Mega Rayquaza bot plan
+
+Built in `src/ai/strategy/megaRayquaza.ts` (2026-12-07). Where the sections below differ, the later one wins.
+
+## From the owner
+
+- Shining Feathers: never, unless it Knocks Out a Pokémon (commonly Fire-weak).
+- Golden Flame: only after the manual attachment.
+- Ideal Pokémon order: Mega Kangaskhan ex > Latias ex > Talonflame ex > Ethan's Ho-Oh ex > Mega Rayquaza ex.
+  Meowth ex to search when needed.
+
+## Accepted defaults
+
+- Go first. Start Mega Kangaskhan ex and keep it Active while it is safe.
+- Bench the first Mega Rayquaza ex when held; the second only when it will attack. Fezandipiti ex only when needed.
+- Attack with Talonflame ex first, then Mega Rayquaza ex once Storm Emerald takes Knock Outs.
+- Take the bigger hit if it Knocks Out, otherwise Talon Hunt.
+- Enough Energy on one attacker, then spread the rest.
+- Energy Switch: to turn on an attack, or to save Energy from a Pokémon about to be Knocked Out.
+- Legendary Pyroduct: against an Evolution Ability worth shutting off, or to replace their Stadium.
+- Discard spare Fire Energy last.
+- Retreat a badly damaged Mega, healing with AZ's Tranquility.
+- Test against Mega Lucario and Mega Excadrill.
+
+## Second round (owner)
+
+- Manual Energy: Talonflame ex first, then Mega Rayquaza ex. Nothing else, except Kangaskhan in rare cases.
+  Against small single-Prize decks (Talon Hunt Knocks Out), no Rayquaza on the Bench until the Talonflames are gone.
+- Golden Flame: keep 1 Fire for the manual attachment if it is still to come.
+- Energy Switch: to speed up attacks (Golden Flame onto Ho-Oh, then move to Talonflame / Rayquaza).
+- Cyrano: Latias, Talonflame, Ho-Oh. Talon Hunt can find Rayquaza.
+- Talon Hunt: Energy support for the next Knock Out, missing Pokémon, Pyroduct halves if relevant, Boss's Orders.
+- Kangaskhan almost never attacks: Run Errand, retreat, attack.
+- Blowtorch: harmful Stadiums, Hero's Cape, Legacy Energy; otherwise discard fodder.
+- Defaults kept: Lightning by hand and by Crispin / Ruler's Roar; Cyrano, then Crispin, then Lillie's Determination;
+  Boss's Orders only for a Knock Out; Unfair Stamp when legal; Judge and Special Red Card into 5+ cards.
+
+## Third round (owner)
+
+- No Crispin with no attacker (Talonflame ex, Mega Rayquaza ex) in play.
+- Talon Hunt takes Crispin / Energy Switch only when it sets up the next Knock Out.
+- AZ's Tranquility: to draw (swap to Kangaskhan, Run Errand, retreat) when there is no other Supporter to use, or to
+  heal out of reach of Bench damage (Dragapult's 60).
+
+## From the first game log (owner)
+
+- Ciphermaniac's Codebreaking: stack what next turn needs, also after Run Errand; one copy of each missing Pokémon.
+- Talon Hunt: the missing Pokémon (Ho-Oh, Rayquaza), not Meowth ex.
+- Nothing able to attack and a free retreat: retreat to Kangaskhan and draw.
+- Every deck: against one main attacker line, Boss's Orders to Knock that line Out (Charcadet) over a same-Prize
+  Active (`mainLine` in `koPlan.ts`); draws go before another Supporter while it is held.
+
+- Promote Kangaskhan to draw next turn (it survives and can retreat free).
+- Crispin (and Golden Flame) for the Knock Out on the Active, rather than gusting for the same Prizes.
+
+## From a sample game vs Dragapult
+
+- One Talonflame ex, then Mega Rayquaza ex, then a second Talonflame ex.
+- Holding Switch: retreat to Kangaskhan, Run Errand, Switch the attacker back.
+- No Cyrano with nothing wanted to fetch; no two Crispin from one Talon Hunt.
+- Golden Flame also before the manual attachment when no one can take it and a Lightning stays in hand (it only
+  reaches a Benched Ho-Oh).
+
+## From a second game vs Dragapult
+
+- No Pyroduct searched while it is in play.
+- Talon Hunt takes Crispin with no Pokémon missing and Rayquaza short, Knock Out or not.
+- Never discard Mega Rayquaza ex; no Talonflame ex fetched while one waits on the Bench.
+- Kangaskhan draws, then retreats when two hits like theirs would Knock it Out.
+- Ultra Ball only for something wanted: a missing board piece, Fezandipiti ex after a Knock Out, or Meowth ex with no
+  Supporter to play.
+
+## Not built
+
+- Tranquility only heals the Active: it doesn't retreat into a hurt Benched Pokémon first.
+- Moving Energy off a doomed Pokémon (the owner's use for Energy Switch is acceleration).
