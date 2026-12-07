@@ -8,6 +8,11 @@ import { useNarrow } from '../ui/usePortrait';
 /** Which decks the left column offers the player: their saved ones, or the bot decks. */
 type DeckTab = 'mine' | 'bot';
 
+/** The opponent list: decks with their own AI first, each group still by name. */
+const OPPONENT_LIST = [...OPPONENT_DECKS].sort(
+  (a, b) => Number(hasCustomPlan(b.name)) - Number(hasCustomPlan(a.name)),
+);
+
 const HEADING = 'text-[11px] font-bold uppercase tracking-[0.2em]';
 
 /** A selectable deck in one of the lists, with a button that shows its deck list. */
@@ -101,7 +106,7 @@ export function PlayView() {
   const activeOpponentId =
     selectedOpponentId && OPPONENT_DECKS.some((deck) => deck.id === selectedOpponentId)
       ? selectedOpponentId
-      : (OPPONENT_DECKS[0]?.id ?? null);
+      : (OPPONENT_LIST[0]?.id ?? null);
 
   // The left column's bot decks keep their own selection: the deck highlighted on the open tab is played.
   const [tab, setTab] = useState<DeckTab>('mine');
@@ -313,7 +318,7 @@ export function PlayView() {
               </div>
             ) : (
               <ul className="space-y-2">
-                {OPPONENT_DECKS.map((deck) => (
+                {OPPONENT_LIST.map((deck) => (
                   <DeckTile
                     key={deck.id}
                     name={deck.name}
