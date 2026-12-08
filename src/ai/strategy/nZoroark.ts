@@ -1,3 +1,4 @@
+import { exp } from '../exp';
 import type { BoardPiece, Condition, DeckStrategy, Preference } from './types';
 
 /** A Zoroark ex with the 2 Energy for Night Joker, or one short with an Energy in hand. */
@@ -92,17 +93,8 @@ const COMBO = ["Black Belt's Training", 'Gravity Mountain', 'Binding Mochi'];
 
 /** Dragapult ex (320 HP) in the opponent's cards. */
 const againstDragapult: Condition = { count: 'Dragapult ex', in: 'remaining', of: 'opponent' };
-/** A piece of the 250 combo is at hand: Black Belt's Training or Binding Mochi in hand, or Gravity Mountain out. */
-const comboAtHand: Condition = {
-  any: [
-    { count: ["Black Belt's Training", 'Binding Mochi'], in: 'hand' },
-    { stadium: 'Gravity Mountain' },
-    { count: 'Gravity Mountain', in: 'hand' },
-  ],
-};
 /**
- * No big Pokemon in the opponent's cards (nothing of 250 HP or more): N's Reshiram's Virtuous Flame (170, no lock)
- * Knocks them Out. (The Alakazam and Typhlosion decks.)
+ * No big Pokemon in the opponent's cards (nothing of 250 HP or more: the Alakazam and Typhlosion decks).
  */
 const smallDeck: Condition = {
   count: { kind: 'Pokemon', hp: { min: 250 } },
@@ -111,43 +103,22 @@ const smallDeck: Condition = {
   max: 0,
 };
 /**
- * N's Zekrom, the copy for the 250 (Rampaging Thunder, which locks the Zoroark) and Shred (through effects): once a
- * Zoroark ex is in play. Against Dragapult only with a piece of the 250 combo at hand, or once the Reshiram is
- * gone for good (prized or discarded: then the Zekrom is the copy source, for Rampaging Thunder or Shred in place
- * of Reshiram's Powerful Rage).
+ * N's Zekrom, the copy source (Rampaging Thunder for the 250, which locks the Zoroark; Shred through effects): once a
+ * Zoroark ex is in play, and from the start against Alakazam, Dragapult, Mega Lucario ex and small decks.
  */
-const reshiramGone: Condition = {
-  all: [
-    againstDragapult,
-    { count: "N's Reshiram", in: 'play', max: 0 },
-    { count: "N's Reshiram", in: 'hand', max: 0 },
-    { count: "N's Reshiram", in: 'deck', max: 0 },
-  ],
-};
+// Against Dragapult, Mega Lucario and small decks, Zekrom waits for a Zoroark ex (not benched from the start)
+const ZEKROM_LATE = exp('zoroZekromWaits');
 const zekromWanted: Condition = {
   any: [
     againstAlakazam,
-    {
-      all: [
-        { count: "N's Zoroark ex", in: 'play' },
-        {
-          any: [{ not: againstDragapult }, comboAtHand, reshiramGone],
-        },
-      ],
-    },
-  ],
-};
-/** N's Reshiram: against Dragapult (Powerful Rage) and small decks (Virtuous Flame), from the start (measured +5.8 ± 1.2 against Dragapult at 1000 games, 2026-12-04). */
-const reshiramWanted: Condition = {
-  all: [
-    {
-      any: [
-        againstDragapult,
-        smallDeck,
-        // Against Mega Lucario ex: a Zoroark ex survives Mega Brave (270 of 280 HP), and Powerful Rage then does 20 per counter (+6.4 ± 1.9 at 500 games, 2026-12-04)
-        { count: 'Mega Lucario ex', in: 'remaining', of: 'opponent' },
-      ],
-    },
+    ...(ZEKROM_LATE
+      ? []
+      : [
+          againstDragapult,
+          smallDeck,
+          { count: 'Mega Lucario ex', in: 'remaining', of: 'opponent' } as const,
+        ]),
+    { count: "N's Zoroark ex", in: 'play' },
   ],
 };
 
@@ -180,29 +151,18 @@ const zekromPiece: BoardPiece = {
   when: zekromWanted,
   note: 'the user: as soon as a Zoroark ex is in play (measured with the switch zoroZekromEarly); against Alakazam from Poké Pad on turn 1',
 };
-const reshiramPiece: BoardPiece = {
-  card: "N's Reshiram",
-  when: reshiramWanted,
-  note: 'the user: Night Joker copies Powerful Rage against Dragapult, Virtuous Flame (170, no lock) against small decks',
-};
 const thirdZoroark: BoardPiece = { card: "N's Zoroark ex", note: 'the user: a flex place' };
 /**
  * The user's ideal Bench: 2 Zoroark ex, 1 copier, Pecharunt ex and 2 flex places (3rd Zoroark ex, Munkidori,
- * Fezandipiti ex, 2nd copier, or Budew early). The copier is N's Reshiram where wanted (and not discarded, the
- * Zekrom then being the 2nd), else N's Zekrom.
+ * Fezandipiti ex, 2nd copier, or Budew early). The copier is N's Zekrom.
  */
-const reshiramFirst: Condition = {
-  all: [reshiramWanted, { count: "N's Reshiram", in: 'discard', max: 0 }],
-};
 const copiersAndPecharunt: BoardPiece[] = [
-  { ...reshiramPiece, when: reshiramFirst },
-  { ...zekromPiece, when: { all: [zekromWanted, { not: reshiramFirst }] } },
+  zekromPiece,
   {
     card: 'Pecharunt ex',
     when: { count: "N's Zoroark ex", in: 'play' },
     note: 'the user: Chains, part of the ideal Bench',
   },
-  { ...zekromPiece, when: { all: [zekromWanted, reshiramFirst] } },
   thirdZoroark,
 ];
 
@@ -266,7 +226,6 @@ export const nZoroark: DeckStrategy = {
   earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
   benchOnly: [
     { card: "N's Zekrom", when: zekromWanted },
-    { card: "N's Reshiram", when: reshiramWanted },
     { card: 'Fezandipiti ex', needed: true, when: fezDig },
     { card: 'Munkidori', when: { not: fezDig } },
     { card: 'Budew', when: budewEarly },
@@ -276,7 +235,7 @@ export const nZoroark: DeckStrategy = {
     },
   ],
   guardLastPrizes: true,
-  shield: { guard: ["N's Zekrom", "N's Reshiram", "N's Zoroark ex"], fodder: "N's Zorua" },
+  shield: { guard: ["N's Zekrom", "N's Zoroark ex"], fodder: "N's Zorua" },
 
   // Zekrom is the copy source on the Bench: never powered by hand. Night Joker needs 2.
   energyBenchmarks: [{ pokemon: "N's Zoroark ex", total: 2 }],
@@ -368,7 +327,7 @@ export const nZoroark: DeckStrategy = {
           { lineUses: "Janine's Secret Art" },
           {
             all: [
-              { count: ["N's Zekrom", "N's Reshiram"], in: 'bench' },
+              { count: "N's Zekrom", in: 'bench' },
               { energyOn: "N's Zoroark ex", min: 0, max: 1 },
               { not: { count: { kind: 'Basic Energy' }, in: 'hand' } },
               { canAttack: false },
@@ -445,7 +404,7 @@ export const nZoroark: DeckStrategy = {
       pokemon: "N's Zoroark ex",
       attack: 'Night Joker',
       use: 'only',
-      when: { count: ["N's Zekrom", "N's Reshiram"], in: 'bench' },
+      when: { count: "N's Zekrom", in: 'bench' },
     },
   ],
   priorities: {
@@ -469,19 +428,6 @@ export const nZoroark: DeckStrategy = {
             againstAlakazam,
             { turn: { max: 1 } },
             { not: { count: "N's Zekrom", in: 'play' } },
-          ],
-        },
-      },
-      // A Zoroark ex ready to attack and no copy source: N's Reshiram first where it is wanted (Dragapult, small decks)
-      {
-        card: "N's Reshiram",
-        first: true,
-        when: {
-          all: [
-            reshiramWanted,
-            zoroarkReady,
-            { not: { count: ["N's Zekrom", "N's Reshiram"], in: 'play' } },
-            { not: { count: ["N's Zekrom", "N's Reshiram"], in: 'hand' } },
           ],
         },
       },
@@ -602,26 +548,16 @@ export const nZoroark: DeckStrategy = {
           ],
         },
       },
-      {
-        card: "N's Reshiram",
-        when: {
-          all: [
-            reshiramWanted,
-            { not: { count: "N's Reshiram", in: 'play' } },
-            { count: "N's Reshiram", in: 'hand', max: 1 },
-          ],
-        },
-      },
-      // The user: Trade must not throw away the Ultra Ball that finds the copy attacker (Reshiram / Zekrom).
+      // The user: Trade must not throw away the Ultra Ball that finds the copy attacker (Zekrom).
       // (Kept while no copy attacker is on the board or in hand and one is in the deck.)
       {
         card: 'Ultra Ball',
         when: {
           all: [
-            { any: [zekromWanted, reshiramWanted] },
-            { count: ["N's Zekrom", "N's Reshiram"], in: 'play', max: 0 },
-            { count: ["N's Zekrom", "N's Reshiram"], in: 'hand', max: 0 },
-            { count: ["N's Zekrom", "N's Reshiram"], in: 'deck', min: 1 },
+            zekromWanted,
+            { count: "N's Zekrom", in: 'play', max: 0 },
+            { count: "N's Zekrom", in: 'hand', max: 0 },
+            { count: "N's Zekrom", in: 'deck', min: 1 },
           ],
         },
       },

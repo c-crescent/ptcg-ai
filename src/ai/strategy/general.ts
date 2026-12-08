@@ -126,6 +126,10 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
   // What each Trainer in the opponent decks does, from its text.
   purposes: {
     Dawn: ['search'],
+    'Glass Trumpet': ['energy'],
+    "Iris's Fighting Spirit": ['draw'],
+    'Tera Orb': ['search'],
+    Lucian: ['shuffleDraw', 'disruption'],
     Hilda: ['search', 'energy'],
     "Boss's Orders": ['gust'],
     'Buddy-Buddy Poffin': ['search'],

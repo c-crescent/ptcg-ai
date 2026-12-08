@@ -324,7 +324,7 @@ describe('the Mega Excadrill plan', () => {
     expect(hand).not.toContain("Team Rocket's Petrel");
   });
 
-  it('takes with Petrel: a Switch for a stuck attacker, else an Item, and Judge only after the Items', () => {
+  it('takes with Petrel: an Item, or Boss when it takes the game', () => {
     const found = (active: PokemonInPlay, bench: PokemonInPlay[], without: string[] = []) => {
       let state = game(active, bench, [PETREL], { turn: 4 });
       // (Nothing of theirs for Watchtower to shut off.)
@@ -343,10 +343,7 @@ describe('the Mega Excadrill plan', () => {
       mon('Genesect ex'),
       mon('Drilbur'),
     ];
-    const stuck = [mon('Mega Excadrill ex', 3), ...full().slice(1)];
-    expect(found(mon('Metang'), stuck)).toEqual(['Switch']);
     expect(found(mon('Mega Excadrill ex', 3), full())).toEqual(['Pokégear 3.0']);
-    expect(found(mon('Mega Excadrill ex', 3), full(), ['Pokégear 3.0'])).toEqual(['Judge']);
   });
 
   it('does not fetch Precious Trolley with one Bench space and a Poffin in hand', () => {

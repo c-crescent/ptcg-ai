@@ -4,6 +4,7 @@ const KANG = 'Mega Kangaskhan ex';
 const CLEFAIRY = "Lillie's Clefairy ex";
 const TEAL = 'Teal Mask Ogerpon ex';
 const WELLSPRING = 'Wellspring Mask Ogerpon ex';
+const BOLT = 'Raging Bolt ex';
 
 const theirEx = (weakness: 'Psychic' | 'Fire'): Condition => ({
   count: { weakness, ex: true },
@@ -11,7 +12,7 @@ const theirEx = (weakness: 'Psychic' | 'Fire'): Condition => ({
   of: 'opponent',
 });
 const vsPsychicWeak = theirEx('Psychic'); // Mega Lucario ex: Clefairy and Latias ex do the attacking
-const vsFireWeak = theirEx('Fire'); // Mega Excadrill ex, Teal Mask: Moltres
+const vsFireWeak = theirEx('Fire'); // Mega Excadrill ex, Hydrapple ex: Raging Bolt ex takes the big Knock Outs
 // Fairy Zone makes their Dragons (Dragapult ex) weak to Psychic, which no card prints.
 const vsDragon: Condition = {
   count: { type: 'Dragon', ex: true },
@@ -118,12 +119,12 @@ const opening: DeckStrategy = {
     { card: KANG, when: { all: [kangHurt, { not: vsPsychicWeak }] } },
     { card: CLEFAIRY, when: clefairyMatchup },
     { card: WELLSPRING, when: pump },
-    { card: 'Moltres', when: vsFireWeak },
+    { card: BOLT, when: vsFireWeak },
   ],
   swapWhenDamaged: [KANG],
   attackers: {
     main: [KANG, 'Talonflame ex'],
-    secondary: [CLEFAIRY, WELLSPRING, 'Moltres', 'Passimian', 'Latias ex'],
+    secondary: [BOLT, CLEFAIRY, WELLSPRING, 'Passimian', 'Latias ex'],
   },
   buildMainFirst: true,
   // (Entries don't rank against each other, so their conditions keep them apart.)
@@ -153,7 +154,6 @@ const opening: DeckStrategy = {
         ],
       },
     },
-    { card: 'Moltres', when: { all: [vsFireWeak, { not: { energyOn: 'Moltres', min: 1 } }] } },
     { card: WELLSPRING, when: pump },
   ],
   benchOnly: [
@@ -182,26 +182,22 @@ const opening: DeckStrategy = {
       card: 'Passimian',
       when: { count: { weakness: 'Fighting', ex: true }, in: 'play', of: 'opponent' },
     },
-    { card: 'Moltres', when: vsFireWeak },
+    { card: BOLT, when: vsFireWeak },
   ],
-  // Grass by hand, so Prism Energy is kept for whoever needs another type.
   manualAttach: { first: 'Grass Energy', spare: [KANG, TEAL, CLEFAIRY] },
   // The user: Teal Mask (3 Grass for little) isn't built up, and isn't a liability for that.
   liabilities: ['Meowth ex', 'Fezandipiti ex'],
   noWastedEnergy: true,
   // The user: Night Stretcher recovers the matchup's attacker, or key Energy.
   recover: [
-    { card: 'Moltres', when: vsFireWeak },
+    { card: BOLT, when: vsFireWeak },
     { card: CLEFAIRY, when: clefairyMatchup },
     { card: KANG, when: { not: vsPsychicWeak } },
   ],
   // The user: no Energy Switch for Sob or the like.
-  switchOnto: [KANG, CLEFAIRY],
+  switchOnto: [KANG, CLEFAIRY, BOLT],
   switchForKnockOut: true,
   retreatLastPrizes: true,
-  holdPrism: true,
-  // The user: against Excadrill or Hydrapple, Prism Energy is Moltres' only Fire.
-  prismOnly: { card: 'Moltres', when: vsFireWeak },
   drawAmongLiabilities: true,
   energySwitch: true,
   energyForKnockOut: true,
@@ -233,13 +229,28 @@ const opening: DeckStrategy = {
     { card: 'Ultra Ball', use: 'never', when: { all: [{ canPlay: 'Cyrano' }, twoMissing] } },
     { card: 'Crispin', use: 'prefer', when: { benchNeedsEnergy: true } },
   ],
+  attacks: [
+    {
+      pokemon: BOLT,
+      attack: 'Bellowing Thunder',
+      use: 'only',
+      when: { attackTakes: { min: 1 } },
+      note: 'Only for a Knock Out: it discards no more Basic Energy than that takes',
+    },
+    {
+      pokemon: BOLT,
+      attack: 'Burst Roar',
+      use: 'prefer',
+      when: { all: [{ turn: { max: 3 } }, { handSize: { max: 2 } }] },
+      note: 'Early, with a bad hand',
+    },
+  ],
   priorities: {
     setupActive: [
       { card: KANG },
       { card: TEAL },
       { card: 'Latias ex' },
       { card: 'Chien-Pao' },
-      { card: 'Moltres' },
       { card: 'Passimian' },
       { card: CLEFAIRY },
     ],
@@ -263,7 +274,6 @@ const opening: DeckStrategy = {
         card: "Lillie's Pearl",
         when: { any: (['play', 'hand', 'deck'] as const).map((zone) => clefairyIn(zone)) },
       },
-      { card: 'Prism Energy' },
       { card: 'Area Zero Underdepths' },
     ],
     discard: [
@@ -278,7 +288,7 @@ const prizeMapped: DeckStrategy = {
   ...opening,
   attackers: {
     main: [CLEFAIRY],
-    secondary: [WELLSPRING, 'Moltres', 'Passimian', 'Latias ex'],
+    secondary: [BOLT, WELLSPRING, 'Passimian', 'Latias ex'],
   },
   liabilities: [KANG, 'Meowth ex', 'Fezandipiti ex'],
   board: [{ card: CLEFAIRY }, ...opening.board!],

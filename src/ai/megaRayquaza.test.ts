@@ -81,15 +81,6 @@ describe('Mega Rayquaza bot', () => {
     expect(chooseAction(state, 'bot').type).not.toBe('UseTrainer');
   });
 
-  it("draws with Kangaskhan through AZ's Tranquility and retreats back", () => {
-    // (Nothing to Knock Out: a Knock Out is attacked at once.)
-    let state = board([id("AZ's Tranquility")], [], [FIRE, FIRE]);
-    state = withActive(state, 'player', mon('Mega Kangaskhan ex'));
-    const moves = turn(state).log;
-    expect(moves).toContain('Run Errand');
-    expect(moves).toContain('retreated to Talonflame ex');
-  });
-
   it('wants Crispin or Energy Switch only when it sets up a Knock Out', () => {
     const wants = (hp: number) => {
       let state = board([], [FIRE], [FIRE]);
@@ -110,22 +101,6 @@ describe('Mega Rayquaza bot', () => {
     state = withActive(state, 'player', mon('Dragapult ex'));
     state.players.bot.active!.damageCounters = 23; // 50 of 280 left
     expect(holds(state, 'bot', megaRayquaza, { benchHealSaves: true })).toBe(true);
-  });
-
-  it('stacks one of each missing Pokemon with Ciphermaniac, even after Run Errand', () => {
-    let state = board([id("Ciphermaniac's Codebreaking"), FIRE, LIGHTNING]);
-    state = withActive(state, 'bot', mon('Mega Kangaskhan ex'));
-    state = withBench(state, 'bot', [mon('Talonflame ex')]);
-    state.turnFlags.abilitiesUsed.push('name:Run Errand');
-    state.players.bot.deck = ['Latias ex', 'Latias ex', "Ethan's Ho-Oh ex", 'Fire Energy'].map(id);
-    const play = chooseAction(state, 'bot');
-    expect(play.type).toBe('UseTrainer');
-    state = applyAction(state, play);
-    const search = chooseSearchAction(state, 'bot');
-    const picks = search?.type === 'ResolveSearch' ? search.picks : [];
-    expect(picks.map((i) => state.players.bot.deck[i])).toEqual(
-      ['Latias ex', "Ethan's Ho-Oh ex"].map(id),
-    );
   });
 
   it('retreats to Kangaskhan to draw when nothing can attack', () => {

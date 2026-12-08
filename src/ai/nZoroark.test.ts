@@ -519,21 +519,21 @@ describe('one-hit Knock Outs on Dragapult ex (320): Thunder 250 + 40 + 30', () =
     ));
 });
 
-describe("Janine's Secret Art and N's Reshiram", () => {
+describe("Janine's Secret Art", () => {
   const janine = named("Janine's Secret Art").id;
   const board = (hand: string[], energy: number, theirHp = 170) => {
     let state = structuredClone(advanceTo(mainState('bot'), 5));
     while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
     state.deckNames = { bot: 'N Zoroark' };
     state = withActive(state, 'bot', mon("N's Zoroark ex", energy));
-    state = withBench(state, 'bot', [mon("N's Reshiram"), mon('Pecharunt ex')]);
+    state = withBench(state, 'bot', [mon("N's Zekrom"), mon('Pecharunt ex')]);
     state = withHand(state, 'bot', hand);
     state.players.bot.deck = [DARK, DARK, DARK, ...state.players.bot.deck];
     state = withActive(state, 'player', target(theirHp));
     return withBench(state, 'player', [target(100)]);
   };
 
-  it("plays Janine's Secret Art for the Energy that lets Night Joker copy Virtuous Flame and Knock Out", () => {
+  it("plays Janine's Secret Art for the Energy that lets Night Joker copy Rampaging Thunder and Knock Out", () => {
     const state = board([janine], 1);
     const line = bestLine(state, 'bot');
     expect(line?.prizes).toBe(2);
@@ -544,13 +544,6 @@ describe("Janine's Secret Art and N's Reshiram", () => {
     expect(moves.some((m) => m.type === 'UseTrainer' && m.cardId === janine)).toBe(true);
   });
 
-  it('copies Virtuous Flame (170) rather than a smaller attack for the Knock Out', () => {
-    let state = play(board([], 2)).state;
-    for (let i = 0; i < 5 && state.pendingChoice; i += 1)
-      state = applyAction(state, chooseAction(state, 'bot'));
-    expect(state.players.bot.prizes.length).toBe(4); // 2 Prizes taken
-  });
-
   it('keeps Janine in hand when no line needs it and Energy is in hand', () => {
     const state = board([janine, DARK], 1, 700);
     expect(holds(state, 'bot', nZoroark, { lineUses: "Janine's Secret Art" })).toBe(false);
@@ -558,30 +551,15 @@ describe("Janine's Secret Art and N's Reshiram", () => {
     expect(holds(state, 'bot', nZoroark, rule.when!)).toBe(false);
   });
 
-  it('wants Reshiram against Dragapult, Mega Lucario and small decks, and the Zekrom only with a combo piece', () => {
-    const bench = nZoroark.benchOnly!;
-    const rule = (card: string) => bench.find((r) => r.card === card)!.when!;
-    const against = (cards: string[]) => {
-      const state = board([], 2);
-      state.deckLists = {
-        player: cards.map((n) => named(n).id),
-        bot: [],
-      };
+  it('wants the Zekrom from the start against Dragapult, else once a Zoroark ex is out', () => {
+    const rule = nZoroark.benchOnly!.find((r) => r.card === "N's Zekrom")!.when!;
+    const against = (card: string) => {
+      const state = withActive(board([], 2), 'bot', mon("N's Zorua", 0));
+      state.deckLists = { player: [named(card).id], bot: [] };
       return state;
     };
-    const dragapult = ['Dragapult ex'];
-    expect(holds(against(dragapult), 'bot', nZoroark, rule("N's Reshiram"))).toBe(true);
-    expect(holds(against(['Mega Lucario ex']), 'bot', nZoroark, rule("N's Reshiram"))).toBe(true);
-    expect(holds(against(['Mega Excadrill ex']), 'bot', nZoroark, rule("N's Reshiram"))).toBe(
-      false,
-    );
-    expect(holds(against(['Alakazam', 'Dudunsparce']), 'bot', nZoroark, rule("N's Reshiram"))).toBe(
-      true,
-    );
-    expect(holds(against(dragapult), 'bot', nZoroark, rule("N's Zekrom"))).toBe(false);
-    const withMochi = against(dragapult);
-    withMochi.players.bot.hand = [named('Binding Mochi').id];
-    expect(holds(withMochi, 'bot', nZoroark, rule("N's Zekrom"))).toBe(true);
+    expect(holds(against('Dragapult ex'), 'bot', nZoroark, rule)).toBe(true);
+    expect(holds(against('Mega Excadrill ex'), 'bot', nZoroark, rule)).toBe(false);
   });
 });
 

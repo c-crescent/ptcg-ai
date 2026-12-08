@@ -132,25 +132,6 @@ export const megaRayquaza: DeckStrategy = {
     { card: 'Cyrano', use: 'prefer', when: cyranoWanted },
     { card: 'Crispin', use: 'only', when: attackerOut, note: 'the user: not with no attacker out' },
     { card: 'Crispin', use: 'prefer', when: { not: cyranoWanted } },
-    // Tranquility: to heal out of reach of their Bench damage, else (no other Supporter) to draw with Kangaskhan.
-    { card: "AZ's Tranquility", use: 'prefer', when: { benchHealSaves: true } },
-    { card: "AZ's Tranquility", use: 'fallback' },
-    // With no better Supporter it stacks next turn's draws, even after Run Errand (over the general "only with a
-    // draw still to come").
-    {
-      card: "Ciphermaniac's Codebreaking",
-      use: 'prefer',
-      when: {
-        not: {
-          any: [
-            { all: [{ canPlay: 'Cyrano' }, cyranoUseful] },
-            { canPlay: "Lillie's Determination" },
-            { all: [{ canPlay: 'Crispin' }, attackerOut] },
-          ],
-        },
-      },
-    },
-    { card: 'Unfair Stamp', use: 'fallback' },
     { card: 'Special Red Card', use: 'only', when: bigHand },
     { card: 'Judge', use: 'only', when: bigHand },
     {

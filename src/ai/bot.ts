@@ -944,6 +944,18 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   }
   if (choice.source === GIOVANNI) return giovanniChoice(state, me, choice);
   const plan = planFor(state, me);
+  // Glass Trumpet attaches in the order picked: the plan's spare-Energy order (Mega Kangaskhan ex first).
+  if (plan?.manualAttach && choice.handler === 'trumpetTargets') {
+    const { spare } = plan.manualAttach;
+    const rank = (index: number) => {
+      const option = choice.options[index];
+      const pokemon = option.kind === 'pokemon' && state.players[me].bench[option.slot as number];
+      const at = pokemon ? spare.indexOf(pokemon.card.name) : -1;
+      return at < 0 ? spare.length : at;
+    };
+    const picks = choice.options.map((_, index) => index).sort((a, b) => rank(a) - rank(b));
+    return { type: 'ResolveChoice', player: me, picks: picks.slice(0, choice.max) };
+  }
   if (plan?.drawer && choice.handler === 'azSwitch') {
     const slot = tranquilityTarget({ ...state, pendingChoice: null }, me, plan);
     const index = choice.options.findIndex(
@@ -2191,28 +2203,6 @@ function pickAction(state: GameState, me: PlayerId): Action {
   return { type: 'EndTurn', player: me };
 }
 
-const PRISM_USERS = new Set([
-  "Lillie's Clefairy ex",
-  'Moltres',
-  'Passimian',
-  'Wellspring Mask Ogerpon ex',
-  'Mega Kangaskhan ex',
-]);
-
-/** Whether this attachment is no Prism Energy, or one well spent: on a Pokemon that needs it, or for an attack now. */
-function prismFits(state: GameState, me: PlayerId, found: Action & { type: 'AttachEnergy' }) {
-  if (CARD_DB[found.cardId].name !== 'Prism Energy') return true;
-  const { active, bench } = state.players[me];
-  const target = found.target === 'active' ? active! : bench[found.target];
-  const armed = { ...target, energyCards: [...target.energyCards, found.cardId] };
-  const plan = planFor(state, me)!;
-  if (prismReserved(state, me, plan)) return target.card.name === plan.prismOnly!.card;
-  return PRISM_USERS.has(target.card.name) || hasEnergyToAttack(state, armed);
-}
-
-const prismReserved = (state: GameState, me: PlayerId, plan: DeckStrategy): boolean =>
-  !!plan.prismOnly && holds(state, me, plan, plan.prismOnly.when);
-
 /**
  * The attachment chosen, moved to the Bench when it would die with an Active that still couldn't attack or retreat,
  * and made anyway when the hand is about to be shuffled away (`noWastedEnergy`).
@@ -2226,20 +2216,6 @@ function unwasted(
 ): Action | null {
   const { active, bench, hand } = state.players[me];
   if (!active || state.turnFlags.energyAttached) return found;
-  if (plan.holdPrism && found?.type === 'AttachEnergy' && !prismFits(state, me, found)) {
-    const other = hand.find((id) => isBasicEnergy(id));
-    found = other ? { ...found, cardId: other } : null;
-  }
-  // With nothing else to attach, the reserved Prism goes to its Pokemon when that gives it its attack.
-  const prism = hand.find((id) => CARD_DB[id].name === 'Prism Energy');
-  if (!found && prism && prismReserved(state, me, plan)) {
-    const spots = ['active' as const, ...bench.map((_, index) => index)];
-    const target = spots.find((spot) => {
-      const pokemon = spot === 'active' ? active : bench[spot];
-      return pokemon.card.name === plan.prismOnly!.card && !hasEnergyToAttack(state, pokemon);
-    });
-    if (target !== undefined) return { type: 'AttachEnergy', player: me, cardId: prism, target };
-  }
   const keeper = (plan.manualAttach?.spare ?? [])
     .map((name) => bench.findIndex((p) => p.card.name === name))
     .find((index) => index >= 0);
@@ -2256,11 +2232,7 @@ function unwasted(
   const least = ['Fighting Energy', 'Water Energy', 'Psychic Energy', 'Grass Energy'];
   const rank = (id: string) => (least.indexOf(CARD_DB[id].name) + 5) % 5;
   const cardId = hand
-    .filter(
-      (id) =>
-        CARD_DB[id].supertype === 'Energy' &&
-        !(CARD_DB[id].name === 'Prism Energy' && prismReserved(state, me, plan)),
-    )
+    .filter((id) => CARD_DB[id].supertype === 'Energy')
     .sort((a, b) => rank(a) - rank(b))[0];
   if (found || !cardId) return found;
   const toRetreat =

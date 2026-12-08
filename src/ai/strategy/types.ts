@@ -132,6 +132,8 @@ export type Condition =
   | { damageOn: CardSelector; of?: Side; min?: number; max?: number }
   /** The bot has an attack, usable now, that Knocks Out one of these. */
   | { canKnockOut: 'active' | 'bench' | 'any' }
+  /** Boss's Orders would take 2 or more Prizes, or the game, with the attack ready now (see `gustTarget`). */
+  | { gustWouldKnockOut: boolean }
   /** The Active ex is within reach of their Bench damage, and AZ's Tranquility's 80 heals it out of it. */
   | { benchHealSaves: boolean }
   /** No attacker Knocks Out next turn without this card (Crispin, Energy Switch), and one does with it. */
@@ -464,8 +466,6 @@ export interface DeckStrategy {
   switchForKnockOut?: boolean;
   /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
   retreatLastPrizes?: boolean;
-  /** Prism Energy waits for a Pokemon that needs its type, or an attack it completes. */
-  holdPrism?: boolean;
   /** Energy Switch outside a Knock Out line only powers these, and takes nothing off them. */
   switchOnto?: CardName[];
   /**
@@ -473,8 +473,6 @@ export interface DeckStrategy {
    * completes a `switchOnto` attacker's attack, or a Knock Out line.
    */
   recover?: { card: CardName; when?: Condition }[];
-  /** While `when` holds, Prism Energy goes on `card` alone (a Knock Out line may still use it). */
-  prismOnly?: { card: CardName; when: Condition };
   /** Chien-Pao's Snow Sink discards our own Area Zero to shed liabilities (see `box.ts`). */
   trimOwnStadium?: boolean;
   /** Iron Leaves ex is held until Rapid Vernier takes a Knock Out or a needed switch (see `box.ts`). */

@@ -46,7 +46,6 @@ list of entries, each with a `deckName` matching the deck filename (without
   "decks": [
     {
       "deckName": "Mega Rayquaza",
-      "tagline": "Aggressive Fire & Lightning tempo",
       "profile": "standard",
       "instructions": [],
       "params": {}
@@ -58,7 +57,6 @@ list of entries, each with a `deckName` matching the deck filename (without
 Fields are placeholders — the concrete AI parameters will be defined later:
 
 - `deckName` — matches the deck filename (without `.txt`).
-- `tagline` — short display tag shown under the bot deck name (optional).
 - `profile` — named AI behaviour (default `"standard"`).
 - `instructions` — free-form notes/instructions for the AI.
 - `params` — arbitrary tuning object.

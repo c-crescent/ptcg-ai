@@ -6,7 +6,7 @@ import { playBotGame } from './testUtils';
 import sampleDeck from '../../docs/test-decks/sample.txt?raw';
 
 // Every new bot choice must give a legal answer: these play whole games and fail on any rejected action.
-// The deck plans are played by `plan.test.ts` (stand-in plans) and `megaLucario.test.ts`.
+// The deck plans are played by `gamesPlans*.test.ts`, and stand-in plans by `plan.test.ts`.
 
 describe('bot-vs-bot games without deck plans (the generic bot)', () => {
   it('always finish without a rejected action, and use evolution', () => {

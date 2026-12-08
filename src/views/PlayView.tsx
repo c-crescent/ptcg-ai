@@ -245,7 +245,6 @@ export function PlayView() {
                   <DeckTile
                     key={deck.id}
                     name={deck.name}
-                    detail={deck.ai.tagline}
                     active={deck.id === activeBorrowedId}
                     onSelect={() => setSelectedBorrowedId(deck.id)}
                     onView={() => openViewDeck(deck)}
@@ -322,7 +321,6 @@ export function PlayView() {
                   <DeckTile
                     key={deck.id}
                     name={deck.name}
-                    detail={deck.ai.tagline}
                     active={deck.id === activeOpponentId}
                     customAi={hasCustomPlan(deck.name)}
                     onSelect={() => setSelectedOpponentId(deck.id)}

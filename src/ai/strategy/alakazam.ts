@@ -71,14 +71,14 @@ const pearlForGenesect: Condition = {
 };
 /**
  * Genesect is worth its Bench place only for ACE Nullifier: while the opponent hasn't used their ACE SPEC, and with a
- * Tool to attach (an Air Balloon, or a Pearl it may take). Otherwise it does nothing but take up the space.
+ * Tool to attach (Handheld Fan, or a Pearl it may take). Otherwise it does nothing but take up the space.
  */
 const genesectWorks: Condition = {
   all: [
     { opponentAceSpecUsed: false },
     {
       any: [
-        { count: 'Air Balloon', in: 'hand' },
+        { count: 'Handheld Fan', in: 'hand' },
         { all: [{ count: "Lillie's Pearl", in: 'hand' }, pearlForGenesect] },
       ],
     },
@@ -335,7 +335,7 @@ export const alakazam: DeckStrategy = {
       when: {
         any: [{ benchSnipers: true }, { count: 'Dragapult ex', in: 'remaining', of: 'opponent' }],
       },
-      note: 'Mega Excadrill (Skarmory), Dragapult (Phantom Dive) and other decks that hit the Bench',
+      note: 'Dragapult (Phantom Dive) and other decks that hit the Bench',
     },
     { above: 2 },
   ],
@@ -344,6 +344,12 @@ export const alakazam: DeckStrategy = {
   // Alakazam stays the main attacker: Clefairy ex is charged with what is spare.
   buildMainFirst: true,
   uses: [
+    {
+      card: 'Dudunsparce ex',
+      use: 'never',
+      when: { not: { count: { kind: 'Pokemon', ex: true }, in: 'play', of: 'opponent', min: 3 } },
+      note: 'Only against 3 or more Pokemon ex (Tenacious Tail), or for a Knock Out',
+    },
     {
       card: "Boss's Orders",
       use: 'only',
@@ -480,7 +486,6 @@ export const alakazam: DeckStrategy = {
       },
       note: 'Early against big Pokemon Weak to [P] (Dragons by Fairy Zone), with a Pearl to attach, or once Alakazam falls short of the Knock Out',
     },
-    { card: 'Shaymin', when: { benchSnipers: true }, note: 'Flower Curtain against Bench damage' },
     {
       card: 'Fezandipiti ex',
       when: { knockedOutLastTurn: true },
@@ -503,25 +508,28 @@ export const alakazam: DeckStrategy = {
     { card: 'Enriching Energy', to: 'Dudunsparce' },
     // Without a Dunsparce line in play: still worth its 4 cards while setting up or on a small hand, onto anything
     // but Alakazam (Powerful Hand needs [P]). Clefairy ex first (Full Moon Rondo uses the [C]), then the Abra line.
-    ...["Lillie's Clefairy ex", 'Abra', 'Kadabra', 'Genesect', 'Shaymin', 'Fezandipiti ex'].map(
-      (to) => ({
-        card: 'Enriching Energy',
-        to,
-        when: { any: [{ settingUp: true }, { handSize: { max: 3 } }] },
-      }),
-    ),
+    ...["Lillie's Clefairy ex", 'Abra', 'Kadabra', 'Genesect', 'Fezandipiti ex'].map((to) => ({
+      card: 'Enriching Energy',
+      to,
+      when: { any: [{ settingUp: true }, { handSize: { max: 3 } }] },
+    })),
     { card: "Lillie's Pearl", to: "Lillie's Clefairy ex" },
-    // An Air Balloon on the Active when an attacker waits on the Bench and the Active can't pay the retreat
-    {
-      card: 'Air Balloon',
-      to: ['Abra', 'Kadabra', 'Dunsparce', 'Dudunsparce', 'Shaymin', 'Fezandipiti ex'],
-      spot: 'active',
-      when: { attackerWaiting: true },
-      note: 'Retreat for 2 less to bring the waiting attacker up',
-    },
-    // Genesect's ACE Nullifier needs a Tool: Air Balloon first; a Pearl only where Clefairy ex won't attack (not
+    // Genesect's ACE Nullifier needs a Tool: Handheld Fan first; a Pearl only where Clefairy ex won't attack (not
     // against Pokemon Weak to [P]), or with another Pearl for Clefairy (two in hand, or one already on it).
-    { card: 'Air Balloon', to: 'Genesect', note: 'Any Tool turns on ACE Nullifier' },
+    {
+      card: 'Handheld Fan',
+      to: 'Genesect',
+      when: { opponentAceSpecUsed: false },
+      note: 'Any Tool turns on ACE Nullifier',
+    },
+    // Otherwise on the Active, which is the one to be hit.
+    {
+      card: 'Handheld Fan',
+      to: ['Alakazam', 'Kadabra', 'Abra', 'Dunsparce', 'Dudunsparce', 'Dudunsparce ex'],
+      spot: 'active',
+      // (Not while a Genesect in hand is still to be benched for it.)
+      when: { not: { all: [{ opponentAceSpecUsed: false }, { count: 'Genesect', in: 'hand' }] } },
+    },
     {
       card: "Lillie's Pearl",
       to: 'Genesect',

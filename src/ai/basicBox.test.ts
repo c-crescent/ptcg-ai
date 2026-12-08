@@ -267,13 +267,6 @@ describe('Basic Box bot', () => {
     expect(turn(state).players.bot.active!.card.name).not.toBe('Mega Kangaskhan ex');
   });
 
-  it('holds Prism Energy rather than strand it on Latias ex', () => {
-    let state = board(['Prism Energy']);
-    state = withActive(state, 'bot', mon('Latias ex'));
-    state = withBench(state, 'bot', [mon(TEAL)]);
-    expect(turn(state).players.bot.hand).toContain(id('Prism Energy'));
-  });
-
   it('uses no Energy Switch to enable Sob', () => {
     let state = board(['Energy Switch']);
     state = withActive(state, 'bot', mon('Mega Kangaskhan ex', [id('Fighting Energy')]));
@@ -321,20 +314,6 @@ describe('Basic Box bot', () => {
     expect(turn(state).players.player.discard.length).toBeGreaterThan(0);
   });
 
-  it('saves Prism Energy for Moltres against Mega Excadrill ex', () => {
-    const play = (moltres: boolean) => {
-      let state = board(['Prism Energy']);
-      state = withActive(state, 'bot', mon('Mega Kangaskhan ex'));
-      state = withBench(state, 'bot', [mon('Latias ex'), mon(moltres ? 'Moltres' : TEAL)]);
-      state = withActive(state, 'player', mon('Mega Excadrill ex'));
-      // Nothing to draw that could take the turn's attachment instead.
-      state.players.bot.deck = [];
-      return turn(state).players.bot;
-    };
-    expect(play(false).hand).toContain(id('Prism Energy'));
-    expect(play(true).hand).not.toContain(id('Prism Energy'));
-  });
-
   it('keeps Cyrano that would find nothing to put into play', () => {
     let state = board(['Cyrano']);
     state = withActive(state, 'bot', mon('Mega Kangaskhan ex'));
@@ -342,5 +321,31 @@ describe('Basic Box bot', () => {
     state.players.bot.deck = state.players.bot.deck.filter((c) => !c.includes('Meowth'));
     state.players.bot.deck.push(id('Meowth ex'));
     expect(turn(state).players.bot.hand).toContain(id('Cyrano'));
+  });
+
+  it('Knocks Out with Bellowing Thunder, from Crispin and the attachment', () => {
+    let state = board([]);
+    state = withActive(state, 'bot', mon('Raging Bolt ex'));
+    state = withBench(state, 'bot', [mon(TEAL)]);
+    state.players.bot.deck.push(id('Lightning Energy'), id('Fighting Energy'));
+    state = withHand(state, 'bot', [id('Crispin')]);
+    const theirs = mon('Mega Excadrill ex');
+    theirs.damageCounters = (theirs.card.hp! - 140) / 10;
+    state = withActive(state, 'player', theirs);
+    state = withBench(state, 'player', [mon('Beldum')]);
+    let after = turn(state);
+    // The attack asks which Energy to discard: 140 takes two.
+    if (after.pendingChoice) after = applyAction(after, chooseAction(after, 'bot'));
+    expect(after.players.bot.prizes.length).toBeLessThan(state.players.bot.prizes.length);
+    expect(after.players.bot.active!.energyCards).toHaveLength(0);
+  });
+
+  it('puts Glass Trumpet on Mega Kangaskhan ex first', () => {
+    let state = board(['Glass Trumpet']);
+    state = withActive(state, 'bot', mon('Latias ex'));
+    state = withBench(state, 'bot', [mon('Meowth ex'), mon(TEAL), mon('Mega Kangaskhan ex')]);
+    state.players.bot.discard.push(id('Grass Energy'));
+    state = withActive(state, 'player', mon('Mega Lucario ex'));
+    expect(turn(state).players.bot.bench[2].energyCards).toContain(id('Grass Energy'));
   });
 });

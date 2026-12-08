@@ -470,6 +470,10 @@ export function mayEvolve(
   const card = CARD_DB[cardId];
   if (noMoreOf(state, me, plan, card.name)) return false;
   if (plan.neverEvolveInto?.includes(card.name)) return false;
+  // A `never` use rule holds the evolution too (the Knock Out search still tries it).
+  const barred = (rule: NonNullable<DeckStrategy['uses']>[number]) =>
+    rule.use === 'never' && matches(plan, rule.card, cardId) && holds(state, me, plan, rule.when);
+  if (plan.uses?.some(barred)) return false;
   if (
     target !== 'active' &&
     plan.holdBenchEvolution?.some(

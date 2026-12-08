@@ -1,3 +1,5 @@
+import { mayEvolve } from './moves';
+import { mistGuard } from './matchup';
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { applyAction } from '../engine/actions';
@@ -268,6 +270,7 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
   it('benches Clefairy ex early against big Pokemon Weak to [P]: Dragons (Fairy Zone), Mega Lucario ex, Annihilape', () => {
     expect(where(benchRule("Lillie's Clefairy ex"))).toContain('Dragapult');
     expect(where(benchRule("Lillie's Clefairy ex")).sort()).toEqual([
+      'Basic Box', // Raging Bolt ex is a Dragon
       'Dragapult',
       'Mega Lucario',
       'Slowking',
@@ -279,18 +282,6 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
     state.stadium = named('Legendary Pyroduct');
     state.stadiumOwner = 'player';
     expect(holds(state, 'bot', alakazam, useRule('Battle Cage'))).toBe(true);
-  });
-
-  it('benches Shaymin against Bench damage, Fezandipiti ex only once charged', () => {
-    const found = where(benchRule('Shaymin'));
-    expect(found).toContain('Basic Box'); // Wellspring Mask Ogerpon ex
-    expect(found).toContain('Slowking'); // Kyurem
-    expect(found).not.toContain('Mega Lopunny'); // no Bench damage since Cacturne left the list
-    expect(found).toContain('Mega Excadrill'); // Mega Skarmory ex
-    expect(found).not.toContain('Mega Lucario');
-    expect(found).not.toContain('Hydrapple'); // Fezandipiti ex alone
-    const fez = makeMon(CARD_DB[named('Fezandipiti ex')], { energyCards: [PSYCHIC] });
-    expect(holds(against('Hydrapple', [fez]), 'bot', alakazam, benchRule('Shaymin'))).toBe(true);
   });
 
   it('plays Battle Cage when Adrena-Brain or Phantom Dive could Knock Out a Benched Pokemon', () => {
@@ -670,7 +661,7 @@ describe('setting up all game (Alakazam Dudunsparce)', () => {
 
 describe("Lillie's Pearl on Genesect (Alakazam Dudunsparce)", () => {
   const PEARL = named("Lillie's Pearl");
-  const BALLOON = named('Air Balloon');
+  const FAN = named('Handheld Fan');
   const genesect = () => makeMon(CARD_DB[named('Genesect')]);
   const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
   /** The Tool attached to Genesect this turn, or null. */
@@ -702,15 +693,15 @@ describe("Lillie's Pearl on Genesect (Alakazam Dudunsparce)", () => {
     expect(onGenesect('Mega Lucario', [PEARL], [clefairy])).toBe("Lillie's Pearl");
   });
 
-  it('takes Air Balloon before a Pearl', () => {
-    expect(onGenesect('Mega Excadrill', [PEARL, BALLOON])).toBe('Air Balloon');
+  it('takes Handheld Fan before a Pearl', () => {
+    expect(onGenesect('Mega Excadrill', [PEARL, FAN])).toBe('Handheld Fan');
   });
 });
 
 describe('Genesect and the ACE SPEC (Alakazam Dudunsparce)', () => {
   const GENESECT = named('Genesect');
   const ace = CARD_LIST.find((c) => c.tags?.includes('ACE SPEC') && c.supertype === 'Trainer')!.id;
-  const benches = (discard: string[], hand = [named('Air Balloon')]) => {
+  const benches = (discard: string[], hand = [named('Handheld Fan')]) => {
     let state = game(mon('Alakazam', 1), [], [GENESECT, ...hand, ...Array(8).fill(PSYCHIC)], 300);
     state.players.player.discard = discard;
     state.turnFlags.energyAttached = true;
@@ -771,10 +762,9 @@ describe('Dunsparce late in the game (Alakazam Dudunsparce)', () => {
     expect(late(3)).toBe(true);
   });
 
-  it('needs more than 3 against decks that hit the Bench (Mega Excadrill, Dragapult)', () => {
-    expect(late(3, 'Mega Excadrill')).toBe(false);
+  it('needs more than 3 against decks that hit the Bench (Dragapult)', () => {
     expect(late(3, 'Dragapult')).toBe(false);
-    expect(late(4, 'Mega Excadrill')).toBe(true);
+    expect(late(4, 'Dragapult')).toBe(true);
     expect(late(3, 'Mega Lucario')).toBe(true);
   });
 
@@ -978,5 +968,25 @@ describe('Run Away Draw from the Active Spot', () => {
     const attached = game(mon('Dudunsparce'), [mon('Alakazam')], [PSYCHIC], 340);
     attached.turnFlags.energyAttached = true;
     expect(powerFirst(attached, 'bot')).toBeNull();
+  });
+});
+
+describe('Dudunsparce ex and Mist Energy (Alakazam Dudunsparce)', () => {
+  it('evolves into Dudunsparce ex only against 3 or more Pokemon ex', () => {
+    const evolves = (exes: number) => {
+      const state = game(mon('Dunsparce'), [], [], 300);
+      const theirs = () => makeMon(CARD_DB[named('Fezandipiti ex')]);
+      state.players.player.bench = Array.from({ length: exes }, theirs);
+      state.players.player.active = dummy(300);
+      return mayEvolve(state, 'bot', alakazam, named('Dudunsparce ex'), 'active');
+    };
+    expect(evolves(2)).toBe(false);
+    expect(evolves(3)).toBe(true);
+  });
+
+  it('puts Mist Energy on a Benched Pokemon Phantom Dive could Knock Out', () => {
+    const state = game(mon('Alakazam', 1), [mon('Abra')], [named('Mist Energy')], 300);
+    state.players.player.bench = [makeMon(CARD_DB[named('Dragapult ex')])];
+    expect(mistGuard(state, 'bot', alakazam)).toMatchObject({ type: 'AttachEnergy', target: 0 });
   });
 });

@@ -143,12 +143,12 @@ export function playBotGame(seed: number, options: NewGameOptions, label: string
 }
 
 /**
- * Every other opponent deck, from `first`, plays one game with its plan against the next deck, so each deck is
- * played on both sides. Two halves in two files, so that they run in parallel.
+ * Every sixth opponent deck, from `first`, plays one game with its plan against the next deck, so each deck is
+ * played on both sides. Six files, so that they run in parallel.
  */
-export function playPlanGames(first: 0 | 1): void {
+export function playPlanGames(first: number): void {
   OPPONENT_DECKS.forEach((deck, number) => {
-    if (number % 2 !== first) return;
+    if (number % 6 !== first) return;
     const other = OPPONENT_DECKS[(number + 1) % OPPONENT_DECKS.length];
     playBotGame(
       101 + number,

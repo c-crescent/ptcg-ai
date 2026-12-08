@@ -28,6 +28,8 @@ export const megaLucario: DeckStrategy = {
   setUpAtMost: { 'Mega Lucario ex': 2 },
   // "Attach (Air Balloon) to Makuhita or Solrock, or Lucario late game to switch."
   attach: [
+    // Genesect's ACE Nullifier needs a Tool.
+    { card: 'Air Balloon', to: 'Genesect', when: { opponentAceSpecUsed: false } },
     {
       card: 'Air Balloon',
       to: 'Mega Lucario ex',
@@ -35,6 +37,12 @@ export const megaLucario: DeckStrategy = {
     },
     { card: 'Air Balloon', to: 'Makuhita' },
     { card: 'Air Balloon', to: 'Solrock' },
+  ],
+  benchOnly: [
+    {
+      card: 'Genesect',
+      when: { all: [{ opponentAceSpecUsed: false }, { count: 'Air Balloon', in: 'hand' }] },
+    },
   ],
   priorities: {
     // "Riolu for fast evolution attack or Solrock for early strong attack."

@@ -1,4 +1,3 @@
-import { playBotGame } from '../engine/testUtils';
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { applyAction, createInitialState, type Action } from '../engine/actions';
@@ -570,24 +569,4 @@ describe('boards reviewed by the player', () => {
     });
     expect(chooseAction(state, 'bot').type).toBe('UseAbility');
   });
-});
-
-describe('whole games with the Mega Lucario plan', () => {
-  it('finish without a rejected action', () => {
-    const lucario = OPPONENT_DECKS.find((d) => d.name === 'Mega Lucario')!;
-    OPPONENT_DECKS.forEach((other, number) => {
-      if (number % 3 !== 2) return; // a third of the decks; `games.test.ts` plays every plan
-      for (const seed of [1]) {
-        playBotGame(
-          seed * 977,
-          {
-            playerDeck: other.cards,
-            botDeck: lucario.cards,
-            deckNames: { player: other.name, bot: lucario.name },
-          },
-          `vs ${other.name} seed ${seed}`,
-        );
-      }
-    });
-  }, 60_000);
 });

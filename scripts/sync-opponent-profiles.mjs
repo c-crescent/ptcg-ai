@@ -34,7 +34,6 @@ for (const name of deckNames) {
   if (existing.has(name)) continue;
   profiles.decks.push({
     deckName: name,
-    tagline: '',
     profile: 'standard',
     instructions: [],
     params: {},

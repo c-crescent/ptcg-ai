@@ -1,6 +1,5 @@
 import type { Condition, DeckStrategy } from './types';
 
-const late = { late: true };
 const petrel = ["Team Rocket's Petrel"];
 /**
  * Against Dragapult, Fezandipiti ex is set up early to snipe with Cruel Arrow: while they still have a Dreepy or
@@ -39,11 +38,38 @@ export const megaExcadrill: DeckStrategy = {
         first: true,
         when: { all: [{ settingUp: true }, { not: { count: 'Genesect ex', in: 'play' } }] },
       },
-      // Petrel, once the opening's cards are found: "prioritise non-supporters, then other supporters", with
-      // Switch / Kieran, Jumbo Ice Cream, Energy Recycler, Watchtower when called for, and Judge after the Items.
-      { card: 'Switch', from: petrel, first: true, when: { attackerWaiting: true } },
-      { card: 'Kieran', from: petrel, when: { attackerWaiting: true } },
-      { card: 'Jumbo Ice Cream', from: petrel, when: { healWouldSave: true } },
+      // Petrel, once the opening's cards are found: "prioritise non-supporters, then other supporters".
+      { card: "Boss's Orders", from: petrel, first: true, when: { gustWouldKnockOut: true } },
+      {
+        card: 'Special Red Card',
+        from: petrel,
+        when: {
+          all: [
+            { prizesLeft: { max: 3 }, of: 'opponent' },
+            { handSize: { min: 6 }, of: 'opponent' },
+          ],
+        },
+      },
+      {
+        card: 'Jamming Tower',
+        from: petrel,
+        when: {
+          all: [
+            { not: { stadium: 'Jamming Tower' } },
+            { count: { kind: 'Tool' }, in: 'play', of: 'opponent' },
+          ],
+        },
+      },
+      {
+        card: 'Gravity Mountain',
+        from: petrel,
+        when: {
+          all: [
+            { not: { stadium: 'Gravity Mountain' } },
+            { count: { kind: 'Stage 2 Pokemon' }, main: true, in: 'play', of: 'opponent' },
+          ],
+        },
+      },
       {
         card: 'Energy Recycler',
         from: petrel,
@@ -87,7 +113,6 @@ export const megaExcadrill: DeckStrategy = {
         },
       },
       { card: 'Pokégear 3.0', from: petrel },
-      { card: 'Judge', from: petrel },
     ],
   },
   // Genesect ex's search: two Metang (to get Metal Maker going), the first Excadrill, the third Metang, the second
@@ -121,10 +146,10 @@ export const megaExcadrill: DeckStrategy = {
       note: 'a second Drilbur when there is room; Call for Family fills the Bench too',
     },
   ],
-  // "Excadrill main attacker, Metagross secondary, Skarmory and Fezandipiti to attack Benches."
+  // "Excadrill main attacker, Metagross secondary, Fezandipiti to attack Benches."
   attackers: {
     main: ['Mega Excadrill ex'],
-    secondary: ['Metagross', 'Fezandipiti ex', 'Mega Skarmory ex'],
+    secondary: ['Metagross', 'Fezandipiti ex'],
   },
   // "Build Excadrill to whatever benchmark is needed ... but use it to attack as soon as possible, because 90
   // damage is relevant early. Then load up a Metang on the Bench to prepare for Metagross later."
@@ -149,8 +174,7 @@ export const megaExcadrill: DeckStrategy = {
       note: 'The opponent has Pokemon that 200 damage does not Knock Out',
     },
   ],
-  // "Fezandipiti ex: bench it only after a Knock Out (draw 3). Skarmory ex: a one-time sniping finisher, not a
-  // setup piece" (to take the last Prizes).
+  // "Fezandipiti ex: bench it only after a Knock Out (draw 3)."
   benchOnly: [
     // One Genesect ex on the board is enough; a second only when the opponent could Knock Out the first (or the
     // Active would be alone).
@@ -165,9 +189,8 @@ export const megaExcadrill: DeckStrategy = {
       },
     },
     { card: 'Fezandipiti ex', needed: true, when: dreepyLine },
-    { card: 'Mega Skarmory ex', when: late },
+    { card: 'Shaymin', when: { benchSnipers: true }, note: 'Flower Curtain against Bench damage' },
   ],
-  // Not yet built: choosing Sonic Ripper's target ("Skarmory: to take the last Prizes"); it takes the weakest.
   lines: [
     {
       name: 'Metal Maker pays the retreat',
@@ -188,12 +211,17 @@ export const megaExcadrill: DeckStrategy = {
     },
   ],
   uses: [
-    // Judge ahead of Brock's Scouting from the third turn on, when the opponent holds 6+ cards
     {
-      card: 'Judge',
-      use: 'prefer',
-      when: { all: [{ turn: { min: 3 } }, { handSize: { min: 6 }, of: 'opponent' }] },
-      note: 'Free disruption into a loaded hand, instead of another search.',
+      card: 'Special Red Card',
+      use: 'only',
+      when: { handSize: { min: 6 }, of: 'opponent' },
+      note: 'Into a loaded hand',
+    },
+    {
+      card: 'Jamming Tower',
+      use: 'only',
+      when: { count: { kind: 'Tool' }, in: 'play', of: 'opponent' },
+      note: 'When their Tools matter',
     },
     // Pokégear 3.0 after Buddy-Buddy Poffin and Metallic Signal: they thin the deck first, so it finds Petrel more often
     {

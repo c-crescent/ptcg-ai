@@ -10,8 +10,6 @@ export interface OpponentAiConfig {
   profile?: string;
   instructions?: string[];
   params?: Record<string, unknown>;
-  /** Short display tag shown under the bot deck name. */
-  tagline?: string;
 }
 
 interface OpponentAiOverride extends OpponentAiConfig {
@@ -63,7 +61,6 @@ export const OPPONENT_DECKS: OpponentDeck[] = Object.entries(deckFiles)
           profile: override.profile ?? STANDARD_AI.profile,
           instructions: override.instructions ?? STANDARD_AI.instructions,
           params: { ...STANDARD_AI.params, ...override.params },
-          tagline: override.tagline,
         }
       : STANDARD_AI;
     return {

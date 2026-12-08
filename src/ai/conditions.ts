@@ -7,7 +7,7 @@ import { pumpDoubleKnockOut } from './box';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { retreatShortfall } from './moves';
 import { benchNeedsEnergy, boardRecovery, isLateGame, planFor } from './plan';
-import { energySetsUpKnockOut, settingUp, usableAttacks } from './situation';
+import { energySetsUpKnockOut, settingUp, usableAttacks, gustTarget } from './situation';
 import { attackOutcome } from './outcome';
 import { bestLine } from './koPlan';
 import { listKnown, threatCards } from './knowledge';
@@ -110,6 +110,7 @@ export const SUPPORTED = [
   'energySetsUpKnockOut',
   'stadium',
   'canKnockOut',
+  'gustWouldKnockOut',
   'stadiumOwner',
   'damageOn',
   'canAttack',
@@ -284,6 +285,8 @@ export function holds(
   }
   if ('settingUp' in when) return settingUp(state, me) === when.settingUp;
   if ('canAttack' in when) return usableAttacks(state, me).length > 0 === when.canAttack;
+  if ('gustWouldKnockOut' in when)
+    return (gustTarget(state, me) !== null) === when.gustWouldKnockOut;
   if ('canKnockOut' in when) {
     // A Knock Out this turn by the best line (see koPlan.ts): on the Active, or on a Benched Pokemon gusted up.
     const line = bestLine(state, me);
