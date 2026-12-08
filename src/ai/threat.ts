@@ -38,9 +38,14 @@ export function threatTo(state: GameState, me: PlayerId, pokemon: PokemonInPlay)
  * A Mega Evolution Pokemon ex of the bot's that is low and that healing would save: from full HP nothing on
  * the opponent's board could Knock it Out in one turn. As its place ('active' or a Bench slot), or null.
  */
-export function savedByHealing(state: GameState, me: PlayerId): 'active' | number | null {
+export function savedByHealing(
+  state: GameState,
+  me: PlayerId,
+  { benchOnly = false } = {},
+): 'active' | number | null {
   const { active, bench } = state.players[me];
-  const spots = [active, ...bench];
+  // (`benchOnly`: healing the Active would take back the Energy it is about to Knock Out with.)
+  const spots = [benchOnly ? null : active, ...bench];
   const index = spots.findIndex(
     (pokemon) =>
       !!pokemon?.card.tags?.includes('Mega') &&

@@ -1,11 +1,20 @@
 import { CARD_DB } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
-import { applyAction, canAttachEnergy, retreatUnavailableReason, type Action } from '../engine/actions';
+import {
+  applyAction,
+  canAttachEnergy,
+  other,
+  retreatUnavailableReason,
+  type Action,
+} from '../engine/actions';
 import { cloneState } from '../engine/clone';
+import { remainingHp } from '../engine/damage';
 import { abilitiesActive, retreatCostOf } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome, compareOutcomes, type Outcome } from './outcome';
+import { prizeValue } from './prizeMap';
 import { usableAttacks } from './situation';
+import { threatTo } from './threat';
 import type { DeckStrategy } from './strategy/types';
 
 /**
@@ -39,10 +48,14 @@ const compareHits = (a: Hit, b: Hit): number =>
 function bestHit(state: GameState, me: PlayerId, plan: DeckStrategy): Hit {
   const views = [state];
   if (!state.turnFlags.energyAttached) {
-    const energy = new Set(state.players[me].hand.filter((id) => CARD_DB[id].supertype === 'Energy'));
+    const energy = new Set(
+      state.players[me].hand.filter((id) => CARD_DB[id].supertype === 'Energy'),
+    );
     for (const cardId of energy) {
       if (canAttachEnergy(state, me, cardId, 'active')) {
-        views.push(applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' }));
+        views.push(
+          applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' }),
+        );
       }
     }
   }
@@ -52,6 +65,12 @@ function bestHit(state: GameState, me: PlayerId, plan: DeckStrategy): Hit {
   const name = state.players[me].active?.card.name ?? '';
   return { outcome, movedUp: !!plan.movedUpAttackers?.includes(name) };
 }
+
+/** Moved up it takes no Prize, and their Knock Out of it is the last Prizes they need. */
+const losesTheGame = (state: GameState, me: PlayerId, pokemon: PokemonInPlay, hit: Hit): boolean =>
+  hit.outcome.prizes === 0 &&
+  prizeValue(state, pokemon) >= state.players[other(me)].prizes.length &&
+  threatTo(state, me, pokemon) >= remainingHp(pokemon, state);
 
 /** The board with this Benched Pokemon moved up this turn (the old Active out of the way, its cost aside). */
 function movedUp(state: GameState, me: PlayerId, benchIndex: number): GameState {
@@ -70,9 +89,14 @@ function bestMovedUp(
   plan: DeckStrategy,
 ): { index: number; hit: Hit } | null {
   let best: { index: number; hit: Hit } | null = null;
-  state.players[me].bench.forEach((_, index) => {
+  state.players[me].bench.forEach((pokemon, index) => {
     const hit = bestHit(movedUp(state, me, index), me, plan);
-    if (hit.outcome.damage > 0 && (!best || compareHits(hit, best.hit) > 0)) best = { index, hit };
+    if (
+      hit.outcome.damage > 0 &&
+      !losesTheGame(state, me, pokemon, hit) &&
+      (!best || compareHits(hit, best.hit) > 0)
+    )
+      best = { index, hit };
   });
   return best;
 }
@@ -88,7 +112,15 @@ export function pivotStep(state: GameState, me: PlayerId, plan: DeckStrategy): A
   if (!names?.length || !active) return null;
   if (!side.bench.some((p) => names.includes(p.card.name))) return reEntry(state, me, plan);
   const target = bestMovedUp(state, me, plan);
-  if (!target || compareHits(target.hit, bestHit(state, me, plan)) <= 0) return null;
+  const now = bestHit(state, me, plan);
+  if (!target || compareHits(target.hit, now) <= 0) return null;
+  // A cheaper attacker that takes as many Prizes where it stands keeps the dearer one on the Bench.
+  if (
+    now.outcome.prizes > 0 &&
+    now.outcome.prizes >= target.hit.outcome.prizes &&
+    prizeValue(state, active) < prizeValue(state, side.bench[target.index])
+  )
+    return null;
 
   const escape = escapeIndex(active);
   if (
@@ -115,7 +147,10 @@ export function pivotStep(state: GameState, me: PlayerId, plan: DeckStrategy): A
 function reEntry(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   const side = state.players[me];
   const active = side.active!;
-  if (!plan.movedUpAttackers!.includes(active.card.name) || active.movedActiveTurn === state.turnNumber)
+  if (
+    !plan.movedUpAttackers!.includes(active.card.name) ||
+    active.movedActiveTurn === state.turnNumber
+  )
     return null;
   const now = bestHit(state, me, plan);
   let best: { action: Action; hit: Hit } | null = null;
@@ -131,7 +166,9 @@ function reEntry(state: GameState, me: PlayerId, plan: DeckStrategy): Action | n
     // Run Away Draw draws 3: not from a small deck unless the hit takes a Prize.
     const draws = pokemon.card.abilities![escape].name === 'Run Away Draw';
     if (draws && side.deck.length < DRAW_FLOOR && hit.outcome.prizes === 0) return;
-    if (compareHits(hit, now) > 0 && (!best || compareHits(hit, best.hit) > 0)) best = { action, hit };
+    if (losesTheGame(state, me, active, hit)) return;
+    if (compareHits(hit, now) > 0 && (!best || compareHits(hit, best.hit) > 0))
+      best = { action, hit };
   });
   return (best as { action: Action } | null)?.action ?? null;
 }
@@ -148,7 +185,14 @@ export function pivotPromotion(state: GameState, me: PlayerId, plan: DeckStrateg
   const bench = state.players[me].bench;
   const resume = state.promotionResume?.kind;
   const ownTurn = state.turn === me && (!resume || resume === 'continue');
-  if (ownTurn) return bestMovedUp(state, me, plan)?.index ?? null;
+  if (ownTurn) {
+    const best = bestMovedUp(state, me, plan);
+    if (best) return best.index;
+    // Nothing worth bringing up: not the attacker whose Knock Out would lose the game either.
+    const theirs = state.players[other(me)].prizes.length;
+    const safe = bench.findIndex((p) => prizeValue(state, p) < theirs);
+    return bench.some((p) => prizeValue(state, p) >= theirs) && safe >= 0 ? safe : null;
+  }
 
   const waiting = bench.filter((p) => names.includes(p.card.name));
   if (waiting.length === 0) return null;

@@ -1,7 +1,13 @@
 import { keyAttacker, keyAttackThisTurn, supporterAttacks } from './keyAttack';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { isBasicEnergy, isBasicPokemon } from '../engine/helpers';
-import { applyAction, attackUnavailableReason, canAttack, canPlayTrainer, other } from '../engine/actions';
+import {
+  applyAction,
+  attackUnavailableReason,
+  canAttack,
+  canPlayTrainer,
+  other,
+} from '../engine/actions';
 import { holds, matches } from './conditions';
 import { savedByHealing } from './threat';
 import { remainingHp } from '../engine/damage';
@@ -20,7 +26,6 @@ import {
 import { targetEase } from './prizeMap';
 import { snipes } from './matchup';
 import { GENERAL_STRATEGY } from './strategy/general';
-import { exp } from './exp';
 import type { DeckStrategy, Purpose } from './strategy/types';
 
 /**
@@ -316,6 +321,7 @@ const findsOnlySupporter = (cardId: string) =>
  * drawn again. Not when a gust would take Prizes (it may find the Boss's Orders).
  */
 function supporterFinderLost(state: GameState, me: PlayerId, hand: string[], cardId: string) {
+  if (!planFor(state, me)?.holdSupporterFinders) return false;
   if (!findsOnlySupporter(cardId) || state.turnFlags.supporterPlayed) return false;
   const shuffler = hand.some(
     (id) =>
@@ -324,8 +330,7 @@ function supporterFinderLost(state: GameState, me: PlayerId, hand: string[], car
       canPlayTrainer(state, me, id) &&
       trainerPriority(state, me, id, true) !== null,
   );
-  // Pokégear 3.0 and the like wait for the turn's hand shuffle (Lillie's), which takes them back into the deck.
-  return shuffler && !gustTarget(state, me) && exp('gearAfterShuffle');
+  return shuffler && !gustTarget(state, me);
 }
 
 /** The order to play Trainers in: Items first (a new hand would lose them), each by what is called for. */

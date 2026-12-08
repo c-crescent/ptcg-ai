@@ -393,6 +393,8 @@ export interface DeckStrategy {
   chargers?: CardName[];
   /** A main attacker short of Energy is still promoted when next turn's Energy should let it attack. */
   promoteUnreadyMain?: boolean;
+  /** A Supporter finder (Pokégear 3.0) isn't spent ahead of a hand-shuffling Supporter (Lillie's). */
+  holdSupporterFinders?: boolean;
   /** While `when` holds, this attacker (or each of these) gets Energy first (only a Knock Out now by a main attacker goes ahead). */
   lead?: Lead | Lead[];
   /**

@@ -14,7 +14,12 @@ const selfKnockOutAbilities: Condition = {
 /** A Mega and the Energy it attacks with are both in hand already, so Hilda can take the draw engine instead. */
 const megaReadyInHand: Condition = {
   any: [
-    { all: [{ count: LOPUNNY, in: 'hand' }, { count: 'Mist Energy', in: 'hand' }] },
+    {
+      all: [
+        { count: LOPUNNY, in: 'hand' },
+        { count: 'Mist Energy', in: 'hand' },
+      ],
+    },
     {
       all: [
         { count: FROSLASS, in: 'hand' },
@@ -60,9 +65,11 @@ const lopunnyMain: DeckStrategy = {
   deck: 'Mega Lopunny',
   plan:
     'Lopunny ex comes up from the Bench each turn (Run Away Draw, Teleporter or a retreat) for a 230 Gale Thrust; ' +
-    'Froslass ex hits for 50 per card in the opponent\'s hand. Dudunsparce draws and is the pivot.',
+    "Froslass ex hits for 50 per card in the opponent's hand. Dudunsparce draws and is the pivot.",
   // The user: first, so Fan Call fetches the Basics on turn 1.
   goFirst: true,
+  // The user: Pokégear 3.0 isn't played into Lillie's.
+  holdSupporterFinders: true,
   // The user: 1 Buneary, 2 Dunsparce, 1 Snorunt, then the second Buneary.
   board: [
     { card: LOPUNNY },
@@ -77,7 +84,11 @@ const lopunnyMain: DeckStrategy = {
   // Gale Thrust's 230: Lopunny comes up from the Bench each turn, and a pivot goes in front of it (pivot.ts).
   movedUpAttackers: [LOPUNNY],
   benchOnly: [
-    { card: 'Psyduck', when: selfKnockOutAbilities, note: 'The user: only against self-KO Abilities' },
+    {
+      card: 'Psyduck',
+      when: selfKnockOutAbilities,
+      note: 'The user: only against self-KO Abilities',
+    },
   ],
   // The user: the 2-Prize Dudunsparce ex only against 3 or more opposing ex (Tenacious Tail 180+).
   holdBenchEvolution: [
@@ -112,10 +123,26 @@ const lopunnyMain: DeckStrategy = {
       { card: 'Dudunsparce', from: ['Hilda'], first: true, upTo: 2, when: megaReadyInHand },
       { card: LOPUNNY, from: ['Hilda', 'Ultra Ball'], when: { count: 'Buneary', in: 'play' } },
       { card: FROSLASS, from: ['Hilda', 'Ultra Ball'], when: { count: 'Snorunt', in: 'play' } },
-      { card: 'Bubbly Water Energy', from: ['Hilda'], when: { count: ['Snorunt', FROSLASS], in: 'play' } },
+      {
+        card: 'Bubbly Water Energy',
+        from: ['Hilda'],
+        when: { count: ['Snorunt', FROSLASS], in: 'play' },
+      },
       { card: 'Mist Energy', from: ['Hilda'] },
       // The user: Ultra Ball takes a Mega, then Dudunsparce for continuous draw.
       { card: 'Dudunsparce', from: ['Ultra Ball'] },
+    ],
+    // Battle Cage blocks bench counters: not Ultra Ball fodder against a deck that places them, until it is up.
+    keep: [
+      {
+        card: 'Battle Cage',
+        when: {
+          all: [
+            { count: ['Dragapult ex', 'Munkidori'], in: 'remaining', of: 'opponent' },
+            { not: { stadium: 'Battle Cage' } },
+          ],
+        },
+      },
     ],
     // The user: spare Supporters (Lillie's once set up) and dead techs (Psyduck when Damp does nothing).
     discard: [
@@ -132,8 +159,8 @@ const lopunnyMain: DeckStrategy = {
   attach: [
     // The user: Air Balloon on Lopunny, for a free retreat (Balloon swap, or into Dudunsparce to come back up).
     { card: 'Air Balloon', to: LOPUNNY, upTo: 1 },
-    // The user: Hero's Cape on the attacking Froslass; on Lopunny only once no Air Balloon is left for it.
-    { card: "Hero's Cape", to: FROSLASS, spot: 'active', upTo: 1 },
+    // The user: Hero's Cape on Froslass, Active or Benched; on Lopunny only once no Air Balloon is left for it.
+    { card: "Hero's Cape", to: FROSLASS, upTo: 1 },
     { card: "Hero's Cape", to: LOPUNNY, spot: 'active', upTo: 1, when: noBalloonLeft },
     // The user: Bubbly Water first on Froslass, then basic Water (Night Stretcher can bring that back).
     { card: 'Bubbly Water Energy', to: FROSLASS, upTo: 1 },
@@ -156,15 +183,22 @@ const lopunnyMain: DeckStrategy = {
       card: 'Lucian',
       use: 'only',
       when: {
-        any: [
-          { handSize: { min: 6 }, of: 'opponent' },
-          { all: [{ settingUp: true }, { handSize: { max: 2 } }] },
-          // Lucian leaves them 3 or 6 cards: Resentful Refrain does 150 or 300.
+        // Not over a Knock Out Resentful Refrain already has: Lucian changes the hand it counts.
+        all: [
+          { not: { all: [{ count: FROSLASS, in: 'active' }, { canKnockOut: 'any' }] } },
           {
-            all: [
-              { count: FROSLASS, in: 'active' },
-              { energyOn: FROSLASS, type: 'Water', min: 1 },
-              { handSize: { max: 2 }, of: 'opponent' },
+            any: [
+              { handSize: { min: 6 }, of: 'opponent' },
+              // (2 cards besides Lucian itself.)
+              { all: [{ settingUp: true }, { handSize: { max: 3 } }] },
+              // Lucian leaves them 3 or 6 cards: Resentful Refrain does 150 or 300.
+              {
+                all: [
+                  { count: FROSLASS, in: 'active' },
+                  { energyOn: FROSLASS, type: 'Water', min: 1 },
+                  { handSize: { max: 2 }, of: 'opponent' },
+                ],
+              },
             ],
           },
         ],
@@ -200,13 +234,35 @@ const lopunnyMain: DeckStrategy = {
       when: {
         // (As the pivot for Gale Thrust, `pivotStep` in pivot.ts uses it directly, past this rule.)
         all: [
-          { any: [{ settingUp: true }, { canAttack: false }] },
           deckCanDraw,
-          // Keep one Dudunsparce in play as the draw engine.
-          { count: 'Dudunsparce', in: 'play', min: 2 },
+          // Never down to a lone Pokemon: its Knock Out would end the game.
+          { count: {}, in: 'play', min: 3 },
+          {
+            any: [
+              // Short of cards while setting up or with no attack: keep one Dudunsparce in play as the draw engine.
+              {
+                all: [
+                  { any: [{ settingUp: true }, { canAttack: false }] },
+                  { count: 'Dudunsparce', in: 'play', min: 2 },
+                ],
+              },
+              // The user: the last one too when nothing can attack.
+              // shortcut: any Energy in hand counts as a possible attack, even one that wouldn't enable it.
+              {
+                all: [
+                  { canAttack: false },
+                  {
+                    count: ['Mist Energy', 'Bubbly Water Energy', 'Water Energy'],
+                    in: 'hand',
+                    max: 0,
+                  },
+                ],
+              },
+            ],
+          },
         ],
       },
-      note: 'The user: as the Lopunny pivot, or when the hand is short; keep one; mind the deck size',
+      note: 'The user: as the Lopunny pivot, or when the hand is short; keep one unless nothing can attack',
     },
   ],
   attacks: [
@@ -221,7 +277,12 @@ const lopunnyMain: DeckStrategy = {
 };
 
 /** The opponent's main attackers are Fighting (Mega Lucario, Garchomp): Lopunny is weak to them, Froslass is not. */
-const fightingMains: Condition = { count: { type: 'Fighting' }, in: 'remaining', of: 'opponent', main: true };
+const fightingMains: Condition = {
+  count: { type: 'Fighting' },
+  in: 'remaining',
+  of: 'opponent',
+  main: true,
+};
 
 const froslassMain: DeckStrategy = {
   ...lopunnyMain,

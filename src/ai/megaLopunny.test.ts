@@ -3,7 +3,14 @@ import { describe, it } from '../testGroup';
 import { applyAction } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { OPPONENT_DECKS } from '../opponents';
-import { advanceTo, mainState, makeMon, withActive, withBench, withHand } from '../engine/testUtils';
+import {
+  advanceTo,
+  mainState,
+  makeMon,
+  withActive,
+  withBench,
+  withHand,
+} from '../engine/testUtils';
 import type { GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction, choosePromotion } from './bot';
 import { planFor } from './plan';
@@ -21,7 +28,10 @@ function game(active: PokemonInPlay, bench: PokemonInPlay[]): GameState {
   state = withActive(state, 'bot', active);
   state = withBench(state, 'bot', bench);
   state = withHand(state, 'bot', []);
-  state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === 'Mega Lopunny')!.cards.slice(0, 30);
+  state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === 'Mega Lopunny')!.cards.slice(
+    0,
+    30,
+  );
   state.turnFlags.energyAttached = true;
   return withActive(state, 'player', mon('Mega Lucario ex'));
 }
@@ -53,6 +63,165 @@ describe('Mega Lopunny: Gale Thrust pivots', () => {
     expect(planFor(state, 'bot')?.attackers?.main).toEqual(['Mega Lopunny ex', 'Mega Froslass ex']);
   });
 
+  it("keeps a set-up Knock Out over Wally's Compassion", () => {
+    // 90 HP left on Lucario: Spiky Hopper's 160 takes it, and healing would take the Energy back.
+    const two = { energyCards: [named('Mist Energy'), named('Mist Energy')], damageCounters: 20 };
+    let state = game(mon('Mega Lopunny ex', two), [mon('Buneary')]);
+    state = withActive(state, 'player', mon('Mega Lucario ex', { damageCounters: 25 }));
+    state = withHand(state, 'bot', [named("Wally's Compassion")]);
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Attack', attackIndex: 1 });
+  });
+
+  it("plays Lucian into a big hand by the plan's rule, with a full hand of its own", () => {
+    let state = game(mon('Fan Rotom'), []);
+    state = withHand(state, 'bot', [named('Lucian'), ...Array(5).fill(named('Psyduck'))]);
+    state = withHand(state, 'player', Array(8).fill(named('Psyduck')));
+    state.turnFlags.supporterPlayed = false;
+    state.players.bot.bench = Array(5).fill(mon('Fan Rotom'));
+    expect(chooseAction(state, 'bot')).toMatchObject({
+      type: 'UseTrainer',
+      cardId: named('Lucian'),
+    });
+  });
+
+  it('retreats a damaged Lopunny they can Knock Out rather than chip with it', () => {
+    // Mega Brave's 270 takes the 130 HP left; 60 damage takes no Prize.
+    let state = game(mon('Mega Lopunny ex', { ...mist, damageCounters: 20 }), [mon('Dudunsparce')]);
+    state = withActive(
+      state,
+      'player',
+      mon('Mega Lucario ex', { energyCards: Array(2).fill('MEE-6') }),
+    );
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Retreat', benchIndex: 0 });
+  });
+
+  it('draws with its only Dudunsparce when nothing can attack', () => {
+    const state = game(mon('Fan Rotom'), [mon('Dudunsparce'), mon('Abra')]);
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseAbility', target: 0 });
+    // But never down to a lone Pokemon.
+    const alone = game(mon('Fan Rotom'), [mon('Dudunsparce')]);
+    expect(chooseAction(alone, 'bot')).not.toMatchObject({ type: 'UseAbility' });
+  });
+
+  it("puts Hero's Cape on a Benched Froslass", () => {
+    let state = game(mon('Fan Rotom'), [mon('Mega Froslass ex')]);
+    state = withHand(state, 'bot', [named("Hero's Cape")]);
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'AttachTool', target: 0 });
+  });
+
+  it("never discards Hero's Cape for Ultra Ball", () => {
+    // Only the Cape and one other card to pay with: Ultra Ball waits.
+    let state = game(mon('Dudunsparce'), [mon('Buneary')]);
+    state = withHand(state, 'bot', [named('Ultra Ball'), named("Hero's Cape"), named('Psyduck')]);
+    expect(chooseAction(state, 'bot')).not.toMatchObject({ cardId: named('Ultra Ball') });
+  });
+
+  it('gives a Froslass holding Mist its first Water', () => {
+    let state = game(mon('Fan Rotom'), [mon('Mega Froslass ex', mist), mon('Snorunt')]);
+    state = withHand(state, 'bot', [named('Water Energy')]);
+    state.turnFlags.energyAttached = false;
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'AttachEnergy', target: 0 });
+  });
+
+  it('holds Battle Cage against a Dragapult deck rather than pay Ultra Ball with it', () => {
+    let state = game(mon('Fan Rotom'), [mon('Buneary')]);
+    state.deckNames = { bot: 'Mega Lopunny', player: 'Dragapult' };
+    state = withActive(state, 'player', mon('Dragapult ex'));
+    state = withHand(state, 'bot', [
+      named('Ultra Ball'),
+      named('Battle Cage'),
+      named('Battle Cage'),
+    ]);
+    expect(chooseAction(state, 'bot')).not.toMatchObject({ cardId: named('Ultra Ball') });
+  });
+
+  it('keeps the Knock Out Resentful Refrain has over Lucian', () => {
+    let state = game(mon('Mega Froslass ex', { energyCards: [named('Water Energy')] }), [
+      mon('Buneary'),
+    ]);
+    state = withHand(state, 'bot', [named('Lucian')]);
+    state = withHand(state, 'player', Array(8).fill(named('Psyduck')));
+    state.turnFlags.supporterPlayed = false;
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Attack' });
+  });
+
+  it('benches nothing their counters can take toward their last 2 Prizes', () => {
+    let state = game(mon('Fan Rotom'), [mon('Mega Lopunny ex')]);
+    state.deckNames = { bot: 'Mega Lopunny', player: 'Dragapult' };
+    state = withActive(state, 'player', mon('Dragapult ex'));
+    state.players.player.prizes = state.players.player.prizes.slice(0, 2);
+    state = withHand(state, 'bot', [named('Abra')]);
+    expect(chooseAction(state, 'bot')).not.toMatchObject({ type: 'PlayBasicToBench' });
+  });
+
+  it('does not bring a doomed Lopunny back up when its Knock Out loses the game', () => {
+    const hurt = { ...mist, damageCounters: 20, tools: [named('Air Balloon')] };
+    let state = game(mon('Mega Lopunny ex', hurt), [mon('Dudunsparce'), mon('Fan Rotom')]);
+    state = withActive(
+      state,
+      'player',
+      mon('Mega Lucario ex', { energyCards: Array(2).fill('MEE-6') }),
+    );
+    state.players.player.prizes = state.players.player.prizes.slice(0, 2);
+    // It steps back behind Dudunsparce, which then stays: no Run Away Draw that brings Lopunny up again.
+    state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.active?.card.name).toBe('Dudunsparce');
+    const next = chooseAction(state, 'bot');
+    if (next.type === 'UseAbility') {
+      state = applyAction(state, next);
+      const up = choosePromotion(state, 'bot') as { benchIndex: number };
+      expect(state.players.bot.bench[up.benchIndex].card.name).toBe('Fan Rotom');
+    }
+  });
+
+  it('heals a Benched Mega while the Active one keeps its Knock Out', () => {
+    const two = { energyCards: Array(2).fill(named('Mist Energy')), damageCounters: 1 };
+    let state = game(mon('Mega Lopunny ex', two), [
+      mon('Mega Froslass ex', { damageCounters: 20 }),
+    ]);
+    state = withActive(state, 'player', mon('Mega Lucario ex', { damageCounters: 25 }));
+    state = withHand(state, 'bot', [named("Wally's Compassion")]);
+    state.turnFlags.supporterPlayed = false;
+    state = applyAction(state, chooseAction(state, 'bot'));
+    state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.bench[0].damageCounters).toBe(0);
+    expect(state.players.bot.active?.energyCards).toHaveLength(2);
+  });
+
+  it('plays Lucian out of a dead hand of 2 other cards', () => {
+    let state = game(mon('Fan Rotom'), [mon('Buneary')]);
+    state = withHand(state, 'bot', [
+      named('Lucian'),
+      named('Psyduck'),
+      named("Wally's Compassion"),
+    ]);
+    state.turnFlags.supporterPlayed = false;
+    state.players.bot.bench = Array(5).fill(mon('Buneary'));
+    expect(chooseAction(state, 'bot')).toMatchObject({
+      type: 'UseTrainer',
+      cardId: named('Lucian'),
+    });
+  });
+
+  it('lets Fan Rotom take the Knock Out it already has', () => {
+    const two = { energyCards: Array(2).fill(named('Mist Energy')) };
+    let state = game(mon('Fan Rotom', two), [mon('Mega Lopunny ex', two)]);
+    state = withActive(state, 'player', mon('Budew'));
+    state.stadium = named('Battle Cage');
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Attack' });
+  });
+
+  it('heals the Benched Lopunny before bringing it back up', () => {
+    const hurt = { ...mist, damageCounters: 20 };
+    let state = game(mon('Dudunsparce'), [mon('Mega Lopunny ex', hurt)]);
+    state = withHand(state, 'bot', [named("Wally's Compassion")]);
+    state.turnFlags.supporterPlayed = false;
+    state.turnFlags.energyAttached = false;
+    expect(chooseAction(state, 'bot')).toMatchObject({
+      type: 'UseTrainer',
+      cardId: named("Wally's Compassion"),
+    });
+  });
 
   it('pivots Lopunny up for 230 and puts a pivot in front between turns', () => {
     // Run Away Draw from the Active, then Lopunny is promoted (its 230 beats Dudunsparce's Land Crush).

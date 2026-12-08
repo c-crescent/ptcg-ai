@@ -257,7 +257,11 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
       },
     ],
     attacks: [{ pokemon: 'Fezandipiti ex', attack: 'Cruel Arrow', use: 'never' }],
-    keep: [{ card: "Lillie's Determination", when: { settingUp: true } }],
+    keep: [
+      // The user: Hero's Cape is never discarded.
+      { card: "Hero's Cape" },
+      { card: "Lillie's Determination", when: { settingUp: true } },
+    ],
     attach: [
       {
         card: { kind: 'Tool' },

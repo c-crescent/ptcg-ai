@@ -3,6 +3,7 @@ import { abilitiesActive, hasRuleBox } from '../engine/passives';
 import { other } from '../engine/actions';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { boardSlots, growsInto, isLateGame, isLiability } from './plan';
+import { benchCounterDamage } from './matchup';
 import { givesUpTheGame } from './prizeMap';
 import { holds } from './conditions';
 import { gustTarget, purposesOf, settingUp } from './situation';
@@ -113,7 +114,23 @@ export const mayBench = (
   me: PlayerId,
   plan: DeckStrategy,
   card: CardDef,
-): boolean =>
+): boolean => !winsByCounters(state, me, card) && mayExpose(state, me, plan, card);
+
+/**
+ * Their bench counters (Phantom Dive) would Knock it Out next turn, and with it and one more Prize (the Active, or
+ * a gust) they have all they need.
+ */
+const winsByCounters = (state: GameState, me: PlayerId, card: CardDef): boolean => {
+  const ruins = !!state.stadium && CARD_DB[state.stadium].name === 'Risky Ruins' ? 20 : 0;
+  return (
+    state.players[me].bench.length > 0 &&
+    state.players[other(me)].prizes.length <= (card.prizeValue ?? 1) + 1 &&
+    !(!!state.stadium && CARD_DB[state.stadium].name === 'Battle Cage') &&
+    (card.hp ?? 0) - ruins <= benchCounterDamage(state, me)
+  );
+};
+
+const mayExpose = (state: GameState, me: PlayerId, plan: DeckStrategy, card: CardDef): boolean =>
   !isLateGame(state) ||
   !isLiability(plan, card) ||
   // A deck that sets up all game (`keepBenching`) still benches these late while the opponent is far enough from

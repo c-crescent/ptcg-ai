@@ -16,6 +16,7 @@ import {
 } from '../engine/actions';
 import { isDeadCard } from './fodder';
 import { savedByHealing, threatTo } from './threat';
+import { knockOutNow } from './koPlan';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { attackBlock } from '../engine/lasting';
@@ -409,7 +410,12 @@ export function energyByRule(state: GameState, me: PlayerId, plan: DeckStrategy)
       for (const [index, pokemon] of spots.entries()) {
         if (!pokemon || !matches(plan, rule.to, pokemon.card.id)) continue;
         if (rule.spot && (index === 0) !== (rule.spot === 'active')) continue;
-        if (rule.upTo !== undefined && pokemon.energyCards.length >= rule.upTo) continue;
+        // The cap doesn't hold back the Energy that gives it a first attack (Water for a Froslass holding Mist).
+        const firstAttack = () =>
+          !hasEnergyToAttack(state, pokemon) &&
+          hasEnergyToAttack(state, { ...pokemon, energyCards: [...pokemon.energyCards, cardId] });
+        if (rule.upTo !== undefined && pokemon.energyCards.length >= rule.upTo && !firstAttack())
+          continue;
         if (attackBlock(state, pokemon) !== null) continue;
         const target = index === 0 ? 'active' : index - 1;
         if (canAttachEnergy(state, me, cardId, target)) {
@@ -813,7 +819,7 @@ export function planPicks(
     return [order[0].index];
   }
   if (choice.handler === 'wallysCompassion') {
-    const saved = savedByHealing(state, me);
+    const saved = savedByHealing(state, me, { benchOnly: knockOutNow(state, me) });
     const index = choice.options.findIndex(
       (option) => option.kind === 'pokemon' && option.slot === saved,
     );

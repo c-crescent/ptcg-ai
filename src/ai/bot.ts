@@ -59,7 +59,7 @@ import {
   shelter,
   stepAside,
 } from './handAttack';
-import { threatTo } from './threat';
+import { savedByHealing, threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import {
   abilitiesActive,
@@ -1648,6 +1648,16 @@ function playableTrainers(
       return !!plan && energySwitchMove(state, me, plan) !== null;
     }
     if (CARD_DB[id].name === 'Kieran' && !kieranHelps(state, me, plan)) return false;
+    // Healing the Active takes its Energy back too: with a Knock Out set up, only a Benched Mega is healed.
+    const { active } = state.players[me];
+    if (
+      CARD_DB[id].name === "Wally's Compassion" &&
+      set &&
+      active?.card.tags?.includes('Mega') &&
+      active.damageCounters &&
+      savedByHealing(state, me, { benchOnly: true }) === null
+    )
+      return false;
     // A card that costs discards waits until that many can be spared.
     if (!canSpare(state, me, rulesFor(plan), id) && !handLostAnyway(state, me, plan)) return false;
     if (searchForLater(state, me, plan, id)) return false;
@@ -1656,11 +1666,13 @@ function playableTrainers(
       trainerKind(CARD_DB[id]) === 'Stadium' ||
       (CARD_DB[id].name in TRAINER_EFFECTS &&
         !BOT_HOLDS.has(CARD_DB[id].name) &&
-        (BOT_PLAY_RULES[CARD_DB[id].name]?.(
-          state.players[me].hand.length - 1,
-          state.players[other(me)].hand.length,
-        ) ??
-          true))
+        // A plan with its own rule for the card says when, instead of the general one.
+        (plan?.uses?.some((rule) => rule.card === CARD_DB[id].name) ||
+          (BOT_PLAY_RULES[CARD_DB[id].name]?.(
+            state.players[me].hand.length - 1,
+            state.players[other(me)].hand.length,
+          ) ??
+            true)))
     );
   };
   return state.players[me].hand.filter(
@@ -1851,6 +1863,31 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   const canRetreat = retreatUnavailableReason(state, me, benchIndex) === null;
   if (chains && (!canRetreat || retreatCostOf(state, me, active!).cost > 0)) return chains;
   return canRetreat ? { type: 'Retreat', player: me, benchIndex } : null;
+}
+
+/**
+ * A damaged 3-Prize Pokemon they can Knock Out, taking no Prize by staying, retreats behind a 1-Prize one (one that
+ * can leave for free first, so it comes back up).
+ */
+function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  const { active, bench } = state.players[me];
+  if (!active?.damageCounters || prizeValue(state, active) < 3 || knockOutNow(state, me))
+    return null;
+  if (threatTo(state, me, active) < remainingHp(active, state)) return null;
+  const escapes = (p: PokemonInPlay) =>
+    Number(!!p.card.abilities?.some((a) => a.name === 'Run Away Draw' || a.name === 'Teleporter'));
+  const [front] = bench
+    .map((pokemon, index) => ({ pokemon, index }))
+    .filter(
+      ({ pokemon, index }) =>
+        prizeValue(state, pokemon) === 1 && retreatUnavailableReason(state, me, index) === null,
+    )
+    .sort(
+      (a, b) =>
+        escapes(b.pokemon) - escapes(a.pokemon) ||
+        sacrifice(state, me, plan, b.pokemon) - sacrifice(state, me, plan, a.pokemon),
+    );
+  return front ? { type: 'Retreat', player: me, benchIndex: front.index } : null;
 }
 
 /** The Bench slot of the `shield` fodder, when the Active is one it should go up for. */
@@ -2100,6 +2137,13 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   // A Benched attacker that hits harder moved up this turn (Gale Thrust) comes up, before a draw spends the Active.
   const pivot = plan ? pivotStep(state, me, plan) : null;
+  // A damaged Mega about to be brought back up is healed on the Bench first: its one Energy goes back on.
+  if (pivot?.type === 'UseAbility' && !state.turnFlags.energyAttached) {
+    const saved = savedByHealing(state, me, { benchOnly: true });
+    const waiting = typeof saved === 'number' ? state.players[me].bench[saved] : null;
+    const heal = waiting && waiting.energyCards.length <= 1 ? forWally(state, me) : null;
+    if (heal) return heal;
+  }
   if (pivot) return beforeLeaving(state, me, pivot);
 
   // Use any Ability that is available (they are free: using one does not end the turn). A draw waits for
@@ -2302,6 +2346,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   const out = plan ? drawerLeaves(state, me, plan) : null;
   if (out) return out;
+
+  const hide = plan ? hideDamaged(state, me, plan) : null;
+  if (hide) return beforeLeaving(state, me, hide);
 
   const fodder = plan && usableAttacks(state, me).length === 0 ? fodderSlot(state, me, plan) : null;
   const shielding = fodder === null ? null : chainsAction(state, me, fodder);
