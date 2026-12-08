@@ -526,13 +526,14 @@ body {
     transform: translateY(0) rotateX(1800deg) scale(1);
   }
 }
+/* The result shows only once the coin has landed (46% of coin-toss). */
 @keyframes coin-result {
   0%,
-  42% {
+  46% {
     opacity: 0;
     transform: scale(0.7);
   }
-  52%,
+  54%,
   92% {
     opacity: 1;
     transform: scale(1);

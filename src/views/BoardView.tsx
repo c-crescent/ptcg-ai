@@ -1415,7 +1415,9 @@ function CoinToss({
         className="anim-coin flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-200 to-amber-500 text-lg font-black text-amber-900 shadow-2xl ring-4 ring-amber-700/60"
         style={{ animationDelay: `${delay}ms` }}
       >
-        {result === 'heads' ? 'H' : 'T'}
+        <span className="anim-coin-result" style={{ animationDelay: `${delay}ms` }}>
+          {result === 'heads' ? 'H' : 'T'}
+        </span>
       </div>
       <div
         className="anim-coin-result mt-2 whitespace-nowrap text-center text-sm font-black uppercase tracking-[0.25em] text-amber-300 [text-shadow:0_2px_6px_rgba(0,0,0,0.9)]"
