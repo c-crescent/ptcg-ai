@@ -1,5 +1,5 @@
 import { keyAttacker, keyAttackThisTurn, supporterAttacks } from './keyAttack';
-import { CARD_DB } from '../cards/data';
+import { CARD_DB, CARD_LIST } from '../cards/data';
 import { isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 import { applyAction, attackUnavailableReason, canAttack, canPlayTrainer, other } from '../engine/actions';
 import { holds, matches } from './conditions';
@@ -127,7 +127,14 @@ export function gustTarget(
   )[0];
   if (!found || found.prizes <= now) return null;
   const wins = found.prizes >= prizesLeft;
-  const worth = wins || found.prizes >= 2;
+  const benched = state.players[other(me)].bench[found.benchSlot];
+  const worth =
+    wins ||
+    found.prizes >= 2 ||
+    // A gust for 1 Prize when the Active can't be Knocked Out, onto a Pokemon on its way to evolve (Drakloak, Dreepy)
+    (now === 0 &&
+      !!benched.card.subtypes?.some((t) => t === 'Basic' || t === 'Stage 1') &&
+      CARD_LIST.some((c) => c.evolvesFrom === benched.card.name));
   return worth ? { benchSlot: found.benchSlot, wins } : null;
 }
 

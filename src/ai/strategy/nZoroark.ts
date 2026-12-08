@@ -1,4 +1,3 @@
-import { exp } from '../exp';
 import type { BoardPiece, Condition, DeckStrategy, Preference } from './types';
 
 /** A Zoroark ex with the 2 Energy for Night Joker, or one short with an Energy in hand. */
@@ -91,40 +90,12 @@ const comboWanted: Condition = {
 };
 const COMBO = ["Black Belt's Training", 'Gravity Mountain', 'Binding Mochi'];
 
-/** Dragapult ex (320 HP) in the opponent's cards. */
-const againstDragapult: Condition = { count: 'Dragapult ex', in: 'remaining', of: 'opponent' };
-/**
- * No big Pokemon in the opponent's cards (nothing of 250 HP or more: the Alakazam and Typhlosion decks).
- */
-const smallDeck: Condition = {
-  count: { kind: 'Pokemon', hp: { min: 250 } },
-  in: 'remaining',
-  of: 'opponent',
-  max: 0,
-};
 /**
  * N's Zekrom, the copy source (Rampaging Thunder for the 250, which locks the Zoroark; Shred through effects): once a
- * Zoroark ex is in play, and from the start against Alakazam, Dragapult, Mega Lucario ex and small decks.
+ * Zoroark ex is in play, and from the start against Alakazam. Against Dragapult, Mega Lucario and small decks it
+ * waits for a Zoroark ex too (self-play: better than benching it from the start).
  */
-const zekromWanted: Condition = {
-  any: [
-    againstAlakazam,
-    {
-      all: [
-        {
-          any: [
-            againstDragapult,
-            smallDeck,
-            { count: 'Mega Lucario ex', in: 'remaining', of: 'opponent' },
-          ],
-        },
-        // Against Dragapult, Mega Lucario and small decks, Zekrom waits for a Zoroark ex (not benched from the start)
-        { not: { exp: () => exp('zoroZekromWaits') } },
-      ],
-    },
-    { count: "N's Zoroark ex", in: 'play' },
-  ],
-};
+const zekromWanted: Condition = { any: [againstAlakazam, { count: "N's Zoroark ex", in: 'play' }] };
 
 /**
  * Budew against Budew: both sides lock Items with Itchy Pollen, 10 a turn. Munkidori's Adrena-Brain moves the
@@ -147,8 +118,17 @@ const fezDig: Condition = {
   ],
 };
 
-/** The user: Budew is only benched early. */
-const budewEarly: Condition = { turn: { max: 2 } };
+/** The user: Budew is only benched early. Self-play: never benched at all (only a starting Active), so this never holds. */
+const budewEarly: Condition = { not: { turn: { min: 0 } } };
+
+/** Pecharunt ex (Chains, 2 Prizes on the Bench): once a Zoroark ex is in play and the Active can't attack. */
+const pecharuntWanted: Condition = {
+  all: [
+    { count: "N's Zoroark ex", in: 'play' },
+    // Only when the Active can't attack (Chains then brings a Zoroark ex in)
+    { canAttack: false },
+  ],
+};
 
 const zekromPiece: BoardPiece = {
   card: "N's Zekrom",
@@ -164,7 +144,7 @@ const copiersAndPecharunt: BoardPiece[] = [
   zekromPiece,
   {
     card: 'Pecharunt ex',
-    when: { count: "N's Zoroark ex", in: 'play' },
+    when: pecharuntWanted,
     note: 'the user: Chains, part of the ideal Bench',
   },
   thirdZoroark,
@@ -235,7 +215,7 @@ export const nZoroark: DeckStrategy = {
     { card: 'Budew', when: budewEarly },
     {
       card: 'Pecharunt ex',
-      when: { any: [{ late: true }, { count: "N's Zoroark ex", in: 'play' }] },
+      when: { any: [{ late: true }, pecharuntWanted] },
     },
   ],
   shield: { guard: ["N's Zekrom", "N's Zoroark ex"], fodder: "N's Zorua" },
@@ -312,8 +292,8 @@ export const nZoroark: DeckStrategy = {
       when: {
         all: [
           { not: { stadium: "N's Castle" } },
+          // As soon as a Zoroark ex is in play, not only when the Active can't attack (self-play)
           { count: "N's Zoroark ex", in: 'play' },
-          { canAttack: false },
         ],
       },
     },
@@ -420,6 +400,18 @@ export const nZoroark: DeckStrategy = {
     target: [{ card: { ex: true } }],
     search: [
       { card: 'Fezandipiti ex', first: true, when: fezDig },
+      // N's Zekrom stuck Active with a Zoroark ex ready: Pecharunt ex is searched first (Chains brings it in)
+      {
+        card: 'Pecharunt ex',
+        first: true,
+        when: {
+          all: [
+            { count: "N's Zekrom", in: 'active' },
+            zoroarkReady,
+            { not: { count: 'Pecharunt ex', in: 'play' } },
+          ],
+        },
+      },
       // The early goal: 3 Zoroark ex on turn 2. With a Zorua waiting, Ultra Ball takes its Zoroark ex, and a search
       // for Items (Secret Box) takes the Ultra Ball that finds it.
       {
@@ -540,6 +532,16 @@ export const nZoroark: DeckStrategy = {
     ],
     // Kept through discards while setting up: the Zoroark ex a Zorua waits for, and one Lillie's Determination.
     keep: [
+      // Pecharunt ex is kept through discards while N's Zekrom is stuck Active (Chains is its way out)
+      {
+        card: 'Pecharunt ex',
+        when: {
+          all: [
+            { count: "N's Zekrom", in: 'active' },
+            { not: { count: 'Pecharunt ex', in: 'play' } },
+          ],
+        },
+      },
       ...COMBO.map((card) => ({ card, when: comboWanted })),
       // The only Zekrom: Night Joker's copy source (Trade threw it away).
       {

@@ -7,7 +7,7 @@ import { divergesAt, playTraced } from './record';
 function playWith(switches: string[], index: number, replay?: Parameters<typeof playTraced>[4]) {
   const before = setSwitches(switches);
   try {
-    return playTraced('N Zoroark', 'Mega Lucario', index, 1000, replay);
+    return playTraced('Mega Lopunny', 'Mega Lucario', index, 1000, replay);
   } finally {
     setSwitches(before);
   }
@@ -16,14 +16,19 @@ function playWith(switches: string[], index: number, replay?: Parameters<typeof 
 describe('self-play skips and replays what a switch cannot change', () => {
   it('replays a baseline game up to the first read of the added switch, and gets the whole game', () => {
     forgetLoadReads();
-    const base = playWith([], 0);
-    const at = divergesAt(base.trace, ['zoroZekromWaits']);
+    // The first game that reads the switch (any switch read at decision time does)
+    const index =
+      [...Array(10).keys()].find(
+        (i) => divergesAt(playWith([], i).trace, ['gearAfterShuffle']) < Infinity,
+      ) ?? 0;
+    const base = playWith([], index);
+    const at = divergesAt(base.trace, ['gearAfterShuffle']);
     // (Read when it decides, not when the strategy loads.)
     expect(at).toBeGreaterThanOrEqual(base.trace.setup[1]);
     expect(at).not.toBe(AT_LOAD);
     expect(at).toBeLessThan(Infinity);
-    const whole = playWith(['zoroZekromWaits'], 0);
-    const replayed = playWith(['zoroZekromWaits'], 0, { trace: base.trace, liveFrom: at });
+    const whole = playWith(['gearAfterShuffle'], index);
+    const replayed = playWith(['gearAfterShuffle'], index, { trace: base.trace, liveFrom: at });
     expect(replayed.rec).toEqual(whole.rec);
     expect(replayed.trace).toEqual(whole.trace);
   });

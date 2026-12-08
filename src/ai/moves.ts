@@ -409,6 +409,7 @@ export function energyByRule(state: GameState, me: PlayerId, plan: DeckStrategy)
         if (!pokemon || !matches(plan, rule.to, pokemon.card.id)) continue;
         if (rule.spot && (index === 0) !== (rule.spot === 'active')) continue;
         if (rule.upTo !== undefined && pokemon.energyCards.length >= rule.upTo) continue;
+        if (attackBlock(state, pokemon) !== null) continue;
         const target = index === 0 ? 'active' : index - 1;
         if (canAttachEnergy(state, me, cardId, target)) {
           return { type: 'AttachEnergy', player: me, cardId, target };
@@ -771,10 +772,11 @@ export function planPicks(
         const pokemon = state.players[me].bench[option.slot];
         const rank = attackerRank(plan, pokemon.card.name);
         const goal = energyGoal(state, plan, pokemon);
-        return rank !== null && goal?.short ? { index, rank } : null;
+        const blocked = Number(attackBlock(state, pokemon) !== null);
+        return rank !== null && goal?.short ? { index, rank, blocked } : null;
       })
-      .filter((entry): entry is { index: number; rank: 0 | 1 } => entry !== null)
-      .sort((a, b) => a.rank - b.rank);
+      .filter((entry): entry is { index: number; rank: 0 | 1; blocked: number } => entry !== null)
+      .sort((a, b) => a.blocked - b.blocked || a.rank - b.rank);
     if (ready.length > 0) return [ready[0].index];
     // Otherwise to one on the way to an attacker (Zorua), not to a Pokemon that never attacks (N's Zekrom, the copy
     // source of Night Joker).
@@ -888,7 +890,20 @@ function bestCounterTarget(targets: CounterTarget[], left: number): number | nul
 /** The damage the bot's Active could still do this turn with its best usable attack (0 if none). */
 function attackStillToCome(state: GameState, me: PlayerId): number {
   if (state.turnFlags.attacked) return 0;
-  return Math.max(0, ...usableAttacks(state, me).map((entry) => entry.attack.damage ?? 0));
+  return Math.max(
+    0,
+    ...usableAttacks(state, me).map((entry) =>
+      // Night Joker counts the damage of the Benched N's attacks it copies (it prints 0)
+      entry.attack.name === 'Night Joker'
+        ? Math.max(
+            0,
+            ...state.players[me].bench
+              .filter((pokemon) => pokemon.card.name.startsWith("N's "))
+              .flatMap((pokemon) => (pokemon.card.attacks ?? []).map((a) => a.damage ?? 0)),
+          )
+        : (entry.attack.damage ?? 0),
+    ),
+  );
 }
 
 function counterTargets(

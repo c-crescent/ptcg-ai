@@ -83,6 +83,7 @@ export const SUPPORTED = [
   'attackerWaiting',
   'opponentKnocksOut',
   'handSize',
+  'benchSpace',
   'prizesLeft',
   'energyOn',
   'benchSnipers',
@@ -206,6 +207,10 @@ export function holds(
   if ('handSize' in when) {
     const side = when.of === 'opponent' ? other(me) : me;
     return within(state.players[side].hand.length, when.handSize);
+  }
+  if ('benchSpace' in when) {
+    const side = state.players[when.of === 'opponent' ? other(me) : me];
+    return within(side.benchLimit - side.bench.length, when.benchSpace);
   }
   if ('opponentAceSpecUsed' in when)
     return opponentAceSpecUsed(state, me) === when.opponentAceSpecUsed;

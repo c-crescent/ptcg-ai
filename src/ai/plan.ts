@@ -1,6 +1,7 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { attackCostOf, effectiveHp, energyFrom, energyOn, ownerOf } from '../engine/passives';
 import { remainingHp } from '../engine/damage';
+import { attackBlock } from '../engine/lasting';
 import { handAbilityName } from '../engine/abilities';
 import { canEvolve, canPayCost } from '../engine/actions';
 import type {
@@ -469,11 +470,14 @@ export function attackerEnergy(
         : 1;
       // How far from its dearest attack (Phantom Dive, not Jet Headbutt) it is after this Energy.
       const dearest = Math.max(...goal.costs.map((cost) => shortfall(then, cost)));
+      // Energy goes first to one that can attack this turn (not a Zoroark ex just after Rampaging Thunder)
+      const blocked = attackBlock(state, pokemon) !== null ? 1 : 0;
       const order = plan.keyAttack
         ? // A deck with a key attack completes one attacker before starting another (not Fire on one
           // Drakloak and Psychic on the other).
-          [first, typed, goal.rank, dearest, goal.evolved ? 0 : 1, target === 'active' ? 0 : 1]
+          [blocked, first, typed, goal.rank, dearest, goal.evolved ? 0 : 1, target === 'active' ? 0 : 1]
         : [
+            blocked,
             first,
             typed,
             goal.rank,

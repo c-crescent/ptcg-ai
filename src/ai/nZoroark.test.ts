@@ -551,15 +551,18 @@ describe("Janine's Secret Art", () => {
     expect(holds(state, 'bot', nZoroark, rule.when!)).toBe(false);
   });
 
-  it('wants the Zekrom from the start against Dragapult, else once a Zoroark ex is out', () => {
+  it('waits for a Zoroark ex before the Zekrom, against Dragapult too', () => {
     const rule = nZoroark.benchOnly!.find((r) => r.card === "N's Zekrom")!.when!;
     const against = (card: string) => {
       const state = withActive(board([], 2), 'bot', mon("N's Zorua", 0));
       state.deckLists = { player: [named(card).id], bot: [] };
       return state;
     };
-    expect(holds(against('Dragapult ex'), 'bot', nZoroark, rule)).toBe(true);
+    expect(holds(against('Dragapult ex'), 'bot', nZoroark, rule)).toBe(false);
     expect(holds(against('Mega Excadrill ex'), 'bot', nZoroark, rule)).toBe(false);
+    const out = against('Dragapult ex');
+    out.players.bot.bench = [mon("N's Zoroark ex", 0)];
+    expect(holds(out, 'bot', nZoroark, rule)).toBe(true);
   });
 });
 

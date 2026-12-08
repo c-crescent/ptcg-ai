@@ -134,7 +134,8 @@ describe('setting up', () => {
         active: mon(LUCARIO, 2),
         bench: [mon(MAKUHITA)],
         hand: [HARIYAMA],
-        theirBench: [dummy(200, { prizeValue })],
+        // (A name nothing evolves from: a gust onto an evolving 1-Prize Pokemon is worth it.)
+        theirBench: [dummy(200, { prizeValue, name: 'Test Dummy' })],
       });
     expect(gust(1).type).not.toBe('Evolve');
     expect(gust(2)).toMatchObject({ type: 'Evolve', cardId: HARIYAMA });

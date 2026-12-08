@@ -1705,7 +1705,7 @@ function nextAbility(
   { gated = true, onlyActive = false } = {},
 ): Action | null {
   const player = state.players[me];
-  const found: { action: Action; kind: AbilityKind }[] = [];
+  const found: { action: Action; kind: AbilityKind; name: string }[] = [];
   // An Evolution search waits for the Basics it evolves from (Poffin, Trolley, a Basic in hand), so it sees them.
   const basicsComing =
     gated &&
@@ -1743,11 +1743,18 @@ function nextAbility(
         found.push({
           action: { type: 'UseAbility', player: me, target, abilityIndex: index },
           kind: abilityKind(ability),
+          name: ability.name,
         });
       }
     }
   }
-  const first = found.find((entry) => entry.kind !== 'draw');
+  const drawFound = found.some((entry) => entry.kind === 'draw');
+  const first = found.find(
+    (entry) =>
+      entry.kind !== 'draw' &&
+      // Adrena-Brain waits for the turn's draw Abilities (Trade may draw the boost that makes a Knock Out with it)
+      !(drawFound && entry.name === 'Adrena-Brain'),
+  );
   if (first) return first.action;
   if (found.length === 0) return null;
   // With Boss's Orders held and their one attacker line on the Bench, draw before another Supporter is spent: the
@@ -1886,6 +1893,8 @@ function stepOut(state: GameState, me: PlayerId, action: Action): Action | null 
   if (prizeValue(state, active) < left) return null;
   if (threatTo(state, me, active) < remainingHp(active, state)) return null;
   if (action.type === 'Attack' && applyAction(state, action).winner === me) return null;
+  // The Active worth their last Prizes attacks rather than step out (it doesn't give up a 250 hit to save itself)
+  if (action.type === 'Attack') return null;
   // (The one that stands up best to them, of those they can't end it with.)
   const spare = (pokemon: PokemonInPlay) =>
     remainingHp(pokemon, state) - threatTo(state, me, pokemon);
