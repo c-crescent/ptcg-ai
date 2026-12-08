@@ -291,6 +291,8 @@ const opening: DeckStrategy = {
         when: { any: (['play', 'hand', 'deck'] as const).map((zone) => clefairyIn(zone)) },
       },
       { card: 'Area Zero Underdepths' },
+      // Ultra Ball gives up other cards before Crispin and Energy Switch (self-play vs N Zoroark: +1.0 +-1.7).
+      { card: ['Crispin', 'Energy Switch'] },
     ],
     discard: [
       { card: 'Talonflame ex', when: { turn: { min: 3 } } },
