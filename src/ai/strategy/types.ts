@@ -395,6 +395,12 @@ export interface DeckStrategy {
   promoteUnreadyMain?: boolean;
   /** While `when` holds, this attacker (or each of these) gets Energy first (only a Knock Out now by a main attacker goes ahead). */
   lead?: Lead | Lead[];
+  /**
+   * Attackers that hit harder the turn they move from the Bench to the Active Spot (Gale Thrust). The bot pivots
+   * them up by a retreat or an escaping Ability (Run Away Draw, Teleporter), and between turns puts a pivot in
+   * front of them (see `pivot.ts`).
+   */
+  movedUpAttackers?: CardName[];
   /** Who does the attacking. */
   attackers?: { main: CardName[]; secondary?: CardName[] };
   /**

@@ -153,6 +153,7 @@ import {
   mayLinger,
 } from './moves';
 import { celebiStep, ogerponPromotion, solarChoice, solarStep } from './solar';
+import { pivotPromotion, pivotStep } from './pivot';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
 import {
@@ -324,9 +325,17 @@ function searchScore(
   // A search by an Ability (Genesect ex's) follows `evolutionSearch` to the letter: ahead of the card the turn is
   // waiting on, and whether or not there is anything to evolve yet.
   const byAbility = ABILITY_NAMES.has(source);
-  // The one card the turn is waiting on comes before everything else.
-  if (!(byAbility && plan.evolutionSearch) && neededCard(state, me, plan)?.finds(cardId))
-    return -300;
+  const preferredAt = () =>
+    (plan.priorities?.search ?? []).findIndex(
+      (entry) =>
+        fromHere(entry) && matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
+    );
+  // The one card the turn is waiting on comes before everything else. Between cards that all meet it (any
+  // Energy), the plan's search order: Bubbly Water for a Froslass, not the Mist that comes first in the deck.
+  if (!(byAbility && plan.evolutionSearch) && neededCard(state, me, plan)?.finds(cardId)) {
+    const at = preferredAt();
+    return -300 + (at >= 0 ? at : 99) / 1000;
+  }
   // Evolutions in the plan's order, each copy in hand or in play filling one of its places. Only once what it
   // evolves from is in play or in hand: otherwise the Basics come first and the evolution has nowhere to go.
   const side = state.players[me];
@@ -386,10 +395,7 @@ function searchScore(
   ) {
     return plan.energyAfterBoard + 0.5;
   }
-  const preferred = (plan.priorities?.search ?? []).findIndex(
-    (entry) =>
-      fromHere(entry) && matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
-  );
+  const preferred = preferredAt();
   if (preferred >= 0 && !held) return preferred - 100;
   if (card.supertype !== 'Pokemon') return otherScore(state, me, cardId);
   // Taken to the hand, so that playing it gets the Ability the plan needs.
@@ -1268,11 +1274,14 @@ function benchFirst(
 function strongerAttack(state: GameState, me: PlayerId, cardId: string): boolean {
   const active = state.players[me].active;
   if (!active) return false;
+  // The damage it would really do, not the printed number: Fan Rotom's Assault Landing does nothing with no Stadium.
   const best = (energy: ReturnType<typeof energyOn>) =>
     Math.max(
       -1,
       ...(active.card.attacks ?? []).map((attack) =>
-        canPayCost(energy, attackCostOf(state, active, attack)) ? attack.damage : -1,
+        canPayCost(energy, attackCostOf(state, active, attack))
+          ? estimateAttackDamage(state, me, { attack, source: active }, 'active') || -1
+          : -1,
       ),
     );
   const now = energyOn(state, active);
@@ -1290,6 +1299,10 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
   // Mega Venusaur: an Ogerpon that Knocks Out next turn goes up ahead of the plan's Celebi.
   const ogerpon = planFor(state, me)?.deck === 'Mega Venusaur' ? ogerponPromotion(state, me) : null;
   if (ogerpon !== null) return { type: 'Promote', player: me, benchIndex: ogerpon };
+  // A moved-up attacker (Mega Lopunny ex): whoever hits best now, or a pivot in front of it between turns.
+  const plan = planFor(state, me);
+  const pivot = plan ? pivotPromotion(state, me, plan) : null;
+  if (pivot !== null) return { type: 'Promote', player: me, benchIndex: pivot };
   let best = 0;
   bench.forEach((_, index) => {
     if (promotionScore(state, me, index) > promotionScore(state, me, best)) best = index;
@@ -1719,11 +1732,11 @@ function nextAbility(
         !(basicsComing && /search your deck for[^.]*Evolution/i.test(ability.effect)) &&
         (!onlyActive || worksOnlyActive(ability)) &&
         mayUseAbility(state, me, rulesFor(plan), pokemon!) &&
-        // (An Active that shuffles itself away with nothing on the Bench loses the game: Dudunsparce's Run Away Draw.)
+        // (An Active that shuffles itself away with nothing on the Bench loses the game: Run Away Draw, Teleporter.)
         !(
           target === 'active' &&
           player.bench.length === 0 &&
-          /shuffle this Pok[eé]mon/i.test(ability.effect)
+          /shuffle (this Pok[eé]mon|it and all attached)/i.test(ability.effect)
         ) &&
         abilityUnavailableReason(state, me, target, index) === null
       ) {
@@ -2065,6 +2078,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
       }
     }
   }
+
+  // A Benched attacker that hits harder moved up this turn (Gale Thrust) comes up, before a draw spends the Active.
+  const pivot = plan ? pivotStep(state, me, plan) : null;
+  if (pivot) return beforeLeaving(state, me, pivot);
 
   // Use any Ability that is available (they are free: using one does not end the turn). A draw waits for
   // the searches still to play; the one before the attack leaves that out.

@@ -1,7 +1,7 @@
 import { keyAttacker, keyAttackThisTurn, supporterAttacks } from './keyAttack';
 import { CARD_DB } from '../cards/data';
 import { isBasicEnergy, isBasicPokemon } from '../engine/helpers';
-import { applyAction, attackUnavailableReason, canAttack, other } from '../engine/actions';
+import { applyAction, attackUnavailableReason, canAttack, canPlayTrainer, other } from '../engine/actions';
 import { holds, matches } from './conditions';
 import { savedByHealing } from './threat';
 import { remainingHp } from '../engine/damage';
@@ -20,6 +20,7 @@ import {
 import { targetEase } from './prizeMap';
 import { snipes } from './matchup';
 import { GENERAL_STRATEGY } from './strategy/general';
+import { exp } from './exp';
 import type { DeckStrategy, Purpose } from './strategy/types';
 
 /**
@@ -297,6 +298,29 @@ const costsDiscards = (cardId: string) => CARD_DB[cardId].name in DISCARD_COST;
 const handOrder = (cardId: string) =>
   isSupporter(cardId) ? 2 : purposesOf(cardId).includes('shuffleDraw') ? 1 : 0;
 
+/** An Item that only finds a Supporter (Pokégear 3.0): "Search your deck for a Supporter", "You may reveal a Supporter". */
+const findsOnlySupporter = (cardId: string) =>
+  !!CARD_DB[cardId].subtypes?.includes('Item') &&
+  /(Search your deck for|You may reveal) a Supporter card/i.test(CARD_DB[cardId].text ?? '');
+
+/**
+ * A Supporter finder played ahead of the turn's hand-shuffling Supporter (Lillie's Determination) is spent for
+ * nothing: its Supporter can't be played this turn and goes back with the hand. Held, it goes back too and can be
+ * drawn again. Not when a gust would take Prizes (it may find the Boss's Orders).
+ */
+function supporterFinderLost(state: GameState, me: PlayerId, hand: string[], cardId: string) {
+  if (!findsOnlySupporter(cardId) || state.turnFlags.supporterPlayed) return false;
+  const shuffler = hand.some(
+    (id) =>
+      isSupporter(id) &&
+      purposesOf(id).includes('shuffleDraw') &&
+      canPlayTrainer(state, me, id) &&
+      trainerPriority(state, me, id, true) !== null,
+  );
+  // Pokégear 3.0 and the like wait for the turn's hand shuffle (Lillie's), which takes them back into the deck.
+  return shuffler && !gustTarget(state, me) && exp('gearAfterShuffle');
+}
+
 /** The order to play Trainers in: Items first (a new hand would lose them), each by what is called for. */
 export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): string[] {
   const plan = planFor(state, me);
@@ -305,6 +329,7 @@ export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): 
     !!plan && state.players[me].hand.some((id) => supporterAttacks(state, me, plan, id));
   return hand
     .filter((cardId) => !holding || !purposesOf(cardId).includes('shuffleDraw'))
+    .filter((cardId) => !supporterFinderLost(state, me, hand, cardId))
     .flatMap((cardId) => {
       const priority = trainerPriority(state, me, cardId, true);
       return priority === null ? [] : [{ cardId, priority }];

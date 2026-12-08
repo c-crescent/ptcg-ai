@@ -3,6 +3,7 @@ import { basicBox } from './basicBox';
 import { dragapult } from './dragapult';
 import { garchomp } from './garchomp';
 import { megaExcadrill } from './megaExcadrill';
+import { megaLopunny } from './megaLopunny';
 import { megaLucario } from './megaLucario';
 import { megaRayquaza } from './megaRayquaza';
 import { megaVenusaur } from './megaVenusaur';
@@ -28,11 +29,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
     attackers: { main: [], secondary: [] },
   },
   megaExcadrill,
-  {
-    deck: 'Mega Lopunny',
-    board: [],
-    attackers: { main: [], secondary: [] },
-  },
+  megaLopunny,
   megaLucario,
   megaRayquaza,
   megaVenusaur,
