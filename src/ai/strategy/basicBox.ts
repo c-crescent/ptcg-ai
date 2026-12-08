@@ -191,7 +191,6 @@ const opening: DeckStrategy = {
     { card: CLEFAIRY, when: { any: [clefairyMatchup, kangDown] } },
     { card: WELLSPRING, when: { any: [pump, wide] } },
     { card: 'Talonflame ex', when: talonEarly },
-    { card: 'Fezandipiti ex', needed: true, when: { knockedOutLastTurn: true } },
     {
       card: 'Passimian',
       when: { count: { weakness: 'Fighting', ex: true }, in: 'play', of: 'opponent' },
@@ -201,7 +200,6 @@ const opening: DeckStrategy = {
   manualAttach: { first: 'Grass Energy', spare: [KANG, TEAL, CLEFAIRY] },
   // The user: Teal Mask (3 Grass for little) isn't built up, and isn't a liability for that.
   liabilities: ['Meowth ex', 'Fezandipiti ex'],
-  noWastedEnergy: true,
   // The user: Night Stretcher recovers the matchup's attacker, or key Energy.
   recover: [
     { card: BOLT, when: boltMatchup },
@@ -213,15 +211,12 @@ const opening: DeckStrategy = {
   switchForKnockOut: true,
   // Against Mega Rayquaza, Raging Bolt ex comes from the hand to the Bench and up, for a Knock Out worth 2+ Prizes.
   benchForKnockOut: { cards: [BOLT], when: vsRayquaza },
-  retreatLastPrizes: true,
   drawAmongLiabilities: true,
   energySwitch: true,
   energyForKnockOut: true,
   drawer: KANG,
   drawerPays: true,
-  guardLastPrizes: true,
   trimOwnStadium: true,
-  searchOnlyToUse: true,
   vernier: true,
   attach: [{ card: "Lillie's Pearl", to: CLEFAIRY }],
   uses: [
@@ -296,7 +291,6 @@ const opening: DeckStrategy = {
     ],
     discard: [
       { card: 'Talonflame ex', when: { turn: { min: 3 } } },
-      { card: 'Meowth ex', when: { not: { settingUp: true } } },
     ],
   },
 };

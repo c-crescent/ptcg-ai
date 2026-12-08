@@ -238,7 +238,6 @@ export const nZoroark: DeckStrategy = {
       when: { any: [{ late: true }, { count: "N's Zoroark ex", in: 'play' }] },
     },
   ],
-  guardLastPrizes: true,
   shield: { guard: ["N's Zekrom", "N's Zoroark ex"], fodder: "N's Zorua" },
 
   // Zekrom is the copy source on the Bench: never powered by hand. Night Joker needs 2.
@@ -588,11 +587,7 @@ export const nZoroark: DeckStrategy = {
         when: { not: { count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' } },
       },
       { card: "N's Castle", when: { stadium: "N's Castle" } },
-      // The user: Meowth ex in hand is dead weight once the Supporters it fetches are in hand, a better Trade discard than a Stadium.
-      { card: 'Meowth ex', when: { not: { settingUp: true } } },
-      { card: 'Buddy-Buddy Poffin', when: { not: { settingUp: true } } },
       { card: 'Ultra Ball', when: { not: { settingUp: true } } },
-      { card: 'Poké Pad', when: { not: { settingUp: true } } },
     ],
   },
 };

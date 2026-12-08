@@ -9,6 +9,11 @@ export const DAMAGED_SHARE = 0.5;
 /** The early game, for what is done differently then: the bot's first 3 turns. */
 const early: Condition = { turn: { max: 3 } };
 
+/** Judge as a draw: our hand is down to 5 cards and holds no Lillie's Determination. */
+const judgeDraws: Condition = {
+  all: [{ handSize: { max: 5 } }, { not: { count: "Lillie's Determination", in: 'hand' } }],
+};
+
 /** The order of play and the preferences every deck follows. Filled in as the instructions are given. */
 export const GENERAL_STRATEGY: GeneralStrategy = {
   sequence: [],
@@ -48,6 +53,9 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
           ],
         },
       },
+      // Spent once the board is set up: Meowth ex's Supporter and the Basics' searches.
+      { card: 'Meowth ex', when: { not: { settingUp: true } } },
+      { card: ['Buddy-Buddy Poffin', 'Poké Pad'], when: { not: { settingUp: true } } },
     ],
   },
   attach: [],
@@ -116,10 +124,13 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
         any: [
           { handSize: { min: 6 }, of: 'opponent' },
           { all: [{ canAttack: false }, { count: { kind: 'Basic Energy' }, in: 'hand', max: 0 }] },
+          judgeDraws,
         ],
       },
       note: "When no better Supporter presents itself and the opponent's hand is large, or when the bot's own hand can't make an attack (no attack now, no Basic Energy in hand): a new 4 beats a dead hand.",
     },
+    // As a draw into a small hand of our own (Dragapult's rule, measured +1.2 there against Mega Lucario).
+    { card: 'Judge', use: 'prefer', when: judgeDraws },
     { card: 'Judge', use: 'fallback' },
     {
       card: "Ciphermaniac's Codebreaking",
@@ -189,5 +200,75 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     Surfer: ['switch', 'draw'],
     "Ethan's Adventure": ['search', 'energy'],
     'Redeemable Ticket': ['prizes'],
+  },
+  defaults: {
+    uses: [
+      {
+        card: 'Special Red Card',
+        use: 'only',
+        when: { any: [{ handSize: { min: 6 }, of: 'opponent' }, { canKnockOut: 'any' }] },
+        note: 'Into a loaded hand, or right before a Prize to stop their recovery',
+      },
+      {
+        card: 'Night Stretcher',
+        use: 'only',
+        when: {
+          any: [
+            { recoveryBuilds: true },
+            { recoveryAttacks: true },
+            {
+              all: [
+                { energyAttached: false },
+                { count: { kind: 'Energy' }, in: 'hand', max: 0 },
+                { count: { kind: 'Basic Energy' }, in: 'discard' },
+              ],
+            },
+          ],
+        },
+        note: "A Pokemon that fills the board now, the key attack's card, or Energy for the turn's attachment",
+      },
+      { card: "Lillie's Determination", use: 'prefer', when: { settingUp: true } },
+      { card: 'Cyrano', use: 'prefer', when: { settingUp: true } },
+      {
+        card: 'Battle Cage',
+        use: 'only',
+        when: {
+          all: [
+            { not: { stadium: 'Battle Cage' } },
+            { any: [{ benchCountersThreaten: true }, { stadiumOwner: 'opponent' }] },
+          ],
+        },
+        note: 'Against Bench damage counters, or to replace their Stadium',
+      },
+    ],
+    // Left out for a deck that attacks with Fezandipiti ex (see `withDefaults`).
+    benchOnly: [
+      {
+        card: 'Fezandipiti ex',
+        needed: true,
+        when: { knockedOutLastTurn: true },
+        note: 'Flip the Script draws only after a Knock Out',
+      },
+      {
+        card: 'Genesect',
+        when: {
+          all: [{ opponentAceSpecUsed: false }, { count: { kind: 'Tool' }, in: 'hand' }] },
+        note: 'ACE Nullifier needs a Tool, and only until their ACE SPEC is used',
+      },
+    ],
+    attacks: [{ pokemon: 'Fezandipiti ex', attack: 'Cruel Arrow', use: 'never' }],
+    keep: [{ card: "Lillie's Determination", when: { settingUp: true } }],
+    attach: [
+      {
+        card: { kind: 'Tool' },
+        to: 'Genesect',
+        upTo: 1,
+        reserves: false,
+        when: { opponentAceSpecUsed: false },
+        note: 'Any Tool turns on ACE Nullifier',
+      },
+    ],
+    // Budew's Itchy Pollen early, not for more than 1 Energy of retreat.
+    earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
   },
 };

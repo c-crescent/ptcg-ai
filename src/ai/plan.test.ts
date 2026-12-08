@@ -73,7 +73,7 @@ describe('what a plan is made of', () => {
 
   it('is absent for a deck with nothing written, or an unknown one', () => {
     const state = turn(mon('Riolu'), [], []);
-    expect(planFor(state, 'bot')).toBe(lucario);
+    expect(planFor(state, 'bot')).toMatchObject({ deck: lucario.deck });
     expect(planFor(state, 'player')).toBeNull();
   });
 });
@@ -125,6 +125,8 @@ describe('liabilities late in the game', () => {
         // (Shaymin is only worth a place against a deck that can hit the Bench.)
         state.players.player.active = makeMon(cardNamed('Cacturne', 'Linear Attack'));
         state.players.bot.hand = [shaymin.id];
+        // (Fezandipiti ex waits for a Knock Out: the general `benchOnly`.)
+        state.knockedOutTurn.bot = state.turnNumber - 1;
         return chooseAction(state, 'bot').type;
       };
       expect(bench(false)).toBe('PlayBasicToBench');
@@ -132,11 +134,12 @@ describe('liabilities late in the game', () => {
     }));
 
   it('are benched early, not late', () => {
-    const bench = (late: boolean) =>
-      chooseAction(
-        turn(mon('Mega Lucario ex'), [mon('Solrock')], ['Fezandipiti ex'], { late }),
-        'bot',
-      ).type;
+    const bench = (late: boolean) => {
+      const state = turn(mon('Mega Lucario ex'), [mon('Solrock')], ['Fezandipiti ex'], { late });
+      // (Early, after a Knock Out, when Flip the Script draws: late, a Knock Out makes its draw needed.)
+      if (!late) state.knockedOutTurn.bot = state.turnNumber - 1;
+      return chooseAction(state, 'bot').type;
+    };
     expect(bench(false)).toBe('PlayBasicToBench');
     expect(bench(true)).not.toBe('PlayBasicToBench');
   });

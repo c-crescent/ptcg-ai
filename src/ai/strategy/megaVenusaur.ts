@@ -109,8 +109,6 @@ export const megaVenusaur: DeckStrategy = {
     },
   ],
   uses: [
-    // The user: Lillie's Determination is the setup Supporter.
-    { card: "Lillie's Determination", use: 'prefer', when: { settingUp: true } },
     // The user: Dawn only to find the line's missing pieces (or a Celebi to search them).
     { card: 'Dawn', use: 'only', when: { count: VENUSAUR, in: 'play', max: 0 } },
     // The user: Forest only on the turn the line evolves.
@@ -143,7 +141,5 @@ export const megaVenusaur: DeckStrategy = {
       use: 'prefer',
       when: { count: VENUSAUR, in: 'play', max: 0 },
     },
-    // The user: Fezandipiti ex only draws.
-    { pokemon: 'Fezandipiti ex', attack: 'Cruel Arrow', use: 'never' },
   ],
 };

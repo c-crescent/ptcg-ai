@@ -78,7 +78,7 @@ const taken = (state: GameState, names: string[]) => {
 
 describe('the Mega Excadrill plan', () => {
   it('is written for cards the deck has', () => {
-    expect(planFor(game(mon('Drilbur'), [], []), 'bot')).toBe(megaExcadrill);
+    expect(planFor(game(mon('Drilbur'), [], []), 'bot')).toMatchObject({ deck: megaExcadrill.deck });
   });
 
   it('plays Petrel to find Precious Trolley, and takes it', () => {

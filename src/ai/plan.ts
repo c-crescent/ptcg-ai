@@ -17,7 +17,7 @@ import { holds, matches } from './conditions';
 import { keyAttacker, keyEvolutionAllowed, keyShort, winsWith, keyEnergy } from './keyAttack';
 import { threatTo } from './threat';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
-import type { AttachRule, DeckStrategy } from './strategy/types';
+import type { AttachRule, CardSelector, DeckStrategy } from './strategy/types';
 
 /**
  * What every deck is after, worked out from its strategy: build its ideal board, attack with its attackers,
@@ -30,7 +30,61 @@ export function planFor(state: GameState, me: PlayerId): DeckStrategy | null {
   if (!strategy) return null;
   const written = (strategy.board?.length ?? 0) + (strategy.attackers?.main.length ?? 0);
   if (written === 0) return null;
-  return laterPlan(state, me, strategy);
+  return withDefaults(laterPlan(state, me, strategy));
+}
+
+const defaulted = new WeakMap<DeckStrategy, DeckStrategy>();
+
+/** The card names a selector names outright (none for a kind or a purpose). */
+const named = (card: CardSelector): string[] =>
+  typeof card === 'string' ? [card] : Array.isArray(card) ? card : [];
+
+/** The general defaults after the deck's own entries, each left out for a card the deck has entries for. */
+function fill<T>(own: T[] | undefined, general: T[], key: (entry: T) => string[]): T[] {
+  const mine = new Set((own ?? []).flatMap(key));
+  return [
+    ...(own ?? []),
+    ...general.filter((entry) => !key(entry).some((name) => mine.has(name))),
+  ];
+}
+
+/** The deck's plan with the general defaults filled in (see `GENERAL_STRATEGY.defaults`). */
+function withDefaults(plan: DeckStrategy): DeckStrategy {
+  const found = defaulted.get(plan);
+  if (found) return found;
+  const general = GENERAL_STRATEGY.defaults;
+  const attacker = (name: string) => attackerRank(plan, name) !== null;
+  const full: DeckStrategy = {
+    ...plan,
+    uses: fill(
+      plan.uses,
+      // (A deck with `recover` has its own reasons for Night Stretcher.)
+      general.uses.filter((rule) => !(plan.recover && named(rule.card).includes('Night Stretcher'))),
+      (rule) => named(rule.card),
+    ),
+    benchOnly: fill(
+      plan.benchOnly,
+      general.benchOnly.filter((rule) => !attacker(rule.card)),
+      (rule) => [rule.card],
+    ),
+    attacks: fill(
+      plan.attacks,
+      general.attacks.filter((rule) => !attacker(rule.pokemon)),
+      (rule) => [rule.pokemon],
+    ),
+    attach: fill(plan.attach, general.attach, (rule) => named(rule.to)),
+    earlyLead: plan.earlyLead ?? general.earlyLead,
+    guardLastPrizes: plan.guardLastPrizes ?? true,
+    retreatLastPrizes: plan.retreatLastPrizes ?? true,
+    noWastedEnergy: plan.noWastedEnergy ?? true,
+    searchOnlyToUse: plan.searchOnlyToUse ?? true,
+    priorities: {
+      ...plan.priorities,
+      keep: fill(plan.priorities?.keep, general.keep, (rule) => named(rule.card)),
+    },
+  };
+  defaulted.set(plan, full);
+  return full;
 }
 
 /** The plan followed now: a `later` plan whose condition holds, and its own `later` in turn. */

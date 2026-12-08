@@ -91,7 +91,6 @@ export const megaRayquaza: DeckStrategy = {
   swapWhenDamaged: ['Mega Rayquaza ex'],
   benchOnly: [
     { card: 'Mega Rayquaza ex', when: rayquazaWanted },
-    { card: 'Fezandipiti ex', needed: true, when: { knockedOutLastTurn: true } },
   ],
   // One Talonflame ex first, then Mega Rayquaza ex, before a second Talonflame.
   lead: [
@@ -216,7 +215,6 @@ export const megaRayquaza: DeckStrategy = {
           ],
         },
       },
-      { card: 'Meowth ex', when: { not: { settingUp: true } } },
     ],
   },
 };

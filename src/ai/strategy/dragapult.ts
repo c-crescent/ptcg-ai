@@ -63,9 +63,6 @@ export const dragapult: DeckStrategy = {
   gustToStall: true,
   // The user: Boss's Orders up a big non-sniper (Mega Excadrill ex) while Fezandipiti ex snipes from the Active
   gustOffSniper: true,
-  // Fezandipiti ex isn't benched for its draw when its 2 Prizes would be the opponent's last (part of +1.2 against
-  // Mega Lucario; read game 100038: benched at 3-2 and gusted for the game).
-  guardLastPrizes: true,
   // The user: retreat into Budew and get Itchy Pollen off very early, but not for more than 1 Energy.
   // The user: evolve into Dragapult ex only to Phantom Dive that turn; Recon Directive keeps the Energy that
   // brings Phantom Dive first, and Dragapult ex only if it can attack (else a Supporter); Crispin takes the
@@ -175,21 +172,11 @@ export const dragapult: DeckStrategy = {
     // (Unfair Stamp or Judge preferred late with Meowth ex or Fezandipiti ex in play, Judge into a hand of 6+, Stamp
     // into a hand of 4+: 0 to -0.2 against Mega Lucario. Stamp is already played whenever it can be, and Judge only
     // changes a few games.)
-    // Judge as a draw when the hand is down to 5 cards and holds no Lillie's Determination (ahead of the general
-    // "only into a hand of 6+"): +1.2 against Mega Lucario (at 3 cards +0.6, at 4 +0.8, at any size +0.8).
-    {
-      card: 'Judge',
-      use: 'prefer',
-      when: {
-        all: [{ handSize: { max: 5 } }, { not: { count: "Lillie's Determination", in: 'hand' } }],
-      },
-    },
   ],
   priorities: {
     // The user's discard order (Ultra Ball and the like), most expendable first.
     discard: [
       { card: 'Ultra Ball' },
-      { card: 'Buddy-Buddy Poffin', when: { not: { settingUp: true } } },
       { card: 'Judge' },
       { card: 'Dudunsparce ex' },
       {
@@ -227,7 +214,6 @@ export const dragapult: DeckStrategy = {
       { card: ['Dreepy', 'Drakloak'], when: { turn: { max: 3 } } },
       { card: "Rosa's Encouragement" },
       { card: 'Crispin', when: { count: { kind: 'Basic Energy' }, in: 'deck' } },
-      { card: "Lillie's Determination", when: { settingUp: true } },
       { card: { kind: 'Basic Energy' } },
     ],
     search: [

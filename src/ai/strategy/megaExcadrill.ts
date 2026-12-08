@@ -212,12 +212,6 @@ export const megaExcadrill: DeckStrategy = {
   ],
   uses: [
     {
-      card: 'Special Red Card',
-      use: 'only',
-      when: { handSize: { min: 6 }, of: 'opponent' },
-      note: 'Into a loaded hand',
-    },
-    {
       card: 'Jamming Tower',
       use: 'only',
       when: { count: { kind: 'Tool' }, in: 'play', of: 'opponent' },

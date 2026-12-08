@@ -50,6 +50,11 @@ export function endReads(): Record<string, number> {
   return reads;
 }
 
+/** Tests only: forgets the reads made outside a game (other test files sharing the worker read switches too). */
+export function forgetLoadReads(): void {
+  loadReads.clear();
+}
+
 /** Tests only: the switches that are on (EXP from the environment otherwise). Returns the ones that were. */
 export function setSwitches(names: string[]): string[] {
   const before = [...on];

@@ -314,7 +314,10 @@ export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): 
         handOrder(a.cardId) - handOrder(b.cardId) ||
         // A free search may find what a paid one would have been spent on.
         Number(costsDiscards(a.cardId)) - Number(costsDiscards(b.cardId)) ||
-        a.priority - b.priority,
+        a.priority - b.priority ||
+        // Of two Supporters wanted as much (Cyrano and Lillie's while setting up), the one that keeps the hand.
+        Number(purposesOf(a.cardId).includes('shuffleDraw')) -
+          Number(purposesOf(b.cardId).includes('shuffleDraw')),
     )
     .map((entry) => entry.cardId);
 }

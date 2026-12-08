@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { describe, it } from '../../testGroup';
-import { AT_LOAD, setSwitches } from '../exp';
+import { AT_LOAD, forgetLoadReads, setSwitches } from '../exp';
 import { divergesAt, playTraced } from './record';
 
 /** A game played with a switch on, with the switches restored after (they are module state shared by test files). */
@@ -15,6 +15,7 @@ function playWith(switches: string[], index: number, replay?: Parameters<typeof 
 
 describe('self-play skips and replays what a switch cannot change', () => {
   it('replays a baseline game up to the first read of the added switch, and gets the whole game', () => {
+    forgetLoadReads();
     const base = playWith([], 0);
     const at = divergesAt(base.trace, ['zoroZekromWaits']);
     // (Read when it decides, not when the strategy loads.)

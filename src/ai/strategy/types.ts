@@ -322,6 +322,18 @@ export interface GeneralStrategy {
   lines: Line[];
   /** What each card is for (for `{ purpose }` selectors). */
   purposes: Partial<Record<CardName, Purpose[]>>;
+  /**
+   * What every deck with a plan follows unless it says otherwise (`withDefaults` in plan.ts): an entry is left out
+   * for a card the deck has entries of its own for in the same list.
+   */
+  defaults: {
+    uses: UseRule[];
+    benchOnly: NonNullable<DeckStrategy['benchOnly']>;
+    attacks: AttackRule[];
+    keep: Preference[];
+    attach: AttachRule[];
+    earlyLead: NonNullable<DeckStrategy['earlyLead']>;
+  };
 }
 
 /** One Pokemon of a deck's ideal board, and how many of it. */
@@ -408,6 +420,7 @@ export interface DeckStrategy {
    * Late in the game, a Pokemon worth the opponent's last Prizes is never benched for its Ability, whatever its
    * draw may bring (Fezandipiti ex with 2 Prizes left to them: a gust ends the game).
    */
+  /** On unless set to false (`withDefaults` in plan.ts). */
   guardLastPrizes?: boolean;
   /**
    * With no attack to make and one of `guard` Active, Subjugating Chains brings the Benched `fodder` up as the
@@ -479,11 +492,13 @@ export interface DeckStrategy {
   /** The turn's Energy is attached to pay the Active's retreat to the `drawer`, from the first turn on. */
   drawerPays?: boolean;
   /** Cyrano and Ultra Ball are held when what they would take wouldn't be put into play now. */
+  /** On unless set to false (`withDefaults` in plan.ts). */
   searchOnlyToUse?: boolean;
   /**
    * The turn's Energy isn't left on an Active about to be Knocked Out that still couldn't attack, and is attached
    * somewhere before a card shuffles the hand away.
    */
+  /** On unless set to false (`withDefaults` in plan.ts). */
   noWastedEnergy?: boolean;
   /**
    * Late in the game, a Pokemon whose Ability is needed is still benched when a Benched one worth as many Prizes is
@@ -498,6 +513,7 @@ export interface DeckStrategy {
    */
   benchForKnockOut?: { cards: CardName[]; when?: Condition };
   /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
+  /** On unless set to false (`withDefaults` in plan.ts). */
   retreatLastPrizes?: boolean;
   /** Energy Switch outside a Knock Out line only powers these, and takes nothing off them. */
   switchOnto?: CardName[];

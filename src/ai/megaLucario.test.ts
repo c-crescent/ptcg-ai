@@ -459,7 +459,9 @@ describe('cards', () => {
       return chooseAction(state, 'bot') as { cardId?: string };
     };
     expect(play([JUDGE], 8).cardId).toBe(JUDGE);
-    expect(play([JUDGE], 3).cardId).not.toBe(JUDGE);
+    expect(play([JUDGE, ...Array(5).fill(ENERGY)], 3).cardId).not.toBe(JUDGE);
+    // A small hand of our own (5 or fewer, no Lillie's): Judge as a draw.
+    expect(play([JUDGE], 3).cardId).toBe(JUDGE);
     expect(play([JUDGE, LILLIE], 8).cardId).toBe(LILLIE);
     // A dead hand: no attack and no Energy in hand. A new 4 beats it, whatever the opponent holds.
     expect(play([JUDGE, PPP], 3, false).cardId).toBe(JUDGE);

@@ -539,7 +539,6 @@ export const alakazam: DeckStrategy = {
   ],
   attacks: [
     { pokemon: 'Dudunsparce', attack: 'Land Crush', use: 'never', note: 'A draw engine only' },
-    { pokemon: 'Fezandipiti ex', attack: 'Cruel Arrow', use: 'never' },
     {
       pokemon: 'Kadabra',
       attack: 'Super Psy Bolt',
