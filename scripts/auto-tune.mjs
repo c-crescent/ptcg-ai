@@ -52,7 +52,7 @@ if (process.env.AUTO_TUNE_SETTINGS)
 
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { commonSeeds, loadRun, paired } from './paired.mjs';
 
 // Emergency brake: started by the GUI, stop when the GUI server is gone (even if it was killed with no chance to
@@ -101,12 +101,27 @@ function codeVersion() {
 
 const VERSION = codeVersion();
 
+/** The name of a run's files in .tune/. */
+const labelOf = (switches, opponent) =>
+  `auto-${VERSION}-${safe(SETTINGS.deck)}-${safe(opponent)}-${safe(switches)}-${SETTINGS.games}`;
+
+/** What tune-par said of a run (games skipped as unchanged, among others), or null for an older run. */
+function summaryOf(switches, opponent) {
+  try {
+    return JSON.parse(readFileSync(`.tune/${labelOf(switches, opponent)}.summary.json`, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Plays one run (the deck with these switches against one opponent) and returns the file with its games.
  * A run that was already played with the same code is reused, so a restart continues where it stopped.
+ * `base`: the switches of a run it adds to (played first). Games in which the bots never read an added switch are
+ * the same games, so they are copied from it, and the others replayed from it up to that read (see tune-par.mjs).
  */
-function playRun(switches, opponent) {
-  const label = `auto-${VERSION}-${safe(SETTINGS.deck)}-${safe(opponent)}-${safe(switches)}-${SETTINGS.games}`;
+function playRun(switches, opponent, base = null) {
+  const label = labelOf(switches, opponent);
   const file = `.tune/${label}.jsonl`;
   if (existsSync(file)) return Promise.resolve(file);
 
@@ -115,6 +130,8 @@ function playRun(switches, opponent) {
     String,
   );
   const env = { ...process.env, EXP: switches, PAR_DECK: SETTINGS.deck, PAR_OPP: opponent };
+  if (base !== null) env.PAR_BASE = labelOf(base, opponent);
+  else delete env.PAR_BASE;
   return new Promise((finished, failed) => {
     const child = spawn('node', args, { env, stdio: ['ignore', 'ignore', 'inherit'] });
     child.on('close', (code) =>
@@ -128,8 +145,9 @@ async function compare(baseline, variant) {
   const perOpponent = [];
   for (const opponent of SETTINGS.opponents) {
     const before = loadRun(await playRun(baseline, opponent));
-    const after = loadRun(await playRun(variant, opponent));
-    perOpponent.push({ opponent, ...paired(before, after, commonSeeds(before, after)) });
+    const after = loadRun(await playRun(variant, opponent, baseline));
+    const skipped = summaryOf(variant, opponent)?.skipped;
+    perOpponent.push({ opponent, skipped, ...paired(before, after, commonSeeds(before, after)) });
   }
   // Overall: the average change across opponents, and how uncertain that average is.
   const count = perOpponent.length;
@@ -198,7 +216,10 @@ write(`- Code: ${VERSION}`);
 write(`- Opponents: ${SETTINGS.opponents.join(', ')}`);
 write(`- Games per run: ${SETTINGS.games}`);
 if (SETTINGS.variants.length > 0)
-  write(`- Each variant cell: win % before → after (change ± error)`);
+  write(
+    `- Each variant cell: win % before → after (change ± error). Unchanged: games in which the bots never read ` +
+      `the variant's switches, by opponent (not played again: the same games as the baseline's)`,
+  );
 
 let baseline = switchesOf(SETTINGS.alwaysOn);
 let remaining = SETTINGS.variants.map((v) => switchesOf(v)).filter(Boolean);
@@ -222,14 +243,17 @@ for (let round = 1; remaining.length > 0; round++) {
   results.sort((a, b) => b.sureness - a.sureness);
 
   write();
-  write(`| Variant | ${SETTINGS.opponents.join(' | ')} | Overall | Verdict |`);
-  write(`|---|${SETTINGS.opponents.map(() => '---').join('|')}|---|---|`);
+  write(`| Variant | ${SETTINGS.opponents.join(' | ')} | Overall | Verdict | Unchanged |`);
+  write(`|---|${SETTINGS.opponents.map(() => '---').join('|')}|---|---|---|`);
   for (const r of results) {
     const cells = r.perOpponent.map(
       (o) => `${o.a.toFixed(0)}% → ${o.b.toFixed(0)}% (${signed(o.diff)} ± ${o.se.toFixed(1)})`,
     );
+    const unchanged = r.perOpponent.map((o) => o.skipped ?? '–').join(' / ');
+    const never = r.perOpponent.every((o) => o.skipped === SETTINGS.games);
     write(
-      `| ${r.variant} | ${cells.join(' | ')} | ${signed(r.change)} ± ${r.error.toFixed(1)} | ${verdict(r)} |`,
+      `| ${r.variant} | ${cells.join(' | ')} | ${signed(r.change)} ± ${r.error.toFixed(1)} | ${verdict(r)} | ` +
+        `${unchanged}${never ? ' (never read: changes nothing)' : ''} |`,
     );
   }
   saveReport();

@@ -7,11 +7,52 @@
 const raw: string =
   ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {})
     .EXP ?? '';
-const on = new Set(
+let on = new Set(
   raw
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
 );
 
-export const exp = (name: string): boolean => on.has(name);
+/** A switch read outside a game's moves (when a module loads): it can change any game from its start. */
+export const AT_LOAD = -1;
+
+// Which switches the bot read, and on which move first (see src/ai/tune/record.ts): a game in which a switch was
+// never read plays the same with it on, so self-play can skip it, or replay it up to that move.
+const loadReads = new Set<string>();
+let move: number | null = null;
+let firstReads = new Map<string, number>();
+
+export const exp = (name: string): boolean => {
+  if (move === null) loadReads.add(name);
+  else if (!firstReads.has(name)) firstReads.set(name, move);
+  return on.has(name);
+};
+
+/** Self-play only: starts recording the switches read in one game. */
+export function beginReads(): void {
+  firstReads = new Map();
+  move = 0;
+}
+
+/** Self-play only: the number of the move the bot is deciding now (reads are counted against it). */
+export function readingMove(n: number): void {
+  move = n;
+}
+
+/** Self-play only: ends the game's recording; each switch read, with the move it was first read on. */
+export function endReads(): Record<string, number> {
+  const reads: Record<string, number> = {};
+  for (const name of loadReads) reads[name] = AT_LOAD;
+  for (const [name, at] of firstReads) if (!(name in reads)) reads[name] = at;
+  move = null;
+  firstReads = new Map();
+  return reads;
+}
+
+/** Tests only: the switches that are on (EXP from the environment otherwise). Returns the ones that were. */
+export function setSwitches(names: string[]): string[] {
+  const before = [...on];
+  on = new Set(names);
+  return before;
+}

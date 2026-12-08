@@ -106,18 +106,22 @@ const smallDeck: Condition = {
  * N's Zekrom, the copy source (Rampaging Thunder for the 250, which locks the Zoroark; Shred through effects): once a
  * Zoroark ex is in play, and from the start against Alakazam, Dragapult, Mega Lucario ex and small decks.
  */
-// Against Dragapult, Mega Lucario and small decks, Zekrom waits for a Zoroark ex (not benched from the start)
-const ZEKROM_LATE = exp('zoroZekromWaits');
 const zekromWanted: Condition = {
   any: [
     againstAlakazam,
-    ...(ZEKROM_LATE
-      ? []
-      : [
-          againstDragapult,
-          smallDeck,
-          { count: 'Mega Lucario ex', in: 'remaining', of: 'opponent' } as const,
-        ]),
+    {
+      all: [
+        {
+          any: [
+            againstDragapult,
+            smallDeck,
+            { count: 'Mega Lucario ex', in: 'remaining', of: 'opponent' },
+          ],
+        },
+        // Against Dragapult, Mega Lucario and small decks, Zekrom waits for a Zoroark ex (not benched from the start)
+        { not: { exp: () => exp('zoroZekromWaits') } },
+      ],
+    },
     { count: "N's Zoroark ex", in: 'play' },
   ],
 };

@@ -1,9 +1,11 @@
 import { applyAction, canPlayTrainer, createInitialState } from '../../engine/actions';
+import type { Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
 import { handLockReason } from '../../engine/lasting';
 import type { GameState, PlayerId } from '../../engine/types';
 import { OPPONENT_DECKS } from '../../opponents';
-import { actingPlayer, chooseAction, runBotSetup } from '../bot';
+import { actingPlayer, chooseAction, chooseSetupAction } from '../bot';
+import { AT_LOAD, beginReads, endReads, readingMove } from '../exp';
 
 /**
  * One self-play game with the same seating and seeds as harness.playGame, recorded for analysis: the result and a
@@ -58,12 +60,49 @@ const inPlayNow = (state: GameState, p: PlayerId) =>
     (x): x is NonNullable<typeof x> => !!x,
   );
 
+/**
+ * A game's moves (every action applied after the game was created, setup included) and the experiment switches
+ * the bots read, each with the move it was first read on (`AT_LOAD`: before the game). `setup`: the move each
+ * side's setup ended on.
+ */
+export interface Trace {
+  moves: Action[];
+  reads: Record<string, number>;
+  setup: [number, number];
+}
+
+/** The first move a run with these switches added can play differently on (Infinity: none, the same game). */
+export function divergesAt(trace: Trace, added: string[]): number {
+  let first = Infinity;
+  for (const name of added) {
+    const at = trace.reads[name];
+    if (at !== undefined) first = Math.min(first, at === AT_LOAD ? 0 : at);
+  }
+  return first;
+}
+
 export function playRecorded(
   subject: string,
   opponent: string,
   index: number,
   baseSeed: number,
 ): Record_ {
+  return playTraced(subject, opponent, index, baseSeed).rec;
+}
+
+/**
+ * The same game, with its trace. With `replay` (another run's trace of this game and a move before which it can't
+ * play differently), the moves before `liveFrom` are taken from that trace without asking the bots, and the bots
+ * play from there: the same game as played whole, for less. The reads it returns are the other run's before
+ * `liveFrom` (the game is the same up to there) and the ones seen from there on.
+ */
+export function playTraced(
+  subject: string,
+  opponent: string,
+  index: number,
+  baseSeed: number,
+  replay?: { trace: Trace; liveFrom: number },
+): { rec: Record_; trace: Trace } {
   const first = index % 2 === 0;
   const seat: PlayerId = (index >> 1) % 2 === 0 ? 'player' : 'bot';
   const other: PlayerId = seat === 'player' ? 'bot' : 'player';
@@ -77,12 +116,39 @@ export function playRecorded(
     botDeck: decks.bot,
     deckNames: { [seat]: subject, [other]: opponent } as Partial<Record<PlayerId, string>>,
   });
-  state = applyAction(state, {
+  const moves: Action[] = [];
+  const liveFrom = replay?.liveFrom ?? 0;
+  const recorded = replay?.trace.moves ?? [];
+  beginReads();
+  const apply = (action: Action) => {
+    const next = applyAction(state, action);
+    if (next !== state) moves.push(action);
+    return next;
+  };
+  state = apply({
     type: 'ChooseFirst',
     player: state.setup!.coinWinner,
     first: first ? seat : other,
   });
-  state = runBotSetup(runBotSetup(state, 'player'), 'bot');
+  // (As runBotSetup, each side in turn. A replayed side stops where it stopped in the other run.)
+  const setup: [number, number] = [0, 0];
+  (['player', 'bot'] as const).forEach((side, k) => {
+    const ends = replay?.trace.setup[k] ?? 0;
+    for (let guard = 0; guard < 60; guard += 1) {
+      const n = moves.length;
+      readingMove(n);
+      const action =
+        n < liveFrom ? (n < ends ? recorded[n] : null) : chooseSetupAction(state, side);
+      if (!action) break;
+      const next = apply(action);
+      if (next === state) {
+        if (n < liveFrom) throw new Error(`replayed setup move rejected, seed ${seed}, move ${n}`);
+        break;
+      }
+      state = next;
+    }
+    setup[k] = moves.length;
+  });
   const rec: Record_ = {
     i: index,
     seed,
@@ -153,7 +219,9 @@ export function playRecorded(
     if (!rec.drag1 && inPlay(seat).some((p) => p!.card.name === 'Dragapult ex'))
       rec.drag1 = myTurns;
     const who = actingPlayer(state);
-    const action = chooseAction(state, who);
+    const n = moves.length;
+    readingMove(n);
+    const action = n < liveFrom && recorded[n] ? recorded[n] : chooseAction(state, who);
     if (action.type === 'Attack' && state.turn === who) {
       const name = state.players[who].active?.card.attacks?.[action.attackIndex]?.name ?? '?';
       inc(who === seat ? rec.atk : rec.oatk, name);
@@ -258,7 +326,7 @@ export function playRecorded(
       boxing = false;
     }
     const before = state;
-    const next = applyAction(state, action);
+    const next = apply(action);
     if (next === state)
       throw new Error(
         `rejected action, seed ${seed}: ${JSON.stringify(action)} (turn ${state.turnNumber}, ${who})`,
@@ -313,5 +381,10 @@ export function playRecorded(
         : !state.players[loser].active
           ? 'benchout'
           : 'deckout';
-  return rec;
+  const seen = endReads();
+  const reads: Record<string, number> = {};
+  for (const [name, at] of Object.entries(replay?.trace.reads ?? {}))
+    if (at < liveFrom) reads[name] = at;
+  for (const [name, at] of Object.entries(seen)) reads[name] ??= at;
+  return { rec, trace: { moves, reads, setup } };
 }

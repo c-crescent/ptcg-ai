@@ -74,6 +74,7 @@ export const SUPPORTED = [
   'all',
   'any',
   'not',
+  'exp',
   'count',
   'turn',
   'late',
@@ -179,6 +180,7 @@ export function holds(
   if ('all' in when) return when.all.every((part) => holds(state, me, plan, part));
   if ('any' in when) return when.any.some((part) => holds(state, me, plan, part));
   if ('not' in when) return !holds(state, me, plan, when.not);
+  if ('exp' in when) return when.exp();
   if ('turn' in when) return within(Math.ceil(state.turnNumber / 2), when.turn);
   if ('late' in when) return isLateGame(state) === when.late;
   if ('benchNeedsEnergy' in when) {

@@ -89,6 +89,11 @@ export type Condition =
   | { any: Condition[] }
   | { not: Condition }
   /**
+   * An experiment switch, read only when the condition is checked: `{ exp: () => exp('name') }`. Put it last in an
+   * `all` (and an `any`), so it is read only where it decides something (see the exp-switches skill).
+   */
+  | { exp: () => boolean }
+  /**
    * How many such cards are in a zone. Without a range: at least one. `main`: only the opponent's main attackers
    * (by their deck's plan) count; all of them when their plan names none.
    */
