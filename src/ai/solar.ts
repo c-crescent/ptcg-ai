@@ -138,6 +138,8 @@ function targets(state: GameState, me: PlayerId) {
   const ogerpons = side.bench
     .map((p, index) => ({ p, index }))
     .filter(({ p, index }) => p.card.name === OGERPON && index !== attacker?.slot)
+    // Those already holding Grass first, so a spread doesn't shuffle Energy from one Ogerpon to another.
+    .sort((a, b) => grassOn(b.p) - grassOn(a.p))
     .map(({ index }) => index);
   const spread =
     ogerpons.length > 0 && (bank === undefined || threatened(state, me, at(state, me, bank)!));
@@ -146,7 +148,20 @@ function targets(state: GameState, me: PlayerId) {
   } else if (bank !== undefined) give(bank, rest);
   else if (attacker) give(attacker.slot, rest);
   else give('active', rest);
-  return { want, retreatTo, scoop };
+  return { want, retreatTo, scoop, attacking: attacker !== null };
+}
+
+/** More Grass can still come into play this turn: the turn's attachment, or a Teal Dance, with Grass in hand. */
+function grassComing(state: GameState, me: PlayerId): boolean {
+  if (!state.players[me].hand.some(isGrass)) return false;
+  return (
+    !state.turnFlags.energyAttached ||
+    slots(state, me).some((slot) => {
+      const index =
+        at(state, me, slot)!.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
+      return index >= 0 && abilityUnavailableReason(state, me, slot, index) === null;
+    })
+  );
 }
 
 /** The Venusaur to take back with Scoop Up Cyclone: one in hand to play, and a Venusaur about to be Knocked Out. */
@@ -172,6 +187,8 @@ function nextMove(state: GameState, me: PlayerId) {
 export function solarStep(state: GameState, me: PlayerId): Action | null {
   const venusaur = transferer(state, me);
   if (!venusaur) return null;
+  // With no attack yet, the Energy waits for the Grass still to come (else it is spread, then moved back).
+  if (!solarTargets(state, me).attacking && grassComing(state, me)) return null;
   if (nextMove(state, me)) {
     return { type: 'UseAbility', player: me, target: venusaur.slot, abilityIndex: venusaur.index };
   }

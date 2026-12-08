@@ -534,8 +534,18 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
     scores.set(key, value);
     return value;
   };
+  // Before a shuffle of the hand, a Pokemon to play now comes first.
+  const now = new Map<string, boolean>();
+  const playable = (cardId: string) => {
+    if (!plan || CARD_DB[cardId].supertype !== 'Pokemon') return false;
+    if (!now.has(cardId)) now.set(cardId, playableFromDeck(state, me, plan, cardId));
+    return now.get(cardId)!;
+  };
+  const first = toHand && !free && !!plan && shuffleFirst(state, me);
   choices.sort(
-    (a, b) => score(a.cardId, copyOf.get(a.index)) - score(b.cardId, copyOf.get(b.index)),
+    (a, b) =>
+      (first ? Number(playable(b.cardId)) - Number(playable(a.cardId)) : 0) ||
+      score(a.cardId, copyOf.get(a.index)) - score(b.cardId, copyOf.get(b.index)),
   );
   // A search preference's `upTo`: no more of it once that many are in play, held (a search to hand) or picked.
   const capped = (cardId: string) =>
@@ -1441,7 +1451,10 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
   const known = lateSearches.get(state)?.get(id);
   if (known !== undefined) return known;
   const worked = (() => {
-    if (itemLockLooms(state, me)) return false;
+    // (Next turn's Item lock doesn't matter when this hand is shuffled away first: Ultra Ball would pay for nothing.)
+    if (itemLockLooms(state, me) && !(card.name in DISCARD_COST && shuffleFirst(state, me))) {
+      return false;
+    }
     let after = applyAction(state, { type: 'UseTrainer', player: me, cardId: id });
     if (after === state) return false;
     for (let guard = 0; guard < 8 && actingPlayer(after) === me; guard += 1) {
@@ -1467,6 +1480,33 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
   })();
   lateSearches.set(state, (lateSearches.get(state) ?? new Map()).set(id, worked));
   return worked;
+}
+
+/**
+ * A Supporter that shuffles the hand away is in hand and may still be played this turn: a search before it
+ * should take a card to play now (the Venusaur log, 2026-12-08: Ultra Ball took an unplayable Mega Venusaur ex,
+ * then Judge shuffled it away).
+ */
+function shuffleFirst(state: GameState, me: PlayerId): boolean {
+  const ready = { ...state, pendingSearch: null, pendingChoice: null, playZone: null };
+  return (
+    !state.turnFlags.supporterPlayed &&
+    state.players[me].hand.some(
+      (id) => purposesOf(id).includes('shuffleDraw') && canPlayTrainer(ready, me, id),
+    )
+  );
+}
+
+/** Whether a deck card, once in hand, could be played this turn (read in the middle of the search). */
+function playableFromDeck(state: GameState, me: PlayerId, plan: DeckStrategy, id: string) {
+  const player = state.players[me];
+  const ready = {
+    ...state,
+    pendingSearch: null,
+    playZone: null,
+    players: { ...state.players, [me]: { ...player, hand: [...player.hand, id] } },
+  };
+  return usableNow(ready, me, plan, id);
 }
 
 /** Whether a card just taken to the hand can be played (or used) this turn. */
