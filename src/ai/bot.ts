@@ -48,7 +48,7 @@ import {
   retreatUnavailableReason,
   type Action,
 } from '../engine/actions';
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { ABILITY_NAMES, CARD_DB, CARD_LIST } from '../cards/data';
 import { benchHealSaves, disarmer, mistGuard } from './matchup';
 import {
   candyTarget,
@@ -321,7 +321,7 @@ function searchScore(
   if (first >= 0 && !held) return first - 400;
   // A search by an Ability (Genesect ex's) follows `evolutionSearch` to the letter: ahead of the card the turn is
   // waiting on, and whether or not there is anything to evolve yet.
-  const byAbility = CARD_LIST.some((c) => c.abilities?.some((a) => a.name === source));
+  const byAbility = ABILITY_NAMES.has(source);
   // The one card the turn is waiting on comes before everything else.
   if (!(byAbility && plan.evolutionSearch) && neededCard(state, me, plan)?.finds(cardId))
     return -300;
@@ -479,7 +479,7 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   const toHand = search.destination === 'hand';
   // A free search (an Ability, with no cost but its use) takes all it may even for cards the board has no place
   // for yet: what leaves the deck is a dead card the next draw can't hit.
-  const free = toHand && CARD_LIST.some((c) => c.abilities?.some((a) => a.name === search.source));
+  const free = toHand && ABILITY_NAMES.has(search.source);
   // Last-Ditch Catch fetching the Boss the turn's Knock Out needs.
   const bossWanted =
     search.source === 'Last-Ditch Catch' &&

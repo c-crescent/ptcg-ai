@@ -8,6 +8,11 @@ export const CARD_DB: Record<string, CardDef> = Object.fromEntries(
   CARD_LIST.map((card) => [card.id, card]),
 );
 
+/** Every Ability name in the card pool: whether an effect's source is an Ability (a search by Genesect ex's). */
+export const ABILITY_NAMES: ReadonlySet<string> = new Set(
+  CARD_LIST.flatMap((card) => card.abilities?.map((ability) => ability.name) ?? []),
+);
+
 /** Build a legal 60-card starter deck from the real card pool. */
 export function buildDeck(): string[] {
   const chosen: CardDef[] = [];

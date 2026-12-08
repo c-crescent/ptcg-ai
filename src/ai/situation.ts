@@ -114,10 +114,16 @@ export function gustTarget(
   const now = value('active');
   if (now >= prizesLeft) return null; // already wins without it
   // Of gusts worth the same, the easier Pokemon by the prize map.
+  const slots = state.players[other(me)].bench.map((_, benchSlot) => ({
+    benchSlot,
+    prizes: value(benchSlot),
+  }));
+  // (Nothing beats the Active: no tie worth breaking. The map is a costly read, so only then.)
+  if (!slots.some((slot) => slot.prizes > now)) return null;
   const ease = targetEase(state, me);
-  const found = state.players[other(me)].bench
-    .map((_, benchSlot) => ({ benchSlot, prizes: value(benchSlot), ease: ease(benchSlot) }))
-    .sort((a, b) => b.prizes - a.prizes || a.ease - b.ease)[0];
+  const found = slots.sort(
+    (a, b) => b.prizes - a.prizes || ease(a.benchSlot) - ease(b.benchSlot),
+  )[0];
   if (!found || found.prizes <= now) return null;
   const wins = found.prizes >= prizesLeft;
   const worth = wins || found.prizes >= 2;

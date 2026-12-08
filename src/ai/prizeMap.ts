@@ -321,9 +321,11 @@ export function criticalSlots(state: GameState, me: PlayerId): Slot[] {
  * opponent's own fastest route depends on, while they are winning the race, comes before all of them.
  */
 export function targetEase(state: GameState, me: PlayerId): (slot: Slot) => number {
-  const { route, targets } = prizeRoute(state, me);
-  const critical = criticalSlots(state, me);
+  // Read on the first question only: most callers never need to break a tie, and the map is a costly read.
+  let map: { route: MapTarget[]; targets: MapTarget[]; critical: Slot[] } | null = null;
   return (slot) => {
+    map ??= { ...prizeRoute(state, me), critical: criticalSlots(state, me) };
+    const { route, targets, critical } = map;
     const target = targets.find((t) => t.slot === slot);
     if (!target) return Infinity;
     const base = (route.includes(target) ? 0 : OFF_ROUTE) + target.hp;

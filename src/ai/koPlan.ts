@@ -808,7 +808,9 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
         steps: [...position.steps, ...found.steps],
         gust: null,
         source: null,
-        ease: ease(found.gusted),
+        get ease() {
+          return ease(found.gusted);
+        },
       });
     }
     if (usableAttacks(position.state, me).length === 0) continue;
@@ -868,7 +870,9 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
             steps: at.steps,
             gust: slot === 'active' ? null : slot,
             source,
-            ease: ease(slot),
+            get ease() {
+              return ease(slot);
+            },
             shaky: at.state.players[me].active?.status.includes('Confused'),
           };
           if (source) gusting.push(line);
@@ -888,7 +892,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
   // for less than the game. For the same Prizes as without, it is worth it to go round an Active the Prize
   // map doesn't go through, to a Pokemon it does (a liability, easier to Knock Out than the main attacker).
   const late = isLateGame(state);
-  const aside = ease('active') >= OFF_ROUTE;
+  const aside = () => ease('active') >= OFF_ROUTE;
   // The plan's use rules for Boss's Orders hold for a gust short of the game.
   const bossId = find(state.players[me].hand, BOSS);
   const bossRuled =
@@ -922,7 +926,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
       line.prizes === plain &&
       // (Past an Active that is off the route, or past one that isn't the opponent's critical Pokemon when the
       // target is.)
-      (aside || (line.ease < 0 && ease('active') >= 0)) &&
+      (aside() || (line.ease < 0 && ease('active') >= 0)) &&
       line.ease < OFF_ROUTE &&
       line.source !== 'meowth';
     const worth = line.wins || (line.prizes >= 2 && line.prizes > plain) || sameButEasier || denies;

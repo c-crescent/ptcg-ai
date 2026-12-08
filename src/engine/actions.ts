@@ -295,7 +295,11 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
     bot: resolveDeck(options.botDeck),
   };
   if (options.openDeckLists !== false)
-    state.deckLists = { player: [...decks.player], bot: [...decks.bot] };
+    // Frozen: copies of the game share it (see cloneState).
+    state.deckLists = Object.freeze({
+      player: Object.freeze([...decks.player]),
+      bot: Object.freeze([...decks.bot]),
+    }) as Record<PlayerId, string[]>;
   state.players.player.deck = decks.player;
   state.players.bot.deck = decks.bot;
 
