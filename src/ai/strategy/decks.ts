@@ -1,6 +1,7 @@
 import { alakazam } from './alakazam';
 import { basicBox } from './basicBox';
 import { dragapult } from './dragapult';
+import { garchomp } from './garchomp';
 import { megaExcadrill } from './megaExcadrill';
 import { megaLucario } from './megaLucario';
 import { megaRayquaza } from './megaRayquaza';
@@ -18,6 +19,7 @@ import type { DeckStrategy } from './types';
 export const DECK_STRATEGIES: DeckStrategy[] = [
   alakazam,
   basicBox,
+  garchomp,
   dragapult,
   {
     deck: "Ethan's Typhlosion",

@@ -337,10 +337,33 @@ function searchScore(
   if (toHand && (hasBase || (byAbility && base)) && plan.evolutionSearch) {
     const have =
       side.hand.filter((id) => CARD_DB[id].name === card.name).length +
-      [side.active, ...side.bench].filter((p) => p?.card.name === card.name).length;
+      // (A copy that has since evolved, a Gabite under a Garchomp ex, still fills its place.)
+      [side.active, ...side.bench].filter(
+        (p) =>
+          !!p &&
+          (p.card.name === card.name || p.evolvedFrom.some((id) => CARD_DB[id].name === card.name)),
+      ).length;
     let seen = 0;
     const place = plan.evolutionSearch.findIndex(
       (name) => name === card.name && ++seen > have + copy,
+    );
+    if (place >= 0) return place - 200;
+  }
+  // A Basic that an evolution held in hand is waiting on (two Gabite held, no Gible in play) takes that
+  // evolution's place: the Gabite only count as set up once there is a Gible for each.
+  if (
+    toHand &&
+    plan.evolutionSearch &&
+    isBasicPokemon(card) &&
+    side.bench.length < side.benchLimit
+  ) {
+    const count = (name: string) => side.hand.filter((id) => CARD_DB[id].name === name).length;
+    const bases =
+      count(card.name) +
+      copy +
+      [side.active, ...side.bench].filter((p) => p?.card.name === card.name).length;
+    const place = plan.evolutionSearch.findIndex(
+      (name) => preEvolutions(name)[0] === card.name && count(name) > bases,
     );
     if (place >= 0) return place - 200;
   }
@@ -1121,6 +1144,11 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
       return 1e10 + prizesAsActive(state, me, index) * 1e8 + Math.max(...hits) * 10 + score;
     }
   }
+  // The plan's own promotion order (`priorities.promote`) comes before everything but the endgame above.
+  const preferred = (plan.priorities?.promote ?? []).findIndex(
+    (rule) => matches(plan, rule.card, pokemon.card.id) && holds(state, me, plan, rule.when),
+  );
+  if (preferred >= 0) return 2e9 - preferred * 1e7 + score;
   // A deck with walls for its key attacker decides by them (see keyAttack.ts).
   const keyed = keyPromotionScore(state, me, plan, pokemon);
   if (keyed !== null) return keyed + score;
@@ -1427,7 +1455,11 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
     }
     // (A search that finds nothing at all is saved too; a dead one is burned on its own, see `cardToBurn`.)
     const benched = after.players[me].bench.length > state.players[me].bench.length;
-    return !benched && !gained.some((found) => usableNow(after, me, plan, found));
+    // (Rare Candy, tagged a search, finds nothing: what it does is evolve.)
+    const names = (side: GameState['players'][PlayerId]) =>
+      [side.active, ...side.bench].map((p) => p?.card.name).join();
+    const evolved = names(after.players[me]) !== names(state.players[me]);
+    return !benched && !evolved && !gained.some((found) => usableNow(after, me, plan, found));
   })();
   lateSearches.set(state, (lateSearches.get(state) ?? new Map()).set(id, worked));
   return worked;
@@ -2113,7 +2145,13 @@ function pickAction(state: GameState, me: PlayerId): Action {
     (!!next && CARD_DB[next].name === "Team Rocket's Ariana");
   const attachment = (): Action | null => {
     const shuffling = !!next && purposesOf(next).includes('shuffleDraw');
-    const found = chosenAttachment();
+    // shortcut: a blocked pick (an ACE SPEC Energy under Genesect's ACE Nullifier) skips the attachment instead of
+    // trying the next Energy; upgrade if a deck leans on ACE SPEC Energy against Genesect.
+    const picked = chosenAttachment();
+    const found =
+      picked?.type === 'AttachEnergy' && !canAttachEnergy(state, me, picked.cardId, picked.target)
+        ? null
+        : picked;
     return plan?.noWastedEnergy ? unwasted(state, me, plan, found, shuffling) : found;
   };
   // The Basics in hand go down before an attachment made ahead of a shuffle, so the Energy can go to one of them
@@ -2208,6 +2246,21 @@ function pickAction(state: GameState, me: PlayerId): Action {
           compareOutcomes(b.outcome, a.outcome) ||
           b.attack.damage - a.attack.damage,
       );
+    const burn = plan?.burnBeforeDraw;
+    const spare =
+      best &&
+      burn &&
+      !best.benchSource &&
+      best.attack.name === burn.attack &&
+      player.hand.length < burn.drawsTo
+        ? player.hand.find(
+            (id) =>
+              burn.cards.includes(CARD_DB[id].name) &&
+              canPlayTrainer(state, me, id) &&
+              holds(state, me, plan, burn.when),
+          )
+        : undefined;
+    if (spare) return { type: 'UseTrainer', player: me, cardId: spare };
     if (best) {
       return {
         type: 'Attack',

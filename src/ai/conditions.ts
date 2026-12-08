@@ -1,6 +1,6 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
-import { canPlayTrainer, other } from '../engine/actions';
+import { applyAction, canPlayTrainer, other } from '../engine/actions';
 import { handLockReason } from '../engine/lasting';
 import { abilityKind } from './abilityKind';
 import { pumpDoubleKnockOut } from './box';
@@ -90,6 +90,7 @@ export const SUPPORTED = [
   'opponentAceSpecUsed',
   'benchCountersThreaten',
   'lineUses',
+  'knocksOutWith',
   'disarms',
   'handShortOfKnockOut',
   'abilityReady',
@@ -218,6 +219,7 @@ export function holds(
       ) ?? false
     );
   }
+  if ('knocksOutWith' in when) return knocksOutWith(state, me, when.knocksOutWith);
   if ('benchCountersThreaten' in when) {
     return benchCountersThreaten(state, me) === when.benchCountersThreaten;
   }
@@ -350,4 +352,31 @@ export function holds(
     return within(count, { min: when.min ?? (when.max === undefined ? 1 : 0), max: when.max });
   }
   return false;
+}
+
+/** See the `knocksOutWith` condition. The search that asks is set aside, so the turn goes on as after it. */
+function knocksOutWith(state: GameState, me: PlayerId, name: string): boolean {
+  const side = state.players[me];
+  const at = side.deck.findIndex((id) => CARD_DB[id].name === name);
+  if (at < 0) return false;
+  const prizes = (s: GameState) => bestLine(s, me)?.prizes ?? 0;
+  const base: GameState = { ...state, pendingSearch: null };
+  const now = prizes(base);
+  const cardId = side.deck[at];
+  const held: GameState = {
+    ...base,
+    players: {
+      ...base.players,
+      [me]: { ...side, deck: side.deck.filter((_, i) => i !== at), hand: [...side.hand, cardId] },
+    },
+  };
+  if (prizes(held) > now) return true;
+  const played = applyAction(held, { type: 'UseTrainer', player: me, cardId });
+  if (played === held || played.pendingSearch) return false;
+  const settled = (s: GameState) => !s.pendingChoice && !s.pendingSearch && prizes(s) > now;
+  if (!played.pendingChoice) return settled(played);
+  return played.pendingChoice.options.some((_, i) => {
+    const next = applyAction(played, { type: 'ResolveChoice', player: me, picks: [i] });
+    return next !== played && settled(next);
+  });
 }

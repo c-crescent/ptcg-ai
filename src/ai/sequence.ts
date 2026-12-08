@@ -194,10 +194,19 @@ function work(state: GameState, me: PlayerId, plan: DeckStrategy | null): Need |
       )
         continue;
       if (!below.some((lower) => inPlay.includes(lower))) continue;
-      const evolve = missing(
-        'evolution',
-        (id) =>
-          CARD_DB[id].name === name || (below.length > 1 && CARD_DB[id].name === 'Rare Candy'),
+      // With only the Basic of a Stage 2 to hand (no Stage 1 in play or hand, no Rare Candy held), the Stage 2
+      // can't be played yet: the turn waits on the Stage 1, or Rare Candy once the Stage 2 is held (Hilda took
+      // Garchomp ex to a lone Gible; Petrel took Rare Candy with no Garchomp ex to play it on).
+      const held = (card: string) => hand.some((id) => CARD_DB[id].name === card);
+      const stuck =
+        below.length > 1 &&
+        !inPlay.includes(below[0]) &&
+        !held(below[0]) &&
+        !held('Rare Candy');
+      const evolve = missing('evolution', (id) =>
+        stuck
+          ? CARD_DB[id].name === below[0] || (held(name) && CARD_DB[id].name === 'Rare Candy')
+          : CARD_DB[id].name === name || (below.length > 1 && CARD_DB[id].name === 'Rare Candy'),
       );
       if (evolve) return evolve;
     }

@@ -1376,7 +1376,6 @@ export function botTakesAddon(
     : declared?.attack;
   if (!attack) return false;
   const effect = ATTACK_EFFECTS[`${cardName}|${attack.name}`];
-  if (!effect?.damage) return false;
   const context: AttackContext = {
     state,
     player,
@@ -1385,6 +1384,11 @@ export function botTakesAddon(
     defender,
     attack,
   };
+  // A free add-on that isn't damage ("you may draw until you have 6", Corkscrew Dive) is taken, while the deck
+  // can spare the cards. shortcut: 6 stands for the largest "draw until" (6), upgrade if one draws to more.
+  if (!effect?.damage) {
+    return !!effect?.addon?.free?.(context) && state.players[player].deck.length > 6;
+  }
   const damageOf = (addon: boolean) =>
     computeAttackDamage(
       { ...attack, damage: effect.damage!({ ...context, addon }) },

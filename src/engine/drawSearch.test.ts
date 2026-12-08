@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { applyAction, attackUnavailableReason } from './actions';
+import { botTakesAddon } from './effects';
 import { CARD_LIST } from '../cards/data';
 import {
   advanceTo,
@@ -129,6 +130,15 @@ describe('draw', () => {
       (key, size) => {
         const asked = attackWith(key, (s) => (s.players.player.hand = [fire]));
         expect(asked.pendingConfirm).toBeTruthy();
+        // The bot takes the free draw, but not into a deck it would empty.
+        const takes = (cards: number) => {
+          const state = attackWith(key, (s) => {
+            s.players.player.hand = [fire];
+            s.players.player.deck = filler(cards);
+          });
+          return botTakesAddon(state, 'player', state.pendingConfirm!.attack!);
+        };
+        expect([takes(10), takes(4)]).toEqual([true, false]);
         expect(handOf(attackWith(key, (s) => (s.players.player.hand = [fire]), true))).toHaveLength(
           size,
         );

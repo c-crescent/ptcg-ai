@@ -187,6 +187,11 @@ export type Condition =
   | { benchCountersThreaten: boolean }
   /** The Knock Out search's best line this turn plays this Trainer (see `koPlan.ts`). */
   | { lineUses: CardName }
+  /**
+   * A copy of this card from the deck (for a search that is asking) gives the turn a Knock Out worth more Prizes:
+   * held (a boost the Knock Out search plays), or played first, each way it can be (Rare Candy).
+   */
+  | { knocksOutWith: CardName }
   /** The Active Elgyem's Slight Shift leaves the opponent's Tera Active unable to attack under Nighttime Mine. */
   | { disarms: boolean }
   /** The opponent has used their ACE SPEC: it is in their discard pile or attached in play. */
@@ -512,6 +517,11 @@ export interface DeckStrategy {
    * `drawerSlot`), and what AZ's Tranquility brings up (see `tranquilityTarget`).
    */
   drawer?: CardName;
+  /**
+   * Items played just before this attack, which draws until the hand holds `drawsTo` cards, while the hand is
+   * below that and `when` holds: each one played leaves the draw a card more to take.
+   */
+  burnBeforeDraw?: { attack: string; drawsTo: number; cards: CardName[]; when?: Condition };
   /** The Knock Out search plays Crispin and Golden Flame: more Energy on the board (Storm Emerald counts it). */
   energyForKnockOut?: boolean;
   /** Evolution cards never played onto a Pokemon (a 2-Prize evolution where a 1-Prize one does the job). */
