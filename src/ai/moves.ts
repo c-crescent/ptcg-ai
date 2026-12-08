@@ -191,7 +191,7 @@ export function drawerSlot(
   const free = retreatCostOf(state, me, active).cost <= 0;
   const pays = !!plan.drawerPays && (paying || retreatUnavailableReason(state, me, index) === null);
   if (!free && !pays) return null;
-  if (!mayLinger(state, me, bench[index])) return null;
+  if (!plan.drawerDespiteThreat && !mayLinger(state, me, bench[index])) return null;
   const held = (name: string) => hand.filter((id) => CARD_DB[id].name === name).length;
   const byHand =
     !state.turnFlags.energyAttached && hand.some((id) => CARD_DB[id].supertype === 'Energy')

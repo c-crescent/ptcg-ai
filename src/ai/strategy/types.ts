@@ -466,6 +466,11 @@ export interface DeckStrategy {
   manualAttach?: { first: CardName; spare: CardName[] };
   /** The strategy followed instead of this one while `when` holds. */
   later?: { when: Condition; plan: DeckStrategy };
+  /**
+   * The `drawer` is retreated into to draw even when the opponent could Knock it Out in two hits: their gusts
+   * reach it on the Bench all the same.
+   */
+  drawerDespiteThreat?: boolean;
   /** The turn's Energy is attached to pay the Active's retreat to the `drawer`, from the first turn on. */
   drawerPays?: boolean;
   /** Cyrano and Ultra Ball are held when what they would take wouldn't be put into play now. */

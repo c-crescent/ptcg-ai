@@ -30,8 +30,15 @@ export function planFor(state: GameState, me: PlayerId): DeckStrategy | null {
   if (!strategy) return null;
   const written = (strategy.board?.length ?? 0) + (strategy.attackers?.main.length ?? 0);
   if (written === 0) return null;
+  return laterPlan(state, me, strategy);
+}
+
+/** The plan followed now: a `later` plan whose condition holds, and its own `later` in turn. */
+function laterPlan(state: GameState, me: PlayerId, strategy: DeckStrategy): DeckStrategy {
   const { later } = strategy;
-  return later && holds(state, me, strategy, later.when) ? later.plan : strategy;
+  return later && holds(state, me, strategy, later.when)
+    ? laterPlan(state, me, later.plan)
+    : strategy;
 }
 
 const PLAIN: DeckStrategy = { deck: '' };

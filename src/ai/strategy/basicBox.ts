@@ -23,6 +23,12 @@ const vsDragon: Condition = {
 const vsRayquaza: Condition = { count: 'Mega Rayquaza ex', in: 'remaining', of: 'opponent' };
 /** Raging Bolt ex is built on the Bench: the Fire-weak matchups and Mega Rayquaza. */
 const boltMatchup: Condition = { any: [vsFireWeak, vsRayquaza] };
+/** A Knock Out on a Kangaskhan wouldn't end the game: they have 4 or more Prizes left. */
+const kangSafe: Condition = { prizesLeft: { min: 4 }, of: 'opponent' };
+/** No Kangaskhan is benched or recovered against Mega Rayquaza once its 3 Prizes would win them the game. */
+const kangOk: Condition = {
+  not: { all: [vsRayquaza, { not: kangSafe }] },
+};
 const clefairyMatchup: Condition = { any: [vsPsychicWeak, vsDragon] };
 const clefairyIn = (zone: 'play' | 'hand' | 'deck'): Condition => ({ count: CLEFAIRY, in: zone });
 const gone = (card: string): Condition => ({ count: card, in: 'discard' });
@@ -116,11 +122,11 @@ const opening: DeckStrategy = {
   goFirst: true,
   // The user: one healthy Kangaskhan, Latias ex and a Teal Mask (while it has Grass to draw); the rest as called for.
   board: [
-    { card: KANG, when: { any: [{ not: vsPsychicWeak }, { not: gone(KANG) }] } },
+    { card: KANG, when: { all: [{ any: [{ not: vsPsychicWeak }, { not: gone(KANG) }] }, kangOk] } },
     { card: TEAL, when: grassLeft },
     { card: 'Talonflame ex', when: talonEarly },
     { card: 'Latias ex' },
-    { card: KANG, when: { all: [kangHurt, { not: vsPsychicWeak }] } },
+    { card: KANG, when: { all: [kangHurt, { not: vsPsychicWeak }, kangOk] } },
     { card: CLEFAIRY, when: clefairyMatchup },
     { card: WELLSPRING, when: pump },
     { card: BOLT, when: boltMatchup },
@@ -168,7 +174,11 @@ const opening: DeckStrategy = {
         any: [
           { all: [{ count: KANG, in: 'play', max: 0 }, { not: gone(KANG) }] },
           {
-            all: [{ not: vsPsychicWeak }, { any: [{ count: KANG, in: 'play', max: 0 }, kangHurt] }],
+            all: [
+              { not: vsPsychicWeak },
+              { any: [{ count: KANG, in: 'play', max: 0 }, kangHurt] },
+              kangOk,
+            ],
           },
         ],
       },
@@ -196,7 +206,7 @@ const opening: DeckStrategy = {
   recover: [
     { card: BOLT, when: boltMatchup },
     { card: CLEFAIRY, when: clefairyMatchup },
-    { card: KANG, when: { not: vsPsychicWeak } },
+    { card: KANG, when: { all: [{ not: vsPsychicWeak }, kangOk] } },
   ],
   // The user: no Energy Switch for Sob or the like.
   switchOnto: [KANG, CLEFAIRY, BOLT],
@@ -303,5 +313,87 @@ const prizeMapped: DeckStrategy = {
   drawer: undefined,
 };
 
-/** Basic Box, as described by the user (2026-12-07). */
-export const basicBox: DeckStrategy = { ...opening, later: { when: kangDown, plan: prizeMapped } };
+/** Against Mega Rayquaza. */
+function ray(base: DeckStrategy): DeckStrategy {
+  const plan: DeckStrategy = {
+    ...base,
+    // A damaged Kangaskhan keeps attacking: a fresh one would only split the Energy, and Storm Emerald takes either.
+    swapWhenDamaged: [],
+    priorities: {
+      ...base.priorities,
+      // Ultra Ball gives up what does nothing here before the Energy, Crispin and Unfair Stamp.
+      discard: [
+        { card: 'Iron Leaves ex' },
+        { card: CLEFAIRY },
+        { card: "Lillie's Pearl" },
+        { card: WELLSPRING },
+        { card: 'Chien-Pao' },
+        ...(base.priorities?.discard ?? []),
+      ],
+      keep: [
+        ...(base.priorities?.keep ?? []),
+        { card: 'Unfair Stamp' },
+        { card: 'Crispin' },
+        {
+          card: 'Grass Energy',
+          when: {
+            any: [
+              { count: TEAL, in: 'play' },
+              { count: TEAL, in: 'hand' },
+            ],
+          },
+        },
+      ],
+    },
+  };
+  // Clefairy (1 Prize with Lillie's Pearl) attacks too: Full Moon Rondo counts their full Bench and ours.
+  // Kangaskhan comes up to draw even under threat: Boss's Orders reaches it on the Bench anyway.
+  return {
+    ...plan,
+    drawerDespiteThreat: true,
+    board: [...plan.board!.slice(0, 2), { card: CLEFAIRY }, ...plan.board!.slice(2)],
+    benchOnly: plan
+      .benchOnly!.filter((rule) => rule.card !== CLEFAIRY)
+      .map((rule) =>
+        [TEAL, 'Latias ex', WELLSPRING].includes(rule.card)
+          ? { ...rule, when: { any: [rule.when!, { count: CLEFAIRY, in: 'play' as const }] } }
+          : rule,
+      ),
+  };
+}
+/**
+ * Against Mega Rayquaza, once a Kangaskhan is down: Clefairy does nothing to Talonflame ex, so Raging Bolt ex
+ * takes the Knock Outs, its Lightning and Fighting kept for it, and Teal Mask feeds it.
+ */
+const rayMapped: DeckStrategy = {
+  ...prizeMapped,
+  attackers: {
+    main: [BOLT],
+    secondary: [TEAL, WELLSPRING, 'Passimian', 'Latias ex'],
+  },
+  board: [{ card: BOLT }, { card: TEAL, when: grassLeft }, ...opening.board!],
+  lead: [{ card: BOLT, when: { not: { energyOn: BOLT, min: 2 } } }],
+  manualAttach: { first: 'Grass Energy', spare: [BOLT, TEAL] },
+  attach: [
+    ...opening.attach!,
+    { card: 'Lightning Energy', to: BOLT, upTo: 1 },
+    { card: 'Fighting Energy', to: BOLT, upTo: 1 },
+  ],
+  recover: [{ card: BOLT }],
+  switchOnto: [BOLT],
+};
+
+/** Basic Box, as described by the user (2026-12-07); against Mega Rayquaza, tuned by self-play (2026-12-08). */
+export const basicBox: DeckStrategy = {
+  ...opening,
+  later: {
+    when: { any: [kangDown, vsRayquaza] },
+    plan: {
+      ...prizeMapped,
+      later: {
+        when: vsRayquaza,
+        plan: { ...rayMapped, later: { when: { not: kangDown }, plan: ray(opening) } },
+      },
+    },
+  },
+};
