@@ -9,7 +9,7 @@ import { isBasicEnergy, isBasicEnergyOfType } from '../engine/helpers';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { matches } from './conditions';
-import { shortfall } from './plan';
+import { reservations, shortfall } from './plan';
 import { benchSnipers } from './matchup';
 import { couldKnockOut, threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
@@ -282,8 +282,7 @@ export function keyEvolutionAllowed(
   // The user: one that would need the reserved Energy (Darkness) for Jet Headbutt stays a Drakloak, to draw.
   const attached = (target === 'active' ? active : bench[target])?.energyCards ?? [];
   const inHand = target === 'active' && !state.turnFlags.energyAttached ? hand : [];
-  const reserved = (id: string) =>
-    (plan.attach ?? []).some((rule) => rule.card && matches(plan, rule.card, id));
+  const reserved = (id: string) => reservations(plan).some((rule) => matches(plan, rule.card!, id));
   const needsReserved =
     ![...attached, ...inHand].some((id) => keyEnergy(plan, id)) &&
     [...attached, ...inHand].some(reserved);
@@ -324,9 +323,7 @@ export function accelerationScore(
   const attack = card?.attacks?.find((found) => found.name === key.attack);
   const type = CARD_DB[cardId].provides ?? CARD_DB[cardId].type;
   const forAttack = !!attack?.cost.includes(type as EnergyType);
-  const reserved = (plan.attach ?? []).some(
-    (rule) => rule.card && matches(plan, rule.card, cardId),
-  );
+  const reserved = reservations(plan).some((rule) => matches(plan, rule.card!, cardId));
   const knocked = !!card && couldKnockOut(state, me, card);
   const another = state.players[me].hand.some((id) =>
     (key.accelerators ?? []).includes(CARD_DB[id].name),

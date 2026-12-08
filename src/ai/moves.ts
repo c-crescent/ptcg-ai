@@ -49,7 +49,7 @@ import {
   noMoreOf,
   preEvolutions,
 } from './plan';
-import { isExposed } from './prizeMap';
+import { isExposed, prizeValue } from './prizeMap';
 import {
   DISCARD_COST,
   gustTarget,
@@ -117,7 +117,8 @@ export function wantedSwap(
   if (ready(state, plan, active) && !stepBack && attackBlock(state, active) === null) return null;
   const liability = isLiability(plan, active.card);
   const unready = attackerRank(plan, active.card.name) !== null;
-  const mustLeave = isExposed(state, me, plan, active) || (trapped && (liability || unready));
+  const exposed = isExposed(state, me, plan, active);
+  const mustLeave = exposed || (trapped && (liability || unready));
   const idle = isIdle(state, me, plan);
   const options = bench
     .map((pokemon, index) => ({
@@ -131,6 +132,13 @@ export function wantedSwap(
     .filter(({ pokemon, rank }) => {
       if (isExposed(state, me, plan, pokemon)) return false;
       if (!keySwapAllowed(state, me, plan, pokemon)) return false;
+      if (
+        active.card.name === plan.earlyLead?.card &&
+        pokemon.card.name === plan.keyAttack?.pokemon &&
+        !keyAttackThisTurn(state, me, plan, pokemon) &&
+        plan.earlyLead.holdsLock
+      )
+        return false;
       // Not just to Jet Headbutt: Budew attacks instead (`idleSwap`). A Knock Out is the KO planner's.
       if (idle && pokemon.card.name === plan.keyAttack?.pokemon) {
         if (!keyReady(state, me, plan, pokemon)) return false;
@@ -139,7 +147,15 @@ export function wantedSwap(
       if (stepBack) {
         return rank < 2 && pokemon.card.name === active.card.name && !isDamaged(state, pokemon);
       }
-      return rank < 2 || mustLeave;
+      if (rank < 2) return true;
+      if (!mustLeave) return false;
+      // An exposed liability doesn't hand the Knock Out to one that falls as well for as many Prizes: Budew stayed
+      // in front of an Energy-less Dreepy, which was Knocked Out instead, with no Itchy Pollen that turn.
+      if (exposed && !trapped) {
+        const survives = threatTo(state, me, pokemon) < remainingHp(pokemon, state);
+        return survives || prizeValue(state, pokemon) < prizeValue(state, active);
+      }
+      return true;
     })
     // (Of equal rank, one that can use the deck's key attack this turn: Phantom Dive over Jet Headbutt.)
     .sort(

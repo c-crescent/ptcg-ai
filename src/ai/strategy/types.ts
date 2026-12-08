@@ -245,6 +245,11 @@ export interface AttachRule {
   /** No more than this much Energy (or this many Tools) on that Pokemon. */
   upTo?: number;
   when?: Condition;
+  /**
+   * False: only an attachment, not a reservation. Otherwise a rule's Energy is kept for whom it names all game,
+   * whatever its `when` (Darkness for Munkidori; see `reservations` in plan.ts).
+   */
+  reserves?: boolean;
   note?: string;
 }
 
@@ -436,6 +441,8 @@ export interface DeckStrategy {
    * `whenIdle`: also later in the game, as the turn's last move (see `idleSwap`).
    * `untilKeyReady`: past `turns` too, while nothing in play can use the key attack this turn (see `keyWithinReach`).
    * `bench`: benched from the hand even when the board's slots leave no spare space, while the lead would be wanted.
+   * `holdsLock`: the lead isn't retreated out of for a key attacker that can't use the key attack this turn (Budew
+   * stays in front of a Dragapult ex that could only Jet Headbutt or soak the hit).
    */
   earlyLead?: {
     card: CardName;
@@ -445,6 +452,7 @@ export interface DeckStrategy {
     whenIdle?: boolean;
     bench?: boolean;
     untilKeyReady?: boolean;
+    holdsLock?: boolean;
   };
   /**
    * Where an Energy for the turn's attachment ranks among the board's wants when searching or drawing to the

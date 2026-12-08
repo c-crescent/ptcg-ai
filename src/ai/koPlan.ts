@@ -16,7 +16,7 @@ import { abilityUnavailableReason } from '../engine/abilities';
 import { abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
-import { isLateGame, lastingFirst, planFor, preEvolutions } from './plan';
+import { isLateGame, lastingFirst, planFor, preEvolutions, reservations } from './plan';
 import { OFF_ROUTE, targetEase } from './prizeMap';
 import { purposesOf, usableAttacks } from './situation';
 import { holds, matches } from './conditions';
@@ -788,9 +788,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
       if (step.target === 'active' && steps.some((later) => later.type === 'Retreat')) return false;
       const { active, bench } = clear.players[me];
       const onto = step.target === 'active' ? active! : bench[step.target];
-      const rules = (plan.attach ?? []).filter(
-        (rule) => rule.card && matches(plan, rule.card, step.cardId),
-      );
+      const rules = reservations(plan).filter((rule) => matches(plan, rule.card!, step.cardId));
       return rules.length > 0 && !rules.some((rule) => matches(plan, rule.to, onto.card.id));
     });
   let found: Line | null = null;

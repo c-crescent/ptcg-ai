@@ -17,7 +17,7 @@ import { holds, matches } from './conditions';
 import { keyAttacker, keyEvolutionAllowed, keyShort, winsWith, keyEnergy } from './keyAttack';
 import { threatTo } from './threat';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
-import type { DeckStrategy } from './strategy/types';
+import type { AttachRule, DeckStrategy } from './strategy/types';
 
 /**
  * What every deck is after, worked out from its strategy: build its ideal board, attack with its attackers,
@@ -61,6 +61,10 @@ export function rulesFor(plan: DeckStrategy | null): DeckStrategy {
   merged.set(base, rules);
   return rules;
 }
+
+/** The attach rules that keep their Energy for whom they name (all with a `card`, unless `reserves: false`). */
+export const reservations = (plan: DeckStrategy | null | undefined): AttachRule[] =>
+  (plan?.attach ?? []).filter((rule) => rule.card && rule.reserves !== false);
 
 /** Late in the game: either player is close enough to winning. */
 export const isLateGame = (state: GameState): boolean =>
@@ -364,9 +368,7 @@ export function attackerEnergy(
       if (!wins && offType(state, plan, pokemon, cardId)) return [];
       // The user: a reserved Energy (Darkness) goes only to who it is reserved for, not on toward Jet Headbutt,
       // unless that wins the game.
-      const reservedFor = (plan.attach ?? []).filter(
-        (rule) => rule.card && matches(plan, rule.card, cardId),
-      );
+      const reservedFor = reservations(plan).filter((rule) => matches(plan, rule.card!, cardId));
       if (
         plan.keyAttack &&
         !wins &&

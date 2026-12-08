@@ -106,6 +106,7 @@ import {
   noMoreOf,
   planFor,
   rulesFor,
+  reservations,
   shortfall,
   wastedOnActive,
   offType,
@@ -2071,7 +2072,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const energyCard = player.hand.find(
       (id) =>
         CARD_DB[id].supertype === 'Energy' &&
-        !(plan?.attach ?? []).some((rule) => rule.card && matches(plan!, rule.card, id)) &&
+        !reservations(plan).some((rule) => matches(plan!, rule.card!, id)) &&
         !(plan?.keyAttack && keyEnergy(plan, id) && !energyGoal(state, plan, active)) &&
         !(plan && offType(state, plan, active, id)) &&
         !(plan && keyEnergy(plan, id) && wastedOnActive(state, me, plan, id)),

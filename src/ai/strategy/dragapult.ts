@@ -106,6 +106,9 @@ export const dragapult: DeckStrategy = {
     bench: true,
     // The user: Budew shields the Bench until a Dragapult ex can Phantom Dive, not just for 2 turns
     untilKeyReady: true,
+    // The user: Budew never retreats into a Dragapult ex that can't Phantom Dive this turn, neither to Jet Headbutt
+    // nor to soak the hit (+0.5 ± 0.5 against Mega Lucario, 1000 games; games with no Phantom Dive 161 -> 150).
+    holdsLock: true,
   },
   // The user: the turn's one manual attachment comes just behind setting up the first board pieces (0-2: the two
   // lines and Munkidori). (1 or 3 changes next to nothing against Mega Lucario.)
@@ -313,5 +316,29 @@ export const dragapult: DeckStrategy = {
     },
   ],
   // Darkness Energy only powers Munkidori's Adrena-Brain; Phantom Dive needs a Fire and a Psychic.
-  attach: [{ card: 'Darkness Energy', to: 'Munkidori', upTo: 1 }],
+  attach: [
+    { card: 'Darkness Energy', to: 'Munkidori', upTo: 1 },
+    {
+      card: { kind: 'Basic Energy', type: 'Psychic' },
+      to: 'Munkidori',
+      spot: 'active',
+      upTo: 2,
+      reserves: false,
+      // Psychic onto an Active Munkidori with Darkness, for Mind Bend while it walls, unless a Dragapult ex with Fire
+      // needs it (with 2 in hand, always). Not reserved: Psychic still goes to Dragapult ex otherwise. +0.5 ± 0.4
+      // against Mega Lucario, 1000 games. (Only while no Dragapult ex holds Energy +0.4, whatever they hold +0.4: a
+      // Psychic is rarely in hand on Munkidori's idle turns.)
+      when: {
+        all: [
+          { energyOn: 'Munkidori', type: 'Darkness', min: 1 },
+          {
+            any: [
+              { not: { energyOn: 'Dragapult ex', type: 'Fire', min: 1 } },
+              { count: { kind: 'Basic Energy', type: 'Psychic' }, in: 'hand', min: 2 },
+            ],
+          },
+        ],
+      },
+    },
+  ],
 };
