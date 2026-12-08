@@ -19,6 +19,10 @@ const vsDragon: Condition = {
   in: 'remaining',
   of: 'opponent',
 };
+/** Mega Rayquaza ex (Talonflame ex beside it): Raging Bolt ex's Bellowing Thunder takes their 2- and 3-Prize Pokemon. */
+const vsRayquaza: Condition = { count: 'Mega Rayquaza ex', in: 'remaining', of: 'opponent' };
+/** Raging Bolt ex is built on the Bench: the Fire-weak matchups and Mega Rayquaza. */
+const boltMatchup: Condition = { any: [vsFireWeak, vsRayquaza] };
 const clefairyMatchup: Condition = { any: [vsPsychicWeak, vsDragon] };
 const clefairyIn = (zone: 'play' | 'hand' | 'deck'): Condition => ({ count: CLEFAIRY, in: zone });
 const gone = (card: string): Condition => ({ count: card, in: 'discard' });
@@ -119,7 +123,7 @@ const opening: DeckStrategy = {
     { card: KANG, when: { all: [kangHurt, { not: vsPsychicWeak }] } },
     { card: CLEFAIRY, when: clefairyMatchup },
     { card: WELLSPRING, when: pump },
-    { card: BOLT, when: vsFireWeak },
+    { card: BOLT, when: boltMatchup },
   ],
   swapWhenDamaged: [KANG],
   attackers: {
@@ -182,7 +186,7 @@ const opening: DeckStrategy = {
       card: 'Passimian',
       when: { count: { weakness: 'Fighting', ex: true }, in: 'play', of: 'opponent' },
     },
-    { card: BOLT, when: vsFireWeak },
+    { card: BOLT, when: boltMatchup },
   ],
   manualAttach: { first: 'Grass Energy', spare: [KANG, TEAL, CLEFAIRY] },
   // The user: Teal Mask (3 Grass for little) isn't built up, and isn't a liability for that.
@@ -190,13 +194,15 @@ const opening: DeckStrategy = {
   noWastedEnergy: true,
   // The user: Night Stretcher recovers the matchup's attacker, or key Energy.
   recover: [
-    { card: BOLT, when: vsFireWeak },
+    { card: BOLT, when: boltMatchup },
     { card: CLEFAIRY, when: clefairyMatchup },
     { card: KANG, when: { not: vsPsychicWeak } },
   ],
   // The user: no Energy Switch for Sob or the like.
   switchOnto: [KANG, CLEFAIRY, BOLT],
   switchForKnockOut: true,
+  // Against Mega Rayquaza, Raging Bolt ex comes from the hand to the Bench and up, for a Knock Out worth 2+ Prizes.
+  benchForKnockOut: { cards: [BOLT], when: vsRayquaza },
   retreatLastPrizes: true,
   drawAmongLiabilities: true,
   energySwitch: true,

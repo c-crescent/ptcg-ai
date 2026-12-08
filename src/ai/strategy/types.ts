@@ -482,6 +482,11 @@ export interface DeckStrategy {
   drawAmongLiabilities?: boolean;
   /** The Knock Out search also plays Energy Switch. */
   switchForKnockOut?: boolean;
+  /**
+   * The Knock Out search also benches these Basics from the hand to bring them up and attack this turn, for a Knock
+   * Out worth 2 or more Prizes (or the game), while `when` holds.
+   */
+  benchForKnockOut?: { cards: CardName[]; when?: Condition };
   /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
   retreatLastPrizes?: boolean;
   /** Energy Switch outside a Knock Out line only powers these, and takes nothing off them. */

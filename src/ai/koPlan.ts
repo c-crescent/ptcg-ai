@@ -100,6 +100,8 @@ interface Position {
   cost: number;
   /** Where this turn's Energy went in this position. */
   charged?: Target;
+  /** A Basic was benched from the hand for this line (`benchForKnockOut`): worth it for 2 or more Prizes. */
+  benched?: boolean;
 }
 
 /** For an `energyForKnockOut` deck: this position, and each place Crispin's attached Energy can go (the other to hand). */
@@ -347,6 +349,23 @@ function positions(
       }
       if (!next || next.pendingChoice || next.pendingSearch) continue;
       evolved.push({ state: next, steps: [action], cost: 0.1, heave });
+    }
+  }
+  // A Basic from the hand benched to come up and attack (`benchForKnockOut`): only for 2 or more Prizes.
+  const plan = planFor(state, me);
+  const benching = plan?.benchForKnockOut;
+  if (benching) {
+    const wanted = distinct(
+      state.players[me].hand,
+      (id) => benching.cards.includes(CARD_DB[id].name) && canPlayBasicToBench(state, me, id),
+    );
+    if (wanted.length > 0 && holds(state, me, plan, benching.when)) {
+      for (const cardId of wanted) {
+        const action: Action = { type: 'PlayBasicToBench', player: me, cardId };
+        const next = after(state, action);
+        if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) continue;
+        evolved.push({ state: next, steps: [action], cost: 1.5, heave: heaved, benched: true });
+      }
     }
   }
 
@@ -858,6 +877,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     for (const { position: at, results } of tried) {
       for (const { slot, prizes, wins } of results) {
         if (prizes === 0) continue;
+        if (!wins && at.benched && prizes < 2) continue;
         if (!wins && (exposes(at.state) || misplaces(at.steps))) continue;
         const used: (GustSource | null)[] = slot === 'active' ? [null] : sources;
         for (const source of used) {
