@@ -5,6 +5,7 @@ import { estimateAttackDamage } from '../engine/effects';
 import { hasRuleBox } from '../engine/passives';
 import type { GameState, PlayerId } from '../engine/types';
 import { holds } from './conditions';
+import { benchCounterDamage } from './matchup';
 import { wantedSwap } from './moves';
 import { boardSlots, energyGoal, growsInto, noMoreOf, preEvolutions } from './plan';
 import { gustTarget, purposesOf, settingUp, usableAttacks } from './situation';
@@ -171,10 +172,26 @@ function work(state: GameState, me: PlayerId, plan: DeckStrategy | null): Need |
       const swap = missing('switch', (id) => purposesOf(id).includes('switch'));
       if (swap) return swap;
     }
+    const counters = benchCounterDamage(state, me);
     for (const name of plan.attackers?.main ?? []) {
       const inPlay = [active, ...bench].map((p) => p.card.name);
       const below = preEvolutions(name);
-      if (inPlay.includes(name) || noMoreOf(state, me, plan, name) || !growsInto(plan, name))
+      // A Benched one on its way that the opponent's damage counters would Knock Out (Riolu under Phantom Dive)
+      // still wants its evolution, though one is in play: it survives them (see `mayEvolve`).
+      const hp = CARD_DB[[...hand, ...deck].find((id) => CARD_DB[id].name === name) ?? '']?.hp ?? 0;
+      const threatened = bench.some(
+        (p) =>
+          below.includes(p.card.name) &&
+          p.turnPlayed < state.turnNumber &&
+          counters > 0 &&
+          remainingHp(p, state) <= counters &&
+          hp - p.damageCounters * 10 > counters,
+      );
+      if (
+        (inPlay.includes(name) && !threatened) ||
+        noMoreOf(state, me, plan, name) ||
+        !growsInto(plan, name)
+      )
         continue;
       if (!below.some((lower) => inPlay.includes(lower))) continue;
       const evolve = missing(

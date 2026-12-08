@@ -6,7 +6,7 @@ import { abilityKind } from './abilityKind';
 import { pumpDoubleKnockOut } from './box';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { retreatShortfall } from './moves';
-import { benchNeedsEnergy, boardRecovery, isLateGame, planFor } from './plan';
+import { benchNeedsEnergy, boardRecovery, energyGoal, isLateGame, planFor } from './plan';
 import { energySetsUpKnockOut, settingUp, usableAttacks, gustTarget } from './situation';
 import { attackOutcome } from './outcome';
 import { bestLine } from './koPlan';
@@ -78,6 +78,7 @@ export const SUPPORTED = [
   'turn',
   'late',
   'benchNeedsEnergy',
+  'benchShort',
   'attackerWaiting',
   'opponentKnocksOut',
   'handSize',
@@ -182,6 +183,13 @@ export function holds(
   if ('late' in when) return isLateGame(state) === when.late;
   if ('benchNeedsEnergy' in when) {
     return benchNeedsEnergy(state, me, plan) === when.benchNeedsEnergy;
+  }
+  if ('benchShort' in when) {
+    return state.players[me].bench.some(
+      (pokemon) =>
+        matches(plan, when.benchShort, pokemon.card.id) &&
+        (energyGoal(state, plan, pokemon)?.short ?? 0) >= (when.min ?? 1),
+    );
   }
   if ('opponentKnocksOut' in when) {
     const card = CARD_LIST.find(

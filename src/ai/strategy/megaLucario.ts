@@ -70,8 +70,16 @@ export const megaLucario: DeckStrategy = {
       pokemon: 'Mega Lucario ex',
       attack: 'Aura Jab',
       use: 'prefer',
+      // Only while it charges 2 Energy into a Pokemon that needs them (the next Lucario, or Hariyama): not for one
+      // Energy, nor for Solrock, which attacks with 1. Otherwise the bigger hit (Mega Brave).
       when: {
-        all: [{ count: { kind: 'Basic Energy' }, in: 'discard' }, { benchNeedsEnergy: true }],
+        all: [
+          { count: { kind: 'Basic Energy' }, in: 'discard', min: 2 },
+          {
+            benchShort: ['Riolu', 'Mega Lucario ex', 'Makuhita', 'Hariyama'],
+            min: 2,
+          },
+        ],
       },
       note: 'Aura Jab early on to help flow energy to Makuhita and other Riolus for later game.',
     },

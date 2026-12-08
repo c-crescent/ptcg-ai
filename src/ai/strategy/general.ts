@@ -112,8 +112,13 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     {
       card: 'Judge',
       use: 'only',
-      when: { handSize: { min: 6 }, of: 'opponent' },
-      note: "When no better Supporter presents itself and the opponent's hand is large.",
+      when: {
+        any: [
+          { handSize: { min: 6 }, of: 'opponent' },
+          { all: [{ canAttack: false }, { count: { kind: 'Basic Energy' }, in: 'hand', max: 0 }] },
+        ],
+      },
+      note: "When no better Supporter presents itself and the opponent's hand is large, or when the bot's own hand can't make an attack (no attack now, no Basic Energy in hand): a new 4 beats a dead hand.",
     },
     { card: 'Judge', use: 'fallback' },
     {

@@ -45,15 +45,21 @@ export function benchSnipers(state: GameState, me: PlayerId): boolean {
  */
 const BENCH_COUNTERS: Record<string, number> = { 'Dragapult ex': 6, Drakloak: 6, Munkidori: 3 };
 
-/** The damage counters the opponent can place on the bot's Bench next turn would Knock Out a Benched Pokemon. */
-export function benchCountersThreaten(state: GameState, me: PlayerId): boolean {
+/** The damage the opponent's damage counters could put on the bot's Bench next turn (Phantom Dive's 60, say). */
+export function benchCounterDamage(state: GameState, me: PlayerId): number {
   const side = state.players[other(me)];
   const counters = [side.active, ...side.bench].reduce(
     (sum, pokemon) => sum + (pokemon ? (BENCH_COUNTERS[pokemon.card.name] ?? 0) : 0),
     0,
   );
-  if (counters === 0) return false;
-  return state.players[me].bench.some((pokemon) => remainingHp(pokemon, state) <= counters * 10);
+  return counters * 10;
+}
+
+/** The damage counters the opponent can place on the bot's Bench next turn would Knock Out a Benched Pokemon. */
+export function benchCountersThreaten(state: GameState, me: PlayerId): boolean {
+  const reach = benchCounterDamage(state, me);
+  if (reach === 0) return false;
+  return state.players[me].bench.some((pokemon) => remainingHp(pokemon, state) <= reach);
 }
 
 /** The most damage their Pokemon in play can put on one Benched Pokemon next turn: counters, or a sniping attack. */

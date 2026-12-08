@@ -14,6 +14,8 @@ import {
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { actingPlayer, chooseAction, choosePromotion, chooseSetupAction } from './bot';
 import { boardSlots } from './plan';
+import { canSpare } from './moves';
+import { neededCard } from './sequence';
 import { megaLucario } from './strategy/megaLucario';
 import { holds } from './conditions';
 import { GENERAL_STRATEGY } from './strategy/general';
@@ -37,6 +39,7 @@ const CIPHER = named("Ciphermaniac's Codebreaking");
 const ULTRA = named('Ultra Ball');
 const SWITCH = named('Switch');
 const LILLIE = named("Lillie's Determination");
+const POKE_PAD = named('Poké Pad');
 
 const mon = (id: string, energy = 0, extra: Partial<PokemonInPlay> = {}) =>
   makeMon(CARD_DB[id], { energyCards: Array(energy).fill(ENERGY), ...extra });
@@ -171,8 +174,25 @@ describe('Energy and attacking', () => {
     expect(attackName(state)).toBe('Aura Jab');
     state = applyAction(state, chooseAction(state, 'bot'));
     expect(chooseAction(state, 'bot')).toMatchObject({ picks: [1] }); // the Riolu first
+    // Then Makuhita (Wild Press costs 3) before a Solrock with none, which attacks with 1.
+    let charge = game({
+      active: mon(LUCARIO, 2),
+      bench: [mon(SOLROCK), mon(MAKUHITA)],
+      discard: [ENERGY, ENERGY],
+    });
+    charge = applyAction(charge, chooseAction(charge, 'bot'));
+    expect(chooseAction(charge, 'bot')).toMatchObject({ picks: [1] });
+    charge = applyAction(charge, chooseAction(charge, 'bot'));
+    expect(chooseAction(charge, 'bot')).toMatchObject({ picks: [1] });
     state.players.bot.discard = [];
     expect(attackName(game({ active: mon(LUCARIO, 2), bench: [mon(RIOLU)] }))).toBe('Mega Brave');
+    // Only for 2 Energy into a Pokemon that needs them (the Aura Jabs above): one Energy, or only a Solrock to
+    // take them, is not worth the 140 damage Mega Brave adds.
+    const jab = (bench: PokemonInPlay[], energy: number) =>
+      attackName(game({ active: mon(LUCARIO, 2), bench, discard: Array(energy).fill(ENERGY) }));
+    expect(jab([mon(RIOLU), mon(MAKUHITA)], 1)).toBe('Mega Brave');
+    expect(jab([mon(SOLROCK), mon(SOLROCK), mon(LUNATONE)], 3)).toBe('Mega Brave');
+    expect(jab([mon(RIOLU, 1), mon(SOLROCK)], 3)).toBe('Mega Brave'); // Riolu is 1 short
   });
 
   it('swaps a damaged Mega Lucario for a healthy one that can attack', () => {
@@ -426,15 +446,59 @@ describe('cards', () => {
     expect((move(setup(200, 5)) as { cardId?: string }).cardId).not.toBe(WALLY); // not low
   });
 
-  it('plays Judge only against a large hand, and only with no better Supporter', () => {
-    const play = (hand: string[], theirHand: number) => {
-      const state = game({ active: mon(SOLROCK), hand, theirBench: [] });
+  it('plays Judge against a large hand or from a hand that cannot attack, and only with no better Supporter', () => {
+    const play = (hand: string[], theirHand: number, armed = true) => {
+      const state = game({
+        active: mon(SOLROCK, armed ? 1 : 0),
+        bench: [mon(LUNATONE)],
+        hand,
+        theirBench: [],
+      });
+      state.turnFlags.energyAttached = true;
       state.players.player.hand = Array(theirHand).fill(ENERGY);
       return chooseAction(state, 'bot') as { cardId?: string };
     };
     expect(play([JUDGE], 8).cardId).toBe(JUDGE);
     expect(play([JUDGE], 3).cardId).not.toBe(JUDGE);
     expect(play([JUDGE, LILLIE], 8).cardId).toBe(LILLIE);
+    // A dead hand: no attack and no Energy in hand. A new 4 beats it, whatever the opponent holds.
+    expect(play([JUDGE, PPP], 3, false).cardId).toBe(JUDGE);
+  });
+
+  it('puts Air Balloon on a stuck Active when a Benched attacker is ready', () => {
+    const state = game({
+      active: mon(RIOLU, 0, { damageCounters: 7 }),
+      bench: [mon(SOLROCK, 1), mon(LUNATONE)],
+      hand: [BALLOON],
+      turn: 4,
+    });
+    state.turnFlags.energyAttached = true;
+    expect(chooseAction(state, 'bot')).toMatchObject({
+      type: 'AttachTool',
+      cardId: BALLOON,
+      target: 'active',
+    });
+  });
+
+  it('keeps Mega Lucario ex and one Premium Power Pro, and pays for Ultra Ball with the second', () => {
+    // Ultra Ball for a Riolu: Mega Lucario ex waits for it, and only one boost is held.
+    let state = game({
+      active: mon(SOLROCK, 1),
+      bench: [mon(LUNATONE)],
+      hand: [ULTRA, MOUNTAIN, PPP, PPP, LUCARIO],
+      turn: 2,
+    });
+    state.players.bot.deck = [RIOLU, ...state.players.bot.deck];
+    state.turnFlags.energyAttached = true;
+    state = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: ULTRA });
+    state = applyAction(state, chooseAction(state, 'bot'));
+    const gone = state.players.bot.discard.map((id) => CARD_DB[id].name);
+    expect(gone).toContain('Gravity Mountain');
+    expect(gone).toContain('Premium Power Pro');
+    expect(gone).not.toContain('Mega Lucario ex');
+    // Two boosts and a lone Judge: the second boost pays for the Ultra Ball with the first.
+    const held = game({ active: mon(SOLROCK, 1), hand: [ULTRA, PPP, PPP, JUDGE, POKE_PAD] });
+    expect(canSpare(held, 'bot', megaLucario, ULTRA)).toBe(true);
   });
 
   it('discards spare setup pieces and Energy early, keeping what it needs', () => {
@@ -475,7 +539,22 @@ describe('boards reviewed by the player', () => {
       CARD_LIST.find((c) => c.name === name && c.attacks?.length)!,
       extra,
     );
-  const POKE_PAD = named('Poké Pad');
+
+  it('evolves the spare Riolu that Phantom Dive would Knock Out, fetching Mega Lucario ex for it', () => {
+    const state = game({
+      active: mon(LUCARIO, 2),
+      bench: [mon(SOLROCK, 1), mon(LUNATONE), mon(RIOLU, 2, { damageCounters: 3 })],
+      hand: [ULTRA, named('Genesect'), named('Shaymin'), JUDGE],
+      theirs: dragapult('Dragapult ex'),
+      theirBench: [dragapult('Drakloak')],
+      turn: 5,
+    });
+    state.players.bot.deck = [LUCARIO, ENERGY, ENERGY, ENERGY];
+    // (With a Mega Lucario ex already in play, the search still looks for one for the Riolu.)
+    expect(neededCard(state, 'bot', megaLucario)?.kind).toBe('evolution');
+    const bench = playTurn(state).end.players.bot.bench.map((p) => p.card.name);
+    expect(bench).toContain('Mega Lucario ex');
+  });
   const MEOWTH = named('Meowth ex');
   const FEZ = () => dragapult('Fezandipiti ex');
 

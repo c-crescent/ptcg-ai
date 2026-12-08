@@ -455,8 +455,14 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   const fed = crispinStep(state, me);
   if (fed) return fed;
   const { max, min } = searchLimits(state, search);
-  // A dead search is played for nothing: it takes no card.
-  if (min === 0 && deadSource(state, me, planFor(state, me), search.source)) {
+  // A dead search played onto the Bench takes nothing. One to the hand (burned before a shuffle) still takes
+  // the best card it finds: a card in hand is never worse than one left in the deck (a Hariyama for a Benched
+  // Makuhita, a spare Energy), and a shuffle of the hand only puts it back.
+  if (
+    min === 0 &&
+    search.destination !== 'hand' &&
+    deadSource(state, me, planFor(state, me), search.source)
+  ) {
     return { type: 'ResolveSearch', player: me, picks: [] };
   }
   const toPorygon = porygonPick(state, me, search.source);
@@ -2079,6 +2085,16 @@ function pickAction(state: GameState, me: PlayerId): Action {
       );
       if (slot >= 0) return { type: 'AttachEnergy', player: me, cardId: energyCard, target: slot };
     }
+    // Not onto an Active that isn't one of the plan's attackers while one waits on the Bench.
+    if (energyCard && plan && attackerRank(plan, active.card.name) === null) {
+      const slot = player.bench
+        .map((p, index) => ({ index, rank: attackerRank(plan, p.card.name) }))
+        .filter((entry) => entry.rank !== null)
+        .sort((a, b) => a.rank! - b.rank!)[0]?.index;
+      if (slot !== undefined) {
+        return { type: 'AttachEnergy', player: me, cardId: energyCard, target: slot };
+      }
+    }
     return energyCard
       ? { type: 'AttachEnergy', player: me, cardId: energyCard, target: 'active' }
       : null;
@@ -2099,13 +2115,14 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const found = chosenAttachment();
     return plan?.noWastedEnergy ? unwasted(state, me, plan, found, shuffling) : found;
   };
-  const early = attachNow ? attachment() : digAttachment(state, me, plan);
+  // The Basics in hand go down before an attachment made ahead of a shuffle, so the Energy can go to one of them
+  // (Solrock) instead of a Pokemon that is Active only for now (Lunatone).
+  const basic = basicToBench(state, me);
+  const benchBasic = !!basic && maySpend(state, me, plan, basic);
+  const early = attachNow && !benchBasic ? attachment() : digAttachment(state, me, plan);
   if (early) return early;
 
-  const basic = basicToBench(state, me);
-  if (basic && maySpend(state, me, plan, basic)) {
-    return { type: 'PlayBasicToBench', player: me, cardId: basic };
-  }
+  if (benchBasic) return { type: 'PlayBasicToBench', player: me, cardId: basic! };
 
   // A retreat comes first, so what a gust or a boost is for is judged with the Pokemon that will attack.
   // Elgyem + Nighttime Mine: with no Knock Out to set up, Elgyem comes up (or stays) to Slight Shift the

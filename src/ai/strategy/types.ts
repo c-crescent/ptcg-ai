@@ -161,6 +161,11 @@ export type Condition =
   /** A Benched attacker, or one on the way to being, is short of Energy. */
   | { benchNeedsEnergy: boolean }
   /**
+   * A Benched Pokemon of these is at least `min` (default 1) Energy short of the attacks it or what it evolves into
+   * (by the plan) uses: Riolu with none is 2 short of Mega Brave, Makuhita 3 of Wild Press.
+   */
+  | { benchShort: CardSelector; min?: number }
+  /**
    * A set-up attacker waits on the Bench for the Active to step aside, and the Active can't pay the retreat for
    * want of Energy (`retreatShortfall`).
    */

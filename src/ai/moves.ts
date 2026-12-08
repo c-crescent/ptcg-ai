@@ -21,7 +21,7 @@ import { remainingHp } from '../engine/damage';
 import { attackBlock } from '../engine/lasting';
 import { other } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, isTera, retreatCostOf } from '../engine/passives';
-import { disarmIndex } from './matchup';
+import { benchCounterDamage, disarmIndex } from './matchup';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
 import {
@@ -332,6 +332,8 @@ export function forWally(state: GameState, me: PlayerId): Action | null {
 
 /** A Pokemon Tool from hand, onto the first Pokemon the plan's attach rules name that can take it. */
 export function toolToAttach(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  const freeing = freeingTool(state, me, plan);
+  if (freeing) return freeing;
   const { hand, active, bench } = state.players[me];
   const spots = [active, ...bench];
   for (const rule of plan.attach ?? []) {
@@ -349,6 +351,29 @@ export function toolToAttach(state: GameState, me: PlayerId, plan: DeckStrategy)
     }
   }
   return null;
+}
+
+/**
+ * A Tool that lets an Active with no attack retreat (Air Balloon), onto that Active, when it can't pay the
+ * retreat now and an attacker on the Bench is ready: it goes where it frees the attack this turn, ahead of the
+ * plan's attach rules (Air Balloon to a Benched Solrock, with Riolu stuck Active).
+ */
+function freeingTool(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  const { hand, active, bench } = state.players[me];
+  if (!active || state.turnFlags.retreated || hasEnergyToAttack(state, active)) return null;
+  const paid = energyOn(state, active).length;
+  if (retreatCostOf(state, me, active).cost <= paid) return null;
+  const ready = bench.some(
+    (p) => attackerRank(plan, p.card.name) !== null && hasEnergyToAttack(state, p),
+  );
+  if (!ready) return null;
+  const cardId = hand.find(
+    (id) =>
+      CARD_DB[id].supertype === 'Trainer' &&
+      canAttachTool(state, me, id, 'active') &&
+      retreatCostOf(state, me, { ...active, tools: [...active.tools, id] }).cost <= paid,
+  );
+  return cardId ? { type: 'AttachTool', player: me, cardId, target: 'active' } : null;
 }
 
 /**
@@ -494,6 +519,19 @@ export function mayEvolve(
     return false;
   const kept = plan.board?.some((piece) => piece.card === card.evolvesFrom);
   if (!kept) return true;
+  // A Benched one kept "ready to evolve" that the opponent's damage counters would Knock Out (Riolu under Phantom
+  // Dive) evolves into one that survives them (Mega Lucario ex), rather than be lost with its Energy.
+  if (target !== 'active' && from) {
+    const reach = benchCounterDamage(state, me);
+    const evolvedOne = evolvedCopy(state, me, cardId, target).players[me].bench[target];
+    if (
+      reach > 0 &&
+      remainingHp(from, state) <= reach &&
+      !!evolvedOne &&
+      remainingHp(evolvedOne, state) > reach
+    )
+      return true;
+  }
   const slots = boardSlots(plan, state, me);
   if (slots.some((slot) => slot.card === card.name && slot.occupant !== slot.card)) return true;
   const evolved = evolvedCopy(state, me, cardId, target);
@@ -571,6 +609,14 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
     // An attacker's next stage waits for the one in play.
     const awaited = !!growsInto(plan, card.name) && inPlay.some((p) => p.name === card.evolvesFrom);
     if (awaited && !duplicate) return -15;
+    // The main attacker's evolution is kept too while what it evolves from is still to come (Mega Lucario ex while
+    // an Ultra Ball fetches the Riolu), unless the plan has set up as many as it wants.
+    const coming =
+      growsInto(plan, card.name)?.rank === 0 &&
+      !!card.evolvesFrom &&
+      !noMoreOf(state, me, plan, card.name) &&
+      [...hand, ...state.players[me].deck].some((id) => CARD_DB[id].name === card.evolvesFrom);
+    if (coming && !duplicate) return -15;
     if (inPlay.some((p) => p.name === card.name)) return 80; // a spare piece of the setup
     return duplicate ? 50 : 0;
   }
@@ -583,7 +629,8 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
     matches(plan, { kind: 'Supporter' }, id) &&
     (matches(plan, { purpose: 'shuffleDraw' }, id) || matches(plan, { purpose: 'draw' }, id));
   if (setsUp(cardId) && hand.filter(setsUp).length === 1) return -5;
-  if (matches(plan, { purpose: 'boost' }, cardId) && copies(hand, card.name) < 3) return -5;
+  // One boost is held for a Knock Out; a second copy goes like any duplicate (judged after the first has gone).
+  if (matches(plan, { purpose: 'boost' }, cardId) && copies(hand, card.name) < 2) return -5;
   if (duplicate) return 40;
   return card.supertype === 'Trainer' && trainerPriority(state, me, cardId, true) === null
     ? 20
@@ -726,17 +773,22 @@ export function planPicks(
     if (onTheWay >= 0 && choice.source === "N's PP Up") return [onTheWay];
   }
   if (choice.handler === 'auraJab') {
-    // To attackers short of Energy, main ones first.
+    // To attackers short of Energy, main ones first (Riolu, Mega Lucario), then those whose attack costs 2 or
+    // more (Makuhita on the way to Hariyama) before one that attacks with 1 (Solrock, which a manual attachment
+    // readies), then the one closest to ready.
     const need = choice.options.map((option) => {
       if (option.kind !== 'pokemon' || typeof option.slot !== 'number') return null;
       return energyGoal(state, plan, state.players[me].bench[option.slot]);
     });
+    const cheap = (goal: (typeof need)[number]) =>
+      Number(!!goal && Math.max(0, ...goal.costs.map((cost) => cost.length)) <= 1);
     const order = need
       .map((goal, index) => ({ index, goal }))
       .sort(
         (a, b) =>
           Number(!a.goal?.short) - Number(!b.goal?.short) ||
           (a.goal?.rank ?? 2) - (b.goal?.rank ?? 2) ||
+          cheap(a.goal) - cheap(b.goal) ||
           (a.goal?.short ?? 9) - (b.goal?.short ?? 9),
       );
     return [order[0].index];
