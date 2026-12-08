@@ -258,14 +258,16 @@ for (let round = 1; remaining.length > 0; round++) {
   }
   saveReport();
 
-  const best = results[0];
-  const keepIt = SETTINGS.keepBestAndRetry && best && verdict(best) === 'BETTER';
-  if (!keepIt) break;
+  // The surest BETTER one (a surer one can be worse in a matchup).
+  const best = results.find((r) => verdict(r) === 'BETTER');
+  if (!best) break;
+  // Kept for the Result even with keep-and-retry off; only the further rounds need it on.
+  baseline = switchesOf(baseline, best.variant);
+  if (!SETTINGS.keepBestAndRetry) break;
   write();
   write(
     `Keeping **${best.variant}** (${signed(best.change)} points overall) and trying the rest on top of it.`,
   );
-  baseline = switchesOf(baseline, best.variant);
   remaining = remaining.filter((v) => v !== best.variant);
 }
 

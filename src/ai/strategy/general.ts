@@ -176,6 +176,8 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     'Precious Trolley': ['search'],
     'Jumbo Ice Cream': ['heal'],
     "Wally's Compassion": ['heal'],
+    // Played only by Mega Venusaur's plan, to save a Venusaur (see solar.ts).
+    'Scoop Up Cyclone': ['heal'],
     "AZ's Tranquility": ['switch', 'heal'],
     'Fighting Gong': ['search'],
     'Premium Power Pro': ['boost'],

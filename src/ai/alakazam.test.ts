@@ -315,7 +315,7 @@ describe("Lillie's Clefairy ex with Lillie's Pearl (Alakazam Dudunsparce)", () =
   const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
   const turn = (hand: string[], hp: number) => {
     const state = game(mon('Alakazam', 1), [mon('Abra')], hand, hp);
-    state.deckLists = { player: deckOf('Hydrapple'), bot: deckOf(DECK) };
+    state.deckLists = { player: deckOf('Mega Venusaur'), bot: deckOf(DECK) };
     state.turnFlags.energyAttached = true;
     return state;
   };

@@ -38,7 +38,7 @@ function game(
   active: PokemonInPlay,
   bench: PokemonInPlay[],
   hand: string[],
-  { turn = 2, theirs = dummy(), against = 'Hydrapple' } = {},
+  { turn = 2, theirs = dummy(), against = 'Mega Venusaur' } = {},
 ): GameState {
   let state = structuredClone(advanceTo(mainState('bot'), 2 * turn - 1));
   while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
@@ -296,7 +296,7 @@ describe('the Mega Excadrill plan', () => {
       return attackerEnergy(state, 'bot', megaExcadrill)?.target;
     };
     expect(target('Dragapult')).toBe(1);
-    expect(target('Hydrapple')).toBe(0);
+    expect(target('Mega Venusaur')).toBe(0);
   });
 
   it('aims Cruel Arrow at a Drakloak with Energy, then a Drakloak, then a Dreepy', () => {
@@ -398,9 +398,9 @@ describe('the Mega Excadrill plan', () => {
   describe('the starting Active', () => {
     const active = (hand: string[]) => {
       let state = createInitialState(7, {
-        playerDeck: deckOf('Hydrapple'),
+        playerDeck: deckOf('Mega Venusaur'),
         botDeck: deckOf('Mega Excadrill'),
-        deckNames: { player: 'Hydrapple', bot: 'Mega Excadrill' },
+        deckNames: { player: 'Mega Venusaur', bot: 'Mega Excadrill' },
       });
       state = withHand(state, 'bot', hand.map(named));
       state.players.bot.active = null;
@@ -544,11 +544,13 @@ describe('the Mega Excadrill plan', () => {
   });
 
   it("uses Genesect's Protect Charge only against a deck that can attack twice", () => {
-    const protect = (against: string) => {
+    const protect = (against: string, extra: string[] = []) => {
       const state = game(mon('Genesect ex', 3), [], [], { against, turn: 3 });
+      state.deckLists!.player = [...state.deckLists!.player!, ...extra];
       return usableAttacks(state, 'bot').some((entry) => entry.attack.name === 'Protect Charge');
     };
-    expect(protect('Hydrapple')).toBe(true);
+    // Dipplin's Festival Lead: no opponent deck plays it since Hydrapple was dropped.
+    expect(protect('Mega Venusaur', ['TWM-18'])).toBe(true);
     expect(protect('Mega Lucario')).toBe(false);
   });
 });

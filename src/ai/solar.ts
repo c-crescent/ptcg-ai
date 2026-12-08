@@ -1,0 +1,250 @@
+import { CARD_DB } from '../cards/data';
+import { canPlayTrainer, other, retreatUnavailableReason, type Action } from '../engine/actions';
+import { abilityUnavailableReason } from '../engine/abilities';
+import { cloneState } from '../engine/clone';
+import { remainingHp } from '../engine/damage';
+import { hasTag, isBasicEnergyOfType } from '../engine/helpers';
+import { retreatCostOf } from '../engine/passives';
+import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { bestLine } from './koPlan';
+import { attackOutcome } from './outcome';
+import { usableAttacks } from './situation';
+import { threatTo } from './threat';
+
+/**
+ * Mega Venusaur ex's Solar Transfer, as the user described it (2026-12-08): the attacker of the turn gets just the
+ * Energy it needs, the rest is banked on Venusaur, or spread onto the Benched Teal Mask Ogerpon ex (which attacks
+ * can't damage there) when Venusaur could be Knocked Out next turn. The attacker is the first that Knocks Out their
+ * Active: Venusaur, Regigigas against a Tera Pokemon, then Ogerpon and Tapu Bulu (Tapu Bulu first against a 1-Prize
+ * Pokemon); with no Knock Out, Venusaur, else the Active with its cheapest attack.
+ * shortcut: Knock Outs are read against their Active only (no Boss's Orders) and with the Energy in play only;
+ * upgrade if gust lines with a moved attacker turn out to matter.
+ */
+
+type Slot = 'active' | number;
+
+const VENUSAUR = 'Mega Venusaur ex';
+const OGERPON = 'Teal Mask Ogerpon ex';
+const isGrass = (id: string) => isBasicEnergyOfType(id, 'Grass');
+
+const at = (state: GameState, me: PlayerId, slot: Slot) =>
+  slot === 'active' ? state.players[me].active : state.players[me].bench[slot];
+const slots = (state: GameState, me: PlayerId): Slot[] => [
+  ...(state.players[me].active ? ['active' as const] : []),
+  ...state.players[me].bench.map((_, index) => index),
+];
+const grassOn = (pokemon: PokemonInPlay | null | undefined) =>
+  pokemon?.energyCards.filter(isGrass).length ?? 0;
+
+/** The Venusaur whose Solar Transfer can be used now, with its slot and Ability index. */
+function transferer(state: GameState, me: PlayerId) {
+  for (const slot of slots(state, me)) {
+    const pokemon = at(state, me, slot)!;
+    const index = pokemon.card.abilities?.findIndex((a) => a.name === 'Solar Transfer') ?? -1;
+    if (index >= 0 && abilityUnavailableReason(state, me, slot, index) === null) {
+      return { slot, index };
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether the Pokemon in `slot`, Active with exactly `n` of the Grass Energy in play, attacks for a Knock Out
+ * (or, with `any`, has an attack at all).
+ */
+function attacksWith(state: GameState, me: PlayerId, slot: Slot, n: number, any = false): boolean {
+  const copy = cloneState(state);
+  const side = copy.players[me];
+  const grass = slots(copy, me).flatMap((s) => at(copy, me, s)!.energyCards.filter(isGrass));
+  for (const s of slots(copy, me)) {
+    const pokemon = at(copy, me, s)!;
+    pokemon.energyCards = pokemon.energyCards.filter((id) => !isGrass(id));
+  }
+  const attacker = at(copy, me, slot)!;
+  attacker.energyCards.push(...grass.slice(0, n));
+  if (slot !== 'active') [side.active, side.bench[slot]] = [attacker, side.active!];
+  return usableAttacks(copy, me).some((entry) => any || attackOutcome(copy, me, entry).prizes > 0);
+}
+
+/** Venusaur's threat is read with no Energy on it, so moving Energy off it can't change the answer. */
+const threatened = (state: GameState, me: PlayerId, pokemon: PokemonInPlay) =>
+  threatTo(state, me, { ...pokemon, energyCards: [] }) >= remainingHp(pokemon, state);
+
+const remembered = new WeakMap<GameState, ReturnType<typeof targets>>();
+
+/** How many Grass Energy each of the bot's Pokemon should hold this turn, and who comes up to attack. */
+export function solarTargets(state: GameState, me: PlayerId) {
+  let found = remembered.get(state);
+  if (!found) remembered.set(state, (found = targets(state, me)));
+  return found;
+}
+
+function targets(state: GameState, me: PlayerId) {
+  const side = state.players[me];
+  const foe = state.players[other(me)].active;
+  const pool = slots(state, me).reduce<number>((sum, s) => sum + grassOn(at(state, me, s)), 0);
+  const want = new Map<Slot, number>(slots(state, me).map((s) => [s, 0]));
+  const canRetreat = !!side.active && !state.turnFlags.retreated;
+  const retreatCost = side.active ? retreatCostOf(state, me, side.active).cost : 0;
+  const venusaurs = slots(state, me).filter((s) => at(state, me, s)!.card.name === VENUSAUR);
+  const scoop = scoopTarget(state, me, venusaurs);
+
+  const order = [
+    VENUSAUR,
+    ...(foe && hasTag(foe.card, 'Tera') ? ['Regigigas'] : []),
+    ...((foe?.card.prizeValue ?? 1) <= 1 ? ['Tapu Bulu', OGERPON] : [OGERPON, 'Tapu Bulu']),
+  ];
+  let attacker: { slot: Slot; n: number } | null = null;
+  for (const name of order) {
+    for (const slot of slots(state, me)) {
+      if (attacker || at(state, me, slot)!.card.name !== name || slot === scoop) continue;
+      if (slot !== 'active' && (!canRetreat || scoop === 'active')) continue;
+      const budget = pool - (slot === 'active' || scoop === 'active' ? 0 : retreatCost);
+      for (let n = 1; n <= budget && !attacker; n += 1) {
+        if (attacksWith(state, me, slot, n)) attacker = { slot, n };
+      }
+    }
+  }
+  // No Knock Out: Venusaur attacks (Jungle Dump's 4), else the Active with its cheapest attack.
+  if (!attacker) {
+    const main = venusaurs.find(
+      (s) =>
+        s !== scoop &&
+        (s === 'active' || (canRetreat && scoop !== 'active' && pool - retreatCost >= 4)),
+    );
+    if (main !== undefined && attacksWith(state, me, main, pool, true)) {
+      attacker = { slot: main, n: 4 };
+    } else if (side.active && scoop !== 'active') {
+      for (let n = 0; n <= pool && !attacker; n += 1) {
+        if (attacksWith(state, me, 'active', n, true)) attacker = { slot: 'active', n };
+      }
+    }
+  }
+
+  let rest = pool;
+  const give = (slot: Slot, n: number) => {
+    const given = Math.min(n, rest);
+    want.set(slot, want.get(slot)! + given);
+    rest -= given;
+  };
+  const retreatTo = attacker && attacker.slot !== 'active' ? attacker.slot : null;
+  if (retreatTo !== null) give('active', retreatCost);
+  if (attacker) give(attacker.slot, attacker.n);
+
+  // The bank: a Venusaur (the attacking one first), or the Benched Ogerpon when Venusaur could be Knocked Out.
+  const bank = venusaurs
+    .filter((s) => s !== scoop)
+    .sort((a, b) => Number(b === attacker?.slot) - Number(a === attacker?.slot))[0];
+  const ogerpons = side.bench
+    .map((p, index) => ({ p, index }))
+    .filter(({ p, index }) => p.card.name === OGERPON && index !== attacker?.slot)
+    .map(({ index }) => index);
+  const spread =
+    ogerpons.length > 0 && (bank === undefined || threatened(state, me, at(state, me, bank)!));
+  if (spread) {
+    for (let i = 0; rest > 0; i += 1) give(ogerpons[i % ogerpons.length], 1);
+  } else if (bank !== undefined) give(bank, rest);
+  else if (attacker) give(attacker.slot, rest);
+  else give('active', rest);
+  return { want, retreatTo, scoop };
+}
+
+/** The Venusaur to take back with Scoop Up Cyclone: one in hand to play, and a Venusaur about to be Knocked Out. */
+function scoopTarget(state: GameState, me: PlayerId, venusaurs: Slot[]): Slot | null {
+  const card = state.players[me].hand.find((id) => CARD_DB[id].name === 'Scoop Up Cyclone');
+  if (!card || !canPlayTrainer(state, me, card) || slots(state, me).length < 2) return null;
+  return endangered(state, me, venusaurs);
+}
+
+const endangered = (state: GameState, me: PlayerId, venusaurs: Slot[]) =>
+  venusaurs.find((s) => threatened(state, me, at(state, me, s)!)) ?? null;
+
+/** The next Energy to move: from a Pokemon holding more than it should, to one holding less. */
+function nextMove(state: GameState, me: PlayerId) {
+  const { want } = solarTargets(state, me);
+  const has = (s: Slot) => grassOn(at(state, me, s));
+  const from = slots(state, me).find((s) => has(s) > want.get(s)!);
+  const to = slots(state, me).find((s) => has(s) < want.get(s)!);
+  return from !== undefined && to !== undefined ? { from, to } : null;
+}
+
+/** The bot's move for Solar Transfer this turn: an Energy to move, then the retreat or Scoop Up Cyclone it was for. */
+export function solarStep(state: GameState, me: PlayerId): Action | null {
+  const venusaur = transferer(state, me);
+  if (!venusaur) return null;
+  if (nextMove(state, me)) {
+    return { type: 'UseAbility', player: me, target: venusaur.slot, abilityIndex: venusaur.index };
+  }
+  const { retreatTo, scoop } = solarTargets(state, me);
+  if (scoop !== null) {
+    const cardId = state.players[me].hand.find((id) => CARD_DB[id].name === 'Scoop Up Cyclone')!;
+    return { type: 'UseTrainer', player: me, cardId };
+  }
+  if (retreatTo !== null && retreatUnavailableReason(state, me, retreatTo) === null) {
+    return { type: 'Retreat', player: me, benchIndex: retreatTo };
+  }
+  return null;
+}
+
+/** Answers Solar Transfer's two questions (which Energy, then where) and Scoop Up Cyclone's (which Venusaur). */
+export function solarChoice(state: GameState, me: PlayerId): Action | null {
+  const choice = state.pendingChoice;
+  if (choice?.player !== me) return null;
+  const before = { ...state, pendingChoice: null };
+  const pick = (index: number): Action | null =>
+    index < 0 ? null : { type: 'ResolveChoice', player: me, picks: [index] };
+  if (choice.source === 'Scoop Up Cyclone') {
+    const venusaurs = slots(before, me).filter((s) => at(before, me, s)!.card.name === VENUSAUR);
+    const slot = endangered(before, me, venusaurs);
+    return pick(choice.options.findIndex((o) => o.kind === 'pokemon' && o.slot === slot));
+  }
+  if (choice.source !== 'Solar Transfer') return null;
+  const move = nextMove(before, me);
+  if (!move) return null;
+  if (choice.handler === 'abilityMoveEnergy') {
+    return pick(choice.options.findIndex((o) => o.kind === 'energy' && o.slot === move.from));
+  }
+  return pick(choice.options.findIndex((o) => o.kind === 'pokemon' && o.slot === move.to));
+}
+
+/**
+ * Before Mega Venusaur ex is in play, with no Knock Out to take this turn, a Benched Celebi comes up to use Traverse
+ * Time (the user, 2026-12-08): the turn's Grass Energy goes on it first if it has none, then the Active retreats.
+ */
+export function celebiStep(state: GameState, me: PlayerId): Action | null {
+  const side = state.players[me];
+  if (state.turnNumber === 1 || !side.active || side.active.card.name === 'Celebi') return null;
+  if (slots(state, me).some((s) => at(state, me, s)!.card.name === VENUSAUR)) return null;
+  const index = side.bench.findIndex((p) => p.card.name === 'Celebi');
+  if (index < 0 || retreatUnavailableReason(state, me, index) !== null) return null;
+  const grass = grassOn(side.bench[index]) > 0 ? null : side.hand.find(isGrass);
+  if (grass === undefined || (grass && state.turnFlags.energyAttached)) return null;
+  if (bestLine(state, me)) return null;
+  return grass
+    ? { type: 'AttachEnergy', player: me, cardId: grass, target: index }
+    : { type: 'Retreat', player: me, benchIndex: index };
+}
+
+/**
+ * The user: the Benched Teal Mask Ogerpon ex to promote instead of Celebi, one that Knocks Out their Active next
+ * turn with the Grass in hand (Teal Dance's and the turn's attachment, so up to 2).
+ * shortcut: counts only the hand as it is now, not next turn's draw; upgrade if Ogerpon Knock Outs are missed.
+ */
+export function ogerponPromotion(state: GameState, me: PlayerId): number | null {
+  const side = state.players[me];
+  const more = side.hand.filter(isGrass).slice(0, 2);
+  const index = side.bench.findIndex((pokemon, i) => {
+    if (pokemon.card.name !== OGERPON) return false;
+    const copy = cloneState(state);
+    const mine = copy.players[me];
+    const ogerpon = mine.bench[i];
+    ogerpon.energyCards.push(...more);
+    mine.active = ogerpon;
+    mine.bench.splice(i, 1);
+    copy.turn = me;
+    copy.phase = 'main';
+    copy.pendingPromotions = [];
+    return usableAttacks(copy, me).some((entry) => attackOutcome(copy, me, entry).prizes > 0);
+  });
+  return index < 0 ? null : index;
+}

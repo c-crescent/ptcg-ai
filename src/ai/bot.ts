@@ -152,6 +152,7 @@ import {
   isTrapped,
   mayLinger,
 } from './moves';
+import { celebiStep, ogerponPromotion, solarChoice, solarStep } from './solar';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
 import {
@@ -904,7 +905,7 @@ function plannedTarget(state: GameState, me: PlayerId): number | null {
 export function chooseChoiceAction(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
   if (!choice || choice.player !== me) return null;
-  const switching = switchStep(state, me) ?? stretchStep(state, me);
+  const switching = switchStep(state, me) ?? stretchStep(state, me) ?? solarChoice(state, me);
   if (switching) return switching;
   const recovering = planFor(state, me);
   if (choice.source === 'Night Stretcher' && recovering?.recover) {
@@ -1276,6 +1277,9 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
   // In the middle of its own turn, an Elgyem that came up to Slight Shift the opponent's attacker dry.
   const elgyem = state.turn === me ? disarmer(state, me) : null;
   if (elgyem !== null) return { type: 'Promote', player: me, benchIndex: elgyem };
+  // Mega Venusaur: an Ogerpon that Knocks Out next turn goes up ahead of the plan's Celebi.
+  const ogerpon = planFor(state, me)?.deck === 'Mega Venusaur' ? ogerponPromotion(state, me) : null;
+  if (ogerpon !== null) return { type: 'Promote', player: me, benchIndex: ogerpon };
   let best = 0;
   bench.forEach((_, index) => {
     if (promotionScore(state, me, index) > promotionScore(state, me, best)) best = index;
@@ -1938,6 +1942,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const opponentActive = state.players[other(me)].active;
 
   const plan = planFor(state, me);
+
+  // Mega Venusaur ex moves the Energy to the turn's attacker before anything reads the board (see solar.ts).
+  const solar = solarStep(state, me);
+  if (solar) return solar;
+  const celebi = plan?.deck === 'Mega Venusaur' ? celebiStep(state, me) : null;
+  if (celebi) return celebi;
 
   const finish = porygonFinish(state, me);
   if (finish) return finish;

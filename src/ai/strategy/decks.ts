@@ -5,6 +5,7 @@ import { garchomp } from './garchomp';
 import { megaExcadrill } from './megaExcadrill';
 import { megaLucario } from './megaLucario';
 import { megaRayquaza } from './megaRayquaza';
+import { megaVenusaur } from './megaVenusaur';
 import { nZoroark } from './nZoroark';
 import { rocketHonchkrow } from './rocketHonchkrow';
 import type { DeckStrategy } from './types';
@@ -26,11 +27,6 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
     board: [],
     attackers: { main: [], secondary: [] },
   },
-  {
-    deck: 'Hydrapple',
-    board: [],
-    attackers: { main: [], secondary: [] },
-  },
   megaExcadrill,
   {
     deck: 'Mega Lopunny',
@@ -39,6 +35,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   },
   megaLucario,
   megaRayquaza,
+  megaVenusaur,
   nZoroark,
   rocketHonchkrow,
   {
