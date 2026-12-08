@@ -16,7 +16,8 @@ import { abilityUnavailableReason } from '../engine/abilities';
 import { abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
-import { isLateGame, lastingFirst, planFor, preEvolutions, reservations } from './plan';
+import { isLateGame, lastingFirst, planFor, preEvolutions, reservations, rulesFor } from './plan';
+import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase } from './prizeMap';
 import { purposesOf, usableAttacks } from './situation';
 import { holds, matches } from './conditions';
@@ -369,6 +370,8 @@ function positions(
     }
   }
 
+  evolved.push(...chainsBenched(state, me, heaved));
+
   const charged = evolved
     .flatMap((p) => stretched(p, me))
     .flatMap((p) => crispined(p, me))
@@ -454,10 +457,13 @@ function positions(
   });
 
   return pumped.flatMap((position) => {
-    // (As it stands: not for Energy on the Bench, which changes nothing there.)
-    const found = typeof position.charged === 'number' ? [] : [position];
     const at = position.state;
     const { bench, hand } = at.players[me];
+    // (As it stands: not for Energy on the Bench, which changes nothing there, except on a Munkidori: it turns
+    // Adrena-Brain on.)
+    const onBench = typeof position.charged === 'number' ? bench[position.charged] : null;
+    const found =
+      !onBench || onBench.card.abilities?.some((a) => a.name === 'Adrena-Brain') ? [position] : [];
     const balloon = find(hand, 'Air Balloon');
     const switcher = find(hand, 'Switch');
     bench.forEach((_, benchIndex) => {
@@ -540,9 +546,80 @@ function positions(
     // 40). After a retreat it brings the one that just left straight back: the user's reset of Rampaging
     // Thunder's lock, which ends when the Pokemon goes to the Bench.
     // (Chains needs no retreat first: Energy put on the Bench can come up by it alone.)
-    const from = typeof position.charged === 'number' ? [position, ...found] : found;
+    const from = found.includes(position) ? found : [position, ...found];
     return [...found, ...from.flatMap((reached) => chained(reached, me))];
   });
+}
+
+const hasChains = (cardId: string) =>
+  !!CARD_DB[cardId].abilities?.some((a) => a.name === 'Subjugating Chains');
+
+/**
+ * Pecharunt ex benched for Subjugating Chains (the mobility play): from the hand, or fetched with Ultra Ball (the
+ * bot's own discards). Only for 2 or more Prizes, like a Basic benched for a Knock Out.
+ */
+function chainsBenched(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+): (Position & { heave: boolean })[] {
+  const side = state.players[me];
+  if ([side.active, ...side.bench].some((p) => p && hasChains(p.card.id))) return [];
+  const found: (Position & { heave: boolean })[] = [];
+  const bench = (at: GameState, steps: Action[], cost: number) => {
+    const cardId = at.players[me].hand.find(
+      (id) => hasChains(id) && canPlayBasicToBench(at, me, id),
+    );
+    if (!cardId) return;
+    const action: Action = { type: 'PlayBasicToBench', player: me, cardId };
+    const next = after(at, action);
+    if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) return;
+    found.push({ state: next, steps: [...steps, action], cost, heave: heaved, benched: true });
+  };
+  if (side.hand.some(hasChains)) {
+    bench(state, [], 1.5);
+    return found;
+  }
+  const ball = find(side.hand, 'Ultra Ball');
+  if (!ball || !canPlayTrainer(state, me, ball)) return found;
+  const play: Action = { type: 'UseTrainer', player: me, cardId: ball };
+  const asked = after(state, play);
+  if (!asked) return found;
+  // (With exactly 2 other cards in hand the discard needs no choice.)
+  let steps: Action[] = [play];
+  let searching: GameState | null = asked;
+  if (asked.pendingChoice) {
+    const picks = planPicks(
+      { ...asked, pendingChoice: null },
+      me,
+      rulesFor(planFor(state, me)),
+      asked.pendingChoice,
+    );
+    if (!picks) return found;
+    const discard: Action = { type: 'ResolveChoice', player: me, picks };
+    searching = after(asked, discard);
+    steps = [play, discard];
+  }
+  const search = searching?.pendingSearch;
+  if (!searching || !search) return found;
+  const pick = searchChoices(searching, search).find((c) => c.valid && hasChains(c.cardId));
+  if (!pick) return found;
+  const take: Action = { type: 'ResolveSearch', player: me, picks: [pick.index] };
+  const fetched = after(searching, take);
+  if (fetched && !fetched.pendingChoice && !fetched.pendingSearch) {
+    bench(fetched, [...steps, take], 2.5);
+  }
+  return found;
+}
+
+/** Whether a search pick of this card makes a Knock Out line that isn't there without it (Pecharunt ex fetched
+ * for Subjugating Chains, see `chainsBenched`). */
+export function fetchesLine(state: GameState, me: PlayerId, index: number): boolean {
+  const cardId = state.pendingSearch && state.players[me].deck[index];
+  if (!cardId || !hasChains(cardId)) return false;
+  if (bestLine({ ...state, pendingSearch: null }, me)) return false;
+  const next = applyAction(state, { type: 'ResolveSearch', player: me, picks: [index] });
+  return next !== state && !next.pendingChoice && !next.pendingSearch && !!bestLine(next, me);
 }
 
 /** The positions Subjugating Chains reaches from this one: its UseAbility, then the choice of who comes in. */
@@ -631,12 +708,14 @@ function extras(state: GameState, me: PlayerId): Action[] {
   const supporter = hand.find(
     (id) => purposesOf(id).includes('boost') && !!CARD_DB[id].subtypes?.includes('Supporter'),
   );
-  // Brave Bangle on the Active, when that is what makes the Knock Out.
-  const bangle = find(hand, 'Brave Bangle');
-  const worn: Action[] =
-    bangle && canAttachTool(state, me, bangle, 'active')
-      ? [{ type: 'AttachTool', player: me, cardId: bangle, target: 'active' }]
+  // A damage Tool on the Active, when that is what makes the Knock Out: Brave Bangle, Binding Mochi (+40 while
+  // Poisoned, e.g. after Subjugating Chains).
+  const worn: Action[] = ['Brave Bangle', 'Binding Mochi'].flatMap((name) => {
+    const tool = find(hand, name);
+    return tool && canAttachTool(state, me, tool, 'active')
+      ? [{ type: 'AttachTool' as const, player: me, cardId: tool, target: 'active' as const }]
       : [];
+  });
   // Every Transceiver, ahead of the one Miracle Headset.
   const transceivers = hand.filter((id) => CARD_DB[id].name === TRANSCEIVER);
   const headset = find(hand, 'Miracle Headset');

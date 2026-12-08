@@ -33,6 +33,7 @@ import {
   keySwapAllowed,
 } from './keyAttack';
 import { attackOutcome } from './outcome';
+import { estimateAttackDamage } from '../engine/effects';
 import {
   attackerEnergy,
   attackerRank,
@@ -890,19 +891,21 @@ function bestCounterTarget(targets: CounterTarget[], left: number): number | nul
 /** The damage the bot's Active could still do this turn with its best usable attack (0 if none). */
 function attackStillToCome(state: GameState, me: PlayerId): number {
   if (state.turnFlags.attacked) return 0;
+  // With the turn's boosts (Black Belt's Training, Binding Mochi). Night Joker counts the Benched N's attacks it
+  // copies (it prints 0).
   return Math.max(
     0,
-    ...usableAttacks(state, me).map((entry) =>
-      // Night Joker counts the damage of the Benched N's attacks it copies (it prints 0)
-      entry.attack.name === 'Night Joker'
-        ? Math.max(
-            0,
-            ...state.players[me].bench
+    ...usableAttacks(state, me)
+      .flatMap((entry) =>
+        entry.attack.name === 'Night Joker'
+          ? state.players[me].bench
               .filter((pokemon) => pokemon.card.name.startsWith("N's "))
-              .flatMap((pokemon) => (pokemon.card.attacks ?? []).map((a) => a.damage ?? 0)),
-          )
-        : (entry.attack.damage ?? 0),
-    ),
+              .flatMap((pokemon) =>
+                (pokemon.card.attacks ?? []).map((attack) => ({ attack, source: pokemon })),
+              )
+          : [entry],
+      )
+      .map((entry) => estimateAttackDamage(state, me, entry, 'active')),
   );
 }
 

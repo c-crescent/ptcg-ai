@@ -366,3 +366,40 @@ The user's rules (plain code, not measured yet):
 Measured against Dragapult (1000 games, the three Reshiram rules together: early bench, first board place, search first): 36.8% → 42.6% (+5.8 ± 1.2); alone +3.4 / +1.3 / +2.3. Without Reshiram at all −5.3 ± 2.7 (300 games); without Janine −1.0 ± 0.7 (it rarely fires); Zekrom always benched against Dragapult, no clear change (−1.7 ± 2.5). Other decks not measured.
 
 **Mega Lucario (2026-12-04):** N's Reshiram is also wanted against Mega Lucario ex: a Zoroark ex survives Mega Brave (270 of 280 HP) and Powerful Rage then does 20 per counter. 500 games: 24.6% → 31.0% (+6.4 ± 1.9). Not helpful there: searching the 250 combo pieces against Lucario (−0.6 ± 1.0), no Zekrom against Lucario (−1.2 ± 1.9 against Reshiram alone).
+
+## Round toward 55% vs Dragapult (2026-12-09): nothing kept
+
+Baseline 50.0% (300 games, seed 1000; 59% going first, 41% going second). Every switch below was paired against it over the same 300 seeds and none helped, so all are removed and the plan is unchanged:
+
+| Switch | What it did | Diff |
+|---|---|---|
+| `zdPechWaiting` | Pecharunt ex only once a ready attacker waits on the Bench | −3.0 ± 2.3 |
+| `zdMunkiAfterJoker` | Adrena-Brain only once Zoroark ex has its 2 Energy | −0.3 |
+| `zdPechNoStart` | Pecharunt ex never starts Active | −4.0 ± 1.3 |
+| `zdPechEnergyLast` | Pecharunt ex's late Energy only with no Zoroark ex in play | +0.7 ± 0.8 |
+| `zdPechEarly` | Pecharunt ex wanted early against a Stage 2 deck | −1.3 ± 1.5 |
+| `zdMunkiReady` | Energy to Munkidori once Zoroark ex has 2 | 0 (changed no game) |
+| `zdBbtFirst` | Draw Supporters wait when the Knock Out line needs Black Belt's Training | −1.3 ± 1.2 |
+| `zdGravityEarly` | Gravity Mountain as soon as a Stage 2 is in play | −2.3 ± 1.9 |
+| `zdZekromLock` | N's Zekrom benched on turn 1 when their Budew is out | −0.3 ± 1.6 |
+| `zdZekromT1` | N's Zekrom benched on turn 1 always | −4.3 ± 2.3 |
+| `zdTargetDrakloak` | Boss's Orders on Drakloak while no Dragapult ex is out | −1.3 ± 1.2 |
+
+What the baseline games show (for the next round):
+- The first Night Joker decides: going first, 83% wins when it comes on turn 2, 55% on turn 4. Going second, Zorua stuck Active (Scratch on turn 1) wins 24% (10 of 42), which is likely a weak opening hand rather than a play mistake.
+- Losses: the Pokemon Knocked Out are mostly the Active Zoroark ex and Zorua, then the Benched 2-Prize Pokemon (Pecharunt ex 67 times, Meowth ex 44, over 150 losses). Yet games with Pecharunt ex or Meowth ex on the board early win no less often, so benching fewer of them is not an obvious fix.
+
+## Game-by-game fixes vs Dragapult (2026-12-09): 50.0% → 54.3%
+
+Small samples first: 40 games played back turn by turn, each misplay fixed, then a paired 300-game batch (seed 1000) against the previous step.
+
+| Fix | Where | 300 games | Diff |
+|---|---|---|---|
+| The Knock Out search attaches Binding Mochi (+40 while Poisoned) as a boost | `koPlan.ts` `extras` | 48.7 | −1.3 ± 1.2 (kept: correct play) |
+| An Active set up for a Knock Out isn't evolved out of it (a Chained-in Zorua with Mochi stays a Zorua) | `bot.ts` evolve loop | 50.0 | 0.0 ± 1.3 |
+| The search keeps this turn's Energy on a Benched Munkidori (it turns Adrena-Brain on); Adrena-Brain's counters count the attack's boosts (Black Belt's Training, Mochi) | `koPlan.ts` `positions`, `moves.ts` `attackStillToCome` | 53.7 | +3.7 ± 1.3 |
+| The search benches Pecharunt ex for Subjugating Chains, from the hand or fetched with Ultra Ball (the user: a common play) | `koPlan.ts` `chainsBenched`, `bot.ts` `chooseSearchAction` | 54.3 | +0.7 ± 0.8 |
+
+The baseline AIs are unchanged at 300 games: N Zoroark vs Mega Lucario 21.3 → 21.7, vs Mega Excadrill 23.3 → 23.7. Dragapult vs both: no clear change.
+
+Still seen in the 40 games: about 1 Night Joker turn in 4 has no Zekrom on the Bench, often under Budew's Itchy Pollen (no Ultra Ball); early losses are mostly Zorua stuck Active with no Zoroark ex reachable. Of 13 Rampaging Thunders on an undamaged Dragapult ex, most had no 70 to add (Gravity Mountain + Adrena-Brain is 10 short).

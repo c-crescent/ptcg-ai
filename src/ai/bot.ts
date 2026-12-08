@@ -131,6 +131,7 @@ import {
   stretchStep,
   knockOutNow,
   lineMove,
+  fetchesLine,
   mainLine,
 } from './koPlan';
 import {
@@ -485,6 +486,11 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   if (!search || search.player !== me) return null;
   const fed = crispinStep(state, me);
   if (fed) return fed;
+  // The Pokemon a Knock Out line fetched it for (Pecharunt ex for Subjugating Chains, see koPlan.ts)
+  const forLine = searchChoices(state, search).find(
+    (c) => c.valid && fetchesLine(state, me, c.index),
+  );
+  if (forLine) return { type: 'ResolveSearch', player: me, picks: [forLine.index] };
   const { max, min } = searchLimits(state, search);
   // A dead search played onto the Bench takes nothing. One to the hand (burned before a shuffle) still takes
   // the best card it finds: a card in hand is never worse than one left in the deck (a Hariyama for a Benched
@@ -2083,7 +2089,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
         (!plan || mayEvolve(state, me, plan, cardId, target)) &&
         maySpend(state, me, plan, cardId)
       ) {
-        return { type: 'Evolve', player: me, cardId, target };
+        const evolve: Action = { type: 'Evolve', player: me, cardId, target };
+        // An Active set up for a Knock Out isn't evolved out of it (a Zorua Chained in with Binding Mochi becomes
+        // a Zoroark ex that can't attack yet)
+        if (target === 'active' && set && !knockOutNow(applyAction(state, evolve), me)) continue;
+        return evolve;
       }
     }
   }

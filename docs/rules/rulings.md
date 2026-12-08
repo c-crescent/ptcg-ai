@@ -23,6 +23,8 @@ without asking the owner.
   2026-12-01.)
 - Prism Energy provides every type only on a Basic Pokémon, so it drops to Colorless on evolving. (Confirmed
   2026-12-01.)
+- Pokémon Tools are not Item cards: an Item lock (Budew's Itchy Pollen) doesn't stop attaching a Tool. (Owner
+  decision, 2026-12-09.)
 
 ## Cards
 

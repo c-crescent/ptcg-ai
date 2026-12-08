@@ -494,7 +494,7 @@ describe('one-hit Knock Outs on Dragapult ex (320): Thunder 250 + 40 + 30', () =
     state = withHand(
       state,
       'bot',
-      hand.map((n) => named(n).id),
+      hand.map((n) => (n === 'Darkness Energy' ? DARK : named(n).id)),
     );
     state = withActive(state, 'player', makeMon(named('Dragapult ex')));
     return state;
@@ -505,18 +505,33 @@ describe('one-hit Knock Outs on Dragapult ex (320): Thunder 250 + 40 + 30', () =
       [
         ['Black Belt + Gravity', ["Black Belt's Training", 'Gravity Mountain'], [], false],
         ['Black Belt + Adrena', ["Black Belt's Training"], ['munk'], false],
+        // The Energy from hand onto a Benched Munkidori turns Adrena-Brain on (game 3 of t2, turn 8)
+        ['Black Belt + Energy for Adrena', ["Black Belt's Training", 'Darkness Energy'], ['munk0'], false],
         ['Mochi(Chains) + Gravity', ['Gravity Mountain'], ['pech'], true],
         ['Mochi(Chains) + Adrena', [], ['pech', 'munk'], true],
         ['Black Belt + Mochi(Chains)', ["Black Belt's Training"], ['pech'], true],
       ],
       (_, hand, bench, mochi) => {
         const b = (bench as string[]).map((x) =>
-          x === 'munk' ? hurt(mon('Munkidori', 1)) : mon('Pecharunt ex'),
+          x.startsWith('munk') ? hurt(mon('Munkidori', x === 'munk' ? 1 : 0)) : mon('Pecharunt ex'),
         );
         const line = bestLine(setup(hand as string[], b, mochi as boolean), 'bot');
         expect(line?.prizes).toBe(2);
       },
     ));
+
+  it('fetches Pecharunt ex with Ultra Ball for Chains, and Knocks Out', () => {
+    let state = setup(['Ultra Ball', 'Fezandipiti ex', 'Budew'], [hurt(mon('Munkidori', 1))], true);
+    state.players.bot.deck = [named('Pecharunt ex').id, ...state.players.bot.deck];
+    expect(bestLine(state, 'bot')?.prizes).toBe(2);
+    for (let i = 0; i < 30 && state.turn === 'bot'; i += 1) {
+      const action = chooseAction(state, 'bot');
+      state = applyAction(state, action);
+      if (action.type === 'Attack') break;
+    }
+    while (state.pendingChoice?.player === 'bot') state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.prizes.length).toBe(4);
+  });
 });
 
 describe("Janine's Secret Art", () => {
