@@ -162,6 +162,8 @@ import {
   stackBeatsAttach,
   seekAttach,
   heldForStack,
+  idleCipher,
+  idleSurfer,
   seekStacked,
   stackGuard,
   stackOverLine,
@@ -2515,6 +2517,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // Slowking's copy target goes on top as the last move before the attack (see seek.ts).
   const stack = stackMove(state, me);
   if (stack) return stack;
+  const surfer = player.hand.find((id) => CARD_DB[id].name === 'Surfer');
+  if (surfer && idleSurfer(state, me) !== null) return { type: 'UseTrainer', player: me, cardId: surfer };
+  const idleStack = idleCipher(state, me);
+  if (idleStack) return idleStack;
 
   return finalAttack(state, me, plan);
 }
@@ -2604,12 +2610,24 @@ function unwasted(
       retreatCostOf(state, me, active).cost > energyOn(state, armed).length;
     if (!wasted) return found;
     // Onto a Benched attacker (or the keeper): it attacks sooner than with the Energy kept in hand. The main attacker
-    // first (it went onto a Benched Mega Kangaskhan ex ahead of the Slowking that attacks next).
+    // first (it went onto a Benched Mega Kangaskhan ex ahead of the Slowking that attacks next), then one that
+    // evolves into it, most HP left first (a Benched Slowpoke: held, the Energy left the next Slowking a turn short of
+    // Seek Inspiration, game 79).
     const attacker =
       bench
-        .map((p, index) => ({ index, rank: attackerRank(plan, p.card.name) }))
-        .filter((entry) => entry.rank !== null && !plan.noEnergy?.includes(bench[entry.index].card.name))
-        .sort((a, b) => a.rank! - b.rank!)[0]?.index ?? -1;
+        .map((p, index) => ({ index, p, line: growsInto(plan, p.card.name) }))
+        .filter(
+          (entry) =>
+            entry.line !== null &&
+            !plan.noEnergy?.includes(entry.p.card.name) &&
+            !plan.noEnergy?.includes(entry.line.name),
+        )
+        .sort(
+          (a, b) =>
+            a.line!.rank - b.line!.rank ||
+            Number(b.line!.name === b.p.card.name) - Number(a.line!.name === a.p.card.name) ||
+            remainingHp(b.p, state) - remainingHp(a.p, state),
+        )[0]?.index ?? -1;
     const target = attacker >= 0 ? attacker : keeper;
     if (target === undefined) return shuffling ? found : null;
     return { ...found, target };

@@ -24,11 +24,14 @@ const pultLine: Condition = { count: ['Drakloak', 'Dragapult ex'], in: 'play', o
 /** The opponent's Active is Dragapult ex: Lillie's Clefairy ex's Fairy Zone makes it Weak to Psychic. */
 const pultActive: Condition = { count: 'Dragapult ex', in: 'active', of: 'opponent' };
 
-/** Our turns 1-2 with no Supporter in hand and none played: Secret Box is the way to Lillie's (8 cards). */
+/**
+ * Our turns 1-2 with no Lillie's in hand and no Supporter played: Secret Box is the way to Lillie's (8 cards). Not only
+ * with no Supporter in hand: game 28 held it on turn 2 with Ciphermaniac's and Surfer, and no Energy anywhere.
+ */
 const boxForLillie: Condition = {
   all: [
     { turn: { max: 2 } },
-    { count: { kind: 'Supporter' }, in: 'hand', max: 0 },
+    { count: "Lillie's Determination", in: 'hand', max: 0 },
     { supporterPlayed: false },
   ],
 };

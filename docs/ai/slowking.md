@@ -51,7 +51,7 @@ Nothing draws or shuffles after the stack. One Supporter per turn: when the Knoc
 - Secret Box: whenever it finds 2+ pieces this turn's plan needs. ⚠️ only for the stack (`boxRoute` in `seek.ts`): Academy, Poké Pad or Ultra Ball (Night Stretcher for a target in the discard pile), and Ciphermaniac's while the Supporter is unused. Never when the target is in hand (its discards could take it). While Slowking stacks, discards (Secret Box, Ultra Ball) keep Academy, Poké Pad, Ultra Ball, Night Stretcher, Ciphermaniac's and copy targets in hand (`keptForStack`). Otherwise the plan's Lillie's rule on turns 1–2
 
 ## Tuning vs Dragapult
-Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, 43.0% after the first 2026-12-09 session (+18.0 ±3.1 against its 25.0% start, `.tune/slk-base` vs `.tune/slk-f26`), 47.0% after part 2 (`slk-g16`), 51.3% after part 3 (`slk-h15`), now **54.0%** (`slk-i4`, see part 4; 50.0% on 500 fresh seeds).
+Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, 43.0% after the first 2026-12-09 session (+18.0 ±3.1 against its 25.0% start, `.tune/slk-base` vs `.tune/slk-f26`), 47.0% after part 2 (`slk-g16`), 51.3% after part 3 (`slk-h15`), 54.0% after part 4 (`slk-i4`; 50.0% on 500 fresh seeds), now **56.3%** (`slk-j11`, see part 5; 52.0% on 500 fresh seeds).
 
 | Change | Win | Paired diff | Read from |
 |---|---|---|---|
@@ -149,4 +149,33 @@ Every change is now checked twice: 300 paired games on the tuning seeds (seed 10
 | Tried: Ciphermaniac's with nothing to stack (Item lock) tutors the board's missing card over a copy target | 54.3% | −0.3 ±1.2 | −1.2 ±0.9 | reverted (game 243) |
 | Tried: Latias ex on the Bench only with Kangaskhan in play or in hand (Telepathic took it beside a Slowpoke 45 times with none around) | 50.3% | −3.7 ±1.8 | −3.6 ±1.2 | reverted: its free retreat (Slowpoke, an opening copy target) is worth its 2 Prizes before Kangaskhan comes |
 | Tried: our Stadium before benching under Risky Ruins (part 3 baseline) | 49.7% | −1.7 ±0.9 | −0.2 ±0.4 | reverted |
+
+### Session 2026-12-09, part 5 (goal 60%, the owner's real-play figure)
+Read game by game (seeds 7000 and 8000, 40 games each), then scanned all 300 games of the tuning set for turns that end
+idle. What the scans found at the start (`slk-j0`): 76 of 99 turns that ended with Ciphermaniac's the only Supporter in
+hand, unplayed and with no attack, were in lost games; 30 of 36 such turns holding Surfer; 71 of 91 turns that ended
+with an Energy in hand and no attachment.
+
+`slk-j0` 54.0% (fresh `slk-j0s` 50.0%) → `slk-j11` **56.3%** (fresh `slk-j11s` **52.0%**): +2.3 ±1.9 and +2.0 ±1.3
+paired, 20 games won that were lost and 13 the other way on the tuning set.
+
+| Change | Win | Paired diff | Read from |
+|---|---|---|---|
+| Idle Ciphermaniac's (`idleCipher`): no other Supporter this turn, no Seek, no stack or setup to make: an Energy (none in hand), then the Slowking line's missing piece (Slowpoke with none in play, else Slowking), then Lillie's go on top | 55.3% | +1.3 ±1.6; fresh +0.8 ±1.2 | games 17, 28 of seed 7000 |
+| Idle Surfer (`idleSurfer`): no attack, 4 cards or fewer in hand: into Kangaskhan while Run Errand is unused, else a Pokemon that attacks, else the fewest Prizes | 56.0% | +0.7 ±0.7 | scan |
+| Secret Box on turns 1-2 with no Lillie's in hand (was: no Supporter at all; Ciphermaniac's and Surfer held it) | 55.7% | −0.3 ±0.7 | game 28 of seed 7000 |
+| Idle Ciphermaniac's: Slowpoke first when none is in play, even with a Slowking in hand | 55.7% | 0.0 ±0.0 | game 1 of seed 8001 |
+| Seek Inspiration's blind value is read from the deck only, not the Prizes (a player who searched knows them): Super Psy Bolt over a Seek with every copy target prized or discarded | 55.3% | −0.3 ±0.3 | game 21 of seed 7000 (four blind whiffs) |
+| A Ciphermaniac's setup isn't blocked by a known target on top that can't be Seeked this turn (it is only drawn next turn) | 55.7% | +0.3 ±0.3 | game 201 |
+| A doomed Active's Energy goes to a Benched Slowpoke when no Benched Slowking takes it (`unwasted` counts pre-evolutions of attackers, most HP left first) | 56.0% | +0.3 ±0.3 | game 79 |
+| Idle Ciphermaniac's with 2 cards or fewer left in hand: Lillie's on top first | 56.3% | +0.3 ±0.3; fresh +0.4 ±0.4 | scan |
+| Tried: `drawerPays` (a stranded opener pays its retreat into Kangaskhan) | 55.3% | −0.7 ±0.9; fresh 0.0 ±0.6 | reverted again (game 158; part 2 reverted it too) |
+| Tried: Psychic Energy discarded first only with a Wondrous Patch in hand | 55.3% | −0.7 ±0.5 | reverted |
+| Tried: on a Trifrost Knock Out tie, an Active Budew (Item lock) before the Dragapult line | 53.0% | −3.0 ±1.2 | reverted: the owner's Drakloak-first tie-break is worth more than lifting the lock |
+
+What the losses look like now: going second 52.7%, first 59.3%. The first Seek by our turn 3 still decides most games
+(about 70% wins, 25% from turn 5). When it misses turn 3, it is mostly a Slowking one Energy short (Crushing Hammer,
+Budew's Item lock, an Energy drought) rather than a misplay; 6 losses had a ready Slowking stuck on the Bench behind an
+Item-locked Active. The opponent's Prizes still come mostly from Benched ex: Latias ex Knocked Out on the Bench 100
+times and Kangaskhan 76 times in 300 games (Phantom Dive's counters), against 11 and 26 in the Active Spot.
 

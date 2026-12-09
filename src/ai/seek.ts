@@ -396,7 +396,9 @@ function setupPlan(state: GameState, me: PlayerId, played = false): Setup | null
   const side = state.players[me];
   if (state.turn !== me || state.turnFlags.attacked || !side.active || side.deck.length < 4) return null;
   if (!played && (state.turnFlags.supporterPlayed || !inHand(state, me, CIPHER))) return null;
-  if (canSeek(state, me) || knownTopCards(state, me).some(isTarget)) return null;
+  // A target under the card drawn next turn is already set up. One on top, with no Seek this turn, is only drawn
+  // next turn: stacked again (game 201: Ciphermaniac's held while the top Kyurem went to the hand).
+  if (canSeek(state, me) || knownTopCards(state, me).slice(1).some(isTarget)) return null;
   const energyCard = side.deck.find((id) => CARD_DB[id].name === 'Psychic Energy');
   // (Not Telepathic: its search shuffles the stack away next turn, game 132.)
   const handEnergy = quietEnergy(state, me).length > 0;
@@ -584,6 +586,40 @@ export function switchUnstick(state: GameState, me: PlayerId): number | null {
   return slot >= 0 ? slot : null;
 }
 
+/**
+ * Surfer as the turn's draw: no other Supporter played, the Active can't attack, and the hand is down to 4 cards or
+ * fewer (it draws 2 or more). It brings in Kangaskhan while Run Errand is unused, else a Pokemon that attacks from
+ * the Active Spot (Slowking first), else the one that gives up the fewest Prizes, most HP first. Held, it went unplayed
+ * on 36 of 300 games' turns that ended with no attack (30 of them lost).
+ */
+export function idleSurfer(state: GameState, me: PlayerId, played = false): number | null {
+  const side = state.players[me];
+  if (state.turn !== me || state.turnFlags.attacked || !side.active || side.bench.length === 0) return null;
+  if (!played) {
+    const surfer = inHand(state, me, 'Surfer');
+    if (state.turnFlags.supporterPlayed || !surfer || !canPlayTrainer(state, me, surfer)) return null;
+    if (side.hand.length > 4 || side.deck.length < 6) return null;
+  }
+  const free = { ...state, pendingChoice: null, pendingSearch: null };
+  if (usableAttacks(free, me).length > 0) return null;
+  if (!state.turnFlags.abilitiesUsed.includes('name:Run Errand')) {
+    const slot = side.bench.findIndex((p) => p.card.name === 'Mega Kangaskhan ex');
+    if (slot >= 0) return slot;
+  }
+  const attacks = side.bench
+    .map((p, slot) => ({ p, slot }))
+    .filter(({ slot }) => usableAttacks(swapIn(free, me, slot), me).length > 0)
+    .sort((a, b) => Number(b.p.card.name === 'Slowking') - Number(a.p.card.name === 'Slowking'));
+  if (attacks.length > 0) return attacks[0].slot;
+  const left = (p: PokemonInPlay) => remainingHp(p);
+  return side.bench
+    .map((p, slot) => ({ p, slot }))
+    .sort(
+      (a, b) =>
+        (a.p.card.prizeValue ?? 1) - (b.p.card.prizeValue ?? 1) || left(b.p) - left(a.p),
+    )[0].slot;
+}
+
 /** The next move toward a stacked Seek Inspiration, as the last moves before the attack. */
 export function stackMove(state: GameState, me: PlayerId): Action | null {
   if (surferSlot(state, me) !== null || surferUnstick(state, me) !== null) {
@@ -626,7 +662,8 @@ export function stackChoice(state: GameState, me: PlayerId, choice: PendingChoic
   if (choice.handler === 'surferSwitch') {
     // (Surfer has been played: the slot is read as before it.)
     const unplayed = { ...before, turnFlags: { ...state.turnFlags, supporterPlayed: false } };
-    const slot = surferSlot(unplayed, me, true) ?? surferUnstick(unplayed, me, true);
+    const slot =
+      surferSlot(unplayed, me, true) ?? surferUnstick(unplayed, me, true) ?? idleSurfer(unplayed, me, true);
     return slot === null
       ? null
       : pick(choice.options.findIndex((o) => o.kind === 'pokemon' && o.slot === slot));
@@ -668,7 +705,8 @@ export function stackSearch(
   search: PendingSearch,
   choices: { index: number; cardId: string; valid: boolean }[],
 ): Action | null {
-  if (search.source === CIPHER && !canSeek(state, me)) return setupSearch(state, me, choices);
+  if (search.source === CIPHER && !canSeek(state, me))
+    return setupSearch(state, me, choices) ?? idleSearch(state, me, choices);
   if (!canSeek(state, me)) return null;
   if (search.source === 'Secret Box') return boxSearch(state, me, choices);
   if (![CIPHER, 'Poké Pad', 'Ultra Ball'].includes(search.source)) return null;
@@ -683,6 +721,72 @@ export function stackSearch(
       )
       .find(Boolean) ?? choices.find((c) => c.valid && c.index !== first.index);
   return second ? { type: 'ResolveSearch', player: me, picks: [first.index, second.index] } : null;
+}
+
+/**
+ * What an idle Ciphermaniac's puts on top (`idleCipher`), drawn next turn first: an Energy when the hand has none,
+ * the Slowking line's next piece, then Lillie's.
+ */
+function idleWants(state: GameState, me: PlayerId): string[] {
+  const side = state.players[me];
+  const hand = side.hand.map((id) => CARD_DB[id]);
+  const inPlay = [side.active, ...side.bench].filter(Boolean).map((p) => p!.card.name);
+  const wants: string[] = [];
+  // With 2 cards or fewer in hand, Lillie's (8 cards) on top first.
+  if (side.hand.length <= 2) wants.push("Lillie's Determination");
+  if (!hand.some((card) => card.supertype === 'Energy')) wants.push('Psychic Energy', 'Boomerang Energy');
+  // A Slowpoke first with none in play, even with a Slowking in hand (game 1 of seed 8001 put Lillie's on top there).
+  if (!inPlay.includes('Slowking') && !inPlay.includes('Slowpoke')) wants.push('Slowpoke');
+  else if (!inPlay.includes('Slowking') && !hand.some((card) => card.name === 'Slowking'))
+    wants.push('Slowking');
+  wants.push("Lillie's Determination");
+  return [...new Set(wants)];
+}
+
+/** A deck with Slowking in it: the idle plays want the Slowking line's cards. */
+const slowkingDeck = (side: GameState['players'][PlayerId]): boolean =>
+  isSlowkingIn(side) ||
+  [...side.deck, ...side.hand, ...side.discard, ...side.prizes].some((id) => CARD_DB[id].name === 'Slowking');
+
+/**
+ * Ciphermaniac's on a turn that plays no other Supporter and can't Seek Inspiration, with no stack or setup to make
+ * (`setupPlan`): the cards the board misses go on top for next turn. Holding it lost: 76 of the 99 turns that ended
+ * with Ciphermaniac's the only Supporter in hand, unplayed and with no attack, were in lost games (300 games).
+ */
+export function idleCipher(state: GameState, me: PlayerId): Action | null {
+  const side = state.players[me];
+  if (state.turn !== me || state.turnFlags.attacked || state.turnFlags.supporterPlayed) return null;
+  if (state.turnNumber === 1 || side.deck.length < 6) return null;
+  if (!slowkingDeck(side)) return null;
+  const cipher = inHand(state, me, CIPHER);
+  if (!cipher || !canPlayTrainer(state, me, cipher)) return null;
+  // Seek Inspiration would discard the top card; a known top card is kept.
+  // (A single known card is drawn next turn anyway.)
+  if (seekIndex(state, me) || knownTopCards(state, me).length > 1) return null;
+  return { type: 'UseTrainer', player: me, cardId: cipher };
+}
+
+/** Ciphermaniac's played idle (`idleCipher`): the board's wants on top, then a copy target under them. */
+function idleSearch(
+  state: GameState,
+  me: PlayerId,
+  choices: { index: number; cardId: string; valid: boolean }[],
+): Action | null {
+  if (!slowkingDeck(state.players[me])) return null;
+  const picks: number[] = [];
+  const take = (found: { index: number } | undefined) => {
+    if (found && picks.length < 2 && !picks.includes(found.index)) picks.push(found.index);
+  };
+  for (const name of idleWants({ ...state, pendingSearch: null }, me)) {
+    if (picks.length === 2) break;
+    const already = picks.map((i) => CARD_DB[choices.find((c) => c.index === i)!.cardId].name);
+    // One Energy is enough.
+    if (name === 'Boomerang Energy' && already.includes('Psychic Energy')) continue;
+    take(choices.find((c) => c.valid && !picks.includes(c.index) && CARD_DB[c.cardId].name === name));
+  }
+  take(choices.find((c) => c.valid && !picks.includes(c.index) && isTarget(c.cardId)));
+  take(choices.find((c) => c.valid && !picks.includes(c.index)));
+  return picks.length > 0 ? { type: 'ResolveSearch', player: me, picks } : null;
 }
 
 /** Ciphermaniac's for next turn (`setupPlan`): the card drawn next turn on top, the copy target under it. */
@@ -719,7 +823,7 @@ function missing(state: GameState, me: PlayerId): string[] {
   if (inPlay.includes('Slowpoke') && !has('Slowking')) wants.push('Slowking');
   if (!has('Psychic Energy')) wants.push('Psychic Energy');
   wants.push("Lillie's Determination");
-  return wants;
+  return [...new Set(wants)];
 }
 
 /** Secret Box for the stack: one of each kind, the stack's pieces first, then the first the search offers. */

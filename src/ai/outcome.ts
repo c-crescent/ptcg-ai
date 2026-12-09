@@ -104,11 +104,13 @@ export function copyOutcome(state: GameState, me: PlayerId, cardId: string): Out
 
 /**
  * Seek Inspiration copies whatever is on top of the deck: the card the bot put there (`knownTop`), else the
- * average over the cards it hasn't seen (its deck and Prizes).
+ * average over its deck. Not over the Prizes too: a player who has searched their deck knows what is prized (game 21
+ * of seed 7000 Seeked blind four times late, with every copy target in the discard pile or the Prizes, over Super
+ * Psy Bolt).
  */
 function seekOutcome(state: GameState, me: PlayerId): Outcome {
-  const { deck, prizes } = state.players[me];
-  const unseen = [...deck, ...prizes];
+  const { deck } = state.players[me];
+  const unseen = deck;
   if (deck.length === 0) return NOTHING;
   const top = knownTop(state, me);
   if (top) return copyOutcome(state, me, top);

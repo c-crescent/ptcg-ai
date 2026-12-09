@@ -361,4 +361,57 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
     const { moves: held } = movesToAttack(pokeGame([cipher, psychic, lillie]));
     expect(held.some((m) => m.type === 'UseTrainer' && m.cardId === cipher)).toBe(false);
   });
+  it("vs Dragapult: idle Ciphermaniac's and Surfer, the doomed Active's Energy onto a Benched Slowpoke, a Seek read from the deck alone, a stack drawn next turn stacked again", () => {
+    const cipher = named("Ciphermaniac's Codebreaking").id;
+    const king = cardNamed('Slowking', 'Seek Inspiration').id;
+    const names = (state: GameState, n: number) => state.players.bot.deck.slice(0, n).map((id) => CARD_DB[id].name);
+    // Latias ex Active with nothing to attack with, a Benched Slowpoke, no Energy or Slowking in hand: Ciphermaniac's
+    // puts Psychic Energy on top, then Slowking (game 28 held it two turns).
+    const idle = game([cipher, named('Night Stretcher').id, kyurem, named('Academy at Night').id]);
+    idle.players.bot.active = makeMon(named('Latias ex'));
+    idle.players.bot.bench = [makeMon(named('Slowpoke'))];
+    idle.players.bot.deck.push(psychic, king);
+    const { moves: idleMoves, state: idled } = movesToAttack(idle);
+    expect(idleMoves).toContainEqual(expect.objectContaining({ type: 'UseTrainer', cardId: cipher }));
+    expect(names(idled, 2)).toEqual(['Psychic Energy', 'Slowking']);
+    // With 2 cards left in hand, Lillie's (8 cards) goes on top first.
+    const small = game([cipher, kyurem, named('Academy at Night').id]);
+    small.players.bot.active = makeMon(named('Latias ex'));
+    small.players.bot.bench = [makeMon(named('Slowpoke'))];
+    small.players.bot.deck.push(named("Lillie's Determination").id, psychic, king);
+    expect(names(movesToAttack(small).state, 1)).toEqual(["Lillie's Determination"]);
+    // A stuck Meowth ex with 2 cards in hand: Surfer brings Benched Kangaskhan in, which then uses Run Errand.
+    const surfer = named('Surfer').id;
+    const stuck = game([surfer, kyurem]);
+    stuck.players.bot.active = makeMon(named('Meowth ex'));
+    stuck.players.bot.bench = [makeMon(named('Slowpoke')), makeMon(named('Mega Kangaskhan ex'))];
+    const { moves: surfed, state: afterSurf } = movesToAttack(stuck);
+    expect(surfed[0]).toMatchObject({ type: 'UseTrainer', cardId: surfer });
+    expect(afterSurf.players.bot.active!.card.name).toBe('Mega Kangaskhan ex');
+    expect(afterSurf.turnFlags.abilitiesUsed).toContain('name:Run Errand');
+    // An Active Slowking that Dragapult ex Knocks Out next turn, the Energy no attack: onto the Benched Slowpoke.
+    const boomerang = named('Boomerang Energy').id;
+    const doomed = game([boomerang]);
+    doomed.turnFlags.energyAttached = false;
+    doomed.players.bot.active!.energyCards = [];
+    doomed.players.bot.bench = [makeMon(named('Slowpoke'))];
+    doomed.players.player.active = makeMon(named('Dragapult ex'), { energyCards: [named('Fire Energy').id, psychic] });
+    expect(movesToAttack(doomed).moves).toContainEqual(expect.objectContaining({ type: 'AttachEnergy', cardId: boomerang, target: 0 }));
+    // Every copy target in the Prizes, none in the deck: Super Psy Bolt, not a blind Seek (game 21).
+    const late = game([]);
+    late.players.bot.active!.energyCards = [psychic, psychic, psychic];
+    late.players.bot.deck = late.players.bot.deck.filter((id) => CARD_DB[id].supertype !== 'Pokemon');
+    late.players.bot.prizes = [kyurem, kyurem, ...late.players.bot.prizes.slice(2)];
+    const bolt = cardNamed('Slowking', 'Seek Inspiration').attacks!.findIndex((a) => a.name === 'Super Psy Bolt');
+    expect(movesToAttack(late).moves.at(-1)).toMatchObject({ type: 'Attack', attackIndex: bolt });
+    // Kyurem known on top, but Slowking one Energy short with none in hand: it would only be drawn, so Ciphermaniac's
+    // stacks again, the Energy over a copy target (game 201).
+    const known = game([cipher]);
+    known.players.bot.active!.energyCards = [psychic];
+    known.players.bot.deck = [kyurem, ...known.players.bot.deck, psychic, kyurem];
+    known.players.bot.stacked = { deck: [...known.players.bot.deck], count: 1 };
+    const { moves: again, state: restacked } = movesToAttack(known);
+    expect(again).toContainEqual(expect.objectContaining({ type: 'UseTrainer', cardId: cipher }));
+    expect(names(restacked, 2)).toEqual(['Psychic Energy', 'Kyurem']);
+  });
 });
