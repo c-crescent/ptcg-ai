@@ -432,7 +432,7 @@ export function attackerEnergy(
       // unless that wins the game.
       const reservedFor = reservations(plan).filter((rule) => matches(plan, rule.card!, cardId));
       if (
-        plan.keyAttack &&
+        (plan.keyAttack || reservedFor.some((rule) => rule.strict)) &&
         !wins &&
         reservedFor.length > 0 &&
         !reservedFor.some((rule) => matches(plan, rule.to, pokemon.card.id))

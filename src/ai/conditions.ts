@@ -28,7 +28,7 @@ import {
 import { isTera } from '../engine/passives';
 import { couldKnockOut, savedByHealing, threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
-import { estimateAttackDamage } from '../engine/effects';
+import { estimateAttackDamage, isRetrievableByLana } from '../engine/effects';
 import { accelerationAttacks, keyRecovery } from './keyAttack';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { CardKind, CardSelector, Condition, DeckStrategy, Range } from './strategy/types';
@@ -91,6 +91,7 @@ export const SUPPORTED = [
   'attackerWaiting',
   'opponentKnocksOut',
   'handSize',
+  'lanaTargets',
   'benchSpace',
   'prizesLeft',
   'energyOn',
@@ -241,6 +242,9 @@ export function holds(
   if ('handSize' in when) {
     const side = when.of === 'opponent' ? other(me) : me;
     return within(state.players[side].hand.length, when.handSize);
+  }
+  if ('lanaTargets' in when) {
+    return within(state.players[me].discard.filter(isRetrievableByLana).length, when.lanaTargets);
   }
   if ('benchSpace' in when) {
     const side = state.players[when.of === 'opponent' ? other(me) : me];

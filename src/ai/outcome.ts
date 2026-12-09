@@ -3,7 +3,7 @@ import { knockOutPrizes, other } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
 import '../engine/cards/registry';
 import { ATTACK_EFFECTS, estimateAttackDamage, gustedView, rankTargets } from '../engine/effects';
-import { hasRuleBox } from '../engine/passives';
+import { canAttackTwice, hasRuleBox } from '../engine/passives';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 
 /**
@@ -34,6 +34,11 @@ function directOutcome(state: GameState, me: PlayerId, cardName: string, attack:
   const dealt = new Map<PokemonInPlay, number>();
   const entry = { attack, source: { card: { name: cardName } } };
   dealt.set(opponent.active, estimateAttackDamage(state, me, entry, 'active', { addon: 'free' }));
+  // Festival Lead with Festival Grounds in play: the second attack finishes off an Active the first leaves standing.
+  const first = dealt.get(opponent.active)!;
+  if (first < remainingHp(opponent.active, state) && canAttackTwice(state, attacker)) {
+    dealt.set(opponent.active, 2 * first);
+  }
   // An add-on that costs something is taken when it finishes the Active off.
   if (ATTACK_EFFECTS[`${cardName}|${attack.name}`]?.addon) {
     const full = estimateAttackDamage(state, me, entry, 'active');

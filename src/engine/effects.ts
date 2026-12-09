@@ -152,7 +152,7 @@ const isBasicFireEnergy = (cardId: string): boolean =>
 const isBasicPsychicEnergy = (cardId: string): boolean =>
   isBasicEnergy(cardId) && CARD_DB[cardId].provides === 'Psychic';
 const isBasicFightingEnergy = (cardId: string): boolean => isBasicEnergyOfType(cardId, 'Fighting');
-const isRetrievableByLana = (cardId: string): boolean =>
+export const isRetrievableByLana = (cardId: string): boolean =>
   isBasicEnergy(cardId) || (isPokemonCard(cardId) && !hasRuleBox(CARD_DB[cardId]));
 const nsBenchOptions = (state: GameState, player: PlayerId): ChoiceOption[] =>
   pokemonOptions(

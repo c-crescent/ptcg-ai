@@ -1,4 +1,3 @@
-import { exp } from '../exp';
 import type { Condition, DeckStrategy } from './types';
 
 const DIPPLIN = 'Dipplin';
@@ -28,21 +27,21 @@ const harmfulStadium: Condition = {
 };
 
 /**
- * The user: Festival Grounds only when the second attack adds a Prize or a Knock Out, or to replace a harmful Stadium.
- * The switch plays it as soon as a Festival Lead Pokemon is Active instead (the deck's baseline plan for what the
- * second attack is worth, tested against holding it).
+ * Festival Grounds when the second attack adds a Prize or a Knock Out, to replace a harmful Stadium, before Lillie's,
+ * and as soon as a Festival Lead Pokemon is Active.
  */
+const lilliesNext: Condition = {
+  all: [{ count: "Lillie's Determination", in: 'hand' }, { supporterPlayed: false }],
+};
 const groundsWanted: Condition = {
   any: [
     harmfulStadium,
+    // Before Lillie's Determination: out of the hand, it isn't shuffled back into the deck (a thinner deck).
+    lilliesNext,
     { secondAttackAdds: true },
-    {
-      all: [
-        { count: LEADS, in: 'active' },
-        // Plays Festival Grounds as soon as a Festival Lead Pokemon is Active, not only when the second attack adds a Prize
-        { exp: () => exp('festivalGroundsEarly') },
-      ],
-    },
+    // Gladion's Final Battle (+80) on both attacks: the Knock Out needs the Stadium too (Mega Lucario ex: 340 HP).
+    { lastCardTakesPrizes: GLADION },
+    { count: LEADS, in: 'active' },
   ],
 };
 
@@ -80,11 +79,28 @@ const routeWanted = (route: Route): Condition => ({
     { handSize: { min: route.size - 1, max: route.size - 1 } },
   ],
 });
+/** A poor start: the board has gaps and the hand can pay Secret Box's 3 discards, with Gladion's not needing it. */
+const poorStart: Condition = {
+  all: [{ settingUp: true }, { handSize: { min: 4 } }, { not: { lastCardTakesPrizes: GLADION } }],
+};
+/** A Festival Lead is Active and a Grookey waits with no Thwackey anywhere: a Thwackey found now can Groove this turn. */
+const grooveLacking: Condition = {
+  all: [
+    { count: LEADS, in: 'active' },
+    { count: 'Grookey', in: 'settled' },
+    { count: 'Thwackey', in: 'play', max: 0 },
+    { count: 'Thwackey', in: 'hand', max: 0 },
+    { count: 'Thwackey', in: 'deck' },
+  ],
+};
 const outletSearch: Condition = { any: ROUTES.map(routeWanted) };
 /** Secret Box fetching Gladion's: the route in progress (the hand is empty by then). */
 const fetching: Condition = {
   all: [{ lastCardFindable: GLADION }, { count: GLADION, in: 'hand', max: 0 }],
 };
+
+/** No Festival Lead Pokemon in play: Groove (a Thwackey needs one Active) is shut off until one is found. */
+const noLead: Condition = { count: [...LEADS], in: 'play', max: 0 };
 
 /** A settled Grookey with no Thwackey in hand to evolve it. */
 const grookeyWaiting: Condition = {
@@ -109,7 +125,8 @@ export const festivalLead: DeckStrategy = {
   // The user: 3 Thwackey, 2 Festival Lead lines, and Shaymin (Slowking, Mega Excadrill) or Rabsca (Dragapult, or when
   // Shaymin is Prized). Against other decks whichever takes less room: Shaymin (a single Basic).
   board: [
-    { card: DIPPLIN },
+    // Two Applin lines: the second is the spare Do the Wave attacker once the first is Knocked Out.
+    { card: DIPPLIN, count: 2 },
     { card: 'Thwackey', count: 3 },
     { card: 'Goldeen' },
     { card: 'Rabsca', when: rabscaWanted },
@@ -123,6 +140,16 @@ export const festivalLead: DeckStrategy = {
     minPrizes: 1,
     when: { count: DIPPLIN, in: 'active' },
   },
+  // The user: Night Stretcher recovers toward the board above (3 Thwackey for the Grookey in play, a Dipplin line, Goldeen)
+  // before anything else, then Energy when the hand has none.
+  recover: [
+    { card: 'Thwackey', copies: 3, when: { count: 'Grookey', in: 'settled' } },
+    { card: 'Goldeen', when: { count: ['Goldeen', 'Seaking'], in: 'play', max: 0 } },
+    { card: DIPPLIN, when: { count: 'Applin', in: 'settled' } },
+    { card: 'Applin', when: { count: ['Applin', DIPPLIN], in: 'play', max: 0 } },
+    { card: 'Grookey', when: { count: ['Grookey', 'Thwackey'], in: 'play', max: 2 } },
+    { card: 'Grass Energy', when: { count: { kind: 'Energy' }, in: 'hand', max: 0 } },
+  ],
   attackers: { main: [DIPPLIN], secondary: ['Seaking', 'Goldeen'] },
   // The user: Dipplin stays Active, replaced on a Knock Out only. Goldeen, Seaking and Thwackey may retreat.
   noRetreat: [DIPPLIN],
@@ -147,6 +174,18 @@ export const festivalLead: DeckStrategy = {
     setupActive: [
       { card: 'Goldeen' },
       { card: { attack: 'Find a Friend' }, when: { goingFirst: false } },
+      // Rellor before Applin: Lucario takes a first-turn Knock Out easily, so the Active should be the cheap one to lose.
+      // Rellor retreats later (Grass, Air Balloon) and fills the Bench for Do the Wave if it lives.
+      // Only with a way to retreat it later (Air Balloon, or Grass Energy to pay), so a Festival Lead Pokémon can come up.
+      {
+        card: 'Rellor',
+        when: {
+          any: [
+            { count: 'Air Balloon', in: 'hand' },
+            { count: ['Grass Energy', 'Growing Grass Energy'], in: 'hand' },
+          ],
+        },
+      },
       { card: 'Applin' },
       { card: 'Grookey' },
       { card: 'Shaymin' },
@@ -202,8 +241,26 @@ export const festivalLead: DeckStrategy = {
           ],
         },
       },
+      // The user: a Festival Lead is Active and a Grookey waits: Ultra Ball finds the Thwackey that Grooves this turn.
+      { card: 'Thwackey', from: ['Ultra Ball'], first: true, when: grooveLacking },
+      // The user: with no Festival Lead in play, Ultra Ball (otherwise kept to empty the hand) finds one.
+      {
+        card: DIPPLIN,
+        from: ['Ultra Ball'],
+        first: true,
+        when: { all: [noLead, { count: 'Applin', in: 'settled' }] },
+      },
+      { card: 'Goldeen', from: ['Ultra Ball'], first: true, when: noLead },
+      { card: 'Applin', from: ['Ultra Ball'], first: true, when: noLead },
       { card: DIPPLIN, from: ['Poké Pad'], when: { count: 'Applin', in: 'settled' } },
       { card: 'Thwackey', from: ['Boom Boom Groove'], when: grookeyWaiting },
+      // The user: an empty hand in a poor start: Lillie's refills it (the Dipplin, Energy and Poffin come with the draw).
+      {
+        card: "Lillie's Determination",
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: { all: [{ handSize: { max: 1 } }, { supporterPlayed: false }, { settingUp: true }] },
+      },
       { card: DIPPLIN, from: ['Boom Boom Groove'], when: { count: 'Applin', in: 'play' } },
       {
         card: 'Applin',
@@ -227,7 +284,8 @@ export const festivalLead: DeckStrategy = {
     ],
     // The user: Gladion's needs a last-card hand and Ultra Ball (which can find nothing) empties it, so both stay.
     keep: [
-      { card: GLADION },
+      // (Not while Ultra Ball is finding the Thwackey that Grooves: Gladion's can't be played this turn anyway.)
+      { card: GLADION, when: { not: grooveLacking } },
       { card: ['Ultra Ball', 'Secret Box'], when: { lastCardFindable: GLADION } },
     ],
     // The user: dead cards by matchup (the shield not in use, the 4th Thwackey), and Lillie's once set up.
@@ -241,15 +299,24 @@ export const festivalLead: DeckStrategy = {
   attach: [
     // The user: Goldeen holds the Air Balloon (a free swap into Groove after Dipplin falls).
     { card: 'Air Balloon', to: 'Goldeen' },
+    // The user: with no Goldeen in play, a Grookey line holds it as the backup promotion.
+    {
+      card: 'Air Balloon',
+      to: ['Grookey', 'Thwackey'],
+      when: { count: ['Goldeen', 'Seaking'], in: 'play', max: 0 },
+    },
     // Brave Bangle (+30 to an Active ex) on the Pokemon that hits: for a Knock Out on an ex.
     {
       card: 'Brave Bangle',
       to: [DIPPLIN, 'Seaking'],
       when: { count: { kind: 'Pokemon', ex: true }, in: 'active', of: 'opponent' },
     },
-    { card: 'Growing Grass Energy', to: DIPPLIN, upTo: 1 },
-    { card: { kind: 'Energy' }, to: DIPPLIN, upTo: 2 },
-    { card: { kind: 'Energy' }, to: ['Seaking', 'Goldeen'], upTo: 2 },
+    // (Onto the Applin already: it evolves into Dipplin with the Energy on, and nothing else wants it.)
+    { card: 'Growing Grass Energy', to: [DIPPLIN, 'Applin'], upTo: 1, strict: true },
+    // (Onto a Benched Applin, not an Active Goldeen: Energy on an Active that is Knocked Out is lost.)
+    { card: { kind: 'Energy' }, to: [DIPPLIN, 'Applin'], upTo: 2 },
+    // Growing Grass Energy is kept for Dipplin: on Goldeen (which retreats or is Knocked Out) it is wasted.
+    { card: 'Grass Energy', to: ['Seaking', 'Goldeen'], upTo: 2 },
   ],
   uses: [
     {
@@ -257,6 +324,28 @@ export const festivalLead: DeckStrategy = {
       use: 'only',
       when: groundsWanted,
       note: 'The user: only when the second attack adds a Prize or a Knock Out, or to replace a harmful Stadium',
+    },
+    // The user: Festival Grounds goes down first when Lillie's is about to shuffle the hand away.
+    {
+      card: GROUNDS,
+      use: 'prefer',
+      when: lilliesNext,
+      note: "The user: Grounds before Lillie's thins the deck",
+    },
+    // The user: both Poffins before Bug Catching Set, which then looks at a deck with the Basics gone (more hits on what
+    // Poffin can't find: Energy, evolutions).
+    {
+      card: 'Bug Catching Set',
+      use: 'never',
+      when: { all: [{ count: 'Buddy-Buddy Poffin', in: 'hand' }, { benchSpace: { min: 1 } }] },
+      note: 'The user: Poffin first, then Bug Catching Set',
+    },
+    // The user: Lana's Aid waits until it takes 3 cards.
+    {
+      card: "Lana's Aid",
+      use: 'only',
+      when: { lanaTargets: { min: 3 } },
+      note: "The user: Lana's Aid is saved for a 3-card recovery",
     },
     // The user: Gladion's, Kieran and Boss's Orders only for a Knock Out; Supporters, so one a turn.
     { card: [GLADION, 'Kieran', "Boss's Orders"], use: 'forKnockOut' },
@@ -267,19 +356,48 @@ export const festivalLead: DeckStrategy = {
       card,
       use: 'only' as const,
       when: {
-        all: [
-          { any: ROUTES.filter((route) => route.card === card).map(routeReady) },
-          { supporterPlayed: false },
+        any: [
           {
-            any: [
-              { energyAttached: true },
-              { count: { kind: 'Energy' as const }, in: 'hand' as const, max: 0 },
+            all: [
+              { any: ROUTES.filter((route) => route.card === card).map(routeReady) },
+              { supporterPlayed: false },
+              {
+                any: [
+                  { energyAttached: true },
+                  { count: { kind: 'Energy' as const }, in: 'hand' as const, max: 0 },
+                ],
+              },
             ],
           },
+          // The user: with no Festival Lead in play, Ultra Ball finds one instead.
+          ...(card === 'Ultra Ball' ? [noLead, grooveLacking] : []),
+          ...(card === 'Secret Box' ? [poorStart] : []),
         ],
       } satisfies Condition,
       note: `The user: ${card} is kept to empty the hand for Gladion's Final Battle`,
     })),
+    // The user: with no Festival Lead in play, Ultra Ball finds one first, paying with any cards (see `canSpare`).
+    {
+      card: 'Ultra Ball',
+      use: 'prefer',
+      when: noLead,
+      note: 'The user: Ultra Ball finds a Festival Lead Pokémon when none is in play',
+    },
+    // The user: with a Festival Lead Active and a Grookey but no Thwackey, Ultra Ball finds one to evolve and Groove.
+    {
+      card: 'Ultra Ball',
+      use: 'prefer',
+      when: grooveLacking,
+      note: 'The user: Ultra Ball finds the Thwackey that Grooves this turn',
+    },
+    // The user: a poor start (the board has gaps): Secret Box (discards 3) finds what it lacks, unless Gladion's needs the hand.
+    {
+      card: 'Secret Box',
+      use: 'prefer',
+      first: true,
+      when: poorStart,
+      note: 'The user: Secret Box fills the gaps of a poor start',
+    },
     // The user: Groove can wait until after Gladion's, to find what the Knock Out still needs (Energy, Brave Bangle, a
     // Stadium: not a Supporter, Gladion's is this turn's). Not while it would find the outlet that trims the hand.
     {
@@ -294,9 +412,8 @@ export const festivalLead: DeckStrategy = {
               { all: [{ lastCardFindable: GLADION }, { count: 'Secret Box', in: 'hand' }] },
             ],
           },
-          { not: outletSearch },
           // Groove waits until after Gladion's (it would add a card to the hand Gladion's needs empty)
-          { exp: () => exp('festivalGrooveAfterGladion') },
+          { not: outletSearch },
         ],
       },
       note: "The user: Boom Boom Groove after Gladion's Final Battle",

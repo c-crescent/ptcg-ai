@@ -13,9 +13,9 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { CardDef, GameState } from '../engine/types';
-import { applyAction } from '../engine/actions';
-import { chooseAction } from './bot';
-import { setSwitches } from './exp';
+import { applyAction, createInitialState } from '../engine/actions';
+import { OPPONENT_DECKS } from '../opponents';
+import { chooseAction, chooseSetupAction } from './bot';
 import { holds, matches } from './conditions';
 import { festivalLead } from './strategy/festivalLead';
 
@@ -130,7 +130,12 @@ describe('Festival Lead bot', () => {
         if (action.type === 'UseTrainer') moves.push(CARD_DB[action.cardId].name);
         if (action.type === 'Attack') {
           moves.push('Attack');
-          return { moves, end: applyAction(state, action) };
+          let end = applyAction(state, action);
+          // (Festival Lead's second attack, when Festival Grounds is out.)
+          while (end.pendingConfirm?.player === 'player') {
+            end = applyAction(end, chooseAction(end, 'player'));
+          }
+          return { moves, end };
         }
         const next = applyAction(state, action);
         if (next === state) break;
@@ -138,28 +143,11 @@ describe('Festival Lead bot', () => {
       }
       return { moves, end: state };
     }
-    const withSwitch = (on: boolean, run: () => void) => {
-      const before = setSwitches(on ? ['festivalGrooveAfterGladion'] : []);
-      try {
-        run();
-      } finally {
-        setSwitches(before);
-      }
-    };
-
-    it("with the switch on, Groove waits for Gladion's; off, it goes first and the hand stays too big", () => {
-      const start = board([gladion, ultra, boss, boss]);
-      withSwitch(true, () => {
-        const { moves, end } = turn(start);
-        expect(moves.indexOf("Gladion's Final Battle")).toBeGreaterThanOrEqual(0);
-        expect(moves.indexOf('Groove')).toBeGreaterThan(moves.indexOf("Gladion's Final Battle"));
-        expect(end.players.player.prizes.length).toBe(5);
-      });
-      withSwitch(false, () => {
-        const { moves } = turn(start);
-        expect(moves.indexOf('Groove')).toBeGreaterThanOrEqual(0);
-        expect(moves.indexOf('Groove')).toBeLessThan(moves.indexOf("Gladion's Final Battle"));
-      });
+    it("Groove waits for Gladion's, so the hand ends empty enough for it", () => {
+      const { moves, end } = turn(board([gladion, ultra, boss, boss]));
+      expect(moves.indexOf("Gladion's Final Battle")).toBeGreaterThanOrEqual(0);
+      expect(moves.indexOf('Groove')).toBeGreaterThan(moves.indexOf("Gladion's Final Battle"));
+      expect(end.players.player.prizes.length).toBe(5);
     });
 
     it('Groove finds the Ultra Ball or Secret Box that trims the hand', () =>
@@ -169,11 +157,9 @@ describe('Festival Lead bot', () => {
           { hand: [gladion, boss, boss, boss], found: box, outlet: 'Secret Box' },
         ],
         ({ hand, found, outlet }) => {
-          withSwitch(true, () => {
-            const { moves, end } = turn(board(hand, [found, grass2]));
-            expect(moves.slice(0, 3)).toEqual(['Groove', outlet, "Gladion's Final Battle"]);
-            expect(end.players.player.prizes.length).toBe(5);
-          });
+          const { moves, end } = turn(board(hand, [found, grass2]));
+          expect(moves.slice(0, 3)).toEqual(['Groove', outlet, "Gladion's Final Battle"]);
+          expect(end.players.player.prizes.length).toBe(5);
         },
       ));
 
@@ -188,18 +174,17 @@ describe('Festival Lead bot', () => {
           },
         ],
         ({ hand, top, moves }) => {
-          withSwitch(true, () => {
-            const { moves: made, end } = turn(board(hand, top));
-            // (Groove may run after Gladion's, before the attack.)
-            expect(made.slice(0, moves.length + 1)).toEqual([...moves, "Gladion's Final Battle"]);
-            expect(made.at(-1)).toBe('Attack');
-            expect(end.players.player.prizes.length).toBe(5);
-          });
+          const { moves: made, end } = turn(board(hand, top));
+          // (Groove may run after Gladion's, before the attack.)
+          expect(made.slice(0, moves.length + 1)).toEqual([...moves, "Gladion's Final Battle"]);
+          expect(made.at(-1)).toBe('Attack');
+          expect(end.players.player.prizes.length).toBe(5);
         },
       ));
 
     it("Secret Box fetches the useful cards along with Gladion's, all played out before it", () => {
-      // An ex with 150 HP: Do the Wave 40 + Gladion's 80 + Brave Bangle 30 is exactly a Knock Out.
+      // An ex with 150 HP: Do the Wave 40 + Gladion's 80 + Brave Bangle 30 is exactly a Knock Out. (Once Poffin has filled the Bench
+      // and Festival Grounds is out, two hits get there without Gladion's, which then stays in hand.)
       const [bangle, poffin, grounds] = [
         'Brave Bangle',
         'Buddy-Buddy Poffin',
@@ -216,25 +201,16 @@ describe('Festival Lead bot', () => {
         resistance: undefined,
         abilities: undefined,
       });
-      withSwitch(true, () => {
-        const { moves, end } = turn(start);
-        console.log(
-          'MOVES',
-          moves,
-          end.players.player.hand.map((id) => CARD_DB[id].name),
-          end.players.player.bench.length,
-          end.stadium,
-        );
-        expect(moves[0]).toBe('Secret Box');
-        expect(moves.indexOf("Gladion's Final Battle")).toBeGreaterThan(
-          moves.indexOf('Buddy-Buddy Poffin'),
-        );
-        expect(moves.at(-1)).toBe('Attack');
-        expect(end.players.player.active!.tools.map((id) => CARD_DB[id].name)).toContain(
-          'Brave Bangle',
-        );
-        expect(end.players.player.prizes.length).toBe(4); // an ex: 2 Prizes
-      });
+      const { moves, end } = turn(start);
+      expect(moves[0]).toBe('Secret Box');
+      expect(moves.indexOf('Festival Grounds')).toBeGreaterThan(
+        moves.indexOf('Buddy-Buddy Poffin'),
+      );
+      expect(moves.at(-1)).toBe('Attack');
+      expect(end.players.player.active!.tools.map((id) => CARD_DB[id].name)).toContain(
+        'Brave Bangle',
+      );
+      expect(end.players.player.prizes.length).toBe(4); // an ex: 2 Prizes
     });
   });
 
@@ -256,5 +232,188 @@ describe('Festival Lead bot', () => {
       false,
       false,
     ]);
+  });
+  describe('round of fixes from the first Mega Lucario pass', () => {
+    const named = (...names: string[]) => names.map((name) => cardNamed(name).id);
+    const own = (state: GameState) => {
+      state.deckNames = { player: 'Festival Lead', bot: 'Mega Lucario' };
+      return state;
+    };
+    /** The bot's moves for the turn, until its attack is done (a second attack is answered too). */
+    function play(state: GameState, moves = 20): GameState {
+      for (let i = 0; i < moves && state.phase !== 'game-over'; i++) {
+        const next = applyAction(state, chooseAction(state, 'player'));
+        if (next === state || next.turn !== 'player') return next;
+        state = next;
+      }
+      return state;
+    }
+
+    it("Gladion's Final Battle with Festival Grounds on both attacks Knocks Out a Pokémon one hit can't", () => {
+      // Do the Wave 40 + Gladion's 80 = 120 a hit: 240 HP falls only to the second attack.
+      let state = own(game(240, 990));
+      state = withHand(state, 'player', named("Gladion's Final Battle", 'Festival Grounds'));
+      state = play(state);
+      expect(state.stadium && CARD_DB[state.stadium].name).toBe('Festival Grounds');
+      expect(state.players.player.prizes.length).toBe(5);
+    });
+
+    it('Night Stretcher takes back the Thwackey for a Grookey in play, not another Grookey', () => {
+      let state = own(game(990, 990));
+      state = withActive(state, 'player', makeMon(cardNamed('Goldeen')));
+      state = withBench(state, 'player', [
+        makeMon(cardNamed('Grookey')),
+        makeMon(cardNamed('Grookey')),
+      ]);
+      state = withHand(state, 'player', named('Night Stretcher'));
+      state.players.player.discard = named('Grookey', 'Thwackey', 'Grookey');
+      state = play(state);
+      expect(state.players.player.bench.map((p) => p.card.name)).toEqual(['Thwackey', 'Grookey']);
+    });
+
+    it('Growing Grass Energy stays off Goldeen, plain Grass goes on it', () => {
+      const energyOn = (energy: string) => {
+        let state = own(game(990, 990));
+        state = withActive(state, 'player', makeMon(cardNamed('Goldeen')));
+        state = withBench(state, 'player', []);
+        state = withHand(state, 'player', [cardNamed(energy).id]);
+        return play(state).players.player.active!.energyCards.length;
+      };
+      expect(energyOn('Growing Grass Energy')).toBe(0);
+      expect(energyOn('Grass Energy')).toBe(1);
+    });
+
+    it('starts Rellor over Applin only with an Air Balloon or Grass Energy to retreat it', () => {
+      const started = (extra: string[]) => {
+        const deck = OPPONENT_DECKS.find((d) => d.name === 'Festival Lead')!.cards;
+        let state = createInitialState(11, {
+          playerDeck: deck,
+          deckNames: { player: 'Festival Lead', bot: 'Mega Lucario' },
+        });
+        state = applyAction(state, {
+          type: 'ChooseFirst',
+          player: state.setup!.coinWinner,
+          first: 'player',
+        });
+        state = structuredClone(state);
+        state.setup!.stage.player = 'place';
+        state.players.player.active = null;
+        state = withHand(state, 'player', [
+          cardNamed('Rellor').id,
+          cardNamed('Applin').id,
+          ...extra.map((n) => cardNamed(n).id),
+        ]);
+        const action = chooseSetupAction(state, 'player');
+        return action?.type === 'SetActive' ? CARD_DB[action.cardId].name : null;
+      };
+      expect(started(['Air Balloon'])).toBe('Rellor');
+      expect(started(['Grass Energy'])).toBe('Rellor');
+      expect(started(["Boss's Orders"])).toBe('Applin');
+    });
+
+    it('a poor start plays Secret Box first, before the Bench and the free cards', () => {
+      let st = own(game(990, 990));
+      st = withActive(st, 'player', makeMon(cardNamed('Applin'), { energyCards: [grass] }));
+      st = withBench(st, 'player', [makeMon(cardNamed('Grookey')), makeMon(cardNamed('Grookey'))]);
+      st = withHand(
+        st,
+        'player',
+        named('Night Stretcher', 'Applin', 'Brave Bangle', 'Growing Grass Energy', 'Secret Box'),
+      );
+      const action = chooseAction(st, 'player');
+      expect(action.type === 'UseTrainer' && CARD_DB[action.cardId].name).toBe('Secret Box');
+    });
+
+    it("plays Festival Grounds before Lillie's, Poffin before Bug Catching Set, and saves Lana's Aid for 3 cards", () => {
+      const first = (hand: string[], discard: string[] = []) => {
+        let st = withActive(own(game(990, 990)), 'player', makeMon(cardNamed('Rellor')));
+        st = withBench(st, 'player', [makeMon(cardNamed('Applin'))]);
+        st = withHand(st, 'player', named(...hand));
+        st.players.player.discard = named(...discard);
+        const action = chooseAction(st, 'player');
+        return action.type === 'UseTrainer' ? CARD_DB[action.cardId].name : action.type;
+      };
+      expect(first(["Lillie's Determination", 'Festival Grounds'])).toBe('Festival Grounds');
+      expect(first(['Bug Catching Set', 'Buddy-Buddy Poffin'])).toBe('Buddy-Buddy Poffin');
+      expect(first(["Lana's Aid"], ['Grass Energy', 'Grookey'])).not.toBe("Lana's Aid");
+      expect(first(["Lana's Aid"], ['Grass Energy', 'Grookey', 'Applin'])).toBe("Lana's Aid");
+    });
+
+    it('Energy goes to a Benched Applin, not an Active Goldeen; Ultra Ball finds the Thwackey that Grooves', () => {
+      let st = withActive(own(game(990, 990)), 'player', makeMon(cardNamed('Goldeen')));
+      st = withBench(st, 'player', [makeMon(cardNamed('Applin'))]);
+      st = withHand(st, 'player', named('Grass Energy'));
+      const done = play(st).players.player;
+      expect([done.active!.energyCards.length, done.bench[0].energyCards.length]).toEqual([0, 1]);
+
+      let groove = withActive(own(game(990, 990)), 'player', makeMon(cardNamed('Goldeen')));
+      groove = withBench(groove, 'player', [makeMon(cardNamed('Grookey'), { turnPlayed: 0 })]);
+      groove = withHand(
+        groove,
+        'player',
+        named('Ultra Ball', 'Night Stretcher', "Gladion's Final Battle"),
+      );
+      groove.players.player.deck.push(cardNamed('Thwackey').id);
+      const after = play(groove, 8).players.player;
+      expect(after.bench[0].card.name).toBe('Thwackey');
+    });
+
+    it('Growing Grass goes on a Benched Applin', () => {
+      let state = withActive(own(game(990, 990)), 'player', makeMon(cardNamed('Rellor')));
+      state = withBench(state, 'player', [makeMon(cardNamed('Applin'))]);
+      state = withHand(state, 'player', [cardNamed('Growing Grass Energy').id]);
+      expect(play(state).players.player.bench[0].energyCards).toHaveLength(1);
+    });
+
+    it('Air Balloon goes to a Grookey line when there is no Goldeen, and to Goldeen when there is', () => {
+      const balloon = cardNamed('Air Balloon').id;
+      const attachedTo = (benchNames: string[]) => {
+        let state = own(game(990, 990));
+        state = withActive(state, 'player', makeMon(cardNamed('Dipplin', 'Do the Wave')));
+        state = withBench(
+          state,
+          'player',
+          benchNames.map((n) => makeMon(cardNamed(n))),
+        );
+        state = withHand(state, 'player', [balloon]);
+        state = play(state);
+        return [state.players.player.active!, ...state.players.player.bench]
+          .filter((p) => p.tools.includes(balloon))
+          .map((p) => p.card.name);
+      };
+      expect(attachedTo(['Grookey'])).toEqual(['Grookey']);
+      expect(attachedTo(['Grookey', 'Goldeen'])).toEqual(['Goldeen']);
+    });
+
+    it("Ultra Ball finds a Festival Lead Pokémon when none is in play, instead of waiting for Gladion's", () => {
+      let state = own(game(990, 990));
+      state = withActive(state, 'player', makeMon(cardNamed('Thwackey', 'Beat')));
+      state = withBench(state, 'player', [makeMon(cardNamed('Thwackey', 'Beat'))]);
+      state = withHand(
+        state,
+        'player',
+        named('Ultra Ball', "Boss's Orders", "Boss's Orders", 'Rellor', 'Festival Grounds'),
+      );
+      state.players.player.deck = [...named('Goldeen'), ...state.players.player.deck];
+      state = play(state);
+      const all = [state.players.player.active!, ...state.players.player.bench];
+      expect(all.some((p) => p.card.name === 'Goldeen')).toBe(true);
+    });
+
+    it('benches Rellor when Shaymin is Prized, Shaymin otherwise, against a deck neither matters to', () => {
+      const [rellor, shaymin] = named('Rellor', 'Shaymin');
+      const benched = (prized: boolean) => {
+        let state = withBench(own(game(990, 990)), 'player', []);
+        for (const key of ['deck', 'prizes', 'discard', 'hand'] as const) {
+          state.players.player[key] = state.players.player[key].filter((id) => id !== shaymin);
+        }
+        if (prized) state.players.player.prizes.push(shaymin);
+        state = withHand(state, 'player', [rellor, ...(prized ? [] : [shaymin])]);
+        state = play(state);
+        return state.players.player.bench.map((p) => p.card.name);
+      };
+      expect(benched(true)).toEqual(['Rellor']);
+      expect(benched(false)).toEqual(['Shaymin']);
+    });
   });
 });

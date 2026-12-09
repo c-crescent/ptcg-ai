@@ -3,6 +3,7 @@ import { canPlayTrainer } from '../engine/actions';
 import '../engine/cards/registry';
 import { TRAINER_EFFECTS } from '../engine/effects';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
+import { holds } from './conditions';
 import { threatCards } from './knowledge';
 import { abilityNeeded, HITS_BENCH } from './needs';
 import { canFetch, missingPiece, neededCard } from './sequence';
@@ -26,14 +27,17 @@ const benchHitters = (state: GameState, me: PlayerId): boolean =>
 
 /**
  * Pokemon that are dead when what they are for isn't going to come up (a card with no entry is never dead):
- * Shaymin's Flower Curtain against decks that can't hit the Bench, and Meowth ex once set up, with nothing for
+ * Shaymin's Flower Curtain against decks that can't hit the Bench (unless the board wants it), and Meowth ex once set up, with nothing for
  * its Ability to fetch the Boss for.
  */
 const DEAD_POKEMON: Record<
   string,
   (state: GameState, me: PlayerId, plan: DeckStrategy | null) => boolean
 > = {
-  Shaymin: (state, me) => !benchHitters(state, me),
+  // (Not when the plan's board wants it now: Festival Lead's Shaymin is a body for Do the Wave's count.)
+  Shaymin: (state, me, plan) =>
+    !benchHitters(state, me) &&
+    !plan?.board?.some((piece) => piece.card === 'Shaymin' && holds(state, me, plan, piece.when)),
   'Meowth ex': (state, me, plan) =>
     !!plan && !settingUp(state, me) && !abilityNeeded(state, me, plan, 'Meowth ex'),
 };

@@ -1700,6 +1700,19 @@ function findsNothing(
   });
 }
 
+/** A card the plan's `prefer` rule (with `first`) says to play now, ahead of the Bench and the free cards. */
+function playsFirst(state: GameState, me: PlayerId, plan: DeckStrategy | null, id: string): boolean {
+  return (
+    !!plan?.uses?.some(
+      (rule) =>
+        rule.use === 'prefer' &&
+        rule.first &&
+        matches(plan, rule.card, id) &&
+        holds(state, me, plan, rule.when),
+    )
+  );
+}
+
 /**
  * The Trainers in hand the bot may play now: only ones the rules currently allow (Supporter/Stadium limits,
  * first-turn Supporter ban). Items and Supporters whose effect isn't implemented yet would just be thrown
@@ -1754,7 +1767,9 @@ function playableTrainers(
     ) {
       return false;
     }
-    if (!emptiesHand && searchForLater(state, me, plan, id)) return false;
+    if (!emptiesHand && !playsFirst(state, me, plan, id) && searchForLater(state, me, plan, id)) {
+      return false;
+    }
     if (findsNothing(state, me, plan, id)) return false;
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
@@ -2494,6 +2509,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // (Solrock) instead of a Pokemon that is Active only for now (Lunatone).
   const basic = basicToBench(state, me);
   const benchBasic = !!basic && maySpend(state, me, plan, basic);
+  const firstCard = spendable.find((id) => playsFirst(state, me, plan, id));
+  if (firstCard) return { type: 'UseTrainer', player: me, cardId: firstCard };
   const early = attachNow && !benchBasic ? attachment() : digAttachment(state, me, plan);
   if (early) return early;
 

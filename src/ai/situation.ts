@@ -221,8 +221,11 @@ export function lastCardTakesPrizes(
     side.active && bangle && side.active.tools.length === 0
       ? { ...side.active, tools: [bangle] }
       : side.active;
+  // A Festival Grounds in hand is played first (it is a card the hand gets rid of before Gladion's).
+  const groundsId = side.hand.find((cardId) => CARD_DB[cardId].name === 'Festival Grounds');
   const alone: GameState = {
     ...state,
+    ...(groundsId ? { stadium: groundsId, stadiumOwner: me } : {}),
     pendingSearch: null,
     pendingChoice: null,
     pendingConfirm: null,

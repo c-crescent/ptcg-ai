@@ -17,9 +17,10 @@ From the bootstrap Q&A (2026-12-09). The deck list is `src/opponents/decks/Festi
 | 8 | Fill the Bench only when this turn's Do the Wave needs it for a Knock Out. | ✅ `benchForKnockOut` with `minPrizes: 1` (koPlan.ts), Dipplin Active. The board plan still benches what it wants first |
 
 ## Festival Grounds
-Only when a second attack adds a Prize (two hits Knock Out the Active, or a Knock Out then a second on the promoted
-Pokémon), or to replace a harmful Stadium (Legendary Pyroduct). Never for its Special Condition cover. ✅
-`secondAttackAdds` (conditions.ts), `uses`. Switch `festivalGroundsEarly` plays it as soon as a Lead is Active.
+When a second attack adds a Prize (two hits Knock Out the Active, or a Knock Out then a second on the promoted
+Pokémon), to replace a harmful Stadium (Legendary Pyroduct), before Lillie's (so it isn't shuffled back), and as soon as
+a Lead is Active. Never for its Special Condition cover. ✅
+`secondAttackAdds` (conditions.ts), `uses`. (The `festivalGroundsEarly` switch was made the default.)
 
 ## Boom Boom Groove search order
 Thwackey for every settled Grookey with none in hand, the first Dipplin line, Energy, Festival Grounds, what the
@@ -41,8 +42,8 @@ Knock Out needs (Brave Bangle, Boss's Orders, Kieran, Gladion's: `knocksOutWith`
   not Poffin's extra Bench or Grounds' second attack
 - Groove can find the outlet: with Gladion's in hand and the hand one card short of an outlet's size (3 for Ultra Ball, 4 for
   Secret Box), Groove searches it first, then it trims. ✅ `search` (`outletWanted`), Secret Box `uses`, tested
-- Groove after Gladion's, for what the Knock Out still needs, except when it would find that outlet: switch `festivalGrooveAfterGladion` (Thwackey never while Gladion's
-  alone would take a Prize). Off: Groove runs when the usual order reaches it
+- Groove after Gladion's, for what the Knock Out still needs, except when it would find that outlet (Thwackey never while Gladion's alone would take a Prize). ✅ (The
+  `festivalGrooveAfterGladion` switch was made the default.)
 - Discards by matchup: the unused Rabsca/Rellor or Shaymin, the 4th Thwackey, Lillie's once set up. ✅
 - Seaking's Rapid Draw only for a Knock Out or a short Bench. ✅
 

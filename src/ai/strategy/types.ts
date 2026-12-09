@@ -140,6 +140,8 @@ export type Condition =
   | { benchHasRoom: boolean }
   | { prizesLeft: Range; of?: Side }
   | { handSize: Range; of?: Side }
+  /** How many cards Lana's Aid could take from the discard pile (Pokemon with no Rule Box, basic Energy). */
+  | { lanaTargets: Range }
   | { benchSpace: Range; of?: Side }
   /** The Stadium in play; null for none. */
   | { stadium: CardName | null }
@@ -269,6 +271,8 @@ export interface AttachRule {
    * whatever its `when` (Darkness for Munkidori; see `reservations` in plan.ts).
    */
   reserves?: boolean;
+  /** Also keeps the Energy from the plan's attacker Energy picks on any other Pokemon, in a plan with no `keyAttack`. */
+  strict?: boolean;
   note?: string;
 }
 
@@ -281,6 +285,8 @@ export interface UseRule {
    */
   use: 'only' | 'never' | 'prefer' | 'fallback' | 'forKnockOut';
   when?: Condition;
+  /** For `prefer`: played before the Bench is filled and the free cards, not held back for what they would change. */
+  first?: boolean;
   /** What to aim it at (its target Pokemon, or the cards it takes), best first. */
   targets?: Preference[];
   note?: string;
@@ -545,7 +551,7 @@ export interface DeckStrategy {
    * Night Stretcher is kept for these (the first that applies, with none in hand or play), a Basic Energy that
    * completes a `switchOnto` attacker's attack, or a Knock Out line.
    */
-  recover?: { card: CardName; when?: Condition }[];
+  recover?: { card: CardName; when?: Condition; copies?: number }[];
   /** Chien-Pao's Snow Sink discards our own Area Zero to shed liabilities (see `box.ts`). */
   trimOwnStadium?: boolean;
   /** Iron Leaves ex is held until Rapid Vernier takes a Knock Out or a needed switch (see `box.ts`). */

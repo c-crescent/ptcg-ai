@@ -226,11 +226,15 @@ export function pumpDoubleKnockOut(state: GameState, me: PlayerId): boolean {
 export function recoverCard(state: GameState, me: PlayerId, plan: DeckStrategy): string | null {
   const { active, bench, hand, discard, benchLimit } = state.players[me];
   const mine = [active, ...bench].flatMap((p) => (p ? [p] : []));
+  // How many of the card are in play or in hand.
   const have = (name: string) =>
-    mine.some((p) => p.card.name === name) || hand.some((id) => CARD_DB[id].name === name);
+    mine.filter((p) => p.card.name === name).length +
+    hand.filter((id) => CARD_DB[id].name === name).length;
   for (const entry of plan.recover ?? []) {
-    if (bench.length >= benchLimit || have(entry.card)) continue;
     const found = discard.find((id) => CARD_DB[id].name === entry.card);
+    // (A card that isn't a Pokemon needs no room on the Bench.)
+    const room = !found || CARD_DB[found].supertype !== 'Pokemon' || bench.length < benchLimit;
+    if (!room || have(entry.card) >= (entry.copies ?? 1)) continue;
     if (found && holds(state, me, plan, entry.when)) return found;
   }
   if (state.turnFlags.energyAttached) return null;
