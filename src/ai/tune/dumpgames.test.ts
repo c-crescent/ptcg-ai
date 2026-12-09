@@ -1,4 +1,5 @@
 import { it } from 'vitest';
+// @ts-expect-error no Node types in this project (see env in harness.ts); vitest runs it under Node
 import { readFileSync, writeFileSync } from 'node:fs';
 import { applyAction, createInitialState, type Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
