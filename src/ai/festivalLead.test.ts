@@ -15,7 +15,7 @@ import {
 import type { CardDef, GameState } from '../engine/types';
 import { applyAction, createInitialState } from '../engine/actions';
 import { OPPONENT_DECKS } from '../opponents';
-import { chooseAction, chooseSetupAction } from './bot';
+import { chooseAction, chooseSetupAction, choosePromotion } from './bot';
 import { holds, matches } from './conditions';
 import { festivalLead } from './strategy/festivalLead';
 import { bestKoLine, koLines } from './strategy/festivalLines';
@@ -339,6 +339,77 @@ describe('Festival Lead bot', () => {
       const goldeen = makeMon(cardNamed('Goldeen'));
       expect(first([thwackey(), goldeen])).toBe("Lillie's Determination");
       expect(first([thwackey(), thwackey(), goldeen])).not.toBe("Lillie's Determination");
+    });
+
+    it('after a Knock Out an Applin with a Dipplin in hand goes up, and Groove finds the Energy before Grounds', () => {
+      // (Game 3020 turn 2: Goldeen went up, Dipplin stayed on the Bench, Groove took Grounds, nothing attacked.)
+      let st = own(game(990, 990));
+      st = withBench(st, 'player', [makeMon(cardNamed('Goldeen')), makeMon(cardNamed('Applin'))]);
+      st.players.player.active = null;
+      st = withHand(st, 'player', named('Dipplin'));
+      st.phase = 'promotion';
+      st.pendingPromotions = ['player'];
+      expect(choosePromotion(st, 'player')).toMatchObject({ benchIndex: 1 });
+
+      let groove = withActive(
+        own(game(990, 990)),
+        'player',
+        makeMon(cardNamed('Dipplin', 'Do the Wave')),
+      );
+      groove = withBench(groove, 'player', [makeMon(cardNamed('Thwackey'), { turnPlayed: 0 })]);
+      groove = withHand(groove, 'player', []);
+      groove.players.player.deck = [
+        ...named('Festival Grounds', 'Grass Energy'),
+        ...groove.players.player.deck,
+      ];
+      const after = play(groove, 4).players.player;
+      expect(after.active!.energyCards.length).toBe(1);
+    });
+
+    it('holds Poké Pad (game 3020 turn 1: spent on a Shaymin) unless it finds the Thwackey or Dipplin that is needed', () => {
+      const padTurn = (bench: string[], hand: string[]) => {
+        let st = withActive(
+          own(game(990, 990)),
+          'player',
+          makeMon(cardNamed('Applin'), { energyCards: [grass] }),
+        );
+        st = withBench(
+          st,
+          'player',
+          bench.map((n) => makeMon(cardNamed(n), { turnPlayed: 0 })),
+        );
+        st = withHand(st, 'player', named(...hand));
+        const done = play(st, 6);
+        return done.log.some((l) => l.includes('Poké Pad'));
+      };
+      // An Applin Active and a Dipplin in hand, a Grookey with its Thwackey in hand: nothing to find, so it waits.
+      expect(padTurn(['Grookey'], ['Poké Pad', 'Dipplin', 'Thwackey'])).toBe(false);
+      // A Grookey waiting for a Thwackey (and a Dipplin in hand for the Applin): Poké Pad finds the Thwackey.
+      expect(padTurn(['Grookey'], ['Poké Pad', 'Dipplin'])).toBe(true);
+    });
+
+    it("Poké Pad takes an Applin over Shaymin where Shaymin's Ability doesn't matter (Mega Lucario), Shaymin against a sniper", () => {
+      const found = (opponent: string) => {
+        let st = withActive(own(game(990, 990)), 'player', makeMon(cardNamed('Rellor')));
+        // Both Dipplin lines already have their Applin: a third has no board place, so only the rule ranks it.
+        st = withBench(st, 'player', [makeMon(cardNamed('Applin')), makeMon(cardNamed('Applin'))]);
+        st.deckNames = { player: 'Festival Lead', bot: opponent };
+        st.deckLists = {
+          ...st.deckLists!,
+          bot: OPPONENT_DECKS.find((d) => d.name === opponent)!.cards,
+        };
+        st = withHand(st, 'player', named('Poké Pad'));
+        st.players.player.deck = [
+          ...named('Shaymin', 'Applin'),
+          ...st.players.player.deck.filter((id) => CARD_DB[id].name !== 'Dipplin'),
+        ];
+        const after = play(st, 6);
+        const done = after.players.player;
+        return [done.active, ...done.bench].map((p) => p?.card.name);
+      };
+      expect(found('Mega Lucario').filter((n) => n === 'Applin')).toHaveLength(3);
+      expect(found('Mega Lucario')).not.toContain('Shaymin');
+      expect(found('Slowking')).toContain('Shaymin');
     });
 
     it("plays Festival Grounds before Lillie's, Poffin before Bug Catching Set, and saves Lana's Aid for 3 cards", () => {

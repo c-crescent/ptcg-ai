@@ -31,6 +31,13 @@ const setUpEnough: Condition = {
 };
 const gladionHeld: Condition = { count: GLADION, in: 'hand' };
 const rabscaWanted: Condition = { any: [dragapult, shayminPrized] };
+/**
+ * Shaymin's Flower Curtain matters against a Bench sniper (Slowking; Fezandipiti ex's Cruel Arrow in Mega Excadrill's list,
+ * charged or not). Elsewhere (Mega Lucario never hits the Bench) it is only a body for the Bench: Poké Pad takes an Applin.
+ */
+const shayminMatters: Condition = {
+  any: [{ benchSnipers: true }, { count: 'Fezandipiti ex', in: 'remaining', of: 'opponent' }],
+};
 
 /** Festival Lead is lost to Legendary Pyroduct (Evolution Pokemon have no Abilities): worth replacing. */
 const harmfulStadium: Condition = {
@@ -168,6 +175,8 @@ export const festivalLead: DeckStrategy = {
     { card: DIPPLIN, count: 2 },
     { card: 'Thwackey', count: 3 },
     { card: 'Goldeen' },
+    // The user: where Shaymin's Ability doesn't matter, a third Applin (another Dipplin line, a body for Do the Wave) comes first.
+    { card: DIPPLIN, when: { not: shayminMatters } },
     { card: 'Rabsca', when: rabscaWanted },
     { card: 'Shaymin', when: { not: rabscaWanted } },
   ],
@@ -230,8 +239,14 @@ export const festivalLead: DeckStrategy = {
       { card: 'Shaymin' },
       { card: 'Rellor' },
     ],
-    // A Dipplin that is ready comes up after a Knock Out; Goldeen (Groove, free swap) otherwise.
-    promote: [{ card: DIPPLIN }, { card: 'Goldeen' }, { card: 'Seaking' }],
+    // A Dipplin that is ready comes up after a Knock Out; an Applin with a Dipplin in hand (it evolves into the Festival Lead,
+    // Grooves and attacks this turn: the user, game 3020 turn 2); Goldeen (Groove, free swap) otherwise.
+    promote: [
+      { card: DIPPLIN },
+      { card: 'Applin', when: { count: DIPPLIN, in: 'hand' } },
+      { card: 'Goldeen' },
+      { card: 'Seaking' },
+    ],
     // The user: Boom Boom Groove takes, in order, Thwackey for every Grookey that can evolve, the first Dipplin line,
     // Energy, Festival Grounds, what the Knock Out needs, then more setup (Poffin, Lillie's, Air Balloon).
     search: [
@@ -330,6 +345,8 @@ export const festivalLead: DeckStrategy = {
       { card: 'Goldeen', from: ['Ultra Ball'], first: true, when: noLead },
       { card: 'Applin', from: ['Ultra Ball'], first: true, when: noLead },
       { card: DIPPLIN, from: ['Poké Pad'], when: { count: 'Applin', in: 'settled' } },
+      // The Thwackey for a waiting Grookey: one Groove search saved for Energy or Grounds.
+      { card: 'Thwackey', from: ['Poké Pad'], when: grookeyWaiting },
       { card: 'Thwackey', from: ['Boom Boom Groove'], first: true, when: grookeyWaiting },
       // The user: an empty hand in a poor start: Lillie's refills it (the Dipplin, Energy and Poffin come with the draw).
       {
@@ -337,6 +354,20 @@ export const festivalLead: DeckStrategy = {
         from: ['Boom Boom Groove'],
         first: true,
         when: { all: [{ handSize: { max: 1 } }, { supporterPlayed: false }, { settingUp: true }] },
+      },
+      // The user (game 3020 turn 3): a Dipplin Active with no Energy anywhere can't attack: the Energy comes before Grounds.
+      {
+        card: { kind: 'Basic Energy' },
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: {
+          all: [
+            { count: DIPPLIN, in: 'active' },
+            { not: { energyOn: DIPPLIN } },
+            { count: { kind: 'Energy' }, in: 'hand', max: 0 },
+            { energyAttached: false },
+          ],
+        },
       },
       {
         card: GROUNDS,
@@ -504,6 +535,27 @@ export const festivalLead: DeckStrategy = {
       use: 'never',
       when: { all: [{ count: 'Buddy-Buddy Poffin', in: 'hand' }, { benchSpace: { min: 1 } }] },
       note: 'The user: Poffin first, then Bug Catching Set',
+    },
+    // The user (game 3020 turn 1): Poké Pad was spent on a Shaymin. It waits for a find that sets the next turn up: a Dipplin
+    // for a settled Applin, a Thwackey for a waiting Grookey, or a first Festival Lead; the search is a Groove saved.
+    {
+      card: 'Poké Pad',
+      use: 'never',
+      when: {
+        not: {
+          any: [
+            {
+              all: [
+                { count: 'Applin', in: 'settled' },
+                { count: DIPPLIN, in: 'hand', max: 0 },
+              ],
+            },
+            grookeyWaiting,
+            noLead,
+          ],
+        },
+      },
+      note: 'The user: Poké Pad is held for the Dipplin or Thwackey that needs it, not spent on a Shaymin',
     },
     // The user: Lana's Aid waits until it takes 3 cards.
     {
