@@ -223,15 +223,35 @@ export function lastCardTakesPrizes(
       : side.active;
   // A Festival Grounds in hand is played first (it is a card the hand gets rid of before Gladion's).
   const groundsId = side.hand.find((cardId) => CARD_DB[cardId].name === 'Festival Grounds');
-  const alone: GameState = {
+  const alone = (attacker: typeof active, bench: typeof side.bench): GameState => ({
     ...state,
     ...(groundsId ? { stadium: groundsId, stadiumOwner: me } : {}),
     pendingSearch: null,
     pendingChoice: null,
     pendingConfirm: null,
-    players: { ...state.players, [me]: { ...side, hand: [id], active } },
-  };
-  return playingTakesPrizes(alone, me, id);
+    players: { ...state.players, [me]: { ...side, hand: [id], active: attacker, bench } },
+  });
+  if (playingTakesPrizes(alone(active, side.bench), me, id)) return true;
+  // A Benched attacker with its Energy that a free swap (Air Balloon) brings up first: the Active as it would be then.
+  const plan = planFor(state, me);
+  if (!plan || !side.active || attackerRank(plan, side.active.card.name) !== null) return false;
+  return side.bench.some((candidate, index) => {
+    if (attackerRank(plan, candidate.card.name) === null || !hasEnergyToAttack(state, candidate))
+      return false;
+    if (retreatCostOf(state, me, side.active!).cost > side.active!.energyCards.length) return false;
+    const bench = side.bench.map((p, i) => (i === index ? side.active! : p));
+    return playingTakesPrizes(
+      alone(
+        {
+          ...candidate,
+          tools: [...candidate.tools, ...(bangle && !candidate.tools.length ? [bangle] : [])],
+        },
+        bench,
+      ),
+      me,
+      id,
+    );
+  });
 }
 
 /**

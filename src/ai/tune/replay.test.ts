@@ -75,11 +75,14 @@ it.skipIf(!env.REPLAY_JSON)('replay', () => {
   if (env.REPLAY_PLAY !== '0' && state.phase !== 'game-over') {
     const who = state.turn;
     out.push('', `the current bot playing ${who}'s turn:`);
-    for (let step = 0; step < 80 && state.turn === who && state.phase !== 'game-over'; step += 1) {
+    const until = state.turnNumber + Number(env.REPLAY_TURNS ?? 1);
+    for (let step = 0; step < 400 && state.turnNumber < until && state.phase !== 'game-over'; step += 1) {
+      if (step > 0 && state.phase === 'main' && out[out.length - 1]?.startsWith('  ' + state.turn) === false && /Promote|Attack|ResolveConfirm/.test(out[out.length - 1] ?? '') === false) { /* noop */ }
       const acting = actingPlayer(state);
       const action = chooseAction(state, acting);
       const next = applyAction(state, action);
-      out.push(`  ${acting}: ${describe(action)}${next === state ? '  (rejected)' : ''}`);
+      if (next.turnNumber !== state.turnNumber) out.push(`  --- turn ${next.turnNumber} ---`, board(next));
+      out.push(`  ${acting}: ${describe(action)}${next === state ? '  (rejected)' : ''}${env.HANDS ? '   hand=[' + next.players[acting].hand.map(name).join(', ') + ']' : ''}`);
       if (next === state) break;
       state = next;
     }

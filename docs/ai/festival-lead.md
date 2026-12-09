@@ -47,5 +47,15 @@ Knock Out needs (Brave Bangle, Boss's Orders, Kieran, Gladion's: `knocksOutWith`
 - Discards by matchup: the unused Rabsca/Rellor or Shaymin, the 4th Thwackey, Lillie's once set up. ✅
 - Seaking's Rapid Draw only for a Knock Out or a short Bench. ✅
 
+## Owner's pilot notes from a Mega Lucario loss (2026-12-09, seed 1005)
+- Gladion's Final Battle is never an Ultra Ball discard; Seaking, then Boss's Orders, are. ✅ `keep`, `discard`
+- Groove: a Thwackey for a waiting Grookey first, then Lillie's (empty hand); Festival Grounds (a Lead Active) before the
+  next Dipplin; Energy only with none in hand; Gladion's once a Knock Out is covered (`canKnockOut`) and from Secret Box
+  after a Supporter is played. ✅ `search`. (Fetching Gladion's unconditionally measured -2.7: it held Groove back.)
+- Groove waits for Lillie's when it is in hand (it shuffles the finds away). ✅ Thwackey `never` rule
+- A spare Energy goes to a Benched Applin before a second on the Active Dipplin; Brave Bangle goes to a Benched
+  Dipplin/Seaking/Applin unless the Knock Out needs it on the Active (koPlan). ✅ `attach`
+- Result: 24.3% -> 26.0% vs Mega Lucario (300 paired games, +1.7 ± 1.7). Still ~50 points under the owner's expected 75%.
+
 ## Left for tuning
 Whether Groove waits for Gladion's (the switch), and an Ultra Ball hand bigger than 4 cards. Use the `tuning-method` skill.

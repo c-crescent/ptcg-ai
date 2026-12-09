@@ -52,16 +52,30 @@ const groundsWanted: Condition = {
  * and finds it (one Supporter), leaving it the only card.
  */
 const ROUTES = [
-  { card: 'Ultra Ball', size: 4, fetch: false },
-  { card: 'Secret Box', size: 5, fetch: false },
-  { card: 'Secret Box', size: 4, fetch: true },
+  { card: 'Ultra Ball', size: 4, fetch: false, chain: false },
+  { card: 'Secret Box', size: 5, fetch: false, chain: false },
+  { card: 'Secret Box', size: 4, fetch: true, chain: false },
+  // The user: Secret Box (discards 3) finds the Ultra Ball (discards 2): 4 or 5 dead cards, Gladion's and the Box make 6 or
+  // 7. With 4, the Box also takes a Stadium, one more card for the Ultra Ball to discard.
+  { card: 'Secret Box', size: 6, fetch: false, chain: true },
+  { card: 'Secret Box', size: 7, fetch: false, chain: true },
 ] as const;
 type Route = (typeof ROUTES)[number];
+/** Gladion's in hand and a Festival Lead line out against an ex: the Knock Out is the plan, though not yet in reach (a lookahead). */
+const gladionLine: Condition = {
+  all: [
+    { count: GLADION, in: 'hand' },
+    { count: [DIPPLIN, 'Applin'], in: 'play' },
+    { count: { kind: 'Pokemon', ex: true }, in: 'active', of: 'opponent' },
+  ],
+};
 /** The Knock Out needs Gladion's: it is in hand, or (a fetch) in the deck and not in hand. */
 const needsGladion = (route: Route): Condition =>
   route.fetch
     ? { all: [{ lastCardFindable: GLADION }, { count: GLADION, in: 'hand', max: 0 }] }
-    : { lastCardTakesPrizes: GLADION };
+    : route.chain
+      ? gladionLine
+      : { lastCardTakesPrizes: GLADION };
 /** The hand is the right size for this route's outlet in hand now. */
 const routeReady = (route: Route): Condition => ({
   all: [
@@ -76,7 +90,13 @@ const routeWanted = (route: Route): Condition => ({
     needsGladion(route),
     { count: route.card, in: 'hand', max: 0 },
     { count: route.card, in: 'deck' },
-    { handSize: { min: route.size - 1, max: route.size - 1 } },
+    // Whatever else is played this turn, the cards left are what the outlet discards: Ultra Ball 2, Secret Box 3.
+    {
+      deadHand: {
+        min: route.size - (route.fetch ? 1 : 2),
+        max: route.size - (route.fetch ? 1 : 2),
+      },
+    },
   ],
 });
 /** A poor start: the board has gaps and the hand can pay Secret Box's 3 discards, with Gladion's not needing it. */
@@ -91,6 +111,14 @@ const grooveLacking: Condition = {
     { count: 'Thwackey', in: 'play', max: 0 },
     { count: 'Thwackey', in: 'hand', max: 0 },
     { count: 'Thwackey', in: 'deck' },
+  ],
+};
+/** The Knock Out is covered and Gladion's is in hand with no outlet: the rest of the turn thins the hand for next turn. */
+const burning: Condition = {
+  all: [
+    { canKnockOut: 'any' },
+    { count: GLADION, in: 'hand' },
+    { count: ['Ultra Ball', 'Secret Box'], in: 'hand', max: 0 },
   ],
 };
 const outletSearch: Condition = { any: ROUTES.map(routeWanted) };
@@ -203,6 +231,44 @@ export const festivalLead: DeckStrategy = {
         first: true,
         when: routeWanted(route),
       })),
+      // The user: Secret Box on the way to Gladion's takes no spare Supporter, and no Stadium unless the Ultra Ball needs the fodder.
+      {
+        card: ["Boss's Orders", 'Kieran', "Lillie's Determination", "Lana's Aid"],
+        from: ['Secret Box'],
+        upTo: 0,
+        when: gladionLine,
+      },
+      {
+        card: GROUNDS,
+        from: ['Secret Box'],
+        upTo: 0,
+        when: { all: [gladionLine, { deadHand: { min: 2 } }] },
+      },
+      // (The Tool it takes is a Brave Bangle for the Active Dipplin, played before the Ultra Ball: never a spare Air Balloon.)
+      {
+        card: 'Brave Bangle',
+        from: ['Secret Box'],
+        first: true,
+        when: { all: [gladionLine, { count: 'Brave Bangle', in: 'play', max: 0 }] },
+      },
+      { card: 'Air Balloon', from: ['Secret Box'], upTo: 0, when: gladionLine },
+      // The user: Secret Box then Ultra Ball: the Box finds the Ultra Ball, and a Stadium as one more card for it to discard.
+      {
+        card: 'Ultra Ball',
+        from: ['Secret Box'],
+        first: true,
+        when: {
+          all: [gladionLine, { count: 'Ultra Ball', in: 'hand', max: 0 }, { deadHand: { max: 2 } }],
+        },
+      },
+      {
+        card: GROUNDS,
+        from: ['Secret Box'],
+        first: true,
+        when: {
+          all: [gladionLine, { count: 'Ultra Ball', in: 'hand', max: 0 }, { deadHand: { max: 1 } }],
+        },
+      },
       // The user: Secret Box also searches for Gladion's (a Supporter): the chain's last card.
       { card: GLADION, from: ['Secret Box'], first: true, when: fetching },
       // The user: along with it the Stadium, Poffin to set up more, Poke Pad for the attacker and Brave Bangle for the
@@ -253,7 +319,7 @@ export const festivalLead: DeckStrategy = {
       { card: 'Goldeen', from: ['Ultra Ball'], first: true, when: noLead },
       { card: 'Applin', from: ['Ultra Ball'], first: true, when: noLead },
       { card: DIPPLIN, from: ['Poké Pad'], when: { count: 'Applin', in: 'settled' } },
-      { card: 'Thwackey', from: ['Boom Boom Groove'], when: grookeyWaiting },
+      { card: 'Thwackey', from: ['Boom Boom Groove'], first: true, when: grookeyWaiting },
       // The user: an empty hand in a poor start: Lillie's refills it (the Dipplin, Energy and Poffin come with the draw).
       {
         card: "Lillie's Determination",
@@ -261,15 +327,36 @@ export const festivalLead: DeckStrategy = {
         first: true,
         when: { all: [{ handSize: { max: 1 } }, { supporterPlayed: false }, { settingUp: true }] },
       },
+      {
+        card: GROUNDS,
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: {
+          all: [
+            groundsWanted,
+            { count: GROUNDS, in: 'hand', max: 0 },
+            { not: { stadium: GROUNDS } },
+          ],
+        },
+      },
       { card: DIPPLIN, from: ['Boom Boom Groove'], when: { count: 'Applin', in: 'play' } },
       {
         card: 'Applin',
         from: ['Boom Boom Groove'],
         when: { count: ['Applin', DIPPLIN], in: 'play', max: 0 },
       },
-      { card: { kind: 'Basic Energy' }, from: ['Boom Boom Groove'] },
+      {
+        card: { kind: 'Basic Energy' },
+        from: ['Boom Boom Groove'],
+        when: { count: { kind: 'Energy' }, in: 'hand', max: 0 },
+      },
       { card: GROUNDS, from: ['Boom Boom Groove'], when: { count: GROUNDS, in: 'hand', max: 0 } },
-      { card: 'Brave Bangle', from: ['Boom Boom Groove'], when: { knocksOutWith: 'Brave Bangle' } },
+      {
+        card: 'Brave Bangle',
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: { knocksOutWith: 'Brave Bangle' },
+      },
       {
         card: ["Boss's Orders"],
         from: ['Boom Boom Groove'],
@@ -278,6 +365,39 @@ export const festivalLead: DeckStrategy = {
       { card: ['Kieran'], from: ['Boom Boom Groove'], when: { knocksOutWith: 'Kieran' } },
       { card: [GLADION], from: ['Boom Boom Groove'], when: { knocksOutWith: GLADION } },
       {
+        card: [GLADION],
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: { all: [{ count: GLADION, in: 'hand', max: 0 }, { canKnockOut: 'any' }] },
+      },
+      {
+        card: [GLADION],
+        from: ['Secret Box'],
+        when: { all: [{ count: GLADION, in: 'hand', max: 0 }, { supporterPlayed: true }] },
+      },
+      // The user: with Gladion's in hand it is this turn's Supporter: Groove fetches no second one (Boss's Orders did nothing).
+      {
+        card: ["Boss's Orders", 'Kieran'],
+        from: ['Boom Boom Groove'],
+        upTo: 0,
+        when: { count: GLADION, in: 'hand' },
+      },
+      // The user: Knock Out covered, Gladion's in hand: Groove finds the outlet that burns the dead cards (thinning the hand for
+      // next turn): Secret Box for 3, Ultra Ball for 2.
+      {
+        card: 'Secret Box',
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: { all: [burning, { deadHand: { min: 3 } }] },
+      },
+      {
+        card: 'Ultra Ball',
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: { all: [burning, { deadHand: { min: 2 } }] },
+      },
+
+      {
         card: ['Buddy-Buddy Poffin', "Lillie's Determination", 'Air Balloon'],
         from: ['Boom Boom Groove'],
       },
@@ -285,7 +405,7 @@ export const festivalLead: DeckStrategy = {
     // The user: Gladion's needs a last-card hand and Ultra Ball (which can find nothing) empties it, so both stay.
     keep: [
       // (Not while Ultra Ball is finding the Thwackey that Grooves: Gladion's can't be played this turn anyway.)
-      { card: GLADION, when: { not: grooveLacking } },
+      { card: GLADION },
       { card: ['Ultra Ball', 'Secret Box'], when: { lastCardFindable: GLADION } },
     ],
     // The user: dead cards by matchup (the shield not in use, the 4th Thwackey), and Lillie's once set up.
@@ -294,6 +414,8 @@ export const festivalLead: DeckStrategy = {
       { card: 'Shaymin', when: rabscaWanted },
       { card: 'Thwackey', when: { count: 'Thwackey', in: 'play', min: 3 } },
       { card: "Lillie's Determination", when: { not: { settingUp: true } } },
+      { card: 'Seaking' },
+      { card: "Boss's Orders" },
     ],
   },
   attach: [
@@ -309,11 +431,24 @@ export const festivalLead: DeckStrategy = {
     {
       card: 'Brave Bangle',
       to: [DIPPLIN, 'Seaking'],
+      spot: 'bench',
+      when: { count: { kind: 'Pokemon', ex: true }, in: 'active', of: 'opponent' },
+    },
+    {
+      card: 'Brave Bangle',
+      to: 'Applin',
+      spot: 'bench',
+      when: { count: { kind: 'Pokemon', ex: true }, in: 'active', of: 'opponent' },
+    },
+    {
+      card: 'Brave Bangle',
+      to: [DIPPLIN, 'Seaking'],
       when: { count: { kind: 'Pokemon', ex: true }, in: 'active', of: 'opponent' },
     },
     // (Onto the Applin already: it evolves into Dipplin with the Energy on, and nothing else wants it.)
     { card: 'Growing Grass Energy', to: [DIPPLIN, 'Applin'], upTo: 1, strict: true },
     // (Onto a Benched Applin, not an Active Goldeen: Energy on an Active that is Knocked Out is lost.)
+    { card: { kind: 'Energy' }, to: [DIPPLIN, 'Applin'], upTo: 1 },
     { card: { kind: 'Energy' }, to: [DIPPLIN, 'Applin'], upTo: 2 },
     // Growing Grass Energy is kept for Dipplin: on Goldeen (which retreats or is Knocked Out) it is wasted.
     { card: 'Grass Energy', to: ['Seaking', 'Goldeen'], upTo: 2 },
@@ -372,6 +507,14 @@ export const festivalLead: DeckStrategy = {
           // The user: with no Festival Lead in play, Ultra Ball finds one instead.
           ...(card === 'Ultra Ball' ? [noLead, grooveLacking] : []),
           ...(card === 'Secret Box' ? [poorStart] : []),
+          // The user: with the Knock Out covered and Gladion's held, the outlet burns the dead cards now.
+          {
+            all: [
+              { canKnockOut: 'any' },
+              { count: GLADION, in: 'hand' },
+              { deadHand: { min: card === 'Secret Box' ? 3 : 2 } },
+            ],
+          },
         ],
       } satisfies Condition,
       note: `The user: ${card} is kept to empty the hand for Gladion's Final Battle`,
@@ -398,6 +541,30 @@ export const festivalLead: DeckStrategy = {
       when: poorStart,
       note: 'The user: Secret Box fills the gaps of a poor start',
     },
+    // The user (Mega Lucario log, turn 6): with the Knock Out covered, Lillie's isn't played: the turn is for thinning the
+    // hand for Gladion's next turn, and Lillie's would shuffle it all away. (Groove goes first and finds what the Knock Out lacks.)
+    {
+      card: "Lillie's Determination",
+      use: 'never',
+      when: {
+        any: [
+          {
+            all: [
+              { canKnockOut: 'any' },
+              {
+                any: [
+                  { count: GLADION, in: 'hand' },
+                  { count: GLADION, in: 'deck' },
+                ],
+              },
+            ],
+          },
+          // Gladion's in hand with a Festival Lead line out against an ex: Lillie's would shuffle the key card away.
+          gladionLine,
+        ],
+      },
+      note: "The user: no Lillie's once the Knock Out is covered; the hand is thinned for Gladion's",
+    },
     // The user: Groove can wait until after Gladion's, to find what the Knock Out still needs (Energy, Brave Bangle, a
     // Stadium: not a Supporter, Gladion's is this turn's). Not while it would find the outlet that trims the hand.
     {
@@ -409,6 +576,8 @@ export const festivalLead: DeckStrategy = {
           {
             any: [
               { lastCardTakesPrizes: GLADION },
+              // (The Knock Out line plays out the hand and then Gladion's: a Groove find would be one card too many.)
+              { lineUses: GLADION },
               { all: [{ lastCardFindable: GLADION }, { count: 'Secret Box', in: 'hand' }] },
             ],
           },

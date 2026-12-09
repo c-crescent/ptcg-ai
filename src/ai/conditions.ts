@@ -91,6 +91,7 @@ export const SUPPORTED = [
   'attackerWaiting',
   'opponentKnocksOut',
   'handSize',
+  'deadHand',
   'lanaTargets',
   'benchSpace',
   'prizesLeft',
@@ -238,6 +239,26 @@ export function holds(
   }
   if ('attackerWaiting' in when) {
     return retreatShortfall(state, me, plan) > 0 === when.attackerWaiting;
+  }
+  if ('deadHand' in when) {
+    const side = state.players[me];
+    let gladion = false;
+    let energyLeft = state.turnFlags.energyAttached ? 0 : 1;
+    const dead = side.hand.filter((id) => {
+      const card = CARD_DB[id];
+      if (card.supertype === 'Energy') return energyLeft-- <= 0;
+      if (card.supertype !== 'Trainer') return false;
+      if (card.subtypes?.includes('Stadium'))
+        return state.stadium !== null && CARD_DB[state.stadium].name === card.name;
+      if (!card.subtypes?.includes('Supporter')) return false;
+      // The first Gladion's is this turn's Supporter; a second one is dead.
+      if (card.name === "Gladion's Final Battle" && !gladion) {
+        gladion = true;
+        return false;
+      }
+      return true;
+    });
+    return within(dead.length, when.deadHand);
   }
   if ('handSize' in when) {
     const side = when.of === 'opponent' ? other(me) : me;

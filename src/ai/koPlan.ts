@@ -687,7 +687,9 @@ function chainsBenched(
  * for Subjugating Chains, see `chainsBenched`). */
 export function fetchesLine(state: GameState, me: PlayerId, index: number): boolean {
   const cardId = state.pendingSearch && state.players[me].deck[index];
-  if (!cardId || !hasChains(cardId)) return false;
+  // (Subjugating Chains' Pecharunt ex, or a Basic the deck benches for Do the Wave: Poffin's find.)
+  const benches = planFor(state, me)?.benchForKnockOut?.cards ?? [];
+  if (!cardId || !(hasChains(cardId) || benches.includes(CARD_DB[cardId].name))) return false;
   if (bestLine({ ...state, pendingSearch: null }, me)) return false;
   const next = applyAction(state, { type: 'ResolveSearch', player: me, picks: [index] });
   return next !== state && !next.pendingChoice && !next.pendingSearch && !!bestLine(next, me);
@@ -762,6 +764,114 @@ function gustSources(
     sources.push('meowth');
   }
   return sources;
+}
+
+/**
+ * A `lastCard` deck (Gladion's Final Battle: only as the last card in hand): each position, and it with the rest of the
+ * hand played out (Poffin, Basics, Energy, Tools, a Stadium), when that leaves the card alone: the boost step after it
+ * then works.
+ */
+function withEmptiedHand<T extends Position>(list: T[], me: PlayerId): T[] {
+  // Gladion's Final Battle needs the hand played out first: the Knock Out line plays Poffin, Basics, Energy, Tools and a
+  // Stadium, then Gladion's, instead of never reaching it (0 of 40 Festival Lead games played it).
+  return list.flatMap((position) => {
+    const plan = planFor(position.state, me);
+    const last = plan?.lastCard;
+    if (!last || !find(position.state.players[me].hand, last)) return [position];
+    let state = position.state;
+    const steps: Action[] = [];
+    const take = (action: Action | null, next?: GameState | null): boolean => {
+      const result = next ?? (action ? after(state, action) : null);
+      if (!result || result.pendingChoice || result.pendingSearch || result.pendingConfirm)
+        return false;
+      if (action) steps.push(action);
+      state = result;
+      return true;
+    };
+    for (let guard = 0; guard < 12 && state.players[me].hand.length > 1; guard++) {
+      const { hand } = state.players[me];
+      const done = hand.some((cardId) => {
+        const card = CARD_DB[cardId];
+        const cardName = card.name;
+        if (cardName === last) return false;
+        if (card.supertype === 'Energy') {
+          return preferred(state, me).some(
+            (target) =>
+              canAttachEnergy(state, me, cardId, target) &&
+              take({ type: 'AttachEnergy', player: me, cardId, target }),
+          );
+        }
+        if (card.subtypes?.includes('Pokémon Tool') || card.subtypes?.includes('Tool')) {
+          // (Brave Bangle on the Active for the hit; any other Tool on the bench, a Goldeen first.)
+          const rank = (t: Target) =>
+            cardName === 'Brave Bangle'
+              ? 0
+              : t === 'active'
+                ? 2
+                : state.players[me].bench[t]?.card.name === 'Goldeen'
+                  ? 0
+                  : 1;
+          return [...spots(state, me)]
+            .sort((a, b) => rank(a) - rank(b))
+            .some(
+              (target) =>
+                canAttachTool(state, me, cardId, target) &&
+                take({ type: 'AttachTool', player: me, cardId, target }),
+            );
+        }
+        if (card.supertype === 'Pokemon') {
+          return (
+            canPlayBasicToBench(state, me, cardId) &&
+            take({ type: 'PlayBasicToBench', player: me, cardId })
+          );
+        }
+        if (card.name === 'Buddy-Buddy Poffin' && canPlayTrainer(state, me, cardId)) {
+          const play: Action = { type: 'UseTrainer', player: me, cardId };
+          const asked = after(state, play);
+          const benching = plan?.benchForKnockOut?.cards ?? [];
+          const picks = asked?.pendingSearch
+            ? benching
+                .flatMap((n) =>
+                  searchChoices(asked, asked.pendingSearch!).filter(
+                    (c) => c.valid && CARD_DB[c.cardId].name === n,
+                  ),
+                )
+                .slice(0, 2)
+                .map((c) => c.index)
+            : [];
+          const next =
+            asked && picks.length
+              ? after(asked, { type: 'ResolveSearch', player: me, picks })
+              : null;
+          return (
+            take(play, next) && (steps.push({ type: 'ResolveSearch', player: me, picks }), true)
+          );
+        }
+        if (
+          card.subtypes?.includes('Stadium') &&
+          !forbidden(state, me, cardId) &&
+          canPlayTrainer(state, me, cardId)
+        ) {
+          return take({ type: 'UseTrainer', player: me, cardId });
+        }
+        return false;
+      });
+      if (!done) break;
+    }
+    const emptied =
+      state.players[me].hand.length === 1 && CARD_DB[state.players[me].hand[0]].name === last;
+    return emptied && steps.length > 0
+      ? [
+          position,
+          {
+            ...position,
+            state,
+            steps: [...position.steps, ...steps],
+            cost: position.cost + 0.5 * steps.length,
+          },
+        ]
+      : [position];
+  });
 }
 
 /** The boost Items in hand and a Stadium from it, each as the move that plays it. */
@@ -965,7 +1075,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
   let plain = 0; // the most without gusting
   const gusting: Line[] = [];
   const switching: Line[] = []; // Team Rocket's Giovanni: our switch and the gust in one card
-  for (const position of positions(clear, me, heaved)) {
+  for (const position of withEmptiedHand(positions(clear, me, heaved), me)) {
     for (const found of giovanniPlays(position.state, me)) {
       const [result] = outcomes(found.state, me, ['active'], []);
       if (!result || result.prizes === 0) continue;

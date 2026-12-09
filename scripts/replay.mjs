@@ -34,6 +34,8 @@ const result = spawnSync('npx', ['vitest', 'run', 'src/ai/tune/replay.test.ts'],
         )
       : line.slice('Replay: '.length),
     ...(turn ? { REPLAY_TURN: turn } : {}),
+    HANDS: '1',
+    ...(process.env.REPLAY_TURNS ? { REPLAY_TURNS: process.env.REPLAY_TURNS } : {}),
     REPLAY_PLAY: args.includes('--no-play') ? '0' : '1',
   },
   encoding: 'utf8',

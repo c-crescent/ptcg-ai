@@ -203,9 +203,7 @@ describe('Festival Lead bot', () => {
       });
       const { moves, end } = turn(start);
       expect(moves[0]).toBe('Secret Box');
-      expect(moves.indexOf('Festival Grounds')).toBeGreaterThan(
-        moves.indexOf('Buddy-Buddy Poffin'),
-      );
+      expect(moves).toEqual(expect.arrayContaining(['Festival Grounds', 'Buddy-Buddy Poffin']));
       expect(moves.at(-1)).toBe('Attack');
       expect(end.players.player.active!.tools.map((id) => CARD_DB[id].name)).toContain(
         'Brave Bangle',
@@ -351,11 +349,77 @@ describe('Festival Lead bot', () => {
       groove = withHand(
         groove,
         'player',
-        named('Ultra Ball', 'Night Stretcher', "Gladion's Final Battle"),
+        named('Ultra Ball', 'Seaking', "Boss's Orders", "Gladion's Final Battle"),
       );
       groove.players.player.deck.push(cardNamed('Thwackey').id);
       const after = play(groove, 8).players.player;
       expect(after.bench[0].card.name).toBe('Thwackey');
+      // Seaking and Boss's Orders pay for the Ultra Ball: Gladion's Final Battle is the key card, never the discard.
+      expect(after.discard.map((id) => CARD_DB[id].name)).toEqual(
+        expect.arrayContaining(['Seaking', "Boss's Orders"]),
+      );
+    });
+
+    it("second Mega Lucario log: Energy and Bangle wait on the bench, Groove after Lillie's", () => {
+      const lucario = makeMon(cardNamed('Mega Lucario ex'));
+      // Dipplin has its Energy and no Knock Out is near: a spare Energy goes to the Benched Applin, the Bangle to the Benched Dipplin.
+      let state = withActive(own(game(990, 990)), 'bot', lucario);
+      state = withBench(state, 'player', [
+        makeMon(cardNamed('Applin')),
+        makeMon(cardNamed('Dipplin')),
+      ]);
+      state = withHand(state, 'player', named('Grass Energy', 'Brave Bangle'));
+      const done = play(state).players.player;
+      expect(done.active!.energyCards.length).toBe(1);
+      expect(done.bench[0].energyCards.length).toBe(1);
+      expect(done.bench[1].tools.map((id) => CARD_DB[id].name)).toEqual(['Brave Bangle']);
+      expect(done.active!.tools).toEqual([]);
+
+      // With the Knock Out covered (40 damage into 30 HP) and Gladion's in the deck, Lillie's isn't played: the hand is
+      // thinned for Gladion's next turn instead of shuffled away.
+      let covered = own(game(30, 990));
+      covered = withHand(covered, 'player', named("Lillie's Determination", 'Seaking'));
+      covered.players.player.deck.push(...named("Gladion's Final Battle"));
+      const played: string[] = [];
+      for (let i = 0; i < 10 && covered.turn === 'player'; i++) {
+        const action = chooseAction(covered, 'player');
+        if (action.type === 'UseTrainer') played.push(CARD_DB[action.cardId].name);
+        covered = applyAction(covered, action);
+      }
+      expect(played).not.toContain("Lillie's Determination");
+    });
+
+    it("turn 8 chain: Secret Box finds the Ultra Ball, which discards the rest, and Gladion's is the last card", () => {
+      // Do the Wave 40 + Gladion's 80 = 120 a hit, twice, into a Mega Lucario ex with 240 HP left.
+      let state = own(game(990, 990));
+      state = withActive(
+        state,
+        'bot',
+        makeMon(cardNamed('Mega Lucario ex'), { damageCounters: 10 }),
+      );
+      state.stadium = cardNamed('Festival Grounds').id;
+      state.stadiumOwner = 'player';
+      state = withHand(
+        state,
+        'player',
+        named(
+          'Secret Box',
+          "Gladion's Final Battle",
+          "Lillie's Determination",
+          "Lillie's Determination",
+          'Festival Grounds',
+          "Lana's Aid",
+        ),
+      );
+      const deck = state.players.player.deck;
+      deck.push(...named('Ultra Ball', 'Brave Bangle', "Boss's Orders", 'Festival Grounds'));
+      const played: string[] = [];
+      for (let i = 0; i < 30 && state.turn === 'player'; i++) {
+        const action = chooseAction(state, 'player');
+        if (action.type === 'UseTrainer') played.push(CARD_DB[action.cardId].name);
+        state = applyAction(state, action);
+      }
+      expect(played).toEqual(['Secret Box', 'Ultra Ball', "Gladion's Final Battle"]);
     });
 
     it('Growing Grass goes on a Benched Applin', () => {

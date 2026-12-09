@@ -140,6 +140,8 @@ export type Condition =
   | { benchHasRoom: boolean }
   | { prizesLeft: Range; of?: Side }
   | { handSize: Range; of?: Side }
+  /** Cards in hand a Gladion's Final Battle turn can't play: other Supporters, a Stadium already in play, Energy past the turn's attachment. */
+  | { deadHand: Range }
   /** How many cards Lana's Aid could take from the discard pile (Pokemon with no Rule Box, basic Energy). */
   | { lanaTargets: Range }
   | { benchSpace: Range; of?: Side }
