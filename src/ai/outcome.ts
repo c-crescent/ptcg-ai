@@ -78,12 +78,22 @@ const ofCard = (state: GameState, me: PlayerId, cardId: string, skip?: string): 
     .map((attack) => directOutcome(state, me, card.name, attack));
 };
 
-/** The card this player put on top of their deck this turn, while nothing has changed the deck's size since. */
+/**
+ * The cards this player put on top of their deck that are still there, top first: known while the deck is the same
+ * deck with only cards drawn from the top since (Ciphermaniac's second card is still known after the next draw).
+ */
+export function knownTopCards(state: GameState, me: PlayerId): string[] {
+  const { deck, stacked } = state.players[me];
+  if (!stacked) return [];
+  const drawn = stacked.deck.length - deck.length;
+  if (drawn < 0 || drawn >= stacked.count) return [];
+  for (let i = 0; i < deck.length; i += 1) if (deck[i] !== stacked.deck[i + drawn]) return [];
+  return stacked.deck.slice(drawn, stacked.count);
+}
+
+/** The card on top of this player's deck when they know it (see `knownTopCards`), on their own turn. */
 export function knownTop(state: GameState, me: PlayerId): string | null {
-  const flag = state.turnFlags.knownTop;
-  return state.turn === me && flag && flag.deckSize === state.players[me].deck.length
-    ? flag.cardId
-    : null;
+  return state.turn === me ? (knownTopCards(state, me)[0] ?? null) : null;
 }
 
 /** What Seek Inspiration gets copying this card: its best attack, nothing for a Rule Box or a non-Pokemon. */

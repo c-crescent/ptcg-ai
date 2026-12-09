@@ -517,9 +517,10 @@ export interface DeckStrategy {
   switchForKnockOut?: boolean;
   /**
    * The Knock Out search also benches these Basics from the hand to bring them up and attack this turn, for a Knock
-   * Out worth 2 or more Prizes (or the game), while `when` holds.
+   * Out worth 2 or more Prizes (or the game), while `when` holds. `upTo` (default 1) benches several in a row: for an
+   * attack that counts the Benched Pokemon (Full Moon Rondo).
    */
-  benchForKnockOut?: { cards: CardName[]; when?: Condition };
+  benchForKnockOut?: { cards: CardName[]; when?: Condition; upTo?: number };
   /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
   /** On unless set to false (`withDefaults` in plan.ts). */
   retreatLastPrizes?: boolean;

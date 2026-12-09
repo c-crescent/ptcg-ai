@@ -1806,7 +1806,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
     owner.deck = [...owner.deck.slice(0, onTop), ...shuffle(owner.deck.slice(onTop), state)];
   }
   if (search.destination === 'top' && taken.length > 0) {
-    state.turnFlags.knownTop = { cardId: owner.deck[0], deckSize: owner.deck.length };
+    owner.stacked = { deck: owner.deck.slice(), count: taken.length };
   }
 
   // What went to the hand stays hidden; cards put into play or the discard pile are public.

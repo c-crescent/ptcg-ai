@@ -129,6 +129,7 @@ import {
   crispinStep,
   switchStep,
   stretchStep,
+  patchStep,
   knockOutNow,
   lineMove,
   fetchesLine,
@@ -152,6 +153,7 @@ import {
   wantedSwap,
   isTrapped,
   mayLinger,
+  stuckIfEvolved,
 } from './moves';
 import { celebiStep, ogerponPromotion, solarChoice, solarStep } from './solar';
 import { pivotPromotion, pivotStep } from './pivot';
@@ -159,6 +161,9 @@ import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import {
   heldForStack,
   seekStacked,
+  stackGuard,
+  stackOverLine,
+  surferPrep,
   stackChoice,
   stackMove,
   stackSearch,
@@ -940,7 +945,8 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   if (!choice || choice.player !== me) return null;
   const stacking = stackChoice(state, me, choice);
   if (stacking) return stacking;
-  const switching = switchStep(state, me) ?? stretchStep(state, me) ?? solarChoice(state, me);
+  const switching =
+    switchStep(state, me) ?? stretchStep(state, me) ?? patchStep(state, me) ?? solarChoice(state, me);
   if (switching) return switching;
   const recovering = planFor(state, me);
   if (choice.source === 'Night Stretcher' && recovering?.recover) {
@@ -1300,6 +1306,10 @@ function benchFirst(
   targets: ('active' | number)[],
 ): ('active' | number)[] {
   const active = state.players[me].active;
+  if (plan?.drawer && active && stuckIfEvolved(state, me, cardId)) {
+    // A deck with a `drawer` keeps a Basic it can retreat out of in the Active Spot: the Bench evolves first.
+    return [...targets.filter((t) => t !== 'active'), ...targets.filter((t) => t === 'active')];
+  }
   if (!plan?.keyAttack || !active) return targets;
   if (!preEvolutions(plan.keyAttack.pokemon).includes(CARD_DB[cardId].name)) return targets;
   const evolved = { ...active, card: CARD_DB[cardId] };
@@ -1871,7 +1881,8 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   if (!plan) return null;
   // Not on the first turn of the game, except to lead with the early Pokemon (Budew), even before it can attack.
   const active = state.players[me].active;
-  const toDraw = !!plan.drawerPays && drawerSlot(state, me, plan) !== null;
+  // (Turn 1 too: a free retreat into the drawer to draw, or a paid one for a `drawerPays` deck.)
+  const toDraw = drawerSlot(state, me, plan) !== null;
   if (state.turnNumber === 1 && !toDraw && !(active && earlyLead(state, me, plan, active) !== null))
     return null;
   // An Active that can shuffle itself away for free (Abra's Teleporter) does that instead of paying a retreat, or
@@ -2162,9 +2173,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   const player = state.players[me];
   const active = player.active;
-  const opponentActive = state.players[other(me)].active;
 
   const plan = planFor(state, me);
+  // Next turn's copy target is stacked under the card drawn next turn: nothing draws or shuffles it away.
+  if (stackGuard(state, me)) return finalAttack(state, me, plan);
 
   // Mega Venusaur ex moves the Energy to the turn's attacker before anything reads the board (see solar.ts).
   const solar = solarStep(state, me);
@@ -2187,7 +2199,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // The best Knock Out of the turn, before anything is spent or discarded that it needs.
   const drawing = plan ? drawThenSwitch(state, me, plan) : null;
   if (drawing) return drawing;
-  const toKnockOut = lineMove(state, me);
+  // Slowking: a stacked Seek Inspiration that takes more Prizes than the Knock Out line goes ahead of it.
+  const over = stackOverLine(state, me, bestLine(state, me)?.prizes ?? 0);
+  if (over && over !== true) return over;
+  const surfing = over ? null : surferPrep(state, me, bestLine(state, me)?.prizes ?? 0);
+  if (surfing) return surfing;
+  const toKnockOut = over ? null : lineMove(state, me);
   if (toKnockOut) {
     const ariana =
       toKnockOut.type === 'UseTrainer' && waitsForAriana(toKnockOut.cardId)
@@ -2480,6 +2497,14 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const stack = stackMove(state, me);
   if (stack) return stack;
 
+  return finalAttack(state, me, plan);
+}
+
+/** The turn's attack (the best one), or the end of the turn: the last move of every turn. */
+function finalAttack(state: GameState, me: PlayerId, plan: DeckStrategy | null): Action {
+  const player = state.players[me];
+  const active = player.active;
+  const opponentActive = state.players[other(me)].active;
   if (active && opponentActive && canAttack(state, me)) {
     // Its own attacks and any it can borrow (Memory Helix): the one that takes the most Prizes, then one the
     // plan prefers just now, then the most damage (the printed number settles a tie).
@@ -2556,8 +2581,13 @@ function unwasted(
       !hasEnergyToAttack(state, armed) &&
       retreatCostOf(state, me, active).cost > energyOn(state, armed).length;
     if (!wasted) return found;
-    // Onto a Benched attacker (or the keeper): it attacks sooner than with the Energy kept in hand.
-    const attacker = bench.findIndex((p) => attackerRank(plan, p.card.name) !== null);
+    // Onto a Benched attacker (or the keeper): it attacks sooner than with the Energy kept in hand. The main attacker
+    // first (it went onto a Benched Mega Kangaskhan ex ahead of the Slowking that attacks next).
+    const attacker =
+      bench
+        .map((p, index) => ({ index, rank: attackerRank(plan, p.card.name) }))
+        .filter((entry) => entry.rank !== null)
+        .sort((a, b) => a.rank! - b.rank!)[0]?.index ?? -1;
     const target = attacker >= 0 ? attacker : keeper;
     if (target === undefined) return shuffling ? found : null;
     return { ...found, target };
@@ -2691,9 +2721,11 @@ function drawerLeaves(state: GameState, me: PlayerId, plan: DeckStrategy): Actio
   if (!active || active.card.name !== plan.drawer || mayLinger(state, me, active)) return null;
   if (usableAttacks(state, me).length > 0 || retreatCostOf(state, me, active).cost > 0) return null;
   const survives = (p: PokemonInPlay) => threatTo(state, me, p) < remainingHp(p, state);
-  // A drawer that holds out steps aside only for a Pokemon that holds out too (not a powered-up Slowpoke).
+  // A drawer that holds out steps aside only for a Pokemon that holds out too (not a powered-up Slowpoke), and that
+  // retreats back out for free, so the drawer draws again next turn (not into a Slowking stuck behind 3 Energy).
   const open = bench.flatMap((p, i) =>
-    retreatUnavailableReason(state, me, i) === null && (!survives(active) || survives(p))
+    retreatUnavailableReason(state, me, i) === null &&
+    (!survives(active) || (survives(p) && retreatCostOf(state, me, p).cost === 0))
       ? [i]
       : [],
   );

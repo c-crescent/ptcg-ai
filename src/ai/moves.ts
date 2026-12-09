@@ -170,6 +170,34 @@ export function wantedSwap(
 }
 
 /** Whether this Pokemon can be left Active: two hits like the opponent's best wouldn't Knock it Out. */
+/**
+ * Evolving the Active into this card leaves it behind a Retreat Cost it can't pay, with no attack to use this turn
+ * (a Slowpoke that retreats for free under Skyliner becomes a Slowking stuck there).
+ */
+export function stuckIfEvolved(state: GameState, me: PlayerId, cardId: string): boolean {
+  const active = state.players[me].active;
+  if (!active) return false;
+  const evolved = { ...active, card: CARD_DB[cardId] };
+  return (
+    retreatCostOf(state, me, evolved).cost > energyOn(state, active).length &&
+    retreatCostOf(state, me, active).cost <= energyOn(state, active).length &&
+    !hasEnergyToAttack(state, evolved)
+  );
+}
+
+/** A Basic Psychic Energy card's id (for matching the plan's attach rules). */
+const CARD_LIST_PSYCHIC = () =>
+  Object.keys(CARD_DB).find((id) => CARD_DB[id].name === 'Psychic Energy' && CARD_DB[id].supertype === 'Energy')!;
+
+/** The `drawer` is on the Bench or in the hand. */
+const drawerAtHand = (state: GameState, me: PlayerId, plan: DeckStrategy) => {
+  const { bench, hand } = state.players[me];
+  return (
+    bench.some((p) => p.card.name === plan.drawer) ||
+    hand.some((id) => CARD_DB[id].name === plan.drawer)
+  );
+};
+
 export const mayLinger = (state: GameState, me: PlayerId, pokemon: PokemonInPlay): boolean =>
   2 * threatTo(state, me, pokemon) < remainingHp(pokemon, state);
 
@@ -223,9 +251,20 @@ export function drawerSlot(
     ]);
   };
   const more = plan.drawerPays ? coming - byHand - held('Energy Switch') : coming;
+  // A Pokemon in play counts as the main attacker it evolves into when that evolution is in hand, or one search away
+  // (Poke Pad, Ultra Ball): a Slowpoke with 2 Energy evolves and Seeks instead of retreating into the drawer.
+  const searchable =
+    hand.some((id) => ['Poké Pad', 'Ultra Ball'].includes(CARD_DB[id].name) && canPlayTrainer(state, me, id));
+  const asAttacker = (pokemon: PokemonInPlay): PokemonInPlay => {
+    if (attackerRank(plan, pokemon.card.name) !== null || pokemon.turnPlayed === state.turnNumber) return pokemon;
+    const evolution = [...hand, ...(searchable ? state.players[me].deck : [])].find(
+      (id) => CARD_DB[id].evolvesFrom === pokemon.card.name && attackerRank(plan, CARD_DB[id].name) === 0,
+    );
+    return evolution ? { ...pokemon, card: CARD_DB[evolution] } : pokemon;
+  };
   const mayAttack =
     !(plan.drawerPays && state.turnNumber === 1) &&
-    [active, ...bench].some(
+    [active, ...bench].map(asAttacker).some(
       (pokemon) =>
         attackerRank(plan, pokemon.card.name) !== null &&
         (pokemon.card.attacks ?? []).some((attack) =>
@@ -532,6 +571,10 @@ export function mayEvolve(
   )
     return false;
   if (target === 'active' && holdActiveForSwap(state, me, plan, cardId)) return false;
+  // The `drawer` is in play or in hand and the Active can retreat into it for free: the Active isn't evolved into a
+  // Pokemon stuck there with nothing to attack with (the drawer draws, then retreats into the attacker).
+  if (target === 'active' && plan.drawer && drawerAtHand(state, me, plan) && stuckIfEvolved(state, me, cardId))
+    return false;
   // The user: Dragapult ex only when it can use Phantom Dive that turn (see keyAttack.ts).
   if (!keyEvolutionAllowed(state, me, plan, cardId, target)) return false;
   // The user: a drawing Pokemon (Drakloak) uses its Ability (Recon Directive) before it evolves into the key attacker.
@@ -798,6 +841,24 @@ export function planPicks(
       );
     });
     if (onTheWay >= 0 && choice.source === "N's PP Up") return [onTheWay];
+    // Wondrous Patch: where the plan's rules put a Basic Psychic Energy from the hand, in their order (a Benched
+    // Slowpoke before Latias ex, the first Benched option).
+    if (choice.source === 'Wondrous Patch') {
+      const psychic = CARD_LIST_PSYCHIC();
+      for (const rule of plan.attach ?? []) {
+        if (rule.spot === 'active' || (rule.card && !matches(plan, rule.card, psychic))) continue;
+        if (!holds(state, me, plan, rule.when)) continue;
+        const index = choice.options.findIndex((option) => {
+          if (option.kind !== 'pokemon' || typeof option.slot !== 'number') return false;
+          const pokemon = state.players[me].bench[option.slot];
+          return (
+            matches(plan, rule.to, pokemon.card.id) &&
+            (rule.upTo === undefined || pokemon.energyCards.length < rule.upTo)
+          );
+        });
+        if (index >= 0) return [index];
+      }
+    }
   }
   if (choice.handler === 'auraJab') {
     // To attackers short of Energy, main ones first (Riolu, Mega Lucario), then those whose attack costs 2 or

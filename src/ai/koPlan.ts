@@ -311,6 +311,53 @@ function stretched<T extends Position>(position: T, me: PlayerId): T[] {
   return found;
 }
 
+/**
+ * This position, and each Benched Pokemon Wondrous Patch puts a Basic Psychic Energy on from the discard pile (to come
+ * up and attack: Lillie's Clefairy ex loaded with Patch and the attachment, then a free retreat).
+ */
+function patchedLines<T extends Position>(position: T, me: PlayerId): T[] {
+  const { state } = position;
+  const card = find(state.players[me].hand, 'Wondrous Patch');
+  if (!card || !canPlayTrainer(state, me, card)) return [position];
+  const play: Action = { type: 'UseTrainer', player: me, cardId: card };
+  const asked = after(state, play);
+  if (asked?.pendingChoice?.handler !== 'wondrousPatchEnergy') return [position];
+  const energy: Action = { type: 'ResolveChoice', player: me, picks: [0] };
+  const chosen = after(asked, energy);
+  if (chosen?.pendingChoice?.handler !== 'attachFromDiscard') return [position];
+  const found = [position];
+  chosen.pendingChoice.options.forEach((option, k) => {
+    if (option.kind !== 'pokemon') return;
+    const pick: Action = { type: 'ResolveChoice', player: me, picks: [k] };
+    const next = after(chosen, pick);
+    if (!next || next.pendingChoice || next.pendingSearch) return;
+    const steps = [...position.steps, play, energy, pick];
+    found.push({ ...position, state: next, steps, cost: position.cost + 1 });
+  });
+  return found;
+}
+
+/** Wondrous Patch's picks, when a Knock Out line plays it (as `stretchStep` does). */
+export function patchStep(state: GameState, me: PlayerId): Action | null {
+  const choice = state.pendingChoice;
+  if (choice?.source !== 'Wondrous Patch') return null;
+  if (choice.handler !== 'wondrousPatchEnergy' && choice.handler !== 'attachFromDiscard') return null;
+  const card = CARD_LIST.find((c) => c.name === 'Wondrous Patch')!.id;
+  const side = state.players[me];
+  const before: GameState = {
+    ...state,
+    pendingChoice: null,
+    playZone: null,
+    players: { ...state.players, [me]: { ...side, hand: [...side.hand, card] } },
+  };
+  const steps = bestLine(before, me)?.steps ?? [];
+  const at = steps.findIndex(
+    (s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === 'Wondrous Patch',
+  );
+  if (at < 0) return null;
+  return steps[at + (choice.handler === 'wondrousPatchEnergy' ? 1 : 2)] ?? null;
+}
+
 /** Night Stretcher's pick, when a Knock Out line plays it (as `crispinStep` does). */
 export function stretchStep(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
@@ -361,11 +408,25 @@ function positions(
       (id) => benching.cards.includes(CARD_DB[id].name) && canPlayBasicToBench(state, me, id),
     );
     if (wanted.length > 0 && holds(state, me, plan, benching.when)) {
-      for (const cardId of wanted) {
-        const action: Action = { type: 'PlayBasicToBench', player: me, cardId };
-        const next = after(state, action);
-        if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) continue;
-        evolved.push({ state: next, steps: [action], cost: 1.5, heave: heaved, benched: true });
+      // Each level benches one more, in the order of `wanted` (so each set is tried once).
+      let level: { state: GameState; steps: Action[]; from: number }[] = [{ state, steps: [], from: 0 }];
+      for (let depth = 0; depth < (benching.upTo ?? 1); depth++) {
+        const deeper: typeof level = [];
+        for (const base of level) {
+          for (let index = base.from; index < wanted.length; index++) {
+            const cardId = base.state.players[me].hand.find(
+              (id) => CARD_DB[id].name === CARD_DB[wanted[index]].name,
+            );
+            if (!cardId || !canPlayBasicToBench(base.state, me, cardId)) continue;
+            const action: Action = { type: 'PlayBasicToBench', player: me, cardId };
+            const next = after(base.state, action);
+            if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) continue;
+            const steps = [...base.steps, action];
+            evolved.push({ state: next, steps, cost: 1.5 * steps.length, heave: heaved, benched: true });
+            deeper.push({ state: next, steps, from: index });
+          }
+        }
+        level = deeper;
       }
     }
   }
@@ -374,6 +435,7 @@ function positions(
 
   const charged = evolved
     .flatMap((p) => stretched(p, me))
+    .flatMap((p) => patchedLines(p, me))
     .flatMap((p) => crispined(p, me))
     .flatMap((position) => {
       const found = [position];

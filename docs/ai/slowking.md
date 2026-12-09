@@ -35,7 +35,7 @@ Nothing draws or shuffles after the stack. One Supporter per turn: when the Knoc
 - Thunder Raid on a tie: Pokémon whose Abilities still work before dead ones (Fezandipiti > Latias > Clefairy > Meowth). ✅ read from the card text: used each turn > lasting effect on its side > lasting effect on ours > used only when played, or none
 
 ## Pokémon
-- Flex Bench spots: Lillie's Clefairy ex only against Dragons. Fezandipiti ex only on a turn Flip the Script works. Meowth ex only when the Knock Out needs a Supporter that isn't in hand. ✅ benchOnly (Meowth approximated as "no Ciphermaniac's or Surfer in hand")
+- Flex Bench spots: Lillie's Clefairy ex only once Dragapult ex is Active (owner: it finishes Dragapult ex; benched from the Drakloak on it gave up more Prizes than it took). Ultra Ball finds it once a Drakloak or Dragapult ex is in play. Fezandipiti ex only on a turn Flip the Script works. Meowth ex only when the Knock Out needs a Supporter that isn't in hand. ✅ benchOnly (Meowth approximated as "no Ciphermaniac's or Surfer in hand")
 - Starting Active: Kangaskhan. Otherwise not asked. ⚠️
 
 ## Energy and Tools
@@ -51,7 +51,7 @@ Nothing draws or shuffles after the stack. One Supporter per turn: when the Knoc
 - Secret Box: whenever it finds 2+ pieces this turn's plan needs. ⚠️ only for the stack (`boxRoute` in `seek.ts`): Academy, Poké Pad or Ultra Ball (Night Stretcher for a target in the discard pile), and Ciphermaniac's while the Supporter is unused. Never when the target is in hand (its discards could take it). While Slowking stacks, discards (Secret Box, Ultra Ball) keep Academy, Poké Pad, Ultra Ball, Night Stretcher, Ciphermaniac's and copy targets in hand (`keptForStack`). Otherwise the plan's Lillie's rule on turns 1–2
 
 ## Tuning vs Dragapult
-Target 60%. 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, now 25.0%.
+Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, now **43.0%** (+18.0 ±3.1 against the 25.0% start of the 2026-12-09 session, `.tune/slk-base` vs `.tune/slk-f26`).
 
 | Change | Win | Paired diff | Read from |
 |---|---|---|---|
@@ -61,3 +61,32 @@ Target 60%. 300 paired games on the same seeds (seed 1000); each row is compared
 | An Energy wasted on a doomed Active goes to a Benched attacker, shuffle or not | 25.0% | −0.7 ±0.5 | game 14 |
 
 All kept (none measured clearly worse). Losses read so far: games 1, 4, 6–11, 13, 14; mostly Energy droughts, bad openings and Phantom Dive's Bench damage.
+
+### Session 2026-12-09 (owner's guidance: Trifrost by turn 2–3, Kangaskhan maximised for draws)
+The owner's game plan vs Dragapult: Trifrost early, Thunder Raid the Benched Fezandipiti ex or Meowth ex, then finish Dragapult ex with Lillie's Clefairy ex loaded by Wondrous Patch and the attachment (Fairy Zone makes it Weak; Metagross also Knocks it Out then).
+
+`slk-f1` to `slk-f13`: 25.0% → 40.7% (+15.7 ±3.1). Each step was screened at 300 paired games and kept unless worse:
+- Kangaskhan: Run Errand despite the threat (`drawerDespiteThreat`); promoted first while Latias ex is in play; the turn-1 retreat into the drawer whenever it is free; one Kangaskhan in play (108 of 144 Kangaskhan Knock Outs came after a Boss's Orders); Ultra Ball fetches Kangaskhan, then Latias ex.
+- A drawer retreats into an open slot only when the Active is doomed or the slot survives and retreats for free; an Active Slowpoke isn't evolved into a Slowking stuck there with the drawer in hand (`stuckIfEvolved`).
+- The known top card (Academy at Night, Ciphermaniac's) is tracked across turns (`PlayerState.stacked`); a stacked target is used before anything draws (`seekStacked`, `stackGuard`).
+- Ciphermaniac's sets up next turn's Seek when this turn can't attack: the missing Energy on top, the target under it (`setupPlan`).
+- A stacked Seek that takes more Prizes than the Knock Out line goes first (a Trifrost over a Tackle on Budew: `stackOverLine`); Surfer gets a stuck Active Slowking out into Kangaskhan (`surferUnstick`).
+- The attach rules: Telepathic, then Boomerang on the Active Slowking, then Psychic, onto Slowking before Slowpoke; Wondrous Patch follows them.
+
+| Change | Win | Paired diff | Read from |
+|---|---|---|---|
+| (from `slk-f13`) Lillie's Clefairy ex loaded first once Dragapult ex is in play | 38.7% | −2.0 ±1.4 (worse at 200) | owner; changed to the next row |
+| Clefairy loaded after the Slowking that attacks | 40.0% | −0.7 ±0.5 | owner |
+| Lillie's is held for any stack this turn (it shuffled Academy at Night and the target away) | 41.3% | +1.3 ±1.3 | game 50 |
+| Metagross saved for 2+ Prizes or the last ones | 40.3% | −1.0 ±0.9 | owner; reverted (no Trifrost was there in game 104) |
+| A drawer pivot counts a Slowpoke as the Slowking it evolves into (in hand or one Poké Pad away) | 42.0% | +0.7 ±0.5 | game 6 |
+| Surfer from a stuck Active Slowking into a Benched one readied first by Wondrous Patch and the attachment | 42.3% | +0.3 ±0.3 | game 20 |
+| The Knock Out search benches several Basics for Full Moon Rondo (`benchForKnockOut.upTo`) | 43.0% | +0.7 ±0.5 | game 40 (280 → 320 on Dragapult ex) |
+| The Knock Out search plays Wondrous Patch (`patchStep`) | 44.0% | +1.0 ±0.6 | owner |
+| A search finds Clefairy once a Drakloak or Dragapult ex is in play | 44.0% | 0.0 ±0.9 | idle-turn count |
+| Clefairy as a board piece from the Drakloak on | 43.3% | −0.7 ±0.9 | replaced two rows down |
+| A wasted Energy goes to the Benched main attacker before a secondary one (it went onto Kangaskhan) | 43.3% | 0.0 ±0.0 | game 31 |
+| Clefairy stays in hand until Dragapult ex is Active (Clefairy Knock Outs 95 → 31), and is benched for the Knock Out | 43.0% | −0.3 ±2.1 | Prize count |
+| One Latias ex in play | 41.0% | −3.5 ±1.5 at 200 | reverted: the second is the backup |
+
+Where it stands (`slk-f26`): the opponent's Prizes come from Slowking (282 Knock Outs in 300 games), Slowpoke (171), Kangaskhan (134, 3 Prizes each) and Latias ex (131). Dragapult ex is Knocked Out 43 times in 300 games. Basic Psychic Energy is scarce in the discard pile (Telepathic is Special), so Wondrous Patch often has nothing to attach.

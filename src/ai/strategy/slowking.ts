@@ -2,14 +2,23 @@ import type { Condition, DeckStrategy } from './types';
 
 const SLOWKING = 'Slowking';
 const KANGASKHAN = 'Mega Kangaskhan ex';
+const ACADEMY = 'Academy at Night';
+const CIPHER = "Ciphermaniac's Codebreaking";
+const CLEFAIRY = "Lillie's Clefairy ex";
 /** What Seek Inspiration is meant to copy: kept in the hand, deck or discard pile, never put into play. */
 const COPY_TARGETS = ['Kyurem', 'Metagross', 'Zeraora', 'Annihilape'];
 
 /** Never true: keeps a Basic off the Bench for good (`{ all: [] }` always holds). */
 const NEVER: Condition = { not: { all: [] } };
 
-/** The opponent can have a Dragon Pokemon: Fairy Zone makes it Weak to Psychic. */
-const dragons: Condition = { count: { type: 'Dragon' }, in: 'remaining', of: 'opponent' };
+/** The opponent has evolved to a Dragapult ex: Lillie's Clefairy ex is loaded to finish it. */
+const pultInPlay: Condition = { count: 'Dragapult ex', in: 'play', of: 'opponent' };
+
+/** The opponent's Dragapult ex line is coming: a Drakloak or a Dragapult ex in play. */
+const pultLine: Condition = { count: ['Drakloak', 'Dragapult ex'], in: 'play', of: 'opponent' };
+
+/** The opponent's Active is Dragapult ex: Lillie's Clefairy ex's Fairy Zone makes it Weak to Psychic. */
+const pultActive: Condition = { count: 'Dragapult ex', in: 'active', of: 'opponent' };
 
 /** No Supporter a Knock Out may need (Ciphermaniac's, Surfer) is in hand: Meowth ex's Last-Ditch Catch finds it. */
 const supporterMissing: Condition = {
@@ -20,7 +29,7 @@ const supporterMissing: Condition = {
 
 /**
  * Slowking, from the bootstrap Q&A (2026-12-09, see docs/ai/slowking.md for the rules the schema doesn't cover
- * yet: stacking the top card for Seek Inspiration and which target to stack). Not measured yet.
+ * yet: stacking the top card for Seek Inspiration and which target to stack). Tuned vs Dragapult: 43.0% (docs table).
  */
 export const slowking: DeckStrategy = {
   deck: 'Slowking',
@@ -40,12 +49,26 @@ export const slowking: DeckStrategy = {
   attackers: { main: [SLOWKING], secondary: [KANGASKHAN] },
   // The user: Run Errand from the Active early; it retreats (free with Skyliner) once a Slowking is ready.
   drawer: KANGASKHAN,
+  // The user: Run Errand as often as it can (Trifrost by turn 2 or 3). Kangaskhan's 300 HP takes a Phantom Dive.
+  drawerDespiteThreat: true,
   roles: { copyTarget: COPY_TARGETS },
   benchOnly: [
     // The copy targets stay in the deck, hand or discard pile.
     { card: 'Kyurem', when: NEVER, note: 'The user: a copy target, never in play' },
     { card: 'Zeraora', when: NEVER, note: 'The user: a copy target, never in play' },
-    { card: "Lillie's Clefairy ex", when: dragons, note: 'The user: only against Dragons' },
+    {
+      card: CLEFAIRY,
+      when: pultActive,
+      note:
+        'The user: against Dragons, to finish Dragapult ex: benched once it is Active (Fairy Zone makes it Weak). ' +
+        'On the board from the Drakloak on, it gave up 95 Knock Outs in 300 games (66 before) for the same 57 of ' +
+        'Dragapult ex',
+    },
+    {
+      card: KANGASKHAN,
+      when: { count: KANGASKHAN, in: 'play', max: 0 },
+      note: 'One drawer: a second is 3 more Prizes on the Bench for Boss to take (benched in 45 of 300 games)',
+    },
     {
       card: 'Fezandipiti ex',
       when: { knockedOutLastTurn: true },
@@ -59,24 +82,75 @@ export const slowking: DeckStrategy = {
   ],
   priorities: {
     setupActive: [{ card: KANGASKHAN }],
-    promote: [{ card: SLOWKING }],
+    // Kangaskhan goes up first while Latias ex makes its retreat free: Run Errand, then retreat into the Slowking that
+    // attacks (the user: maximise Run Errand). Without Latias it would be stuck there: Slowking first.
+    promote: [
+      { card: KANGASKHAN, when: { count: 'Latias ex', in: 'play' } },
+      { card: SLOWKING },
+    ],
     search: [
+      // The user: Kangaskhan is maximised for draws. Ultra Ball (the only search that finds it) takes it first while
+      // none is in play or in hand, then Latias ex, whose Skyliner lets Kangaskhan retreat for free.
+      {
+        card: KANGASKHAN,
+        from: ['Ultra Ball'],
+        first: true,
+        when: { count: KANGASKHAN, in: 'play', max: 0 },
+      },
+      {
+        card: 'Latias ex',
+        from: ['Ultra Ball'],
+        first: true,
+        when: {
+          all: [{ count: KANGASKHAN, in: 'play' }, { count: 'Latias ex', in: 'play', max: 0 }],
+        },
+      },
+      // The user (vs Dragapult): Lillie's Clefairy ex finishes Dragapult ex, so a search finds it once a Drakloak or
+      // Dragapult ex is in play (it was in play on few of the turns Dragapult ex was Active).
+      {
+        card: CLEFAIRY,
+        first: true,
+        when: { all: [pultLine, { count: CLEFAIRY, in: 'play', max: 0 }] },
+      },
       // The user: Secret Box on turns 1-2 finds Lillie's.
       { card: "Lillie's Determination", from: ['Secret Box'], when: { turn: { max: 2 } } },
     ],
     // The user: Ultra Ball and Secret Box never discard the Slowking line (copy targets and Energy are fine).
-    keep: [{ card: [SLOWKING, 'Slowpoke'] }],
+    // The last Academy at Night and Ciphermaniac's are the stack's pieces: kept too (Ultra Ball threw both away for a
+    // Latias ex on turn 1).
+    keep: [
+      { card: [SLOWKING, 'Slowpoke'] },
+      { card: ACADEMY, when: { count: ACADEMY, in: 'hand', max: 1 } },
+      { card: CIPHER, when: { count: CIPHER, in: 'hand', max: 1 } },
+    ],
     discard: [{ card: 'Psychic Energy' }],
   },
   // The user: Night Stretcher for copy targets (Sacred Ash is for Slowking pieces); Metagross is saved for the
   // big Active Knock Outs, but it is the only one, so it comes back first.
   recover: [{ card: 'Metagross' }, { card: 'Zeraora' }, { card: 'Kyurem' }],
+  // The user (vs Dragapult): Lillie's Clefairy ex finishes Dragapult ex; Full Moon Rondo counts every Benched
+  // Pokemon, so Basics from the hand are benched for the Knock Out (two Kangaskhan made 280 into 360).
+  benchForKnockOut: {
+    cards: [CLEFAIRY, KANGASKHAN, 'Latias ex', 'Fezandipiti ex', 'Slowpoke'],
+    upTo: 3,
+    when: pultInPlay,
+  },
   attach: [
     // The user: Telepathic first (it also fetches 2 Basic Psychic Pokemon), then Basic Psychic.
-    { card: 'Telepathic Psychic Energy', to: [SLOWKING, 'Slowpoke'], upTo: 2 },
+    // Each onto a Slowking first, then a Benched Slowpoke, then the Active one (the Active Slowpoke took it for Dangle
+    // Tail while the Benched Slowking that attacks next turn had none).
+    { card: 'Telepathic Psychic Energy', to: SLOWKING, upTo: 2 },
+    { card: 'Telepathic Psychic Energy', to: 'Slowpoke', spot: 'bench', upTo: 2 },
+    { card: 'Telepathic Psychic Energy', to: 'Slowpoke', upTo: 2 },
     // A copied Trifrost or Thunder Raid discards Slowking's Energy; Boomerang comes back.
     { card: 'Boomerang Energy', to: SLOWKING, spot: 'active', upTo: 2 },
-    { card: 'Psychic Energy', to: [SLOWKING, 'Slowpoke'], upTo: 2 },
+    { card: 'Psychic Energy', to: SLOWKING, upTo: 2 },
+    // The user (vs Dragapult): once Dragapult ex is in play, Lillie's Clefairy ex is loaded to finish it (Full Moon
+    // Rondo, doubled by Fairy Zone) with Wondrous Patch and the attachment, after the Slowking that attacks (loading
+    // it first measured -2.0 ±1.4).
+    { card: ['Psychic Energy', 'Telepathic Psychic Energy'], to: CLEFAIRY, upTo: 2, when: pultInPlay },
+    { card: 'Psychic Energy', to: 'Slowpoke', spot: 'bench', upTo: 2 },
+    { card: 'Psychic Energy', to: 'Slowpoke', upTo: 2 },
     // The user: Powerglass on the Active Slowking, to refill after Trifrost or Thunder Raid.
     { card: 'Powerglass', to: SLOWKING, spot: 'active', upTo: 1 },
   ],

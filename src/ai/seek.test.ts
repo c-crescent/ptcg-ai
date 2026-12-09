@@ -117,6 +117,59 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
     // With no shuffle too: Slowking on the Bench gets it, rather than the hand keeping it.
     shuffle.players.bot.hand = [boomerang];
     expect(chooseAction(shuffle, 'bot')).toMatchObject({ type: 'AttachEnergy', cardId: boomerang, target: 0 });
+    // The main attacker before the secondary one: the Slowking, not the Benched Mega Kangaskhan ex in front of it.
+    shuffle.players.bot.bench = [makeMon(named('Mega Kangaskhan ex')), makeMon(king)];
+    expect(chooseAction(shuffle, 'bot')).toMatchObject({ type: 'AttachEnergy', cardId: boomerang, target: 1 });
+  });
+
+  it("finishes Dragapult ex with Lillie's Clefairy ex: Wondrous Patch, the attachment, a Basic benched for Full Moon Rondo", () => {
+    const patch = named('Wondrous Patch').id;
+    const slowpoke = named('Slowpoke').id;
+    const state = game([patch, psychic, slowpoke]);
+    state.deckNames = { bot: 'Slowking', player: 'Dragapult' };
+    state.turnFlags.energyAttached = false;
+    state.players.bot.discard = [psychic];
+    // Kangaskhan Active retreats for free (Skyliner) into Clefairy, which has no Energy yet.
+    state.players.bot.active = makeMon(named('Mega Kangaskhan ex'));
+    // (Wondrous Patch would put its Energy on the Benched Slowpoke, but for the Knock Out. Run Errand draws Tools.)
+    state.players.bot.bench = [
+      makeMon(named('Latias ex')),
+      makeMon(named('Slowpoke')),
+      makeMon(named("Lillie's Clefairy ex")),
+    ];
+    state.players.bot.deck = Array.from({ length: 10 }, () => named('Powerglass').id);
+    state.players.player.active = makeMon(named('Dragapult ex'));
+    state.players.player.bench = [1, 2, 3].map(() => makeMon(named('Dreepy')));
+    // 6 Benched Pokemon: (20 + 120) x 2 is 280, short of 320. A 7th makes it 320.
+    const { moves, state: set } = movesToAttack(state);
+    expect(moves.some((m) => m.type === 'UseTrainer' && m.cardId === patch)).toBe(true);
+    expect(moves.some((m) => m.type === 'PlayBasicToBench' && m.cardId === slowpoke)).toBe(true);
+    expect(set.players.bot.active?.card.name).toBe("Lillie's Clefairy ex");
+    expect(moves.at(-1)).toMatchObject({ type: 'Attack' });
+    const hit = applyAction(set, moves.at(-1)!);
+    expect(hit.players.player.discard.some((id) => CARD_DB[id].name === 'Dragapult ex')).toBe(true);
+  });
+
+  it("stacks next turn's Seek with Ciphermaniac's when it can't attack: the missing Energy on top, Kyurem under it", () => {
+    const lillie = named("Lillie's Determination").id;
+    const cipher = named("Ciphermaniac's Codebreaking").id;
+    // Slowking one Energy short, none in hand: Ciphermaniac's (not Lillie's) puts Psychic Energy over Kyurem.
+    const state = game([lillie, cipher]);
+    state.players.bot.active!.energyCards = [psychic];
+    state.players.bot.deck.push(psychic, kyurem);
+    const { moves, state: set } = movesToAttack(state);
+    expect(moves.some((m) => m.type === 'UseTrainer' && m.cardId === lillie)).toBe(false);
+    expect(moves[0]).toMatchObject({ type: 'UseTrainer', cardId: cipher });
+    expect(set.players.bot.deck.slice(0, 2).map((id) => CARD_DB[id].name)).toEqual(['Psychic Energy', 'Kyurem']);
+    expect(moves.at(-1)).toMatchObject({ type: 'EndTurn' });
+    // Next turn, after drawing the Energy: attach it, then Seek Inspiration copies Kyurem.
+    let next = applyAction(set, { type: 'EndTurn', player: 'bot' });
+    next = applyAction(next, { type: 'EndTurn', player: 'player' });
+    expect(next.turn).toBe('bot');
+    expect(next.players.bot.deck[0]).toBe(kyurem);
+    const { moves: after } = movesToAttack(next);
+    expect(after[0]).toMatchObject({ type: 'AttachEnergy', target: 'active' });
+    expect(after.at(-1)).toMatchObject({ type: 'Attack', attackIndex: SEEK });
   });
 
   it("breaks Trifrost and Thunder Raid ties by the opponent's important pieces, then live Abilities", () => {

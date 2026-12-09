@@ -462,6 +462,12 @@ export interface PlayerState {
   bench: PokemonInPlay[];
   /** Bench capacity right now (benchLimitOf in passives.ts), refreshed after every action. */
   benchLimit: number;
+  /**
+   * The cards this player last put on top of their deck (Academy at Night, Ciphermaniac's Codebreaking): the deck
+   * as it was then, and how many of its top cards they chose. Read by `knownTop` (ai/outcome.ts), which trusts it
+   * only while the deck is that deck minus cards drawn from the top (a shuffle or any other change ends it).
+   */
+  stacked?: { deck: string[]; count: number };
 }
 
 export type Phase =
@@ -524,11 +530,6 @@ export interface TurnFlags {
   teraHit?: string;
   /** Powerglass has had its say at the end of this turn. */
   powerglassAsked?: boolean;
-  /**
-   * The card the player just put on top of their deck (Academy at Night, Ciphermaniac's Codebreaking), and the deck's
-   * size then: known while the size is the same (Seek Inspiration plans on it).
-   */
-  knownTop?: { cardId: string; deckSize: number };
 }
 
 export interface GameState {
