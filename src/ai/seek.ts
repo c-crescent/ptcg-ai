@@ -766,6 +766,26 @@ export function idleCipher(state: GameState, me: PlayerId): Action | null {
   return { type: 'UseTrainer', player: me, cardId: cipher };
 }
 
+/**
+ * Ultra Ball for Mega Kangaskhan ex (the plan's first pick while none is in play) when the Active retreats into it for
+ * free and Run Errand is unused this turn, whatever it discards: the plan keeps Powerglass, Boomerang and Telepathic
+ * from Ultra Ball, so it was held with only those to discard (games 85 and 239 of the tuning set, turn 1 going second,
+ * with a Meowth ex or a Zeraora Active and Latias ex on the Bench).
+ */
+export function errandBall(state: GameState, me: PlayerId): Action | null {
+  const side = state.players[me];
+  if (state.turn !== me || state.turnFlags.attacked || state.turnFlags.retreated || !side.active) return null;
+  if (!slowkingDeck(side) || state.turnFlags.abilitiesUsed.includes('name:Run Errand')) return null;
+  const kanga = (id: string) => CARD_DB[id].name === 'Mega Kangaskhan ex';
+  if ([side.active, ...side.bench].some((p) => kanga(p.card.id)) || side.hand.some(kanga)) return null;
+  if (!side.deck.some(kanga) || side.bench.length >= side.benchLimit || !freeRetreat(state, me)) return null;
+  // Not off an Active that attacks this turn, nor over a known top card (Ultra Ball shuffles the deck).
+  if (usableAttacks(state, me).length > 0 || knownTopCards(state, me).length > 0) return null;
+  const ball = inHand(state, me, 'Ultra Ball');
+  if (!ball || !canPlayTrainer(state, me, ball) || side.hand.length < 3) return null;
+  return { type: 'UseTrainer', player: me, cardId: ball };
+}
+
 /** Ciphermaniac's played idle (`idleCipher`): the board's wants on top, then a copy target under them. */
 function idleSearch(
   state: GameState,
@@ -785,7 +805,8 @@ function idleSearch(
     take(choices.find((c) => c.valid && !picks.includes(c.index) && CARD_DB[c.cardId].name === name));
   }
   take(choices.find((c) => c.valid && !picks.includes(c.index) && isTarget(c.cardId)));
-  take(choices.find((c) => c.valid && !picks.includes(c.index)));
+  // Then any cards, up to the 2 Ciphermaniac's takes (seed 1064 had none of the wants or targets left in the deck).
+  for (const c of choices) if (c.valid) take(c);
   return picks.length > 0 ? { type: 'ResolveSearch', player: me, picks } : null;
 }
 

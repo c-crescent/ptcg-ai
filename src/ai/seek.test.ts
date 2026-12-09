@@ -414,4 +414,40 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
     expect(again).toContainEqual(expect.objectContaining({ type: 'UseTrainer', cardId: cipher }));
     expect(names(restacked, 2)).toEqual(['Psychic Energy', 'Kyurem']);
   });
+
+  it("vs Dragapult going second: Telepathic onto a Latias ex that has an Energy, Ultra Ball for Kangaskhan past the kept cards, Ciphermaniac's takes 2 cards with nothing wanted left", () => {
+    const telepathic = named('Telepathic Psychic Energy').id;
+    const king = cardNamed('Slowking', 'Seek Inspiration').id;
+    const slowpoke = named('Slowpoke').id;
+    // No Slowpoke in play, Latias ex already holding a Patched Psychic: Telepathic still goes on it for 2 Slowpokes
+    // (game 287 held two all turn).
+    const patched = game([telepathic]);
+    patched.turnFlags.energyAttached = false;
+    patched.players.bot.active = makeMon(named('Mega Kangaskhan ex'));
+    patched.players.bot.bench = [makeMon(named('Latias ex'), { energyCards: [psychic] })];
+    patched.players.bot.deck.push(slowpoke, slowpoke, king);
+    expect(movesToAttack(patched).moves).toContainEqual(
+      expect.objectContaining({ type: 'AttachEnergy', cardId: telepathic, target: 0 }),
+    );
+    // A Meowth ex Active (free retreat with Latias ex), only kept cards to discard: Ultra Ball takes Kangaskhan, which
+    // comes in for Run Errand (game 85).
+    const ball = named('Ultra Ball').id;
+    const errand = game([ball, telepathic, named('Boomerang Energy').id]);
+    errand.players.bot.active = makeMon(named('Meowth ex'));
+    errand.players.bot.bench = [makeMon(named('Latias ex')), makeMon(named('Slowpoke'))];
+    errand.players.bot.deck.push(named('Mega Kangaskhan ex').id, king);
+    const { moves: errandMoves, state: errandAfter } = movesToAttack(errand);
+    expect(errandMoves[0]).toMatchObject({ type: 'UseTrainer', cardId: ball });
+    expect(errandAfter.turnFlags.abilitiesUsed).toContain('name:Run Errand');
+    // An idle Ciphermaniac's with no wanted card or copy target left in the deck still takes 2 (seed 1064 took 1, an
+    // illegal answer).
+    const cipher = named("Ciphermaniac's Codebreaking").id;
+    const dry = game([cipher, kyurem]);
+    dry.players.bot.active = makeMon(named('Latias ex'));
+    dry.players.bot.bench = [makeMon(named('Slowpoke'))];
+    dry.players.bot.deck = Array.from({ length: 6 }, () => named('Poké Pad').id);
+    dry.players.bot.prizes = [king, ...dry.players.bot.prizes.slice(1)];
+    const search = movesToAttack(dry).moves.find((m) => m.type === 'ResolveSearch');
+    expect(search).toMatchObject({ picks: [expect.any(Number), expect.any(Number)] });
+  });
 });

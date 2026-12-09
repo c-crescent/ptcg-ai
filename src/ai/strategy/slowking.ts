@@ -220,11 +220,12 @@ export const slowking: DeckStrategy = {
     { card: 'Telepathic Psychic Energy', to: 'Slowpoke', spot: 'bench', upTo: 2 },
     { card: 'Telepathic Psychic Energy', to: 'Slowpoke', upTo: 2 },
     // With no Slowking line in play, Telepathic onto another Psychic Pokemon (Latias ex) still fetches the Slowpokes:
-    // game 46 put two on Kangaskhan (Colorless: no search) and never had a Slowpoke by turn 5.
+    // game 46 put two on Kangaskhan (Colorless: no search) and never had a Slowpoke by turn 5. No Energy cap: the
+    // rules above take it once a Slowpoke is in play (game 287 held two Telepathic all turn 1 going second because
+    // Wondrous Patch had already put a Psychic on the Latias ex).
     {
       card: 'Telepathic Psychic Energy',
       to: ['Latias ex', CLEFAIRY],
-      upTo: 1,
       when: { all: [{ count: 'Slowpoke', in: 'deck' }, { benchHasRoom: true }] },
     },
     // A copied Trifrost or Thunder Raid discards Slowking's Energy; Boomerang comes back.

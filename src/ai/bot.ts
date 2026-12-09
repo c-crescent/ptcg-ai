@@ -162,6 +162,7 @@ import {
   stackBeatsAttach,
   seekAttach,
   heldForStack,
+  errandBall,
   idleCipher,
   idleSurfer,
   seekStacked,
@@ -2517,6 +2518,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // Slowking's copy target goes on top as the last move before the attack (see seek.ts).
   const stack = stackMove(state, me);
   if (stack) return stack;
+  const errand = errandBall(state, me);
+  if (errand) return errand;
   const surfer = player.hand.find((id) => CARD_DB[id].name === 'Surfer');
   if (surfer && idleSurfer(state, me) !== null) return { type: 'UseTrainer', player: me, cardId: surfer };
   const idleStack = idleCipher(state, me);

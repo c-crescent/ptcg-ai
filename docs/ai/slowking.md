@@ -51,7 +51,7 @@ Nothing draws or shuffles after the stack. One Supporter per turn: when the Knoc
 - Secret Box: whenever it finds 2+ pieces this turn's plan needs. ⚠️ only for the stack (`boxRoute` in `seek.ts`): Academy, Poké Pad or Ultra Ball (Night Stretcher for a target in the discard pile), and Ciphermaniac's while the Supporter is unused. Never when the target is in hand (its discards could take it). While Slowking stacks, discards (Secret Box, Ultra Ball) keep Academy, Poké Pad, Ultra Ball, Night Stretcher, Ciphermaniac's and copy targets in hand (`keptForStack`). Otherwise the plan's Lillie's rule on turns 1–2
 
 ## Tuning vs Dragapult
-Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, 43.0% after the first 2026-12-09 session (+18.0 ±3.1 against its 25.0% start, `.tune/slk-base` vs `.tune/slk-f26`), 47.0% after part 2 (`slk-g16`), 51.3% after part 3 (`slk-h15`), 54.0% after part 4 (`slk-i4`; 50.0% on 500 fresh seeds), now **56.3%** (`slk-j11`, see part 5; 52.0% on 500 fresh seeds).
+Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, 43.0% after the first 2026-12-09 session (+18.0 ±3.1 against its 25.0% start, `.tune/slk-base` vs `.tune/slk-f26`), 47.0% after part 2 (`slk-g16`), 51.3% after part 3 (`slk-h15`), 54.0% after part 4 (`slk-i4`; 50.0% on 500 fresh seeds), 56.3% after part 5 (`slk-j11`; 52.0% on 500 fresh seeds), now **57.0%** (`slk-k8`, see part 6; 51.8% on 500 fresh seeds).
 
 | Change | Win | Paired diff | Read from |
 |---|---|---|---|
@@ -179,3 +179,23 @@ Budew's Item lock, an Energy drought) rather than a misplay; 6 losses had a read
 Item-locked Active. The opponent's Prizes still come mostly from Benched ex: Latias ex Knocked Out on the Bench 100
 times and Kangaskhan 76 times in 300 games (Phantom Dive's counters), against 11 and 26 in the Active Spot.
 
+### Session 2026-12-09, part 6 (going second)
+Going second won 52.7% against 59.3% going first. Read our first two turns of the 150 going-second games of the
+tuning set (`slk-j12`, then `slk-k1`), losses first.
+
+What decides them is Energy, not misplays. At the start of our second turn the best Slowpoke has no Energy in 88 of
+150 games, though our first turn ended with Energy on a Slowpoke in 119: Crushing Hammer (4 in the list) took it. Those
+88 won 42%, against 78% with the Energy still there. Our second turn is under Budew's Item lock in 69 of 150 (45% wins,
+64% without). Attacking on our second turn won 77%, not attacking 46%.
+
+`slk-j12` 56.3% (fresh `slk-j11s` 52.0%) → `slk-k8` **57.0%** (fresh 51.8%): +0.7 on the tuning set, −0.2 ±0.5 fresh.
+Only a few games change; the fixes are kept as the correct plays.
+
+| Change | Win | Paired diff | Read from |
+|---|---|---|---|
+| Telepathic onto Latias ex (no Slowpoke in play) without the 1-Energy cap: Wondrous Patch had already put a Psychic on it, and both Telepathic stayed in hand all turn | 56.7% | +0.3 ±0.3 | game 287 |
+| `errandBall`: Ultra Ball for Kangaskhan, whatever it discards, when none is in play, the Active retreats into it for free, Run Errand is unused, no attack and no known top card (the kept Powerglass, Boomerang and Telepathic had blocked it) | 57.0% | +0.3 ±0.3 | game 85 |
+| An idle Ciphermaniac's takes 2 cards even with no wanted card or copy target left in the deck (it took 1, an illegal answer, in seed 1064 of an experiment) | 57.0% | 0.0 | crash |
+| Tried: Ultra Ball for Slowking over Kangaskhan when a Slowpoke already has Seek Inspiration's Energy (`kingBall`) | 56.0% | −0.7 ±0.5 | reverted: game 292's blind Seek missed where Kangaskhan's Run Errand led to a stacked one; restricted to Kangaskhan in play it never fired |
+| Tried: a lone Active: Poké Pad takes a Slowpoke for the Bench first, idle Ciphermaniac's stacks one | 57.3% | +0.3 ±0.3; fresh −0.6 ±0.4 | reverted: game 66 of the fresh set took a Slowpoke over the Slowking with Ultra Ball about to bench Kangaskhan; the idle half never fired |
+| Tried: basic Psychic before Telepathic once 2 Slowpokes are in play (Wondrous Patch brings a hammered basic back, never a Telepathic) | 53.3% | −3.7 ±1.7 | reverted: the owner's Telepathic first stands |
