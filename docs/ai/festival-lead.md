@@ -57,5 +57,18 @@ Knock Out needs (Brave Bangle, Boss's Orders, Kieran, Gladion's: `knocksOutWith`
   Dipplin/Seaking/Applin unless the Knock Out needs it on the Active (koPlan). ✅ `attach`
 - Result: 24.3% -> 26.0% vs Mega Lucario (300 paired games, +1.7 ± 1.7). Still ~50 points under the owner's expected 75%.
 
+## Knock Out line (2026-12-09 Gladion's tuning vs Mega Lucario)
+Root cause of the few Gladion's plays (0 of 40 games): the Knock Out search never played out the rest of the hand, and
+Poffin's Bench fill wasn't modelled. Fixed in `koPlan.ts` (`withEmptiedHand`: Poffin, Basics, Energy, Tools and a Stadium
+before Gladion's; `fetchesLine` accepts the plan's bench Basics); Groove waits when the best line uses Gladion's.
+- `festivalLines.ts` (`koLines`, `bestKoLine`, condition `koLineNeeds`) and `festival-lead-ko-table.md`: what each board plus
+  modifiers reaches, used by Groove's search to fetch the one piece a line lacks.
+- Kieran and Gladion's are both Supporters: never together. Lillie's with Gladion's in hand shuffles it away: once 2
+  Thwackey and 2 Festival Leads are out (`setUpEnough`) it is never played and is a discard. With Gladion's in hand,
+  Kieran and Lana's Aid are discards too.
+- Results vs Mega Lucario (300 paired games each, all within noise): 25.3% to 26.0% for the hand-emptying line; the rest flat.
+- Still open: Gladion's was in hand at 249 of the turn-starts recorded, 168 with another Supporter and only 46 with an outlet
+  (Ultra Ball, Secret Box); Benches are usually 2 to 4. Read those turns next.
+
 ## Left for tuning
 Whether Groove waits for Gladion's (the switch), and an Ultra Ball hand bigger than 4 cards. Use the `tuning-method` skill.

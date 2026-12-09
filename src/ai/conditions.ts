@@ -16,6 +16,7 @@ import {
 } from './situation';
 import { attackOutcome } from './outcome';
 import { bestLine } from './koPlan';
+import { bestKoLine } from './strategy/festivalLines';
 import { listKnown, threatCards } from './knowledge';
 import { handShort } from './handAttack';
 import {
@@ -113,6 +114,7 @@ export const SUPPORTED = [
   'secondAttackAdds',
   'lastCardTakesPrizes',
   'lastCardFindable',
+  'koLineNeeds',
   'settingUp',
   'benchHasRoom',
   'drawComing',
@@ -388,6 +390,10 @@ export function holds(
   if ('stadium' in when)
     return (state.stadium ? CARD_DB[state.stadium].name : null) === when.stadium;
   if ('attacksTwice' in when) return attacksTwice(state, me) === when.attacksTwice;
+  if ('koLineNeeds' in when) {
+    const finds = bestKoLine(state, me)?.missing.filter((m) => m.from === 'deck');
+    return finds?.length === 1 && finds[0].card === when.koLineNeeds;
+  }
   if ('lastCardFindable' in when)
     return lastCardTakesPrizes(state, me, when.lastCardFindable, true);
   if ('lastCardTakesPrizes' in when)

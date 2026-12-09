@@ -1,4 +1,4 @@
-import type { Condition, DeckStrategy } from './types';
+import type { Condition, DeckStrategy, Preference } from './types';
 
 const DIPPLIN = 'Dipplin';
 const GROUNDS = 'Festival Grounds';
@@ -19,6 +19,17 @@ const shayminPrized: Condition = {
     not: inList(['Shaymin'], zone as 'hand'),
   })),
 };
+/**
+ * Set up enough that Lillie's isn't worth the Gladion's it would shuffle away (the user): 2 Thwackey and 2 Festival Lead
+ * Pokemon in play, short of the full `board`.
+ */
+const setUpEnough: Condition = {
+  all: [
+    { count: 'Thwackey', in: 'play', min: 2 },
+    { count: LEADS, in: 'play', min: 2 },
+  ],
+};
+const gladionHeld: Condition = { count: GLADION, in: 'hand' };
 const rabscaWanted: Condition = { any: [dragapult, shayminPrized] };
 
 /** Festival Lead is lost to Legendary Pyroduct (Evolution Pokemon have no Abilities): worth replacing. */
@@ -351,6 +362,20 @@ export const festivalLead: DeckStrategy = {
         when: { count: { kind: 'Energy' }, in: 'hand', max: 0 },
       },
       { card: GROUNDS, from: ['Boom Boom Groove'], when: { count: GROUNDS, in: 'hand', max: 0 } },
+      // The cheapest Knock Out line (festivalLines.ts) lacks only this card: Groove finds it, a turn ahead of `knocksOutWith`.
+      // (Gladion's only when the dead cards in hand can still be trimmed: it must be the last card.)
+      ...['Brave Bangle', GROUNDS, 'Kieran', 'Seaking', GLADION].map((card): Preference => ({
+        card,
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: {
+          all: [
+            { koLineNeeds: card },
+            { count: card, in: 'hand', max: 0 },
+            ...(card === GLADION ? [{ deadHand: { max: 2 } }] : []),
+          ],
+        },
+      })),
       {
         card: 'Brave Bangle',
         from: ['Boom Boom Groove'],
@@ -413,9 +438,14 @@ export const festivalLead: DeckStrategy = {
       { card: ['Rabsca', 'Rellor'], when: { not: rabscaWanted } },
       { card: 'Shaymin', when: rabscaWanted },
       { card: 'Thwackey', when: { count: 'Thwackey', in: 'play', min: 3 } },
-      { card: "Lillie's Determination", when: { not: { settingUp: true } } },
+      {
+        card: "Lillie's Determination",
+        when: { any: [{ not: { settingUp: true } }, { all: [gladionHeld, setUpEnough] }] },
+      },
       { card: 'Seaking' },
       { card: "Boss's Orders" },
+      // Gladion's is this turn's Supporter (and Kieran never combines with it): any other Supporter in hand is dead weight.
+      { card: ['Kieran', "Lana's Aid"], when: { count: GLADION, in: 'hand' } },
     ],
   },
   attach: [
@@ -561,6 +591,8 @@ export const festivalLead: DeckStrategy = {
           },
           // Gladion's in hand with a Festival Lead line out against an ex: Lillie's would shuffle the key card away.
           gladionLine,
+          // Gladion's in hand and the board set up enough (the user: 2 Thwackey and 2 Festival Leads): not worth the shuffle.
+          { all: [gladionHeld, setUpEnough] },
         ],
       },
       note: "The user: no Lillie's once the Knock Out is covered; the hand is thinned for Gladion's",

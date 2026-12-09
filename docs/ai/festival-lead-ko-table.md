@@ -68,13 +68,19 @@ free search a turn, so a line needing one find is "Groove", two finds needs anot
 `koPlan.ts`), or thinned by Ultra Ball (discards 2) or Secret Box (discards 3). Use that as the lookup's second axis:
 **hand size at the start of the turn minus the cards the line plays equals 1.**
 
-## How the bot could use it (not built)
-1. From the opponent Active's HP and ex/V status, take the first-row line in the table whose pieces it already holds or can
-   find this turn (count Groove, then one outlet card).
-2. The planned Bench, Bangle, Grounds and Gladion's fetches then come from the line, not from separate rules.
-3. A line missing a piece it can't fetch this turn names what to set up for next turn (Bench to 3 or 5, Bangle placed early,
-   Gladion's kept, outlet kept): the "set up the situation" half of the problem.
+## How the bot uses it
+`src/ai/strategy/festivalLines.ts`:
+1. `koLines(hp, ex)` computes this table: every line that Knocks Out an Active with that HP, cheapest first (tested against
+   the rows above).
+2. `bestKoLine(state, me)` takes the opponent's Active and picks the line the cards left can complete with the fewest deck
+   finds, listing what it lacks. Bench slots come from Basics in hand, then Poffin (hand free, deck a find). A line is out when
+   a piece is in no zone, the slots can't be filled, or the attacker has no settled pre-evolution (Applin, Goldeen).
+3. The `koLineNeeds: <card>` condition is true when that line lacks only that card from the deck. Boom Boom Groove's search
+   uses it for Brave Bangle, Festival Grounds, Kieran, Seaking and Gladion's (Gladion's only with at most 2 dead cards in hand).
 
-Known gaps: the chance the Bench is sniped before the attack (Dragapult's spread; Rabsca's Spherical Shield prevents it) isn't
+Not used for: the Bench target (koPlan already tries each Bench count against the real damage), holds, discards. Measured flat
+vs Mega Lucario (26.0%, 300 paired games): Groove already found these cards in most positions.
+
+Known gaps: an attacker on the Bench that isn't Active (needs a switch) isn't modelled; the chance the Bench is sniped before the attack (Dragapult's spread; Rabsca's Spherical Shield prevents it) isn't
 modelled, and the second attack after a Knock Out hits the *promoted* Pokémon, which this table ignores (it is the sum
 against one Active). Any Benched Pokémon counts toward B, Rabsca, Rellor and Shaymin included.

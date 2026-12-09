@@ -18,6 +18,7 @@ import { OPPONENT_DECKS } from '../opponents';
 import { chooseAction, chooseSetupAction } from './bot';
 import { holds, matches } from './conditions';
 import { festivalLead } from './strategy/festivalLead';
+import { bestKoLine, koLines } from './strategy/festivalLines';
 
 const grass = basicEnergyOf('Grass')!.id;
 const plain: CardDef = {
@@ -322,6 +323,24 @@ describe('Festival Lead bot', () => {
       expect(action.type === 'UseTrainer' && CARD_DB[action.cardId].name).toBe('Secret Box');
     });
 
+    it("Lillie's with Gladion's in hand: played while setting up, never once 2 Thwackey and 2 Festival Leads are out", () => {
+      const thwackey = () => makeMon(cardNamed('Thwackey'));
+      const first = (bench: ReturnType<typeof makeMon>[]) => {
+        let st = withActive(
+          own(game(990, 990)),
+          'player',
+          makeMon(cardNamed('Dipplin'), { energyCards: [grass] }),
+        );
+        st = withBench(st, 'player', bench);
+        st = withHand(st, 'player', named("Lillie's Determination", "Gladion's Final Battle"));
+        const action = chooseAction(st, 'player');
+        return action.type === 'UseTrainer' ? CARD_DB[action.cardId].name : action.type;
+      };
+      const goldeen = makeMon(cardNamed('Goldeen'));
+      expect(first([thwackey(), goldeen])).toBe("Lillie's Determination");
+      expect(first([thwackey(), thwackey(), goldeen])).not.toBe("Lillie's Determination");
+    });
+
     it("plays Festival Grounds before Lillie's, Poffin before Bug Catching Set, and saves Lana's Aid for 3 cards", () => {
       const first = (hand: string[], discard: string[] = []) => {
         let st = withActive(own(game(990, 990)), 'player', makeMon(cardNamed('Rellor')));
@@ -479,5 +498,105 @@ describe('Festival Lead bot', () => {
       expect(benched(true)).toEqual(['Rellor']);
       expect(benched(false)).toEqual(['Shaymin']);
     });
+  });
+
+  it('koLines matches the Knock Out table (docs/ai/festival-lead-ko-table.md)', () => {
+    const has = (
+      hp: number,
+      ex: boolean,
+      attacker: string,
+      bench: number,
+      bangle: boolean,
+      supporter: string | null,
+    ) =>
+      koLines(hp, ex).some(
+        (l) =>
+          l.attacker === attacker &&
+          l.bench === bench &&
+          l.bangle === bangle &&
+          l.supporter === supporter &&
+          l.grounds,
+      );
+    const G = "Gladion's Final Battle";
+    // 340 ex: Dipplin 3 Bench with Gladion's + Bangle, 5 Bench with Gladion's, Seaking with both.
+    expect(has(340, true, 'Dipplin', 3, true, G)).toBe(true);
+    expect(has(340, true, 'Dipplin', 5, false, G)).toBe(true);
+    expect(has(340, true, 'Seaking', 0, true, G)).toBe(true);
+    // Never: 5 Bench Kieran + Bangle (320), 4 Bench Gladion's (320), Seaking Gladion's (280), and nothing without Grounds.
+    expect(has(340, true, 'Dipplin', 5, true, 'Kieran')).toBe(false);
+    expect(has(340, true, 'Dipplin', 4, false, G)).toBe(false);
+    expect(has(340, true, 'Seaking', 0, false, G)).toBe(false);
+    expect(koLines(340, true).some((l) => !l.grounds)).toBe(false);
+    // 320 ex (Dragapult): Kieran + Bangle at 5 Bench and Gladion's at 4 Bench now get there.
+    expect(has(320, true, 'Dipplin', 5, true, 'Kieran')).toBe(true);
+    expect(has(320, true, 'Dipplin', 4, false, G)).toBe(true);
+    // A non-ex: Bangle and Kieran are never listed; Dipplin 3 Bench kills 120.
+    expect(koLines(120, false).some((l) => l.bangle || l.supporter === 'Kieran')).toBe(false);
+    expect(has(120, false, 'Dipplin', 3, false, null)).toBe(true);
+    // Cheapest first: 120 non-ex needs no more pieces than Dipplin 3 Bench + Grounds.
+    expect(koLines(120, false)[0].grounds).toBe(true);
+  });
+
+  it('bestKoLine picks the cheapest line the cards left can complete and lists what it lacks', () => {
+    const [dipplin, gladion, bangle, grounds] = [
+      'Dipplin',
+      "Gladion's Final Battle",
+      'Brave Bangle',
+      'Festival Grounds',
+    ].map((name) => cardNamed(name).id);
+    const ex = CARD_LIST.find(
+      (c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic') && c.tags?.includes('ex'),
+    )!;
+    let state = withActive(mainState(), 'bot', makeMon({ ...ex, hp: 340, weakness: undefined }));
+    state = withActive(state, 'player', makeMon(CARD_DB[dipplin]));
+    state = withBench(state, 'player', [makeMon(plain), makeMon(plain), makeMon(plain)]);
+    state = withHand(state, 'player', [gladion, bangle]);
+    state.players.player.deck = [
+      grounds,
+      ...state.players.player.deck.filter((id) => id !== grounds),
+    ];
+    const planned = bestKoLine(state, 'player')!;
+    // 340 ex, Dipplin Active with 3 Bench: Gladion's + Bangle, Grounds the one find. Bench is full enough, the pieces are in hand.
+    expect(planned.line).toMatchObject({
+      attacker: 'Dipplin',
+      bench: 3,
+      bangle: true,
+      supporter: "Gladion's Final Battle",
+      grounds: true,
+    });
+    expect(planned.finds).toBe(1);
+    expect(planned.missing.map((m) => [m.piece, m.from])).toEqual(
+      expect.arrayContaining([
+        ['grounds', 'deck'],
+        ['bangle', 'hand'],
+        ['supporter', 'hand'],
+      ]),
+    );
+    // Groove completes it: only Grounds is missing, so Groove looks for Grounds (and the held pieces are not searched).
+    expect(holds(state, 'player', festivalLead, { koLineNeeds: 'Festival Grounds' })).toBe(true);
+    expect(holds(state, 'player', festivalLead, { koLineNeeds: 'Brave Bangle' })).toBe(false);
+    // A Bench of 1: Poffin in hand fills the 2 missing slots from the deck's small Basics, for no find.
+    const poffin = cardNamed('Buddy-Buddy Poffin').id;
+    const applin = cardNamed('Applin').id;
+    const short = structuredClone(state);
+    short.players.player.bench = short.players.player.bench.slice(0, 1);
+    short.players.player.hand = [gladion, bangle, poffin];
+    short.players.player.deck = [grounds, applin, applin, ...short.players.player.deck];
+    const filled = bestKoLine(short, 'player')!;
+    expect(filled.line).toMatchObject({ attacker: 'Dipplin', bench: 3 });
+    expect(filled.finds).toBe(1);
+    expect(filled.missing).toContainEqual({
+      card: 'Buddy-Buddy Poffin',
+      piece: 'bench',
+      from: 'hand',
+      count: 2,
+    });
+    // No Poffin and no Basic to bench: the 2 slots can't be filled, and Seaking has no Goldeen to evolve from.
+    short.players.player.hand = [gladion, bangle];
+    expect(bestKoLine(short, 'player')).toBeNull();
+    // No Gladion's anywhere (Prized or discarded): the 3 Bench line is out; Bench-5 Kieran lines do not reach 340 either.
+    state.players.player.hand = state.players.player.hand.filter((id) => id !== gladion);
+    state.players.player.deck = state.players.player.deck.filter((id) => id !== gladion);
+    expect(bestKoLine(state, 'player')).toBeNull();
   });
 });

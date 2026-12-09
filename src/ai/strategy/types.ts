@@ -114,6 +114,11 @@ export type Condition =
    * attack alone wouldn't.
    */
   | { lastCardTakesPrizes: CardName }
+  /**
+   * The cheapest Festival Lead Knock Out line (`bestKoLine`) lacks this card and nothing else from the deck: finding it
+   * completes the line. Held pieces and Bench slots don't count.
+   */
+  | { koLineNeeds: CardName }
   /** As `lastCardTakesPrizes`, with a copy in the deck counting too (Secret Box can fetch it). */
   | { lastCardFindable: CardName }
   /**
