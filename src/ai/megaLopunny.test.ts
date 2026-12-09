@@ -51,6 +51,40 @@ describe('Mega Lopunny: Gale Thrust pivots', () => {
     expect(choosePromotion(state, 'bot')).toMatchObject({ benchIndex: back });
   });
 
+  it('benches a held Fan Rotom before Poffin on its first turn', () => {
+    const state = game(mon('Psyduck'), [mon('Snorunt')]);
+    state.turnNumber = 1;
+    const hand = withHand(state, 'bot', [named('Buddy-Buddy Poffin'), named('Fan Rotom')]);
+    expect(chooseAction(hand, 'bot')).toMatchObject({
+      type: 'PlayBasicToBench',
+      cardId: named('Fan Rotom'),
+    });
+  });
+
+  it('takes Fan Rotom with its first-turn Poffin', () => {
+    let state = game(mon('Psyduck'), []);
+    state.turnNumber = 1;
+    state = withHand(state, 'bot', [named('Buddy-Buddy Poffin')]);
+    state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === 'Mega Lopunny')!.cards;
+    state = applyAction(state, chooseAction(state, 'bot'));
+    state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.bench.map((p) => p.card.name)).toContain('Fan Rotom');
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseAbility' });
+  });
+
+  it('leaves Fan Rotom in the deck under Watchtower with no Battle Cage', () => {
+    let state = game(mon('Psyduck'), []);
+    state.turnNumber = 1;
+    state.stadium = named("Team Rocket's Watchtower");
+    state.stadiumOwner = 'player';
+    state = withHand(state, 'bot', [named('Buddy-Buddy Poffin')]);
+    state.players.bot.deck = OPPONENT_DECKS.find((d) => d.name === 'Mega Lopunny')!.cards;
+    state = applyAction(state, chooseAction(state, 'bot'));
+    state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.bench.length).toBeGreaterThan(0);
+    expect(state.players.bot.bench.map((p) => p.card.name)).not.toContain('Fan Rotom');
+  });
+
   it('never Teleports a lone Active Abra away (that loses the game)', () => {
     const state = game(mon('Abra', { card: CARD_DB['TWM-80'] }), []);
     expect(chooseAction(state, 'bot')).not.toMatchObject({ type: 'UseAbility' });

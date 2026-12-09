@@ -792,3 +792,8 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 
 - **Eelektrik (Dynamotor):** a Special Energy provides its type only while attached, so Voltaic Lightning Energy in the
   discard pile is not a "[L] Energy card" and only Basic [L] Energy can be attached. Source: owner decision (2026-12-07).
+
+## "From your hand to evolve" Abilities
+
+- An evolution out of the deck (Grand Tree, Salvatore) offers no such Ability (Heave-Ho Catcher, Psychic Draw);
+  Rare Candy plays the card from the hand, so it does. Source: the Abilities' card text.

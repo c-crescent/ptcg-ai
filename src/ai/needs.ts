@@ -30,6 +30,9 @@ export const HITS_BENCH =
   /damage to (each of )?(\d of )?your opponent's (Benched )?Pokémon|damage to each of your opponent's|damage to each Benched Pokémon|damage to that Pokémon/;
 
 const NEEDS: Record<string, Need> = {
+  // Fan Call, first turn only: benched ahead of Poffin and Ultra Ball, whose searches are wider than its own.
+  'Fan Rotom': (state, me) => state.turnNumber <= 2 && !inPlayNamed(state, me, 'Fan Rotom'),
+
   // Last-Ditch Catch fetches a Supporter: for one to set up with when there's none in hand, or the gust that
   // wins the game.
   'Meowth ex': (state, me) => {

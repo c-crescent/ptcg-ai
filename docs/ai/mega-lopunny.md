@@ -19,6 +19,7 @@ From the bootstrap Q&A (2026-12-08). The deck list is `src/opponents/decks/Mega 
 ## Pokémon
 - Starting Active: Dunsparce, Fan Rotom, Abra, Psyduck, Snorunt, Buneary. ⚠️ Selectors go by name, so the bot can't prefer the TEF Dunsparce (retreat 0) over JTG.
 - Fan Call: 1 Buneary + 2 Dunsparce. ✅ search `from: ['Fan Call']`
+- Fan Call goes first: a held Fan Rotom is benched on the first turn (`needs.ts`), and with none in play Poffin takes it, unless Watchtower is up with no Battle Cage to replace it. ✅
 - Dudunsparce ex only against 3+ opposing ex in play. ⚠️ `evolve` priority + `holdBenchEvolution` (Bench only: an Active Dunsparce can still become the ex)
 - Run Away Draw: as the Lopunny pivot (`pivotStep`), or when the hand is short (setting up or no attack). Keep one Dudunsparce in play, unless nothing can attack, and never draw down to a lone Pokémon. Not with 8 or fewer cards in the deck, unless the pivot takes a Prize. ✅ "Hand short" is approximated as `settingUp` or `canAttack: false`
 - Psyduck: benched only against self-KO Abilities (Dusclops, Dusknoir, Magneton). Otherwise it's discard fodder. ✅ benchOnly + discard

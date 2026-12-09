@@ -965,6 +965,21 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     );
     if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
   }
+  if (choice.handler === 'grandTree') {
+    // The Knock Out that Grand Tree was used for comes first, then any Basic it costs nothing on.
+    const slots = choice.options.map((option) => (option.kind === 'pokemon' ? option.slot : null));
+    const { active, bench } = state.players[me];
+    const knocksOut = slots.findIndex((slot) => {
+      if (slot === null) return false;
+      const basic = (slot === 'active' ? active! : bench[slot]).card.name;
+      return treeKnocksOut(state, me, slot, basic);
+    });
+    const index =
+      knocksOut >= 0
+        ? knocksOut
+        : slots.findIndex((slot) => slot !== null && !treeWastes(state, me, slot));
+    if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
+  }
   if (choice.handler === 'janineSecretArt') return janinePicks(state, me, choice);
   if (choice.handler === 'attachFromDiscard' && choice.source === "N's PP Up") {
     // Onto whoever then has a Knock Out (see koPlan.ts); otherwise the plan's own pick, below.
@@ -2013,6 +2028,89 @@ export function powerFirst(state: GameState, me: PlayerId): Action | null {
  * A retreat pays with Basic Energy first, Psychic before the other types (Night Stretcher and the like get it back
  * later), and keeps Special Energy on when it can.
  */
+/**
+ * Grand Tree evolves from the deck, so a last-stage Pokemon whose Ability needs playing from the hand (Hariyama's
+ * Heave-Ho Catcher) loses it for good: the bot doesn't evolve that Basic this way, unless that makes a Knock Out.
+ */
+function treeWastes(state: GameState, me: PlayerId, slot: 'active' | number): boolean {
+  const { active, bench } = state.players[me];
+  const basic = (slot === 'active' ? active! : bench[slot]).card.name;
+  const stage1 = state.players[me].deck
+    .map((id) => CARD_DB[id])
+    .filter((card) => card.evolvesFrom === basic);
+  return (
+    stage1.length > 0 &&
+    stage1.every(
+      (card) =>
+        card.abilities?.some((a) => /from your hand to evolve/i.test(a.effect)) &&
+        !CARD_LIST.some((next) => next.evolvesFrom === card.name),
+    ) &&
+    !treeKnocksOut(state, me, slot, basic)
+  );
+}
+
+/**
+ * Whether evolving this Basic with Grand Tree makes a better Knock Out (a win, or more Prizes) than there is now. Not with the evolution in hand (that way keeps
+ * the Ability).
+ */
+function treeKnocksOut(
+  state: GameState,
+  me: PlayerId,
+  slot: 'active' | number,
+  basic: string,
+): boolean {
+  const { hand, deck } = state.players[me];
+  const evolves = (id: string) => CARD_DB[id].evolvesFrom === basic;
+  if (hand.some(evolves)) return false;
+  // As things stand once the Stadium is used and this Basic is chosen (asked at either step).
+  let next = state.pendingChoice ? state : applyAction(state, { type: 'UseStadium', player: me });
+  if (next.pendingChoice) {
+    const pick = next.pendingChoice.options.findIndex(
+      (option) => option.kind === 'pokemon' && option.slot === slot,
+    );
+    if (pick < 0) return false;
+    next = applyAction(next, { type: 'ResolveChoice', player: me, picks: [pick] });
+  }
+  next = applyAction(next, { type: 'ResolveSearch', player: me, picks: [deck.findIndex(evolves)] });
+  // (The Stage 2 search that follows finds nothing for a last stage.)
+  if (next.pendingSearch) {
+    next = applyAction(next, { type: 'ResolveSearch', player: me, picks: [] });
+  }
+  const before = { ...state, pendingChoice: null };
+  if (next.pendingSearch) return false;
+  const now = bestLine(before, me);
+  const then = bestLine(next, me);
+  return !!then && ((then.wins && !now?.wins) || then.prizes > (now?.prizes ?? 0));
+}
+
+/** Where the Basics Grand Tree could evolve now are. */
+function treeSlots(state: GameState, me: PlayerId): ('active' | number)[] {
+  const { active, bench, deck } = state.players[me];
+  return [active, ...bench].flatMap((p, index) =>
+    p &&
+    p.evolvedFrom.length === 0 &&
+    p.turnPlayed < state.turnNumber &&
+    deck.some((id) => CARD_DB[id].evolvesFrom === p.card.name)
+      ? [index === 0 ? ('active' as const) : index - 1]
+      : [],
+  );
+}
+
+/** Whether some Basic in play is worth Grand Tree. */
+const treeWorthIt = (state: GameState, me: PlayerId): boolean =>
+  treeSlots(state, me).some((slot) => !treeWastes(state, me, slot));
+
+/** Grand Tree ahead of the Knock Out already there, when evolving first makes a better one. */
+function treeFirst(state: GameState, me: PlayerId): Action | null {
+  if (stadiumEffectName(state) !== 'Grand Tree') return null;
+  if (stadiumEffectUnavailableReason(state, me) !== null) return null;
+  const { active, bench } = state.players[me];
+  const better = treeSlots(state, me).some((slot) =>
+    treeKnocksOut(state, me, slot, (slot === 'active' ? active! : bench[slot]).card.name),
+  );
+  return better ? { type: 'UseStadium', player: me } : null;
+}
+
 /** Stadium effects the bot never uses: they lose cards (Prism Tower, Mystery Garden), end the turn (Lumiose City) or move the Active (Surfing Beach). */
 const BOT_SKIPS_STADIUM = new Set([
   'Academy at Night',
@@ -2082,6 +2180,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   const leaves = vernierPlay(state, me, plan, () => bestLine(state, me)?.prizes ?? 0);
   if (leaves) return leaves;
+
+  const tree = treeFirst(state, me);
+  if (tree) return tree;
 
   // The best Knock Out of the turn, before anything is spent or discarded that it needs.
   const drawing = plan ? drawThenSwitch(state, me, plan) : null;
@@ -2177,6 +2278,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (
     stadiumEffectName(state) &&
     !BOT_SKIPS_STADIUM.has(stadiumEffectName(state)!) &&
+    (stadiumEffectName(state) !== 'Grand Tree' || treeWorthIt(state, me)) &&
     stadiumEffectUnavailableReason(state, me) === null &&
     !drainsDeck(state, me, { type: 'UseStadium', player: me })
   ) {
@@ -2591,7 +2693,9 @@ function drawerLeaves(state: GameState, me: PlayerId, plan: DeckStrategy): Actio
   const survives = (p: PokemonInPlay) => threatTo(state, me, p) < remainingHp(p, state);
   // A drawer that holds out steps aside only for a Pokemon that holds out too (not a powered-up Slowpoke).
   const open = bench.flatMap((p, i) =>
-    retreatUnavailableReason(state, me, i) === null && (!survives(active) || survives(p)) ? [i] : [],
+    retreatUnavailableReason(state, me, i) === null && (!survives(active) || survives(p))
+      ? [i]
+      : [],
   );
   if (open.length === 0) return null;
   const best = open.reduce((a, i) =>

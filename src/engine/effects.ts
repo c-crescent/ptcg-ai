@@ -2825,7 +2825,6 @@ export function evolveInPlay(
   pokemon.turnPlayed = state.turnNumber;
   pokemon.movedActiveTurn = undefined;
   clearStatus(pokemon, stadiumName(state) === 'Dizzying Valley');
-  evolveHook?.(state, player, slot);
 }
 
 /**
@@ -3947,13 +3946,10 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       );
       if (!pokemon || pick.kind !== 'hand') return;
       owner.hand.splice(pick.index, 1);
-      evolveInPlay(
-        state,
-        choice.player,
-        (choice.data?.slot ?? 'active') as 'active' | number,
-        pick.cardId,
-        'Rare Candy',
-      );
+      const slot = (choice.data?.slot ?? 'active') as 'active' | number;
+      evolveInPlay(state, choice.player, slot, pick.cardId, 'Rare Candy');
+      // Only from the hand: an evolution out of the deck (Grand Tree, Salvatore) offers no such Ability.
+      evolveHook?.(state, choice.player, slot);
     },
   },
 

@@ -54,6 +54,22 @@ const PIVOT_SEARCH: Preference[] = [
   },
 ];
 
+/** The user: on turn 1 with no Fan Rotom yet, Poffin benches it first, so Fan Call fetches the rest. */
+const POFFIN_ROTOM: Preference = {
+  card: 'Fan Rotom',
+  from: ['Buddy-Buddy Poffin'],
+  first: true,
+  upTo: 1,
+  when: {
+    all: [
+      { turn: { max: 1 } },
+      { count: 'Fan Rotom', in: 'play', max: 0 },
+      // Watchtower switches Fan Call off, unless Battle Cage is there to replace it.
+      { any: [{ not: { stadium: "Team Rocket's Watchtower" } }, { canPlay: 'Battle Cage' }] },
+    ],
+  },
+};
+
 /** The draw from Run Away Draw is safe: the deck keeps more than 8 cards. */
 const deckCanDraw: Condition = { count: {}, in: 'deck', min: 9 };
 
@@ -115,6 +131,7 @@ const lopunnyMain: DeckStrategy = {
     // A fresh Lopunny promoted on our own turn (after Run Away Draw or Teleporter) gets Gale Thrust's 170.
     promote: [{ card: LOPUNNY }, { card: FROSLASS }],
     search: [
+      POFFIN_ROTOM,
       // The user: Fan Call takes 1 Buneary and 2 Dunsparce.
       { card: 'Buneary', from: ['Fan Call'], first: true, upTo: 1 },
       { card: 'Dunsparce', from: ['Fan Call'], first: true, upTo: 2 },
@@ -310,6 +327,7 @@ const froslassMain: DeckStrategy = {
     ],
     promote: [{ card: FROSLASS }, { card: LOPUNNY }],
     search: [
+      POFFIN_ROTOM,
       { card: 'Snorunt', from: ['Fan Call'], first: true, upTo: 1 },
       { card: 'Dunsparce', from: ['Fan Call'], first: true, upTo: 2 },
       ...PIVOT_SEARCH,
