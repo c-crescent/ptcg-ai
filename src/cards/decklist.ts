@@ -116,8 +116,12 @@ interface Match {
   guessed: boolean;
 }
 
+/** Set codes exports use that the card data spells another way (the Scarlet & Violet promos). */
+const SET_ALIASES: Record<string, string> = { 'PR-SV': 'SVP', PRSV: 'SVP' };
+
 /** The card a name (and printing, when the line gives one) stands for. */
-function findCard(name: string, set?: string, number?: string): Match | null {
+function findCard(name: string, listedSet?: string, number?: string): Match | null {
+  const set = listedSet && (SET_ALIASES[listedSet] ?? listedSet);
   const key = nameKey(name);
   const printing = set && number ? CARD_DB[`${set}-${number}`] : undefined;
   if (printing && nameKey(printing.name) === key) {

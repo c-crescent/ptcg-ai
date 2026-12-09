@@ -22,6 +22,7 @@ import type { CardDef, GameState, PlayerId } from './types';
 
 const fire = basicEnergyOf('Fire')!;
 const lightning = basicEnergyOf('Lightning')!;
+const darkness = basicEnergyOf('Darkness')!;
 const metal = basicEnergyOf('Metal')!;
 const other = (id: PlayerId): PlayerId => (id === 'player' ? 'bot' : 'player');
 
@@ -314,7 +315,7 @@ describe('attacks', () => {
   });
 
   it('Call for Family: the search comes first, and the turn ends once it is answered', () => {
-    const { state, attacker } = setup('Drilbur', 'Call for Family', [fire.id]);
+    const { state, attacker } = setup('Toxel', 'Call for Family', [darkness.id]);
     const basics = CARD_LIST.filter((c) => isBasicPokemon(c)).slice(0, 3);
     state.players.player.deck = basics.map((c) => c.id);
     let after = attack(state, 'Call for Family', attacker);
