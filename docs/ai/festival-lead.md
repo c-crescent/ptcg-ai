@@ -1,0 +1,50 @@
+# Festival Lead: bot assumptions
+
+From the bootstrap Q&A (2026-12-09). The deck list is `src/opponents/decks/Festival Lead.txt`. The plan is
+`src/ai/strategy/festivalLead.ts`. **Status**: ✅ in the plan, ⚠️ partly, ❌ needs new bot code. Not tuned yet: a
+20-game smoke (not a measurement) won 0 vs Mega Lucario and 5 vs Mega Excadrill.
+
+## Core loop
+| # | Assumption | Status |
+|---|---|---|
+| 1 | Dipplin (Do the Wave, 20 per Benched Pokémon) is the main attacker, aiming at a one-hit Knock Out. Seaking and Goldeen are secondary. | ✅ attackers |
+| 2 | Go first. | ✅ goFirst |
+| 3 | A Festival Lead Pokémon (Dipplin, Goldeen, Seaking) stays Active so Thwackey's Boom Boom Groove runs every turn. | ⚠️ promotion order only; nothing forces a Lead Active when only Thwackey/Grookey can be |
+| 4 | Dipplin never retreats; it is replaced after a Knock Out. Goldeen, Seaking and Thwackey may retreat. | ✅ `noRetreat` (bot.ts `greedyAction`) |
+| 5 | Goldeen starts Active when it can; it carries the Air Balloon and is promoted after Dipplin falls. | ✅ setupActive, attach |
+| 6 | Going second, the Dragon Applin (TWM 126, Find a Friend) starts. | ✅ `{ attack: 'Find a Friend' }` selector |
+| 7 | Board: 3 Thwackey, 2 Festival Lead lines, Shaymin (Slowking, Mega Excadrill, other decks) or Rabsca (Dragapult, or Shaymin Prized). | ✅ board, benchOnly. Shaymin Prized (in the Prize cards) is read by elimination, as a player would: it is in no zone the bot can see (hand, play, deck, discard pile); the bot never looks at its Prize cards |
+| 8 | Fill the Bench only when this turn's Do the Wave needs it for a Knock Out. | ✅ `benchForKnockOut` with `minPrizes: 1` (koPlan.ts), Dipplin Active. The board plan still benches what it wants first |
+
+## Festival Grounds
+Only when a second attack adds a Prize (two hits Knock Out the Active, or a Knock Out then a second on the promoted
+Pokémon), or to replace a harmful Stadium (Legendary Pyroduct). Never for its Special Condition cover. ✅
+`secondAttackAdds` (conditions.ts), `uses`. Switch `festivalGroundsEarly` plays it as soon as a Lead is Active.
+
+## Boom Boom Groove search order
+Thwackey for every settled Grookey with none in hand, the first Dipplin line, Energy, Festival Grounds, what the
+Knock Out needs (Brave Bangle, Boss's Orders, Kieran, Gladion's: `knocksOutWith`), then Poffin, Lillie's, Air Balloon. ✅
+
+## Trainers
+- Boss's Orders, Kieran and Gladion's Final Battle are Supporters: one a turn, only for a Knock Out. ✅ `forKnockOut`
+- Brave Bangle goes on Dipplin or Seaking against an Active ex. ⚠️ approximates "needed for the Knock Out"
+- Gladion's must be the last card in hand: the hand is played out, then Ultra Ball discards the last 2 and finds nothing,
+  then Gladion's (Secret Box when the hand is 5: it discards 3). ✅ `lastCardTakesPrizes` (Gladion's alone would take a Prize the attack doesn't), `lastCard` (bot.ts: the
+  search takes nothing, Ultra Ball skips the spare-cards and finds-nothing holds), Ultra Ball `uses` (exactly Gladion's,
+  Ultra Ball and 2 more cards, Energy attached). ⚠️ Only that exact 4-card hand; a bigger hand of unplayable cards isn't emptied
+- Secret Box also fetches Gladion's (a Supporter), the chain's start: with Gladion's still in the deck and exactly Secret Box
+  plus 3 other cards in hand, it discards 3 and takes Gladion's alone, which is then the last card. Groove finds the Secret Box
+  at 3 cards. ✅ `ROUTES` (`fetch`), `lastCardFindable`, search `from: ['Secret Box']`, tested. It takes more than Gladion's, one card per kind
+  and only what will be played out before it: Brave Bangle (Dipplin Active vs an Active ex, no Bangle in play), Festival Grounds
+  (when `groundsWanted`), Buddy-Buddy Poffin (room on the Bench), Poké Pad for a Dipplin to evolve into. What the Knock Out still lacks
+  (Energy) comes from Groove after it. The route's Knock Out check counts a Brave Bangle (in hand, or fetched) on the Active;
+  not Poffin's extra Bench or Grounds' second attack
+- Groove can find the outlet: with Gladion's in hand and the hand one card short of an outlet's size (3 for Ultra Ball, 4 for
+  Secret Box), Groove searches it first, then it trims. ✅ `search` (`outletWanted`), Secret Box `uses`, tested
+- Groove after Gladion's, for what the Knock Out still needs, except when it would find that outlet: switch `festivalGrooveAfterGladion` (Thwackey never while Gladion's
+  alone would take a Prize). Off: Groove runs when the usual order reaches it
+- Discards by matchup: the unused Rabsca/Rellor or Shaymin, the 4th Thwackey, Lillie's once set up. ✅
+- Seaking's Rapid Draw only for a Knock Out or a short Bench. ✅
+
+## Left for tuning
+Whether Groove waits for Gladion's (the switch), and an Ultra Ball hand bigger than 4 cards. Use the `tuning-method` skill.

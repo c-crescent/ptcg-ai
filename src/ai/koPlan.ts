@@ -341,7 +341,8 @@ function patchedLines<T extends Position>(position: T, me: PlayerId): T[] {
 export function patchStep(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
   if (choice?.source !== 'Wondrous Patch') return null;
-  if (choice.handler !== 'wondrousPatchEnergy' && choice.handler !== 'attachFromDiscard') return null;
+  if (choice.handler !== 'wondrousPatchEnergy' && choice.handler !== 'attachFromDiscard')
+    return null;
   const card = CARD_LIST.find((c) => c.name === 'Wondrous Patch')!.id;
   const side = state.players[me];
   const before: GameState = {
@@ -409,7 +410,9 @@ function positions(
     );
     if (wanted.length > 0 && holds(state, me, plan, benching.when)) {
       // Each level benches one more, in the order of `wanted` (so each set is tried once).
-      let level: { state: GameState; steps: Action[]; from: number }[] = [{ state, steps: [], from: 0 }];
+      let level: { state: GameState; steps: Action[]; from: number }[] = [
+        { state, steps: [], from: 0 },
+      ];
       for (let depth = 0; depth < (benching.upTo ?? 1); depth++) {
         const deeper: typeof level = [];
         for (const base of level) {
@@ -422,7 +425,13 @@ function positions(
             const next = after(base.state, action);
             if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) continue;
             const steps = [...base.steps, action];
-            evolved.push({ state: next, steps, cost: 1.5 * steps.length, heave: heaved, benched: true });
+            evolved.push({
+              state: next,
+              steps,
+              cost: 1.5 * steps.length,
+              heave: heaved,
+              benched: true,
+            });
             deeper.push({ state: next, steps, from: index });
           }
         }
@@ -929,6 +938,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     log: [],
   };
   const ease = targetEase(state, me);
+  const minBenchedPrizes = planFor(state, me)?.benchForKnockOut?.minPrizes ?? 2;
   // A key-attack deck (Dragapult) doesn't move a Pokemon on the way to its key attacker (Dreepy, Drakloak) into the
   // Active Spot for a Knock Out short of the game: the opponent Knocks it Out back, and the line and the Energy on
   // it are lost (the user's game, seed 98192930: Drakloak retreated into for Dragon Headbutt on a Dunsparce). The
@@ -1018,7 +1028,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     for (const { position: at, results } of tried) {
       for (const { slot, prizes, wins } of results) {
         if (prizes === 0) continue;
-        if (!wins && at.benched && prizes < 2) continue;
+        if (!wins && at.benched && prizes < minBenchedPrizes) continue;
         if (!wins && (exposes(at.state) || misplaces(at.steps))) continue;
         const used: (GustSource | null)[] = slot === 'active' ? [null] : sources;
         for (const source of used) {

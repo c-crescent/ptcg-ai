@@ -84,6 +84,12 @@
       "profile": "standard",
       "instructions": [],
       "params": {}
+    },
+    {
+      "deckName": "Festival Lead",
+      "profile": "standard",
+      "instructions": [],
+      "params": {}
     }
   ]
 }

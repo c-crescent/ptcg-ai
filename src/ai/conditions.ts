@@ -7,7 +7,13 @@ import { pumpDoubleKnockOut } from './box';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { retreatShortfall } from './moves';
 import { benchNeedsEnergy, boardRecovery, energyGoal, isLateGame, planFor } from './plan';
-import { energySetsUpKnockOut, settingUp, usableAttacks, gustTarget } from './situation';
+import {
+  energySetsUpKnockOut,
+  gustTarget,
+  lastCardTakesPrizes,
+  settingUp,
+  usableAttacks,
+} from './situation';
 import { attackOutcome } from './outcome';
 import { bestLine } from './koPlan';
 import { listKnown, threatCards } from './knowledge';
@@ -22,6 +28,7 @@ import {
 import { isTera } from '../engine/passives';
 import { couldKnockOut, savedByHealing, threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
+import { estimateAttackDamage } from '../engine/effects';
 import { accelerationAttacks, keyRecovery } from './keyAttack';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { CardKind, CardSelector, Condition, DeckStrategy, Range } from './strategy/types';
@@ -62,7 +69,8 @@ export function matches(plan: DeckStrategy, selector: CardSelector, cardId: stri
         (selector.hp.max === undefined || card.hp <= selector.hp.max))) &&
     (selector.ability === undefined || !!card.abilities?.length === selector.ability) &&
     (selector.tera === undefined || isTera(card) === selector.tera) &&
-    (selector.weakness === undefined || card.weakness === selector.weakness)
+    (selector.weakness === undefined || card.weakness === selector.weakness) &&
+    (selector.attack === undefined || !!card.attacks?.some((a) => a.name === selector.attack))
   );
 }
 
@@ -100,6 +108,9 @@ export const SUPPORTED = [
   'listKnown',
   'goingFirst',
   'attacksTwice',
+  'secondAttackAdds',
+  'lastCardTakesPrizes',
+  'lastCardFindable',
   'settingUp',
   'benchHasRoom',
   'drawComing',
@@ -158,6 +169,29 @@ function attacksTwice(state: GameState, me: PlayerId): boolean {
       card.abilities?.some((ability) => TWICE.test(ability.effect)) ||
       card.attacks?.some((attack) => TWICE.test(attack.text ?? '')),
   );
+}
+
+/**
+ * Festival Lead: a second attack takes a Prize the first doesn't. The best attack the Active has now (the Energy is
+ * attached): twice its damage Knocks Out the Active, or once Knocks it Out and the Pokemon the opponent promotes
+ * (the one with the most HP left) takes the second too. Weakness on the promoted one is not counted.
+ */
+function secondAttackAdds(state: GameState, me: PlayerId): boolean {
+  const active = state.players[me].active;
+  const target = state.players[other(me)].active;
+  if (!active || !target || !active.card.abilities?.some((a) => a.name === 'Festival Lead'))
+    return false;
+  const damage = Math.max(
+    0,
+    ...usableAttacks(state, me, false).map((entry) =>
+      estimateAttackDamage(state, me, entry, 'active'),
+    ),
+  );
+  const left = remainingHp(target, state);
+  if (damage <= 0) return false;
+  if (damage < left) return 2 * damage >= left;
+  const bench = state.players[other(me)].bench;
+  return bench.length > 0 && damage >= Math.max(...bench.map((p) => remainingHp(p, state)));
 }
 
 /** Whether a Pokemon of this name can use its activated Ability now. */
@@ -329,6 +363,11 @@ export function holds(
   if ('stadium' in when)
     return (state.stadium ? CARD_DB[state.stadium].name : null) === when.stadium;
   if ('attacksTwice' in when) return attacksTwice(state, me) === when.attacksTwice;
+  if ('lastCardFindable' in when)
+    return lastCardTakesPrizes(state, me, when.lastCardFindable, true);
+  if ('lastCardTakesPrizes' in when)
+    return lastCardTakesPrizes(state, me, when.lastCardTakesPrizes);
+  if ('secondAttackAdds' in when) return secondAttackAdds(state, me) === when.secondAttackAdds;
   if ('itemsLocked' in when)
     return (handLockReason(state, me, 'Item') !== null) === when.itemsLocked;
   if ('goingFirst' in when) return (state.firstPlayer === me) === when.goingFirst;

@@ -179,6 +179,7 @@ import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
 import {
   DISCARD_COST,
   gustTarget,
+  lastCardTakesPrizes,
   stallGust,
   purposesOf,
   trainerPriority,
@@ -513,6 +514,19 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   );
   if (forLine) return { type: 'ResolveSearch', player: me, picks: [forLine.index] };
   const { max, min } = searchLimits(state, search);
+  // The deck's last card (Gladion's Final Battle) is the only one left in the hand: a find would stop it being played.
+  const lastCard = planFor(state, me)?.lastCard;
+  const hand = state.players[me].hand;
+  if (
+    lastCard &&
+    min === 0 &&
+    search.destination === 'hand' &&
+    hand.length === 1 &&
+    CARD_DB[hand[0]].name === lastCard &&
+    lastCardTakesPrizes(state, me, lastCard)
+  ) {
+    return { type: 'ResolveSearch', player: me, picks: [] };
+  }
   // A dead search played onto the Bench takes nothing. One to the hand (burned before a shuffle) still takes
   // the best card it finds: a card in hand is never worse than one left in the deck (a Hariyama for a Benched
   // Makuhita, a spare Energy), and a shuffle of the hand only puts it back.
@@ -951,7 +965,10 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   const stacking = stackChoice(state, me, choice);
   if (stacking) return stacking;
   const switching =
-    switchStep(state, me) ?? stretchStep(state, me) ?? patchStep(state, me) ?? solarChoice(state, me);
+    switchStep(state, me) ??
+    stretchStep(state, me) ??
+    patchStep(state, me) ??
+    solarChoice(state, me);
   if (switching) return switching;
   const recovering = planFor(state, me);
   if (choice.source === 'Night Stretcher' && recovering?.recover) {
@@ -1475,7 +1492,8 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   // Prizes first (Fezandipiti ex included; part of +0.6 against Mega Lucario, see `stranded`).
   // `benchWhenAlone`: only an Active the opponent Knocks Out next turn.
   const doomed =
-    !!player.active && threatNextTurn(state, me, player.active) >= remainingHp(player.active, state);
+    !!player.active &&
+    threatNextTurn(state, me, player.active) >= remainingHp(player.active, state);
   const lone = plan.keyAttack || plan.trimOwnStadium || (plan.benchWhenAlone && doomed);
   if (!found && lone && player.bench.length === 0 && state.phase === 'main') {
     return basics
@@ -1487,7 +1505,12 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
 
 /** Whether attaching this Energy to the Active would get it a Knock Out now. */
 /** An attachment onto a Pokemon the plan gives no Energy (`noEnergy`: Slowking's Kangaskhan): not made. */
-function noEnergyFor(state: GameState, me: PlayerId, plan: DeckStrategy | null, action: Action | null): boolean {
+function noEnergyFor(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  action: Action | null,
+): boolean {
   if (!plan?.noEnergy || action?.type !== 'AttachEnergy') return false;
   const side = state.players[me];
   const onto = action.target === 'active' ? side.active : side.bench[action.target];
@@ -1652,6 +1675,8 @@ function findsNothing(
   if (!plan?.searchOnlyToUse || !['Cyrano', 'Ultra Ball'].includes(CARD_DB[cardId].name)) {
     return false;
   }
+  // Finding nothing is the point of an Ultra Ball that empties the hand for the deck's last card (Gladion's).
+  if (plan.lastCard && lastCardTakesPrizes(state, me, plan.lastCard)) return false;
   let after = applyAction(state, { type: 'UseTrainer', player: me, cardId });
   if (after === state) return false;
   for (let i = 0; i < 3; i += 1) {
@@ -1715,9 +1740,21 @@ function playableTrainers(
       savedByHealing(state, me, { benchOnly: true }) === null
     )
       return false;
+    // An Ultra Ball or Secret Box that empties the hand for the deck's last card (Gladion's): its discards are the point, the plan's
+    // `uses` rule has said when, and what it finds doesn't matter.
+    const emptiesHand =
+      !!plan?.lastCard &&
+      CARD_DB[id].name in DISCARD_COST &&
+      lastCardTakesPrizes(state, me, plan.lastCard, true);
     // A card that costs discards waits until that many can be spared.
-    if (!canSpare(state, me, rulesFor(plan), id) && !handLostAnyway(state, me, plan)) return false;
-    if (searchForLater(state, me, plan, id)) return false;
+    if (
+      !emptiesHand &&
+      !canSpare(state, me, rulesFor(plan), id) &&
+      !handLostAnyway(state, me, plan)
+    ) {
+      return false;
+    }
+    if (!emptiesHand && searchForLater(state, me, plan, id)) return false;
     if (findsNothing(state, me, plan, id)) return false;
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
@@ -2013,7 +2050,15 @@ function stepOut(state: GameState, me: PlayerId, action: Action): Action | null 
 export function greedyAction(state: GameState, me: PlayerId): Action {
   const refill = porygonRecover(state, me) ?? refillPick(state, me);
   if (refill) return refill;
-  const action = pickAction(state, me);
+  // An Active the plan never retreats sees the turn's retreat as already made, so no move below offers one.
+  const plan = planFor(state, me);
+  const active = state.players[me].active;
+  const frozen =
+    !!active && !!plan?.noRetreat?.includes(active.card.name) && !state.turnFlags.retreated;
+  const action = pickAction(
+    frozen ? { ...state, turnFlags: { ...state.turnFlags, retreated: true } } : state,
+    me,
+  );
   if (action.type === 'Attack' || action.type === 'EndTurn') {
     const back = stepOut(state, me, action);
     if (back) return back;
@@ -2521,7 +2566,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const errand = errandBall(state, me);
   if (errand) return errand;
   const surfer = player.hand.find((id) => CARD_DB[id].name === 'Surfer');
-  if (surfer && idleSurfer(state, me) !== null) return { type: 'UseTrainer', player: me, cardId: surfer };
+  if (surfer && idleSurfer(state, me) !== null)
+    return { type: 'UseTrainer', player: me, cardId: surfer };
   const idleStack = idleCipher(state, me);
   if (idleStack) return idleStack;
 
@@ -2574,7 +2620,10 @@ function finalAttack(state: GameState, me: PlayerId, plan: DeckStrategy | null):
         : undefined;
     if (spare) return { type: 'UseTrainer', player: me, cardId: spare };
     // Slowking: Powerglass goes on before Seek Inspiration, to refill after a copied Trifrost (see seek.ts).
-    const glass = best && !best.benchSource && best.attack.name === 'Seek Inspiration' ? glassFirst(state, me) : null;
+    const glass =
+      best && !best.benchSource && best.attack.name === 'Seek Inspiration'
+        ? glassFirst(state, me)
+        : null;
     if (glass) return glass;
     if (best) {
       return {

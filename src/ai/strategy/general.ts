@@ -181,6 +181,7 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     'Energy Retrieval': ['recovery'],
     "Brock's Scouting": ['search'],
     Kieran: ['switch', 'boost'],
+    "Gladion's Final Battle": ['boost'],
     'Pokégear 3.0': ['search'],
     'Energy Recycler': ['recovery'],
     Switch: ['switch'],

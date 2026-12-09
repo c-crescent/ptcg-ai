@@ -198,6 +198,40 @@ function playingTakesPrizes(state: GameState, me: PlayerId, cardId: string): boo
 }
 
 /**
+ * A card that can only be played as the last card in the hand (Gladion's Final Battle): whether, with the rest of the
+ * hand gone, playing it takes a Prize the attack alone wouldn't. `fromDeck`: a copy in the deck counts too (what Secret
+ * Box can fetch), and so does a Brave Bangle from the deck on the Active (Secret Box fetches one with it).
+ */
+export function lastCardTakesPrizes(
+  state: GameState,
+  me: PlayerId,
+  name: string,
+  fromDeck = false,
+): boolean {
+  const named = (cardId: string) => CARD_DB[cardId].name === name;
+  const id =
+    state.players[me].hand.find(named) ??
+    (fromDeck ? state.players[me].deck.find(named) : undefined);
+  if (!id) return false;
+  // A Brave Bangle (in hand, or with a copy in the deck, which Secret Box fetches along with it) on a Pokemon with no Tool.
+  const side = state.players[me];
+  const isBangle = (cardId: string) => CARD_DB[cardId].name === 'Brave Bangle';
+  const bangle = side.hand.find(isBangle) ?? (fromDeck ? side.deck.find(isBangle) : undefined);
+  const active =
+    side.active && bangle && side.active.tools.length === 0
+      ? { ...side.active, tools: [bangle] }
+      : side.active;
+  const alone: GameState = {
+    ...state,
+    pendingSearch: null,
+    pendingChoice: null,
+    pendingConfirm: null,
+    players: { ...state.players, [me]: { ...side, hand: [id], active } },
+  };
+  return playingTakesPrizes(alone, me, id);
+}
+
+/**
  * The bot's Bench is empty and no Basic Pokemon is in its hand: one Knock Out on the Active ends the game, so any
  * card that may find a Basic is worth playing. Key-attack decks only for now (Dragapult: +0.6 against Mega
  * Lucario, Bench-out losses 240 → 168 of 4000 games).

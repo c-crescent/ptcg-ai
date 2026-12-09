@@ -67,6 +67,8 @@ export type CardSelector =
       tera?: boolean;
       /** A Pokemon with this printed Weakness. */
       weakness?: EnergyType;
+      /** A Pokemon with an attack of this name: tells printings of one name apart (Applin's Find a Friend). */
+      attack?: string;
     };
 
 /** Inclusive; a missing end is open. */
@@ -107,6 +109,18 @@ export type Condition =
   | { listKnown: boolean }
   /** Whether a draw is to be had this turn: a draw Ability that can be used, or a draw Item to play. */
   | { drawComing: boolean }
+  /**
+   * A copy of this card is in hand and, played as the only card left in it (Gladion's Final Battle), takes a Prize the
+   * attack alone wouldn't.
+   */
+  | { lastCardTakesPrizes: CardName }
+  /** As `lastCardTakesPrizes`, with a copy in the deck counting too (Secret Box can fetch it). */
+  | { lastCardFindable: CardName }
+  /**
+   * The Active has Festival Lead and a second attack would take a Prize the first doesn't: two hits Knock Out
+   * the Active, or the first Knocks It Out and the second one the Pokemon the opponent promotes (Festival Grounds).
+   */
+  | { secondAttackAdds: boolean }
   /** Whether the opponent can attack twice in a turn: one of their cards (by their list) can use an attack again. */
   | { attacksTwice: boolean }
   /** Whether the bot is still setting up (the board is not complete, or nothing is ready to attack). */
@@ -518,9 +532,10 @@ export interface DeckStrategy {
   /**
    * The Knock Out search also benches these Basics from the hand to bring them up and attack this turn, for a Knock
    * Out worth 2 or more Prizes (or the game), while `when` holds. `upTo` (default 1) benches several in a row: for an
-   * attack that counts the Benched Pokemon (Full Moon Rondo).
+   * attack that counts the Benched Pokemon (Full Moon Rondo). `minPrizes` (default 2) is the least Prizes a Knock Out
+   * must take to bench for it: 1 for a deck that aims at a one-hit Knock Out of anything (Dipplin's Do the Wave).
    */
-  benchForKnockOut?: { cards: CardName[]; when?: Condition; upTo?: number };
+  benchForKnockOut?: { cards: CardName[]; when?: Condition; upTo?: number; minPrizes?: number };
   /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
   /** On unless set to false (`withDefaults` in plan.ts). */
   retreatLastPrizes?: boolean;
@@ -547,6 +562,13 @@ export interface DeckStrategy {
    * Energy is scarce). The Energy waits in hand instead.
    */
   noEnergy?: CardName[];
+  /** Pokemon that never retreat while Active (Festival Lead's Dipplin: it stays up for Boom Boom Groove until Knocked Out). */
+  noRetreat?: CardName[];
+  /**
+   * A Trainer playable only as the last card in the hand (Gladion's Final Battle). While playing it alone would take a
+   * Prize, a search to the hand finding nothing is taken as the hand's last card (Ultra Ball), so it stays the only one.
+   */
+  lastCard?: CardName;
   /** A lone Active (empty Bench) gets any Basic from the hand, the fewest Prizes first (copy targets included), rather than lose the game to one Knock Out. */
   benchWhenAlone?: boolean;
   /**
