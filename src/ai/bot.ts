@@ -2454,7 +2454,11 @@ function unwasted(
       !hasEnergyToAttack(state, armed) &&
       retreatCostOf(state, me, active).cost > energyOn(state, armed).length;
     if (!wasted) return found;
-    return keeper === undefined ? null : { ...found, target: keeper };
+    // Onto a Benched attacker (or the keeper): it attacks sooner than with the Energy kept in hand.
+    const attacker = bench.findIndex((p) => attackerRank(plan, p.card.name) !== null);
+    const target = attacker >= 0 ? attacker : keeper;
+    if (target === undefined) return shuffling ? found : null;
+    return { ...found, target };
   }
   // An Energy with nowhere to go: the least wanted first, onto an Active still short of its retreat.
   const least = ['Fighting Energy', 'Water Energy', 'Psychic Energy', 'Grass Energy'];
@@ -2584,8 +2588,10 @@ function drawerLeaves(state: GameState, me: PlayerId, plan: DeckStrategy): Actio
   const { active, bench } = state.players[me];
   if (!active || active.card.name !== plan.drawer || mayLinger(state, me, active)) return null;
   if (usableAttacks(state, me).length > 0 || retreatCostOf(state, me, active).cost > 0) return null;
-  const open = bench.flatMap((_, i) =>
-    retreatUnavailableReason(state, me, i) === null ? [i] : [],
+  const survives = (p: PokemonInPlay) => threatTo(state, me, p) < remainingHp(p, state);
+  // A drawer that holds out steps aside only for a Pokemon that holds out too (not a powered-up Slowpoke).
+  const open = bench.flatMap((p, i) =>
+    retreatUnavailableReason(state, me, i) === null && (!survives(active) || survives(p)) ? [i] : [],
   );
   if (open.length === 0) return null;
   const best = open.reduce((a, i) =>

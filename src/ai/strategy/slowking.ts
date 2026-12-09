@@ -93,6 +93,14 @@ export const slowking: DeckStrategy = {
       use: 'never',
       note: 'The user: only to stack the top card for Seek Inspiration (seek.ts)',
     },
+    // The user: held until the turn it stacks Seek Inspiration's target, so the opponent's Stadium can't bump it first;
+    // still played to replace the opponent's Stadium (Risky Ruins): always holding it measured -7.0 vs Dragapult.
+    {
+      card: 'Academy at Night',
+      use: 'never',
+      when: { not: { stadiumOwner: 'opponent' } },
+      note: "The user: only to stack Seek Inspiration's top card (seek.ts), or over the opponent's Stadium",
+    },
     {
       card: 'Sacred Ash',
       use: 'only',

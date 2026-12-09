@@ -297,9 +297,9 @@ describe('Basic Box bot', () => {
       state.players.bot.discard.push(id(discard));
       return turn(state).players.bot;
     };
-    expect(after("Lillie's Clefairy ex").bench.map((p) => p.card.name)).toContain(
-      "Lillie's Clefairy ex",
-    );
+    // In play: on the Bench, or Active once Kangaskhan has drawn and stepped aside.
+    const { active, bench } = after("Lillie's Clefairy ex");
+    expect([active!, ...bench].map((p) => p.card.name)).toContain("Lillie's Clefairy ex");
     expect(after('Chien-Pao').hand).toContain(id('Night Stretcher'));
   });
 

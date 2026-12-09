@@ -1,7 +1,7 @@
 # Slowking: bot assumptions
 
 From the bootstrap Q&A (2026-12-09). The deck list is `src/opponents/decks/Slowking.txt`. The plan is
-`src/ai/strategy/slowking.ts`. **Status**: ✅ in the plan, ⚠️ partly, ❌ needs new bot code. Not measured yet.
+`src/ai/strategy/slowking.ts`. **Status**: ✅ in the plan, ⚠️ partly, ❌ needs new bot code. Measured vs Dragapult: see "Tuning vs Dragapult" below.
 
 ## Core loop
 | # | Assumption | Status |
@@ -12,6 +12,7 @@ From the bootstrap Q&A (2026-12-09). The deck list is `src/opponents/decks/Slowk
 | 4 | Kangaskhan uses Run Errand, then retreats (free with Skyliner) once a Slowking can Seek Inspiration with a stacked target. A Benched Slowking can't retreat for free (Stage 1), so Kangaskhan doesn't come back in to attack. | ⚠️ `drawer`. "Retreat once a Slowking is ready" is the general pivot logic, and it doesn't know about stacking |
 | 5 | Copy targets: Kyurem (Trifrost 110 ×3), Metagross (Metallic Hammer 300), Zeraora (Thunder Raid 210 to a Benched ex), Annihilape SSP (Destined Fight: both Actives Knocked Out). They are never put into play. | ✅ Kyurem and Zeraora are `benchOnly: NEVER`; `src/ai/seek.ts` picks the target (most Prizes, then the order below) |
 | 6 | Stacking: Academy at Night first (find the target with Poké Pad, Ultra Ball or Night Stretcher, then put it on top). Ciphermaniac's only when the target can't reach the hand, or there's no Stadium. | ✅ `stackMove` in `seek.ts`, as the last move before the attack (Ciphermaniac's is `never` in the plan; `seek.ts` plays it) |
+| 6b | Academy at Night stays in hand until the turn it stacks, so the opponent's Stadium can't bump it first. Exception (owner, 2026-12-09): it is still played to replace the opponent's Stadium. Always holding it measured −7.0 ±2.6 vs Dragapult (Risky Ruins stays in play), the exception −2.0 ±2.2 (no clear change). | ✅ `uses: never` unless `stadiumOwner: opponent`; `seek.ts` plays it for the stack |
 | 7 | Ciphermaniac's second card (drawn next turn): whatever the board is missing (Energy, Slowking or Slowpoke, Academy, a Supporter). | ⚠️ a fixed order: Academy, Slowking, Psychic Energy, Lillie's (`missing` in `seek.ts`) |
 | 8 | Ciphermaniac's is never a Run Errand tutor. | ⚠️ `uses: only` with Slowking Active. The general `comboComing` (moves.ts) still makes a draw Ability wait for Ciphermaniac's and use it after |
 | 9 | Seek Inspiration blind (nothing stacked) only as a last resort: Super Psy Bolt (120) first. | ⚠️ `attacks: prefer` Super Psy Bolt always. Once stacking exists, a stacked Seek must come first. `seekOutcome` (outcome.ts) averages over unseen cards and should read a known top card |
@@ -48,3 +49,15 @@ Nothing draws or shuffles after the stack. One Supporter per turn: when the Knoc
 - Night Stretcher for copy targets, Sacred Ash for the Slowking line. ✅ `recover`, Sacred Ash `uses`
 - Ultra Ball and Secret Box never discard Slowking or Slowpoke. Copy targets and Basic Psychic Energy may go. ✅ keep, discard
 - Secret Box: whenever it finds 2+ pieces this turn's plan needs. ⚠️ only for the stack (`boxRoute` in `seek.ts`): Academy, Poké Pad or Ultra Ball (Night Stretcher for a target in the discard pile), and Ciphermaniac's while the Supporter is unused. Never when the target is in hand (its discards could take it). While Slowking stacks, discards (Secret Box, Ultra Ball) keep Academy, Poké Pad, Ultra Ball, Night Stretcher, Ciphermaniac's and copy targets in hand (`keptForStack`). Otherwise the plan's Lillie's rule on turns 1–2
+
+## Tuning vs Dragapult
+Target 60%. 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, now 25.0%.
+
+| Change | Win | Paired diff | Read from |
+|---|---|---|---|
+| Energy is attached before a hand shuffle; Ultra Ball is played when this turn's attach lets Seek Inspiration attack | 26.7% | +0.7 ±1.7 | games 4, 6 |
+| Academy at Night held until it stacks, or to replace the opponent's Stadium (rule 6b) | 24.7% | −2.0 ±2.2 | owner |
+| A drawer that survives the next hit retreats only into a Pokémon that survives it too | 25.7% | +1.0 ±0.6 | game 10 |
+| An Energy wasted on a doomed Active goes to a Benched attacker, shuffle or not | 25.0% | −0.7 ±0.5 | game 14 |
+
+All kept (none measured clearly worse). Losses read so far: games 1, 4, 6–11, 13, 14; mostly Energy droughts, bad openings and Phantom Dive's Bench damage.

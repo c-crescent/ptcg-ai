@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
-import { CARD_LIST } from '../cards/data';
+import { CARD_DB, CARD_LIST } from '../cards/data';
 import { applyAction } from '../engine/actions';
 import type { Action } from '../engine/actions';
 import {
@@ -14,7 +14,7 @@ import {
 } from '../engine/testUtils';
 import type { CardDef, GameState } from '../engine/types';
 import { chooseAction } from './bot';
-import { copyTargetPicks } from './seek';
+import { copyTargetPicks, keptForStack } from './seek';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
 const psychic = named('Psychic Energy').id;
@@ -80,6 +80,43 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
     expect(moves[0]).toMatchObject({ type: 'UseTrainer', cardId: cipher });
     expect(last.players.bot.deck[0]).toBe(kyurem);
     expect(moves.at(-1)).toMatchObject({ type: 'Attack', attackIndex: SEEK });
+  });
+
+  it('holds Academy at Night until it stacks, plays Ultra Ball when an attach enables Seek, attaches to the Benched Slowking over a doomed Active', () => {
+    const academy = named('Academy at Night').id;
+    const ultra = named('Ultra Ball').id;
+    const lillie = named("Lillie's Determination").id;
+    const boomerang = named('Boomerang Energy').id;
+    const king = cardNamed('Slowking', 'Seek Inspiration');
+    // No Energy and none to attach: Academy at Night stays in the hand.
+    const held = game([academy]);
+    held.players.bot.active!.energyCards = [];
+    expect(chooseAction(held, 'bot')).not.toMatchObject({ type: 'UseTrainer', cardId: academy });
+    // One Energy short with one in hand: Ultra Ball is kept for the stack, and finds Kyurem.
+    const short = game([ultra, psychic, boomerang, boomerang]);
+    short.stadium = academy;
+    short.players.bot.active!.energyCards = [psychic];
+    short.turnFlags.energyAttached = false;
+    short.players.bot.deck.push(kyurem);
+    expect(keptForStack(short, 'bot', ultra)).toBe(true);
+    const { moves } = movesToAttack(short);
+    expect(moves.some((m) => m.type === 'UseTrainer' && CARD_DB[m.cardId].name === 'Ultra Ball')).toBe(true);
+    expect(moves.at(-1)).toMatchObject({ type: 'Attack', attackIndex: SEEK });
+    // Lillie's would shuffle away Boomerang Energy that can't save the Active: onto the Benched Slowking first.
+    const shuffle = game([lillie, boomerang]);
+    shuffle.players.bot.active!.energyCards = [];
+    shuffle.players.bot.active!.damageCounters = 10;
+    shuffle.players.player.active!.card = {
+      ...shuffle.players.player.active!.card,
+      attacks: [{ name: 'Hit', cost: ['Colorless'], damage: 30, text: '' }],
+    };
+    shuffle.players.player.active!.energyCards = [psychic];
+    shuffle.players.bot.bench = [makeMon(king)];
+    shuffle.turnFlags.energyAttached = false;
+    expect(chooseAction(shuffle, 'bot')).toMatchObject({ type: 'AttachEnergy', cardId: boomerang, target: 0 });
+    // With no shuffle too: Slowking on the Bench gets it, rather than the hand keeping it.
+    shuffle.players.bot.hand = [boomerang];
+    expect(chooseAction(shuffle, 'bot')).toMatchObject({ type: 'AttachEnergy', cardId: boomerang, target: 0 });
   });
 
   it("breaks Trifrost and Thunder Raid ties by the opponent's important pieces, then live Abilities", () => {

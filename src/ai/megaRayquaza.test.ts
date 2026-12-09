@@ -166,6 +166,11 @@ describe('Mega Rayquaza bot', () => {
     const moves = turn(state).log;
     expect(moves).toContain('Run Errand');
     expect(moves).toContain('retreated to');
+    // Not to a Pokemon that Phantom Dive Knocks Out while Kangaskhan holds out.
+    const hurt = mon('Latias ex');
+    hurt.damageCounters = 10;
+    state = withBench(state, 'bot', [hurt]);
+    expect(turn(state).log).not.toContain('retreated to');
   });
 
   it('keeps Cyrano and Ultra Ball with nothing wanted to fetch', () => {

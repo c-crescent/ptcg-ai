@@ -114,7 +114,7 @@ function academy(state: GameState, me: PlayerId): Action | null {
 
 /** The cards a stack is built from: kept in hand through discards (Secret Box, Ultra Ball) while Slowking stacks. */
 export function keptForStack(state: GameState, me: PlayerId, cardId: string): boolean {
-  if (!isSlowkingActive(state, me)) return false;
+  if (!canSeek(state, me)) return false;
   const name = CARD_DB[cardId].name;
   return [ACADEMY, 'Poké Pad', 'Ultra Ball', 'Night Stretcher', CIPHER, ...TARGETS].includes(name);
 }
@@ -178,7 +178,7 @@ function boxRoute(state: GameState, me: PlayerId, target: Target): Action | null
 
 /** The target this turn is stacking for, and its first move. */
 function stackPlan(state: GameState, me: PlayerId): { target: Target; move: Action } | null {
-  if (!isSlowkingActive(state, me)) return null;
+  if (!canSeek(state, me)) return null;
   for (const target of targets(state, me, ['hand', 'discard', 'deck'])) {
     const move = route(state, me, target);
     if (move) return { target, move };
@@ -188,6 +188,21 @@ function stackPlan(state: GameState, me: PlayerId): { target: Target; move: Acti
 
 const seekIndex = (state: GameState, me: PlayerId) =>
   usableAttacks(state, me).find((entry) => entry.attack.name === SEEK && !entry.benchSource);
+
+/**
+ * Slowking is Active and can Seek Inspiration this turn, counting an Energy from the hand still to be attached.
+ * Otherwise there is nothing to stack for, and searches and discards go by the general rules.
+ */
+function canSeek(state: GameState, me: PlayerId): boolean {
+  if (!isSlowkingActive(state, me)) return false;
+  const free = { ...state, pendingSearch: null, pendingChoice: null };
+  if (seekIndex(free, me)) return true;
+  const side = state.players[me];
+  const energy = side.hand.find((id) => CARD_DB[id].supertype === 'Energy');
+  if (state.turnFlags.energyAttached || !energy) return false;
+  const active = { ...side.active!, energyCards: [...side.active!.energyCards, energy] };
+  return !!seekIndex({ ...free, players: { ...state.players, [me]: { ...side, active } } }, me);
+}
 
 /**
  * Seek Inspiration once a copy target is on top: before anything else, so nothing draws or shuffles it away (the
@@ -293,7 +308,7 @@ export function stackSearch(
   search: PendingSearch,
   choices: { index: number; cardId: string; valid: boolean }[],
 ): Action | null {
-  if (!isSlowkingActive(state, me)) return null;
+  if (!canSeek(state, me)) return null;
   if (search.source === 'Secret Box') return boxSearch(state, me, choices);
   if (![CIPHER, 'Poké Pad', 'Ultra Ball'].includes(search.source)) return null;
   const [best] = targets({ ...state, pendingSearch: null }, me, ['deck']);
