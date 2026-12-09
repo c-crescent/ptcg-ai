@@ -156,6 +156,15 @@ import {
 import { celebiStep, ogerponPromotion, solarChoice, solarStep } from './solar';
 import { pivotPromotion, pivotStep } from './pivot';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
+import {
+  heldForStack,
+  seekStacked,
+  stackChoice,
+  stackMove,
+  stackSearch,
+  TIE_BROKEN,
+  copyTargetPicks,
+} from './seek';
 import { givesUpTheGame, isExposed, prizeValue } from './prizeMap';
 import {
   DISCARD_COST,
@@ -484,6 +493,8 @@ function overfilled(
 export function chooseSearchAction(state: GameState, me: PlayerId): Action | null {
   const search = state.pendingSearch;
   if (!search || search.player !== me) return null;
+  const stacking = stackSearch(state, me, search, searchChoices(state, search));
+  if (stacking) return stacking;
   const fed = crispinStep(state, me);
   if (fed) return fed;
   // The Pokemon a Knock Out line fetched it for (Pecharunt ex for Subjugating Chains, see koPlan.ts)
@@ -927,6 +938,8 @@ function plannedTarget(state: GameState, me: PlayerId): number | null {
 export function chooseChoiceAction(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
   if (!choice || choice.player !== me) return null;
+  const stacking = stackChoice(state, me, choice);
+  if (stacking) return stacking;
   const switching = switchStep(state, me) ?? stretchStep(state, me) ?? solarChoice(state, me);
   if (switching) return switching;
   const recovering = planFor(state, me);
@@ -960,6 +973,9 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
       return next !== state && !next.pendingChoice && !!bestLine(next, me);
     });
     if (knocksOut >= 0) return { type: 'ResolveChoice', player: me, picks: [knocksOut] };
+  }
+  if (TIE_BROKEN.includes(choice.source) && ['trifrost', 'attackTarget'].includes(choice.handler)) {
+    return { type: 'ResolveChoice', player: me, picks: copyTargetPicks(state, me, choice) };
   }
   if (choice.handler === 'attackTarget') {
     const index = plannedTarget(state, me);
@@ -2042,6 +2058,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
     // Only the players with a pending choice can act; anyone else just waits (a rejected no-op).
     return choosePromotion(state, me) ?? { type: 'EndTurn', player: me };
   }
+  // A copy target on top of the deck: Seek Inspiration before anything draws or shuffles it away (see seek.ts).
+  const stacked = seekStacked(state, me);
+  if (stacked) return stacked;
+
   const player = state.players[me];
   const active = player.active;
   const opponentActive = state.players[other(me)].active;
@@ -2263,8 +2283,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
       : null;
   };
   const swap = plan && state.turnNumber !== 1 ? wantedSwap(state, me, plan) : null;
-  const spendable = trainerOrder(state, me, plan, set).filter((id) =>
-    maySpend(state, me, plan, id),
+  const spendable = trainerOrder(state, me, plan, set).filter(
+    (id) => maySpend(state, me, plan, id) && !heldForStack(state, me, id),
   );
   const next = spendable[0];
   const attachNow =
@@ -2353,6 +2373,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const fodder = plan && usableAttacks(state, me).length === 0 ? fodderSlot(state, me, plan) : null;
   const shielding = fodder === null ? null : chainsAction(state, me, fodder);
   if (shielding) return shielding;
+
+  // Slowking's copy target goes on top as the last move before the attack (see seek.ts).
+  const stack = stackMove(state, me);
+  if (stack) return stack;
 
   if (active && opponentActive && canAttack(state, me)) {
     // Its own attacks and any it can borrow (Memory Helix): the one that takes the most Prizes, then one the

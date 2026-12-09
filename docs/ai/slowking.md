@@ -1,0 +1,50 @@
+# Slowking: bot assumptions
+
+From the bootstrap Q&A (2026-12-09). The deck list is `src/opponents/decks/Slowking.txt`. The plan is
+`src/ai/strategy/slowking.ts`. **Status**: ✅ in the plan, ⚠️ partly, ❌ needs new bot code. Not measured yet.
+
+## Core loop
+| # | Assumption | Status |
+|---|---|---|
+| 1 | Slowking is the main attacker: each turn a chosen Pokémon goes on top of the deck and Seek Inspiration copies it. Mega Kangaskhan ex is secondary. | ✅ attackers |
+| 2 | Go first. | ✅ goFirst |
+| 3 | Board: Kangaskhan Active, 2 Slowking lines, Latias ex. The 3rd Slowking takes a flex spot by default. | ✅ board, setupActive |
+| 4 | Kangaskhan uses Run Errand, then retreats (free with Skyliner) once a Slowking can Seek Inspiration with a stacked target. A Benched Slowking can't retreat for free (Stage 1), so Kangaskhan doesn't come back in to attack. | ⚠️ `drawer`. "Retreat once a Slowking is ready" is the general pivot logic, and it doesn't know about stacking |
+| 5 | Copy targets: Kyurem (Trifrost 110 ×3), Metagross (Metallic Hammer 300), Zeraora (Thunder Raid 210 to a Benched ex), Annihilape SSP (Destined Fight: both Actives Knocked Out). They are never put into play. | ✅ Kyurem and Zeraora are `benchOnly: NEVER`; `src/ai/seek.ts` picks the target (most Prizes, then the order below) |
+| 6 | Stacking: Academy at Night first (find the target with Poké Pad, Ultra Ball or Night Stretcher, then put it on top). Ciphermaniac's only when the target can't reach the hand, or there's no Stadium. | ✅ `stackMove` in `seek.ts`, as the last move before the attack (Ciphermaniac's is `never` in the plan; `seek.ts` plays it) |
+| 7 | Ciphermaniac's second card (drawn next turn): whatever the board is missing (Energy, Slowking or Slowpoke, Academy, a Supporter). | ⚠️ a fixed order: Academy, Slowking, Psychic Energy, Lillie's (`missing` in `seek.ts`) |
+| 8 | Ciphermaniac's is never a Run Errand tutor. | ⚠️ `uses: only` with Slowking Active. The general `comboComing` (moves.ts) still makes a draw Ability wait for Ciphermaniac's and use it after |
+| 9 | Seek Inspiration blind (nothing stacked) only as a last resort: Super Psy Bolt (120) first. | ⚠️ `attacks: prefer` Super Psy Bolt always. Once stacking exists, a stacked Seek must come first. `seekOutcome` (outcome.ts) averages over unseen cards and should read a known top card |
+
+## Turn order (stacking turns)
+1. Draw: Lillie's, Surfer, Run Errand, Flip the Script.
+2. Shuffle or search: Poké Pad, Ultra Ball, Secret Box, Sacred Ash, Telepathic Energy, Meowth ex, Night Stretcher.
+3. Stack: Academy at Night or Ciphermaniac's.
+4. Things that don't touch the deck: Wondrous Patch, Energy from hand, Powerglass, Switch.
+5. Seek Inspiration.
+
+Nothing draws or shuffles after the stack. One Supporter per turn: when the Knock Out needs Ciphermaniac's, don't play Lillie's that turn (decide the turn's Supporter before drawing).
+⚠️ The stack comes after the rest of the turn's moves, and once the known top card is a copy target the bot attacks at once (`seekStacked`). Step 4 comes before the stack, which does the same thing because the stack doesn't draw. Lillie's and Surfer are held when only Ciphermaniac's can stack (`heldForStack`).
+
+## Target choice
+- With several Knock Outs, save Metagross: Kyurem or Zeraora first when they take the same Prizes. ✅
+- Zeraora: only when Thunder Raid Knocks Out a Benched ex, best one that wins or takes 2+ Prizes. ✅ (only when it takes Prizes)
+- Destined Fight: on any ex that Metagross can't Knock Out (more than 300 HP left), or when Metagross is Prized and nothing else Knocks it Out. Never when the Prize for Slowking wins the game for the opponent. ✅ (Metagross goes first on a Prize tie)
+- Trifrost targets: Knock Outs first, then Pokémon brought within reach of next turn's attack (110, or 210 by Zeraora on a Benched ex). On a tie, the opponent's important pieces (Drakloak in Dragapult, Riolu in Mega Lucario). ✅ `copyTargetPicks` in `seek.ts`: Knock Outs by Prizes, then the opponent's attacker lines (main first, nearest stage first), then live Abilities, then least HP left
+- Thunder Raid on a tie: Pokémon whose Abilities still work before dead ones (Fezandipiti > Latias > Clefairy > Meowth). ✅ read from the card text: used each turn > lasting effect on its side > lasting effect on ours > used only when played, or none
+
+## Pokémon
+- Flex Bench spots: Lillie's Clefairy ex only against Dragons. Fezandipiti ex only on a turn Flip the Script works. Meowth ex only when the Knock Out needs a Supporter that isn't in hand. ✅ benchOnly (Meowth approximated as "no Ciphermaniac's or Surfer in hand")
+- Starting Active: Kangaskhan. Otherwise not asked. ⚠️
+
+## Energy and Tools
+- Telepathic Psychic Energy first, on a Psychic Pokémon (it fetches 2 Basic Psychic Pokémon). Then Basic Psychic. Wondrous Patch brings Basic Psychic back. ✅ attach
+- Boomerang Energy on the Slowking that copies Trifrost or Thunder Raid. ⚠️ on the Active Slowking
+- Powerglass on the Active Slowking. ✅ attach
+
+## Trainers
+- Lillie's Determination early (8 cards at 6 Prizes). Secret Box on turns 1–2 finds it. ✅ uses, search
+- Surfer when Slowking has to come in from the Bench. Otherwise Lillie's. ✅ `surferSlot` in `seek.ts`: Surfer when a Benched Slowking can then stack without a Supporter (what Surfer draws isn't counted), and Lillie's is held for it. Not seen yet in 40 smoke games (1 copy)
+- Night Stretcher for copy targets, Sacred Ash for the Slowking line. ✅ `recover`, Sacred Ash `uses`
+- Ultra Ball and Secret Box never discard Slowking or Slowpoke. Copy targets and Basic Psychic Energy may go. ✅ keep, discard
+- Secret Box: whenever it finds 2+ pieces this turn's plan needs. ⚠️ only for the stack (`boxRoute` in `seek.ts`): Academy, Poké Pad or Ultra Ball (Night Stretcher for a target in the discard pile), and Ciphermaniac's while the Supporter is unused. Never when the target is in hand (its discards could take it). While Slowking stacks, discards (Secret Box, Ultra Ball) keep Academy, Poké Pad, Ultra Ball, Night Stretcher, Ciphermaniac's and copy targets in hand (`keptForStack`). Otherwise the plan's Lillie's rule on turns 1–2

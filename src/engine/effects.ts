@@ -3046,6 +3046,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       if (pick.kind !== 'hand') return;
       const owner = state.players[choice.player];
       owner.deck.unshift(...owner.hand.splice(pick.index, 1));
+      state.turnFlags.knownTop = { cardId: owner.deck[0], deckSize: owner.deck.length };
       log(state, `${choice.player} put a card from their hand on top of their deck.`);
     },
   },

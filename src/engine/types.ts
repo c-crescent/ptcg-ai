@@ -524,6 +524,11 @@ export interface TurnFlags {
   teraHit?: string;
   /** Powerglass has had its say at the end of this turn. */
   powerglassAsked?: boolean;
+  /**
+   * The card the player just put on top of their deck (Academy at Night, Ciphermaniac's Codebreaking), and the deck's
+   * size then: known while the size is the same (Seek Inspiration plans on it).
+   */
+  knownTop?: { cardId: string; deckSize: number };
 }
 
 export interface GameState {

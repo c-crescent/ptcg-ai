@@ -78,14 +78,30 @@ const ofCard = (state: GameState, me: PlayerId, cardId: string, skip?: string): 
     .map((attack) => directOutcome(state, me, card.name, attack));
 };
 
+/** The card this player put on top of their deck this turn, while nothing has changed the deck's size since. */
+export function knownTop(state: GameState, me: PlayerId): string | null {
+  const flag = state.turnFlags.knownTop;
+  return state.turn === me && flag && flag.deckSize === state.players[me].deck.length
+    ? flag.cardId
+    : null;
+}
+
+/** What Seek Inspiration gets copying this card: its best attack, nothing for a Rule Box or a non-Pokemon. */
+export function copyOutcome(state: GameState, me: PlayerId, cardId: string): Outcome {
+  const card = CARD_DB[cardId];
+  return card.supertype === 'Pokemon' && !hasRuleBox(card) ? best(ofCard(state, me, cardId)) : NOTHING;
+}
+
 /**
- * Seek Inspiration copies whatever is on top of the deck. The bot doesn't look: it goes by the average over
- * the cards it hasn't seen (its deck and Prizes).
+ * Seek Inspiration copies whatever is on top of the deck: the card the bot put there (`knownTop`), else the
+ * average over the cards it hasn't seen (its deck and Prizes).
  */
 function seekOutcome(state: GameState, me: PlayerId): Outcome {
   const { deck, prizes } = state.players[me];
   const unseen = [...deck, ...prizes];
   if (deck.length === 0) return NOTHING;
+  const top = knownTop(state, me);
+  if (top) return copyOutcome(state, me, top);
   const known = new Map<string, Outcome>();
   const total = unseen.reduce(
     (sum, cardId) => {

@@ -34,6 +34,7 @@ import {
   keySwapAllowed,
 } from './keyAttack';
 import { attackOutcome } from './outcome';
+import { keptForStack } from './seek';
 import { estimateAttackDamage } from '../engine/effects';
 import {
   attackerEnergy,
@@ -704,7 +705,8 @@ export function planPicks(
     while (picks.length < choice.min && left.length > 0) {
       const scored = left.map((entry) =>
         entry.option.kind === 'hand'
-          ? discardScore(without, me, plan, entry.option.cardId)
+          ? discardScore(without, me, plan, entry.option.cardId) -
+            (keptForStack(without, me, entry.option.cardId) ? 1000 : 0)
           : -Infinity,
       );
       const best = scored.indexOf(Math.max(...scored));

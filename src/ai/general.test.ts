@@ -13,7 +13,7 @@ import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction } from './bot';
 import { planFor } from './plan';
 
-/** The rules every deck follows, shown on a deck that plays without a plan of its own (Slowking). */
+/** The rules every deck follows, shown on a deck that plays without a plan of its own (Ethan's Typhlosion). */
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
 const mon = (name: string): PokemonInPlay => makeMon(named(name));
@@ -31,7 +31,7 @@ const dummy = (extra: Partial<CardDef> = {}): PokemonInPlay =>
 function game(hand: string[], bench: PokemonInPlay[], theirs: PokemonInPlay): GameState {
   let state = structuredClone(advanceTo(mainState('bot'), 5));
   while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
-  state.deckNames = { bot: 'Slowking' };
+  state.deckNames = { bot: "Ethan's Typhlosion" };
   state = withActive(state, 'bot', dummy());
   state = withBench(state, 'bot', bench);
   state = withHand(state, 'bot', hand);

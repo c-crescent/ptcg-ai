@@ -9,6 +9,7 @@ import { megaRayquaza } from './megaRayquaza';
 import { megaVenusaur } from './megaVenusaur';
 import { nZoroark } from './nZoroark';
 import { rocketHonchkrow } from './rocketHonchkrow';
+import { slowking } from './slowking';
 import type { DeckStrategy } from './types';
 
 /**
@@ -35,11 +36,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   megaVenusaur,
   nZoroark,
   rocketHonchkrow,
-  {
-    deck: 'Slowking',
-    board: [],
-    attackers: { main: [], secondary: [] },
-  },
+  slowking,
 ];
 
 export const strategyFor = (deck: string): DeckStrategy | undefined =>
