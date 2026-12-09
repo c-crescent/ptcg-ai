@@ -117,7 +117,7 @@ interface Match {
 }
 
 /** Set codes exports use that the card data spells another way (the Scarlet & Violet promos). */
-const SET_ALIASES: Record<string, string> = { 'PR-SV': 'SVP' };
+const SET_ALIASES: Record<string, string> = { 'PR-SV': 'SVP', PRSV: 'SVP' };
 
 /** The card a name (and printing, when the line gives one) stands for. */
 function findCard(name: string, listedSet?: string, number?: string): Match | null {
