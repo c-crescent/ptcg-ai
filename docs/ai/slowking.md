@@ -51,7 +51,7 @@ Nothing draws or shuffles after the stack. One Supporter per turn: when the Knoc
 - Secret Box: whenever it finds 2+ pieces this turn's plan needs. ⚠️ only for the stack (`boxRoute` in `seek.ts`): Academy, Poké Pad or Ultra Ball (Night Stretcher for a target in the discard pile), and Ciphermaniac's while the Supporter is unused. Never when the target is in hand (its discards could take it). While Slowking stacks, discards (Secret Box, Ultra Ball) keep Academy, Poké Pad, Ultra Ball, Night Stretcher, Ciphermaniac's and copy targets in hand (`keptForStack`). Otherwise the plan's Lillie's rule on turns 1–2
 
 ## Tuning vs Dragapult
-Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, 43.0% after the first 2026-12-09 session (+18.0 ±3.1 against its 25.0% start, `.tune/slk-base` vs `.tune/slk-f26`), 47.0% after part 2 (`slk-g16`), now **51.3%** (`slk-h15`, see part 3).
+Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, 43.0% after the first 2026-12-09 session (+18.0 ±3.1 against its 25.0% start, `.tune/slk-base` vs `.tune/slk-f26`), 47.0% after part 2 (`slk-g16`), 51.3% after part 3 (`slk-h15`), now **54.0%** (`slk-i4`, see part 4; 50.0% on 500 fresh seeds).
 
 | Change | Win | Paired diff | Read from |
 |---|---|---|---|
@@ -134,4 +134,19 @@ What decides the game: the first Seek by our turn 3 wins about 70% (160 of 300 g
 Fresh seeds (500 games, seed 5000): `slk-g16s` 44.6% → `slk-h15s` 48.2%, +3.6 ±1.4 paired, so the part 3 gain is not an artifact of the seed-1000 set; that set reads about 3 points high for this deck. Going second is the weak half: 39.6% against 56.8% going first.
 
 Limits left: Crushing Hammer ×4 and Phantom Dive Knock Outs on the first charged Slowking; Budew's Item lock on turns 2–4; Kangaskhan and Latias ex as 5 of the opponent's 6 Prizes.
+
+### Session 2026-12-09, part 4 (goal 55%)
+Every change is now checked twice: 300 paired games on the tuning seeds (seed 1000), then 500 paired games on fresh seeds (seed 5000, `-s` labels), since the tuning set reads about 3 points high for this deck. What the games say: the first Seek on our turn 2 wins 76%, turn 3 65%, turn 4 45%, never 9% (35 games). Turn 3 without a Seek is mostly no Energy on the Slowking (Crushing Hammer: 28 of 58 had attached on both turns) or no Slowking to evolve. Losses end on Prizes 139 of 146 times; Latias ex and Kangaskhan are 5 of the 6.
+
+`slk-h15` 51.3% (fresh 48.2%) → `slk-i4` **54.0%** (fresh **50.0%**):
+
+| Change | Win | Paired diff | Fresh seeds | Read from |
+|---|---|---|---|---|
+| Opening Active: Kangaskhan, Latias ex, Slowpoke, then Fezandipiti ex / Lillie's Clefairy ex / Meowth ex, a copy target only as the only Basic (it went by HP, so Kyurem started ahead of a Slowpoke: Kyurem starts won 29%; copy-target starts 81 → 31) | 53.0% | +1.7 ±1.4 | +1.0 ±0.9 | opening table |
+| Ciphermaniac's setup with a Slowpoke and no Slowking anywhere: a Slowking from the deck on top, the copy target under it, unless Lillie's is in hand (with Lillie's in hand it lost 3 of 23 games) | 54.0% | +1.0 ±0.7 | +0.8 ±0.7 | game 0 |
+| Tried: Slowpoke ahead of Latias ex as the opening Active | 53.0% | 0.0 ±0.5 | | same games |
+| Tried: Lillie's over any Ciphermaniac's setup at 5+ Prizes | 54.7% | +0.7 ±1.4 | +0.6 ±1.0 | reverted: within noise, and against the tested "Ciphermaniac's, not Lillie's" stack |
+| Tried: Ciphermaniac's with nothing to stack (Item lock) tutors the board's missing card over a copy target | 54.3% | −0.3 ±1.2 | −1.2 ±0.9 | reverted (game 243) |
+| Tried: Latias ex on the Bench only with Kangaskhan in play or in hand (Telepathic took it beside a Slowpoke 45 times with none around) | 50.3% | −3.7 ±1.8 | −3.6 ±1.2 | reverted: its free retreat (Slowpoke, an opening copy target) is worth its 2 Prizes before Kangaskhan comes |
+| Tried: our Stadium before benching under Risky Ruins (part 3 baseline) | 49.7% | −1.7 ±0.9 | −0.2 ±0.4 | reverted |
 

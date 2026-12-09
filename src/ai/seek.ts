@@ -389,6 +389,9 @@ interface Setup {
   draw: string[];
 }
 
+const isSlowkingIn = (side: GameState['players'][PlayerId]): boolean =>
+  [side.active, ...side.bench].some((p) => p?.card.name === 'Slowking');
+
 function setupPlan(state: GameState, me: PlayerId, played = false): Setup | null {
   const side = state.players[me];
   if (state.turn !== me || state.turnFlags.attacked || !side.active || side.deck.length < 4) return null;
@@ -399,7 +402,11 @@ function setupPlan(state: GameState, me: PlayerId, played = false): Setup | null
   const handEnergy = quietEnergy(state, me).length > 0;
   // A Slowking in play, or a Slowpoke with a Slowking in hand to evolve next turn: Active, or Benched behind an
   // Active that retreats for free.
-  const king = side.hand.find((id) => CARD_DB[id].name === 'Slowking');
+  // With none in hand, a Slowking from the deck is the card drawn next turn (Slowpoke on turn 1 going second, game 0),
+  // but not over a Lillie's in hand (its 8 cards won 13 of those 23 games, the stack 10).
+  const held = side.hand.find((id) => CARD_DB[id].name === 'Slowking');
+  const drawKing = !held && !isSlowkingIn(side) && !inHand(state, me, "Lillie's Determination");
+  const king = held ?? (drawKing ? side.deck.find((id) => CARD_DB[id].name === 'Slowking') : undefined);
   const asKing = (p: PokemonInPlay): PokemonInPlay | null =>
     p.card.name === 'Slowking' ? p : p.card.name === 'Slowpoke' && king ? { ...p, card: CARD_DB[king] } : null;
   const slots: GameState[] = [];
@@ -426,9 +433,14 @@ function setupPlan(state: GameState, me: PlayerId, played = false): Setup | null
     }
   }
   if (short === null) return null;
+  if (drawKing && short === 1 && !handEnergy) return null;
   const [target] = targets({ ...state, pendingSearch: null }, me, ['deck'], { prizes: 0, damage: 0 });
   if (!target) return null;
-  const draw = short === 1 && !handEnergy ? ['Psychic Energy', 'Boomerang Energy'] : missing(state, me);
+  const draw = drawKing
+    ? ['Slowking']
+    : short === 1 && !handEnergy
+      ? ['Psychic Energy', 'Boomerang Energy']
+      : missing(state, me);
   return { target, draw };
 }
 

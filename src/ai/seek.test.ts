@@ -1,7 +1,8 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { applyAction } from '../engine/actions';
+import { applyAction, createInitialState } from '../engine/actions';
+import { OPPONENT_DECKS } from '../opponents';
 import type { Action } from '../engine/actions';
 import {
   advanceTo,
@@ -13,7 +14,7 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { CardDef, GameState } from '../engine/types';
-import { chooseAction } from './bot';
+import { chooseAction, chooseSetupAction } from './bot';
 import { copyTargetPicks, glassFirst, keptForStack, switchUnstick } from './seek';
 import { threatTo, threatNextTurn } from './threat';
 
@@ -325,5 +326,39 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
       return option.kind === 'hand' ? CARD_DB[option.cardId].name : '';
     });
     expect(thrown.filter((name) => name === 'Psychic Energy')).toHaveLength(1);
+  });
+
+  it("vs Dragapult: no copy target as the opening Active beside another Basic; Ciphermaniac's stacks a Slowking from the deck over Kyurem, not over a Lillie's in hand", () => {
+    const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
+    const opening = (names: string[]) => {
+      let state = createInitialState(7, {
+        playerDeck: deckOf('Dragapult'),
+        botDeck: deckOf('Slowking'),
+        deckNames: { player: 'Dragapult', bot: 'Slowking' },
+      });
+      state = withHand(state, 'bot', names.map((name) => named(name).id));
+      const action = chooseSetupAction({ ...state, firstPlayer: 'bot' }, 'bot');
+      return action?.type === 'SetActive' ? CARD_DB[action.cardId].name : null;
+    };
+    expect(opening(['Kyurem', 'Slowpoke', 'Latias ex'])).toBe('Latias ex');
+    expect(opening(['Zeraora', 'Kyurem', 'Slowpoke'])).toBe('Slowpoke');
+    expect(opening(['Kyurem', 'Meowth ex'])).toBe('Meowth ex');
+    // An Active Slowpoke with one Energy, another in hand, no Slowking in hand (game 0): Slowking on top, drawn next
+    // turn, Kyurem under it.
+    const cipher = named("Ciphermaniac's Codebreaking").id;
+    const king = cardNamed('Slowking', 'Seek Inspiration').id;
+    const pokeGame = (hand: string[]) => {
+      const state = game(hand);
+      state.players.bot.active = makeMon(named('Slowpoke'), { energyCards: [psychic] });
+      state.players.bot.active.turnPlayed = 0;
+      state.players.bot.deck = [...state.players.bot.deck.filter((id) => !CARD_DB[id].name.startsWith('Slow')), king, kyurem];
+      return state;
+    };
+    const { moves, state: set } = movesToAttack(pokeGame([cipher, psychic]));
+    expect(moves.some((m) => m.type === 'UseTrainer' && m.cardId === cipher)).toBe(true);
+    expect(set.players.bot.deck.slice(0, 2).map((id) => CARD_DB[id].name)).toEqual(['Slowking', 'Kyurem']);
+    const lillie = named("Lillie's Determination").id;
+    const { moves: held } = movesToAttack(pokeGame([cipher, psychic, lillie]));
+    expect(held.some((m) => m.type === 'UseTrainer' && m.cardId === cipher)).toBe(false);
   });
 });

@@ -103,7 +103,14 @@ export const slowking: DeckStrategy = {
     },
   ],
   priorities: {
-    setupActive: [{ card: KANGASKHAN }],
+    // Then anything but a copy target: Kyurem (the most HP) started ahead of a Slowpoke or Latias ex in the opening
+    // hand, stuck Active behind its Retreat Cost and gone from the deck as a Seek target (Kyurem starts won 29%).
+    setupActive: [
+      { card: KANGASKHAN },
+      { card: 'Latias ex' },
+      { card: 'Slowpoke' },
+      { card: ['Fezandipiti ex', CLEFAIRY, 'Meowth ex'] },
+    ],
     // Kangaskhan goes up first while Latias ex makes its retreat free: Run Errand, then retreat into the Slowking that
     // attacks (the user: maximise Run Errand). Without Latias it would be stuck there: Slowking first.
     promote: [
