@@ -71,6 +71,9 @@ const foe = (state: GameState) => state.players.bot;
 const defender = (state: GameState, overrides: Partial<CardDef>) => {
   foe(state).active = makeMon(wall(overrides));
 };
+const foeEnergy = (state: GameState, n: number) => {
+  foe(state).active!.energyCards.push(...Array(n).fill(basicEnergyOf('Fire')!.id));
+};
 const addBench = (state: GameState, ...cards: CardDef[]) => {
   me(state).bench.push(...cards.map((c) => makeMon(c)));
 };
@@ -268,6 +271,9 @@ describe('damage for each thing', () => {
       (s) => defender(s, { retreat: 2, evolvesFrom: undefined }),
       true,
     ],
+    ['Alakazam|Psychic', 50, 2, (s) => foeEnergy(s, 2), true],
+    ['Beheeyem|Psychic', 30, 2, (s) => foeEnergy(s, 2), true],
+    ['Rabsca|Psychic', 30, 2, (s) => foeEnergy(s, 2), true],
     // (Its own Binding Flame makes the Defending Pokémon's Retreat Cost [C] more.)
     ['Mega Chandelure ex|Phantom Maze', 50, 4, (s) => defender(s, { retreat: 3 }), true],
   ];

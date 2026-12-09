@@ -26,6 +26,7 @@ const isPokemonV = (pokemon: PokemonInPlay): boolean =>
   /( V| VMAX| VSTAR)$/.test(pokemon.card.name);
 const isEvolution = (pokemon: PokemonInPlay): boolean =>
   hasSubtype(pokemon, 'Stage 1') || hasSubtype(pokemon, 'Stage 2');
+const defendingEnergy = (ctx: AttackContext): number => theirs(ctx).active?.energyCards.length ?? 0;
 const stadiumInPlay = ({ state }: AttackContext): boolean => state.stadium !== null;
 const benched = (ctx: AttackContext, player: PlayerId = ctx.player): PokemonInPlay[] =>
   ctx.state.players[player].bench;
@@ -167,6 +168,10 @@ export const effects: EffectModule = {
     'Slither Wing|Iron Smasher': {
       damage: bonusIf(120, (ctx) => inPlay(ctx.state, ctx.opponent).some((p) => isFuture(p.card))),
     },
+    // "for each Energy attached to your opponent's Active Pokémon" (cards, not units of Energy)
+    'Alakazam|Psychic': { damage: morePerEach(50, defendingEnergy) },
+    'Beheeyem|Psychic': { damage: morePerEach(30, defendingEnergy) },
+    'Rabsca|Psychic': { damage: morePerEach(30, defendingEnergy) },
     // "[C] in your opponent's Active Pokémon's Retreat Cost"
     'Ariados|String Bind': { damage: morePerEach(30, colorlessInRetreat) },
     'Mega Chandelure ex|Phantom Maze': { damage: morePerEach(50, colorlessInRetreat) },
