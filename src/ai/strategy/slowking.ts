@@ -24,11 +24,24 @@ const pultLine: Condition = { count: ['Drakloak', 'Dragapult ex'], in: 'play', o
 /** The opponent's Active is Dragapult ex: Lillie's Clefairy ex's Fairy Zone makes it Weak to Psychic. */
 const pultActive: Condition = { count: 'Dragapult ex', in: 'active', of: 'opponent' };
 
+/** Our turns 1-2 with no Supporter in hand and none played: Secret Box is the way to Lillie's (8 cards). */
+const boxForLillie: Condition = {
+  all: [
+    { turn: { max: 2 } },
+    { count: { kind: 'Supporter' }, in: 'hand', max: 0 },
+    { supporterPlayed: false },
+  ],
+};
+
 /** No Supporter a Knock Out may need (Ciphermaniac's, Surfer) is in hand: Meowth ex's Last-Ditch Catch finds it. */
 const supporterMissing: Condition = {
-  count: ["Ciphermaniac's Codebreaking", 'Surfer'],
-  in: 'hand',
-  max: 0,
+  all: [
+    { count: ["Ciphermaniac's Codebreaking", 'Surfer'], in: 'hand', max: 0 },
+    // No Supporter at all in hand and none played yet, so the one it finds is played (it found Surfer or Lillie's
+    // and played none in 17 of 45 uses, then gave up 2 Prizes: game 95).
+    { count: { kind: 'Supporter' }, in: 'hand', max: 0 },
+    { supporterPlayed: false },
+  ],
 };
 
 /**
@@ -57,6 +70,9 @@ export const slowking: DeckStrategy = {
   drawerDespiteThreat: true,
   // The owner: Energy is precious in this deck, none goes onto Kangaskhan (its attack needs 3, never reached).
   noEnergy: [KANGASKHAN],
+  // A lone Active is benched behind even a copy target or a held-back Fezandipiti ex / Meowth ex: 8 of 14 bench-out
+  // losses in 300 games had one in hand (games 7, 91, 176).
+  benchWhenAlone: true,
   roles: { copyTarget: COPY_TARGETS },
   benchOnly: [
     // The copy targets stay in the deck, hand or discard pile.
@@ -103,6 +119,19 @@ export const slowking: DeckStrategy = {
         first: true,
         when: { count: KANGASKHAN, in: 'play', max: 0 },
       },
+      // No Slowking line anywhere and no Telepathic to bench Slowpokes: a Slowpoke before Latias ex (game 154 took
+      // Latias on turn 1 and had no Slowpoke until turn 3; the first Seek by turn 3 wins about 70%, later about 20%).
+      {
+        card: 'Slowpoke',
+        from: ['Ultra Ball'],
+        first: true,
+        when: {
+          all: [
+            { count: [SLOWKING, 'Slowpoke'], in: 'play', max: 0 },
+            { count: [SLOWKING, 'Slowpoke', 'Telepathic Psychic Energy'], in: 'hand', max: 0 },
+          ],
+        },
+      },
       {
         card: 'Latias ex',
         from: ['Ultra Ball'],
@@ -126,11 +155,37 @@ export const slowking: DeckStrategy = {
     // Latias ex on turn 1).
     keep: [
       { card: [SLOWKING, 'Slowpoke'] },
+      // Secret Box while it is the way to Lillie's: Ultra Ball threw it away on turn 1 (games 15, 17), and going
+      // second with no Supporter on the first turn won 21% (48 games).
+      { card: 'Secret Box', when: boxForLillie },
+      // The turn's Lillie's (8 cards early on): Ultra Ball threw the only one away right after Secret Box or Meowth ex
+      // had found it (games 53, 149), and no Supporter was played that turn.
+      {
+        card: "Lillie's Determination",
+        when: {
+          all: [
+            { count: "Lillie's Determination", in: 'hand', max: 1 },
+            { supporterPlayed: false },
+            { turn: { max: 3 } },
+          ],
+        },
+      },
       { card: ACADEMY, when: { count: ACADEMY, in: 'hand', max: 1 } },
       { card: CIPHER, when: { count: CIPHER, in: 'hand', max: 1 } },
+      // The turn's attachment, ahead of Powerglass: game 250's Secret Box threw away both Psychic Energy on turn 1 and
+      // nothing was attached until turn 3.
+      {
+        card: { kind: 'Energy' },
+        when: { all: [{ count: { kind: 'Energy' }, in: 'hand', max: 1 }, { energyAttached: false }] },
+      },
       // The user: Powerglass and Boomerang Energy let Slowking attack twice in a row (they refill it after a copied
       // Trifrost); neither comes back from the discard pile (Powerglass went to Ultra Ball in 44 of 300 games).
       { card: ['Powerglass', 'Boomerang Energy'] },
+      // Telepathic is Special: Wondrous Patch and Powerglass never bring it back (56 went to Ultra Ball and Secret Box in
+      // 300 games, game 60 threw it away with the Psychic for a second Slowking that had no Energy).
+      { card: 'Telepathic Psychic Energy' },
+      // The general rule, which naming Lillie's above replaces.
+      { card: "Lillie's Determination", when: { settingUp: true } },
     ],
     discard: [{ card: 'Psychic Energy' }],
   },
@@ -175,6 +230,7 @@ export const slowking: DeckStrategy = {
     { card: 'Powerglass', to: SLOWKING, spot: 'active', upTo: 1 },
   ],
   uses: [
+    { card: 'Secret Box', use: 'prefer', when: boxForLillie, note: 'Turns 1-2 with no Supporter: it finds Lillie\'s' },
     // Lillie's 8 cards at 6 Prizes.
     {
       card: "Lillie's Determination",

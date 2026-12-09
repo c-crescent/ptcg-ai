@@ -258,4 +258,72 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
     expect(threatNextTurn(threat, 'bot', king)).toBeGreaterThan(threatTo(threat, 'bot', king));
     expect(threatNextTurn(threat, 'bot', king)).toBeGreaterThanOrEqual(200);
   });
+
+  it('vs Dragapult: Boomerang for a stacked Seek, the Seek Energy kept through discards, a lone Active benched, the turn\'s Lillie\'s kept', () => {
+    const academy = named('Academy at Night').id;
+    const telepathic = named('Telepathic Psychic Energy').id;
+    const boomerang = named('Boomerang Energy').id;
+    const noSlowpoke = (state: GameState) => {
+      state.players.bot.deck = state.players.bot.deck.filter((id) => CARD_DB[id].name !== 'Slowpoke');
+    };
+    // The Slowking can Seek into Kyurem already: the turn's Energy is Boomerang (it comes back after Trifrost), not
+    // the Telepathic that Trifrost would strip (game 6); with no Boomerang, the Telepathic stays in hand.
+    const ready = game([kyurem, telepathic, boomerang]);
+    ready.stadium = academy;
+    ready.turnFlags.energyAttached = false;
+    ready.players.bot.bench = [makeMon(named('Mega Kangaskhan ex'))];
+    ready.players.player.bench = [makeMon(named('Dreepy')), makeMon(named('Dreepy'))];
+    noSlowpoke(ready);
+    const { moves: readyMoves } = movesToAttack(ready);
+    expect(readyMoves).toContainEqual(expect.objectContaining({ type: 'AttachEnergy', cardId: boomerang, target: 'active' }));
+    expect(readyMoves).not.toContainEqual(expect.objectContaining({ cardId: telepathic, target: 'active' }));
+    expect(readyMoves.at(-1)).toMatchObject({ type: 'Attack', attackIndex: SEEK });
+    const noBoomerang = game([kyurem, telepathic]);
+    noBoomerang.stadium = academy;
+    noBoomerang.turnFlags.energyAttached = false;
+    noBoomerang.players.bot.bench = [makeMon(named('Mega Kangaskhan ex'))];
+    noSlowpoke(noBoomerang);
+    const { moves: benchMoves } = movesToAttack(noBoomerang);
+    expect(benchMoves).not.toContainEqual(expect.objectContaining({ cardId: telepathic, target: 'active' }));
+    // One Energy short of the Seek: the Energy in hand is kept through Ultra Ball's discards (game 6 threw it away).
+    const short = game([kyurem, telepathic]);
+    short.stadium = academy;
+    short.turnFlags.energyAttached = false;
+    short.players.bot.active!.energyCards = [boomerang];
+    expect(keptForStack(short, 'bot', telepathic)).toBe(true);
+    // A lone Kyurem that Dragapult ex Knocks Out next turn: Fezandipiti ex is benched rather than lose the game.
+    const lone = game([named('Fezandipiti ex').id]);
+    lone.players.bot.active = makeMon(named('Kyurem'));
+    lone.players.player.active = makeMon(named('Dragapult ex'), {
+      energyCards: [named('Fire Energy').id, psychic],
+    });
+    const { moves: loneMoves } = movesToAttack(lone);
+    expect(loneMoves[0]).toMatchObject({ type: 'PlayBasicToBench' });
+    // Ultra Ball with Powerglass, two Ciphermaniac's and the turn's only Lillie's: Lillie's stays (games 53, 59).
+    const ball = named('Ultra Ball').id;
+    const cipher = named("Ciphermaniac's Codebreaking").id;
+    const lillie = named("Lillie's Determination").id;
+    const early = game([ball, cipher, cipher, lillie, named('Powerglass').id]);
+    early.turnFlags.supporterPlayed = false;
+    early.players.bot.active!.energyCards = [];
+    const played = applyAction(early, { type: 'UseTrainer', player: 'bot', cardId: ball });
+    const discard = chooseAction(played, 'bot');
+    expect(discard.type).toBe('ResolveChoice');
+    const picked = (discard as { picks: number[] }).picks.map((i) => {
+      const option = played.pendingChoice!.options[i];
+      return option.kind === 'hand' ? CARD_DB[option.cardId].name : '';
+    });
+    expect(picked).not.toContain("Lillie's Determination");
+    // Ultra Ball before the turn's attachment with two Psychic Energy, Powerglass and Academy at Night: one Psychic
+    // stays for the attachment (game 250 threw both away on turn 1).
+    const energy = game([ball, psychic, psychic, named('Powerglass').id, academy]);
+    energy.turnFlags.energyAttached = false;
+    energy.players.bot.active!.energyCards = [];
+    const balled = applyAction(energy, { type: 'UseTrainer', player: 'bot', cardId: ball });
+    const thrown = (chooseAction(balled, 'bot') as { picks: number[] }).picks.map((i) => {
+      const option = balled.pendingChoice!.options[i];
+      return option.kind === 'hand' ? CARD_DB[option.cardId].name : '';
+    });
+    expect(thrown.filter((name) => name === 'Psychic Energy')).toHaveLength(1);
+  });
 });

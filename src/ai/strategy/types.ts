@@ -547,6 +547,8 @@ export interface DeckStrategy {
    * Energy is scarce). The Energy waits in hand instead.
    */
   noEnergy?: CardName[];
+  /** A lone Active (empty Bench) gets any Basic from the hand, the fewest Prizes first (copy targets included), rather than lose the game to one Knock Out. */
+  benchWhenAlone?: boolean;
   /**
    * Items played just before this attack, which draws until the hand holds `drawsTo` cards, while the hand is
    * below that and `when` holds: each one played leaves the draw a card more to take.

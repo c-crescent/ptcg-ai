@@ -51,7 +51,7 @@ Nothing draws or shuffles after the stack. One Supporter per turn: when the Knoc
 - Secret Box: whenever it finds 2+ pieces this turn's plan needs. ⚠️ only for the stack (`boxRoute` in `seek.ts`): Academy, Poké Pad or Ultra Ball (Night Stretcher for a target in the discard pile), and Ciphermaniac's while the Supporter is unused. Never when the target is in hand (its discards could take it). While Slowking stacks, discards (Secret Box, Ultra Ball) keep Academy, Poké Pad, Ultra Ball, Night Stretcher, Ciphermaniac's and copy targets in hand (`keptForStack`). Otherwise the plan's Lillie's rule on turns 1–2
 
 ## Tuning vs Dragapult
-Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, 43.0% after the first 2026-12-09 session (+18.0 ±3.1 against its 25.0% start, `.tune/slk-base` vs `.tune/slk-f26`), now **47.0%** (`slk-g16`, see part 2).
+Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, 43.0% after the first 2026-12-09 session (+18.0 ±3.1 against its 25.0% start, `.tune/slk-base` vs `.tune/slk-f26`), 47.0% after part 2 (`slk-g16`), now **51.3%** (`slk-h15`, see part 3).
 
 | Change | Win | Paired diff | Read from |
 |---|---|---|---|
@@ -108,4 +108,30 @@ Where it stands (`slk-f26`): the opponent's Prizes come from Slowking (282 Knock
 | No Kangaskhan at all | 20.7% | −23 | my misreading of the owner; reverted |
 | `drawerDespiteThreat: false` / Powerglass alone in `keep` | 45.0% / 45.0% | −0.7 / −0.7 | reverted |
 
-Copy targets reach the board only as the opening Active (Zeraora or Kyurem as the only Basic): the bot never benches one. Limits left: Crushing Hammer ×4 against a 2-Energy Seek, the follow-up Seek after Trifrost (about 38% of the time), Kangaskhan as 25% of the opponent's Prizes (Boss's Orders after a Dive on the Active), Budew's Item lock.
+Copy targets reach the board only as the opening Active (Zeraora or Kyurem as the only Basic): the bot never benches one (part 3: except behind a doomed lone Active). Limits left after part 2: Crushing Hammer ×4 against a 2-Energy Seek, the follow-up Seek after Trifrost (about 38% of the time), Kangaskhan as 25% of the opponent's Prizes (Boss's Orders after a Dive on the Active), Budew's Item lock.
+
+### Session 2026-12-09, part 3 (goal 55%)
+What decides the game: the first Seek by our turn 3 wins about 70% (160 of 300 games), on turn 4 37%, on turn 5 22%, later 4%. Our turn 3 starting with a Slowking with no Energy wins 46% (78 games), with 1 Energy 63%; most of the no-Energy ones lost it to Crushing Hammer or a Knock Out. Kangaskhan gives up the last Prizes in 75 of 157 losses (the usual losing order: Slowking, Latias ex, Kangaskhan: 6 Prizes in 3 Knock Outs). Seek whiffs are rare (about 80 of 620).
+
+`slk-g16` 47.0% → `slk-h15` **51.3%** (300 paired games each, seed 1000; every row read in the games it changed):
+
+| Change | Win | Paired diff | Read from |
+|---|---|---|---|
+| The turn's only Lillie's is kept through Ultra Ball and Secret Box on turns 1–3 while no Supporter is played (early Lillie's discards 18 → 3; the general "Lillie's while setting up" rule re-added, which naming Lillie's had replaced) | 47.0% | 0.0 ±0.5 | games 53, 59, 149 |
+| Ultra Ball takes a Slowpoke before Latias ex with no Slowking line and no Telepathic anywhere | 47.7% | +0.7 ±0.5 | game 154 |
+| Telepathic Psychic Energy kept (Special: Wondrous Patch and Powerglass never bring it back; 56 → 11 discarded) | 49.0% | +1.3 ±1.3 | game 60 |
+| A lone Active the opponent Knocks Out next turn gets any Basic from the hand (`benchWhenAlone`: copy targets, Fezandipiti ex, Meowth ex; 8 of 14 bench-out losses had one) | 49.0% | 0.0 ±0.0 | games 7, 91, 176 |
+| An Active Slowking that can already Seek into a stack gets Boomerang, or the Energy goes to the Bench (`seekAttach`); the Energy the Seek still waits for is kept through discards (`keptForStack`) | 49.0% | 0.0 ±0.5 | game 6 (lost one Seek from the game, now wins) |
+| Meowth ex only with no Supporter in hand and none played (its Supporter went unplayed in 17 of 45 uses) | 50.0% | +1.0 ±0.6 | game 95 |
+| The last Energy in hand is kept ahead of Powerglass until the turn's attachment (the plan's `keep` now outranks the general last-Energy rule) | 50.3% | +0.3 ±0.7 | game 250 |
+| Ciphermaniac's setup doesn't count a Telepathic in hand as next turn's Energy (its search shuffles the stack away; stacks used 120 → 125) | 50.7% | +0.3 ±0.3 | game 132 |
+| Secret Box played and kept on turns 1–2 with no Supporter in hand (it finds Lillie's) | 51.3% | +0.7 ±0.7 | games 15, 17 |
+| Tried: no Kangaskhan benched once its 3 Prizes win the game for them | 48.3% | −0.7 ±0.5 | reverted |
+| Tried: no Psychic Energy discard preference | 49.0% | 0.0 ±0.7 | reverted (the discarded Psychic feeds Wondrous Patch: 315 reattachments in 300 games) |
+| Tried: the drawer steps aside only into a 1-Prize Pokemon (not Latias ex) | 49.7% | −0.3 ±1.0 | reverted |
+| Tried: our Stadium played before benching under their Risky Ruins (126 Ruins hits in 83 turns came before our own Academy at Night) | 49.7% | −1.7 ±0.9; −0.2 ±0.4 on 500 fresh seeds | reverted: the games changed only later, through the opponent's replies |
+
+Fresh seeds (500 games, seed 5000): `slk-g16s` 44.6% → `slk-h15s` 48.2%, +3.6 ±1.4 paired, so the part 3 gain is not an artifact of the seed-1000 set; that set reads about 3 points high for this deck. Going second is the weak half: 39.6% against 56.8% going first.
+
+Limits left: Crushing Hammer ×4 and Phantom Dive Knock Outs on the first charged Slowking; Budew's Item lock on turns 2–4; Kangaskhan and Latias ex as 5 of the opponent's 6 Prizes.
+

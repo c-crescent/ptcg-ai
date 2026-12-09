@@ -655,12 +655,13 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
   const lastEnergy =
     card.supertype === 'Energy' &&
     hand.filter((id) => CARD_DB[id].supertype === 'Energy').length === 1;
-  if (lastEnergy) return -30;
-  // What the plan holds on to (`keep`, most important first) goes after everything else.
+  // What the plan holds on to (`keep`, most important first) goes after everything else (the last Energy too, when
+  // the plan ranks it there).
   const kept = (plan.priorities?.keep ?? []).findIndex(
     (entry) => matches(plan, entry.card, cardId) && holds(state, me, plan, entry.when),
   );
   if (kept >= 0) return -100 + kept;
+  if (lastEnergy) return -30;
   // A dead card goes before the spare pieces of the setup.
   if (isDeadCard(state, me, plan, card)) return 120;
   const preference = (plan.priorities?.discard ?? []).findIndex(

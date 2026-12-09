@@ -160,6 +160,7 @@ import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import {
   glassFirst,
   stackBeatsAttach,
+  seekAttach,
   heldForStack,
   seekStacked,
   stackGuard,
@@ -1469,7 +1470,10 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const found = spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
   // A key-attack deck's lone Active: any Basic is benched rather than lose the game to one Knock Out, the fewest
   // Prizes first (Fezandipiti ex included; part of +0.6 against Mega Lucario, see `stranded`).
-  const lone = plan.keyAttack || plan.trimOwnStadium;
+  // `benchWhenAlone`: only an Active the opponent Knocks Out next turn.
+  const doomed =
+    !!player.active && threatNextTurn(state, me, player.active) >= remainingHp(player.active, state);
+  const lone = plan.keyAttack || plan.trimOwnStadium || (plan.benchWhenAlone && doomed);
   if (!found && lone && player.bench.length === 0 && state.phase === 'main') {
     return basics
       .filter((id) => !boxHolds(state, me, plan, CARD_DB[id].name))
@@ -2433,7 +2437,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
         : picked;
     const made = plan?.noWastedEnergy ? unwasted(state, me, plan, found, shuffling) : found;
     // Never onto a Pokemon the plan gives no Energy (Slowking's Kangaskhan).
-    return noEnergyFor(state, me, plan, made) ? null : made;
+    if (noEnergyFor(state, me, plan, made)) return null;
+    // Not onto an Active Slowking whose stacked Seek discards it anyway (Boomerang instead, or the Bench).
+    const seeking = seekAttach(state, me, made);
+    return seeking === undefined ? made : seeking;
   };
   // The Basics in hand go down before an attachment made ahead of a shuffle, so the Energy can go to one of them
   // (Solrock) instead of a Pokemon that is Active only for now (Lunatone).

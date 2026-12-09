@@ -136,6 +136,10 @@ function academy(state: GameState, me: PlayerId): Action | null {
 export function keptForStack(state: GameState, me: PlayerId, cardId: string): boolean {
   if (!canSeek(state, me)) return false;
   const name = CARD_DB[cardId].name;
+  // The Energy the Seek still waits for (game 6 threw its only Telepathic to Ultra Ball one Seek from the game).
+  const free = { ...state, pendingSearch: null, pendingChoice: null };
+  if (CARD_DB[cardId].supertype === 'Energy' && !state.turnFlags.energyAttached && !seekIndex(free, me))
+    return true;
   return [ACADEMY, 'Poké Pad', 'Ultra Ball', 'Night Stretcher', CIPHER, ...TARGETS].includes(name);
 }
 
@@ -327,6 +331,41 @@ export function stackBeatsAttach(state: GameState, me: PlayerId, cardId: string)
   return compareOutcomes(outcome, otherBest(after, me)) > 0;
 }
 
+/**
+ * The turn's attachment while the Active Slowking can already Seek Inspiration into a stack (the copy discards its
+ * Energy): Boomerang onto it (it comes back), else the Energy goes to a Benched Slowking or Slowpoke, else it waits
+ * in hand. `undefined` leaves the attachment as it was. Game 6 put a third Energy (Telepathic) onto a Slowking that
+ * could Seek, lost it to Thunder Raid with the Boomerang still in hand, and was one Seek short of the last Prize.
+ */
+export function seekAttach(state: GameState, me: PlayerId, made: Action | null): Action | null | undefined {
+  if (made?.type !== 'AttachEnergy' || made.target !== 'active') return undefined;
+  if (!isSlowkingActive(state, me) || !seekIndex(state, me)) return undefined;
+  const top = knownTop(state, me);
+  if (!(top && isTarget(top)) && !stackPlan(state, me)) return undefined;
+  const side = state.players[me];
+  const name = (id: string) => CARD_DB[id].name;
+  if (name(made.cardId) === 'Boomerang Energy') return undefined;
+  // Telepathic that still benches Slowpokes is worth its search.
+  if (
+    name(made.cardId) === 'Telepathic Psychic Energy' &&
+    side.bench.length < side.benchLimit &&
+    side.deck.some((id) => name(id) === 'Slowpoke')
+  )
+    return undefined;
+  const boomerang = side.hand.find((id) => name(id) === 'Boomerang Energy');
+  if (boomerang && !side.active!.energyCards.some((id) => name(id) === 'Boomerang Energy'))
+    return { type: 'AttachEnergy', player: me, cardId: boomerang, target: 'active' };
+  const line = side.bench
+    .map((p, slot) => ({ p, slot }))
+    .filter(({ p }) => p.card.name === 'Slowking' || p.card.name === 'Slowpoke')
+    .sort((a, b) => Number(b.p.card.name === 'Slowking') - Number(a.p.card.name === 'Slowking'));
+  for (const { slot } of line) {
+    const attach: Action = { type: 'AttachEnergy', player: me, cardId: made.cardId, target: slot };
+    if (applyAction(state, attach) !== state) return attach;
+  }
+  return null;
+}
+
 /** An Energy from the hand that lets the Slowking at this spot Seek Inspiration (from the Active Spot). */
 function readyAttach(state: GameState, me: PlayerId, spot: 'active' | number): Action | null {
   if (state.turnFlags.energyAttached) return null;
@@ -356,7 +395,8 @@ function setupPlan(state: GameState, me: PlayerId, played = false): Setup | null
   if (!played && (state.turnFlags.supporterPlayed || !inHand(state, me, CIPHER))) return null;
   if (canSeek(state, me) || knownTopCards(state, me).some(isTarget)) return null;
   const energyCard = side.deck.find((id) => CARD_DB[id].name === 'Psychic Energy');
-  const handEnergy = side.hand.some((id) => CARD_DB[id].supertype === 'Energy');
+  // (Not Telepathic: its search shuffles the stack away next turn, game 132.)
+  const handEnergy = quietEnergy(state, me).length > 0;
   // A Slowking in play, or a Slowpoke with a Slowking in hand to evolve next turn: Active, or Benched behind an
   // Active that retreats for free.
   const king = side.hand.find((id) => CARD_DB[id].name === 'Slowking');
