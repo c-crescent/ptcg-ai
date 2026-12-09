@@ -55,6 +55,10 @@ describe('deck list import', () => {
       },
     ));
 
+  it('a PR-SV promo line finds the SVP printing, not another card of that name', () => {
+    expect(parseDeckList('1 Pecharunt PR-SV 149')).toEqual(['SVP-149']);
+  });
+
   it('ignores headers and reports the card lines it could not place', () => {
     const result = readDeckList(
       '﻿Pokémon: 1\r\n1 Abra TWM 80\r\n\r\nTrainer (1)\r\n1 Not A Card ABC 1\r\nTotal Cards: 2',
