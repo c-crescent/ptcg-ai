@@ -49,7 +49,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { ABILITY_NAMES, CARD_DB, CARD_LIST } from '../cards/data';
-import { benchHealSaves, disarmer, mistGuard } from './matchup';
+import { benchCounterDamage, benchHealSaves, disarmer, mistGuard } from './matchup';
 import {
   candyTarget,
   digAttachment,
@@ -59,7 +59,7 @@ import {
   shelter,
   stepAside,
 } from './handAttack';
-import { savedByHealing, threatTo } from './threat';
+import { savedByHealing, threatNextTurn, threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import {
   abilitiesActive,
@@ -152,13 +152,14 @@ import {
   toolToAttach,
   wantedSwap,
   isTrapped,
-  mayLinger,
   stuckIfEvolved,
 } from './moves';
 import { celebiStep, ogerponPromotion, solarChoice, solarStep } from './solar';
 import { pivotPromotion, pivotStep } from './pivot';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import {
+  glassFirst,
+  stackBeatsAttach,
   heldForStack,
   seekStacked,
   stackGuard,
@@ -1478,6 +1479,14 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
 }
 
 /** Whether attaching this Energy to the Active would get it a Knock Out now. */
+/** An attachment onto a Pokemon the plan gives no Energy (`noEnergy`: Slowking's Kangaskhan): not made. */
+function noEnergyFor(state: GameState, me: PlayerId, plan: DeckStrategy | null, action: Action | null): boolean {
+  if (!plan?.noEnergy || action?.type !== 'AttachEnergy') return false;
+  const side = state.players[me];
+  const onto = action.target === 'active' ? side.active : side.bench[action.target];
+  return !!onto && plan.noEnergy.includes(onto.card.name);
+}
+
 function knockOutWith(state: GameState, me: PlayerId, cardId: string): boolean {
   const after = applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' });
   return (
@@ -2359,7 +2368,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     if (
       toAttacker &&
       toAttacker.target === 'active' &&
-      strongerAttack(state, me, toAttacker.cardId)
+      strongerAttack(state, me, toAttacker.cardId) &&
+      !stackBeatsAttach(state, me, toAttacker.cardId)
     ) {
       return { type: 'AttachEnergy', player: me, ...toAttacker };
     }
@@ -2421,7 +2431,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
       picked?.type === 'AttachEnergy' && !canAttachEnergy(state, me, picked.cardId, picked.target)
         ? null
         : picked;
-    return plan?.noWastedEnergy ? unwasted(state, me, plan, found, shuffling) : found;
+    const made = plan?.noWastedEnergy ? unwasted(state, me, plan, found, shuffling) : found;
+    // Never onto a Pokemon the plan gives no Energy (Slowking's Kangaskhan).
+    return noEnergyFor(state, me, plan, made) ? null : made;
   };
   // The Basics in hand go down before an attachment made ahead of a shuffle, so the Energy can go to one of them
   // (Solrock) instead of a Pokemon that is Active only for now (Lunatone).
@@ -2545,6 +2557,9 @@ function finalAttack(state: GameState, me: PlayerId, plan: DeckStrategy | null):
           )
         : undefined;
     if (spare) return { type: 'UseTrainer', player: me, cardId: spare };
+    // Slowking: Powerglass goes on before Seek Inspiration, to refill after a copied Trifrost (see seek.ts).
+    const glass = best && !best.benchSource && best.attack.name === 'Seek Inspiration' ? glassFirst(state, me) : null;
+    if (glass) return glass;
     if (best) {
       return {
         type: 'Attack',
@@ -2586,7 +2601,7 @@ function unwasted(
     const attacker =
       bench
         .map((p, index) => ({ index, rank: attackerRank(plan, p.card.name) }))
-        .filter((entry) => entry.rank !== null)
+        .filter((entry) => entry.rank !== null && !plan.noEnergy?.includes(bench[entry.index].card.name))
         .sort((a, b) => a.rank! - b.rank!)[0]?.index ?? -1;
     const target = attacker >= 0 ? attacker : keeper;
     if (target === undefined) return shuffling ? found : null;
@@ -2718,14 +2733,21 @@ function tranquilityTarget(state: GameState, me: PlayerId, plan: DeckStrategy): 
  */
 function drawerLeaves(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   const { active, bench } = state.players[me];
-  if (!active || active.card.name !== plan.drawer || mayLinger(state, me, active)) return null;
+  // What hits it next turn counts their evolutions too: a Drakloak that becomes Dragapult ex Phantom Dives the
+  // Kangaskhan that stayed (83 of 174 Dives into an Active Kangaskhan came from a Dragapult ex evolved that turn).
+  if (!active || active.card.name !== plan.drawer) return null;
+  if (2 * threatNextTurn(state, me, active) < remainingHp(active, state)) return null;
   if (usableAttacks(state, me).length > 0 || retreatCostOf(state, me, active).cost > 0) return null;
-  const survives = (p: PokemonInPlay) => threatTo(state, me, p) < remainingHp(p, state);
+  const survives = (p: PokemonInPlay) => threatNextTurn(state, me, p) < remainingHp(p, state);
   // A drawer that holds out steps aside only for a Pokemon that holds out too (not a powered-up Slowpoke), and that
   // retreats back out for free, so the drawer draws again next turn (not into a Slowking stuck behind 3 Energy).
+  // A drawer their Bench counters Knock Out anyway (Phantom Dive's 60 on a Kangaskhan with 30 left) saves nothing by
+  // stepping aside: only a Pokemon that holds out goes up, not one that gives a Prize more (game 172).
+  const benchDoomed = remainingHp(active, state) <= benchCounterDamage(state, me);
   const open = bench.flatMap((p, i) =>
     retreatUnavailableReason(state, me, i) === null &&
-    (!survives(active) || (survives(p) && retreatCostOf(state, me, p).cost === 0))
+    ((!survives(active) && !benchDoomed) ||
+      (survives(p) && (benchDoomed || retreatCostOf(state, me, p).cost === 0)))
       ? [i]
       : [],
   );

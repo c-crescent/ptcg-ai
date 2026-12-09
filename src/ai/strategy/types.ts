@@ -543,6 +543,11 @@ export interface DeckStrategy {
    */
   drawer?: CardName;
   /**
+   * Pokemon that never take Energy from the hand (Slowking's Kangaskhan: it draws, the Slowkings attack, and
+   * Energy is scarce). The Energy waits in hand instead.
+   */
+  noEnergy?: CardName[];
+  /**
    * Items played just before this attack, which draws until the hand holds `drawsTo` cards, while the hand is
    * below that and `when` holds: each one played leaves the draw a card more to take.
    */

@@ -34,7 +34,7 @@ import {
   keySwapAllowed,
 } from './keyAttack';
 import { attackOutcome } from './outcome';
-import { keptForStack } from './seek';
+import { keptForStack, switchUnstick } from './seek';
 import { estimateAttackDamage } from '../engine/effects';
 import {
   attackerEnergy,
@@ -364,6 +364,8 @@ export function isTrapped(state: GameState, me: PlayerId): boolean {
 /** Where Switch should take the Active: only when retreating can't do what the plan wants. */
 export function switchTarget(state: GameState, me: PlayerId, plan: DeckStrategy): number | null {
   if (state.turnNumber === 1) return null;
+  const unstick = switchUnstick(state, me);
+  if (unstick !== null) return unstick;
   const target = wantedSwap(state, me, plan, { trapped: isTrapped(state, me) });
   if (target === null) return null;
   return retreatUnavailableReason(state, me, target) === null ? null : target;
@@ -902,7 +904,9 @@ export function planPicks(
     choice.handler === 'switchOwn' &&
     (choice.source === 'Switch' || choice.source === 'Kieran')
   ) {
+    // (Switch has been played: a stuck Slowking goes to Kangaskhan, read as before it.)
     const target =
+      (choice.source === 'Switch' ? switchUnstick({ ...state, pendingChoice: null }, me) : null) ??
       wantedSwap(state, me, plan, { trapped: isTrapped(state, me) }) ??
       switchTarget(state, me, plan);
     const index = choice.options.findIndex(

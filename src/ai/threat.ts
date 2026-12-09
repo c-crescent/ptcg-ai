@@ -2,7 +2,7 @@ import { other } from '../engine/actions';
 import { estimateAttackDamage } from '../engine/effects';
 import { attackCostOf, effectiveHp, energyOn } from '../engine/passives';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
-import { threatCards } from './knowledge';
+import { threatCards, unseenCards } from './knowledge';
 import { isDamaged, shortfall } from './plan';
 
 /** What the opponent's board could do back. */
@@ -29,6 +29,34 @@ export function threatTo(state: GameState, me: PlayerId, pokemon: PokemonInPlay)
       };
       const entry = { attack, source: attacker };
       most = Math.max(most, estimateAttackDamage(board, them, entry, 'active'));
+    }
+  }
+  return most;
+}
+
+/**
+ * `threatTo`, also counting their Pokemon in play evolved next turn into a card they can still have (Drakloak into
+ * Dragapult ex: Phantom Dive's 200 on a Kangaskhan that stayed Active against a Drakloak).
+ */
+export function threatNextTurn(state: GameState, me: PlayerId, pokemon: PokemonInPlay): number {
+  const them = other(me);
+  const side = state.players[them];
+  const unseen = unseenCards(state, me) ?? [];
+  let most = threatTo(state, me, pokemon);
+  side.bench.forEach((attacker, slot) => {
+    for (const card of unseen) {
+      if (card.evolvesFrom !== attacker.card.name) continue;
+      const bench = side.bench.slice();
+      bench[slot] = { ...attacker, card };
+      const board = { ...state, players: { ...state.players, [them]: { ...side, bench } } };
+      most = Math.max(most, threatTo(board, me, pokemon));
+    }
+  });
+  if (side.active) {
+    for (const card of unseen) {
+      if (card.evolvesFrom !== side.active.card.name) continue;
+      const board = { ...state, players: { ...state.players, [them]: { ...side, active: { ...side.active, card } } } };
+      most = Math.max(most, threatTo(board, me, pokemon));
     }
   }
   return most;

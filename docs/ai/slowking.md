@@ -51,7 +51,7 @@ Nothing draws or shuffles after the stack. One Supporter per turn: when the Knoc
 - Secret Box: whenever it finds 2+ pieces this turn's plan needs. ⚠️ only for the stack (`boxRoute` in `seek.ts`): Academy, Poké Pad or Ultra Ball (Night Stretcher for a target in the discard pile), and Ciphermaniac's while the Supporter is unused. Never when the target is in hand (its discards could take it). While Slowking stacks, discards (Secret Box, Ultra Ball) keep Academy, Poké Pad, Ultra Ball, Night Stretcher, Ciphermaniac's and copy targets in hand (`keptForStack`). Otherwise the plan's Lillie's rule on turns 1–2
 
 ## Tuning vs Dragapult
-Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, now **43.0%** (+18.0 ±3.1 against the 25.0% start of the 2026-12-09 session, `.tune/slk-base` vs `.tune/slk-f26`).
+Target 50% (the list wins about 60% between comparable human players). 300 paired games on the same seeds (seed 1000); each row is compared with the row above. Baseline 26.0%, 43.0% after the first 2026-12-09 session (+18.0 ±3.1 against its 25.0% start, `.tune/slk-base` vs `.tune/slk-f26`), now **47.0%** (`slk-g16`, see part 2).
 
 | Change | Win | Paired diff | Read from |
 |---|---|---|---|
@@ -90,3 +90,22 @@ The owner's game plan vs Dragapult: Trifrost early, Thunder Raid the Benched Fez
 | One Latias ex in play | 41.0% | −3.5 ±1.5 at 200 | reverted: the second is the backup |
 
 Where it stands (`slk-f26`): the opponent's Prizes come from Slowking (282 Knock Outs in 300 games), Slowpoke (171), Kangaskhan (134, 3 Prizes each) and Latias ex (131). Dragapult ex is Knocked Out 43 times in 300 games. Basic Psychic Energy is scarce in the discard pile (Telepathic is Special), so Wondrous Patch often has nothing to attach.
+
+### Session 2026-12-09, part 2 (goal 55%; owner: Powerglass and Boomerang give the second Seek in a row; Energy is precious, none on Kangaskhan)
+`slk-g0` 43.0% → `slk-g16` **47.0%**. Steps `g1`–`g9` (43.0% → 45.7%), each screened at 300 paired games and kept unless worse:
+- A Prize tie also goes to the stacked Seek over the Knock Out line, from an Active Slowpoke that evolves first (`stackOverLine`).
+- Powerglass goes on the Active Slowking just before a stacked Seek (`glassFirst`), so a Basic Psychic comes back after Trifrost or Thunder Raid.
+- Boomerang Energy before Psychic for the Seek (`quietEnergy`, game 53); Boomerang onto the Active Slowking once Telepathic has nothing to fetch (`telepathicIdle`); Telepathic onto Latias ex or Clefairy while it still fetches Slowpoke.
+- Powerglass and Boomerang Energy are discarded last (`keep`: 44 Powerglass discards in 300 games).
+- A Switch from a Slowking that can't Seek or pay its retreat goes into Kangaskhan (`switchUnstick`).
+- A drawer leaves only when the next turn's threat matters, counting the opponent's Benched Pokémon as what they may evolve into (`threatNextTurn`), and stays when Phantom Dive's counters would finish it on the Bench anyway.
+
+| Change | Win | Paired diff | Read from |
+|---|---|---|---|
+| (from `slk-g9`) No Energy for Super Psy Bolt onto an Active Slowking whose stacked Seek beats it (`stackBeatsAttach`); wasted attachments 72 → 35 | 46.7% | +1.0 ±0.6 | game 14 |
+| No Energy from the hand onto Kangaskhan (`noEnergy`; 0 attachments in 300 games, from about 80) | 47.0% | +0.3 ±0.9 | owner |
+| A stranded opening Zeraora or Kyurem pays its retreat into Kangaskhan with the turn's Energy | 46.7% | −0.3 ±0.3 | game 158; reverted (Energy is precious; used in 3 games) |
+| No Kangaskhan at all | 20.7% | −23 | my misreading of the owner; reverted |
+| `drawerDespiteThreat: false` / Powerglass alone in `keep` | 45.0% / 45.0% | −0.7 / −0.7 | reverted |
+
+Copy targets reach the board only as the opening Active (Zeraora or Kyurem as the only Basic): the bot never benches one. Limits left: Crushing Hammer ×4 against a 2-Energy Seek, the follow-up Seek after Trifrost (about 38% of the time), Kangaskhan as 25% of the opponent's Prizes (Boss's Orders after a Dive on the Active), Budew's Item lock.

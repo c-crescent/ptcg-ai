@@ -236,7 +236,9 @@ function swapIn(state: GameState, me: PlayerId, slot: number): GameState {
 
 /** The Energy cards in hand that attach without touching the deck (Telepathic's search shuffles it), best first. */
 function quietEnergy(state: GameState, me: PlayerId): string[] {
-  const order = ['Psychic Energy', 'Boomerang Energy'];
+  // Boomerang first: when it pays for Seek Inspiration it comes back after a copied Trifrost, and the Psychic Energy
+  // stays in hand for the next turn (game 53 attached the Psychic and lost both).
+  const order = ['Boomerang Energy', 'Psychic Energy'];
   const rank = (id: string) => (order.indexOf(CARD_DB[id].name) + 3) % 3;
   return state.players[me].hand
     .filter((id) => CARD_DB[id].supertype === 'Energy' && CARD_DB[id].name !== 'Telepathic Psychic Energy')
@@ -281,7 +283,7 @@ export function seekStacked(state: GameState, me: PlayerId): Action | null {
     if (pokemon.card.name !== 'Slowking') continue;
     if (spot === 'active') {
       const seek = seekIndex(state, me);
-      if (seek) return { type: 'Attack', player: me, attackIndex: seek.index };
+      if (seek) return glassFirst(state, me) ?? { type: 'Attack', player: me, attackIndex: seek.index };
       return readyAttach(state, me, 'active');
     }
     if (seekIndex(swapIn(state, me, spot), me)) {
@@ -293,6 +295,36 @@ export function seekStacked(state: GameState, me: PlayerId): Action | null {
     if (attach) return attach;
   }
   return null;
+}
+
+/**
+ * Powerglass onto the Active Slowking before it Seeks: after a copied Trifrost or Thunder Raid it attaches a Basic
+ * Psychic Energy back at the end of the turn, which with Boomerang Energy pays for the next Seek (the user: the two
+ * let Slowking attack twice in a row; games 93 and 94 attacked with it in hand).
+ */
+export function glassFirst(state: GameState, me: PlayerId): Action | null {
+  const active = state.players[me].active;
+  if (!active || active.tools.length > 0) return null;
+  // (Tools aren't played with UseTrainer, so not `inHand`: the attachment itself says whether it is allowed.)
+  const glass = state.players[me].hand.find((id) => CARD_DB[id].name === 'Powerglass');
+  if (!glass) return null;
+  const attach: Action = { type: 'AttachTool', player: me, cardId: glass, target: 'active' };
+  return applyAction(state, attach) === state ? null : attach;
+}
+
+/**
+ * The Active Slowking can already Seek Inspiration this turn into a stack that beats what this Energy would add
+ * (Super Psy Bolt): the Energy isn't attached to it for that attack, since a copied Trifrost discards it (game 14
+ * attached a Psychic for Super Psy Bolt, then stacked Kyurem, while the Benched Slowpoke had none).
+ */
+export function stackBeatsAttach(state: GameState, me: PlayerId, cardId: string): boolean {
+  if (!isSlowkingActive(state, me) || !seekIndex(state, me)) return false;
+  const top = knownTop(state, me);
+  const outcome =
+    top && isTarget(top) ? valueOf(state, me, top) : (stackPlan(state, me)?.target.outcome ?? null);
+  if (!outcome) return false;
+  const after = applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' });
+  return compareOutcomes(outcome, otherBest(after, me)) > 0;
 }
 
 /** An Energy from the hand that lets the Slowking at this spot Seek Inspiration (from the Active Spot). */
@@ -445,22 +477,25 @@ export function surferPrep(state: GameState, me: PlayerId, linePrizes: number): 
 
 /**
  * A stacked Seek Inspiration this turn that takes more Prizes than the turn's Knock Out line (a Tackle on Budew is
- * 1, a copied Trifrost 3): the line is set aside, and an Active Slowpoke evolves into the Slowking that Seeks.
+ * 1, a copied Trifrost 3): the line is set aside, and an Active Slowpoke evolves into the Slowking that Seeks (on a
+ * Prize tie too).
  * Returns the evolution when one is needed, `true` when the stack already beats the line, else null.
  */
 export function stackOverLine(state: GameState, me: PlayerId, linePrizes: number): Action | true | null {
   const side = state.players[me];
   if (state.turn !== me || state.turnFlags.attacked || !side.active) return null;
-  const beats = (at: GameState) => {
+  const beats = (at: GameState, tie: boolean) => {
     const plan = stackPlan(at, me);
-    return !!plan && plan.target.outcome.prizes > linePrizes;
+    return !!plan && plan.target.outcome.prizes + (tie ? 1 : 0) > linePrizes;
   };
-  if (side.active.card.name === 'Slowking') return beats(state) ? true : null;
+  if (side.active.card.name === 'Slowking') return beats(state, false) ? true : null;
   if (side.active.card.name !== 'Slowpoke') return null;
   const king = side.hand.find((id) => CARD_DB[id].name === 'Slowking' && canEvolve(state, me, id, 'active'));
   if (!king) return null;
   const evolve: Action = { type: 'Evolve', player: me, cardId: king, target: 'active' };
-  return beats(applyAction(state, evolve)) ? evolve : null;
+  // From an Active Slowpoke a tie goes to the stack too: the Knock Out is the same, and a Slowking ready to Seek
+  // again stays in front instead of a Slowpoke (game 7: Tackle on Budew left the Slowking on the Bench).
+  return beats(applyAction(state, evolve), true) ? evolve : null;
 }
 
 /**
@@ -475,6 +510,22 @@ function surferUnstick(state: GameState, me: PlayerId, played = false): number |
   if (state.turnFlags.abilitiesUsed.includes('name:Run Errand')) return null;
   if (!played && (!inHand(state, me, 'Surfer') || inHand(state, me, "Lillie's Determination")))
     return null;
+  if (canSeek({ ...state, pendingChoice: null }, me)) return null;
+  if (retreatCostOf(state, me, active).cost <= active.energyCards.length) return null;
+  const slot = side.bench.findIndex((p) => p.card.name === 'Mega Kangaskhan ex');
+  return slot >= 0 ? slot : null;
+}
+
+/**
+ * Switch out of a stuck Active Slowking into Kangaskhan, as Surfer does (`surferUnstick`): Kangaskhan draws with Run
+ * Errand, the Benched Slowking can take Wondrous Patch, and Kangaskhan retreats for free (game 9: a Slowking sat
+ * three turns on 1 Energy with Switch in hand). Lillie's can still be played after the draw.
+ */
+export function switchUnstick(state: GameState, me: PlayerId): number | null {
+  const side = state.players[me];
+  const active = side.active;
+  if (!active || active.card.name !== 'Slowking' || state.turnFlags.attacked) return null;
+  if (state.turnFlags.abilitiesUsed.includes('name:Run Errand')) return null;
   if (canSeek({ ...state, pendingChoice: null }, me)) return null;
   if (retreatCostOf(state, me, active).cost <= active.energyCards.length) return null;
   const slot = side.bench.findIndex((p) => p.card.name === 'Mega Kangaskhan ex');

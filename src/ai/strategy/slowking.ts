@@ -13,6 +13,10 @@ const NEVER: Condition = { not: { all: [] } };
 
 /** The opponent has evolved to a Dragapult ex: Lillie's Clefairy ex is loaded to finish it. */
 const pultInPlay: Condition = { count: 'Dragapult ex', in: 'play', of: 'opponent' };
+/** Telepathic Psychic Energy's search would find nothing: no Slowpoke left in the deck, or no room on the Bench. */
+const telepathicIdle: Condition = {
+  any: [{ benchHasRoom: false }, { not: { count: 'Slowpoke', in: 'deck' } }],
+};
 
 /** The opponent's Dragapult ex line is coming: a Drakloak or a Dragapult ex in play. */
 const pultLine: Condition = { count: ['Drakloak', 'Dragapult ex'], in: 'play', of: 'opponent' };
@@ -51,6 +55,8 @@ export const slowking: DeckStrategy = {
   drawer: KANGASKHAN,
   // The user: Run Errand as often as it can (Trifrost by turn 2 or 3). Kangaskhan's 300 HP takes a Phantom Dive.
   drawerDespiteThreat: true,
+  // The owner: Energy is precious in this deck, none goes onto Kangaskhan (its attack needs 3, never reached).
+  noEnergy: [KANGASKHAN],
   roles: { copyTarget: COPY_TARGETS },
   benchOnly: [
     // The copy targets stay in the deck, hand or discard pile.
@@ -122,6 +128,9 @@ export const slowking: DeckStrategy = {
       { card: [SLOWKING, 'Slowpoke'] },
       { card: ACADEMY, when: { count: ACADEMY, in: 'hand', max: 1 } },
       { card: CIPHER, when: { count: CIPHER, in: 'hand', max: 1 } },
+      // The user: Powerglass and Boomerang Energy let Slowking attack twice in a row (they refill it after a copied
+      // Trifrost); neither comes back from the discard pile (Powerglass went to Ultra Ball in 44 of 300 games).
+      { card: ['Powerglass', 'Boomerang Energy'] },
     ],
     discard: [{ card: 'Psychic Energy' }],
   },
@@ -139,9 +148,20 @@ export const slowking: DeckStrategy = {
     // The user: Telepathic first (it also fetches 2 Basic Psychic Pokemon), then Basic Psychic.
     // Each onto a Slowking first, then a Benched Slowpoke, then the Active one (the Active Slowpoke took it for Dangle
     // Tail while the Benched Slowking that attacks next turn had none).
+    // Boomerang ahead of a Telepathic that would find nothing (no Slowpoke left in the deck, or a full Bench): it
+    // comes back after a copied Trifrost (game 6 attached the Telepathic for no Pokemon and lost it).
+    { card: 'Boomerang Energy', to: SLOWKING, spot: 'active', upTo: 2, when: telepathicIdle },
     { card: 'Telepathic Psychic Energy', to: SLOWKING, upTo: 2 },
     { card: 'Telepathic Psychic Energy', to: 'Slowpoke', spot: 'bench', upTo: 2 },
     { card: 'Telepathic Psychic Energy', to: 'Slowpoke', upTo: 2 },
+    // With no Slowking line in play, Telepathic onto another Psychic Pokemon (Latias ex) still fetches the Slowpokes:
+    // game 46 put two on Kangaskhan (Colorless: no search) and never had a Slowpoke by turn 5.
+    {
+      card: 'Telepathic Psychic Energy',
+      to: ['Latias ex', CLEFAIRY],
+      upTo: 1,
+      when: { all: [{ count: 'Slowpoke', in: 'deck' }, { benchHasRoom: true }] },
+    },
     // A copied Trifrost or Thunder Raid discards Slowking's Energy; Boomerang comes back.
     { card: 'Boomerang Energy', to: SLOWKING, spot: 'active', upTo: 2 },
     { card: 'Psychic Energy', to: SLOWKING, upTo: 2 },

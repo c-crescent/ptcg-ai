@@ -14,7 +14,8 @@ import {
 } from '../engine/testUtils';
 import type { CardDef, GameState } from '../engine/types';
 import { chooseAction } from './bot';
-import { copyTargetPicks, keptForStack } from './seek';
+import { copyTargetPicks, glassFirst, keptForStack, switchUnstick } from './seek';
+import { threatTo, threatNextTurn } from './threat';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
 const psychic = named('Psychic Energy').id;
@@ -210,5 +211,51 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
       slot,
     }));
     expect(copyTargetPicks(state, 'bot', raid)).toEqual([3, 2, 1, 0]);
+  });
+
+  it('vs Dragapult: Powerglass before a stacked Seek, no Super Psy Bolt Energy Trifrost would strip, Switch into Kangaskhan, no Energy on Kangaskhan, evolutions in the threat', () => {
+    const glass = named('Powerglass').id;
+    const academy = named('Academy at Night').id;
+    // Kyurem stacked with Academy at Night: Powerglass goes on first, so a Basic Psychic comes back after Trifrost.
+    const stacked = game([kyurem, glass]);
+    stacked.stadium = academy;
+    expect(glassFirst(stacked, 'bot')).toMatchObject({ type: 'AttachTool', cardId: glass, target: 'active' });
+    const { moves } = movesToAttack(stacked);
+    const glassAt = moves.findIndex((m) => m.type === 'AttachTool' && m.cardId === glass);
+    expect(glassAt).toBeGreaterThanOrEqual(0);
+    expect(glassAt).toBeLessThan(moves.length - 1);
+    expect(moves.at(-1)).toMatchObject({ type: 'Attack', attackIndex: SEEK });
+    // A third Psychic would give Super Psy Bolt (1 Knock Out), but the stacked Trifrost takes 3 (and would discard
+    // it): the Energy isn't put on the Active (game 14).
+    const bolt = game([kyurem, psychic]);
+    bolt.stadium = academy;
+    bolt.turnFlags.energyAttached = false;
+    bolt.players.bot.bench = [makeMon(named('Slowpoke'))];
+    bolt.players.player.bench = [makeMon(named('Dreepy')), makeMon(named('Dreepy'))];
+    const { moves: boltMoves } = movesToAttack(bolt);
+    expect(boltMoves.some((m) => m.type === 'AttachEnergy' && m.target === 'active')).toBe(false);
+    expect(boltMoves.at(-1)).toMatchObject({ type: 'Attack', attackIndex: SEEK });
+    // A Slowking with 1 Energy and no Seek can't pay its retreat of 3: a Switch goes to Kangaskhan to draw.
+    const stuck = game([]);
+    stuck.players.bot.active!.energyCards = [psychic];
+    stuck.players.bot.bench = [makeMon(named('Slowpoke')), makeMon(named('Mega Kangaskhan ex'))];
+    expect(switchUnstick(stuck, 'bot')).toBe(1);
+    // Kangaskhan Active with nothing to power on the Bench: the Energy stays in the hand (the owner).
+    const drawer = game([psychic]);
+    drawer.turnFlags.energyAttached = false;
+    drawer.players.bot.active = makeMon(named('Mega Kangaskhan ex'));
+    drawer.players.bot.bench = [makeMon(named('Latias ex'))];
+    const { moves: drawerMoves } = movesToAttack(drawer);
+    expect(drawerMoves.some((m) => m.type === 'AttachEnergy' && m.target === 'active')).toBe(false);
+    // A Benched Drakloak with its Energy threatens as the Dragapult ex it may become (Phantom Dive for 200).
+    const threat = game([]);
+    threat.deckNames = { bot: 'Slowking', player: 'Dragapult' };
+    threat.deckLists = { bot: [], player: [named('Dragapult ex').id] };
+    threat.players.player.bench = [
+      makeMon(named('Drakloak'), { energyCards: [named('Fire Energy').id, psychic] }),
+    ];
+    const king = threat.players.bot.active!;
+    expect(threatNextTurn(threat, 'bot', king)).toBeGreaterThan(threatTo(threat, 'bot', king));
+    expect(threatNextTurn(threat, 'bot', king)).toBeGreaterThanOrEqual(200);
   });
 });
