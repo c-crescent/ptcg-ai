@@ -2158,11 +2158,75 @@ export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
     },
   },
 
+  // Call for Family: search for up to 2 Basics (1 for Eevee, Litwick, Scatterbug) onto the Bench
   'Drilbur|Call for Family': {
     after: ({ state, player, attack }) =>
       beginSearch(
         state,
         deckSearch(player, attack.name, { filter: BASIC_POKEMON, max: 2, destination: 'bench' }),
+      ),
+  },
+  'Fennekin|Call for Family': {
+    after: ({ state, player, attack }) =>
+      beginSearch(
+        state,
+        deckSearch(player, attack.name, { filter: BASIC_POKEMON, max: 2, destination: 'bench' }),
+      ),
+  },
+  "N's Vanillite|Call for Family": {
+    after: ({ state, player, attack }) =>
+      beginSearch(
+        state,
+        deckSearch(player, attack.name, { filter: BASIC_POKEMON, max: 2, destination: 'bench' }),
+      ),
+  },
+  'Numel|Call for Family': {
+    after: ({ state, player, attack }) =>
+      beginSearch(
+        state,
+        deckSearch(player, attack.name, { filter: BASIC_POKEMON, max: 2, destination: 'bench' }),
+      ),
+  },
+  'Swinub|Call for Family': {
+    after: ({ state, player, attack }) =>
+      beginSearch(
+        state,
+        deckSearch(player, attack.name, { filter: BASIC_POKEMON, max: 2, destination: 'bench' }),
+      ),
+  },
+  'Toxel|Call for Family': {
+    after: ({ state, player, attack }) =>
+      beginSearch(
+        state,
+        deckSearch(player, attack.name, { filter: BASIC_POKEMON, max: 2, destination: 'bench' }),
+      ),
+  },
+  'Trapinch|Call for Family': {
+    after: ({ state, player, attack }) =>
+      beginSearch(
+        state,
+        deckSearch(player, attack.name, { filter: BASIC_POKEMON, max: 2, destination: 'bench' }),
+      ),
+  },
+  'Eevee|Call for Family': {
+    after: ({ state, player, attack }) =>
+      beginSearch(
+        state,
+        deckSearch(player, attack.name, { filter: BASIC_POKEMON, max: 1, destination: 'bench' }),
+      ),
+  },
+  'Litwick|Call for Family': {
+    after: ({ state, player, attack }) =>
+      beginSearch(
+        state,
+        deckSearch(player, attack.name, { filter: BASIC_POKEMON, max: 1, destination: 'bench' }),
+      ),
+  },
+  'Scatterbug|Call for Family': {
+    after: ({ state, player, attack }) =>
+      beginSearch(
+        state,
+        deckSearch(player, attack.name, { filter: BASIC_POKEMON, max: 1, destination: 'bench' }),
       ),
   },
 
