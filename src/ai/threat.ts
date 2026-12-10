@@ -11,11 +11,17 @@ import { isDamaged, shortfall } from './plan';
  * The most damage the opponent could do to this Pokemon as the Active in one turn, with any of their Pokemon
  * in play: attacks they have the Energy for, or are one Energy short of.
  */
-export function threatTo(state: GameState, me: PlayerId, pokemon: PokemonInPlay): number {
+export function threatTo(
+  state: GameState,
+  me: PlayerId,
+  pokemon: PokemonInPlay,
+  { activeOnly = false } = {},
+): number {
   const them = other(me);
   const { active, bench } = state.players[them];
   let most = 0;
-  for (const attacker of [active, ...bench]) {
+  // (`activeOnly`: their Active alone, which attacks without a switch or a gust.)
+  for (const attacker of activeOnly ? [active] : [active, ...bench]) {
     if (!attacker) continue;
     for (const attack of attacker.card.attacks ?? []) {
       if (shortfall(energyOn(state, attacker), attackCostOf(state, attacker, attack)) > 1) continue;
@@ -55,7 +61,10 @@ export function threatNextTurn(state: GameState, me: PlayerId, pokemon: PokemonI
   if (side.active) {
     for (const card of unseen) {
       if (card.evolvesFrom !== side.active.card.name) continue;
-      const board = { ...state, players: { ...state.players, [them]: { ...side, active: { ...side.active, card } } } };
+      const board = {
+        ...state,
+        players: { ...state.players, [them]: { ...side, active: { ...side.active, card } } },
+      };
       most = Math.max(most, threatTo(board, me, pokemon));
     }
   }

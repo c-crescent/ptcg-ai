@@ -1,7 +1,7 @@
 import { CARD_DB } from '../cards/data';
 import { applyAction, type Action } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
-import { isBasicEnergy } from '../engine/helpers';
+import { isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 import { attackCostOf, energyFrom, energyOn } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds } from './conditions';
@@ -232,8 +232,9 @@ export function recoverCard(state: GameState, me: PlayerId, plan: DeckStrategy):
     hand.filter((id) => CARD_DB[id].name === name).length;
   for (const entry of plan.recover ?? []) {
     const found = discard.find((id) => CARD_DB[id].name === entry.card);
-    // (A card that isn't a Pokemon needs no room on the Bench.)
-    const room = !found || CARD_DB[found].supertype !== 'Pokemon' || bench.length < benchLimit;
+    // (A card that isn't a Basic Pokemon needs no room on the Bench: an evolution goes onto one in play. Mega Lucario game
+    // 221 turn 12: a full Bench passed over the Dipplin for the settled Applin, which won the game.)
+    const room = !found || !isBasicPokemon(CARD_DB[found]) || bench.length < benchLimit;
     if (!room || have(entry.card) >= (entry.copies ?? 1)) continue;
     if (found && holds(state, me, plan, entry.when)) return found;
   }

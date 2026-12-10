@@ -23,7 +23,7 @@ import { purposesOf, usableAttacks } from './situation';
 import { holds, matches } from './conditions';
 import { threatCards } from './knowledge';
 import { searchChoices } from '../engine/search';
-import { hasTag, isBasicEnergy } from '../engine/helpers';
+import { hasTag, isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 
 /**
  * The best Knock Out the bot can get this turn, looked for before anything else is spent: evolving,
@@ -312,6 +312,40 @@ function stretched<T extends Position>(position: T, me: PlayerId): T[] {
 }
 
 /**
+ * For a `recover` deck: each evolution Night Stretcher takes back from the discard pile and evolves at once (Mega Lucario
+ * game 221 turn 12: the Dipplin for the settled Active Applin Knocked Out the Mega Lucario ex for the game).
+ */
+function stretchedEvolutions(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+): (Position & { heave: boolean })[] {
+  const card = find(state.players[me].hand, 'Night Stretcher');
+  if (!card || !planFor(state, me)?.recover || !canPlayTrainer(state, me, card)) return [];
+  const play: Action = { type: 'UseTrainer', player: me, cardId: card };
+  const asked = after(state, play);
+  const found: (Position & { heave: boolean })[] = [];
+  const tried = new Set<string>();
+  asked?.pendingChoice?.options.forEach((option, k) => {
+    if (option.kind !== 'discard' || !CARD_DB[option.cardId].evolvesFrom) return;
+    const name = CARD_DB[option.cardId].name;
+    if (tried.has(name)) return;
+    tried.add(name);
+    const pick: Action = { type: 'ResolveChoice', player: me, picks: [k] };
+    const back = after(asked, pick);
+    if (!back || back.pendingChoice || back.pendingSearch) return;
+    for (const target of spots(back, me)) {
+      if (!canEvolve(back, me, option.cardId, target)) continue;
+      const evolve: Action = { type: 'Evolve', player: me, cardId: option.cardId, target };
+      const next = after(back, evolve);
+      if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) continue;
+      found.push({ state: next, steps: [play, pick, evolve], cost: 1.6, heave: heaved });
+    }
+  });
+  return found;
+}
+
+/**
  * This position, and each Benched Pokemon Wondrous Patch puts a Basic Psychic Energy on from the discard pile (to come
  * up and attack: Lillie's Clefairy ex loaded with Patch and the attachment, then a free retreat).
  */
@@ -400,6 +434,7 @@ function positions(
       evolved.push({ state: next, steps: [action], cost: 0.1, heave });
     }
   }
+  evolved.push(...stretchedEvolutions(state, me, heaved));
   // A Basic from the hand benched to come up and attack (`benchForKnockOut`): only for 2 or more Prizes.
   const plan = planFor(state, me);
   const benching = plan?.benchForKnockOut;
@@ -788,7 +823,93 @@ function withEmptiedHand<T extends Position>(list: T[], me: PlayerId): T[] {
       state = result;
       return true;
     };
+    /** A Basic the plan benches for a Knock Out (or any Basic), while the Bench has room: as search picks. */
+    const benchPick = (asked: GameState): number[] => {
+      const { bench, benchLimit } = asked.players[me];
+      if (!asked.pendingSearch || bench.length >= benchLimit) return [];
+      const valid = searchChoices(asked, asked.pendingSearch).filter(
+        (c) => c.valid && isBasicPokemon(CARD_DB[c.cardId]),
+      );
+      const wanted = plan?.benchForKnockOut?.cards ?? [];
+      const best =
+        wanted.flatMap((n) => valid.filter((c) => CARD_DB[c.cardId].name === n))[0] ?? valid[0];
+      return best ? [best.index] : [];
+    };
+    /** Plays a Trainer through its discard choice (`discard` picks the hand cards) and its search (`search`). */
+    const playWithPicks = (
+      cardId: string,
+      discard: ((cardId: string) => boolean) | null,
+      search: (asked: GameState) => number[],
+    ): boolean => {
+      let next = after(state, { type: 'UseTrainer', player: me, cardId });
+      const added: Action[] = [{ type: 'UseTrainer', player: me, cardId }];
+      if (next?.pendingChoice && discard) {
+        const asked = next.pendingChoice;
+        // (A second copy of the last card is discarded too: one is kept.)
+        let kept = false;
+        const picks = asked.options.flatMap((option, index) => {
+          if (option.kind !== 'hand') return [];
+          if (discard(option.cardId)) return [index];
+          if (kept) return [index];
+          kept = true;
+          return [];
+        });
+        if (picks.length !== asked.min) return false;
+        const answer: Action = { type: 'ResolveChoice', player: me, picks };
+        next = after(next, answer);
+        added.push(answer);
+      }
+      if (next?.pendingSearch) {
+        const answer: Action = { type: 'ResolveSearch', player: me, picks: search(next) };
+        next = after(next, answer);
+        added.push(answer);
+      }
+      if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) return false;
+      steps.push(...added);
+      state = next;
+      return true;
+    };
+    /** An outlet that discards exactly the rest of the hand: Ultra Ball 2 (and it fetches a Basic to bench), Secret Box 3. */
+    const outlet = (name: string, discards: number) => {
+      const { hand } = state.players[me];
+      const id = find(hand, name);
+      if (!id || hand.length !== discards + 2 || !canPlayTrainer(state, me, id)) return false;
+      return playWithPicks(
+        id,
+        (option) => CARD_DB[option].name !== last,
+        name === 'Ultra Ball' ? benchPick : () => [],
+      );
+    };
+    const isLast = () =>
+      state.players[me].hand.length === 1 && CARD_DB[state.players[me].hand[0]].name === last;
+    // The outlet played as soon as the hand is its size, with playable cards among its discards (Brave Bangle
+    // discarded with a second Festival Grounds): each such branch is a position of its own.
+    const branches: T[] = [];
+    const branch = () => {
+      // (Not while a Basic in hand could be benched instead: it is one more Benched Pokemon for Do the Wave.)
+      if (state.players[me].hand.some((id) => canPlayBasicToBench(state, me, id))) return;
+      const saved = { state, length: steps.length };
+      if (outlet('Ultra Ball', 2) || outlet('Secret Box', 3)) {
+        for (let guard = 0; guard < 2 && !isLast(); guard++) {
+          const basic = state.players[me].hand.find(
+            (id) => CARD_DB[id].name !== last && canPlayBasicToBench(state, me, id),
+          );
+          if (!basic || !take({ type: 'PlayBasicToBench', player: me, cardId: basic })) break;
+        }
+        if (isLast()) {
+          branches.push({
+            ...position,
+            state,
+            steps: [...position.steps, ...steps],
+            cost: position.cost + 0.5 * steps.length,
+          });
+        }
+      }
+      state = saved.state;
+      steps.length = saved.length;
+    };
     for (let guard = 0; guard < 12 && state.players[me].hand.length > 1; guard++) {
+      branch();
       const { hand } = state.players[me];
       const done = hand.some((cardId) => {
         const card = CARD_DB[cardId];
@@ -854,15 +975,48 @@ function withEmptiedHand<T extends Position>(list: T[], me: PlayerId): T[] {
         ) {
           return take({ type: 'UseTrainer', player: me, cardId });
         }
+        // An evolution onto a Pokemon that can take it, a Benched one first (Seaking, Thwackey, Rabsca, Dipplin).
+        if (card.evolvesFrom) {
+          const targets = [
+            ...state.players[me].bench.map((_, i) => i as Target),
+            'active' as Target,
+          ];
+          return targets.some(
+            (target) =>
+              canEvolve(state, me, cardId, target) &&
+              take({ type: 'Evolve', player: me, cardId, target }),
+          );
+        }
+        // Poke Pad for a Basic to bench (it is benched on the next pass): the hand gives up a card, the Bench gains one.
+        // With the Bench full it finds nothing, one card fewer in hand.
+        if (card.name === 'Poké Pad' && canPlayTrainer(state, me, cardId)) {
+          return playWithPicks(cardId, null, benchPick);
+        }
+        // A look at the top of the deck (Bug Catching Set) takes nothing: what is there isn't known, and the hand is
+        // one card closer to the last one (Mega Lucario game 11 turn 10: it was left in hand and Gladion's never came).
+        if (card.subtypes?.includes('Item') && canPlayTrainer(state, me, cardId)) {
+          const asked = after(state, { type: 'UseTrainer', player: me, cardId });
+          if (asked?.pendingSearch?.scope.kind === 'top' && asked.pendingSearch.min === 0)
+            return playWithPicks(cardId, null, () => []);
+        }
         return false;
       });
       if (!done) break;
+    }
+    // The dead cards left (spare Supporters, a second Stadium) go to the outlet (see `outlet`).
+    if (state.players[me].hand.length > 1 && !outlet('Ultra Ball', 2)) outlet('Secret Box', 3);
+    for (let guard = 0; guard < 2 && state.players[me].hand.length > 1; guard++) {
+      const basic = state.players[me].hand.find(
+        (id) => CARD_DB[id].name !== last && canPlayBasicToBench(state, me, id),
+      );
+      if (!basic || !take({ type: 'PlayBasicToBench', player: me, cardId: basic })) break;
     }
     const emptied =
       state.players[me].hand.length === 1 && CARD_DB[state.players[me].hand[0]].name === last;
     return emptied && steps.length > 0
       ? [
           position,
+          ...branches,
           {
             ...position,
             state,
@@ -870,7 +1024,7 @@ function withEmptiedHand<T extends Position>(list: T[], me: PlayerId): T[] {
             cost: position.cost + 0.5 * steps.length,
           },
         ]
-      : [position];
+      : [position, ...branches];
   });
 }
 
