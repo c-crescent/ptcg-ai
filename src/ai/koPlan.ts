@@ -15,11 +15,13 @@ import {
 import { abilityUnavailableReason } from '../engine/abilities';
 import { abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
-import { attackOutcome } from './outcome';
+import { attackOutcome, compareOutcomes } from './outcome';
 import { isLateGame, lastingFirst, planFor, preEvolutions, reservations, rulesFor } from './plan';
 import { planPicks } from './moves';
-import { OFF_ROUTE, targetEase } from './prizeMap';
-import { purposesOf, usableAttacks } from './situation';
+import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
+import { purposesOf, usableAttacks, withAttachment } from './situation';
+import { exp } from './exp';
+import { hasCustomPlan } from './strategy/decks';
 import { holds, matches } from './conditions';
 import { threatCards } from './knowledge';
 import { searchChoices } from '../engine/search';
@@ -51,6 +53,8 @@ export interface Line {
   ease: number;
   /** The attacker is Confused: half the time the attack fails. */
   shaky?: boolean;
+  /** A gust onto the opponent's one main attacker line (see `denies` in `search`). */
+  denies?: boolean;
 }
 
 const BOSS = "Boss's Orders";
@@ -1328,16 +1332,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
   const aside = () => ease('active') >= OFF_ROUTE;
   // The plan's use rules for Boss's Orders hold for a gust short of the game.
   const bossId = find(state.players[me].hand, BOSS);
-  const bossRuled =
-    !!plan &&
-    !!bossId &&
-    (plan.uses ?? []).some(
-      (rule) =>
-        matches(plan, rule.card, bossId) &&
-        (rule.use === 'only'
-          ? !holds(state, me, plan, rule.when)
-          : rule.use === 'never' && holds(state, me, plan, rule.when)),
-    );
+  const bossRuled = !!bossId && bossRuledOut(state, me, bossId);
   const line1 = mainLine(state, me);
   const onLine = (slot: Target) => {
     const side = state.players[other(me)];
@@ -1366,10 +1361,110 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     if (!worth || (line.source === 'meowth' && late && !line.wins)) continue;
     // (A denial replaces the line on the Active for the same Prizes, whatever the Prize map says.)
     if (better(line, found) || (denies && !!found && found.gust === null && !found.wins)) {
+      // (Set in place: a spread would read the lazy `ease`.)
+      if (denies) line.denies = true;
       found = line;
     }
   }
   return found;
+}
+
+/** The plan's use rules keep this Boss's Orders for later (an `only` that doesn't hold, a `never` that does). */
+function bossRuledOut(state: GameState, me: PlayerId, bossId: string): boolean {
+  const plan = planFor(state, me);
+  return (
+    !!plan &&
+    (plan.uses ?? []).some(
+      (rule) =>
+        matches(plan, rule.card, bossId) &&
+        (rule.use === 'only'
+          ? !holds(state, me, plan, rule.when)
+          : rule.use === 'never' && holds(state, me, plan, rule.when)),
+    )
+  );
+}
+
+/** What the turn's attack goes for instead of the best Knock Out line: a gust onto this Benched slot, or the Active. */
+export interface RouteChoice {
+  gust: number | null;
+}
+
+/**
+ * Multi-turn prize mapping (see `turnsToWin`): the turn's attack is aimed where the bot needs the fewest attacks
+ * to win, not where it takes the most Prizes now. Against the best Knock Out line (or, with none, a hit on the
+ * Active), each other way is read: hitting the Active, or a Boss's Orders onto each Benched Pokemon, for a Knock
+ * Out or for damage on one the route goes through next turn. Null when the line (or the hit on the Active) is as
+ * fast as any; a choice only when one is strictly faster. `gusting`: a Boss's Orders is being resolved, so a gust
+ * is there whatever the hand holds.
+ */
+export function routeChoice(
+  state: GameState,
+  me: PlayerId,
+  { gusting = false } = {},
+): RouteChoice | null {
+  const key = `${me}|${gusting}`;
+  const known = routed.get(state)?.get(key);
+  if (known !== undefined) return known;
+  const choice = chooseRoute(state, me, gusting);
+  routed.set(state, (routed.get(state) ?? new Map()).set(key, choice));
+  return choice;
+}
+
+const routed = new WeakMap<GameState, Map<string, RouteChoice | null>>();
+
+function chooseRoute(state: GameState, me: PlayerId, gusting: boolean): RouteChoice | null {
+  if (state.phase !== 'main' || state.turn !== me || state.turnNumber === 1) return null;
+  if (state.players[me].prizes.length === 0 || usableAttacks(state, me).length === 0) return null;
+  const opponent = state.players[other(me)];
+  if (!opponent.active || opponent.bench.length === 0) return null;
+  const line = bestLine(state, me);
+  // (Nor past a denial: the user's rule, which the count of attacks doesn't see.)
+  if (line?.wins || line?.denies) return null;
+  const bossId = find(state.players[me].hand, BOSS);
+  const canGust =
+    gusting ||
+    (!!bossId &&
+      !state.turnFlags.supporterPlayed &&
+      canPlayTrainer(state, me, bossId) &&
+      !bossRuledOut(state, me, bossId));
+  // (Nothing to choose: the Active is hit either way.)
+  if (!canGust && (!line || line.gust === null)) return null;
+  // Generic-plan decks aim the attack by fewest attacks to win, not most Prizes now (3-Prize setup over 1-Prize KO)
+  if (!exp('routeTurns')) return null;
+  const generic = !hasCustomPlan(state.deckNames?.[me] ?? '');
+  // With routeTurns: every deck, the ones with their own plan too (else only the generic-plan ones)
+  if (!generic && !exp('routeTurnsAll')) return null;
+  // With routeTurns: also with no Knock Out line (a gust for a 1-Prize Knock Out, or damage on the route's target)
+  if (!line && !exp('routeTurnsIdle')) return null;
+  const boards = [state, ...withAttachment(state, me)];
+  const outcome = (slot: 'active' | number) =>
+    boards
+      .flatMap((board) =>
+        usableAttacks(board, me).map((entry) => attackOutcome(board, me, entry, slot)),
+      )
+      .reduce((a, b) => (compareOutcomes(b, a) > 0 ? b : a), { prizes: 0, damage: 0 });
+  const turns = (slot: 'active' | number, gusts: boolean) => {
+    const { prizes, damage } = outcome(slot);
+    return turnsToWin(state, me, { slot, prizes: Math.floor(prizes), damage, gusts });
+  };
+  const base = line
+    ? turnsToWin(state, me, {
+        slot: line.gust ?? 'active',
+        prizes: line.prizes,
+        damage: 0,
+        gusts: line.source === 'boss',
+      })
+    : turns('active', false);
+  const options: { gust: number | null; turns: number }[] = [];
+  if (line && line.gust !== null) options.push({ gust: null, turns: turns('active', false) });
+  if (canGust) {
+    opponent.bench.forEach((_, slot) => {
+      if (slot !== line?.gust) options.push({ gust: slot, turns: turns(slot, true) });
+    });
+  }
+  // (Strictly faster only: of ways as fast, the Prizes now. Of the faster ones, no gust first, then by the Bench.)
+  const [best] = options.filter((o) => o.turns < base).sort((a, b) => a.turns - b.turns);
+  return best ? { gust: best.gust } : null;
 }
 
 /**

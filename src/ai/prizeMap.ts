@@ -28,6 +28,8 @@ export interface MapTarget {
   hits: number;
   /** The Active, or a Benched one the bot can expect a gust for. */
   reachable: boolean;
+  /** The bot's best damage on it. */
+  perHit: number;
 }
 
 export interface PrizeRoute {
@@ -175,6 +177,7 @@ function buildRoute(state: GameState, me: PlayerId, wait: number | null): PrizeR
       hp,
       hits: damage > 0 ? Math.ceil(hp / damage) + (slot === 'active' ? 0 : (wait ?? 0)) : Infinity,
       reachable: slot === 'active' || wait !== null,
+      perHit: damage,
     };
   });
   const needed = state.players[me].prizes.length;
@@ -188,6 +191,69 @@ function buildRoute(state: GameState, me: PlayerId, wait: number | null): PrizeR
     reaches: taken >= needed,
     overshoot: Math.max(0, taken - needed),
   };
+}
+
+/**
+ * What this turn's attack does on the opposing board, for `turnsToWin`: Knocks Out the Pokemon in `slot` for
+ * `prizes`, or puts `damage` on it. A Benched slot is gusted up for it first, so the Active goes to the Bench.
+ */
+export interface RouteMove {
+  slot: Slot;
+  prizes: number;
+  damage: number;
+  /** A gust is played for it (a Boss's Orders from the hand): the next one has to be found again. */
+  gusts: boolean;
+}
+
+/** What a Prize not on the board yet costs, in attacks, when the board can't give all that is needed. */
+const UNSEEN_PRIZE = 1;
+
+/** The fewest attacks that take `needed` Prizes from these, a Prize the board can't give at `UNSEEN_PRIZE`. */
+function fewestAttacks(hits: { prizes: number; hits: number }[], needed: number): number {
+  if (needed <= 0) return 0;
+  const usable = hits.filter((t) => Number.isFinite(t.hits)).slice(0, 12);
+  let fewest = needed * UNSEEN_PRIZE;
+  for (let mask = 1; mask < 1 << usable.length; mask += 1) {
+    let prizes = 0;
+    let attacks = 0;
+    usable.forEach((t, i) => {
+      if (mask & (1 << i)) [prizes, attacks] = [prizes + t.prizes, attacks + t.hits];
+    });
+    fewest = Math.min(fewest, attacks + Math.max(0, needed - prizes) * UNSEEN_PRIZE);
+  }
+  return fewest;
+}
+
+/**
+ * Multi-turn prize mapping: the attacks the bot needs to win when this turn's attack is `move`, this one counted.
+ * A Knock Out that takes 1 Prize now can still be the slower way: Knocking Out two 1-Prize Pokemon is two attacks
+ * for 2 Prizes, where hitting a 3-Prize one now and Knocking it Out next turn is two for 3. The board after the move
+ * is read as the prize map reads it (each Pokemon at the bot's best damage on it, a Benched one a gust away), and a
+ * Prize the board can't give costs an attack. The opponent's answers (a heal, a switch) are not read.
+ */
+export function turnsToWin(state: GameState, me: PlayerId, move: RouteMove): number {
+  const needed = state.players[me].prizes.length - move.prizes;
+  if (needed <= 0) return 1;
+  const { targets } = prizeRoute(state, me);
+  const side = state.players[me];
+  // After a gust from the hand, the next Benched target waits for another one.
+  let wait = gustWait(state, me);
+  if (move.gusts) {
+    const used = side.hand.findIndex(isGuster);
+    const hand = side.hand.filter((_, i) => i !== used);
+    wait = gustWait({ ...state, players: { ...state.players, [me]: { ...side, hand } } }, me);
+  }
+  // The Knocked Out Active's place is taken by the opponent's pick: every one left is read as Benched.
+  const front: Slot | null =
+    move.prizes > 0 ? (move.slot === 'active' ? null : 'active') : move.slot;
+  const after = targets.flatMap((t) => {
+    if (t.slot === move.slot && move.prizes > 0) return [];
+    const hp = t.slot === move.slot ? t.hp - move.damage : t.hp;
+    const away = t.slot === front ? 0 : wait;
+    if (t.perHit <= 0 || away === null) return [];
+    return [{ prizes: t.prizes, hits: Math.ceil(hp / t.perHit) + away }];
+  });
+  return 1 + fewestAttacks(after, needed);
 }
 
 /** The attacks a route takes, or Infinity when it never gets there. */

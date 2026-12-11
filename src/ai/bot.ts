@@ -135,6 +135,7 @@ import {
   patchStep,
   knockOutNow,
   lineMove,
+  routeChoice,
   fetchesLine,
   mainLine,
 } from './koPlan';
@@ -1019,7 +1020,23 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     const line = heaved
       ? bestLine(state, me, { heaved })
       : bestLine(before, me, { fetching: true });
+    // A Boss's Orders played for the faster way to the win (see `routeChoice`), read as before it was played.
+    const bossId = CARD_LIST.find((card) => card.name === "Boss's Orders")?.id;
+    const side = before.players[me];
+    const routed =
+      choice.source === "Boss's Orders" && bossId
+        ? routeChoice(
+            {
+              ...before,
+              pendingChoice: null,
+              players: { ...before.players, [me]: { ...side, hand: [...side.hand, bossId] } },
+            },
+            me,
+            { gusting: true },
+          )
+        : null;
     const slot =
+      routed?.gust ??
       line?.gust ??
       gustTarget({ ...state, pendingChoice: null }, me)?.benchSlot ??
       (heaved ? undefined : (stallGust({ ...state, pendingChoice: null }, me) ?? undefined));
@@ -2389,7 +2406,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // A tutor (Boom Boom Groove) whose finds make a better Knock Out goes first (see tutorLine.ts).
   const tutor = over ? null : tutorStep(state, me);
   if (tutor) return tutor;
-  const toKnockOut = over ? null : lineMove(state, me);
+  // Multi-turn prize mapping: a faster way to the win than the Knock Out line, by a gust or on the Active.
+  const routed = over ? null : routeChoice(state, me);
+  const boss =
+    routed?.gust != null ? player.hand.find((id) => CARD_DB[id].name === "Boss's Orders") : null;
+  if (boss) return { type: 'UseTrainer', player: me, cardId: boss };
+  const toKnockOut = over || routed ? null : lineMove(state, me);
   if (toKnockOut) {
     const ariana =
       toKnockOut.type === 'UseTrainer' && waitsForAriana(toKnockOut.cardId)

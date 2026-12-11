@@ -25,6 +25,7 @@ import {
   rulesFor,
 } from './plan';
 import { targetEase } from './prizeMap';
+import { routeChoice } from './koPlan';
 import { snipes } from './matchup';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy, Purpose } from './strategy/types';
@@ -157,7 +158,7 @@ export function gustTarget(
 }
 
 /** The board after each Energy in hand is attached to the Active as the turn's attachment (none once it is made). */
-function withAttachment(state: GameState, me: PlayerId): GameState[] {
+export function withAttachment(state: GameState, me: PlayerId): GameState[] {
   if (state.turnFlags.energyAttached) return [];
   const ids = [...new Set(state.players[me].hand.filter((id) => CARD_DB[id].supertype === 'Energy'))];
   return ids
@@ -363,10 +364,16 @@ export function trainerPriority(
   const building = settingUp(state, me);
   const ranked = purposes.flatMap((purpose): number[] => {
     switch (purpose) {
-      case 'gust':
+      case 'gust': {
         if (state.turnFlags.supporterPlayed) return [];
+        // Multi-turn prize mapping (see `routeChoice`): no gust when hitting the Active is the faster way to win, and
+        // a Boss's Orders when gusting is.
+        const routed = routeChoice(state, me);
+        if (routed?.gust === null) return [];
+        if (routed && CARD_DB[cardId].name === "Boss's Orders") return [0];
         if (gustTarget(state, me)) return [0];
         return stallGust(state, me) !== null ? [STALL_GUST] : [];
+      }
       case 'draw':
         return [building ? 1 : player.hand.length <= SMALL_HAND ? 3 : 6];
       case 'shuffleDraw': {
