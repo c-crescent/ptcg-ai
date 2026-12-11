@@ -3,6 +3,7 @@ import { canAttack, retreatUnavailableReason } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
 import type { GameState, PlayerId } from '../engine/types';
+import { isBasicPokemon } from '../engine/helpers';
 import { holds } from './conditions';
 import { benchCounterDamage } from './matchup';
 import { wantedSwap } from './moves';
@@ -28,7 +29,7 @@ export const worksOnlyActive = (ability: { effect: string }): boolean =>
 
 /** The one card the turn is waiting on, and which cards in the deck would be it. */
 export interface Need {
-  kind: 'opening' | 'gust' | 'boost' | 'switch' | 'evolution' | 'energy';
+  kind: 'basic' | 'opening' | 'gust' | 'boost' | 'switch' | 'evolution' | 'energy';
   finds: (cardId: string) => boolean;
 }
 
@@ -195,6 +196,18 @@ function work(state: GameState, me: PlayerId, plan: DeckStrategy | null): Need |
 }
 
 /**
+ * A lone Active with an empty Bench and no Basic in hand needs a Basic before anything else (its Knock Out ends the
+ * game): the Trainers that find one go first, and no other need puts its finder ahead of the usual order. Hilda
+ * went ahead of Petrel for an Energy, and the lone Gible fell on turn 3 (gc-luc-3 game 271).
+ */
+function loneBasic(state: GameState, me: PlayerId): Need | null {
+  const { bench, hand, deck } = state.players[me];
+  const basic = (id: string) => isBasicPokemon(CARD_DB[id]);
+  if (bench.length > 0 || hand.some(basic) || !deck.some(basic)) return null;
+  return { kind: 'basic', finds: basic };
+}
+
+/**
  * The Trainers to play, in order, with the need in mind: those whose search could find the needed card come
  * first (Items, then Supporters), and a Supporter that throws the hand away for a new one (Judge, Lillie) is
  * held back while one of them can find it instead.
@@ -205,7 +218,7 @@ export function orderForNeed(
   plan: DeckStrategy | null,
   ordered: string[],
 ): string[] {
-  const need = neededCard(state, me, plan);
+  const need = loneBasic(state, me) ?? neededCard(state, me, plan);
   if (!need) return ordered;
   const targets = state.players[me].deck.filter(need.finds);
   const fetchers = ordered.filter((id) => targets.some((target) => canFetch(id, target)));

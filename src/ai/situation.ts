@@ -133,23 +133,27 @@ export function gustTarget(
     benchSlot,
     prizes: value(benchSlot),
   }));
-  // (Nothing beats the Active: no tie worth breaking. The map is a costly read, so only then.)
-  if (!slots.some((slot) => slot.prizes > now)) return null;
+  // Each gust is weighed on its own before the tie is broken: the easiest by the map was a damaged Solrock, not worth
+  // a 1-Prize gust, and that dropped the gust onto the Riolu beside it (gc-luc-7 game 183, turn 6).
+  const worth = ({ benchSlot, prizes }: { benchSlot: number; prizes: number }) => {
+    if (prizes <= now) return false;
+    if (prizes >= prizesLeft || prizes >= 2) return true;
+    // A gust for 1 Prize when the Active can't be Knocked Out, onto a Pokemon on its way to evolve (Drakloak, Dreepy)
+    const benched = state.players[other(me)].bench[benchSlot];
+    return (
+      now === 0 &&
+      !!benched.card.subtypes?.some((t) => t === 'Basic' || t === 'Stage 1') &&
+      CARD_LIST.some((c) => c.evolvesFrom === benched.card.name)
+    );
+  };
+  const worthy = slots.filter(worth);
+  // (Nothing worth a gust: no tie worth breaking. The map is a costly read, so only then.)
+  if (worthy.length === 0) return null;
   const ease = targetEase(state, me);
-  const found = slots.sort(
+  const found = worthy.sort(
     (a, b) => b.prizes - a.prizes || ease(a.benchSlot) - ease(b.benchSlot),
   )[0];
-  if (!found || found.prizes <= now) return null;
-  const wins = found.prizes >= prizesLeft;
-  const benched = state.players[other(me)].bench[found.benchSlot];
-  const worth =
-    wins ||
-    found.prizes >= 2 ||
-    // A gust for 1 Prize when the Active can't be Knocked Out, onto a Pokemon on its way to evolve (Drakloak, Dreepy)
-    (now === 0 &&
-      !!benched.card.subtypes?.some((t) => t === 'Basic' || t === 'Stage 1') &&
-      CARD_LIST.some((c) => c.evolvesFrom === benched.card.name));
-  return worth ? { benchSlot: found.benchSlot, wins } : null;
+  return { benchSlot: found.benchSlot, wins: found.prizes >= prizesLeft };
 }
 
 /** The board after each Energy in hand is attached to the Active as the turn's attachment (none once it is made). */

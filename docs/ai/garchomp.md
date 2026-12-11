@@ -1,0 +1,39 @@
+# Cynthia's Garchomp AI tuning
+
+## Game-by-game fixes vs the baseline AIs (2026-12-11)
+
+Small samples first: lost games read turn by turn (`dumpgames.test.ts`), each misplay fixed, then a paired 300-game
+batch (seed 1000) against the previous step, against Mega Lucario and Mega Excadrill.
+
+| Step | Where | vs Lucario | vs Excadrill | Kept |
+|---|---|---|---|---|
+| Baseline (v0.5.0 plan) | | 44.3 | 46.3 | |
+| Petrel takes Fighting Gong before Poffin when a Garchomp ex is in play with no Energy for the turn (Petrel took a Poffin the bot then held back, and the Garchomp ex didn't attack: 42 picks in 600 games) | `garchomp.ts` search | 45.0 (+0.7 ± 0.7) | 46.7 (+0.3 ± 0.7) | yes |
+| `spreadEnergy`: a Gible or Gabite that can already pay an attack gets its second Energy only after a bare one gets its first (about 85 in 300 games stacked a second Energy, mostly on an Active Gabite that then fell) | `plan.ts` `attackerEnergy` | 47.3 (+2.3 ± 1.1, better) | 48.7 (+2.0 ± 1.2) | yes |
+| Power Weight goes on a Benched Gible or Gabite only (about 100 Weights in 300 games were lost on the Active one) | `garchomp.ts` attach | 47.0 (−0.3 ± 1.5) | 51.7 (+3.0 ± 1.6) | yes |
+| With `spreadEnergy`, a Benched Gible or Gabite before the Active one | `plan.ts` | 44.0 (−3.0 ± 1.4, worse) | 52.0 (+0.3 ± 1.5) | no, reverted |
+| Round 2 (goal: 50% vs Mega Lucario). A lone Active Gible with an empty Bench: Poké Pad and Fighting Gong take a Gible (Pad took a Gabite, so the bot held it), and Power Weight goes on it (two Weights held, the Gible lost on turn 2) | `garchomp.ts` search, attach | 48.7 (+1.7 ± 1.5) | 51.7 (0.0 ± 1.5) | yes |
+| A lone Active with an empty Bench and no Basic in hand: the Trainers that find a Basic go first, and no other need moves its finder ahead (Hilda went ahead of Petrel for an Energy). Plan: Petrel, then Lillie's Determination, then Judge are preferred there | `sequence.ts` `loneBasic`, `garchomp.ts` uses | 51.3 (+2.7 ± 1.6) | 54.7 (+3.0 ± 1.9) | yes |
+| Round 3, missed Knock Outs. A gust is weighed per target before the tie-break: the easiest 1-Prize target by the prize map (a damaged Solrock, not worth a gust) dropped the gust onto the Riolu beside it. The turn's Energy pays a retreat only into a Pokemon that can attack once up, and not with a Switch in hand (Roselia paid to retreat into a bare Garchomp ex) | `situation.ts` `gustTarget`, `moves.ts` `retreatShortfall` | 51.7 (+0.3 ± 1.7) | 56.3 (+1.7 ± 1.2) | yes |
+
+Total: vs Mega Lucario 44.3 → 51.7, vs Mega Excadrill 46.3 → 56.3. On fresh seeds vs Mega Lucario: 49.3 (seed 5000) and
+50.3 (seed 9000), so 50.3 over 900 games. Losses to Lucario that end with an empty board, per 300 games: 42 → 31.
+
+Going second wins about 10 points less than going first on the fresh seeds (44–47 against 54–59).
+
+Still seen: about 1 loss in 3 takes 0 Prizes (55 in 300). Most of those are Energy droughts. 8 Energy and 3 Fighting Gong
+leave many turns with nothing to attach, and a Garchomp ex sits Active without attacking about 40 times in 300 games.
+About 90 turns in 300 end with Energy held and none attached, most of them a Neo Upper Energy held by the owner's rule
+(only for a Garchomp ex that needs both Energy that turn). Late in the game a Roselia is often held in hand while
+Garchomp ex attacks: the prize map holds back a Bench that gives up the game.
+
+A boost is shuffled away by the turn's draw Supporter about 140 times in 300 games. Once that cost a win: the bot
+played Judge for an Energy with Premium Power Pro in hand, and Draconic Buster with it would have Knocked Out Mega
+Lucario ex for the last Prize (fresh seed 5000, game 8, turn 17). Missing a Knock Out by 30 or less is rare (about 15
+in 300 games), so this wasn't fixed.
+
+Missed Knock Outs (a turn that starts with a Knock Out in reach by Energy, Roserade, Premium Power Pro and Boss's
+Orders in hand, and takes no Prize), per 300 games vs Mega Lucario: 27 → 14 after round 3, 17 → 5 of them in lost
+games. Left: Boss's Orders on Lunatone, Solrock or Shaymin, which `gustTarget` doesn't spend on 1 Prize from a
+Pokemon that doesn't evolve. A Neo Upper Energy under Genesect's ACE Nullifier (with a Tool) can't be attached,
+so those turns aren't misses.

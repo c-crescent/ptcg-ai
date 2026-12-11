@@ -58,6 +58,7 @@ import { isExposed, prizeValue } from './prizeMap';
 import {
   DISCARD_COST,
   gustTarget,
+  purposesOf,
   stranded,
   trainerPriority,
   trainersToPlay,
@@ -507,13 +508,21 @@ function isIdle(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
 
 /**
  * How many more Energy the Active needs to retreat into the Pokemon the plan wants up (a set-up attacker), when
- * that is the only thing in the way; 0 otherwise.
+ * that is the only thing in the way; 0 otherwise. Not for one that can't attack once up, nor with a Switch in hand
+ * to play instead: the Energy went on a Roselia to retreat into a bare Garchomp ex with Switch in hand, and the
+ * Garchomp ex couldn't attack (gc-luc-7-fresh2 game 221, turn 10).
  */
 export function retreatShortfall(state: GameState, me: PlayerId, plan: DeckStrategy): number {
-  const active = state.players[me].active;
+  const { active, bench, hand } = state.players[me];
   if (!active || state.turnFlags.retreated) return 0;
   const to = wantedSwap(state, me, plan);
   if (to === null || !retreatUnavailableReason(state, me, to)?.startsWith('Needs')) return 0;
+  if (!hasEnergyToAttack(state, bench[to])) return 0;
+  if (
+    state.turnNumber !== 1 &&
+    hand.some((id) => purposesOf(id).includes('switch') && canPlayTrainer(state, me, id))
+  )
+    return 0;
   return Math.max(0, retreatCostOf(state, me, active).cost - energyOn(state, active).length);
 }
 

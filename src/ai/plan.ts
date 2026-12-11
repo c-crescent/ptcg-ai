@@ -489,6 +489,10 @@ export function attackerEnergy(
             first,
             typed,
             goal.rank,
+            // `spreadEnergy`: one still to evolve that can already pay an attack waits behind the rest.
+            plan.spreadEnergy && !goal.evolved && goal.costs.some((cost) => shortfall(now, cost) === 0)
+              ? 1
+              : 0,
             goal.evolved ? 0 : 1,
             target === 'active' ? 0 : 1,
             Math.min(...helped.map((cost) => shortfall(then, cost))),

@@ -627,6 +627,12 @@ export interface DeckStrategy {
   keepBenchingLate?: { above: number; when?: Condition; note?: string }[];
   /** Energy goes to preparing a main attacker before arming a secondary one, unless that gets a Knock Out. */
   buildMainFirst?: boolean;
+  /**
+   * Energy goes to an attacker still to evolve that has none for an attack yet before a second one on another that
+   * can already pay one (a Gabite with an Energy waits behind a bare Gabite: Garchomp ex attacks for one Energy, and
+   * the second one on an Active Gabite was lost with it). No `keyAttack` decks.
+   */
+  spreadEnergy?: boolean;
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */
   roles?: Record<string, CardName[]>;
   lines?: Line[];

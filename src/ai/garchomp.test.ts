@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
-import { applyAction } from '../engine/actions';
+import { applyAction, type Action } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { OPPONENT_DECKS } from '../opponents';
 import {
@@ -11,7 +11,7 @@ import {
   withBench,
   withHand,
 } from '../engine/testUtils';
-import type { GameState } from '../engine/types';
+import type { GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction } from './bot';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
@@ -67,15 +67,19 @@ describe("Cynthia's Garchomp: Rare Candy", () => {
 
 describe("Cynthia's Garchomp: Team Rocket's Petrel", () => {
   /** What Petrel takes, played from the hand, with this Energy on the Active Garchomp ex and damage on their Mega. */
-  const petrelTakes = (energy: number, damage: number, mega = 'Mega Lucario') => {
-    // (A full Bench, Roselia to add no damage: Poffin, while setting up, would come before the Gong.)
-    const bench = [
+  const petrelTakes = (
+    energy: number,
+    damage: number,
+    mega = 'Mega Lucario',
+    // (A full Bench, Roselia to add no damage.)
+    bench = [
       "Cynthia's Garchomp ex",
       "Cynthia's Gabite",
       "Cynthia's Gible",
       "Cynthia's Roselia",
       "Cynthia's Roselia",
-    ];
+    ],
+  ) => {
     let state = game("Cynthia's Garchomp ex", bench, ["Team Rocket's Petrel"]);
     const fighting = state.players.bot.deck.filter((id) => CARD_DB[id].name === 'Fighting Energy');
     state.players.bot.active!.energyCards = fighting.slice(0, energy);
@@ -103,8 +107,151 @@ describe("Cynthia's Garchomp: Team Rocket's Petrel", () => {
     // (Corkscrew Dive's 100 + 30 Knocks Out a Mega Lucario ex with 120 HP left.)
     expect(petrelTakes(1, 22)).toBe('Premium Power Pro');
     expect(petrelTakes(0, 0)).toBe('Fighting Gong');
+    // Also with room on the Bench while setting up: the Garchomp ex attacks before Poffin (gc-luc-0 game 9, turn 8).
+    expect(petrelTakes(0, 0, 'Mega Lucario', ["Cynthia's Roselia"])).toBe('Fighting Gong');
   });
   it("takes Power Weight against Mega Excadrill's one-hit Knock Out of Garchomp ex", () => {
     expect(petrelTakes(1, 0, 'Mega Excadrill')).toBe("Cynthia's Power Weight");
+  });
+});
+
+describe("Cynthia's Garchomp: Energy", () => {
+  it('goes to a bare Gabite before a second one on the Active Gabite (gc-luc-0 game 5, turn 4)', () => {
+    const state = game(
+      "Cynthia's Gabite",
+      ["Cynthia's Gabite", "Cynthia's Gabite"],
+      ['Fighting Energy'],
+    );
+    const rocky = state.players.bot.deck.find(
+      (id) => CARD_DB[id].name === 'Rocky Fighting Energy',
+    )!;
+    state.players.bot.deck.splice(state.players.bot.deck.indexOf(rocky), 1);
+    state.players.bot.active!.energyCards = [rocky];
+    // (Evolved this turn, as in the game: none of them can become Garchomp ex yet.)
+    for (const p of [state.players.bot.active!, ...state.players.bot.bench])
+      p.turnPlayed = state.turnNumber;
+    // (Champion's Call goes first: the turn is played until the attachment.)
+    let at = state;
+    let action = chooseAction(at, 'bot');
+    for (
+      let step = 0;
+      step < 20 && action.type !== 'AttachEnergy' && action.type !== 'EndTurn';
+      step += 1
+    ) {
+      at = applyAction(at, action);
+      action = chooseAction(at, 'bot');
+    }
+    expect(action.type === 'AttachEnergy' && action.target).toBe(0);
+  });
+});
+
+describe("Cynthia's Garchomp: Power Weight", () => {
+  it('goes on a Benched Gabite, not the Active one (gc-luc-0 game 5, turn 4)', () => {
+    const state = game("Cynthia's Gabite", ["Cynthia's Gabite"], ["Cynthia's Power Weight"]);
+    for (const p of [state.players.bot.active!, ...state.players.bot.bench])
+      p.turnPlayed = state.turnNumber;
+    let at = state;
+    let action = chooseAction(at, 'bot');
+    for (
+      let step = 0;
+      step < 20 && action.type !== 'AttachTool' && action.type !== 'EndTurn';
+      step += 1
+    ) {
+      at = applyAction(at, action);
+      action = chooseAction(at, 'bot');
+    }
+    expect(action.type === 'AttachTool' && action.target).toBe(0);
+  });
+  it('goes on a lone Active Gible with an empty Bench (gc-luc-3 game 82, turn 1)', () => {
+    const state = game("Cynthia's Gible", [], ["Cynthia's Power Weight", "Cynthia's Gabite"]);
+    // (Played this turn, as on turn 1: the Gabite can't go on it.)
+    state.players.bot.active!.turnPlayed = state.turnNumber;
+    const action = chooseAction(state, 'bot');
+    expect(action.type === 'AttachTool' && action.target).toBe('active');
+  });
+});
+
+describe("Cynthia's Garchomp: a lone Basic", () => {
+  it('plays Petrel (for Poffin) before Hilda, which finds no Basic (gc-luc-3 game 271, turn 2)', () => {
+    const state = game(
+      "Cynthia's Gible",
+      [],
+      ['Hilda', "Team Rocket's Petrel", "Cynthia's Gabite"],
+    );
+    state.players.bot.active!.turnPlayed = state.turnNumber;
+    const action = chooseAction(state, 'bot');
+    expect(action.type === 'UseTrainer' && CARD_DB[action.cardId].name).toBe(
+      "Team Rocket's Petrel",
+    );
+  });
+  it('plays Poké Pad for a Gible, not a Gabite (gc-luc-3 game 78, turn 1)', () => {
+    const state = game("Cynthia's Gible", [], ['Poké Pad', "Cynthia's Gabite"]);
+    // (Played this turn, as on turn 1: the Gabite can't go on it.)
+    state.players.bot.active!.turnPlayed = state.turnNumber;
+    const action = chooseAction(state, 'bot');
+    expect(action.type === 'UseTrainer' && CARD_DB[action.cardId].name).toBe('Poké Pad');
+    const searching = applyAction(state, action);
+    const pick = chooseAction(searching, 'bot');
+    const picks = pick.type === 'ResolveSearch' ? pick.picks : [];
+    expect(picks.map((i) => CARD_DB[searching.players.bot.deck[i]].name)).toEqual([
+      "Cynthia's Gible",
+    ]);
+  });
+});
+
+/** The bot's actions this turn, played until it attacks or ends the turn. */
+function playTurn(state: GameState): { actions: Action[]; state: GameState } {
+  const actions: Action[] = [];
+  let at = state;
+  for (let step = 0; step < 30 && at.turn === 'bot' && at.phase === 'main'; step += 1) {
+    const action = chooseAction(at, 'bot');
+    actions.push(action);
+    if (action.type === 'Attack' || action.type === 'EndTurn') break;
+    at = applyAction(at, action);
+  }
+  return { actions, state: at };
+}
+
+/** Basic Fighting Energy from the deck onto this Pokemon. */
+function fight(state: GameState, pokemon: PokemonInPlay, side: 'bot' | 'player' = 'bot') {
+  const deck = state.players[side].deck;
+  const at = deck.findIndex((id) => CARD_DB[id].name === 'Fighting Energy');
+  pokemon.energyCards.push(at >= 0 ? deck.splice(at, 1)[0] : named('Fighting Energy'));
+}
+
+describe("Cynthia's Garchomp: Knock Outs", () => {
+  it('gusts a Riolu it Knocks Out though a damaged Solrock is easier (gc-luc-7 game 183, turn 6)', () => {
+    let state = game("Cynthia's Garchomp ex", [], ["Boss's Orders"]);
+    fight(state, state.players.bot.active!);
+    state = withActive(state, 'player', mon('Mega Lucario ex'));
+    const solrock = mon('Solrock');
+    solrock.damageCounters = 4;
+    state = withBench(state, 'player', [mon('Lunatone'), mon('Riolu'), solrock]);
+    const action = chooseAction(state, 'bot');
+    expect(action.type === 'UseTrainer' && CARD_DB[action.cardId].name).toBe("Boss's Orders");
+    const choosing = applyAction(state, action);
+    const pick = chooseAction(choosing, 'bot');
+    expect(pick.type === 'ResolveChoice' && pick.picks).toEqual([1]);
+  });
+  it('plays Switch instead of paying the retreat into a Garchomp ex with no Energy (gc-luc-7-fresh2 game 221, turn 10)', () => {
+    let state = game(
+      "Cynthia's Roselia",
+      ["Cynthia's Garchomp ex", "Cynthia's Roselia"],
+      ['Rocky Fighting Energy', 'Switch', "Boss's Orders"],
+    );
+    const lucario = mon('Mega Lucario ex');
+    lucario.damageCounters = 16;
+    state = withActive(state, 'player', lucario);
+    fight(state, lucario, 'player');
+    const riolu = mon('Riolu');
+    state = withBench(state, 'player', [mon('Lunatone'), riolu]);
+    // (Late in the game, with Boss's Orders on their open list: the Roselia's Knock Out puts the Benched Garchomp ex
+    // in their reach, so the bot wants the Roselia out of the way.)
+    state.players.bot.prizes = state.players.bot.prizes.slice(1);
+    state.players.player.prizes = state.players.player.prizes.slice(3);
+    state.deckLists = { bot: deckOf("Cynthia's Garchomp"), player: deckOf('Mega Lucario') };
+    const { actions } = playTurn(state);
+    expect(actions.some((a) => a.type === 'Retreat')).toBe(false);
+    expect(actions.at(-1)?.type).toBe('Attack');
   });
 });

@@ -1,4 +1,4 @@
-import type { DeckStrategy } from './types';
+import type { DeckStrategy, UseRule } from './types';
 
 const GIBLE = "Cynthia's Gible";
 const GABITE = "Cynthia's Gabite";
@@ -6,7 +6,7 @@ const GARCHOMP = "Cynthia's Garchomp ex";
 const ROSERADE = "Cynthia's Roserade";
 const PETREL = "Team Rocket's Petrel";
 
-/** Cynthia's Garchomp, as the user described it (2026-12-08). Not measured yet. */
+/** Cynthia's Garchomp, as the user described it (2026-12-08). Tuning log: docs/ai/garchomp.md. */
 export const garchomp: DeckStrategy = {
   deck: "Cynthia's Garchomp",
   plan: 'Three Gible lines to Garchomp ex and two Roserade for +60; Corkscrew Dive draws, Draconic Buster finishes.',
@@ -22,6 +22,9 @@ export const garchomp: DeckStrategy = {
   attackers: { main: [GARCHOMP] },
   // The user: Energy goes to the next Garchomp on the Bench ahead of time.
   buildMainFirst: true,
+  // Corkscrew Dive takes one Energy: a second on a Gible or Gabite waits until every line has its first (gc-luc-0 game
+  // 5, turn 4: the Active Gabite took it and fell to Mega Brave, and no Garchomp ex attacked until turn 12).
+  spreadEnergy: true,
   // The user: 0 retreat, so a damaged Garchomp steps back for a fresh one with Energy.
   swapWhenDamaged: [GARCHOMP],
   // The user: Neo Upper Energy only for a Garchomp that needs both Energy this turn; a basic Fighting when either does.
@@ -30,7 +33,18 @@ export const garchomp: DeckStrategy = {
     { card: 'Neo Upper Energy', to: GARCHOMP, spot: 'active' },
     // The user: Power Weight on the Garchomp line only (Gible and Gabite too), never Roserade.
     { card: "Cynthia's Power Weight", to: GARCHOMP, upTo: 1 },
-    { card: "Cynthia's Power Weight", to: [GABITE, GIBLE], upTo: 1 },
+    // On a Benched one: a Weight on the Active Gible or Gabite was lost with it about 100 times in 300 games
+    // (gc-luc-0 game 5, turn 4), and it stays on through evolution to Garchomp ex.
+    { card: "Cynthia's Power Weight", to: [GABITE, GIBLE], spot: 'bench', upTo: 1 },
+    // Except a lone Active one with an empty Bench: Gible's 140 HP lives through Cosmic Beam and Premium Power Pro, and
+    // its Knock Out ends the game (gc-luc-3 games 82 and 90: two Weights held, lost on turn 2).
+    {
+      card: "Cynthia's Power Weight",
+      to: [GABITE, GIBLE],
+      spot: 'active',
+      upTo: 1,
+      when: { count: { kind: 'Pokemon' }, in: 'bench', max: 0 },
+    },
     {
       card: 'Neo Upper Energy',
       to: GABITE,
@@ -93,6 +107,21 @@ export const garchomp: DeckStrategy = {
           all: [{ stadium: 'Jamming Tower' }, { count: "Cynthia's Power Weight", in: 'play' }],
         },
       },
+      // With a Garchomp ex in play and no Energy for the turn, Fighting Gong comes before Poffin: Petrel took a Poffin
+      // the bot then held back (a Bench that gives up the game) and the Garchomp ex didn't attack (gc-luc-0 game 9,
+      // turn 8; 42 such picks in 600 games).
+      {
+        card: 'Fighting Gong',
+        from: [PETREL],
+        first: true,
+        when: {
+          all: [
+            { energyAttached: false },
+            { count: { kind: 'Energy' }, in: 'hand', max: 0 },
+            { count: GARCHOMP, in: 'play' },
+          ],
+        },
+      },
       // Poké Pad for the first Gabite once two Gible are down: Champion's Call finds the rest.
       {
         card: 'Poké Pad',
@@ -122,6 +151,14 @@ export const garchomp: DeckStrategy = {
         },
       },
       { card: "Lillie's Determination", from: [PETREL], upTo: 0 },
+      // A lone Active with an empty Bench: Poké Pad and Fighting Gong take a Gible first. Poké Pad took a Gabite, so
+      // the bot held it, and the lone Gible was Knocked Out on turn 2 (gc-luc-3 games 78 and 158).
+      {
+        card: GIBLE,
+        from: ['Poké Pad', 'Fighting Gong'],
+        first: true,
+        when: { count: { kind: 'Pokemon' }, in: 'bench', max: 0 },
+      },
       // Fighting Gong takes a Gible, not the Energy, for a Gabite held with no Gible to go on (game 1015).
       {
         card: GIBLE,
@@ -158,6 +195,24 @@ export const garchomp: DeckStrategy = {
     ],
   },
   uses: [
+    // A lone Basic with an empty Bench and no Basic or Basic search in hand: the turn's Supporter digs for one, Petrel
+    // (it takes Poffin) first, then Lillie's Determination, then Judge. Hilda finds no Basic: the bot played it and
+    // the lone Gible fell on turn 3 (gc-luc-3 game 271; games 57 and 293 held Judge).
+    ...[PETREL, "Lillie's Determination", 'Judge'].map((card, i, all): UseRule => ({
+      card,
+      use: 'prefer',
+      when: {
+        all: [
+          { count: { kind: 'Pokemon' }, in: 'bench', max: 0 },
+          { count: { kind: 'Basic Pokemon' }, in: 'hand', max: 0 },
+          {
+            count: ['Buddy-Buddy Poffin', 'Poké Pad', 'Fighting Gong', ...all.slice(0, i)],
+            in: 'hand',
+            max: 0,
+          },
+        ],
+      },
+    })),
     // The user: Lillie's Determination on turn 1 (going second).
     { card: "Lillie's Determination", use: 'prefer', when: { turn: { max: 1 } } },
     // The user: Judge into a big hand (the general rule) or late, with the opponent at 3 Prizes or fewer.
