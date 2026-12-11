@@ -17,10 +17,11 @@ import {
 import { isDeadCard } from './fodder';
 import { savedByHealing, threatTo } from './threat';
 import { knockOutNow } from './koPlan';
+import { tutors } from './tutorLine';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { attackBlock } from '../engine/lasting';
-import { other } from '../engine/actions';
+import { applyAction, other } from '../engine/actions';
 import { attackCostOf, energyFrom, energyOn, isTera, retreatCostOf } from '../engine/passives';
 import { benchCounterDamage, disarmIndex } from './matchup';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
@@ -89,6 +90,56 @@ export function shouldStepBack(
 const ready = (state: GameState, plan: DeckStrategy, pokemon: PokemonInPlay) =>
   attackerRank(plan, pokemon.card.name) !== null && hasEnergyToAttack(state, pokemon);
 
+/**
+ * A Benched attacker that is ready, or that the turn's attachment readies once it is Active: an Energy in hand completes
+ * its attack, or a tutor it switches on as the Active can find one (Dipplin's Festival Lead lets Thwackey's Boom Boom
+ * Groove search: Shaymin stayed Active with an Air Balloon in hand and an Energy-less Dipplin on the Bench, Mega Lucario
+ * game 31 turn 6, and Goldeen with one in front of it, game 59 turn 10).
+ */
+export function readySoon(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+): boolean {
+  if (ready(state, plan, pokemon)) return true;
+  if (state.turnFlags.energyAttached || attackerRank(plan, pokemon.card.name) === null) return false;
+  const completes = (id: string) =>
+    CARD_DB[id].supertype === 'Energy' &&
+    hasEnergyToAttack(state, { ...pokemon, energyCards: [...pokemon.energyCards, id] });
+  const side = state.players[me];
+  if (side.hand.some(completes)) return true;
+  const index = side.bench.indexOf(pokemon);
+  if (!side.active || index < 0 || !side.deck.some(completes)) return false;
+  return tutors(swappedIn(state, me, index), me).length > 0;
+}
+
+/** The position with this Benched Pokemon Active and the Active in its place (nothing else changes). */
+function swappedIn(state: GameState, me: PlayerId, index: number): GameState {
+  const side = state.players[me];
+  const bench = side.bench.map((p, i) => (i === index ? side.active! : p));
+  return { ...state, players: { ...state.players, [me]: { ...side, active: side.bench[index], bench } } };
+}
+
+/**
+ * A free retreat (Air Balloon) into a Benched Pokemon that switches on a tutor the Active leaves off, when the Active
+ * doesn't attack: Festival Lead lets Thwackey's Boom Boom Groove search, and a Thwackey Active with an Air Balloon and a
+ * Goldeen on the Bench played Lillie's instead of two Grooves (Mega Lucario game 30 turn 7). An attacker first.
+ */
+function tutorSwap(state: GameState, me: PlayerId, plan: DeckStrategy): number | null {
+  if (tutors(state, me).length > 0) return null;
+  const options = state.players[me].bench
+    .map((pokemon, index) => ({ pokemon, index }))
+    .filter(
+      ({ pokemon, index }) =>
+        !isExposed(state, me, plan, pokemon) &&
+        keySwapAllowed(state, me, plan, pokemon) &&
+        tutors(swappedIn(state, me, index), me).length > 0,
+    )
+    .sort((a, b) => (attackerRank(plan, a.pokemon.card.name) ?? 9) - (attackerRank(plan, b.pokemon.card.name) ?? 9));
+  return options[0]?.index ?? null;
+}
+
 /** The plan's `attacks` rules leave it nothing to use (Night Joker with no copy source on the Bench). */
 const ruledOut = (state: GameState, me: PlayerId, plan: DeckStrategy, { card }: PokemonInPlay) =>
   !!card.attacks?.every((attack) =>
@@ -123,14 +174,20 @@ export function wantedSwap(
   const exposed = isExposed(state, me, plan, active);
   const mustLeave = exposed || (trapped && (liability || unready));
   const idle = isIdle(state, me, plan);
+  // (One the turn's attachment readies counts when the retreat is free, an Air Balloon's: no Energy is spent on it, and a
+  // deck with a free swap of its own, N's Zoroark's Subjugating Chains, attaches first and uses that.)
+  const free = retreatCostOf(state, me, active).cost === 0;
   const options = bench
     .map((pokemon, index) => ({
       index,
       pokemon,
-      rank:
-        ready(state, plan, pokemon) && !ruledOut(state, me, plan, pokemon)
+      rank: ruledOut(state, me, plan, pokemon)
+        ? 2
+        : ready(state, plan, pokemon)
           ? attackerRank(plan, pokemon.card.name)!
-          : 2,
+          : free && readySoon(state, me, plan, pokemon)
+            ? attackerRank(plan, pokemon.card.name)! + 0.5
+            : 2,
     }))
     .filter(({ pokemon, rank }) => {
       if (isExposed(state, me, plan, pokemon)) return false;
@@ -166,7 +223,9 @@ export function wantedSwap(
         a.rank - b.rank ||
         Number(keyReady(state, me, plan, b.pokemon)) - Number(keyReady(state, me, plan, a.pokemon)),
     );
-  return options[0]?.index ?? drawerSlot(state, me, plan);
+  if (options.length > 0) return options[0].index;
+  const tutor = free && !state.turnFlags.retreated ? tutorSwap(state, me, plan) : null;
+  return tutor ?? drawerSlot(state, me, plan);
 }
 
 /** Whether this Pokemon can be left Active: two hits like the opponent's best wouldn't Knock it Out. */
@@ -182,6 +241,40 @@ export function stuckIfEvolved(state: GameState, me: PlayerId, cardId: string): 
     retreatCostOf(state, me, evolved).cost > energyOn(state, active).length &&
     retreatCostOf(state, me, active).cost <= energyOn(state, active).length &&
     !hasEnergyToAttack(state, evolved)
+  );
+}
+
+/**
+ * Evolving the Active, which is no attacker, into one that isn't either (nor on the way to one), can't attack now and
+ * whose Ability can't be used there raises a Retreat Cost it can't pay: it stays Basic, easier to retreat and cheaper to lose (Festival Lead: a Grookey
+ * Active evolved into Thwackey sat there with Retreat Cost 2 and no Groove, Mega Lucario game 84 turn 3). The
+ * Thwackey waits for a Benched Grookey.
+ */
+function strandedIfEvolved(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+): boolean {
+  const active = state.players[me].active;
+  if (!active) return false;
+  const card = CARD_DB[cardId];
+  if (attackerRank(plan, active.card.name) !== null || attackerRank(plan, card.name) !== null) return false;
+  if (growsInto(plan, card.name)) return false;
+  const evolved = { ...active, card };
+  const paid = energyOn(state, active).length;
+  if (
+    retreatCostOf(state, me, evolved).cost <= Math.max(paid, retreatCostOf(state, me, active).cost) ||
+    hasEnergyToAttack(state, evolved)
+  )
+    return false;
+  // (Only a Pokemon whose Ability is its point and can't be used from there: Thwackey's Groove needs a Festival Lead
+  // Active. One with no Ability evolves for its attack later: Dudunsparce ex.)
+  if (!card.abilities?.length) return false;
+  const after = applyAction(state, { type: 'Evolve', player: me, cardId, target: 'active' });
+  return (
+    after !== state &&
+    card.abilities.every((_, index) => abilityUnavailableReason(after, me, 'active', index) !== null)
   );
 }
 
@@ -423,10 +516,7 @@ function freeingTool(state: GameState, me: PlayerId, plan: DeckStrategy): Action
   if (!active || state.turnFlags.retreated || hasEnergyToAttack(state, active)) return null;
   const paid = energyOn(state, active).length;
   if (retreatCostOf(state, me, active).cost <= paid) return null;
-  const ready = bench.some(
-    (p) => attackerRank(plan, p.card.name) !== null && hasEnergyToAttack(state, p),
-  );
-  if (!ready) return null;
+  if (!bench.some((p) => readySoon(state, me, plan, p))) return null;
   const cardId = hand.find(
     (id) =>
       CARD_DB[id].supertype === 'Trainer' &&
@@ -543,6 +633,27 @@ function evolvedCopy(
   return copy;
 }
 
+/**
+ * Their Active Knocks this Active Out next turn and not the evolution (same Abilities, no more Prizes). Their Active
+ * only: a Benched Mega Lucario ex hits both for 270, but it has to come up first, and Solrock's 70 doesn't reach 110.
+ */
+function survivesIfEvolved(
+  state: GameState,
+  me: PlayerId,
+  active: PokemonInPlay,
+  cardId: string,
+): boolean {
+  const card = CARD_DB[cardId];
+  const kept = (active.card.abilities ?? []).every((ability) =>
+    card.abilities?.some((other) => other.name === ability.name),
+  );
+  if (!kept || (card.prizeValue ?? 1) > (active.card.prizeValue ?? 1)) return false;
+  if (threatTo(state, me, active, { activeOnly: true }) < remainingHp(active, state)) return false;
+  const evolved = evolvedCopy(state, me, cardId, 'active');
+  const after = evolved.players[me].active!;
+  return threatTo(evolved, me, after, { activeOnly: true }) < remainingHp(after, evolved);
+}
+
 const prizesNow = (state: GameState, me: PlayerId) =>
   Math.max(0, ...usableAttacks(state, me).map((entry) => attackOutcome(state, me, entry).prizes));
 
@@ -573,6 +684,7 @@ export function mayEvolve(
   )
     return false;
   if (target === 'active' && holdActiveForSwap(state, me, plan, cardId)) return false;
+  if (target === 'active' && strandedIfEvolved(state, me, plan, cardId)) return false;
   // The `drawer` is in play or in hand and the Active can retreat into it for free: the Active isn't evolved into a
   // Pokemon stuck there with nothing to attack with (the drawer draws, then retreats into the attacker).
   if (target === 'active' && plan.drawer && drawerAtHand(state, me, plan) && stuckIfEvolved(state, me, cardId))
@@ -589,6 +701,9 @@ export function mayEvolve(
     return false;
   const kept = plan.board?.some((piece) => piece.card === card.evolvesFrom);
   if (!kept) return true;
+  // The Active evolves into one that keeps its Abilities, gives up no more Prizes, and survives the hit that would
+  // Knock it Out next turn (Goldeen into Seaking: 50 HP to 110, Festival Lead kept; Mega Lucario game 16 turn 5).
+  if (target === 'active' && from && survivesIfEvolved(state, me, from, cardId)) return true;
   // A Benched one kept "ready to evolve" that the opponent's damage counters would Knock Out (Riolu under Phantom
   // Dive) evolves into one that survives them (Mega Lucario ex), rather than be lost with its Energy.
   if (target !== 'active' && from) {
@@ -662,6 +777,13 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
   );
   if (kept >= 0) return -100 + kept;
   if (lastEnergy) return -30;
+  // A second Energy too when the deck has 3 or fewer left: it is a later turn's attachment (Festival Lead, 5 Energy in
+  // all: Ultra Ball gave up a Grass Energy and the board ran dry two turns later, Mega Lucario game 29 turn 2).
+  if (
+    card.supertype === 'Energy' &&
+    state.players[me].deck.filter((id) => CARD_DB[id].supertype === 'Energy').length <= 3
+  )
+    return -25;
   // A dead card goes before the spare pieces of the setup.
   if (isDeadCard(state, me, plan, card)) return 120;
   const preference = (plan.priorities?.discard ?? []).findIndex(

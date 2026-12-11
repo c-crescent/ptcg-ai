@@ -536,6 +536,12 @@ export interface DeckStrategy {
   /** On unless set to false (`withDefaults` in plan.ts). */
   noWastedEnergy?: boolean;
   /**
+   * The hand's only Energy isn't put on a Benched Pokemon it alone readies to attack (`heldOffBench`): for a deck
+   * that can't bring it up this turn and loses Benched attackers to gusts. Off for decks that swap the readied
+   * Pokemon in at once (Subjugating Chains) or evolve it (Riolu).
+   */
+  holdBenchEnergy?: boolean;
+  /**
    * Late in the game, a Pokemon whose Ability is needed is still benched when a Benched one worth as many Prizes is
    * there already.
    */

@@ -183,6 +183,45 @@ describe('Festival Lead bot', () => {
         },
       ));
 
+    it("Groove looks two finds ahead for Gladion's: the Dipplin and the Ultra Ball, Bug Catching Set taking nothing", () => {
+      // Mega Lucario game 11 turn 10: Goldeen Active, an Applin waiting, no Dipplin in hand, a full-HP Mega Lucario ex.
+      // Groove finds Dipplin and Ultra Ball; Goldeen retreats (Air Balloon) into the evolved Dipplin, the Goldeen in hand
+      // fills the Bench to 5, Bug Catching Set takes nothing, Ultra Ball discards the spare Poffin and Festival Grounds, and
+      // Gladion's is the last card: 2 x (100 + 80) = 360. (The turn took two cards with Bug Catching Set and hit for 200.)
+      const id = (name: string, attack?: string) => cardNamed(name, attack).id;
+      const [goldeen, applin, thwackey] = [
+        cardNamed('Goldeen', 'Whirlpool'),
+        cardNamed('Applin', 'Tumbling Attack'),
+        cardNamed('Thwackey', 'Beat'),
+      ];
+      let start = board([]);
+      start = withActive(start, 'player', makeMon(goldeen, { tools: [id('Air Balloon')] }));
+      start = withBench(start, 'player', [
+        makeMon(thwackey),
+        makeMon(thwackey),
+        makeMon(cardNamed('Shaymin')),
+        makeMon(applin),
+      ]);
+      start = withHand(start, 'player', [
+        gladion,
+        goldeen.id,
+        id('Bug Catching Set'),
+        id('Festival Grounds'),
+        grass2,
+        id('Buddy-Buddy Poffin'),
+      ]);
+      start.players.player.deck = [id('Dipplin', 'Do the Wave'), ultra, ...start.players.player.deck];
+      start.stadium = id('Festival Grounds');
+      start.stadiumOwner = 'player';
+      start.players.bot.active = makeMon(cardNamed('Mega Lucario ex'));
+      const { moves, end } = turn(start);
+      expect(moves.slice(0, 2)).toEqual(['Groove', 'Groove']);
+      expect(moves).toEqual(
+        expect.arrayContaining(['Bug Catching Set', 'Ultra Ball', "Gladion's Final Battle"]),
+      );
+      expect(end.players.player.prizes.length).toBeLessThanOrEqual(4);
+    });
+
     it("Secret Box fetches the useful cards along with Gladion's, all played out before it", () => {
       // An ex with 150 HP: Do the Wave 40 + Gladion's 80 + Brave Bangle 30 is exactly a Knock Out. (Once Poffin has filled the Bench
       // and Festival Grounds is out, two hits get there without Gladion's, which then stays in hand.)
@@ -323,7 +362,8 @@ describe('Festival Lead bot', () => {
       expect(action.type === 'UseTrainer' && CARD_DB[action.cardId].name).toBe('Secret Box');
     });
 
-    it("Lillie's with Gladion's in hand: played while setting up, never once 2 Thwackey and 2 Festival Leads are out", () => {
+    // (The user, 2026-12-10: holding Gladion's no longer stops Lillie's, set up or not.)
+    it("Lillie's with Gladion's in hand: played while setting up, and once 2 Thwackey and 2 Festival Leads are out", () => {
       const thwackey = () => makeMon(cardNamed('Thwackey'));
       const first = (bench: ReturnType<typeof makeMon>[]) => {
         let st = withActive(
@@ -338,7 +378,7 @@ describe('Festival Lead bot', () => {
       };
       const goldeen = makeMon(cardNamed('Goldeen'));
       expect(first([thwackey(), goldeen])).toBe("Lillie's Determination");
-      expect(first([thwackey(), thwackey(), goldeen])).not.toBe("Lillie's Determination");
+      expect(first([thwackey(), thwackey(), goldeen])).toBe("Lillie's Determination");
     });
 
     it('after a Knock Out an Applin with a Dipplin in hand goes up, and Groove finds the Energy before Grounds', () => {
@@ -428,9 +468,10 @@ describe('Festival Lead bot', () => {
     });
 
     it('Energy goes to a Benched Applin, not an Active Goldeen; Ultra Ball finds the Thwackey that Grooves', () => {
+      // (Two in hand: a single one is held, `heldOffBench`.)
       let st = withActive(own(game(990, 990)), 'player', makeMon(cardNamed('Goldeen')));
       st = withBench(st, 'player', [makeMon(cardNamed('Applin'))]);
-      st = withHand(st, 'player', named('Grass Energy'));
+      st = withHand(st, 'player', named('Grass Energy', 'Grass Energy'));
       const done = play(st).players.player;
       expect([done.active!.energyCards.length, done.bench[0].energyCards.length]).toEqual([0, 1]);
 
@@ -439,26 +480,26 @@ describe('Festival Lead bot', () => {
       groove = withHand(
         groove,
         'player',
-        named('Ultra Ball', 'Seaking', "Boss's Orders", "Gladion's Final Battle"),
+        named('Ultra Ball', "Boss's Orders", "Boss's Orders", "Gladion's Final Battle"),
       );
       groove.players.player.deck.push(cardNamed('Thwackey').id);
       const after = play(groove, 8).players.player;
       expect(after.bench[0].card.name).toBe('Thwackey');
-      // Seaking and Boss's Orders pay for the Ultra Ball: Gladion's Final Battle is the key card, never the discard.
-      expect(after.discard.map((id) => CARD_DB[id].name)).toEqual(
-        expect.arrayContaining(['Seaking', "Boss's Orders"]),
-      );
+      // Both Boss's Orders pay for the Ultra Ball: Gladion's Final Battle is the key card, never the discard. (A Seaking
+      // in hand would be evolved onto the Goldeen now that the board wants Seaking.)
+      expect(after.discard.filter((id) => CARD_DB[id].name === "Boss's Orders").length).toBe(2);
     });
 
     it("second Mega Lucario log: Energy and Bangle wait on the bench, Groove after Lillie's", () => {
       const lucario = makeMon(cardNamed('Mega Lucario ex'));
       // Dipplin has its Energy and no Knock Out is near: a spare Energy goes to the Benched Applin, the Bangle to the Benched Dipplin.
+      // (Spare: a second in hand. The hand's only Energy is held since 2026-12-10, `heldOffBench`.)
       let state = withActive(own(game(990, 990)), 'bot', lucario);
       state = withBench(state, 'player', [
         makeMon(cardNamed('Applin')),
         makeMon(cardNamed('Dipplin')),
       ]);
-      state = withHand(state, 'player', named('Grass Energy', 'Brave Bangle'));
+      state = withHand(state, 'player', named('Grass Energy', 'Grass Energy', 'Brave Bangle'));
       const done = play(state).players.player;
       expect(done.active!.energyCards.length).toBe(1);
       expect(done.bench[0].energyCards.length).toBe(1);
@@ -669,5 +710,285 @@ describe('Festival Lead bot', () => {
     state.players.player.hand = state.players.player.hand.filter((id) => id !== gladion);
     state.players.player.deck = state.players.player.deck.filter((id) => id !== gladion);
     expect(bestKoLine(state, 'player')).toBeNull();
+  });
+
+  describe('Mega Lucario game fixes (2026-12-10)', () => {
+    const named = (name: string, attack?: string) => cardNamed(name, attack);
+    const [gladion, ultra, boss, bangle, pad] = [
+      "Gladion's Final Battle",
+      'Ultra Ball',
+      "Boss's Orders",
+      'Brave Bangle',
+      'Poké Pad',
+    ].map((name) => cardNamed(name).id);
+    /** The bot's turn until it attacks or ends: the end state and the moves it made. */
+    function play(state: GameState): { end: GameState; moves: string[] } {
+      const moves: string[] = [];
+      for (let i = 0; i < 25; i++) {
+        if (state.turn !== 'player' || state.winner) break;
+        const action = chooseAction(state, 'player');
+        moves.push(action.type === 'UseTrainer' ? CARD_DB[action.cardId].name : action.type);
+        const next = applyAction(state, action);
+        if (next === state || action.type === 'Attack' || action.type === 'EndTurn') {
+          state = next;
+          break;
+        }
+        state = next;
+      }
+      return { end: state, moves };
+    }
+    const lucario = (state: GameState) => {
+      state.deckNames = { player: 'Festival Lead', bot: 'Mega Lucario' };
+      return state;
+    };
+
+    it("Gladion's hand is played out with an evolution, Poke Pad's Basic, or Ultra Ball discarding a playable card", () =>
+      eachRow(
+        [
+          // Seaking onto the Benched Goldeen: Gladion's is left alone (60 + 80 = 140).
+          {
+            hp: 140,
+            bench: [named('Goldeen', 'Whirlpool')],
+            hand: [gladion, named('Seaking', 'Rapid Draw').id],
+            top: [],
+          },
+          // Poke Pad finds the Applin to bench: 60 + 80 = 140.
+          {
+            hp: 140,
+            bench: [],
+            hand: [gladion, pad],
+            top: [named('Applin', 'Tumbling Attack').id],
+          },
+          // Ultra Ball discards Boss's Orders and the Brave Bangle (played out, it would leave Ultra Ball short).
+          { hp: 120, bench: [], hand: [gladion, ultra, boss, bangle], top: [] },
+        ],
+        ({ hp, bench, hand, top }) => {
+          let state = lucario(game(hp, 990));
+          state = withBench(state, 'player', [
+            ...state.players.player.bench,
+            ...bench.map((card) => makeMon(card)),
+          ]);
+          state = withHand(state, 'player', hand);
+          state.players.player.deck = [...top, ...state.players.player.deck];
+          const { end, moves } = play(state);
+          expect(moves).toContain("Gladion's Final Battle");
+          expect(end.players.player.prizes.length).toBe(5);
+        },
+      ));
+
+    it('Goldeen Active evolves into Seaking when that survives the hit (Festival Lead kept)', () => {
+      let state = lucario(structuredClone(advanceTo(mainState('bot'), 4)));
+      const fighting = basicEnergyOf('Fighting')!.id;
+      state = withActive(state, 'player', makeMon(named('Goldeen', 'Whirlpool')));
+      state = withBench(state, 'player', [makeMon(plain)]);
+      state = withActive(state, 'bot', makeMon(named('Solrock'), { energyCards: [fighting] }));
+      state = withBench(state, 'bot', [makeMon(named('Lunatone'))]);
+      state = withHand(state, 'player', [named('Seaking', 'Rapid Draw').id]);
+      const { end } = play(state);
+      expect(end.players.player.active!.card.name).toBe('Seaking');
+    });
+
+    it('Groove takes the first Dipplin before Festival Grounds, and Grookey is benched late in the game', () => {
+      let state = lucario(structuredClone(advanceTo(mainState('bot'), 4)));
+      state = withActive(state, 'player', makeMon(named('Goldeen', 'Whirlpool')));
+      state = withBench(state, 'player', [
+        makeMon(named('Thwackey', 'Beat')),
+        makeMon(named('Applin', 'Tumbling Attack')),
+      ]);
+      // (The opponent is 3 Prizes from winning: late, when Grookey used to be held as a liability.)
+      state.players.bot.prizes = state.players.bot.prizes.slice(0, 3);
+      state = withHand(state, 'player', [named('Grookey').id]);
+      state.players.player.deck = [
+        cardNamed('Festival Grounds').id,
+        named('Dipplin', 'Do the Wave').id,
+        ...state.players.player.deck,
+      ];
+      const { end } = play(state);
+      const names = [end.players.player.active!, ...end.players.player.bench].map(
+        (p) => p.card.name,
+      );
+      expect(names).toContain('Dipplin');
+      expect(names).toContain('Grookey');
+    });
+
+    // Dead turns (the user, 2026-12-10: "keeping energy alive and a continuous stream of attackers").
+    const base = () => {
+      const state = lucario(structuredClone(advanceTo(mainState('bot'), 4)));
+      state.players.bot.active = makeMon(named('Solrock'));
+      state.players.bot.bench = [makeMon(named('Lunatone'))];
+      return state;
+    };
+    const ids = (cards: string[]) => cards.map((card) => cardNamed(card).id);
+
+    it('the only Energy is held rather than put on a Benched Applin that it alone readies (a spare one still goes there)', () => {
+      let state = base();
+      state = withActive(state, 'player', makeMon(named('Dipplin', 'Do the Wave'), { energyCards: [grass] }));
+      state = withBench(state, 'player', [makeMon(named('Applin', 'Tumbling Attack'))]);
+      expect(play(withHand(state, 'player', [grass])).moves).not.toContain('AttachEnergy');
+      expect(play(withHand(state, 'player', [grass, grass])).moves).toContain('AttachEnergy');
+    });
+
+    it('Poké Pad finds the Basic for an evolution in hand, or for a line not in play (games 60 turn 1, 57 turn 4, 37 turn 2)', () =>
+      eachRow(
+        [
+          // A Thwackey in hand and no Grookey: the Grookey.
+          { bench: [], hand: ['Thwackey'], found: ['Grookey'] },
+          // A lone Goldeen Benched, two Poké Pads: a Grookey for the Thwackey in hand, then an Applin.
+          { bench: [], hand: ['Thwackey', 'Poké Pad'], found: ['Grookey', 'Applin'] },
+          // A Dipplin and a Thwackey in hand: the Applin first (game 37 turn 2).
+          { bench: [], hand: ['Thwackey', 'Dipplin'], found: ['Applin'] },
+        ],
+        ({ bench, hand, found }) => {
+          let state = base();
+          state = withActive(state, 'player', makeMon(named('Shaymin')));
+          state = withBench(state, 'player', [
+            makeMon(named('Goldeen', 'Whirlpool')),
+            ...bench.map((card) => makeMon(named(card, card === 'Applin' ? 'Tumbling Attack' : undefined))),
+          ]);
+          state.players.player.deck = [...ids(['Grookey', 'Applin']), ...state.players.player.deck];
+          const end = play(withHand(state, 'player', [pad, ...ids(hand)])).end.players.player;
+          const benched = end.bench.map((p) => p.card.name).slice(1 + bench.length);
+          expect(benched).toEqual(found);
+        },
+      ));
+
+    it('a lone Active that can’t evolve yet: Poké Pad takes a Basic for the Bench before the attack (game 55 turn 2)', () => {
+      let state = base();
+      state.turnNumber = 2;
+      state = withActive(state, 'player', makeMon(named('Applin', 'Find a Friend'), { turnPlayed: 0 }));
+      state = withBench(state, 'player', []);
+      state.players.player.deck = [...ids(['Dipplin', 'Grookey']), ...state.players.player.deck];
+      const { end, moves } = play(withHand(state, 'player', [pad, grass]));
+      expect(moves).toContain('Poké Pad');
+      expect(end.players.player.bench.length).toBe(1);
+    });
+
+    it("Groove takes the Boss's Orders that wins beside a Gladion's in hand (game 217 turn 12)", () => {
+      // One Prize left, a Lunatone (110) Benched: Boss's Orders and Do the Wave twice (4 Benched: 80 + 80) win. Gladion's
+      // (80 + 80 on a 990 HP Active) doesn't.
+      let state = base();
+      state.players.bot.active = makeMon({ ...plain, hp: 990 });
+      state.players.player.prizes = state.players.player.prizes.slice(0, 1);
+      state = withActive(state, 'player', makeMon(named('Dipplin', 'Do the Wave'), { energyCards: [grass] }));
+      state = withBench(state, 'player', [makeMon(named('Thwackey', 'Beat')), ...[1, 2, 3].map(() => makeMon(plain))]);
+      state = withHand(state, 'player', [gladion, cardNamed('Festival Grounds').id]);
+      state.players.player.deck = [boss, ...state.players.player.deck];
+      const { end, moves } = play(state);
+      expect(moves).toContain("Boss's Orders");
+      expect(end.winner).toBe('player');
+    });
+
+    it('Night Stretcher takes back the Dipplin a settled Applin evolves into for the Knock Out (game 221 turn 12)', () =>
+      eachRow(
+        [
+          // A full Bench: the Dipplin needs no spot (Do the Wave: 5 Benched, 100).
+          { benched: 5, hp: 100 },
+          // Room on the Bench and no Goldeen in play (the plan's first recovery): the Knock Out line takes the Dipplin.
+          { benched: 4, hp: 80 },
+        ],
+        ({ benched, hp }) => {
+          let state = base();
+          state.players.bot.active = makeMon({ ...plain, hp });
+          state = withActive(state, 'player', makeMon(named('Applin', 'Tumbling Attack'), { energyCards: [grass] }));
+          state = withBench(state, 'player', Array.from({ length: benched }, () => makeMon(plain)));
+          state = withHand(state, 'player', ids(['Night Stretcher']));
+          state.players.player.discard = ids(['Goldeen', 'Dipplin']).map((id) =>
+            id === cardNamed('Dipplin').id ? named('Dipplin', 'Do the Wave').id : id,
+          );
+          const { end } = play(state);
+          expect(end.players.player.active!.card.name).toBe('Dipplin');
+          expect(end.players.player.prizes.length).toBe(5);
+        },
+      ));
+
+    it('Ultra Ball keeps a second Energy when the deck has 3 or fewer left (game 29 turn 2)', () => {
+      let state = base();
+      state = withActive(state, 'player', makeMon(named('Grookey')));
+      state = withHand(state, 'player', [ultra, grass, grass, ...ids(['Bug Catching Set', 'Night Stretcher'])]);
+      state.players.player.deck = [
+        ...state.players.player.deck.filter((id) => CARD_DB[id].supertype !== 'Energy'),
+        grass,
+      ];
+      const after = applyAction(state, { type: 'UseTrainer', player: 'player', cardId: ultra });
+      const discard = chooseAction(after, 'player');
+      const picked = discard.type === 'ResolveChoice' ? discard.picks : [];
+      const options = after.pendingChoice!.options;
+      expect(picked.map((i) => CARD_DB[(options[i] as { cardId: string }).cardId].supertype)).not.toContain('Energy');
+    });
+
+    it('retreats into a Dipplin that Groove or the hand readies, Applin is promoted over Thwackey, Grookey Active stays Basic', () => {
+      // Game 31 turn 6: Shaymin Active, Air Balloon in hand, an Energy-less Dipplin and two Thwackeys on the Bench, no Energy
+      // in hand: the Balloon goes on Shaymin, it retreats, Groove finds the Grass Energy, and Dipplin attacks.
+      let state = base();
+      state = withActive(state, 'player', makeMon(named('Shaymin')));
+      state = withBench(state, 'player', [
+        makeMon(named('Dipplin', 'Do the Wave')),
+        makeMon(named('Thwackey', 'Beat')),
+        makeMon(named('Thwackey', 'Beat')),
+      ]);
+      state = withHand(state, 'player', ids(['Air Balloon']));
+      const { moves, end } = play(state);
+      expect(moves).toContain('Retreat');
+      expect(moves[moves.length - 1]).toBe('Attack');
+      expect(end.players.player.active!.card.name).toBe('Dipplin');
+
+      // Game 30 turn 7: a Thwackey Active with an Air Balloon, no attacker ready: it retreats into the Benched Goldeen, so
+      // both Thwackeys Groove before Lillie's shuffles the hand away.
+      let groove = base();
+      groove = withActive(groove, 'player', makeMon(named('Thwackey', 'Beat'), { tools: ids(['Air Balloon']) }));
+      groove = withBench(groove, 'player', [makeMon(named('Goldeen', 'Whirlpool')), makeMon(named('Thwackey', 'Beat'))]);
+      const grooved = play(withHand(groove, 'player', ids(["Lillie's Determination"]))).moves;
+      expect(grooved.slice(0, 2)).toEqual(['Retreat', 'UseAbility']);
+      expect(grooved.indexOf('UseAbility')).toBeLessThan(grooved.indexOf("Lillie's Determination"));
+
+      // After a Knock Out, an Applin (a Dipplin still in the deck) comes up before a Thwackey, even one with an Air Balloon:
+      // evolved, it switches Groove on.
+      let ko = base();
+      // (Game 38 turn 8: the Thwackey's Air Balloon made it the free retreat, and it came up.)
+      ko = withBench(ko, 'player', [
+        makeMon(named('Thwackey', 'Beat'), { tools: ids(['Air Balloon']) }),
+        makeMon(named('Shaymin')),
+        makeMon(named('Applin', 'Tumbling Attack')),
+      ]);
+      ko.players.player.deck = [named('Dipplin', 'Do the Wave').id, ...ko.players.player.deck];
+      const fighting = basicEnergyOf('Fighting')!.id;
+      ko.players.bot.active = makeMon(named('Mega Lucario ex'), { energyCards: [fighting, fighting] });
+      ko.players.player.active = null;
+      ko.phase = 'promotion';
+      ko.pendingPromotions = ['player'];
+      const promoted = choosePromotion(ko, 'player');
+      expect(promoted?.type === 'Promote' && ko.players.player.bench[promoted.benchIndex].card.name).toBe('Applin');
+
+      // Game 84 turn 3: a Grookey Active isn't evolved into a Thwackey stuck there (Retreat Cost 2, no Groove).
+      let grookey = base();
+      grookey = withActive(grookey, 'player', makeMon(named('Grookey')));
+      grookey = withBench(grookey, 'player', [makeMon(named('Grookey'))]);
+      grookey = withHand(grookey, 'player', ids(['Thwackey', 'Thwackey']));
+      const evolved = play(grookey).end.players.player;
+      expect(evolved.active!.card.name).toBe('Grookey');
+      expect(evolved.bench[0].card.name).toBe('Thwackey');
+    });
+
+    it('Groove takes what lets something attack this turn over more setup (game 21 turn 4: Seaking, not a second Thwackey)', () => {
+      let state = base();
+      state = withActive(state, 'player', makeMon(named('Goldeen', 'Whirlpool')));
+      state = withBench(state, 'player', [
+        makeMon(named('Shaymin')),
+        makeMon(named('Applin', 'Tumbling Attack')),
+        makeMon(named('Grookey')),
+        makeMon(named('Grookey')),
+      ]);
+      state = withHand(state, 'player', [named('Thwackey', 'Beat').id, gladion, grass]);
+      // (A full-HP Mega Lucario ex: no Knock Out, so only the attack itself tells the Groove picks apart.)
+      state.players.player.deck = [
+        named('Dipplin', 'Do the Wave').id,
+        named('Seaking', 'Rapid Draw').id,
+        named('Thwackey', 'Beat').id,
+        ...ids(['Air Balloon', 'Festival Grounds']),
+        ...state.players.player.deck.filter((id) => CARD_DB[id].supertype !== 'Pokemon'),
+      ];
+      state.players.bot.active = makeMon(named('Mega Lucario ex'));
+      expect(play(state).moves).toContain('Attack');
+    });
   });
 });

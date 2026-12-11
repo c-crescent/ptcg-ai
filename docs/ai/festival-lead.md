@@ -45,7 +45,7 @@ Knock Out needs (Brave Bangle, Boss's Orders, Kieran, Gladion's: `knocksOutWith`
 - Groove after Gladion's, for what the Knock Out still needs, except when it would find that outlet (Thwackey never while Gladion's alone would take a Prize). ✅ (The
   `festivalGrooveAfterGladion` switch was made the default.)
 - Discards by matchup: the unused Rabsca/Rellor or Shaymin, the 4th Thwackey, Lillie's once set up. ✅
-- Seaking's Rapid Draw only for a Knock Out or a short Bench. ✅
+- Seaking's Rapid Draw whenever it can attack (was: only for a Knock Out or a short Bench; changed 2026-12-10). ✅
 
 ## Owner's pilot notes from a Mega Lucario loss (2026-12-09, seed 1005)
 - Gladion's Final Battle is never an Ultra Ball discard; Seaking, then Boss's Orders, are. ✅ `keep`, `discard`
@@ -53,7 +53,8 @@ Knock Out needs (Brave Bangle, Boss's Orders, Kieran, Gladion's: `knocksOutWith`
   next Dipplin; Energy only with none in hand; Gladion's once a Knock Out is covered (`canKnockOut`) and from Secret Box
   after a Supporter is played. ✅ `search`. (Fetching Gladion's unconditionally measured -2.7: it held Groove back.)
 - Groove waits for Lillie's when it is in hand (it shuffles the finds away). ✅ Thwackey `never` rule
-- A spare Energy goes to a Benched Applin before a second on the Active Dipplin; Brave Bangle goes to a Benched
+- A spare Energy goes to a Benched Applin before a second on the Active Dipplin (since 2026-12-10 only a spare one: the
+  hand's only Energy is held, see "No dead turns" below); Brave Bangle goes to a Benched
   Dipplin/Seaking/Applin unless the Knock Out needs it on the Active (koPlan). ✅ `attach`
 - Result: 24.3% -> 26.0% vs Mega Lucario (300 paired games, +1.7 ± 1.7). Still ~50 points under the owner's expected 75%.
 
@@ -69,6 +70,134 @@ before Gladion's; `fetchesLine` accepts the plan's bench Basics); Groove waits w
 - Results vs Mega Lucario (300 paired games each, all within noise): 25.3% to 26.0% for the hand-emptying line; the rest flat.
 - Still open: Gladion's was in hand at 249 of the turn-starts recorded, 168 with another Supporter and only 46 with an outlet
   (Ultra Ball, Secret Box); Benches are usually 2 to 4. Read those turns next.
+
+## Game-by-game fixes vs Mega Lucario (2026-12-10)
+Baseline at c90cb6e: 21.0% (300 games, seeds 1000+). Over half of Festival Lead's turns ended without an attack, and
+Gladion's Final Battle was played in 10 of 300 games (won 50% of those).
+- Groove takes the first Dipplin line before Festival Grounds (the user's order; Grounds went first whenever a Lead was
+  Active). Game 21 turn 4. Flat (-0.7 ± 0.7, 4 games).
+- `liabilities: []`: Grookey and Shaymin were held in hand once either side had 3 Prizes left. Game 22 turn 11. +1.0 ± 0.7.
+- An Active evolves into a form that keeps its Abilities and survives their Active's hit (Goldeen into Seaking,
+  `survivesIfEvolved` in moves.ts). Game 16 turn 5. Flat (1 game).
+- The Knock Out search empties the hand for Gladion's with evolutions, Poké Pad (a Basic to bench) and an outlet for the
+  dead cards left: Ultra Ball (2, fetching a Basic to bench) or Secret Box (3), also early with a playable card as fodder
+  (`withEmptiedHand` in koPlan.ts). Gladion's games 10 -> 28, +1.0 ± 0.9.
+- Default after these: 22.0%.
+- Three owner rules changed (measured as switches, then made the default by the user): Lillie's is played even with
+  Gladion's in hand; Seaking's Rapid Draw whenever it can; the board wants Seaking, so Goldeen evolves at once. The
+  Seaking pair alone: +3.0 ± 1.4. All three: 22.0% -> 30.7% (+8.7 ± 1.8), but Gladion's games 28 -> 21 (Lillie's
+  shuffles it away). (A free Ultra Ball measured -1.0 ± 1.4 and was dropped.)
+- Result: 21.0% -> 30.7% vs Mega Lucario (+9.7 ± 2.2, 300 paired games: 37 won, 8 lost).
+- Still open: Gladion's was in hand at 249 of the turn-starts recorded, 168 with another Supporter and only 46 with an outlet
+  (Ultra Ball, Secret Box); Benches are usually 2 to 4. Read those turns next.
+
+## Game-by-game fixes vs Mega Lucario (2026-12-10)
+Baseline at c90cb6e: 21.0% (300 games, seeds 1000+). Over half of Festival Lead's turns ended without an attack, and
+Gladion's Final Battle was played in 10 of 300 games (won 50% of those).
+- Groove takes the first Dipplin line before Festival Grounds (the user's order; Grounds went first whenever a Lead was
+  Active). Game 21 turn 4. Flat (-0.7 ± 0.7, 4 games).
+- `liabilities: []`: Grookey and Shaymin were held in hand once either side had 3 Prizes left. Game 22 turn 11. +1.0 ± 0.7.
+- An Active evolves into a form that keeps its Abilities and survives their Active's hit (Goldeen into Seaking,
+  `survivesIfEvolved` in moves.ts). Game 16 turn 5. Flat (1 game).
+- The Knock Out search empties the hand for Gladion's with evolutions, Poké Pad (a Basic to bench) and an outlet for the
+  dead cards left: Ultra Ball (2, fetching a Basic to bench) or Secret Box (3), also early with a playable card as fodder
+  (`withEmptiedHand` in koPlan.ts). Gladion's games 10 -> 28, +1.0 ± 0.9.
+- Default after these: 22.0%.
+- Switches (owner rules, measured on the new default, 300 paired games): `festivalLilliesOverGladion` (Lillie's even with
+  Gladion's in hand), `festivalSeakingAttacks` (Rapid Draw whenever it can), `festivalSeakingBoard` (the board wants
+  Seaking, so Goldeen evolves at once). Seaking pair: 25.0% (+3.0 ± 1.4). All three: 30.7% (+8.7 ± 1.8, 29 games won,
+  3 lost), but Gladion's games drop to 21 (Lillie's shuffles it away). (A free Ultra Ball measured -1.0 ± 1.4 and was dropped.)
+- Still open: 115 attacks into Mega Lucario ex had Gladion's in hand and it would have Knocked Out; a dead card was left
+  (a second Festival Grounds, Lillie's, Boss's Orders, Rabsca) and Groove took something else than the outlet.
+
+## Gladion's every turn: tutor lookahead (2026-12-10)
+Baseline 30.7% vs Mega Lucario (300 games, seeds 1000+). With Mega Lucario ex Active and Gladion's in hand, Gladion's was
+played on 10 of 440 turns; 101 of those turns had Dipplin Active. Game 28 turn 9: Dipplin Active, two Grooves, Gladion's in
+hand and no Knock Out line, while Groove for Goldeen + Ultra Ball wins the game. The Knock Out search only played the hand it had,
+and Groove's picks were rules one card deep.
+- `tutorLine.ts` (shared, any deck): a tutor Ability (a search of the deck for one card to the hand: Boom Boom Groove) tries the
+  finds of up to two tutors, unordered, with picks that can't be played this turn left out, and keeps the one whose `bestLine`
+  takes the most (`tutorStep` uses the tutor first, `tutorPick` answers its search). The plan's `never` rules for the tutor still
+  hold (Groove after Gladion's, Secret Box fetching it). 30.7% -> 34.0% (+3.3 ± 1.4, 300 paired games, 14 won, 4 lost).
+  Gladion's plays 23 -> 46. Self-play time about 2x (21s -> 43s for 300 games).
+- The Knock Out search's hand-emptying plays Bug Catching Set for nothing and Poké Pad with a full Bench (one card fewer), and a
+  search for a last-card deck takes nothing when that keeps a line that ends with Gladion's (`chooseSearchAction`). Game 11
+  turn 10: Groove Dipplin + Ultra Ball, retreat into it, Bug Catching Set for nothing, Gladion's: 360 on a full-HP Mega Lucario ex
+  (it took 2 cards and hit for 200). 34.0% -> 34.7% (+0.7 ± 0.8). Gladion's plays 55.
+- Tried and dropped: a search over every way to empty the hand (outlets with each set of discards, Secret Box fetching the
+  Ultra Ball, Night Stretcher): -1.7 ± 1.6 and 4.5x slower.
+- Result: 30.7% -> 34.7% vs Mega Lucario. Turns that Knock Out a Mega Lucario ex barely moved (158 -> 162): Gladion's now often
+  replaces a two-turn Knock Out. Still open, and larger: 583 of 1328 turns from turn 3 had no attack, mostly with no Energy in
+  hand and no Thwackey in play (Applin, Grookey, Goldeen or Thwackey Active). A Dipplin is rarely ready on the Bench at the start
+  of a turn (26 of 717 turns with Mega Lucario ex Active), so each turn rebuilds one from an Applin.
+
+## No dead turns: Energy kept, attackers in a stream (2026-12-10)
+The user: "keeping energy alive and a continuous stream of attackers so there are no dead turns". Start: 34.7%, 43.9% of turns
+from turn 3 with no attack. The Energy was mostly still in the deck (about 3 on the average dead turn): the loss is reaching it.
+A turn that starts with a Dipplin in play attacks 9 times in 10; one without, under half. Each step is 300 paired games.
+- Ultra Ball keeps a second Energy when the deck has 3 or fewer left (`discardScore`, shared; game 29 turn 2 gave one up).
+  Together with the Energy hold below: +1.0 ± 1.8.
+- The hand's only Energy isn't put on a Benched Pokémon it alone readies (`heldOffBench` in bot.ts, plan flag
+  `holdBenchEnergy`, on for Festival Lead only: other decks ready a Benched attacker on purpose; no turn gained,
+  and 55 of 264 put on a Benched Applin were lost to a Knock Out first). A spare one, with another in hand, still goes there,
+  and so does Growing Grass (Basic Energy only: its +20 HP counts at once).
+  Tried as the switch `holdBenchEnergy`: 38.0% off, 40.3% on (+2.3 ± 1.8); the owner made it the default (2026-12-10),
+  replacing the 2026-12-09 pilot note for a single Energy. Held on the first turn's Active as well, it measured -1.3 ± 0.9
+  and was dropped.
+- Groove takes the Dipplin for a settled Benched Applin while a Dipplin attacks from the Active (`nextAttackerWanted`): +0.3.
+- `readySoon` (moves.ts, shared): a free retreat (Air Balloon) into a Benched attacker that the turn's Energy readies, from the
+  hand or from a tutor it switches on as the Active, and an Air Balloon on the Active for it. Games 31 turn 6 (Shaymin stayed
+  Active with a Balloon in hand) and 59 turn 10 (Goldeen with one). +0.3 ± 0.9. (Free only: with a paid retreat N's Zoroark
+  retreated instead of using Subjugating Chains.)
+- Promotion: an Applin (a Dipplin still in the deck) before a Thwackey, Grookey or Shaymin; and `strandedIfEvolved`
+  (moves.ts, shared): an Active that isn't an attacker isn't evolved into a non-attacker with a Retreat Cost it can't pay and
+  an Ability it can't use as the Active (game 84 turn 3: Grookey into Thwackey, stuck two turns with two Dipplins benched;
+  Dudunsparce ex, with no Ability, still evolves). +1.7 ± 0.9 (6 won, 1 lost).
+- Groove (and Night Stretcher) take an Applin while fewer than 2 Applin/Dipplin lines are in play, not only with none:
+  +1.0 ± 0.9 and +1.3 ± 0.8.
+- `tutorLine.ts` values an attack this turn (1, below any Prize): a rough look for evolutions, the turn's Energy and a retreat
+  (paid, or freed by a Tool). Game 21 turn 4: Groove took Seaking (Rapid Draw) instead of a second Thwackey. 0.0 ± 1.2,
+  dead turns 39.7% -> 39.3%.
+- Result: 34.7% -> 41.3% (+6.7 ± 2.2, 32 won, 12 lost; 300 paired games), 37.7% without the Energy hold. Dead turns
+  43.9% -> 39.3%. What is left is mostly
+  a board with no Applin or Dipplin line at all, or an Applin Active with no Thwackey and no Energy: short of cards, not
+  misplays. A Bug Catching Set held because the bot reads the top 7 (`searchForLater`) is a peek, not a misplay.
+
+## Setup and bench-outs, toward 50% (2026-12-10)
+The user: "continue tuning, target 50%". Start: 41.3%. Of 176 losses, 81 took no Prize at all and 46 ended in a bench-out.
+Each step is 300 paired games against the step before.
+- Poké Pad's hold (`never` unless a Dipplin or Thwackey needs it) also lets it find the Basic for an evolution in hand, or
+  for a line with nothing in play (`grookeyLacking`, `applinLacking`): an Applin for a Dipplin first, then a Grookey for a
+  Thwackey, then an Applin, then a Grookey. Games 60 turn 1 (Poké Pad held, a Thwackey in hand, no Grookey) and 57 turn 4 (two
+  held beside a lone Benched Goldeen). +4.7 ± 1.9 (23 won, 9 lost); the Applin-first order -0.3 (1 game).
+- `wantedSwap` (moves.ts, shared): a free retreat (Air Balloon) into a Benched Pokémon that switches on a tutor the Active
+  leaves off, when the Active can't attack (`tutorSwap`). Game 30 turn 7: a Thwackey Active with a Balloon played Lillie's
+  instead of retreating into Goldeen for two Grooves. -0.3 ± 0.6 (3 games).
+- A search into the hand or onto the Bench takes a Basic first when the Active is alone and no Basic is in hand, for a
+  `benchWhenAlone` plan too (`chooseSearchAction`; `stranded` itself, which also reorders Trainers, stays key-attack only:
+  it broke a Slowking check). Game 55 turn 2: a lone Applin that couldn't evolve yet saved Poké Pad for the Dipplin, attacked,
+  and lost to a bench-out. 0.0 ± 0.5.
+- `holdBenchEnergy` also holds the hand's only Basic Energy off an Active that isn't an attacker or on the way to one
+  (Shaymin, Grookey, Thwackey) when it can't attack with it. Game 37 turn 2 put it on a lone Shaymin, Knocked Out next turn.
+  0.0 (2 games).
+- An evolution from the hand that adds a tutor (a Benched Grookey into Thwackey) goes before the tutor lookahead
+  (`tutorEvolution` in bot.ts), so it sees every Groove. +0.3 (1 game).
+- Result: 41.3% -> 45.7% (+4.3 ± 2.0, 24 won, 11 lost). Bench-out losses 46 -> 32, losses with no Prize taken 81 -> 70.
+- What is left: most of the 70 losses with no Prize never drew a Supporter that draws (Lillie's is played on every turn it is
+  in hand) or an Energy, with no Thwackey for Groove. Ultra Ball for setup was measured before (-1.0 ± 1.4).
+  Seen and not fixed: game 42 turn 11 had a win (Poké Pad for Dipplin, evolve the Benched Applin, retreat into it, three
+  Grooves for Energy, Boss's Orders and Grounds) that needs a lookahead through an evolution and a retreat before the tutors;
+  game 7 turn 10 put Brave Bangle on a Benched Applin where Seaking + Energy + Bangle Knocked Out a Mega Lucario ex.
+
+- Second pass (the final turns of losses one or two Prizes from winning):
+  - The tutor lookahead (`tutorLine.ts`) counted a Supporter beside Gladion's in hand as unplayable, so Groove never took
+    the Boss's Orders that won (game 217 turn 12). +0.7 ± 0.7 (3 won, 1 lost).
+  - Night Stretcher: `recoverCard` (box.ts) wanted Bench room for an evolution card, and the Knock Out search
+    (`stretchedEvolutions` in koPlan.ts) now takes an evolution back and evolves it. Game 221 turn 12: the Dipplin for
+    the settled Applin Knocked Out the Mega Lucario ex for the game. +2.3 ± 0.9 (7 won, 0 lost).
+  - Tried and dropped: a lookahead that plays an Item, an evolution and a retreat to switch the tutors on (-0.7).
+  - Result: 45.7% -> 48.7% (+3.0 ± 1.1, 10 won, 1 lost); 41.3% -> 48.7% over both passes. Most other close losses had
+    no line (the Dipplins, Seaking or Energy all gone, or too many Supporters in hand for Gladion's).
 
 ## Left for tuning
 Whether Groove waits for Gladion's (the switch), and an Ultra Ball hand bigger than 4 cards. Use the `tuning-method` skill.

@@ -145,8 +145,36 @@ const fetching: Condition = {
   all: [{ lastCardFindable: GLADION }, { count: GLADION, in: 'hand', max: 0 }],
 };
 
+/** A Dipplin attacks from the Active, none is on the Bench or in hand, and an Applin there can evolve now. */
+const nextAttackerWanted: Condition = {
+  all: [
+    { count: DIPPLIN, in: 'active' },
+    { count: 'Applin', in: 'settled' },
+    { count: DIPPLIN, in: 'bench', max: 0 },
+    { count: DIPPLIN, in: 'hand', max: 0 },
+  ],
+};
+
 /** No Festival Lead Pokemon in play: Groove (a Thwackey needs one Active) is shut off until one is found. */
 const noLead: Condition = { count: [...LEADS], in: 'play', max: 0 };
+
+/**
+ * A line with its evolution in hand and no Basic in play to take it (a Thwackey with no Grookey, a Dipplin with no
+ * Applin), or with nothing of it in play at all: Poké Pad finds the Basic (Mega Lucario game 60 turn 1 held Poké Pad with
+ * a Thwackey in hand and no Grookey; game 57 turn 4 held two with a lone Goldeen Benched).
+ */
+const grookeyLacking: Condition = {
+  all: [
+    { count: 'Grookey', in: 'play', max: 0 },
+    { any: [{ count: 'Thwackey', in: 'hand' }, { count: 'Thwackey', in: 'play', max: 0 }] },
+  ],
+};
+const applinLacking: Condition = {
+  all: [
+    { count: 'Applin', in: 'play', max: 0 },
+    { any: [{ count: DIPPLIN, in: 'hand' }, { count: DIPPLIN, in: 'play', max: 0 }] },
+  ],
+};
 
 /** A settled Grookey with no Thwackey in hand to evolve it. */
 const grookeyWaiting: Condition = {
@@ -168,13 +196,17 @@ export const festivalLead: DeckStrategy = {
     'a Knock Out. A Festival Lead Pokemon stays Active so Thwackey searches every turn; Goldeen with an Air Balloon ' +
     'takes over after a Knock Out. Festival Grounds only when the second attack adds a Prize.',
   goFirst: true,
+  // The hand's only Energy stays in hand rather than going to a Benched Applin it alone readies (owner, 2026-12-10).
+  holdBenchEnergy: true,
   // The user: 3 Thwackey, 2 Festival Lead lines, and Shaymin (Slowking, Mega Excadrill) or Rabsca (Dragapult, or when
   // Shaymin is Prized). Against other decks whichever takes less room: Shaymin (a single Basic).
   board: [
     // Two Applin lines: the second is the spare Do the Wave attacker once the first is Knocked Out.
     { card: DIPPLIN, count: 2 },
     { card: 'Thwackey', count: 3 },
-    { card: 'Goldeen' },
+    // Seaking, not Goldeen: Goldeen evolves as soon as it can (110 HP, Festival Lead kept). The user, 2026-12-10, from the
+    // `festivalSeakingBoard` switch (with Lillie's over Gladion's and Rapid Draw freely: 22.0% -> 30.7% vs Mega Lucario).
+    { card: 'Seaking' },
     // The user: where Shaymin's Ability doesn't matter, a third Applin (another Dipplin line, a body for Do the Wave) comes first.
     { card: DIPPLIN, when: { not: shayminMatters } },
     { card: 'Rabsca', when: rabscaWanted },
@@ -194,11 +226,16 @@ export const festivalLead: DeckStrategy = {
     { card: 'Thwackey', copies: 3, when: { count: 'Grookey', in: 'settled' } },
     { card: 'Goldeen', when: { count: ['Goldeen', 'Seaking'], in: 'play', max: 0 } },
     { card: DIPPLIN, when: { count: 'Applin', in: 'settled' } },
-    { card: 'Applin', when: { count: ['Applin', DIPPLIN], in: 'play', max: 0 } },
+    // (A second line too, as Groove takes one: the next attacker waits behind the one in front.)
+    { card: 'Applin', when: { count: ['Applin', DIPPLIN], in: 'play', max: 1 } },
     { card: 'Grookey', when: { count: ['Grookey', 'Thwackey'], in: 'play', max: 2 } },
     { card: 'Grass Energy', when: { count: { kind: 'Energy' }, in: 'hand', max: 0 } },
   ],
   attackers: { main: [DIPPLIN], secondary: ['Seaking', 'Goldeen'] },
+  // No liabilities: every Pokemon here is a single Prize, and Do the Wave adds 20 for each one on the Bench. The default
+  // (80 HP or less, not an attacker) kept Grookey and Shaymin in hand once either side had 3 Prizes left (Mega Lucario
+  // game 22 turn 11: a Grookey held with one Pokemon Benched).
+  liabilities: [],
   // The user: Dipplin stays Active, replaced on a Knock Out only. Goldeen, Seaking and Thwackey may retreat.
   noRetreat: [DIPPLIN],
   lastCard: GLADION,
@@ -246,6 +283,10 @@ export const festivalLead: DeckStrategy = {
       { card: 'Applin', when: { count: DIPPLIN, in: 'hand' } },
       { card: 'Goldeen' },
       { card: 'Seaking' },
+      // Then an Applin with a Dipplin still to come, before a Thwackey, Grookey or Shaymin: evolved, it is the Festival
+      // Lead that switches Groove on, where an Active Thwackey (Retreat Cost 2) sits with no Groove at all (Mega Lucario:
+      // 17 dead turns of 91 with Thwackey Active had an Applin on the Bench, often Poké Pad or Ultra Ball in hand).
+      { card: 'Applin', when: { count: DIPPLIN, in: 'deck' } },
     ],
     // The user: Boom Boom Groove takes, in order, Thwackey for every Grookey that can evolve, the first Dipplin line,
     // Energy, Festival Grounds, what the Knock Out needs, then more setup (Poffin, Lillie's, Air Balloon).
@@ -347,6 +388,21 @@ export const festivalLead: DeckStrategy = {
       { card: DIPPLIN, from: ['Poké Pad'], when: { count: 'Applin', in: 'settled' } },
       // The Thwackey for a waiting Grookey: one Groove search saved for Energy or Grounds.
       { card: 'Thwackey', from: ['Poké Pad'], when: grookeyWaiting },
+      // The Basic for an evolution in hand, or for a line not in play: the one whose evolution is in hand first, an Applin
+      // for a Dipplin (the attacker and Festival Lead) before a Grookey for a Thwackey (game 37 turn 2 took the Grookey,
+      // and the Dipplin had nothing to evolve).
+      {
+        card: 'Applin',
+        from: ['Poké Pad'],
+        when: { all: [applinLacking, { count: DIPPLIN, in: 'hand' }] },
+      },
+      {
+        card: 'Grookey',
+        from: ['Poké Pad'],
+        when: { all: [grookeyLacking, { count: 'Thwackey', in: 'hand' }] },
+      },
+      { card: 'Applin', from: ['Poké Pad'], when: applinLacking },
+      { card: 'Grookey', from: ['Poké Pad'], when: grookeyLacking },
       { card: 'Thwackey', from: ['Boom Boom Groove'], first: true, when: grookeyWaiting },
       // The user: an empty hand in a poor start: Lillie's refills it (the Dipplin, Energy and Poffin come with the draw).
       {
@@ -354,6 +410,20 @@ export const festivalLead: DeckStrategy = {
         from: ['Boom Boom Groove'],
         first: true,
         when: { all: [{ handSize: { max: 1 } }, { supporterPlayed: false }, { settingUp: true }] },
+      },
+      // The user's order: the first Dipplin line comes before Festival Grounds (Grounds goes before the *next* Dipplin
+      // only). Mega Lucario game 21 turn 4: Groove took Grounds over the Dipplin for a waiting Applin, and nothing attacked.
+      {
+        card: DIPPLIN,
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: {
+          all: [
+            { count: 'Applin', in: 'settled' },
+            { count: DIPPLIN, in: 'play', max: 0 },
+            { count: DIPPLIN, in: 'hand', max: 0 },
+          ],
+        },
       },
       // The user (game 3020 turn 3): a Dipplin Active with no Energy anywhere can't attack: the Energy comes before Grounds.
       {
@@ -369,6 +439,15 @@ export const festivalLead: DeckStrategy = {
           ],
         },
       },
+      // The next attacker: a Dipplin attacks now and none waits on the Bench, so a settled Applin evolves for next turn
+      // (Mega Lucario Knocks Out the Active every turn). The user, 2026-12-10: "a continuous stream of attackers so there
+      // are no dead turns". A turn that starts with a Dipplin in play attacks 9 times in 10; one without, under half.
+      {
+        card: DIPPLIN,
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: nextAttackerWanted,
+      },
       {
         card: GROUNDS,
         from: ['Boom Boom Groove'],
@@ -382,10 +461,12 @@ export const festivalLead: DeckStrategy = {
         },
       },
       { card: DIPPLIN, from: ['Boom Boom Groove'], when: { count: 'Applin', in: 'play' } },
+      // A second line too, so one waits behind the attacker (the user, 2026-12-10: "a continuous stream of attackers"):
+      // an Applin benched now evolves next turn. Most turns with no Applin or Dipplin in play attacked nothing.
       {
         card: 'Applin',
         from: ['Boom Boom Groove'],
-        when: { count: ['Applin', DIPPLIN], in: 'play', max: 0 },
+        when: { all: [{ count: ['Applin', DIPPLIN], in: 'play', max: 1 }, { benchSpace: { min: 1 } }] },
       },
       {
         card: { kind: 'Basic Energy' },
@@ -460,7 +541,7 @@ export const festivalLead: DeckStrategy = {
     ],
     // The user: Gladion's needs a last-card hand and Ultra Ball (which can find nothing) empties it, so both stay.
     keep: [
-      // (Not while Ultra Ball is finding the Thwackey that Grooves: Gladion's can't be played this turn anyway.)
+      // (Always: the user, Gladion's is never an Ultra Ball discard, even when Ultra Ball finds the Thwackey that Grooves.)
       { card: GLADION },
       { card: ['Ultra Ball', 'Secret Box'], when: { lastCardFindable: GLADION } },
     ],
@@ -552,6 +633,8 @@ export const festivalLead: DeckStrategy = {
             },
             grookeyWaiting,
             noLead,
+            grookeyLacking,
+            applinLacking,
           ],
         },
       },
@@ -641,10 +724,8 @@ export const festivalLead: DeckStrategy = {
               },
             ],
           },
-          // Gladion's in hand with a Festival Lead line out against an ex: Lillie's would shuffle the key card away.
-          gladionLine,
-          // Gladion's in hand and the board set up enough (the user: 2 Thwackey and 2 Festival Leads): not worth the shuffle.
-          { all: [gladionHeld, setUpEnough] },
+          // (Not merely for holding Gladion's: the user, 2026-12-10, from the `festivalLilliesOverGladion` switch. Lillie's
+          // sets up, and Gladion's was played in 10 of 300 games vs Mega Lucario while it waited.)
         ],
       },
       note: "The user: no Lillie's once the Knock Out is covered; the hand is thinned for Gladion's",
@@ -672,13 +753,6 @@ export const festivalLead: DeckStrategy = {
       note: "The user: Boom Boom Groove after Gladion's Final Battle",
     },
   ],
-  attacks: [
-    // The user: Seaking only for a Knock Out, or when the setup is going badly (a short Bench).
-    {
-      pokemon: 'Seaking',
-      attack: 'Rapid Draw',
-      use: 'only',
-      when: { any: [{ attackTakes: { min: 1 } }, { benchSpace: { min: 3 } }] },
-    },
-  ],
+  // Seaking's Rapid Draw whenever it can attack (60, twice with Festival Grounds, and 2 cards each): the user, 2026-12-10,
+  // from the `festivalSeakingAttacks` switch (it was only for a Knock Out or a short Bench).
 };

@@ -49,6 +49,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { ABILITY_NAMES, CARD_DB, CARD_LIST } from '../cards/data';
+import { tutorPick, tutorStep, tutors } from './tutorLine';
 import { benchCounterDamage, benchHealSaves, disarmer, mistGuard } from './matchup';
 import {
   candyTarget,
@@ -181,6 +182,7 @@ import {
   gustTarget,
   lastCardTakesPrizes,
   stallGust,
+  stranded,
   purposesOf,
   trainerPriority,
   trainersToPlay,
@@ -527,6 +529,21 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   ) {
     return { type: 'ResolveSearch', player: me, picks: [] };
   }
+  // Taking nothing keeps a Knock Out line that ends with the deck's last card (Bug Catching Set played out for Gladion's:
+  // Mega Lucario game 11 turn 10 took 2 cards and lost the Knock Out).
+  if (lastCard && min === 0 && search.destination === 'hand') {
+    const none = applyAction(state, { type: 'ResolveSearch', player: me, picks: [] });
+    const line = none !== state ? bestLine(none, me) : null;
+    if (
+      line?.steps.some(
+        (step) => step.type === 'UseTrainer' && CARD_DB[step.cardId].name === lastCard,
+      )
+    )
+      return { type: 'ResolveSearch', player: me, picks: [] };
+  }
+  // A tutor's find that makes this turn's best Knock Out (see tutorLine.ts).
+  const tutored = tutorPick(state, me);
+  if (tutored !== null) return { type: 'ResolveSearch', player: me, picks: [tutored] };
   // A dead search played onto the Bench takes nothing. One to the hand (burned before a shuffle) still takes
   // the best card it finds: a card in hand is never worse than one left in the deck (a Hariyama for a Benched
   // Makuhita, a spare Energy), and a shuffle of the hand only puts it back.
@@ -589,8 +606,20 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
     return now.get(cardId)!;
   };
   const first = toHand && !free && !!plan && shuffleFirst(state, me);
+  // Stranded (a lone Active, no Basic in hand): a Basic for the Bench before anything else, for a key-attack deck (see
+  // `stranded`) or a `benchWhenAlone` one (Festival Lead: a lone Applin that couldn't evolve yet saved Poké Pad for the
+  // Dipplin and attacked, then lost to a Bench-out, Mega Lucario game 55 turn 2). (Not a search that stacks the deck.)
+  const side = state.players[me];
+  const bare =
+    stranded(state, me) ||
+    (!!plan?.benchWhenAlone &&
+      side.bench.length === 0 &&
+      !side.hand.some((id) => isBasicPokemon(CARD_DB[id])));
+  const basicFirst = (toHand || search.destination === 'bench') && bare;
+  const basic = (cardId: string) => Number(isBasicPokemon(CARD_DB[cardId]));
   choices.sort(
     (a, b) =>
+      (basicFirst ? basic(b.cardId) - basic(a.cardId) : 0) ||
       (first ? Number(playable(b.cardId)) - Number(playable(a.cardId)) : 0) ||
       score(a.cardId, copyOf.get(a.index)) - score(b.cardId, copyOf.get(b.index)),
   );
@@ -1503,6 +1532,46 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   return found;
 }
 
+/**
+ * The hand's only Energy onto a Benched Pokemon that it alone readies to attack: held instead. Attached now it gains
+ * no turn (next turn's attachment readies it all the same) and is lost if a gust Knocks the Pokemon Out first (Festival
+ * Lead vs Mega Lucario: 55 of 264 Energy put on a Benched Applin went that way). Not when the hand is about to be
+ * shuffled away, nor when it holds more Energy (one is attached for free, the next turn's is still in hand). (Not the
+ * Active on the first turn, though it can't attack yet either: held there it measured worse, -1.3 +/- 0.9.) Made the
+ * default by the owner on 2026-12-10 (the `holdBenchEnergy` switch, 38.0% -> 40.3%): a single Energy no longer goes to a
+ * Benched Applin as the 2026-12-09 pilot note had it; a spare one, with another in hand, still does. Only for plans with
+ * `holdBenchEnergy` (measured for Festival Lead alone; N's Zoroark, Mega Lucario and others ready a Benched attacker on
+ * purpose). Nor onto an Active that isn't an attacker or on the way to one and can't attack with it (game 37 turn 2: a
+ * lone Shaymin got it and was Knocked Out; 0.0, 2 games of 300).
+ */
+function heldOffBench(
+  state: GameState,
+  me: PlayerId,
+  action: Action | null,
+  shuffling: boolean,
+): boolean {
+  if (shuffling || action?.type !== 'AttachEnergy') return false;
+  // (A Special Energy that does something attached, Growing Grass's +20 HP, goes on now.)
+  if (!CARD_DB[action.cardId].subtypes?.includes('Basic')) return false;
+  const { hand, bench, active } = state.players[me];
+  if (hand.filter((id) => CARD_DB[id].supertype === 'Energy').length !== 1) return false;
+  if (action.target === 'active') {
+    const plan = planFor(state, me);
+    return (
+      !!active &&
+      !!plan &&
+      growsInto(plan, active.card.name) === null &&
+      !hasEnergyToAttack(state, { ...active, energyCards: [...active.energyCards, action.cardId] })
+    );
+  }
+  const onto = bench[action.target];
+  return (
+    !!onto &&
+    !hasEnergyToAttack(state, onto) &&
+    hasEnergyToAttack(state, { ...onto, energyCards: [...onto.energyCards, action.cardId] })
+  );
+}
+
 /** Whether attaching this Energy to the Active would get it a Knock Out now. */
 /** An attachment onto a Pokemon the plan gives no Energy (`noEnergy`: Slowking's Kangaskhan): not made. */
 function noEnergyFor(
@@ -2280,6 +2349,14 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (over && over !== true) return over;
   const surfing = over ? null : surferPrep(state, me, bestLine(state, me)?.prizes ?? 0);
   if (surfing) return surfing;
+  // An evolution that adds a tutor (a Benched Grookey into Thwackey) goes before one is used, so the lookahead sees them
+  // all (Mega Lucario game 7 turn 10: three Grooves, one at a time, took Thwackey, Thwackey, Air Balloon; Seaking and
+  // Festival Grounds Knock Out the Mega Lucario ex).
+  const another = over || !plan ? null : tutorEvolution(state, me, plan);
+  if (another) return another;
+  // A tutor (Boom Boom Groove) whose finds make a better Knock Out goes first (see tutorLine.ts).
+  const tutor = over ? null : tutorStep(state, me);
+  if (tutor) return tutor;
   const toKnockOut = over ? null : lineMove(state, me);
   if (toKnockOut) {
     const ariana =
@@ -2501,6 +2578,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const made = plan?.noWastedEnergy ? unwasted(state, me, plan, found, shuffling) : found;
     // Never onto a Pokemon the plan gives no Energy (Slowking's Kangaskhan).
     if (noEnergyFor(state, me, plan, made)) return null;
+    if (plan?.holdBenchEnergy && heldOffBench(state, me, made, shuffling)) return null;
     // Not onto an Active Slowking whose stacked Seek discards it anyway (Boomerang instead, or the Bench).
     const seeking = seekAttach(state, me, made);
     return seeking === undefined ? made : seeking;
@@ -2589,6 +2667,22 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (idleStack) return idleStack;
 
   return finalAttack(state, me, plan);
+}
+
+/** An evolution from the hand onto a Benched Pokemon that adds a usable tutor Ability (see `tutors`), or null. */
+function tutorEvolution(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  const side = state.players[me];
+  const count = tutors(state, me).length;
+  for (const cardId of side.hand) {
+    if (!CARD_DB[cardId].evolvesFrom || !CARD_DB[cardId].abilities?.length) continue;
+    for (let target = 0; target < side.bench.length; target += 1) {
+      if (!canEvolve(state, me, cardId, target) || !mayEvolve(state, me, plan, cardId, target)) continue;
+      if (!maySpend(state, me, plan, cardId)) continue;
+      const evolve: Action = { type: 'Evolve', player: me, cardId, target };
+      if (tutors(applyAction(state, evolve), me).length > count) return evolve;
+    }
+  }
+  return null;
 }
 
 /** The turn's attack (the best one), or the end of the turn: the last move of every turn. */
