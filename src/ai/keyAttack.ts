@@ -5,7 +5,7 @@ import {
   canPlayTrainer,
   retreatUnavailableReason,
 } from '../engine/actions';
-import { isBasicEnergy, isBasicEnergyOfType } from '../engine/helpers';
+import { isBasicEnergy, isBasicEnergyOfType, other } from '../engine/helpers';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { matches } from './conditions';
@@ -259,6 +259,14 @@ export function winsWith(
   );
 }
 
+/** An opposing Pokemon in play named in `keyAttack.noExposeTo`: it Knocks Out the Active without being seen coming. */
+export function unseenKiller(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const foe = state.players[other(me)];
+  return !!plan.keyAttack?.noExposeTo?.some((name) =>
+    [foe.active, ...foe.bench].some((p) => p?.card.name === name),
+  );
+}
+
 /**
  * Whether to evolve into the key attacker (`evolveOnlyToAttack`): freely while another drawing Pokemon (`keepOne`)
  * stays in play; the last one only when the evolved Pokemon can use the key attack this turn (the Active, with the
@@ -276,6 +284,13 @@ export function keyEvolutionAllowed(
   if (plan.keyAttack.evolveWhenSniped && target !== 'active' && benchSnipers(state, me))
     return true;
   const { active, bench, hand } = state.players[me];
+  if (
+    target === 'active' &&
+    active &&
+    unseenKiller(state, me, plan) &&
+    !keyAttackThisTurn(state, me, plan, { ...active, card: CARD_DB[cardId] })
+  )
+    return false;
   // The Active drawer falls next turn anyway, and evolved it would not: it evolves (+0.7 against Mega Lucario; the
   // last Drakloak, alone in play, held Dragapult ex in hand and lost the game to Bench-out).
   const evolved = active && { ...active, card: CARD_DB[cardId] };

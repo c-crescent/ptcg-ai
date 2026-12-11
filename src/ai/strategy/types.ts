@@ -481,6 +481,12 @@ export interface DeckStrategy {
     /** A Benched one evolves into the key attacker anyway while the opponent can snipe the Bench (Tera shields it). */
     evolveWhenSniped?: boolean;
     /**
+     * Opposing Pokemon that Knock Out whatever stands in front without being seen coming (Alakazam's Powerful Hand,
+     * counting a hand that evolves into it): with one in play, the key attacker does not evolve in front unless
+     * it can use the key attack that turn (a 2-Prize Active would only give up its Prizes).
+     */
+    noExposeTo?: CardName[];
+    /**
      * While no key attacker can attack, these go Active instead (best first), and the drawing Pokemon and an
      * unready key attacker are held back on the Bench (see `keyPromotionScore`).
      */

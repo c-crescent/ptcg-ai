@@ -394,6 +394,64 @@ describe('Dragapult: the user’s turn-by-turn corrections', () => {
   });
 });
 
+describe('Dragapult: a loaded Alakazam hand (tuning vs Alakazam, 2026-12-11)', () => {
+  /** A Knock Out last turn, Stamp and 9 other cards in hand (a hand worth keeping), and this many cards in theirs. */
+  const loaded = (cards: number) => {
+    let state = game(
+      mon('Munkidori'),
+      [mon('Dreepy')],
+      ['Unfair Stamp', ...Array(9).fill('Dudunsparce')].map(named),
+      [],
+    );
+    state.deckNames = { bot: 'Dragapult', player: 'Alakazam Dudunsparce' };
+    state.knockedOutTurn.bot = state.turnNumber - 1;
+    state = withActive(state, 'player', mon('Alakazam'));
+    state = withHand(state, 'player', Array(cards).fill(named('Hilda')));
+    return state;
+  };
+  it('plays Unfair Stamp into 14 cards that Powerful Hand counts, even from a good hand', () => {
+    expect(chooseAction(loaded(14), 'bot')).toMatchObject({
+      type: 'UseTrainer',
+      cardId: named('Unfair Stamp'),
+    });
+  });
+});
+
+describe('Dragapult: no Dragapult ex in front of Alakazam without Phantom Dive (tuning vs Alakazam)', () => {
+  it('keeps the Active Drakloak (1 Prize) unless the evolved ex can Phantom Dive', () => {
+    const board = (energy: string[]) => {
+      let state = game(
+        mon('Drakloak', energy),
+        [mon('Drakloak'), mon('Dreepy')],
+        [named('Dragapult ex'), FIRE, PSYCHIC],
+        [],
+      );
+      state.deckNames = { bot: 'Dragapult', player: 'Alakazam Dudunsparce' };
+      state = withActive(state, 'player', mon('Kadabra'));
+      return state;
+    };
+    const ex = named('Dragapult ex');
+    const allowed = (state: GameState) =>
+      keyEvolutionAllowed(state, 'bot', planFor(state, 'bot')!, ex, 'active');
+    expect(allowed(board([]))).toBe(false);
+    expect(allowed(board([FIRE]))).toBe(true); // Psychic in hand: Phantom Dive this turn
+    let riolu = board([]);
+    riolu.deckNames = { bot: 'Dragapult', player: 'Mega Lucario' };
+    riolu = withActive(riolu, 'player', mon('Riolu'));
+    expect(allowed(riolu)).toBe(true);
+  });
+});
+
+describe('Dragapult: Risky Ruins replaces Battle Cage (tuning vs Alakazam)', () => {
+  it('goes down over Battle Cage once a Dragapult ex is in play', () => {
+    const state = game(mon('Dragapult ex', [FIRE, PSYCHIC]), [mon('Dreepy')], [named('Risky Ruins')], []);
+    state.deckNames = { bot: 'Dragapult', player: 'Alakazam Dudunsparce' };
+    state.stadium = named('Battle Cage');
+    state.stadiumOwner = 'player';
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: named('Risky Ruins') });
+  });
+});
+
 describe('Dragapult: Risky Ruins (the user: its counters on Munkidori are fuel for Adrena-Brain)', () => {
   it('goes down before a Munkidori from the hand is benched, but not with Budew in hand', () => {
     const ruins = named('Risky Ruins');

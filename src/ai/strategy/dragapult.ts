@@ -25,6 +25,24 @@ const rosaHelps: Condition = {
 };
 
 /**
+ * An opposing Alakazam line with a big hand to fuel Powerful Hand (2 counters a card: 14 cards one-shot a Dragapult
+ * ex). Unfair Stamp (they draw 2) or Judge (they draw 4) is worth more than any other Supporter then. Without
+ * this, a set-up hand of 6+ kept the Stamp ("not worth throwing a good hand away"). Tuning vs Alakazam, 2026-12-11: +1.3 ± 1.8
+ * over 300 games. (Genesect's ACE Nullifier blocks the Stamp, an ACE SPEC: that held it in 3 of the games read.)
+ */
+const alakazamLoaded: Condition = {
+  all: [
+    {
+      any: [
+        { count: 'Alakazam', in: 'play', of: 'opponent' },
+        { count: 'Kadabra', in: 'play', of: 'opponent' },
+      ],
+    },
+    { handSize: { min: 7 }, of: 'opponent' },
+  ],
+};
+
+/**
  * Dragapult, v2: learned from self-play against Mega Lucario and Mega Excadrill (see docs/ai/dragapult-tuning.md),
  * then tuned against Mega Lucario over 4000-game paired runs (docs/ai/dragapult-vs-lucario-log.md). Two Dreepy
  * lines to Dragapult ex, Munkidori to move damage onto the Bench Phantom Dive has spread (and to attack: its
@@ -80,6 +98,8 @@ export const dragapult: DeckStrategy = {
     evolveOnlyToAttack: true,
     // The user: a Benched Drakloak evolves into Tera Dragapult ex while the opponent can snipe the Bench (game 7000)
     evolveWhenSniped: true,
+    // Tuning vs Alakazam: Dragapult ex evolved in front for a Jet Headbutt and fell to Powerful Hand (2 Prizes for 1).
+    noExposeTo: ['Alakazam', 'Kadabra'],
     spread: 6,
     // (Walls in front while no Dragapult ex can attack: neutral as a promotion rule, -3.3 with the retreat
     // restriction; not used. See docs/ai/dragapult-tuning.md.) What a key attack also brings for this deck (see
@@ -134,6 +154,19 @@ export const dragapult: DeckStrategy = {
     // Crushing Hammer is a coin flip: played before the rest of the turn, so the turn is decided knowing the result.
     // (Against Mega Lucario, never playing it measured -8.4: Energy denial is the deck's strongest disruption.)
     { card: 'Crushing Hammer', use: 'prefer' },
+    // Cut a loaded Alakazam hand down. An Item, so after Crispin, whose Energy it would shuffle away.
+    { card: 'Unfair Stamp', use: 'prefer', when: alakazamLoaded },
+    // Battle Cage stops Phantom Dive's Bench counters (131 of 229 dives against Alakazam placed none). Risky Ruins
+    // replaces it, once a Dragapult ex is in play to dive.
+    {
+      card: 'Risky Ruins',
+      use: 'prefer',
+      first: true,
+      when: {
+        all: [{ stadium: 'Battle Cage' }, { count: 'Dragapult ex', in: 'play' }],
+      },
+    },
+    { card: 'Judge', use: 'prefer', when: alakazamLoaded },
     // The user: Risky Ruins damaging your own Munkidori is the point: Adrena-Brain moves those counters on, and with
     // Phantom Dive's 6 they Knock Out 80-HP Benched Pokemon. So it goes down before a Munkidori from the hand is
     // benched (16 Munkidori in 300 games against N Zoroark were benched with Ruins in hand). Not with a Budew in hand,
@@ -228,6 +261,8 @@ export const dragapult: DeckStrategy = {
       },
       { card: { kind: 'Basic Energy', type: 'Fire' } },
       { card: { kind: 'Basic Energy', type: 'Psychic' } },
+      // The only way past Battle Cage, which stops Phantom Dive's Bench counters.
+      { card: 'Risky Ruins', when: { count: 'Battle Cage', in: 'remaining', of: 'opponent' } },
       { card: ['Dreepy', 'Drakloak'], when: { turn: { max: 3 } } },
       { card: "Rosa's Encouragement" },
       { card: 'Crispin', when: { count: { kind: 'Basic Energy' }, in: 'deck' } },
