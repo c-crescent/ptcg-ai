@@ -98,12 +98,20 @@ export function keyAttackThisTurn(
  * drawing Pokemon (`keepOne`) stays in play after the evolution, if there is one.
  */
 export function accelerationAttacks(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const most = state.turnFlags.energyAttached ? 1 : 2;
   const found = keyAttacker(state, me, plan);
-  if (!found) return false;
-  const short = keyShort(state, me, plan, [], found.pokemon) ?? 99;
-  if (short === 0 || keyAttackThisTurn(state, me, plan, found.pokemon)) return false;
-  if (short > (state.turnFlags.energyAttached ? 1 : 2)) return false;
-  return drawerLeft(state, me, plan, found.evolve ? 'active' : null);
+  if (found) {
+    const short = keyShort(state, me, plan, [], found.pokemon) ?? 99;
+    if (short === 0 || keyAttackThisTurn(state, me, plan, found.pokemon)) return false;
+    if (short <= most) return drawerLeft(state, me, plan, found.evolve ? 'active' : null);
+  }
+  // A Benched one too, when the Active can retreat into it as things stand (paid with what is on it): Munkidori with
+  // Darkness in front of a bare Dragapult ex played Lillie's instead of Crispin and a Phantom Dive (dpl-base 16).
+  return state.players[me].bench.some((pokemon, slot) => {
+    if (pokemon.card.name !== plan.keyAttack?.pokemon) return false;
+    const short = keyShort(state, me, plan, [], pokemon) ?? 99;
+    return short > 0 && short <= most && retreatUnavailableReason(state, me, slot) === null;
+  });
 }
 
 /**
@@ -449,4 +457,36 @@ export function keyEnergy(plan: DeckStrategy, cardId: string): boolean {
   const attack = keyCard(plan)?.attacks?.find((found) => found.name === plan.keyAttack?.attack);
   const type = CARD_DB[cardId].provides ?? CARD_DB[cardId].type;
   return !!attack && attack.cost.includes(type as EnergyType);
+}
+
+/**
+ * The turn's attachment waits for a draw: a key attacker in play (or a Pokemon that can evolve into one this
+ * turn, with one left in hand or deck) is one Energy short of the key attack, none in hand gives it, and the deck still holds one. Attached ahead
+ * of Lillie's Determination, Darkness went on Munkidori and the Fire Lillie's drew had to wait a turn (dpl-base 0,
+ * 5, 16, 56: Jet Headbutt instead of Phantom Dive).
+ */
+export function attachAfterDraw(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  if (!plan.keyAttack || state.turnFlags.energyAttached) return false;
+  const { hand, deck, bench, active } = state.players[me];
+  const card = keyCard(plan);
+  if (!card) return false;
+  // (A Drakloak that can evolve this turn counts as the Dragapult ex in hand or deck: the draw may find both.)
+  const evolves =
+    [...hand, ...deck].some((id) => CARD_DB[id].name === card.name) ? card.evolvesFrom : undefined;
+  const candidates = [active, ...bench]
+    .filter((pokemon): pokemon is PokemonInPlay => !!pokemon)
+    .flatMap((pokemon) =>
+      pokemon.card.name === card.name
+        ? [pokemon]
+        : pokemon.card.name === evolves && pokemon.turnPlayed < state.turnNumber
+          ? [{ ...pokemon, card }]
+          : [],
+    );
+  const isEnergy = (id: string) => CARD_DB[id].supertype === 'Energy';
+  return candidates.some(
+    (pokemon) =>
+      keyShort(state, me, plan, [], pokemon) === 1 &&
+      !hand.some((id) => isEnergy(id) && keyShort(state, me, plan, [id], pokemon) === 0) &&
+      deck.some((id) => isEnergy(id) && keyShort(state, me, plan, [id], pokemon) === 0),
+  );
 }

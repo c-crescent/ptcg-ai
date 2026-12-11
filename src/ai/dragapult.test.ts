@@ -12,7 +12,7 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { GameState, PokemonInPlay } from '../engine/types';
-import { chooseAction, chooseSetupAction } from './bot';
+import { chooseAction, chooseSetupAction, payRetreat } from './bot';
 import {
   accelerateBeforeDraw,
   keyEvolutionAllowed,
@@ -20,9 +20,9 @@ import {
   supporterAttacks,
 } from './keyAttack';
 import { bestLine } from './koPlan';
-import { energyByRule, idleSwap, mayEvolve, wantedSwap } from './moves';
+import { earlyLead, energyByRule, idleSwap, mayEvolve, wantedSwap } from './moves';
 import { attackerEnergy, boardRecovery, planFor } from './plan';
-import { stallGust, trainersToPlay, trainerPriority } from './situation';
+import { gustTarget, stallGust, trainersToPlay, trainerPriority } from './situation';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
 const FIRE = named('Fire Energy');
@@ -222,6 +222,62 @@ describe('Dragapult: an idle Dunsparce makes way (whenIdle)', () => {
   });
 });
 
+describe('Dragapult: the retreat into Budew is not paid with Fire or Psychic (dpl-base 28)', () => {
+  const lead = (active: PokemonInPlay, hand: string[]) => {
+    const state = game(active, [mon('Budew')], hand, []);
+    return earlyLead(state, 'bot', planFor(state, 'bot')!, state.players.bot.active!);
+  };
+  it('pays only with an Energy Phantom Dive does not need', () => {
+    expect(lead(mon('Drakloak'), [PSYCHIC, FIRE])).toBeNull();
+    expect(lead(mon('Drakloak'), [PSYCHIC, DARKNESS])).toBe(0);
+    expect(lead(mon('Dragapult ex', [FIRE]), [])).toBeNull();
+    expect(lead(mon('Dragapult ex', [FIRE]), [DARKNESS])).toBe(0);
+    expect(lead(mon('Dreepy', [DARKNESS]), [])).toBe(0);
+    // Not to save Energy on one that falls next turn anyway (dpl-f1 3), nor with Fire or Psychic from the hand.
+    expect(lead({ ...mon('Drakloak', [PSYCHIC]), damageCounters: 6 }, [])).toBe(0);
+    expect(lead({ ...mon('Drakloak'), damageCounters: 6 }, [PSYCHIC])).toBeNull();
+    const state = game(mon('Dragapult ex', [FIRE, DARKNESS]), [mon('Budew')], [], []);
+    const paid = payRetreat(state, { type: 'Retreat', player: 'bot', benchIndex: 0 });
+    expect(paid.type === 'Retreat' && paid.discardEnergy).toEqual([1]);
+  });
+});
+
+describe('Dragapult: a 2-Prize starter leaves the Active before Mega Lucario ex evolves (dpl-base 29, 33, 37)', () => {
+  it('retreats Fezandipiti ex into a Dreepy, the turn attachment paying', () => {
+    const state = game(mon('Fezandipiti ex'), [mon('Dreepy')], [DARKNESS], []);
+    state.players.player.active = mon('Riolu', [named('Fighting Energy')]);
+    expect(wantedSwap(state, 'bot', planFor(state, 'bot')!)).toBe(0);
+    const attach = chooseAction(state, 'bot');
+    expect(attach).toMatchObject({ type: 'AttachEnergy', cardId: DARKNESS, target: 'active' });
+  });
+});
+
+describe('Dragapult: Phantom Dive counts its Bench counters (dpl-base 39, 42)', () => {
+  it('does not gust a damaged Riolu that the counters Knock Out from the Bench', () => {
+    const riolu = { ...mon('Riolu'), damageCounters: 2 };
+    const state = game(mon('Dragapult ex', [PSYCHIC]), [], [FIRE, named("Boss's Orders")], []);
+    state.players.player.active = { ...mon('Mega Lucario ex'), damageCounters: 1 };
+    state.players.player.bench = [riolu];
+    // Jet Headbutt alone would gust it; with the Fire on, Phantom Dive takes it from the Bench.
+    expect(gustTarget(state, 'bot')).toBeNull();
+    expect(bestLine(state, 'bot')).toMatchObject({ prizes: 1, gust: null });
+  });
+});
+
+describe('Dragapult: Crispin for a Benched Dragapult ex the Active can retreat into (dpl-base 16)', () => {
+  it('brings Phantom Dive this turn, so Crispin goes before Lillie\'s', () => {
+    const crispin = named('Crispin');
+    const state = game(
+      mon('Munkidori', [DARKNESS]),
+      [mon('Dragapult ex'), mon('Drakloak')],
+      [crispin, named("Lillie's Determination")],
+      [],
+    );
+    expect(supporterAttacks(state, 'bot', planFor(state, 'bot')!, crispin)).toBe(true);
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: crispin });
+  });
+});
+
 describe('Dragapult: the starting Active', () => {
   const active = (opponent: string) => {
     let state = createInitialState(7, {
@@ -241,6 +297,13 @@ describe('Dragapult: the starting Active', () => {
 });
 
 describe('Dragapult: Buddy-Buddy Poffin', () => {
+  it('goes before Poké Pad, which is left for a Drakloak (dpz-base 17, 29)', () => {
+    const pad = named('Poké Pad');
+    const poffin = named('Buddy-Buddy Poffin');
+    const state = game(mon('Fezandipiti ex'), [], [pad, poffin], []);
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: poffin });
+  });
+
   it('takes only 1 Budew, even with room for a second (the user)', () => {
     const poffin = named('Buddy-Buddy Poffin');
     const state = game(mon('Dreepy'), [mon('Dreepy')], [poffin], []);
@@ -292,6 +355,29 @@ describe('Dragapult: the user’s turn-by-turn corrections', () => {
     expect(state.players.player.bench.map((p) => p.damageCounters)).toEqual([0, 1, 6]);
   });
 
+  it('overloads a Benched Knock Out with the counters left, against Munkidori, when the Active falls too', () => {
+    // The user: counters left on the Bench are fuel for the opponent's Adrena-Brain to move back.
+    const dive = CARD_DB[named('Dragapult ex')].attacks!.findIndex(
+      (a) => a.name === 'Phantom Dive',
+    );
+    const diveWith = (third: string, activeName: string) => {
+      let state = game(mon('Dragapult ex', [FIRE, PSYCHIC]), [], [], []);
+      const zorua = mon("N's Zorua");
+      zorua.damageCounters = 3; // 4 to Knock it Out, 2 left over
+      state = withActive(state, 'player', mon(activeName));
+      state = withBench(state, 'player', [zorua, mon("N's Zekrom"), mon(third)]);
+      state = applyAction(state, { type: 'Attack', player: 'bot', attackIndex: dive });
+      while (state.pendingChoice) state = applyAction(state, chooseAction(state, 'bot'));
+      return state.players.player.bench.map((p) => p.damageCounters);
+    };
+    // Zorua takes all 6: nothing left for Munkidori to move back.
+    expect(diveWith('Munkidori', "N's Zorua")).toEqual([0, 0]);
+    // No Munkidori: the 2 left over set up the next Knock Out.
+    expect(diveWith("N's Zorua", "N's Zorua").reduce((a, b) => a + b)).toBe(2);
+    // The Active survives (Zoroark ex, 280 HP): the 2 still go on the Bench.
+    expect(diveWith('Munkidori', "N's Zoroark ex").reduce((a, b) => a + b)).toBe(2);
+  });
+
   it('burns a Poffin that would find nothing before Unfair Stamp shuffles it back', () => {
     const poffin = named('Buddy-Buddy Poffin');
     const state = game(
@@ -305,6 +391,26 @@ describe('Dragapult: the user’s turn-by-turn corrections', () => {
     );
     state.knockedOutTurn.bot = state.turnNumber - 1;
     expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: poffin });
+  });
+});
+
+describe('Dragapult: Risky Ruins (the user: its counters on Munkidori are fuel for Adrena-Brain)', () => {
+  it('goes down before a Munkidori from the hand is benched, but not with Budew in hand', () => {
+    const ruins = named('Risky Ruins');
+    const muncher = named('Munkidori');
+    /** Which comes first this turn: 'ruins', 'munkidori', or 'neither'. */
+    const first = (hand: string[]) => {
+      let state = game(mon('Dreepy'), [], hand, []);
+      for (let i = 0; i < 15 && state.turn === 'bot'; i += 1) {
+        const action = chooseAction(state, 'bot');
+        if (action.type === 'UseTrainer' && action.cardId === ruins) return 'ruins';
+        if (action.type === 'PlayBasicToBench' && action.cardId === muncher) return 'munkidori';
+        state = applyAction(state, action);
+      }
+      return 'neither';
+    };
+    expect(first([muncher, ruins])).toBe('ruins');
+    expect(first([muncher, ruins, named('Budew')])).not.toBe('ruins');
   });
 });
 

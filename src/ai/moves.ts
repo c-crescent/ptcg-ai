@@ -15,15 +15,16 @@ import {
   type Action,
 } from '../engine/actions';
 import { isDeadCard } from './fodder';
-import { savedByHealing, threatTo } from './threat';
+import { savedByHealing, threatNextTurn, threatTo } from './threat';
 import { knockOutNow } from './koPlan';
 import { tutors } from './tutorLine';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { attackBlock } from '../engine/lasting';
 import { applyAction, other } from '../engine/actions';
-import { attackCostOf, energyFrom, energyOn, isTera, retreatCostOf } from '../engine/passives';
+import { attackCostOf, benchLimitOf, energyFrom, energyOn, isTera, retreatCostOf } from '../engine/passives';
 import { benchCounterDamage, disarmIndex } from './matchup';
+import { threatCards } from './knowledge';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
 import {
@@ -171,7 +172,16 @@ export function wantedSwap(
   if (ready(state, plan, active) && !stepBack && attackBlock(state, active) === null) return null;
   const liability = isLiability(plan, active.card);
   const unready = attackerRank(plan, active.card.name) !== null;
-  const exposed = isExposed(state, me, plan, active);
+  // (Early too, a liability worth 2+ Prizes that their next turn Knocks Out, evolutions counted: Fezandipiti ex left
+  // Active against Riolu with Darkness in hand and Dreepy benched, Mega Lucario ex's Mega Brave next turn; dpl-base
+  // 29, 33, 37. Not while a Dragapult ex can come up and Phantom Dive this turn: the retreat is for that.)
+  const exposed =
+    isExposed(state, me, plan, active) ||
+    (liability &&
+      !keyWithinReach(state, me, plan) &&
+      !leadToCome(state, me, plan) &&
+      prizeValue(state, active) >= 2 &&
+      threatNextTurn(state, me, active) >= remainingHp(active, state));
   const mustLeave = exposed || (trapped && (liability || unready));
   const idle = isIdle(state, me, plan);
   // (One the turn's attachment readies counts when the retreat is free, an Air Balloon's: no Energy is spent on it, and a
@@ -217,16 +227,34 @@ export function wantedSwap(
       }
       return true;
     })
-    // (Of equal rank, one that can use the deck's key attack this turn: Phantom Dive over Jet Headbutt.)
+    // (Of equal rank, one that can use the deck's key attack this turn: Phantom Dive over Jet Headbutt. Of the rest,
+    // the early lead, then the least put into: Dreepy before a Drakloak with Fire, which falls with it; dpl-f3 163.)
     .sort(
       (a, b) =>
         a.rank - b.rank ||
-        Number(keyReady(state, me, plan, b.pokemon)) - Number(keyReady(state, me, plan, a.pokemon)),
+        Number(keyReady(state, me, plan, b.pokemon)) - Number(keyReady(state, me, plan, a.pokemon)) ||
+        (a.rank >= 2 ? invested(plan, a.pokemon) - invested(plan, b.pokemon) : 0),
     );
   if (options.length > 0) return options[0].index;
   const tutor = free && !state.turnFlags.retreated ? tutorSwap(state, me, plan) : null;
   return tutor ?? drawerSlot(state, me, plan);
 }
+
+/** What losing this Pokemon costs, to pick the cheapest to put in front: the early lead nothing, else stage and Energy. */
+const invested = (plan: DeckStrategy, pokemon: PokemonInPlay): number =>
+  pokemon.card.name === plan.earlyLead?.card
+    ? -1
+    : (pokemon.card.evolvesFrom ? 1 : 0) + pokemon.energyCards.length;
+
+/** The early lead (Budew) is in hand with room to bench it: a retreat waits for it (dpl-f3 271). */
+const leadToCome = (state: GameState, me: PlayerId, plan: DeckStrategy): boolean => {
+  const { hand, bench } = state.players[me];
+  return (
+    !!plan.earlyLead &&
+    bench.length < benchLimitOf(state, me) &&
+    hand.some((id) => CARD_DB[id].name === plan.earlyLead!.card)
+  );
+};
 
 /** Whether this Pokemon can be left Active: two hits like the opponent's best wouldn't Knock it Out. */
 /**
@@ -395,9 +423,40 @@ export function earlyLead(
   if (lead.except?.includes(active.card.name)) return null;
   const shielding = lead.untilKeyReady && !keyWithinReach(state, me, plan);
   if (!shielding && !holds(state, me, plan, { turn: { max: lead.turns } })) return null;
-  if (retreatCostOf(state, me, active).cost > lead.maxRetreat) return null;
+  const cost = retreatCostOf(state, me, active).cost;
+  if (cost > lead.maxRetreat) return null;
+  if (cost > 0 && plan.keyAttack && !spareRetreat(state, me, plan, active, cost)) return null;
   const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);
   return index >= 0 ? index : null;
+}
+
+/**
+ * The retreat into the lead can be paid without an Energy the key attack needs: Energy on the Active that isn't of
+ * the key attack's types (any, on a Pokemon off the key attacker's line or that falls next turn), plus the turn's
+ * attachment from such an Energy in hand. dpl-base 28 (vs Mega Lucario): Psychic attached to the Active Drakloak and discarded to retreat
+ * into Budew, with Fire and Psychic in hand for a Phantom Dive two turns later; it never came. Dragapult ex also
+ * paid its only Fire to go back behind Budew.
+ */
+function spareRetreat(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  active: PokemonInPlay,
+  cost: number,
+): boolean {
+  // (On a Pokemon that will never use the key attack, Meowth ex, any Energy is spare: Rosa's can take it back. So
+  // is a Pokemon's that falls next turn where it stands, Energy and all: dpl-f1 3, a Drakloak with Psychic stayed.)
+  const line =
+    growsInto(plan, active.card.name)?.name === plan.keyAttack?.pokemon &&
+    threatTo(state, me, active) < remainingHp(active, state);
+  const spare = active.energyCards
+    .filter((id) => !line || !keyEnergy(plan, id))
+    .reduce((sum, id) => sum + energyFrom(state, active, id).length, 0);
+  if (spare >= cost) return true;
+  const inHand = state.players[me].hand.some(
+    (id) => CARD_DB[id].supertype === 'Energy' && !keyEnergy(plan, id),
+  );
+  return spare + 1 >= cost && inHand && !state.turnFlags.energyAttached;
 }
 
 /**
@@ -1156,12 +1215,48 @@ function bigSetup(
   return big.sort((a, b) => rank(b) - rank(a))[0]?.index ?? null;
 }
 
+/** An Ability that moves damage counters from its owner's Pokemon onto the other side's (Munkidori's Adrena-Brain). */
+const COUNTER_MOVER = /move .*damage counters from 1 of your Pok.mon to 1 of your opponent's/;
+
+/**
+ * The user: against a deck with Munkidori, counters left on the opponent's Bench are fuel for its Adrena-Brain
+ * to move back. So when the Active is Knocked Out this turn and the counters left can't Knock Out another Benched
+ * Pokemon, they go on one that is already Knocked Out (overkill), leaving nothing to move back. Null otherwise.
+ */
+function overloadPick(
+  state: GameState,
+  me: PlayerId,
+  choice: PendingChoice,
+  targets: CounterTarget[],
+  left: number,
+): number | null {
+  const side = state.players[other(me)];
+  if (!side.active || remainingHp(side.active, state) > 0) return null;
+  if (targets.some((target) => target.need <= left)) return null;
+  if (
+    !threatCards(state, me).some((card) =>
+      card.abilities?.some((ability) => COUNTER_MOVER.test(ability.effect)),
+    )
+  )
+    return null;
+  const index = choice.options.findIndex((option) => {
+    if (option.kind !== 'pokemon' || option.slot === 'active') return false;
+    const pokemon = side.bench[option.slot];
+    return !!pokemon && remainingHp(pokemon, state) <= 0;
+  });
+  return index >= 0 ? index : null;
+}
+
 /** Phantom Dive's counters, one at a time (Benched Pokemon only). */
 function counterPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
   const left = Number(choice.data?.left ?? 0);
   const targets = counterTargets(state, me, choice, 0);
   const index =
-    left > 0 ? (bigSetup(state, me, targets, left) ?? bestCounterTarget(targets, left)) : null;
+    left > 0
+      ? (overloadPick(state, me, choice, targets, left) ??
+        bigSetup(state, me, targets, left) ??
+        bestCounterTarget(targets, left))
+      : null;
   return index === null ? leastWasted(state, me, choice) : [index];
 }
 

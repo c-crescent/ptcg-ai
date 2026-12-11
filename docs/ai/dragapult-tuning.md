@@ -147,7 +147,7 @@ The only real card slot is flexible in this deck is the third copy of Darkness E
 Dragapult ex is very popular right now, which has resulted in many of the other decks warping their strategy around countering it. Even though its internal game plan is so flexible, many of the decks you play against will feel like difficult matchups but even the seemingly difficult matchups like Basic Box, Hide & Sneak and Crustle are all very doable with the right game plan. When playing this deck, it's very important to be open minded about your decisions. Just because you're able to use Phantom Dive doesn't mean that it's correct to do so, and just because you're able to play Unfair Stamp doesn't mean that it's the best turn for it. You ideally want to play Unfair Stamp on a turn where you force your opponent to draw multiple cards for their ideal turn. Playing Unfair Stamp in the early game just to use Itchy Pollen is usually very weak as your opponent has multiple turns to draw out of the two cards, and this often turns into five cards by the time they need to play any cards to KO a potential Dragapult ex.
 
 Despite Dragapult's reputation as not being fun to play against, it has produced some of the most interesting and dynamic games I've played in the current format. Regardless of which side is using Phantom Dive, the game will usually be interesting and have a ton of decisions to it, and I'm excited to see where this deck goes for the rest of its longevity in the Standard format!
-## Game-by-game fixes vs N Zoroark (2026-12-11): 47.7% → 51.0%
+## Game-by-game fixes vs N Zoroark (2026-12-11): 47.7% → 53.3%
 
 Small samples first: 30 of the 157 losses of a 300-game baseline (seed 1000, `dpz-base`) read turn by turn, each fix
 checked on its game with `scripts/replay.mjs`, then a paired 300-game batch on the same seeds against the step before.
@@ -160,11 +160,36 @@ checked on its game with `scripts/replay.mjs`, then a paired 300-game batch on t
 | No Boss's Orders for Energy denial when the Active's attack already takes a Prize (a winning Jet Headbutt passed up for a gust; game 12) | `situation.ts` `stallGust` (shared) | 50.3 | +0.3 ± 0.3 |
 | A lone Active plays Night Stretcher for a Basic in the discard (bench-out with Budew in the discard; game 53) | `situation.ts` `trainerPriority` (shared) | 50.3 | 0.0 (correct play, kept) |
 | No retreat ahead of Crispin that completes a Benched Dragapult ex; it retreats into it after (game 50: a turn-5 Phantom Dive) | `bot.ts` `planRetreat` (shared) | 51.0 | +0.7 ± 0.5 |
+| Risky Ruins goes down before a Munkidori from the hand is benched (not with Budew in hand). The user: its counters on Munkidori are fuel, moved by Adrena-Brain so Phantom Dive Knocks Out 80-HP Benched Pokemon. 16 Munkidori in 300 games were benched with Ruins in hand; 115 of 369 benched took Ruins counters | `dragapult.ts` `uses` | 51.0 | 0.0 ± 0.5 (correct play, kept) |
+| Of two searches wanted as much, the narrower first: Buddy-Buddy Poffin before Poké Pad, which is left for a Drakloak (games 17, 29: Pad took a Dreepy, and no Drakloak came on turn 4) | `situation.ts` `trainersToPlay`, `sequence.ts` `orderForNeed` (shared; `canFetch` moved to `canFetch.ts`) | 53.0 | +2.0 ± 1.7 (16 lost→won, 10 won→lost) |
+| The user: against a deck with Munkidori, when the Active is Knocked Out and no more Benched Knock Outs are in reach, Phantom Dive's counters left over go on a Benched Pokemon already Knocked Out, leaving no damage for Adrena-Brain to move back (a 70-HP N's Zorua needs 7 counters, so Munkidori fuel decides Bench Knock Outs both ways) | `moves.ts` `counterPick` / `overloadPick` (shared) | 53.3 | +0.3 ± 0.3 (1 lost→won; rare, correct play, kept) |
 | (Risky Ruins held while a Basic is in hand or a Supporter is still to play) | | 50.3 | −0.7 ± 2.1 / −0.7 ± 0.7 narrowed; **removed**. The user: Ruins damaging your own Munkidori is the point, it moves onto the Bench so Phantom Dive reaches 80-HP Pokemon |
 
 Still seen in the 30 games, not fixed: Fezandipiti ex and Meowth ex benched (or Night Stretchered back) for draw when the
 opponent is at 2-4 Prizes, then gusted for 2 (games 2, 6, 13, 17, 21, 37, 41); Phantom Dive counters go 6 on one Benched
 Zoroark ex instead of N's Zekrom (130 HP, the Rampaging Thunder source) or setting up the next Prize (games 6, 12, 37, 50,
 60), and 6 on one lets their Munkidori turn 30 of them into an exact 320 on Dragapult ex (game 37); Fire or Psychic
-attached to the Active and then discarded to retreat into Budew (games 3, 61, 63); Poké Pad for Dreepy before Buddy-Buddy
-Poffin, leaving no Drakloak on turn 4 (games 17, 29).
+attached to the Active and then discarded to retreat into Budew (games 3, 61, 63).
+
+## Game-by-game fixes vs Mega Lucario (2026-12-11): 49.3% → 51.0%
+
+Small samples first: 30 of the 152 losses of a 300-game baseline (seed 1000, `dpl-base`, on top of the N Zoroark
+fixes above) read turn by turn, each fix checked on its game with `scripts/replay.mjs`, then a paired 300-game batch on
+the same seeds against the step before. Overall +1.7 ± 1.9 (18 lost→won, 13 won→lost).
+
+| Fix | Where | 300 games | Diff |
+|---|---|---|---|
+| Baseline | | 49.3 (46.0 first / 52.7 second) | |
+| The retreat into Budew isn't paid with a Fire or Psychic: not from the hand, nor from a Pokemon of the Dreepy line that survives next turn (one that falls anyway pays). The attachment that pays a retreat and `payRetreat` take other Energy first (game 28: Psychic attached to the Active Drakloak, then discarded for Budew; 41 such retreats in 300 games) | `moves.ts` `earlyLead` / `spareRetreat`, `bot.ts` (shared) | 49.0 | −0.3 ± 1.3 (correct play, kept; −1.0 before letting a doomed Drakloak pay, `dpl-f1` game 3) |
+| A 2-Prize liability (Fezandipiti ex, Meowth ex) leaves the Active early when their next turn Knocks it Out, evolutions counted (Riolu into Mega Lucario ex): `threatNextTurn`. Not while Phantom Dive is in reach or Budew is in hand to bench first; of the rest, Budew, then the least invested (games 29, 33, 37: Knocked Out for 2 on turn 3) | `moves.ts` `wantedSwap` (shared) | 49.0 | 0.0 ± 0.8 (correct play, kept) |
+| The turn's attachment waits for a draw Supporter when a Dragapult ex (or a Drakloak that can evolve, with one in hand or deck) is one Energy short and the deck holds it (game 0: Darkness on Munkidori before Lillie's drew the Fire) | `keyAttack.ts` `attachAfterDraw`, `bot.ts` (shared) | 48.7 | −0.3 ± 0.9 (correct play, kept) |
+| Phantom Dive's 6 Bench counters count in attack outcomes (`outcome.ts`, best Prize subset), and `gustTarget` counts the turn's attachment from the hand (games 39, 42: Boss's Orders on a damaged Riolu for Jet Headbutt, then the Fire went on and Phantom Dive put its 200 on the Riolu; now Boss on Shaymin and the counters on Riolu, 2 Prizes) | `outcome.ts`, `situation.ts` (shared) | 49.3 | +0.7 ± 1.2 |
+| Crispin counts as bringing the key attack for a Benched Dragapult ex the Active can retreat into (game 16: Munkidori with Darkness in front of a bare Dragapult ex played Lillie's) | `keyAttack.ts` `accelerationAttacks` (shared) | 51.0 | **+1.7 ± 0.7** (5 lost→won, 0 won→lost) |
+| (Fezandipiti ex not benched for Flip the Script with a Lillie's or Judge in hand) | | 48.3 | −0.7 ± 0.8; **removed**: its 3 cards are played before Lillie's shuffles (game 55 drew the Fire for Drakloak) |
+
+Still seen in the 30 games, not fixed: Meowth ex Knocked Out in ~30% of games (89 of 300) and Fezandipiti ex in ~15%,
+nearly always benched for Last-Ditch Catch or Flip the Script and then gusted (Boss's Orders, Heave-Ho Catcher) for 2
+(games 9, 21, 26, 30, 34, 39, 42, 47, 56). Whether the draw is worth the 2 Prizes is a value question (no Ultra Ball for
+Meowth ex measured −2.0 in round 6), so it's left for a switch. Also: Ultra Ball for Meowth ex while a Dreepy waits for
+its Drakloak (games 1, 47); a missed lethal with Boss's Orders + Jet Headbutt + Munkidori (game 50); Night Stretcher
+for Fezandipiti ex over a Psychic (game 14).

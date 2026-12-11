@@ -1,6 +1,7 @@
 import { keyAttacker, keyAttackThisTurn, supporterAttacks } from './keyAttack';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { isBasicEnergy, isBasicPokemon } from '../engine/helpers';
+import { searchBreadth } from './canFetch';
 import {
   applyAction,
   attackUnavailableReason,
@@ -113,10 +114,18 @@ export function gustTarget(
   me: PlayerId,
 ): { benchSlot: number; wins: boolean } | null {
   if (!canAttack(state, me)) return null;
-  const attacks = usableAttacks(state, me);
   const prizesLeft = state.players[me].prizes.length;
+  // (With the turn's attachment still to make, each Energy in hand on the Active too: a Dragapult ex with Psychic
+  // gusted a Riolu for Jet Headbutt, then the Fire went on for Phantom Dive, which takes that Riolu from the Bench
+  // and puts 200 on the Mega Lucario ex instead; dpl-base 39, 42.)
+  const boards = [state, ...withAttachment(state, me)];
   const value = (gust: 'active' | number) =>
-    Math.max(0, ...attacks.map((entry) => attackOutcome(state, me, entry, gust).prizes));
+    Math.max(
+      0,
+      ...boards.flatMap((board) =>
+        usableAttacks(board, me).map((entry) => attackOutcome(board, me, entry, gust).prizes),
+      ),
+    );
   const now = value('active');
   if (now >= prizesLeft) return null; // already wins without it
   // Of gusts worth the same, the easier Pokemon by the prize map.
@@ -141,6 +150,15 @@ export function gustTarget(
       !!benched.card.subtypes?.some((t) => t === 'Basic' || t === 'Stage 1') &&
       CARD_LIST.some((c) => c.evolvesFrom === benched.card.name));
   return worth ? { benchSlot: found.benchSlot, wins } : null;
+}
+
+/** The board after each Energy in hand is attached to the Active as the turn's attachment (none once it is made). */
+function withAttachment(state: GameState, me: PlayerId): GameState[] {
+  if (state.turnFlags.energyAttached) return [];
+  const ids = [...new Set(state.players[me].hand.filter((id) => CARD_DB[id].supertype === 'Energy'))];
+  return ids
+    .map((cardId) => applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' }))
+    .filter((next) => next !== state && next.pendingAttach === null && !next.pendingChoice);
 }
 
 /**
@@ -412,6 +430,10 @@ export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): 
   // The hand isn't shuffled away while it holds the Supporter that brings the key attack this turn.
   const holding =
     !!plan && state.players[me].hand.some((id) => supporterAttacks(state, me, plan, id));
+  const breadth = (cardId: string) =>
+    CARD_DB[cardId].subtypes?.includes('Item') && purposesOf(cardId).includes('search')
+      ? searchBreadth(cardId, state.players[me].deck)
+      : 0;
   return hand
     .filter((cardId) => !holding || !purposesOf(cardId).includes('shuffleDraw'))
     .filter((cardId) => !supporterFinderLost(state, me, hand, cardId))
@@ -425,6 +447,9 @@ export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): 
         // A free search may find what a paid one would have been spent on.
         Number(costsDiscards(a.cardId)) - Number(costsDiscards(b.cardId)) ||
         a.priority - b.priority ||
+        // Of two searches wanted as much, the narrower first (Buddy-Buddy Poffin before Poké Pad, which is left for
+        // the Drakloak: games dpz-base 17 and 29).
+        breadth(a.cardId) - breadth(b.cardId) ||
         // Of two Supporters wanted as much (Cyrano and Lillie's while setting up), the one that keeps the hand.
         Number(purposesOf(a.cardId).includes('shuffleDraw')) -
           Number(purposesOf(b.cardId).includes('shuffleDraw')),

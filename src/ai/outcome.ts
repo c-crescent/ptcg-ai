@@ -27,6 +27,36 @@ const best = (outcomes: Outcome[]): Outcome =>
   outcomes.reduce((found, next) => (compareOutcomes(next, found) > 0 ? next : found), NOTHING);
 
 /** An attack as printed on `cardName`, used by the Active on the board as it is. */
+/**
+ * Attacks that put damage counters on the opponent's Benched Pokemon in any way you like, and how many. Without
+ * them a gust for Jet Headbutt looked worth 1 Prize where Phantom Dive takes that Prize from the Bench and puts its
+ * 200 on the Active (dpl-base 39, 42).
+ */
+const BENCH_COUNTERS: Record<string, number> = { 'Dragapult ex|Phantom Dive': 6 };
+
+/** The most Prizes these counters Knock Out on the Bench (fewest counters on a tie), and the damage they do. */
+function counterKnockOuts(
+  state: GameState,
+  bench: PokemonInPlay[],
+  counters: number,
+): { prizes: number; damage: number } {
+  const need = bench.map((pokemon) => Math.ceil(remainingHp(pokemon, state) / 10));
+  let best = { prizes: 0, used: 0 };
+  for (let mask = 1; mask < 1 << bench.length; mask += 1) {
+    let used = 0;
+    let prizes = 0;
+    bench.forEach((pokemon, i) => {
+      if (!(mask & (1 << i))) return;
+      used += need[i];
+      prizes += knockOutPrizes(state, pokemon);
+    });
+    if (used > counters) continue;
+    if (prizes > best.prizes || (prizes === best.prizes && used < best.used)) best = { prizes, used };
+  }
+  // (Counters left over still count as damage.)
+  return { prizes: best.prizes, damage: 10 * counters };
+}
+
 function directOutcome(state: GameState, me: PlayerId, cardName: string, attack: Attack): Outcome {
   const opponent = state.players[other(me)];
   const attacker = state.players[me].active;
@@ -72,6 +102,12 @@ function directOutcome(state: GameState, me: PlayerId, cardName: string, attack:
     const left = remainingHp(pokemon, state);
     damage += Math.min(amount, left);
     if (amount > 0 && amount >= left) prizes += knockOutPrizes(state, pokemon);
+  }
+  const counters = BENCH_COUNTERS[`${cardName}|${attack.name}`];
+  if (counters) {
+    const spread = counterKnockOuts(state, opponent.bench, counters);
+    prizes += spread.prizes;
+    damage += spread.damage;
   }
   return { prizes, damage };
 }

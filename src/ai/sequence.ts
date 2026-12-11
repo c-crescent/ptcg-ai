@@ -2,13 +2,12 @@ import { CARD_DB } from '../cards/data';
 import { canAttack, retreatUnavailableReason } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
-import { hasRuleBox } from '../engine/passives';
 import type { GameState, PlayerId } from '../engine/types';
 import { holds } from './conditions';
 import { benchCounterDamage } from './matchup';
 import { wantedSwap } from './moves';
 import { boardSlots, energyGoal, growsInto, noMoreOf, preEvolutions } from './plan';
-import { gustTarget, purposesOf, settingUp, usableAttacks } from './situation';
+import { DISCARD_COST, gustTarget, purposesOf, settingUp, usableAttacks } from './situation';
 import type { DeckStrategy } from './strategy/types';
 
 /**
@@ -18,40 +17,14 @@ import type { DeckStrategy } from './strategy/types';
  */
 
 export { abilityKind, type AbilityKind } from './abilityKind';
+export { canFetch } from './canFetch';
+import { canFetch, searchBreadth } from './canFetch';
 
 /** "Once during your turn, if this Pokémon is in the Active Spot, you may use this Ability": moving it loses it. */
 export const worksOnlyActive = (ability: { effect: string }): boolean =>
   /if this Pok[eé]mon is in the Active Spot, you may/i.test(ability.effect) &&
   // (Moving itself out of the way is what Teleporter is for.)
   !/shuffle it and all attached cards into your deck/i.test(ability.effect);
-
-/** Whether the search this Trainer makes could take the target card, by its text. */
-export function canFetch(finderId: string, targetId: string): boolean {
-  // ("Look at the top 7 cards of your deck. You may reveal a Supporter card you find there": a search for it.)
-  const sentence =
-    CARD_DB[finderId].text?.match(/Search your deck for ([^.]*)\./i)?.[1] ??
-    CARD_DB[finderId].text?.match(
-      /Look at the top \d+ cards of your deck\. You may reveal ([^.]*?) you find there/i,
-    )?.[1];
-  if (!sentence) return false;
-  const target = CARD_DB[targetId];
-  // "a card", "up to 2 cards": anything (but not "...cards that have no Abilities and evolve").
-  if (/\b(a|any number of|up to \d+|\d+) cards?\b(?! that)/i.test(sentence)) return true;
-  if (target.supertype === 'Energy') {
-    return (
-      /Energy/.test(sentence) && (!/Basic/.test(sentence) || !!target.subtypes?.includes('Basic'))
-    );
-  }
-  if (target.supertype === 'Pokemon') {
-    if (/doesn't have a Rule Box/.test(sentence) && hasRuleBox(target)) return false;
-    const stage = target.subtypes?.includes('Basic') ? /Basic Pok/ : /Evolution|Stage [12]/;
-    return stage.test(sentence) || /\b(a|up to \d) Pokémon\b/.test(sentence);
-  }
-  const kinds = (target.subtypes ?? []).filter((s) =>
-    ['Item', 'Supporter', 'Stadium', 'Tool'].includes(s),
-  );
-  return /Trainer/.test(sentence) || kinds.some((kind) => new RegExp(`\\b${kind}`).test(sentence));
-}
 
 /** The one card the turn is waiting on, and which cards in the deck would be it. */
 export interface Need {
@@ -240,5 +213,14 @@ export function orderForNeed(
   const rest = ordered.filter(
     (id) => !fetchers.includes(id) && !purposesOf(id).includes('shuffleDraw'),
   );
-  return [...fetchers.filter(isItem), ...fetchers.filter((id) => !isItem(id)), ...rest];
+  // Of two that find it, the narrower one first (Buddy-Buddy Poffin before Poké Pad), so the wider one is left for
+  // what only it can find (games dpz-base 17 and 29: Poké Pad took a Dreepy, Poffin the next two, and no Pad was left
+  // for the Drakloak). The paid ones still wait behind the free ones, as in `trainersToPlay`.
+  const breadth = (id: string) => searchBreadth(id, state.players[me].deck);
+  const items = fetchers
+    .filter(isItem)
+    .sort((a, b) => Number(costsDiscards(a)) - Number(costsDiscards(b)) || breadth(a) - breadth(b));
+  return [...items, ...fetchers.filter((id) => !isItem(id)), ...rest];
 }
+
+const costsDiscards = (cardId: string) => CARD_DB[cardId].name in DISCARD_COST;

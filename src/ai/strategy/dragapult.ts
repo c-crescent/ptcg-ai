@@ -134,6 +134,23 @@ export const dragapult: DeckStrategy = {
     // Crushing Hammer is a coin flip: played before the rest of the turn, so the turn is decided knowing the result.
     // (Against Mega Lucario, never playing it measured -8.4: Energy denial is the deck's strongest disruption.)
     { card: 'Crushing Hammer', use: 'prefer' },
+    // The user: Risky Ruins damaging your own Munkidori is the point: Adrena-Brain moves those counters on, and with
+    // Phantom Dive's 6 they Knock Out 80-HP Benched Pokemon. So it goes down before a Munkidori from the hand is
+    // benched (16 Munkidori in 300 games against N Zoroark were benched with Ruins in hand). Not with a Budew in hand,
+    // which would be benched into it too (30 HP).
+    {
+      card: 'Risky Ruins',
+      use: 'prefer',
+      first: true,
+      when: {
+        all: [
+          { count: 'Munkidori', in: 'hand' },
+          { benchHasRoom: true },
+          { not: { stadium: 'Risky Ruins' } },
+          { not: { count: 'Budew', in: 'hand' } },
+        ],
+      },
+    },
     // The user's order: Lillie's Determination sets the board up (after the Drakloak and Fezandipiti draws), then
     // Crispin finds the Energy for attacks, and Rosa's Encouragement speeds Energy up later.
     {

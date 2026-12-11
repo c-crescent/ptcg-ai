@@ -125,6 +125,7 @@ import {
   keyTargetOrder,
   accelerateBeforeDraw,
   keyShort,
+  attachAfterDraw,
 } from './keyAttack';
 import {
   bestLine,
@@ -2301,14 +2302,21 @@ const BOT_SKIPS_STADIUM = new Set([
   'Surfing Beach',
 ]);
 
+/** An Energy the plan's key attack needs (none without a key attack). */
+const isKeyEnergy = (plan: DeckStrategy | null, cardId: string): boolean =>
+  !!plan?.keyAttack && keyEnergy(plan, cardId);
+
 export function payRetreat(state: GameState, action: Action & { type: 'Retreat' }): Action {
   const active = state.players[action.player].active;
   if (!active) return action;
   const cost = retreatCostOf(state, action.player, active).cost;
   if (cost <= 0) return action;
+  // (An Energy the deck's key attack needs goes last: a Fire or Psychic paid is a Phantom Dive short.)
+  const plan = planFor(state, action.player);
   const rank = (cardId: string) => {
-    if (!isBasicEnergy(cardId)) return 2;
-    return isBasicEnergyOfType(cardId, 'Psychic') ? 0 : 1;
+    const key = isKeyEnergy(plan, cardId) ? 3 : 0;
+    if (!isBasicEnergy(cardId)) return key + 2;
+    return key + (isBasicEnergyOfType(cardId, 'Psychic') ? 0 : 1);
   };
   const order = active.energyCards
     .map((_, index) => index)
@@ -2514,7 +2522,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const attachmentFor = (): Action | null => {
     if (!active || state.turnFlags.energyAttached) return null;
     // The turn's Energy pays the retreat when it is the last one needed, so a set-up attacker can come up.
-    const toRetreat = lastingFirst(player.hand).find((id) => CARD_DB[id].supertype === 'Energy');
+    // (Not an Energy the key attack needs while another will do: Fire or Psychic is a Phantom Dive short.)
+    const toRetreat = lastingFirst(player.hand)
+      .filter((id) => CARD_DB[id].supertype === 'Energy')
+      .sort((a, b) => Number(isKeyEnergy(plan, a)) - Number(isKeyEnergy(plan, b)))[0];
     if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
       return { type: 'AttachEnergy', player: me, cardId: toRetreat, target: 'active' };
     }
@@ -2588,7 +2599,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const attachNow =
     set ||
     (swap !== null && retreatUnavailableReason(state, me, swap) !== null) ||
-    (!!next && purposesOf(next).includes('shuffleDraw')) ||
+    (!!next &&
+      purposesOf(next).includes('shuffleDraw') &&
+      !(plan && attachAfterDraw(state, me, plan))) ||
     // Ariana draws up to a hand size: a card out of the hand first is a card more.
     (!!next && CARD_DB[next].name === "Team Rocket's Ariana");
   const attachment = (): Action | null => {
