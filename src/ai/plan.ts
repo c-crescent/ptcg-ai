@@ -336,7 +336,7 @@ export function energyGoal(state: GameState, plan: DeckStrategy, pokemon: Pokemo
   const benchmark = entry?.total ?? 0;
   const extra = !!owner && holds(state, owner, plan, entry?.extraWhen);
   const short = Math.max(0, benchmark - now.length, ...costs.map((cost) => shortfall(now, cost)));
-  return { rank: goal.rank, evolved, costs, short, benchmark, extra };
+  return { name: goal.name, rank: goal.rank, evolved, costs, short, benchmark, extra };
 }
 
 /** The Energy the plan wants on this attacker, by the first benchmark whose condition holds (0 for none). */
@@ -472,10 +472,13 @@ export function attackerEnergy(
       const dearest = Math.max(...goal.costs.map((cost) => shortfall(then, cost)));
       // Energy goes first to one that can attack this turn (not a Zoroark ex just after Rampaging Thunder)
       const blocked = attackBlock(state, pokemon) !== null ? 1 : 0;
+      // Evolutions still to go: a Drakloak attacks as Dragapult ex a turn before a Dreepy does (game dpz-base 0,
+      // turn 5: the Fire went on the Active Dreepy, not the Benched Drakloak with a Psychic).
+      const steps = goal.evolved ? 0 : preEvolutions(goal.name).indexOf(pokemon.card.name) + 1;
       const order = plan.keyAttack
         ? // A deck with a key attack completes one attacker before starting another (not Fire on one
           // Drakloak and Psychic on the other).
-          [blocked, first, typed, goal.rank, dearest, goal.evolved ? 0 : 1, target === 'active' ? 0 : 1]
+          [blocked, first, typed, goal.rank, dearest, steps, target === 'active' ? 0 : 1]
         : [
             blocked,
             first,

@@ -20,7 +20,7 @@ import {
   supporterAttacks,
 } from './keyAttack';
 import { bestLine } from './koPlan';
-import { idleSwap, mayEvolve, wantedSwap } from './moves';
+import { energyByRule, idleSwap, mayEvolve, wantedSwap } from './moves';
 import { attackerEnergy, boardRecovery, planFor } from './plan';
 import { stallGust, trainersToPlay, trainerPriority } from './situation';
 
@@ -105,6 +105,13 @@ describe('Dragapult: Night Stretcher (the user: setup early on, Phantom Dive, Fe
     expect(keyRecovery(state, 'bot', plan)).toBeNull();
     expect(boardRecovery(state, 'bot', plan)).toBeNull();
     expect(plays(state)).toBe(false);
+  });
+
+  it('takes back a Basic for a lone Active (dpz-base 53: Dreepy alone, Budew in the discard)', () => {
+    const state = game(mon('Dreepy'), [], [STRETCHER, DARKNESS], [named('Budew')]);
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: STRETCHER });
+    const next = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: STRETCHER });
+    expect(next.players.bot.hand.map((id) => CARD_DB[id].name)).toContain('Budew');
   });
 
   it('takes back Fezandipiti ex after a Knock Out, to draw with Flip the Script', () => {
@@ -307,6 +314,27 @@ describe('Dragapult: Darkness Energy (the user: not on the Dragapult line)', () 
     expect(chooseAction(state, 'bot').type).not.toBe('AttachEnergy');
   });
 
+  it('puts Fire on the Benched Drakloak with Psychic, not the Active Dreepy with Psychic (dpz-base 0)', () => {
+    const pult = named('Dragapult ex');
+    const state = game(mon('Dreepy', [PSYCHIC]), [mon('Drakloak', [PSYCHIC]), mon('Dreepy')], [FIRE, pult], []);
+    expect(attackerEnergy(state, 'bot', planFor(state, 'bot')!)).toMatchObject({ target: 0 });
+  });
+
+  it('puts Psychic on a Benched Dragapult ex that lacks one, not the Active Munkidori (dpz-base 44, 46)', () => {
+    const muncher = mon('Munkidori', [DARKNESS]);
+    for (const [on, hand] of [
+      [[FIRE], [PSYCHIC, PSYCHIC]],
+      [[], [PSYCHIC, FIRE]],
+    ]) {
+      const state = game(muncher, [mon('Dragapult ex', on), mon('Dreepy')], hand, []);
+      expect(energyByRule(state, 'bot', planFor(state, 'bot')!)).toBeNull();
+      expect(attackerEnergy(state, 'bot', planFor(state, 'bot')!)).toMatchObject({ target: 0 });
+    }
+    // With no Dragapult ex in play, Mind Bend still gets it.
+    const state = game(muncher, [mon('Drakloak'), mon('Dreepy')], [PSYCHIC], []);
+    expect(energyByRule(state, 'bot', planFor(state, 'bot')!)).toMatchObject({ target: 'active' });
+  });
+
   it('stays off a Benched Dragapult ex for a Knock Out short of the game', () => {
     const state = game(mon('Budew'), [mon('Dragapult ex')], [DARKNESS], []);
     state.players.player.active!.damageCounters = 2;
@@ -408,12 +436,28 @@ describe("Dragapult: the user's game, seed 70101", () => {
     state = withBench(state, 'player', [mon('Beldum'), mon('Mega Excadrill ex')]);
     expect(stallGust(state, 'bot')).toBe(1);
     expect(trainerPriority(state, 'bot', boss, true)).not.toBeNull();
+    // Not when the Active's attack already takes a Prize (dpz-base 12: Jet Headbutt on the Zoroark ex won)
+    state = withActive(state, 'bot', mon('Dragapult ex', [FIRE]));
+    state.players.player.active!.damageCounters = 20;
+    expect(stallGust(state, 'bot')).toBeNull();
   });
 });
 
 describe("Dragapult: the user's game, seed 70102", () => {
   const ROSA = named("Rosa's Encouragement");
   const CRISPIN = named('Crispin');
+
+  it('plays Crispin before Budew retreats, then goes up into the Dragapult ex it armed (dpz-base 50)', () => {
+    const board = [mon('Munkidori', [DARKNESS]), mon('Dragapult ex'), mon('Drakloak')];
+    let state = game(mon('Budew'), board, [CRISPIN], []);
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: CRISPIN });
+    for (let i = 0; i < 12 && state.turn === 'bot' && !state.winner; i += 1) {
+      const action = chooseAction(state, 'bot');
+      if (action.type === 'Attack') break;
+      state = applyAction(state, action);
+    }
+    expect(state.players.bot.active?.card.name).toBe('Dragapult ex');
+  });
 
   it("does not Unfair Stamp away the Rosa's that brings Phantom Dive", () => {
     const stamp = named('Unfair Stamp');

@@ -153,6 +153,9 @@ export function stallGust(state: GameState, me: PlayerId): number | null {
   if (!plan?.gustToStall) return null;
   const key = plan.keyAttack && keyAttacker(state, me, plan);
   if (key && keyAttackThisTurn(state, me, plan, key.pokemon)) return null;
+  // Nor when the Active already takes a Prize as things stand (game dpz-base 12, turn 17: Boss's Orders pulled up a
+  // Zekrom instead of a Jet Headbutt Knock Out on the Zoroark ex that won the game).
+  if (activeTakesPrizes(state, me)) return null;
   const opponent = other(me);
   const side = state.players[opponent];
   if (!side.active || !hasEnergyToAttack(state, side.active)) return null;
@@ -182,10 +185,14 @@ export function stallGust(state: GameState, me: PlayerId): number | null {
   return found ? found.benchSlot : null;
 }
 
+/** The most Prizes an attack the Active can use now takes. */
+const prizesNow = (state: GameState, me: PlayerId): number =>
+  Math.max(0, ...usableAttacks(state, me).map((entry) => attackOutcome(state, me, entry).prizes));
+const activeTakesPrizes = (state: GameState, me: PlayerId): boolean => prizesNow(state, me) > 0;
+
 /** Whether playing this card (every copy in hand: boosts add up) takes Prizes the bot wouldn't otherwise. */
 function playingTakesPrizes(state: GameState, me: PlayerId, cardId: string): boolean {
-  const prizes = (at: GameState) =>
-    Math.max(0, ...usableAttacks(at, me).map((entry) => attackOutcome(at, me, entry).prizes));
+  const prizes = (at: GameState) => prizesNow(at, me);
   const before = prizes(state);
   let after = state;
   for (let i = 0; i < 4; i += 1) {
@@ -290,6 +297,15 @@ export function trainerPriority(
     )
   ) {
     return purposes.includes('disruption') ? 0.85 : 0.8;
+  }
+  // Or takes a Basic back from the discard pile (game dpz-base 53, turn 6: a lone Dreepy held Night Stretcher with
+  // Budew and Dunsparce in the discard, and was Knocked Out for the game).
+  if (
+    stranded(state, me) &&
+    purposes.includes('recovery') &&
+    player.discard.some((id) => isBasicPokemon(CARD_DB[id]))
+  ) {
+    return 0.8;
   }
   // The deck's own rules for this card come first.
   const plan = planFor(state, me);

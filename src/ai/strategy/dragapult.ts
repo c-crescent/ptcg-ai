@@ -311,18 +311,15 @@ export const dragapult: DeckStrategy = {
       upTo: 2,
       reserves: false,
       // Psychic onto an Active Munkidori with Darkness, for Mind Bend while it walls, unless a Dragapult ex with Fire
-      // needs it (with 2 in hand, always). Not reserved: Psychic still goes to Dragapult ex otherwise. +0.5 ± 0.4
+      // needs it. Not reserved: Psychic still goes to Dragapult ex otherwise. +0.5 ± 0.4
       // against Mega Lucario, 1000 games. (Only while no Dragapult ex holds Energy +0.4, whatever they hold +0.4: a
-      // Psychic is rarely in hand on Munkidori's idle turns.)
+      // Psychic is rarely in hand on Munkidori's idle turns.) Against N Zoroark, games dpz-base 44 and 46: not while a
+      // Dragapult ex in play lacks a Psychic, Fire or not, 2 in hand or not (the second went to Lillie's shuffle; the
+      // Fire came next turn and Phantom Dive a turn later).
       when: {
         all: [
           { energyOn: 'Munkidori', type: 'Darkness', min: 1 },
-          {
-            any: [
-              { not: { energyOn: 'Dragapult ex', type: 'Fire', min: 1 } },
-              { count: { kind: 'Basic Energy', type: 'Psychic' }, in: 'hand', min: 2 },
-            ],
-          },
+          { not: { energyOn: 'Dragapult ex', type: 'Psychic', min: 0, max: 0 } },
         ],
       },
     },

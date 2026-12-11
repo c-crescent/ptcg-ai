@@ -147,3 +147,24 @@ The only real card slot is flexible in this deck is the third copy of Darkness E
 Dragapult ex is very popular right now, which has resulted in many of the other decks warping their strategy around countering it. Even though its internal game plan is so flexible, many of the decks you play against will feel like difficult matchups but even the seemingly difficult matchups like Basic Box, Hide & Sneak and Crustle are all very doable with the right game plan. When playing this deck, it's very important to be open minded about your decisions. Just because you're able to use Phantom Dive doesn't mean that it's correct to do so, and just because you're able to play Unfair Stamp doesn't mean that it's the best turn for it. You ideally want to play Unfair Stamp on a turn where you force your opponent to draw multiple cards for their ideal turn. Playing Unfair Stamp in the early game just to use Itchy Pollen is usually very weak as your opponent has multiple turns to draw out of the two cards, and this often turns into five cards by the time they need to play any cards to KO a potential Dragapult ex.
 
 Despite Dragapult's reputation as not being fun to play against, it has produced some of the most interesting and dynamic games I've played in the current format. Regardless of which side is using Phantom Dive, the game will usually be interesting and have a ton of decisions to it, and I'm excited to see where this deck goes for the rest of its longevity in the Standard format!
+## Game-by-game fixes vs N Zoroark (2026-12-11): 47.7% → 51.0%
+
+Small samples first: 30 of the 157 losses of a 300-game baseline (seed 1000, `dpz-base`) read turn by turn, each fix
+checked on its game with `scripts/replay.mjs`, then a paired 300-game batch on the same seeds against the step before.
+
+| Fix | Where | 300 games | Diff |
+|---|---|---|---|
+| Baseline | | 47.7 (50.0 first / 45.3 second) | |
+| Energy for the key attack goes to the one fewest evolutions from it (Fire on the Benched Drakloak with Psychic, not the Active Dreepy with Psychic; game 0) | `plan.ts` `attackerEnergy` (shared) | 48.7 | +1.0 ± 0.6 |
+| Psychic onto the Active Munkidori only while no Dragapult ex in play lacks one (was: unless one with Fire needs it, and always with 2 in hand; games 44, 46) | `dragapult.ts` `attach` | 50.0 | +1.3 ± 0.8 |
+| No Boss's Orders for Energy denial when the Active's attack already takes a Prize (a winning Jet Headbutt passed up for a gust; game 12) | `situation.ts` `stallGust` (shared) | 50.3 | +0.3 ± 0.3 |
+| A lone Active plays Night Stretcher for a Basic in the discard (bench-out with Budew in the discard; game 53) | `situation.ts` `trainerPriority` (shared) | 50.3 | 0.0 (correct play, kept) |
+| No retreat ahead of Crispin that completes a Benched Dragapult ex; it retreats into it after (game 50: a turn-5 Phantom Dive) | `bot.ts` `planRetreat` (shared) | 51.0 | +0.7 ± 0.5 |
+| (Risky Ruins held while a Basic is in hand or a Supporter is still to play) | | 50.3 | −0.7 ± 2.1 / −0.7 ± 0.7 narrowed; **removed**. The user: Ruins damaging your own Munkidori is the point, it moves onto the Bench so Phantom Dive reaches 80-HP Pokemon |
+
+Still seen in the 30 games, not fixed: Fezandipiti ex and Meowth ex benched (or Night Stretchered back) for draw when the
+opponent is at 2-4 Prizes, then gusted for 2 (games 2, 6, 13, 17, 21, 37, 41); Phantom Dive counters go 6 on one Benched
+Zoroark ex instead of N's Zekrom (130 HP, the Rampaging Thunder source) or setting up the next Prize (games 6, 12, 37, 50,
+60), and 6 on one lets their Munkidori turn 30 of them into an exact 320 on Dragapult ex (game 37); Fire or Psychic
+attached to the Active and then discarded to retreat into Budew (games 3, 61, 63); Poké Pad for Dreepy before Buddy-Buddy
+Poffin, leaving no Drakloak on turn 4 (games 17, 29).

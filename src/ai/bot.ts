@@ -124,6 +124,7 @@ import {
   keyPromotionScore,
   keyTargetOrder,
   accelerateBeforeDraw,
+  keyShort,
 } from './keyAttack';
 import {
   bestLine,
@@ -2036,12 +2037,36 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   }
   const benchIndex = wantedSwap(state, me, plan);
   if (benchIndex === null) return null;
+  // Not ahead of the Supporter that brings the key attack this turn (Crispin): with its Energy on, the swap is
+  // into the key attacker (game dpz-base 50, turn 5: Budew went into Munkidori, then Crispin gave the Benched
+  // Dragapult ex its Fire and Psychic, and nothing could come up to Phantom Dive).
+  if (benchedKeyAccelerated(state, me, plan)) return null;
   // Subjugating Chains (Pecharunt ex) swaps a Benched Darkness Pokemon in for free: used for the swap the plan
   // wants when a retreat would cost Energy or can't be paid. (The choice then takes the same Pokemon.)
   const chains = chainsAction(state, me, benchIndex);
   const canRetreat = retreatUnavailableReason(state, me, benchIndex) === null;
   if (chains && (!canRetreat || retreatCostOf(state, me, active!).cost > 0)) return chains;
   return canRetreat ? { type: 'Retreat', player: me, benchIndex } : null;
+}
+
+/**
+ * An acceleration Supporter (Crispin) in hand, still playable, and a Benched key attacker it completes with the turn's
+ * attachment (2 short at most, 1 once the attachment is made).
+ */
+function benchedKeyAccelerated(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const key = plan.keyAttack;
+  if (!key?.accelerators?.length || state.turnFlags.supporterPlayed) return false;
+  const player = state.players[me];
+  const accelerator = player.hand.some(
+    (id) => key.accelerators!.includes(CARD_DB[id].name) && canPlayTrainer(state, me, id),
+  );
+  if (!accelerator) return false;
+  const most = state.turnFlags.energyAttached ? 1 : 2;
+  return player.bench.some((pokemon) => {
+    if (pokemon.card.name !== key.pokemon) return false;
+    const short = keyShort(state, me, plan, [], pokemon);
+    return short !== null && short > 0 && short <= most;
+  });
 }
 
 /**
