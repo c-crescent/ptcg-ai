@@ -14,6 +14,18 @@ const judgeDraws: Condition = {
   all: [{ handSize: { max: 5 } }, { not: { count: "Lillie's Determination", in: 'hand' } }],
 };
 
+/**
+ * The opponent's hand attacker (Alakazam's Powerful Hand) has a big hand to fuel it. Dragapult's rule (+1.3 ± 1.8
+ * against Alakazam) and N's Zoroark's, for every deck.
+ */
+const handAttackerFed: Condition = { handAttackLoaded: true };
+
+/**
+ * Battle Cage before the Bench counters arrive: they have Dragapult ex, Drakloak or Munkidori in play or still to come
+ * (Garchomp's rule, and Mega Lopunny's for keeping it), not only once the counters would Knock Out a Benched Pokemon.
+ */
+export const cageAhead: Condition = { benchCountersComing: true };
+
 /** The order of play and the preferences every deck follows. Filled in as the instructions are given. */
 export const GENERAL_STRATEGY: GeneralStrategy = {
   sequence: [],
@@ -76,6 +88,9 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     },
   ],
   uses: [
+    { card: 'Judge', use: 'prefer', when: handAttackerFed },
+    { card: 'Unfair Stamp', use: 'prefer', when: handAttackerFed },
+    { card: 'Special Red Card', use: 'prefer', when: handAttackerFed },
     {
       card: 'Lunatone',
       use: 'only',
@@ -237,7 +252,9 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
         when: {
           all: [
             { not: { stadium: 'Battle Cage' } },
-            { any: [{ benchCountersThreaten: true }, { stadiumOwner: 'opponent' }] },
+            {
+              any: [{ benchCountersThreaten: true }, { stadiumOwner: 'opponent' }, cageAhead],
+            },
           ],
         },
         note: 'Against Bench damage counters, or to replace their Stadium',
@@ -263,6 +280,26 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
       // The user: Hero's Cape is never discarded.
       { card: "Hero's Cape" },
       { card: "Lillie's Determination", when: { settingUp: true } },
+      { card: 'Battle Cage', when: { all: [{ not: { stadium: 'Battle Cage' } }, cageAhead] } },
+    ],
+    search: [
+      {
+        card: 'Meowth ex',
+        from: ['Ultra Ball'],
+        first: true,
+        when: {
+          all: [
+            { turn: { max: 2 } },
+            { settingUp: true },
+            { benchHasRoom: true },
+            { not: { count: "Lillie's Determination", in: 'hand' } },
+            { count: "Lillie's Determination", in: 'deck' },
+            { not: { count: 'Meowth ex', in: 'play' } },
+            { not: { count: 'Meowth ex', in: 'hand' } },
+          ],
+        },
+        note: "Last-Ditch Catch finds the Lillie's Determination the hand lacks",
+      },
     ],
     attach: [
       {

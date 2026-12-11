@@ -85,7 +85,8 @@ describe('building the board', () => {
   });
 
   it('searches for the next stage the board is waiting on', () => {
-    const state = turn(mon('Riolu'), [], []);
+    // (A Benched Lunatone: a lone Active would take a Basic first.)
+    const state = turn(mon('Riolu'), [mon('Lunatone')], []);
     state.players.bot.deck = [id('Solrock'), id('Meowth ex'), id('Mega Lucario ex')];
     state.pendingSearch = deckSearch('bot', 'test', {
       filter: { supertype: 'Pokemon' },

@@ -1,3 +1,4 @@
+import { cageAhead } from './general';
 import type { Condition, DeckStrategy } from './types';
 
 /**
@@ -416,7 +417,7 @@ export const alakazam: DeckStrategy = {
         all: [
           { not: { stadium: 'Battle Cage' } },
           {
-            any: [{ benchCountersThreaten: true }, theirStadium],
+            any: [{ benchCountersThreaten: true }, theirStadium, cageAhead],
           },
         ],
       },

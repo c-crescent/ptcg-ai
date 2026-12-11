@@ -298,10 +298,14 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
         alakazam,
         useRule('Battle Cage'),
       ),
-    ).toBe(false);
+    ).toBe(true); // (Ahead of the counters: Munkidori is in play, `cageAhead`.)
+    // (Munkidori still in their list counts too; a deck with no counters to place doesn't.)
     expect(holds(against('N Zoroark', [], [abra]), 'bot', alakazam, useRule('Battle Cage'))).toBe(
-      false,
+      true,
     );
+    expect(
+      holds(against('Mega Lucario', [], [abra]), 'bot', alakazam, useRule('Battle Cage')),
+    ).toBe(false);
     const dragapult = makeMon(CARD_DB[named('Dragapult ex')]);
     // Tera decks too: Phantom Dive's counters are what the Cage stops.
     expect(
@@ -703,7 +707,13 @@ describe('Genesect and the ACE SPEC (Alakazam Dudunsparce)', () => {
   const GENESECT = named('Genesect');
   const ace = CARD_LIST.find((c) => c.tags?.includes('ACE SPEC') && c.supertype === 'Trainer')!.id;
   const benches = (discard: string[], hand = [named('Handheld Fan')]) => {
-    let state = game(mon('Alakazam', 1), [], [GENESECT, ...hand, ...Array(8).fill(PSYCHIC)], 300);
+    // (A Benched Abra: a lone Active would bench any Basic.)
+    let state = game(
+      mon('Alakazam', 1),
+      [mon('Abra')],
+      [GENESECT, ...hand, ...Array(8).fill(PSYCHIC)],
+      300,
+    );
     state.players.player.discard = discard;
     state.turnFlags.energyAttached = true;
     for (let i = 0; i < 12 && state.turn === 'bot'; i += 1) {
@@ -855,7 +865,7 @@ describe("Lillie's Clefairy ex against Metal (Alakazam Dudunsparce)", () => {
     const benched = (metal: boolean) => {
       const state = game(
         mon('Alakazam', 1),
-        [],
+        [mon('Abra')],
         [named("Lillie's Clefairy ex"), named("Lillie's Pearl")],
         300,
       );

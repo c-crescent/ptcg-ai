@@ -73,9 +73,6 @@ export const slowking: DeckStrategy = {
   drawerDespiteThreat: true,
   // The owner: Energy is precious in this deck, none goes onto Kangaskhan (its attack needs 3, never reached).
   noEnergy: [KANGASKHAN],
-  // A lone Active is benched behind even a copy target or a held-back Fezandipiti ex / Meowth ex: 8 of 14 bench-out
-  // losses in 300 games had one in hand (games 7, 91, 176).
-  benchWhenAlone: true,
   roles: { copyTarget: COPY_TARGETS },
   benchOnly: [
     // The copy targets stay in the deck, hand or discard pile.

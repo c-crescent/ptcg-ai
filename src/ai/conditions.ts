@@ -20,6 +20,7 @@ import { bestKoLine } from './strategy/festivalLines';
 import { listKnown, threatCards } from './knowledge';
 import { handShort } from './handAttack';
 import {
+  benchCountersComing,
   benchCountersThreaten,
   benchHealSaves,
   benchSnipers,
@@ -102,6 +103,7 @@ export const SUPPORTED = [
   'pumpDoubleKnockOut',
   'opponentAceSpecUsed',
   'benchCountersThreaten',
+  'benchCountersComing',
   'lineUses',
   'knocksOutWith',
   'disarms',
@@ -137,6 +139,7 @@ export const SUPPORTED = [
   'itemsLocked',
   'canPlay',
   'opponentMainHp',
+  'handAttackLoaded',
 ];
 
 /**
@@ -173,6 +176,24 @@ function attacksTwice(state: GameState, me: PlayerId): boolean {
     (card) =>
       card.abilities?.some((ability) => TWICE.test(ability.effect)) ||
       card.attacks?.some((attack) => TWICE.test(attack.text ?? '')),
+  );
+}
+
+/** The opponent's hand for `handAttackLoaded`: Powerful Hand's 2 counters a card, 14 cards one-shot a Dragapult ex. */
+const LOADED_HAND = 7;
+
+/**
+ * The opponent's hand attack (their plan's `handAttack`: Alakazam's Powerful Hand) is in play or a Stage away (Kadabra
+ * in play), and their hand holds `LOADED_HAND` cards or more.
+ */
+function handAttackLoaded(state: GameState, me: PlayerId): boolean {
+  const name = planFor(state, other(me))?.handAttack?.pokemon;
+  if (!name) return false;
+  const side = state.players[other(me)];
+  if (side.hand.length < LOADED_HAND) return false;
+  const from = CARD_LIST.find((card) => card.name === name)?.evolvesFrom;
+  return [side.active, ...side.bench].some(
+    (pokemon) => !!pokemon && (pokemon.card.name === name || pokemon.card.name === from),
   );
 }
 
@@ -291,6 +312,8 @@ export function holds(
     );
   }
   if ('knocksOutWith' in when) return knocksOutWith(state, me, when.knocksOutWith);
+  if ('benchCountersComing' in when)
+    return benchCountersComing(state, me) === when.benchCountersComing;
   if ('benchCountersThreaten' in when) {
     return benchCountersThreaten(state, me) === when.benchCountersThreaten;
   }
@@ -395,6 +418,7 @@ export function holds(
   if ('stadium' in when)
     return (state.stadium ? CARD_DB[state.stadium].name : null) === when.stadium;
   if ('attacksTwice' in when) return attacksTwice(state, me) === when.attacksTwice;
+  if ('handAttackLoaded' in when) return handAttackLoaded(state, me) === when.handAttackLoaded;
   if ('koLineNeeds' in when) {
     const finds = bestKoLine(state, me)?.missing.filter((m) => m.from === 'deck');
     return finds?.length === 1 && finds[0].card === when.koLineNeeds;

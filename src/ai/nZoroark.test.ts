@@ -250,11 +250,11 @@ describe("N's Zoroark plan", () => {
         while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
         state.deckNames = { bot: 'N Zoroark', player: 'Dragapult' };
         state = withActive(state, 'bot', mon("N's Zorua", 1));
-        state = withBench(
-          state,
-          'bot',
-          Array.from({ length: zorua - 1 }, () => mon("N's Zorua")),
-        );
+        // (And a Budew: a lone Active would take a Basic first.)
+        state = withBench(state, 'bot', [
+          ...Array.from({ length: zorua - 1 }, () => mon("N's Zorua")),
+          mon('Budew'),
+        ]);
         const ids = (names: string[]) => names.map((n) => named(n).id);
         state = withHand(state, 'bot', ids(['Cyrano']));
         state.players.bot.deck = ids([

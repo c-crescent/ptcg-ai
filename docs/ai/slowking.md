@@ -120,7 +120,7 @@ What decides the game: the first Seek by our turn 3 wins about 70% (160 of 300 g
 | The turn's only Lillie's is kept through Ultra Ball and Secret Box on turns 1–3 while no Supporter is played (early Lillie's discards 18 → 3; the general "Lillie's while setting up" rule re-added, which naming Lillie's had replaced) | 47.0% | 0.0 ±0.5 | games 53, 59, 149 |
 | Ultra Ball takes a Slowpoke before Latias ex with no Slowking line and no Telepathic anywhere | 47.7% | +0.7 ±0.5 | game 154 |
 | Telepathic Psychic Energy kept (Special: Wondrous Patch and Powerglass never bring it back; 56 → 11 discarded) | 49.0% | +1.3 ±1.3 | game 60 |
-| A lone Active the opponent Knocks Out next turn gets any Basic from the hand (`benchWhenAlone`: copy targets, Fezandipiti ex, Meowth ex; 8 of 14 bench-out losses had one) | 49.0% | 0.0 ±0.0 | games 7, 91, 176 |
+| A lone Active the opponent Knocks Out next turn gets any Basic from the hand (`benchWhenAlone`: copy targets, Fezandipiti ex, Meowth ex; 8 of 14 bench-out losses had one; since 2026-12-11 every lone Active does, doomed or not, for every deck) | 49.0% | 0.0 ±0.0 | games 7, 91, 176 |
 | An Active Slowking that can already Seek into a stack gets Boomerang, or the Energy goes to the Bench (`seekAttach`); the Energy the Seek still waits for is kept through discards (`keptForStack`) | 49.0% | 0.0 ±0.5 | game 6 (lost one Seek from the game, now wins) |
 | Meowth ex only with no Supporter in hand and none played (its Supporter went unplayed in 17 of 45 uses) | 50.0% | +1.0 ±0.6 | game 95 |
 | The last Energy in hand is kept ahead of Powerglass until the turn's attachment (the plan's `keep` now outranks the general last-Energy rule) | 50.3% | +0.3 ±0.7 | game 250 |

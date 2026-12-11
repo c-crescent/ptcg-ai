@@ -55,6 +55,11 @@ export function benchCounterDamage(state: GameState, me: PlayerId): number {
   return counters * 10;
 }
 
+/** The opponent has a Pokemon that places damage counters on the Bench (`BENCH_COUNTERS`), in play or still to come. */
+export function benchCountersComing(state: GameState, me: PlayerId): boolean {
+  return threatCards(state, me).some((card) => card.name in BENCH_COUNTERS);
+}
+
 /** The damage counters the opponent can place on the bot's Bench next turn would Knock Out a Benched Pokemon. */
 export function benchCountersThreaten(state: GameState, me: PlayerId): boolean {
   const reach = benchCounterDamage(state, me);

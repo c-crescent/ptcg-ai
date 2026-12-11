@@ -608,16 +608,10 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
     return now.get(cardId)!;
   };
   const first = toHand && !free && !!plan && shuffleFirst(state, me);
-  // Stranded (a lone Active, no Basic in hand): a Basic for the Bench before anything else, for a key-attack deck (see
-  // `stranded`) or a `benchWhenAlone` one (Festival Lead: a lone Applin that couldn't evolve yet saved Poké Pad for the
-  // Dipplin and attacked, then lost to a Bench-out, Mega Lucario game 55 turn 2). (Not a search that stacks the deck.)
-  const side = state.players[me];
-  const bare =
-    stranded(state, me) ||
-    (!!plan?.benchWhenAlone &&
-      side.bench.length === 0 &&
-      !side.hand.some((id) => isBasicPokemon(CARD_DB[id])));
-  const basicFirst = (toHand || search.destination === 'bench') && bare;
+  // Stranded (a lone Active, no Basic in hand): a Basic for the Bench before anything else (see `stranded`; Festival
+  // Lead: a lone Applin that couldn't evolve yet saved Poké Pad for the Dipplin and attacked, then lost to a Bench-out,
+  // Mega Lucario game 55 turn 2). (Not a search that stacks the deck.)
+  const basicFirst = (toHand || search.destination === 'bench') && stranded(state, me);
   const basic = (cardId: string) => Number(isBasicPokemon(CARD_DB[cardId]));
   choices.sort(
     (a, b) =>
@@ -1529,14 +1523,9 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   if (restock) return restock;
   const spare = player.benchLimit - player.bench.length > toFill;
   const found = spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
-  // A key-attack deck's lone Active: any Basic is benched rather than lose the game to one Knock Out, the fewest
-  // Prizes first (Fezandipiti ex included; part of +0.6 against Mega Lucario, see `stranded`).
-  // `benchWhenAlone`: only an Active the opponent Knocks Out next turn.
-  const doomed =
-    !!player.active &&
-    threatNextTurn(state, me, player.active) >= remainingHp(player.active, state);
-  const lone = plan.keyAttack || plan.trimOwnStadium || (plan.benchWhenAlone && doomed);
-  if (!found && lone && player.bench.length === 0 && state.phase === 'main') {
+  // A lone Active: any Basic is benched rather than lose the game to one Knock Out, the fewest Prizes first
+  // (Fezandipiti ex included; part of +0.6 for Dragapult against Mega Lucario, see `stranded`).
+  if (!found && player.bench.length === 0 && state.phase === 'main') {
     return basics
       .filter((id) => !boxHolds(state, me, plan, CARD_DB[id].name))
       .sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0];

@@ -232,6 +232,9 @@ export const festivalLead: DeckStrategy = {
     { card: 'Grass Energy', when: { count: { kind: 'Energy' }, in: 'hand', max: 0 } },
   ],
   attackers: { main: [DIPPLIN], secondary: ['Seaking', 'Goldeen'] },
+  // The Energy goes to whoever attacks this turn, Seaking or Goldeen included (game 21 turn 4: Seaking attacked while
+  // the Dipplin line was still being built), not to the main attacker first.
+  buildMainFirst: false,
   // No liabilities: every Pokemon here is a single Prize, and Do the Wave adds 20 for each one on the Bench. The default
   // (80 HP or less, not an attacker) kept Grookey and Shaymin in hand once either side had 3 Prizes left (Mega Lucario
   // game 22 turn 11: a Grookey held with one Pokemon Benched).
@@ -239,8 +242,6 @@ export const festivalLead: DeckStrategy = {
   // The user: Dipplin stays Active, replaced on a Knock Out only. Goldeen, Seaking and Thwackey may retreat.
   noRetreat: [DIPPLIN],
   lastCard: GLADION,
-  // A lone Active still gets the held Rellor or Shaymin: a Bench-out loses the game (smoke game 0 held Rellor and lost).
-  benchWhenAlone: true,
   benchOnly: [
     {
       card: 'Rellor',

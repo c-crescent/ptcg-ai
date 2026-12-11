@@ -79,9 +79,13 @@ function withDefaults(plan: DeckStrategy): DeckStrategy {
     retreatLastPrizes: plan.retreatLastPrizes ?? true,
     noWastedEnergy: plan.noWastedEnergy ?? true,
     searchOnlyToUse: plan.searchOnlyToUse ?? true,
+    buildMainFirst: plan.buildMainFirst ?? !!plan.attackers?.secondary?.length,
     priorities: {
       ...plan.priorities,
       keep: fill(plan.priorities?.keep, general.keep, (rule) => named(rule.card)),
+      search: fill(plan.priorities?.search, general.search, (rule) =>
+        named(rule.card).map((name) => `${name}|${(rule.from ?? []).join(',')}`),
+      ),
     },
   };
   defaulted.set(plan, full);

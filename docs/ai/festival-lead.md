@@ -174,8 +174,8 @@ Each step is 300 paired games against the step before.
   leaves off, when the Active can't attack (`tutorSwap`). Game 30 turn 7: a Thwackey Active with a Balloon played Lillie's
   instead of retreating into Goldeen for two Grooves. -0.3 ± 0.6 (3 games).
 - A search into the hand or onto the Bench takes a Basic first when the Active is alone and no Basic is in hand, for a
-  `benchWhenAlone` plan too (`chooseSearchAction`; `stranded` itself, which also reorders Trainers, stays key-attack only:
-  it broke a Slowking check). Game 55 turn 2: a lone Applin that couldn't evolve yet saved Poké Pad for the Dipplin, attacked,
+  `benchWhenAlone` plan too (`chooseSearchAction`). (2026-12-11: `stranded` now holds for every deck with a plan and
+  `benchWhenAlone` is gone; Festival Lead keeps `buildMainFirst: false`, which the new default would otherwise turn on.) Game 55 turn 2: a lone Applin that couldn't evolve yet saved Poké Pad for the Dipplin, attacked,
   and lost to a bench-out. 0.0 ± 0.5.
 - `holdBenchEnergy` also holds the hand's only Basic Energy off an Active that isn't an attacker or on the way to one
   (Shaymin, Grookey, Thwackey) when it can't attack with it. Game 37 turn 2 put it on a lone Shaymin, Knocked Out next turn.

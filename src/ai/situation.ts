@@ -285,13 +285,13 @@ export function lastCardTakesPrizes(
 
 /**
  * The bot's Bench is empty and no Basic Pokemon is in its hand: one Knock Out on the Active ends the game, so any
- * card that may find a Basic is worth playing. Key-attack decks only for now (Dragapult: +0.6 against Mega
- * Lucario, Bench-out losses 240 → 168 of 4000 games).
+ * card that may find a Basic is worth playing. Every deck with a plan (first for Dragapult: +0.6 against Mega Lucario,
+ * Bench-out losses 240 → 168 of 4000 games).
  */
 export function stranded(state: GameState, me: PlayerId): boolean {
   const player = state.players[me];
   return (
-    !!planFor(state, me)?.keyAttack &&
+    !!planFor(state, me) &&
     state.phase === 'main' &&
     player.bench.length === 0 &&
     !player.hand.some((id) => isBasicPokemon(CARD_DB[id]))

@@ -223,7 +223,7 @@ export const garchomp: DeckStrategy = {
       use: 'only',
       when: {
         any: [
-          { count: ['Dragapult ex', 'Drakloak', 'Munkidori'], in: 'remaining', of: 'opponent' },
+          { benchCountersComing: true },
           { stadiumOwner: 'opponent' },
         ],
       },

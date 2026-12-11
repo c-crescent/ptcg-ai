@@ -64,7 +64,8 @@ function movesToAttack(state: GameState): { moves: Action[]; state: GameState } 
 
 describe('Slowking stacks the top card for Seek Inspiration', () => {
   it('puts Kyurem on top with Academy at Night, then copies it', () => {
-    const state = game([kyurem]);
+    // (A Benched Slowpoke: a lone Active would bench the Kyurem.)
+    const state = withBench(game([kyurem]), 'bot', [makeMon(cardNamed('Slowpoke'))]);
     state.stadium = named('Academy at Night').id;
     const { moves, state: last } = movesToAttack(state);
     expect(moves[0].type).toBe('UseStadium');
@@ -351,6 +352,8 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
       const state = game(hand);
       state.players.bot.active = makeMon(named('Slowpoke'), { energyCards: [psychic] });
       state.players.bot.active.turnPlayed = 0;
+      // (A Benched Slowpoke: a lone Active would dig for a Basic.)
+      state.players.bot.bench = [makeMon(named('Slowpoke'))];
       state.players.bot.deck = [...state.players.bot.deck.filter((id) => !CARD_DB[id].name.startsWith('Slow')), king, kyurem];
       return state;
     };

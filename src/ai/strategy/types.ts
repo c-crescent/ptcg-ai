@@ -208,6 +208,11 @@ export type Condition =
   | { pumpDoubleKnockOut: boolean }
   /** Damage counters the opponent can place on the Bench next turn would Knock Out one of the bot's. */
   | { benchCountersThreaten: boolean }
+  /**
+   * The opponent has a Pokemon that places damage counters on the Bench (Dragapult ex, Drakloak, Munkidori), in play
+   * or still to come (`remaining`): what Battle Cage stops.
+   */
+  | { benchCountersComing: boolean }
   /** The Knock Out search's best line this turn plays this Trainer (see `koPlan.ts`). */
   | { lineUses: CardName }
   /**
@@ -217,6 +222,11 @@ export type Condition =
   | { knocksOutWith: CardName }
   /** The Active Elgyem's Slight Shift leaves the opponent's Tera Active unable to attack under Nighttime Mine. */
   | { disarms: boolean }
+  /**
+   * The opponent's hand attack (their plan's `handAttack`, Alakazam's Powerful Hand) is in play or a Stage away, and
+   * their hand holds 7 cards or more: shrinking it comes first.
+   */
+  | { handAttackLoaded: boolean }
   /** The opponent has used their ACE SPEC: it is in their discard pile or attached in play. */
   | { opponentAceSpecUsed: boolean };
 
@@ -358,6 +368,8 @@ export interface GeneralStrategy {
     benchOnly: NonNullable<DeckStrategy['benchOnly']>;
     attacks: AttackRule[];
     keep: Preference[];
+    /** Search preferences, left out where the deck has its own for the same card from the same searches. */
+    search: Preference[];
     attach: AttachRule[];
     earlyLead: NonNullable<DeckStrategy['earlyLead']>;
   };
@@ -594,8 +606,6 @@ export interface DeckStrategy {
    * Prize, a search to the hand finding nothing is taken as the hand's last card (Ultra Ball), so it stays the only one.
    */
   lastCard?: CardName;
-  /** A lone Active (empty Bench) gets any Basic from the hand, the fewest Prizes first (copy targets included), rather than lose the game to one Knock Out. */
-  benchWhenAlone?: boolean;
   /**
    * Items played just before this attack, which draws until the hand holds `drawsTo` cards, while the hand is
    * below that and `when` holds: each one played leaves the draw a card more to take.
@@ -625,7 +635,10 @@ export interface DeckStrategy {
    * opponent has more than `above` Prizes left: the first entry whose `when` holds. Left out: not late.
    */
   keepBenchingLate?: { above: number; when?: Condition; note?: string }[];
-  /** Energy goes to preparing a main attacker before arming a secondary one, unless that gets a Knock Out. */
+  /**
+   * Energy goes to preparing a main attacker before arming a secondary one, unless that gets a Knock Out. On for a
+   * deck with secondary attackers unless set to false (`withDefaults` in plan.ts).
+   */
   buildMainFirst?: boolean;
   /**
    * Energy goes to an attacker still to evolve that has none for an attack yet before a second one on another that
