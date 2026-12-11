@@ -183,6 +183,36 @@ describe('Festival Lead bot', () => {
         },
       ));
 
+    it('Groove finds the Secret Box when a full Bench leaves Basics dead in the hand (2026-12-11 log, turn 6)', () => {
+      // Dipplin Active, 5 on the Bench, Energy attached: Shaymin, Applin and the Energy can't be played, so they are the
+      // Secret Box's 3 discards. Gladion's alone: 2 x (100 + 80) = 360 is a Knock Out on a 360 HP ex.
+      const [shaymin, applin] = [cardNamed('Shaymin').id, cardNamed('Applin').id];
+      let start = board([gladion, shaymin, applin, grass2], [box, grass2]);
+      start = withBench(start, 'player', [
+        makeMon(cardNamed('Thwackey', 'Beat')),
+        makeMon(cardNamed('Thwackey', 'Beat')),
+        makeMon(plain),
+        makeMon(plain),
+        makeMon(plain),
+      ]);
+      start.turnFlags.energyAttached = true;
+      start.stadium = cardNamed('Festival Grounds').id;
+      start.stadiumOwner = 'player';
+      const ex = CARD_LIST.find(
+        (c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic') && c.tags?.includes('ex'),
+      )!;
+      start.players.bot.active = makeMon({
+        ...ex,
+        hp: 360,
+        weakness: undefined,
+        resistance: undefined,
+        abilities: undefined,
+      });
+      const { moves, end } = turn(start);
+      expect(moves.slice(0, 3)).toEqual(['Groove', 'Secret Box', "Gladion's Final Battle"]);
+      expect(end.players.player.prizes.length).toBe(4); // an ex: 2 Prizes
+    });
+
     it("Groove looks two finds ahead for Gladion's: the Dipplin and the Ultra Ball, Bug Catching Set taking nothing", () => {
       // Mega Lucario game 11 turn 10: Goldeen Active, an Applin waiting, no Dipplin in hand, a full-HP Mega Lucario ex.
       // Groove finds Dipplin and Ultra Ball; Goldeen retreats (Air Balloon) into the evolved Dipplin, the Goldeen in hand
@@ -578,6 +608,27 @@ describe('Festival Lead bot', () => {
       };
       expect(attachedTo(['Grookey'])).toEqual(['Grookey']);
       expect(attachedTo(['Grookey', 'Goldeen'])).toEqual(['Goldeen']);
+    });
+
+    it('Air Balloon goes on a Rellor start while a Lead or an Applin waits on the Bench (2026-12-11 log, turn 2)', () => {
+      const balloon = cardNamed('Air Balloon').id;
+      const holder = (benchNames: string[]) => {
+        let state = own(game(990, 990));
+        state = withActive(state, 'player', makeMon(cardNamed('Rellor')));
+        state = withBench(
+          state,
+          'player',
+          benchNames.map((n) => makeMon(cardNamed(n))),
+        );
+        state = withHand(state, 'player', [balloon]);
+        state = play(state);
+        return [state.players.player.active!, ...state.players.player.bench]
+          .filter((p) => p.tools.includes(balloon))
+          .map((p) => p.card.name);
+      };
+      expect(holder(['Grookey', 'Applin'])).toEqual(['Rellor']);
+      expect(holder(['Grookey', 'Goldeen'])).toEqual(['Rellor']);
+      expect(holder(['Grookey'])).toEqual(['Grookey']);
     });
 
     it("Ultra Ball finds a Festival Lead Pokémon when none is in play, instead of waiting for Gladion's", () => {

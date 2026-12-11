@@ -561,6 +561,15 @@ export const festivalLead: DeckStrategy = {
     ],
   },
   attach: [
+    // A starter that is no Festival Lead (Rellor, Shaymin) keeps Groove shut off until it leaves: the Air Balloon goes on it
+    // while a Lead or an Applin waits on the Bench, so the swap into the evolved Dipplin or the Goldeen is free (2026-12-11
+    // log: Rellor sat Active to turn 5 with the Balloon on a Grookey, and two Thwackey never Grooved).
+    {
+      card: 'Air Balloon',
+      to: ['Rellor', 'Shaymin', 'Rabsca'],
+      spot: 'active',
+      when: { count: [...LEADS, 'Applin'], in: 'bench' },
+    },
     // The user: Goldeen holds the Air Balloon (a free swap into Groove after Dipplin falls).
     { card: 'Air Balloon', to: 'Goldeen' },
     // The user: with no Goldeen in play, a Grookey line holds it as the backup promotion.

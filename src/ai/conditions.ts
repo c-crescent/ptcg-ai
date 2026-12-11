@@ -27,6 +27,7 @@ import {
   opponentAceSpecUsed,
 } from './matchup';
 import { isTera } from '../engine/passives';
+import { isBasicPokemon } from '../engine/helpers';
 import { couldKnockOut, savedByHealing, threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage, isRetrievableByLana } from '../engine/effects';
@@ -246,8 +247,12 @@ export function holds(
     const side = state.players[me];
     let gladion = false;
     let energyLeft = state.turnFlags.energyAttached ? 0 : 1;
+    // A Basic with no Bench space left for it is as dead as a spare Supporter (Festival Lead game, 2026-12-11 turn 6: a
+    // full Bench left Shaymin and Applin in the hand, and Secret Box's 3 discards looked one short).
+    let benchLeft = Math.max(0, side.benchLimit - side.bench.length);
     const dead = side.hand.filter((id) => {
       const card = CARD_DB[id];
+      if (card.supertype === 'Pokemon') return isBasicPokemon(card) && benchLeft-- <= 0;
       if (card.supertype === 'Energy') return energyLeft-- <= 0;
       if (card.supertype !== 'Trainer') return false;
       if (card.subtypes?.includes('Stadium'))
