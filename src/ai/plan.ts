@@ -372,12 +372,16 @@ export function wastedOnActive(
   me: PlayerId,
   plan: DeckStrategy,
   cardId: string,
+  spare: string[] = [],
 ): boolean {
   if (!plan.keyAttack) return false;
   const active = state.players[me].active;
   if (!active || threatTo(state, me, active) < remainingHp(active, state)) return false;
   const key = keyAttacker(state, me, plan);
-  return !key || keyShort(state, me, plan, [cardId], key.pokemon) !== 0;
+  if (!key) return true;
+  if (keyShort(state, me, plan, [cardId], key.pokemon) === 0) return false;
+  // `spare`: Energy in hand that the turn's unused manual attachment can still add (this one is Crispin's).
+  return !spare.some((id) => keyShort(state, me, plan, [cardId, id], key.pokemon) === 0);
 }
 
 /** Ignition Energy is discarded at the end of the turn: any other Energy is tried first. */
@@ -398,6 +402,7 @@ export function attackerEnergy(
   me: PlayerId,
   plan: DeckStrategy,
   knockOut: (cardId: string) => boolean = () => false,
+  spare: string[] = [],
 ): { cardId: string; target: 'active' | number } | null {
   const player = state.players[me];
   const first = (id: string) => Number(CARD_DB[id].name === plan.manualAttach?.first);
@@ -426,7 +431,7 @@ export function attackerEnergy(
       )
         return [];
       const wins = target === 'active' && !!plan.keyAttack && winsWith(state, me, plan, cardId);
-      if (target === 'active' && !wins && wastedOnActive(state, me, plan, cardId)) return [];
+      if (target === 'active' && !wins && wastedOnActive(state, me, plan, cardId, spare)) return [];
       if (!wins && offType(state, plan, pokemon, cardId)) return [];
       // The user: a reserved Energy (Darkness) goes only to who it is reserved for, not on toward Jet Headbutt,
       // unless that wins the game.

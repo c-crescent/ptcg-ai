@@ -213,6 +213,16 @@ export function wantedSwap(
       if (idle && pokemon.card.name === plan.keyAttack?.pokemon) {
         if (!keyReady(state, me, plan, pokemon)) return false;
       }
+      // A key attacker that can't use the key attack this turn doesn't come up to be Knocked Out for more Prizes than
+      // the Active gives (a Dragapult ex for a Jet Headbutt, with Munkidori in front).
+      if (
+        plan.keyAttack &&
+        pokemon.card.name === plan.keyAttack.pokemon &&
+        !keyAttackThisTurn(state, me, plan, pokemon) &&
+        prizeValue(state, pokemon) > prizeValue(state, active) &&
+        threatTo(state, me, pokemon) >= remainingHp(pokemon, state)
+      )
+        return false;
       // A damaged one steps back only for a healthy copy of itself.
       if (stepBack) {
         return rank < 2 && pokemon.card.name === active.card.name && !isDamaged(state, pokemon);
@@ -1386,7 +1396,8 @@ function recoverPick(
 
 /**
  * Which opposing Energy a Crushing Hammer takes: one whose loss stops an attack that could be made, then from
- * the Pokemon worth the most Prizes, the Active before the Bench, and the one with the most Energy (its build).
+ * the Pokemon worth the most Prizes, the Active before the Bench, the one that leaves no attack at all, and the one
+ * with the most Energy (its build).
  */
 function hammerPick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
   const side = state.players[other(me)];
@@ -1400,10 +1411,14 @@ function hammerPick(state: GameState, me: PlayerId, choice: PendingChoice): numb
     };
     // Stops an attack, or at least the strongest one (Mega Brave's 270 down to Aura Jab's 130).
     const stops = bestPayable(state, without) < bestPayable(state, pokemon) ? 1 : 0;
+    // Of two Energy on the same Pokemon that both lower its best attack, the one that leaves it no attack at all
+    // (Mega Garchomp Z ex with Fighting and Neo Upper Energy: Neo Upper alone still pays Dragon Avenger).
+    const disarms = bestPayable(state, without) < 0 && bestPayable(state, pokemon) >= 0 ? 1 : 0;
     const key = [
       stops,
       pokemon.card.prizeValue ?? 1,
       option.slot === 'active' ? 1 : 0,
+      disarms,
       pokemon.energyCards.length,
     ];
     return [{ index, key }];

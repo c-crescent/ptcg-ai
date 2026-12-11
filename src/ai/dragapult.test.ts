@@ -636,3 +636,68 @@ describe('Dragapult: shielding the Bench (the user)', () => {
     expect(stallGust(state, 'bot')).toBe(0);
   });
 });
+
+describe('Dragapult: game 814125276 (Garchomp, turns 11 and 13)', () => {
+  it('Crushing Hammer takes the Neo Upper Energy, which alone pays Dragon Avenger, not the Fighting', () => {
+    const NEO = named('Neo Upper Energy');
+    const FIGHTING = named('Fighting Energy');
+    let state = game(mon('Munkidori', [DARKNESS]), [mon('Dragapult ex')], [], []);
+    state = withActive(state, 'player', mon('Mega Garchomp Z ex', [FIGHTING, NEO]));
+    const options = [0, 1].map((index) => ({
+      kind: 'energy' as const,
+      owner: 'player' as const,
+      slot: 'active' as const,
+      index,
+      cardId: [FIGHTING, NEO][index],
+    }));
+    state.pendingChoice = {
+      player: 'bot',
+      source: 'Crushing Hammer',
+      prompt: '',
+      options,
+      min: 1,
+      max: 1,
+      handler: 'crushingHammer',
+    };
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'ResolveChoice', picks: [1] });
+  });
+
+  it("Crispin's Energy goes to the bare Active Dragapult ex when the Fire in hand then brings Phantom Dive", () => {
+    const crispin = named('Crispin');
+    let state = game(
+      mon('Dragapult ex'),
+      [mon('Fezandipiti ex'), mon('Drakloak'), mon('Munkidori')],
+      [FIRE, crispin],
+      [],
+    );
+    // One Prize left for them, and a Mega Garchomp Z ex that Knocks Out whatever is Active.
+    state.players.player.prizes = state.players.player.prizes.slice(0, 1);
+    state = withActive(state, 'player', mon('Mega Garchomp Z ex', [named('Neo Upper Energy')]));
+    state.players.player.discard = Array(11).fill(named('Dreepy'));
+    for (let step = 0; step < 12; step += 1) {
+      const action = chooseAction(state, 'bot');
+      if (action.type === 'ResolveAttach') expect(action.target).toBe('active');
+      if (action.type === 'Attack') {
+        expect(action.attackIndex).toBe(1); // Phantom Dive
+        return;
+      }
+      state = applyAction(state, action);
+    }
+    throw new Error('no attack');
+  });
+
+  it('a Dragapult ex that cannot Phantom Dive stays behind Munkidori rather than retreat in for 2 Prizes', () => {
+    const state = game(
+      mon('Munkidori', [DARKNESS]),
+      [mon('Dragapult ex', [FIRE]), mon('Drakloak')],
+      [],
+      [],
+    );
+    state.players.player.prizes = state.players.player.prizes.slice(0, 3);
+    state.players.player.discard = Array(11).fill(named('Dreepy'));
+    state.players.bot.prizes = state.players.bot.prizes.slice(0, 2);
+    state.players.player.active = mon('Mega Garchomp Z ex', [named('Neo Upper Energy')]);
+    const plan = planFor(state, 'bot')!;
+    expect(wantedSwap(state, 'bot', plan)).toBeNull();
+  });
+});

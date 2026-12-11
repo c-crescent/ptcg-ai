@@ -690,6 +690,12 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   return { type: 'ResolveSearch', player: me, picks };
 }
 
+/** Energy in hand that the turn's manual attachment can still add, while an effect (Crispin) attaches another. */
+const spareEnergy = (state: GameState, me: PlayerId): string[] =>
+  state.turnFlags.energyAttached
+    ? []
+    : state.players[me].hand.filter((id) => CARD_DB[id].supertype === 'Energy');
+
 /**
  * The bot attaches held Energy cards to its Active Pokemon, one by one, and finishes when none are
  * left to attach.
@@ -714,6 +720,8 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
       },
       me,
       plan,
+      undefined,
+      spareEnergy(state, me),
     );
     const at = best
       ? held.cards.findIndex((id, i) => id === best.cardId && heldAttachable(held, i))
@@ -796,6 +804,8 @@ function allToOneTarget(
       },
       me,
       plan,
+      undefined,
+      spareEnergy(state, me),
     );
     if (planned && spots.some(({ target }) => target === planned.target)) return planned.target;
   }
@@ -851,7 +861,7 @@ function attachTarget(state: GameState, me: PlayerId, cardId: string): 'active' 
     turnFlags: { ...state.turnFlags, energyAttached: false },
     players: { ...state.players, [me]: { ...side, hand: [cardId] } },
   };
-  return attackerEnergy(probe, me, plan)?.target ?? 'active';
+  return attackerEnergy(probe, me, plan, undefined, spareEnergy(state, me))?.target ?? 'active';
 }
 
 /**
