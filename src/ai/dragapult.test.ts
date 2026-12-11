@@ -614,6 +614,8 @@ describe("Dragapult: the user's game, seed 70102", () => {
   it('plays Crispin before Budew retreats, then goes up into the Dragapult ex it armed (dpz-base 50)', () => {
     const board = [mon('Munkidori', [DARKNESS]), mon('Dragapult ex'), mon('Drakloak')];
     let state = game(mon('Budew'), board, [CRISPIN], []);
+    // (Not on the Psychic-weak Riolu: Munkidori's Mind Bend would Knock it Out and the Knock Out line takes that.)
+    state.players.player.active = mon('Mega Lucario ex');
     expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: CRISPIN });
     for (let i = 0; i < 12 && state.turn === 'bot' && !state.winner; i += 1) {
       const action = chooseAction(state, 'bot');
@@ -757,5 +759,28 @@ describe('Dragapult: game 814125276 (Garchomp, turns 11 and 13)', () => {
     state.players.player.active = mon('Mega Garchomp Z ex', [named('Neo Upper Energy')]);
     const plan = planFor(state, 'bot')!;
     expect(wantedSwap(state, 'bot', plan)).toBeNull();
+  });
+  it('Drakloak from the hand evolves the Active Dreepy that holds the Energy, not a Benched one (game 3177510966)', () => {
+    const state = game(
+      mon('Dreepy', [PSYCHIC, FIRE]),
+      [mon('Dreepy'), mon('Munkidori')],
+      [named('Drakloak')],
+      [],
+    );
+    const action = chooseAction(state, 'bot');
+    expect(action).toMatchObject({ type: 'Evolve', target: 'active' });
+  });
+
+  it('benches Fezandipiti ex to draw with the opponent on their last Prize and the Active falling anyway', () => {
+    let state = game(mon('Munkidori', [DARKNESS]), [mon('Drakloak')], [named('Fezandipiti ex')], []);
+    state.players.player.prizes = state.players.player.prizes.slice(0, 1);
+    state.players.player.active = mon('Mega Garchomp Z ex', [named('Neo Upper Energy')]);
+    state.players.player.discard = Array(11).fill(named('Dreepy'));
+    state.knockedOutTurn.bot = state.turnNumber - 1;
+    state = withHand(state, 'bot', [named('Fezandipiti ex'), ...Array(5).fill(named('Poké Pad'))]);
+    expect(chooseAction(state, 'bot')).toMatchObject({
+      type: 'PlayBasicToBench',
+      cardId: named('Fezandipiti ex'),
+    });
   });
 });

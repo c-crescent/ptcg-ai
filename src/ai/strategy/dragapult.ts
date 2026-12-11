@@ -86,6 +86,9 @@ export const dragapult: DeckStrategy = {
   // brings Phantom Dive first, and Dragapult ex only if it can attack (else a Supporter); Crispin takes the
   // missing type, then Psychic if Dragapult ex can be Knocked Out next turn, else Darkness with another
   // acceleration card in hand, else Psychic.
+  // The Knock Out search plays Crispin too: Phantom Dive's bench counters take the Prize the Boss's Orders + Jet Headbutt
+  // line took (game 3177510966 turn 8), and the 200 goes on top.
+  energyForKnockOut: true,
   keyAttack: {
     pokemon: 'Dragapult ex',
     attack: 'Phantom Dive',
@@ -264,6 +267,8 @@ export const dragapult: DeckStrategy = {
       // The only way past Battle Cage, which stops Phantom Dive's Bench counters.
       { card: 'Risky Ruins', when: { count: 'Battle Cage', in: 'remaining', of: 'opponent' } },
       { card: ['Dreepy', 'Drakloak'], when: { turn: { max: 3 } } },
+      // The user (game 3177510966 turn 2): Ultra Ball discarded Buddy-Buddy Poffin with one Dreepy in play.
+      { card: 'Buddy-Buddy Poffin', when: { all: [{ turn: { max: 3 } }, { settingUp: true }] } },
       { card: "Rosa's Encouragement" },
       { card: 'Crispin', when: { count: { kind: 'Basic Energy' }, in: 'deck' } },
       { card: { kind: 'Basic Energy' } },

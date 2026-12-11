@@ -2728,13 +2728,16 @@ function pickAction(state: GameState, me: PlayerId): Action {
   return finalAttack(state, me, plan);
 }
 
-/** An evolution from the hand onto a Benched Pokemon that adds a usable tutor Ability (see `tutors`), or null. */
+/** An evolution from the hand that adds a usable tutor Ability (see `tutors`), or null. */
 function tutorEvolution(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   const side = state.players[me];
   const count = tutors(state, me).length;
   for (const cardId of side.hand) {
     if (!CARD_DB[cardId].evolvesFrom || !CARD_DB[cardId].abilities?.length) continue;
-    for (let target = 0; target < side.bench.length; target += 1) {
+    // The Active too, ordered as the general evolve loop does (it holds the Energy; a Drakloak there is not lost to a
+    // hit a Dreepy survives no better).
+    const spots: ('active' | number)[] = ['active', ...side.bench.map((_, index) => index)];
+    for (const target of benchFirst(state, me, plan, cardId, spots)) {
       if (!canEvolve(state, me, cardId, target) || !mayEvolve(state, me, plan, cardId, target)) continue;
       if (!maySpend(state, me, plan, cardId)) continue;
       const evolve: Action = { type: 'Evolve', player: me, cardId, target };

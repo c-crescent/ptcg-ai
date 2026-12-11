@@ -4,6 +4,8 @@ import { other } from '../engine/actions';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { boardSlots, growsInto, isLateGame, isLiability } from './plan';
 import { benchCounterDamage } from './matchup';
+import { threatTo } from './threat';
+import { remainingHp } from '../engine/damage';
 import { givesUpTheGame } from './prizeMap';
 import { holds } from './conditions';
 import { gustTarget, purposesOf, settingUp } from './situation';
@@ -44,10 +46,11 @@ const NEEDS: Record<string, Need> = {
     return settingUp(state, me) && missing(setsUp);
   },
 
-  // Flip the Script draws 3 after a Knock Out: needed with a small hand (3 or fewer besides it).
+  // Flip the Script draws 3 after a Knock Out: needed with a small hand (3 or fewer besides it), or with the opponent on
+  // their last Prize (any Knock Out wins for them, so the 2-Prize liability costs nothing: the user, game 3177510966).
   'Fezandipiti ex': (state, me) =>
     state.knockedOutTurn[me] === state.turnNumber - 1 &&
-    state.players[me].hand.length - 1 <= 3 &&
+    (state.players[me].hand.length - 1 <= 3 || state.players[other(me)].prizes.length <= 1) &&
     state.players[me].deck.length > 0 &&
     !inPlayNamed(state, me, 'Fezandipiti ex'),
 
@@ -149,4 +152,20 @@ const mayExpose = (state: GameState, me: PlayerId, plan: DeckStrategy, card: Car
     state.players[me].bench.some((p) => (p.card.prizeValue ?? 1) >= (card.prizeValue ?? 1))) ||
   (abilityNeeded(state, me, plan, card.name) &&
     !givesUpTheGame(state, me, card, { draws: !!card.abilities?.length }) &&
-    !(plan.guardLastPrizes && state.players[other(me)].prizes.length <= (card.prizeValue ?? 1)));
+    // (Not when their last Prizes are in reach of the card: unless the Active falls to their next attack anyway, and
+    // any Knock Out ends it.)
+    !(
+      plan.guardLastPrizes &&
+      state.players[other(me)].prizes.length <= (card.prizeValue ?? 1) &&
+      !activeFalls(state, me)
+    ));
+
+/** Their next attack Knocks the Active Out, and its Prizes are all they need. */
+const activeFalls = (state: GameState, me: PlayerId): boolean => {
+  const { active } = state.players[me];
+  return (
+    !!active &&
+    state.players[other(me)].prizes.length <= (active.card.prizeValue ?? 1) &&
+    threatTo(state, me, active) >= remainingHp(active, state)
+  );
+};
