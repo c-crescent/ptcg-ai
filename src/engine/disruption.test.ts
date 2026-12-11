@@ -127,6 +127,8 @@ describe('The top of a deck', () => {
         ['Haxorus|Dragon Pulse', 3],
         ['Wo-Chien|Entangling Whip', 3],
         ['Salamence ex|Dragon Pulse', 2],
+        ['Gible|Dragon Pulse', 1],
+        ['Gabite|Dragon Pulse', 2],
       ] as [string, number][],
       (key, count) => {
         expect(me(attackWith(key)).deck).toHaveLength(20 - count);

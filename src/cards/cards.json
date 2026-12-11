@@ -21947,5 +21947,92 @@
       },
       { "name": "Darkness Fang", "cost": ["Darkness", "Colorless", "Colorless"], "damage": 60 }
     ]
+  },
+  {
+    "id": "M7-63",
+    "name": "Vibrava",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M7/M7_63_R_JP.png",
+    "hp": 90,
+    "type": "Dragon",
+    "retreat": 1,
+    "evolvesFrom": "Trapinch",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Trembling Wings",
+        "effect": "If you have this card in your hand, you may use this Ability once during your turn. If you do, discard this card, then look at the top card of your deck and put it back."
+      }
+    ],
+    "attacks": [{ "name": "Sand Spray", "cost": ["Fighting", "Colorless"], "damage": 60 }],
+    "text": "Trembling Wings: If you have this card in your hand, you may use this Ability once during your turn. If you do, discard this card, then look at the top card of your deck and put it back."
+  },
+  {
+    "id": "M7-65",
+    "name": "Gible",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M7/M7_65_R_JP.png",
+    "hp": 70,
+    "type": "Dragon",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Dragon Pulse",
+        "cost": ["Water", "Fighting"],
+        "damage": 40,
+        "text": "Discard the top card of your deck."
+      }
+    ]
+  },
+  {
+    "id": "M7-66",
+    "name": "Gabite",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M7/M7_66_R_JP.png",
+    "hp": 100,
+    "type": "Dragon",
+    "retreat": 1,
+    "evolvesFrom": "Gible",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Dragon Pulse",
+        "cost": ["Water", "Fighting"],
+        "damage": 90,
+        "text": "Discard the top 2 cards of your deck."
+      }
+    ]
+  },
+  {
+    "id": "M7-67",
+    "name": "Mega Garchomp Z ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M7/M7_67_R_JP.png",
+    "hp": 360,
+    "type": "Dragon",
+    "retreat": 1,
+    "evolvesFrom": "Gabite",
+    "prizeValue": 3,
+    "attacks": [
+      {
+        "name": "Dragon Avenger",
+        "cost": ["Water", "Fighting"],
+        "damage": 30,
+        "damageSuffix": "×",
+        "text": "This attack does 30 damage for each [N] Pokémon in your discard pile."
+      },
+      {
+        "name": "Sonic Edge",
+        "cost": ["Water", "Fighting", "Colorless"],
+        "damage": 240,
+        "text": "This attack's damage isn't affected by any effects on your opponent's Active Pokémon."
+      }
+    ],
+    "tags": ["Mega", "ex"]
   }
 ]

@@ -136,6 +136,10 @@ export const effects: EffectModule = {
     // ---- counting the discard pile ----
     'Ceruledge ex|Abyssal Flames': { damage: morePerCard(20, isEnergyCard) },
     'Lunala|Midnight Ray': { damage: morePerCard(20, isEnergyCard) },
+    // "This attack does 30 damage for each [N] Pokémon in your discard pile."
+    'Mega Garchomp Z ex|Dragon Avenger': {
+      damage: perCard(30, (card) => card.supertype === 'Pokemon' && card.type === 'Dragon'),
+    },
     'Dartrix|United Wings': { damage: perCard(20, hasAttack('United Wings')) },
     // "If you have 4 or more Pokémon that have the Hide 'n' Sneak Ability in your discard pile, 140 more damage."
     'Dhelmise|Vengeful Anchor': {

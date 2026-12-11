@@ -69,6 +69,7 @@ describe('damage that ignores Weakness, Resistance or effects', () => {
         // name, attack, damage with a -30 effect, weakness x2 (type of the attacker)
         ['Keldeo ex', 'Sonic Edge', 120, 240],
         ['Mega Starmie ex', 'Nebula Beam', 210, 210],
+        ['Mega Garchomp Z ex', 'Sonic Edge', 240, 480],
       ],
       (name, attackName, expected, withWeakness) => {
         const attacker = holder(name, attackName);

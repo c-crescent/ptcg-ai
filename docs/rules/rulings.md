@@ -797,3 +797,7 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 
 - An evolution out of the deck (Grand Tree, Salvatore) offers no such Ability (Heave-Ho Catcher, Psychic Draw);
   Rare Candy plays the card from the hand, so it does. Source: the Abilities' card text.
+
+## Unreleased Japanese cards (M7 Aura Seeker)
+
+- Vibrava M7 63, Trembling Wings ("if you have this card in your hand, you may use this Ability once during your turn; discard this card, then look at the top card of your deck and put it back"): each copy in hand is its own use, so several Vibrava can be discarded in one turn. Looking at the top card is not modelled (no hidden information in the engine). Owner decision 2026-12-11; text from limitlesstcg.com/cards/jp/M7/63.

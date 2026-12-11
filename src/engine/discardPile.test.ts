@@ -87,6 +87,13 @@ describe('damage from the discard pile', () => {
       () => 60,
     ],
     ['Kyogre|Riptide', [water, water, fire], [], () => 40],
+    // 30 for each [N] Pokémon: Gible and Gabite count, Solrock and the Item don't.
+    [
+      'Mega Garchomp Z ex|Dragon Avenger',
+      ids('Gible', 'Gabite', 'Solrock', 'Ultra Ball'),
+      ids('Gible'),
+      () => 60,
+    ],
   ];
   it('damage counted from the discard piles', () =>
     eachRow(rows, (key, mine, theirs, expected) => {

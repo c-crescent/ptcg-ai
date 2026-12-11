@@ -1,0 +1,119 @@
+{
+  "_comment": "Unreleased Japanese cards (Aura Seeker M7, out 2026-11-27) that Limitless' API and TCGdex don't have yet. Hand-written from limitlesstcg.com/cards/jp/M7/<n>; names and effect text are our own translation of the Japanese. Merged by scripts/build-card-data.mjs, so a refetch of data/cards.json can't drop them. Remove an entry once the official English card is in data/cards.json.",
+  "cards": [
+    {
+      "set": "M7",
+      "number": "63",
+      "name": "Vibrava",
+      "card_type": "pokemon",
+      "type": "dragon",
+      "hp": 90,
+      "stage": "stage1",
+      "regulation": "j",
+      "rarity": "c",
+      "attacks": [{ "name": "Sand Spray", "cost": "gf", "damage": "60", "effect": null }],
+      "ability_name": "Trembling Wings",
+      "ability_effect": "If you have this card in your hand, you may use this Ability once during your turn. If you do, discard this card, then look at the top card of your deck and put it back.",
+      "trait_name": null,
+      "trait_effect": null,
+      "effect": null,
+      "weakness": "none",
+      "resistance": "none",
+      "retreat": 1,
+      "image_url": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M7/M7_63_R_JP.png",
+      "evolveFrom": "Trapinch"
+    },
+    {
+      "set": "M7",
+      "number": "65",
+      "name": "Gible",
+      "card_type": "pokemon",
+      "type": "dragon",
+      "hp": 70,
+      "stage": "basic",
+      "regulation": "j",
+      "rarity": "c",
+      "attacks": [
+        {
+          "name": "Dragon Pulse",
+          "cost": "wf",
+          "damage": "40",
+          "effect": "Discard the top card of your deck."
+        }
+      ],
+      "ability_name": null,
+      "ability_effect": null,
+      "trait_name": null,
+      "trait_effect": null,
+      "effect": null,
+      "weakness": "none",
+      "resistance": "none",
+      "retreat": 1,
+      "image_url": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M7/M7_65_R_JP.png"
+    },
+    {
+      "set": "M7",
+      "number": "66",
+      "name": "Gabite",
+      "card_type": "pokemon",
+      "type": "dragon",
+      "hp": 100,
+      "stage": "stage1",
+      "regulation": "j",
+      "rarity": "c",
+      "attacks": [
+        {
+          "name": "Dragon Pulse",
+          "cost": "wf",
+          "damage": "90",
+          "effect": "Discard the top 2 cards of your deck."
+        }
+      ],
+      "ability_name": null,
+      "ability_effect": null,
+      "trait_name": null,
+      "trait_effect": null,
+      "effect": null,
+      "weakness": "none",
+      "resistance": "none",
+      "retreat": 1,
+      "image_url": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M7/M7_66_R_JP.png",
+      "evolveFrom": "Gible"
+    },
+    {
+      "set": "M7",
+      "number": "67",
+      "name": "Mega Garchomp Z ex",
+      "card_type": "pokemon",
+      "type": "dragon",
+      "hp": 360,
+      "stage": "stage2",
+      "regulation": "j",
+      "rarity": "rr",
+      "attacks": [
+        {
+          "name": "Dragon Avenger",
+          "cost": "wf",
+          "damage": "30×",
+          "effect": "This attack does 30 damage for each [N] Pokémon in your discard pile."
+        },
+        {
+          "name": "Sonic Edge",
+          "cost": "wfc",
+          "damage": "240",
+          "effect": "This attack's damage isn't affected by any effects on your opponent's Active Pokémon."
+        }
+      ],
+      "ability_name": null,
+      "ability_effect": null,
+      "trait_name": null,
+      "trait_effect": null,
+      "effect": null,
+      "weakness": "none",
+      "resistance": "none",
+      "retreat": 1,
+      "image_url": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M7/M7_67_R_JP.png",
+      "evolveFrom": "Gabite"
+    }
+  ]
+}

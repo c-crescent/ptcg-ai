@@ -272,6 +272,7 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
     expect(where(benchRule("Lillie's Clefairy ex")).sort()).toEqual([
       'Basic Box', // Raging Bolt ex is a Dragon
       'Dragapult',
+      'Mega Garchomp Z', // Mega Garchomp Z ex is a Dragon
       'Mega Lucario',
       'Slowking',
     ]);

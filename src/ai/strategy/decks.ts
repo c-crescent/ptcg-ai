@@ -31,6 +31,11 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
     board: [],
     attackers: { main: [], secondary: [] },
   },
+  {
+    deck: 'Mega Garchomp Z',
+    board: [],
+    attackers: { main: [], secondary: [] },
+  },
   megaExcadrill,
   megaLopunny,
   megaLucario,

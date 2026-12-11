@@ -503,6 +503,22 @@ const isColorlessMegaEx = (pokemon: PokemonInPlay): boolean =>
   hasTag(pokemon.card, 'Mega') && hasTag(pokemon.card, 'ex') && pokemon.card.type === 'Colorless';
 
 export const HAND_ABILITIES: Record<string, HandAbilityImplementation> = {
+  // Vibrava (M7): "If you have this card in your hand, you may use this Ability once during your turn. If you do, discard
+  // this card, then look at the top card of your deck and put it back." Each copy is its own use (owner ruling,
+  // docs/rules/rulings.md). Looking at the top card changes nothing in the engine, so only the discard is modelled.
+  'Vibrava|Trembling Wings': {
+    unavailable: () => null,
+    use: (state, player, cardId) => {
+      const owner = state.players[player];
+      owner.hand.splice(owner.hand.indexOf(cardId), 1);
+      owner.discard.push(cardId);
+      log(
+        state,
+        `${player} used Trembling Wings, discarded ${CARD_DB[cardId].name} and looked at the top card of their deck.`,
+      );
+      noteAbilityUsed(state, player, 'Trembling Wings', null);
+    },
+  },
   // Talonflame ex: "...if this Pokemon is in your hand, and if you have any [C] Mega Evolution
   // Pokemon ex in play, you may use this Ability. Put this Pokemon onto your Bench."
   'Talonflame ex|Excited Dive': {

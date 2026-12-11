@@ -1,0 +1,26 @@
+Pokémon: 27
+4 Gible M7 65
+4 Gabite M7 66
+3 Mega Garchomp Z ex M7 67
+4 Dreepy TWM 128
+4 Drakloak TWM 129
+1 Dragapult ex TWM 130
+4 Vibrava M7 63
+3 Tatsugiri TWM 131
+
+Trainer: 26
+4 Lillie's Determination MEG 119
+2 Gwynn PBL 78
+2 Boss's Orders MEG 114
+1 Crispin SCR 133
+1 Rosa's Encouragement POR 84
+4 Buddy-Buddy Poffin TEF 144
+4 Poké Pad POR 81
+4 Ultra Ball MEG 131
+2 Rare Candy MEG 125
+2 Prism Tower CRI 80
+
+Energy: 7
+3 Water Energy MEE 11
+3 Fighting Energy MEE 14
+1 Neo Upper Energy TEF 162

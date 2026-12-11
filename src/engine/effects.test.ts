@@ -452,3 +452,23 @@ describe('Excited Dive (an Ability used from the hand)', () => {
     });
   });
 });
+
+describe('Trembling Wings (Vibrava, an Ability used from the hand)', () => {
+  const vibrava = card('Vibrava', 'Sand Spray');
+  const use = (state: GameState) =>
+    applyAction(state, { type: 'UseAbilityFromHand', player: 'player', cardId: vibrava.id });
+
+  it('discards the Vibrava from the hand with no prompt, once per copy, only on your turn', () => {
+    const state = withHand(turnState(['x', 'y']), 'player', [vibrava.id, vibrava.id]);
+    const once = use(state);
+    expect(once.players.player.hand).toEqual([vibrava.id]);
+    expect(once.players.player.discard).toEqual([vibrava.id]);
+    expect(once.players.player.deck).toEqual(['x', 'y']); // looking at the top card changes nothing
+    expect(once.log.at(-1)).toContain('used Trembling Wings');
+    expect(once.pendingChoice).toBeNull();
+    expect(use(once).players.player.hand).toEqual([]);
+    expect(
+      applyAction(state, { type: 'UseAbilityFromHand', player: 'bot', cardId: vibrava.id }),
+    ).toBe(state);
+  });
+});

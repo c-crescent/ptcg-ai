@@ -158,6 +158,7 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     Crispin: ['energy', 'search'],
     "Janine's Secret Art": ['energy'],
     Cyrano: ['search'],
+    Gwynn: ['draw'],
     "Ciphermaniac's Codebreaking": ['search'],
     Judge: ['shuffleDraw', 'disruption'],
     'Ultra Ball': ['search'],

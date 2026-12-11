@@ -220,6 +220,8 @@ export const effects: EffectModule = {
     // ---- Discard the top of your own deck ----
     ...each(['Haxorus|Dragon Pulse', 'Wo-Chien|Entangling Whip'], { after: millMine(3) }),
     'Salamence ex|Dragon Pulse': { after: millMine(2) },
+    'Gible|Dragon Pulse': { after: millMine(1) },
+    'Gabite|Dragon Pulse': { after: millMine(2) },
     'Mega Abomasnow ex|Hammer-lanche': {
       // Discard the top 6 first: 100 for each Basic [W] Energy card among them.
       before: (ctx) => {

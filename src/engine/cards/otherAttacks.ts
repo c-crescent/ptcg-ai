@@ -31,7 +31,10 @@ function stripDefenderTools({ state, player, opponent, attacker, defender }: Att
   if (defender.tools.length === 0) return;
   if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) return;
   state.players[opponent].discard.push(...defender.tools);
-  log(state, `${defender.card.name}: ${defender.tools.map((id) => CARD_DB[id].name).join(', ')} was discarded.`);
+  log(
+    state,
+    `${defender.card.name}: ${defender.tools.map((id) => CARD_DB[id].name).join(', ')} was discarded.`,
+  );
   defender.tools = [];
 }
 
@@ -66,6 +69,7 @@ export const effects: EffectModule = {
         'Keldeo ex|Sonic Edge',
         'Koraidon|Shred',
         'Manectric|Sonic Edge',
+        'Mega Garchomp Z ex|Sonic Edge',
         'Tatsugiri ex|Surprise Pump',
         'Thundurus|Thunderous Edge',
         'Veluza|Sonic Edge',

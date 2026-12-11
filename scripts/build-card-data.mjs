@@ -7,6 +7,7 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, 'data/cards.json');
+const UNRELEASED = path.join(ROOT, 'data/unreleased-jp.json');
 const EXTRAS = path.join(ROOT, 'data/card-extras.json');
 const OUT = path.join(ROOT, 'src/cards/cards.json');
 
@@ -171,6 +172,19 @@ try {
   extras = JSON.parse(await readFile(EXTRAS, 'utf8'));
 } catch {
   console.warn('No data/card-extras.json: evolvesFrom and TCGdex abilities will be missing.');
+}
+// Hand-written cards not released outside Japan yet (see the comment in the file). Their
+// `evolveFrom` stands in for the TCGdex extra, and a card already in cards.json wins.
+try {
+  const { cards: unreleased } = JSON.parse(await readFile(UNRELEASED, 'utf8'));
+  for (const { evolveFrom, ...card } of unreleased) {
+    const key = `${card.set}-${card.number}`;
+    if (raw.some((known) => `${known.set}-${known.number}` === key)) continue;
+    raw.push(card);
+    if (evolveFrom) extras[key] = { ...extras[key], evolveFrom };
+  }
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
 }
 
 const cards = raw.map((card) => {
