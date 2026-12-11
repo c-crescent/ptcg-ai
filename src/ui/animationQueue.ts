@@ -78,7 +78,12 @@ function flush() {
       items[index].order === first.order &&
       items[index].group === first.group
     ) {
-      items[index].start(t - now);
+      try {
+        items[index].start(t - now);
+      } catch (error) {
+        // One broken animation must not leave the queue busy for good: prompts would never appear.
+        console.error(error);
+      }
       longest = Math.max(longest, items[index].duration);
       index += 1;
     }
@@ -86,13 +91,20 @@ function flush() {
   }
   cursor = t;
   setBusy(true);
+  arm();
+}
+
+/** Free the queue once its last step is over; a timer that fires early (or while a batch waits) tries again. */
+function arm() {
   if (timer) clearTimeout(timer);
   timer = setTimeout(
     () => {
       timer = null;
-      if (batch.length === 0 && performance.now() >= cursor - 2) setBusy(false);
+      if (batch.length > 0) return; // its flush arms the timer again
+      if (performance.now() >= cursor - 2) setBusy(false);
+      else arm();
     },
-    Math.max(0, cursor - now) + 20,
+    Math.max(0, cursor - performance.now()) + 20,
   );
 }
 
