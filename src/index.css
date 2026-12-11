@@ -575,10 +575,10 @@ body {
   animation: status-ring 0.8s ease-out 2 both;
 }
 .anim-coin {
-  animation: coin-toss 2.8s ease-in-out both;
+  animation: coin-toss 1.8s ease-in-out both;
 }
 .anim-coin-result {
-  animation: coin-result 2.8s ease-out both;
+  animation: coin-result 1.8s ease-out both;
 }
 .anim-banner {
   animation: banner 1.1s ease-in-out both;

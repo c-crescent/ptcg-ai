@@ -1393,8 +1393,8 @@ interface GhostSnapshotEntry {
   owner?: PlayerId;
 }
 
-/** How long a coin toss lasts, the result resting in view for the last second or so (see `coin-toss` in index.css). */
-const COIN_MS = 2900;
+/** How long a coin toss lasts, the result resting in view for the last 0.8s (see `coin-toss` in index.css). */
+const COIN_MS = 1900;
 
 /** A spinning coin with its result underneath (card effects, confusion, and the coin flip that opens a game). */
 function CoinToss({
