@@ -174,6 +174,7 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     "Janine's Secret Art": ['energy'],
     Cyrano: ['search'],
     Gwynn: ['draw'],
+    "Explorer's Guidance": ['draw'],
     "Ciphermaniac's Codebreaking": ['search'],
     Judge: ['shuffleDraw', 'disruption'],
     'Ultra Ball': ['search'],
@@ -182,6 +183,8 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     "Lillie's Determination": ['shuffleDraw'],
     "Rosa's Encouragement": ['energy'],
     'Crushing Hammer': ['disruption'],
+    // Throws cards from the deck away: the bot holds it (BOT_HOLDS), so it does none of these.
+    'Brilliant Blender': [],
     "Lana's Aid": ['recovery'],
     "Team Rocket's Petrel": ['search'],
     "Team Rocket's Proton": ['search'],
