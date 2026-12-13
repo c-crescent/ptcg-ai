@@ -329,6 +329,59 @@ describe('Dragapult: 30 games read vs Mega Lucario (2026-12-13)', () => {
     );
     expect(first(state)).toMatchObject({ type: 'UseTrainer' });
   });
+
+  it('a stuck Active keeps the attachment for the retreat until Unfair Stamp has drawn (seed 6001)', () => {
+    const state = game(
+      mon('Munkidori'),
+      [mon('Drakloak', [FIRE, PSYCHIC]), mon('Drakloak', [PSYCHIC])],
+      [FIRE, named('Unfair Stamp')],
+      [],
+    );
+    state.knockedOutTurn.bot = state.turnNumber - 1;
+    let next = state;
+    let action = first(next);
+    for (let step = 0; step < 8 && action.type !== 'UseTrainer' && action.type !== 'AttachEnergy'; step += 1) {
+      next = applyAction(next, action);
+      action = first(next);
+    }
+    expect(action).toMatchObject({ type: 'UseTrainer' });
+  });
+
+  it('a stuck Active is then paid for and the Dragapult ex behind it dives (seed 6001)', () => {
+    let next = game(
+      mon('Munkidori'),
+      [mon('Dragapult ex', [FIRE, PSYCHIC]), mon('Dreepy')],
+      [DARKNESS],
+      [],
+    );
+    for (let step = 0; step < 8; step += 1) {
+      const action = first(next);
+      if (action.type === 'Attack') {
+        expect(action.attackIndex).toBe(1);
+        return;
+      }
+      next = applyAction(next, action);
+    }
+    throw new Error('no attack');
+  });
+
+  it('Darkness is not thrown on a Pokemon that cannot use it before a shuffle (seeds 6005, 6010)', () => {
+    const state = game(dunsparce(), [mon('Dreepy')], [DARKNESS, named("Lillie's Determination")], []);
+    expect(first(state)).toMatchObject({ type: 'UseTrainer' });
+  });
+
+  it('Munkidori keeps its Darkness and pays the retreat with Psychic (seed 6017)', () => {
+    const state = game(mon('Munkidori', [DARKNESS, PSYCHIC]), [mon('Dreepy')], [], []);
+    const paid = payRetreat(state, { type: 'Retreat', player: 'bot', benchIndex: 0 });
+    expect(paid).toMatchObject({ discardEnergy: [1] });
+  });
+
+  it('after a Supporter, Meowth ex waits for next turn unless the Active would be alone', () => {
+    const MEOWTH = named('Meowth ex');
+    const state = game(mon('Budew'), [mon('Dreepy')], [MEOWTH], []);
+    state.turnFlags.supporterPlayed = true;
+    expect(first(state).type).not.toBe('PlayBasicToBench');
+  });
 });
 
 describe('Dragapult: the starting Active', () => {

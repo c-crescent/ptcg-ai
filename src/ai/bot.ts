@@ -1507,7 +1507,9 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     state.phase === 'main' &&
     // (On the game's first turn there is no Supporter to use what it fetches: see the end of the turn.)
     (state.turnNumber === 1 ||
-      (player.bench.length > 0 && !abilityNeeded(state, me, plan, CARD_DB[id].name)));
+      // (Nor after the turn's Supporter: next turn it can be benched and what it fetches used at once.)
+      (player.bench.length > 0 &&
+        (state.turnFlags.supporterPlayed || !abilityNeeded(state, me, plan, CARD_DB[id].name))));
   const allowed = basics.filter(
     (id) =>
       mayBench(state, me, plan, CARD_DB[id]) &&
@@ -2329,6 +2331,12 @@ const BOT_SKIPS_STADIUM = new Set([
 const isKeyEnergy = (plan: DeckStrategy | null, cardId: string): boolean =>
   !!plan?.keyAttack && keyEnergy(plan, cardId);
 
+/** Whether the plan reserves this Energy for that Pokemon. */
+const keptFor = (plan: DeckStrategy | null, cardId: string, pokemonId: string): boolean =>
+  reservations(plan).some(
+    (rule) => matches(plan!, rule.card!, cardId) && matches(plan!, rule.to, pokemonId),
+  );
+
 export function payRetreat(state: GameState, action: Action & { type: 'Retreat' }): Action {
   const active = state.players[action.player].active;
   if (!active) return action;
@@ -2337,6 +2345,8 @@ export function payRetreat(state: GameState, action: Action & { type: 'Retreat' 
   // (An Energy the deck's key attack needs goes last: a Fire or Psychic paid is a Phantom Dive short.)
   const plan = planFor(state, action.player);
   const rank = (cardId: string) => {
+    // One the plan keeps on this Pokemon (Darkness on Munkidori, for Adrena-Brain) goes after any other.
+    if (keptFor(plan, cardId, active.card.id)) return 6;
     const key = isKeyEnergy(plan, cardId) ? 3 : 0;
     if (!isBasicEnergy(cardId)) return key + 2;
     return key + (isBasicEnergyOfType(cardId, 'Psychic') ? 0 : 1);
@@ -2888,6 +2898,9 @@ function unwasted(
   // A key attack's Energy on a Pokemon that never uses it is lost for good: better shuffled back.
   const holder = target === 'active' ? active : bench[target];
   if (!toRetreat && offType(state, plan, holder, cardId)) return null;
+  // Nor one the plan reserves (Darkness) onto a Pokemon it isn't for: shuffled back, it can still reach its user.
+  const reserved = reservations(plan).some((rule) => matches(plan, rule.card!, cardId));
+  if (!toRetreat && reserved && !keptFor(plan, cardId, holder.card.id)) return null;
   const attach: Action = { type: 'AttachEnergy', player: me, cardId, target };
   return applyAction(state, attach) === state ? null : attach;
 }

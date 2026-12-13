@@ -506,6 +506,18 @@ export function attachAfterDraw(state: GameState, me: PlayerId, plan: DeckStrate
           : [],
     );
   const isEnergy = (id: string) => CARD_DB[id].supertype === 'Energy';
+  // A stuck Active one short of its retreat, with a key attacker paid for behind it: the attachment waits to pay the
+  // retreat once the draw has found the rest (seed 6001: Fire went on a second Drakloak, then Unfair Stamp drew two
+  // Dragapult ex and no Energy was left to bring one up).
+  const stuck =
+    !!active &&
+    retreatCostOf(state, me, active).cost - energyOn(state, active).length === 1 &&
+    deck.some(isEnergy) &&
+    candidates.some(
+      (pokemon) =>
+        pokemon.instanceId !== active.instanceId && keyShort(state, me, plan, [], pokemon) === 0,
+    );
+  if (stuck) return true;
   return candidates.some(
     (pokemon) =>
       keyShort(state, me, plan, [], pokemon) === 1 &&
