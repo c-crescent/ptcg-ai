@@ -142,6 +142,7 @@ export const dragapult: DeckStrategy = {
           {
             all: [
               { turn: { max: 2 } },
+              { openingTurn: false },
               { settingUp: true },
               { not: { count: "Lillie's Determination", in: 'hand' } },
               { count: "Lillie's Determination", in: 'deck' },
@@ -282,6 +283,7 @@ export const dragapult: DeckStrategy = {
         when: {
           all: [
             { turn: { max: 2 } },
+            { openingTurn: false },
             { settingUp: true },
             { not: { count: "Lillie's Determination", in: 'hand' } },
             { count: "Lillie's Determination", in: 'deck' },

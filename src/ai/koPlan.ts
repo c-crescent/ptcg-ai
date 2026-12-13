@@ -82,6 +82,18 @@ const spots = (state: GameState, me: PlayerId): Target[] => [
   ...state.players[me].bench.map((_, index) => index),
 ];
 
+/** Every spot, the ones an `attach` rule reserves this Energy for first: of equal lines the first found is played. */
+function reservedFirst(state: GameState, me: PlayerId, cardId: string): Target[] {
+  const plan = planFor(state, me)!;
+  const rules = reservations(plan).filter((rule) => matches(plan, rule.card!, cardId));
+  const side = state.players[me];
+  const wanted = (target: Target) => {
+    const pokemon = target === 'active' ? side.active! : side.bench[target];
+    return Number(rules.some((rule) => matches(plan, rule.to, pokemon.card.id)));
+  };
+  return spots(state, me).sort((a, b) => wanted(b) - wanted(a));
+}
+
 /** Where the turn's Energy is tried, in order: a `manualAttach` deck's attackers first (see `spare`), then the rest. */
 function preferred(state: GameState, me: PlayerId): Target[] {
   const spare = planFor(state, me)?.manualAttach?.spare ?? [];
@@ -141,7 +153,7 @@ function crispined<T extends Position>(position: T, me: PlayerId): T[] {
       found.push({ ...position, state: held, steps, cost: position.cost + 1.2 });
     }
     held.pendingAttach?.cards.forEach((id, index) => {
-      for (const target of spots(held, me)) {
+      for (const target of reservedFirst(held, me, id)) {
         const key = `${id}|${target}`;
         if (state.turnFlags.energyAttached && tried.has(key)) continue;
         tried.add(key);

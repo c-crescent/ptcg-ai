@@ -856,7 +856,11 @@ function attachTarget(state: GameState, me: PlayerId, cardId: string): 'active' 
     turnFlags: { ...state.turnFlags, energyAttached: false },
     players: { ...state.players, [me]: { ...side, hand: [cardId] } },
   };
-  return attackerEnergy(probe, me, plan, undefined, spareEnergy(state, me))?.target ?? 'active';
+  const wanted = attackerEnergy(probe, me, plan, undefined, spareEnergy(state, me));
+  if (wanted) return wanted.target;
+  // One no attack asks for (Darkness) goes where the plan's `attach` rules want it.
+  const ruled = energyByRule(probe, me, plan);
+  return ruled?.type === 'AttachEnergy' ? ruled.target : 'active';
 }
 
 /**
@@ -1501,8 +1505,9 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const spent = (id: string) =>
     CARD_DB[id].name === 'Meowth ex' &&
     state.phase === 'main' &&
-    player.bench.length > 0 &&
-    !abilityNeeded(state, me, plan, CARD_DB[id].name);
+    // (On the game's first turn there is no Supporter to use what it fetches: see the end of the turn.)
+    (state.turnNumber === 1 ||
+      (player.bench.length > 0 && !abilityNeeded(state, me, plan, CARD_DB[id].name)));
   const allowed = basics.filter(
     (id) =>
       mayBench(state, me, plan, CARD_DB[id]) &&
@@ -1545,6 +1550,8 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   if (!found && player.bench.length === 0 && state.phase === 'main') {
     return basics
       .filter((id) => !boxHolds(state, me, plan, CARD_DB[id].name))
+      // (The first turn's cover waits for the end of the turn: a Poffin may fill the Bench first.)
+      .filter((id) => state.turnNumber !== 1 || CARD_DB[id].name !== 'Meowth ex')
       .sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0];
   }
   return found;
@@ -2808,6 +2815,13 @@ function finalAttack(state: GameState, me: PlayerId, plan: DeckStrategy | null):
     }
   }
 
+  // The first turn's last move: Meowth ex held back above goes down when the Active would be alone.
+  const cover =
+    state.turnNumber === 1 && state.players[me].bench.length === 0
+      ? state.players[me].hand.find((id) => CARD_DB[id].name === 'Meowth ex')
+      : undefined;
+  if (cover) return { type: 'PlayBasicToBench', player: me, cardId: cover };
+
   return { type: 'EndTurn', player: me };
 }
 
@@ -2871,6 +2885,9 @@ function unwasted(
     threatTo(state, me, active) < remainingHp(active, state);
   if (!toRetreat && !shuffling) return null;
   const target = toRetreat ? 'active' : (keeper ?? 'active');
+  // A key attack's Energy on a Pokemon that never uses it is lost for good: better shuffled back.
+  const holder = target === 'active' ? active : bench[target];
+  if (!toRetreat && offType(state, plan, holder, cardId)) return null;
   const attach: Action = { type: 'AttachEnergy', player: me, cardId, target };
   return applyAction(state, attach) === state ? null : attach;
 }

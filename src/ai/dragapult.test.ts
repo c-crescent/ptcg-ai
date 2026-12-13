@@ -278,6 +278,59 @@ describe('Dragapult: Crispin for a Benched Dragapult ex the Active can retreat i
   });
 });
 
+describe('Dragapult: 30 games read vs Mega Lucario (2026-12-13)', () => {
+  const first = (state: GameState) => chooseAction(state, 'bot');
+  // The deck's printing, which retreats for free.
+  const dunsparce = () =>
+    makeMon(CARD_DB[deckOf('Dragapult').find((id) => CARD_DB[id].name === 'Dunsparce')!], {
+      turnPlayed: 0,
+    });
+
+  it('the last Drakloak, on the Bench, evolves to retreat in and Phantom Dive (seed 5016)', () => {
+    const state = game(
+      dunsparce(),
+      [mon('Drakloak', [FIRE, PSYCHIC]), mon('Dreepy')],
+      [named('Dragapult ex')],
+      [],
+    );
+    let next = state;
+    for (let step = 0; step < 8; step += 1) {
+      const action = first(next);
+      if (action.type === 'Attack') {
+        expect(action.attackIndex).toBe(1);
+        return;
+      }
+      next = applyAction(next, action);
+    }
+    throw new Error('no attack');
+  });
+
+  it('Meowth ex waits out the first turn, unless the Active would be alone (seeds 5018, 5022, 5028)', () => {
+    const MEOWTH = named('Meowth ex');
+    const benched = game(mon('Budew'), [mon('Dreepy')], [MEOWTH], []);
+    benched.turnNumber = 1;
+    expect(first(benched)).toMatchObject({ type: 'EndTurn' });
+    const alone = game(mon('Budew'), [], [MEOWTH], []);
+    alone.turnNumber = 1;
+    expect(first(alone)).toMatchObject({ type: 'PlayBasicToBench', cardId: MEOWTH });
+    // With a Poffin to fill the Bench, it goes first and Meowth ex stays in hand.
+    const poffin = named('Buddy-Buddy Poffin');
+    const filled = game(mon('Budew'), [], [MEOWTH, poffin], []);
+    filled.turnNumber = 1;
+    expect(first(filled)).toMatchObject({ type: 'UseTrainer', cardId: poffin });
+  });
+
+  it("no Fire onto a Pokemon that can't use it before Lillie's Determination (seeds 5004, 5011, 5021)", () => {
+    const state = game(
+      dunsparce(),
+      [mon('Munkidori')],
+      [FIRE, named("Lillie's Determination")],
+      [],
+    );
+    expect(first(state)).toMatchObject({ type: 'UseTrainer' });
+  });
+});
+
 describe('Dragapult: the starting Active', () => {
   const active = (opponent: string) => {
     let state = createInitialState(7, {

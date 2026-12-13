@@ -316,7 +316,15 @@ export function keyEvolutionAllowed(
   }
   // Option 2 (the user's): only the last drawing Pokemon (Drakloak) is held back; with another left, evolve.
   if (another) return true;
-  if (target !== 'active' || !active) return false;
+  if (target !== 'active') {
+    // The Benched one too, when the Active can retreat into it (and isn't a key attacker itself).
+    return (
+      active?.card.name !== plan.keyAttack.pokemon &&
+      retreatUnavailableReason(state, me, target) === null &&
+      keyAttackThisTurn(state, me, plan, { ...bench[target], card: CARD_DB[cardId] })
+    );
+  }
+  if (!active) return false;
   if (saved) return true;
   return keyAttackThisTurn(state, me, plan, { ...active, card: CARD_DB[cardId] });
 }

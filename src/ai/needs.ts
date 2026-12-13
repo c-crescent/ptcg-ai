@@ -80,6 +80,7 @@ export function meowthWorthFetching(state: GameState, me: PlayerId): boolean {
     (id) => CARD_DB[id].supertype === 'Pokemon' && !CARD_DB[id].evolvesFrom,
   );
   return (
+    state.turnNumber !== 1 &&
     settingUp(state, me) &&
     !inPlayNamed(state, me, 'Meowth ex') &&
     !hand.some((id) => CARD_DB[id].name === 'Meowth ex') &&
