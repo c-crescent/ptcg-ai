@@ -306,6 +306,27 @@ function otherScore(state: GameState, me: PlayerId, cardId: string): number {
   return 200 + (trainerPriority(state, me, cardId, false) ?? 9) + (held ? 20 : 0);
 }
 
+/** A search Item not worth taking: the deck holds nothing it finds, or it is dead, so it would sit in the hand. */
+function uselessSearch(state: GameState, me: PlayerId, plan: DeckStrategy, cardId: string) {
+  const card = CARD_DB[cardId];
+  // (The text: Rare Candy is tagged a search and finds nothing.)
+  if (!card.subtypes?.includes('Item') || !/search your deck/i.test(card.text ?? '')) return false;
+  if (isDeadCard(state, me, plan, card)) return true;
+  const players = { ...state.players, [me]: { ...state.players[me], hand: [cardId] } };
+  const after = applyAction(
+    { ...state, pendingSearch: null, pendingChoice: null, playZone: null, players },
+    { type: 'UseTrainer', player: me, cardId },
+  );
+  const search = after.pendingSearch;
+  if (!search) return false;
+  // (Onto a Bench with someone on it: only a Pokemon the board has a place for, or the bot keeps the Item in hand.)
+  const onto = search.destination === 'bench' && state.players[me].bench.length > 0 && plan.board;
+  const slots = onto ? boardSlots(plan, state, me) : null;
+  return !searchChoices(after, search).some(
+    (c) => c.valid && (!slots || boardWant(slots, CARD_DB[c.cardId]) !== null),
+  );
+}
+
 /**
  * How much a plan wants a searched card (lower first): what the board is missing, then attackers, then cards
  * that aren't Pokemon, then other Pokemon; a liability late in the game last.
@@ -338,7 +359,7 @@ function searchScore(
       matches(plan, entry.card, cardId) &&
       holds(state, me, plan, entry.when),
   );
-  if (refused) return 600;
+  if (refused || (toHand && uselessSearch(state, me, plan, cardId))) return 600;
   // What the plan puts even before the card the turn is waiting on (Genesect ex, for Brock's Scouting).
   const first = (plan.priorities?.search ?? []).findIndex(
     (entry) =>
@@ -366,10 +387,12 @@ function searchScore(
   // evolves from is in play or in hand: otherwise the Basics come first and the evolution has nowhere to go.
   const side = state.players[me];
   const base = card.evolvesFrom;
-  const hasBase =
-    !!base &&
-    (side.hand.some((id) => CARD_DB[id].name === base) ||
-      [side.active, ...side.bench].some((p) => p?.card.name === base));
+  // (One Gible takes one Gabite: with a Gabite already held, the next find is a second Gible.)
+  const bases = !base
+    ? 0
+    : side.hand.filter((id) => CARD_DB[id].name === base).length +
+      [side.active, ...side.bench].filter((p) => p?.card.name === base).length;
+  const hasBase = bases > side.hand.filter((id) => CARD_DB[id].name === card.name).length + copy;
   if (toHand && (hasBase || (byAbility && base)) && plan.evolutionSearch) {
     const have =
       side.hand.filter((id) => CARD_DB[id].name === card.name).length +
@@ -398,9 +421,11 @@ function searchScore(
       count(card.name) +
       copy +
       [side.active, ...side.bench].filter((p) => p?.card.name === card.name).length;
-    const place = plan.evolutionSearch.findIndex(
-      (name) => preEvolutions(name)[0] === card.name && count(name) > bases,
-    );
+    // (A tutor Ability takes the next evolution first; an Item's find should be one that can be played.)
+    const place = plan.evolutionSearch.findIndex((name) => {
+      const waiting = preEvolutions(name)[0] === card.name ? count(name) : 0;
+      return waiting > bases || (!byAbility && waiting > 0 && waiting === bases);
+    });
     if (place >= 0) return place - 200;
   }
   // An Energy for the turn's attachment, with none in hand, just behind the first board pieces (`energyAfterBoard`).

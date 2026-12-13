@@ -110,6 +110,29 @@ describe("Cynthia's Garchomp: Team Rocket's Petrel", () => {
     // Also with room on the Bench while setting up: the Garchomp ex attacks before Poffin (gc-luc-0 game 9, turn 8).
     expect(petrelTakes(0, 0, 'Mega Lucario', ["Cynthia's Roselia"])).toBe('Fighting Gong');
   });
+  it('passes over an Item with nothing to find, and a Poffin with no one to bench (Mega Rayquaza games 20 and 25)', () => {
+    const without = (names: string[], extra: string[]) => {
+      const state = game("Cynthia's Garchomp ex", extra, ["Team Rocket's Petrel"]);
+      state.players.bot.deck = state.players.bot.deck.filter(
+        (id) => !names.includes(CARD_DB[id].name),
+      );
+      const searching = applyAction(state, {
+        type: 'UseTrainer',
+        player: 'bot',
+        cardId: state.players.bot.hand[0],
+      });
+      const action = chooseAction(searching, 'bot');
+      return action.type === 'ResolveSearch'
+        ? CARD_DB[searching.players.bot.deck[action.picks[0]]].name
+        : action.type;
+    };
+    // (No Basic Fighting Energy or Fighting Basic left for Fighting Gong.)
+    expect(without(['Fighting Energy', "Cynthia's Gible"], [])).not.toBe('Fighting Gong');
+    // (Poffin finds only Budew: the board has no place for it.)
+    expect(
+      without(["Cynthia's Gible", "Cynthia's Roselia", "Cynthia's Spiritomb"], ["Cynthia's Gabite"]),
+    ).not.toBe('Buddy-Buddy Poffin');
+  });
   it("takes Power Weight against Mega Excadrill's one-hit Knock Out of Garchomp ex", () => {
     expect(petrelTakes(1, 0, 'Mega Excadrill')).toBe("Cynthia's Power Weight");
   });
@@ -191,6 +214,20 @@ describe("Cynthia's Garchomp: a lone Basic", () => {
     const action = chooseAction(state, 'bot');
     expect(action.type === 'UseTrainer' && CARD_DB[action.cardId].name).toBe('Poké Pad');
     const searching = applyAction(state, action);
+    const pick = chooseAction(searching, 'bot');
+    const picks = pick.type === 'ResolveSearch' ? pick.picks : [];
+    expect(picks.map((i) => CARD_DB[searching.players.bot.deck[i]].name)).toEqual([
+      "Cynthia's Gible",
+    ]);
+  });
+});
+
+describe("Cynthia's Garchomp: Poké Pad", () => {
+  it('takes a second Gible, not a second Gabite for the one Gible (Mega Rayquaza game 1, turn 2)', () => {
+    const state = game("Cynthia's Gible", ["Cynthia's Roselia"], ['Poké Pad', "Cynthia's Gabite"]);
+    state.players.bot.active!.turnPlayed = state.turnNumber;
+    const pad = state.players.bot.hand[0];
+    const searching = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: pad });
     const pick = chooseAction(searching, 'bot');
     const picks = pick.type === 'ResolveSearch' ? pick.picks : [];
     expect(picks.map((i) => CARD_DB[searching.players.bot.deck[i]].name)).toEqual([

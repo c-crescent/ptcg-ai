@@ -37,3 +37,16 @@ Orders in hand, and takes no Prize), per 300 games vs Mega Lucario: 27 → 14 af
 games. Left: Boss's Orders on Lunatone, Solrock or Shaymin, which `gustTarget` doesn't spend on 1 Prize from a
 Pokemon that doesn't evolve. A Neo Upper Energy under Genesect's ACE Nullifier (with a Tool) can't be attached,
 so those turns aren't misses.
+
+## vs Mega Rayquaza (2026-12-13)
+
+30 games read (seeds 7000–7029, 15 lost), then a paired 300-game batch (seed 1000): 46.3 → 47.3 (+1.0 ± 0.9; 5 games
+turned to wins, 2 to losses). Both fixes are shared bot code (`bot.ts` `searchScore`).
+
+- A search passes over a search Item with nothing it would use: nothing to find in the deck, dead, or only Pokémon the
+  board has no place for. Petrel fetched Fighting Gong with no Fighting Energy or Gible left (game 25, turn 12) and a
+  Poffin it then held (game 28, turn 9: now Switch, and Corkscrew Dive).
+- One Gible takes one Gabite: with a Gabite already held, Poké Pad takes a second Gible (game 1, turn 2).
+
+Seen once, not fixed: Judge shuffled away a Rare Candy and Garchomp ex with the Gible for them just benched (game 0,
+turn 9). Most other losses: Talon Hunt on Gible and Gabite, and turns with no Energy to attach.
