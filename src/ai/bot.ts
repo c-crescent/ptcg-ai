@@ -62,6 +62,7 @@ import {
   stepAside,
 } from './handAttack';
 import { savedByHealing, threatNextTurn, threatTo } from './threat';
+import { refrainDump, refrainHoldsDraw } from './refrain';
 import { remainingHp } from '../engine/damage';
 import {
   abilitiesActive,
@@ -2321,6 +2322,9 @@ export function greedyAction(state: GameState, me: PlayerId): Action {
     const filling = next.winner === me ? null : refillBench(state, me);
     if (filling)
       return because('instead: an empty Bench loses to one Knock Out (refillBench)', filling);
+    const down = refrainDump(state, me, action, (id) => attachTarget(state, me, id));
+    if (down)
+      return because('instead: play the hand down under their hand attack (refrainDump)', down);
   }
   if (action.type === 'Retreat' && !action.discardEnergy) return payRetreat(state, action);
   if (action.type === 'UseAbility' && action.target === 'active')
@@ -2838,7 +2842,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
   };
   const swap = plan && state.turnNumber !== 1 ? wantedSwap(state, me, plan) : null;
   const spendable = trainerOrder(state, me, plan, set).filter(
-    (id) => maySpend(state, me, plan, id) && !heldForStack(state, me, id),
+    (id) =>
+      maySpend(state, me, plan, id) &&
+      !heldForStack(state, me, id) &&
+      !refrainHoldsDraw(state, me, id, (energy) => attachTarget(state, me, energy)),
   );
   const next = spendable[0];
   const attachNow =
