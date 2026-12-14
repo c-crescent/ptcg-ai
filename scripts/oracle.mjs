@@ -1,8 +1,10 @@
 // The blunder scan (src/ai/tune/oracle.ts) over a self-play run's lost games: each main-phase decision of the losing
 // subject is replayed, every legal move is rolled out a few turns by the greedy bot on both sides, and the decisions
 // where another move did clearly better are listed by regret (Prize difference). Offline only, and CPU-heavy.
-//   node scripts/oracle.mjs <label> [--games 10] [--jobs 4] [--seeds 12] [--screen 3] [--keep 3] [--turns 3] [--min 1]
-// Reads .tune/<label>.trace.jsonl and .tune/<label>.jsonl (scripts/tune-par.mjs). Writes .tune/<label>.oracle.json,
+//   node scripts/oracle.mjs <label> [--games 10] [--jobs 4] [--seeds 12] [--screen 3] [--keep 3] [--turns 3] [--score prizes|eval] [--min 1]
+// Reads .tune/<label>.trace.jsonl and .tune/<label>.jsonl (scripts/tune-par.mjs).
+// --score eval scores a rollout's end by the learned eval's win chance (src/ai/evalModel.ts) instead of the Prize
+// difference, so a regret is in win chance (0..1; listed from --min 0.1). Writes .tune/<label>.oracle.json,
 // which scripts/tune-digest.mjs then shows as "Turns the oracle doubts" (run the digest after this). --games takes
 // the first N lost games (0: all). The rollouts are the current bot: run it on the build that played the games.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,7 +21,7 @@ const flag = (name, fallback) => {
 const label = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
 if (!label) {
   console.error(
-    'usage: node scripts/oracle.mjs <label> [--games 10] [--jobs 4] [--seeds 12] [--screen 3] [--keep 3] [--turns 3] [--min 1]',
+    'usage: node scripts/oracle.mjs <label> [--games 10] [--jobs 4] [--seeds 12] [--screen 3] [--keep 3] [--turns 3] [--score prizes|eval] [--min 1]',
   );
   process.exit(1);
 }
@@ -31,8 +33,14 @@ const settings = {
   screenSeeds: flag('screen', 3),
   keep: flag('keep', 3),
   turns: flag('turns', 3),
+  score: args.includes('--score') ? args[args.indexOf('--score') + 1] : 'prizes',
 };
-const minRegret = flag('min', 1);
+if (!['prizes', 'eval'].includes(settings.score)) {
+  console.error('--score is prizes or eval');
+  process.exit(1);
+}
+// (A Prize with the Prize score, a tenth of a win chance with the eval's.)
+const minRegret = flag('min', settings.score === 'eval' ? 0.1 : 1);
 
 const lines = (path) =>
   readFileSync(path, 'utf8')
@@ -62,7 +70,7 @@ const t0 = Date.now();
 const bundle = await bundleEntry('src/ai/tune/oracle.ts', 'build-oracle');
 console.error(
   `${head.deck} vs ${head.opp}: judging ${todo.length} lost games in ${jobs} threads ` +
-    `(${settings.seeds} guesses, ${settings.turns} turns)...`,
+    `(${settings.seeds} guesses, ${settings.turns} turns, scored by ${settings.score})...`,
 );
 
 const results = [];

@@ -57,7 +57,7 @@ export interface Lead {
 
 /** What scripts/oracle.mjs found in this run (its .oracle.json). */
 export interface OracleReport {
-  settings: { seeds: number; turns: number; minRegret: number };
+  settings: { seeds: number; turns: number; minRegret: number; score?: 'prizes' | 'eval' };
   games: number[];
   decisions: number;
   doubted: number;
@@ -272,7 +272,7 @@ export function digest(
       '',
       `scripts/oracle.mjs rolled every legal move out ${o.settings.turns} turns with the bot on both sides, ` +
         `${o.settings.seeds} guesses at the hidden cards, in ${o.games.length} lost games (${o.decisions} decisions). ` +
-        `Listed: another move scored ${o.settings.minRegret}+ Prize difference better on average and better on most guesses. ` +
+        `Listed: another move scored ${o.settings.minRegret}+ ${o.settings.score === 'eval' ? "of the eval's win chance" : 'Prize difference'} better on average and better on most guesses. ` +
         "A lead to check, not a verdict: the rollouts are the greedy bot, so a line it can't follow up scores low.",
       '',
     );

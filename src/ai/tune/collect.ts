@@ -5,6 +5,8 @@ import { DECK_STRATEGIES } from '../strategy/decks';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
 import { features } from '../evalModel';
 
+export { FEATURE_NAMES } from '../evalModel';
+
 /**
  * Training data for scripts/train-eval.mjs: one greedy self-play game between two decks that have their own bot plan,
  * with the features of the position at the start of every turn, for both players, and whether that player won.

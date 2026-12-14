@@ -2,6 +2,7 @@ import { applyAction, createInitialState, type Action } from '../../engine/actio
 import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId } from '../../engine/types';
 import { actingPlayer, greedyAction, payRetreat } from '../bot';
+import { winChance } from '../evalModel';
 import { determinize } from '../rollout';
 import { usableAttacks } from '../situation';
 import { actionText, describeMove, type MovePattern, type StartOptions } from './gameReplay';
@@ -9,7 +10,8 @@ import { actionText, describeMove, type MovePattern, type StartOptions } from '.
 /**
  * The blunder scan (offline only, never in play): at each of a player's main-phase decisions in a recorded game,
  * every legal move is played out by the greedy bot on both sides for a few turns, on guesses at the hidden cards,
- * and scored by the Prize difference at the end. The guesses are the same for every move (paired). A decision's
+ * and scored at the end: by the Prize difference (`score: 'prizes'`) or by the learned eval's win chance
+ * (`'eval'`, evalModel.ts), which also sees what the Prizes don't (an attacker set up, a 2-Prize Pokemon exposed). The guesses are the same for every move (paired). A decision's
  * regret is the best move's mean minus the played move's: a large, consistent regret is a lead to read, not a verdict
  * (the bot plays the rest of each rollout, so a line it can't follow up scores low).
  * Run by scripts/oracle.mjs; its top turns show up in scripts/tune-digest.mjs.
@@ -24,6 +26,8 @@ export interface OracleSettings {
   keep: number;
   /** Turns each rollout plays, this one included (3: through my next turn). */
   turns: number;
+  /** What a rollout's end is worth: the Prize difference (default) or the eval's win chance (0..1). */
+  score?: 'prizes' | 'eval';
 }
 
 export const DEFAULT_SETTINGS: OracleSettings = { seeds: 12, screenSeeds: 3, keep: 3, turns: 3 };
@@ -34,8 +38,13 @@ const WIN = 10;
 const prizesTaken = (s: GameState, p: PlayerId) => 6 - s.players[p].prizes.length;
 const opponentOf = (p: PlayerId): PlayerId => (p === 'player' ? 'bot' : 'player');
 
-/** The Prize difference for `me` (a won game counts WIN, a lost one -WIN). */
-function score(s: GameState, me: PlayerId): number {
+/**
+ * The Prize difference for `me` (a won game counts WIN, a lost one -WIN), or with `eval` the win chance the eval
+ * gives (a won game 1, a lost one 0).
+ */
+function score(s: GameState, me: PlayerId, by: 'prizes' | 'eval'): number {
+  if (by === 'eval')
+    return s.phase === 'game-over' ? (s.winner === me ? 1 : s.winner ? 0 : 0.5) : winChance(s, me);
   if (s.phase === 'game-over') return s.winner === me ? WIN : s.winner ? -WIN : 0;
   return prizesTaken(s, me) - prizesTaken(s, opponentOf(me));
 }
@@ -47,6 +56,7 @@ export function rolloutValue(
   first: Action,
   seed: number,
   turns: number,
+  by: 'prizes' | 'eval' = 'prizes',
 ): number {
   let s = determinize(state, me, seed);
   const stop = s.turnNumber + turns;
@@ -59,7 +69,7 @@ export function rolloutValue(
     s = next;
     if (s.turnNumber >= stop && s.phase === 'main' && !s.pendingChoice && !s.pendingSearch) break;
   }
-  return score(s, me);
+  return score(s, me, by);
 }
 
 /** True when `me` decides a main-phase move with nothing pending (the decisions the scan looks at). */
@@ -215,7 +225,9 @@ export function judgeDecision(
   const values = candidates.map(() => [] as number[]);
   const play = (k: number, upTo: number) => {
     for (let i = values[k].length; i < upTo; i += 1)
-      values[k].push(rolloutValue(state, me, candidates[k], seeds[i], settings.turns));
+      values[k].push(
+        rolloutValue(state, me, candidates[k], seeds[i], settings.turns, settings.score),
+      );
   };
   const mean = (k: number) => values[k].reduce((a, b) => a + b, 0) / values[k].length;
   candidates.forEach((_, k) => play(k, settings.screenSeeds));
@@ -255,7 +267,10 @@ export function judgeDecision(
   };
 }
 
-/** Is a doubt worth listing: a Prize or more of regret, better on most guesses where the two differ. */
+/**
+ * Is a doubt worth listing: `minRegret` or more (a Prize with the Prize score, 0.1 win chance with the eval),
+ * better on most guesses where the two differ.
+ */
 export const worthReading = (d: Doubt, minRegret = 1): boolean =>
   d.regret >= minRegret && d.better >= 2 * d.worse && d.better >= 3;
 

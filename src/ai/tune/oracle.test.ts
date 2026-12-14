@@ -13,6 +13,7 @@ import {
 } from '../../engine/testUtils';
 import type { CardDef, GameState } from '../../engine/types';
 import { judgeDecision, legalMoves, moveKey } from './oracle';
+import { evaluate, features } from '../evalModel';
 
 /** A plain Basic: 100 HP, one 30-damage attack for one Colorless Energy. */
 const plain = (hp = 100): CardDef => ({
@@ -66,7 +67,17 @@ describe('oracle', () => {
     expect(doubt.best.mean).toBe(10);
     expect(doubt.better).toBe(4);
     expect(doubt.playedPattern).toEqual({ type: 'EndTurn' });
+    // Scored by the eval's win chance, the win is worth 1.
+    expect(judgeDecision(state, 'bot', pass, { ...settings, score: 'eval' })!.best.mean).toBe(1);
     const attack: Action = { type: 'Attack', player: 'bot', attackIndex: 0 };
     expect(judgeDecision(state, 'bot', attack, settings)).toBeNull();
+  });
+  it('scores a position the same from either side, the other way round', () => {
+    const state = lastPrize();
+    expect(features(state, 'bot').map((x) => -x + 0)).toEqual(
+      features(state, 'player').map((x) => x + 0),
+    );
+    expect(evaluate(state, 'bot')).toBeCloseTo(-evaluate(state, 'player'));
+    expect(evaluate(state, 'bot')).toBeGreaterThan(0);
   });
 });
