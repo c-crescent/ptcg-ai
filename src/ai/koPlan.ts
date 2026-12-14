@@ -1491,8 +1491,11 @@ export function lineMove(state: GameState, me: PlayerId): Action | null {
   const first = line.steps[0];
   if (first?.type === 'UseTrainer' && CARD_DB[first.cardId].name === 'Switch') return first;
   const { hand } = state.players[me];
-  if (line.source === 'meowth') {
-    return { type: 'PlayBasicToBench', player: me, cardId: find(hand, 'Meowth ex')! };
+  // (Meowth ex once there is room for it: on a full Bench the line makes the room first, with Area Zero Underdepths. A
+  // Basic Box bot benched it onto a full Bench, Basic Box vs Dragapult seed 1102 turn 5.)
+  const meowth = line.source === 'meowth' ? find(hand, 'Meowth ex') : undefined;
+  if (meowth && canPlayBasicToBench(state, me, meowth)) {
+    return { type: 'PlayBasicToBench', player: me, cardId: meowth };
   }
   if (line.source === 'boss') {
     return { type: 'UseTrainer', player: me, cardId: find(hand, BOSS)! };

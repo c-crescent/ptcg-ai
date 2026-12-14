@@ -164,6 +164,46 @@ describe('Basic Box bot', () => {
     expect(left('Meowth ex')).toBe(0);
   });
 
+  it('makes room with Area Zero before benching Meowth ex for the gust (seed 1102 vs Dragapult)', () => {
+    // Their Benched Meowth ex is 2 Prizes, through Energy Switch, Area Zero over Risky Ruins, a retreat, and Meowth ex
+    // fetching the Boss's Orders. Meowth ex went onto the full Bench first, and the engine refused it.
+    const [grass, psychic, fighting, fire] = ['Grass', 'Psychic', 'Fighting', 'Fire'].map((t) =>
+      id(`${t} Energy`),
+    );
+    const hand = [
+      'Chien-Pao',
+      'Energy Switch',
+      'Area Zero Underdepths',
+      'Ultra Ball',
+      'Meowth ex',
+      'Crispin',
+    ];
+    let state = board(hand);
+    state = withActive(state, 'bot', mon('Raging Bolt ex', [fighting]));
+    state = withBench(state, 'bot', [
+      mon('Mega Kangaskhan ex', [grass, psychic]),
+      mon(TEAL, [grass]),
+      mon('Latias ex'),
+      mon("Lillie's Clefairy ex"),
+      mon('Wellspring Mask Ogerpon ex'),
+    ]);
+    state.players.bot.deck.push(id("Boss's Orders"));
+    state.turnFlags.energyAttached = true;
+    state = withActive(state, 'player', mon('Munkidori', [psychic]));
+    state = withBench(state, 'player', [
+      mon('Munkidori'),
+      mon('Budew'),
+      mon('Meowth ex'),
+      mon('Dreepy', [fire]),
+      mon('Dreepy'),
+    ]);
+    state.stadium = id('Risky Ruins');
+    state.stadiumOwner = 'player';
+    // (`turn` fails on any action the engine refuses.)
+    const after = turn(state);
+    expect(after.players.bot.prizes.length).toBe(4);
+  });
+
   it('retreats from a Confused Kangaskhan to a sure Knock Out', () => {
     let state = board([]);
     const confused = mon('Mega Kangaskhan ex', Array(3).fill(id('Grass Energy')));
