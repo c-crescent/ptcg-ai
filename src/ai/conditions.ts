@@ -17,7 +17,7 @@ import {
 import { attackOutcome } from './outcome';
 import { bestLine } from './koPlan';
 import { bestKoLine } from './strategy/festivalLines';
-import { listKnown, threatCards } from './knowledge';
+import { listKnown, threatCards, unseenCards } from './knowledge';
 import { handShort } from './handAttack';
 import {
   benchCountersComing,
@@ -437,28 +437,76 @@ export function holds(
   if ('listKnown' in when) return listKnown(state, me) === when.listKnown;
   if ('count' in when) {
     const side = state.players[when.of === 'opponent' ? other(me) : me];
-    // (In play: the Pokemon and the Tools attached to them.)
-    const inPlay = [side.active, ...side.bench].flatMap((p) => (p ? [p.card.id, ...p.tools] : []));
-    const zones = {
-      hand: side.hand,
-      discard: side.discard,
-      deck: side.deck,
-      play: inPlay,
-      active: side.active ? [side.active.card.id] : [],
-      bench: side.bench.map((p) => p.card.id),
-      settled: [side.active, ...side.bench].flatMap((p) =>
-        p && p.turnPlayed < state.turnNumber ? [p.card.id] : [],
-      ),
-      remaining: when.of === 'opponent' ? threatCards(state, me).map((c) => c.id) : [],
+    const zone = (): readonly string[] => {
+      switch (when.in) {
+        case 'hand':
+          return side.hand;
+        case 'discard':
+          return side.discard;
+        case 'deck':
+          return side.deck;
+        // (In play: the Pokemon and the Tools attached to them.)
+        case 'play':
+          return [side.active, ...side.bench].flatMap((p) => (p ? [p.card.id, ...p.tools] : []));
+        case 'active':
+          return side.active ? [side.active.card.id] : [];
+        case 'bench':
+          return side.bench.map((p) => p.card.id);
+        case 'settled':
+          return [side.active, ...side.bench].flatMap((p) =>
+            p && p.turnPlayed < state.turnNumber ? [p.card.id] : [],
+          );
+        case 'remaining':
+          return when.of === 'opponent' ? threatCards(state, me).map((c) => c.id) : [];
+      }
     };
+    const bound = { min: when.min ?? (when.max === undefined ? 1 : 0), max: when.max };
+    if (when.in === 'remaining' && when.of === 'opponent' && !when.main) {
+      return within(remainingCount(state, me, plan, when.count), bound);
+    }
     const mains = when.main ? planFor(state, other(me))?.attackers?.main : undefined;
-    const count = zones[when.in].filter(
+    const count = zone().filter(
       (id) => matches(plan, when.count, id) && (!mains?.length || mains.includes(CARD_DB[id].name)),
     ).length;
-    return within(count, { min: when.min ?? (when.max === undefined ? 1 : 0), max: when.max });
+    return within(count, bound);
   }
   return false;
 }
+
+/**
+ * How many of the opponent's `threatCards` a selector means, without building the list: Basic Box asks it of every
+ * position its Knock Out search tries (its matchup plans, `vsRayquaza`).
+ */
+function remainingCount(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  selector: CardSelector,
+): number {
+  const side = state.players[other(me)];
+  let count = 0;
+  for (const pokemon of [side.active, ...side.bench]) {
+    if (pokemon && matches(plan, selector, pokemon.card.id)) count += 1;
+  }
+  const unseen = unseenCards(state, me);
+  if (!unseen) {
+    return count + side.discard.filter((id) => CARD_DB[id] && matches(plan, selector, id)).length;
+  }
+  // (The unseen lists are shared by the positions of a game, and a selector means the same of a list each time; a role
+  // depends on the plan, so it isn't kept.)
+  const keep = typeof selector === 'string' || Array.isArray(selector) || !('role' in selector);
+  let counts = keep ? unseenCounts.get(unseen) : undefined;
+  const known = counts?.get(selector);
+  if (known !== undefined) return count + known;
+  const found = unseen.filter((card) => matches(plan, selector, card.id)).length;
+  if (keep) {
+    if (!counts) unseenCounts.set(unseen, (counts = new Map()));
+    counts.set(selector, found);
+  }
+  return count + found;
+}
+
+const unseenCounts = new WeakMap<readonly CardDef[], Map<CardSelector, number>>();
 
 /** See the `knocksOutWith` condition. The search that asks is set aside, so the turn goes on as after it. */
 function knocksOutWith(state: GameState, me: PlayerId, name: string): boolean {

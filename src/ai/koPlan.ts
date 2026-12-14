@@ -20,7 +20,7 @@ import { isLateGame, lastingFirst, planFor, preEvolutions, reservations, rulesFo
 import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
 import { purposesOf, usableAttacks, withAttachment } from './situation';
-import { exp } from './exp';
+import { exp, switchEpoch } from './exp';
 import { hasCustomPlan } from './strategy/decks';
 import { holds, matches } from './conditions';
 import { threatCards } from './knowledge';
@@ -1200,12 +1200,41 @@ export function bestLine(
   const key = `${me}|${heaved}|${fetching}`;
   const known = remembered.get(state)?.get(key);
   if (known !== undefined) return known;
-  const line = search(state, me, heaved, fetching);
+  const line = sameLine(state, key, () => search(state, me, heaved, fetching));
   remembered.set(state, (remembered.get(state) ?? new Map()).set(key, line));
   return line;
 }
 
 const remembered = new WeakMap<GameState, Map<string, Line | null>>();
+
+/**
+ * The line of a position already searched as another state object (a search tried out on a copy, Basic Box asking
+ * `fetchesLine` of each copy of a card, a condition on a copy with a field cleared): about a third of the searches
+ * in a Basic Box game. By the position's content, the log aside; kept per game (by its deck lists, made once for
+ * it), so a switch read for a game is read in that game, and only while the switches stay as they were.
+ */
+function sameLine(state: GameState, key: string, work: () => Line | null): Line | null {
+  const game = state.deckLists;
+  if (!game) return work();
+  let lines = byContent.get(game);
+  if (!lines || lines.size >= MAX_POSITIONS) byContent.set(game, (lines = new Map()));
+  const position = `${switchEpoch}|${key}|${positionKey(state)}`;
+  const known = lines.get(position);
+  if (known !== undefined) return known;
+  const line = work();
+  lines.set(position, line);
+  return line;
+}
+
+const byContent = new WeakMap<object, Map<string, Line | null>>();
+/** (A game searches a few hundred positions; the map starts over past this.) */
+const MAX_POSITIONS = 2000;
+
+/** The state as text, its log and deck lists aside; a card in play by its id when it is the card as printed. */
+const positionKey = (state: GameState): string =>
+  JSON.stringify({ ...state, log: undefined, deckLists: undefined }, (name, value) =>
+    name === 'card' && value && CARD_DB[value.id] === value ? value.id : value,
+  );
 
 function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boolean): Line | null {
   if (state.phase !== 'main' || state.turn !== me || state.turnNumber === 1) return null;

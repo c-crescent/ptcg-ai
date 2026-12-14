@@ -36,22 +36,36 @@ export const listKnown = (state: GameState, me: PlayerId): boolean =>
  * The opponent's cards that are not face up: their hand, deck and Prizes together, from the list less what was
  * seen. Null when the list is closed.
  */
-export function unseenCards(state: GameState, me: PlayerId): CardDef[] | null {
+export function unseenCards(state: GameState, me: PlayerId): readonly CardDef[] | null {
   const list = state.deckLists?.[other(me)];
   if (!list) return null;
-  const left = list.slice();
-  for (const id of seenCards(state, me)) {
-    const index = left.indexOf(id);
-    if (index >= 0) left.splice(index, 1);
+  const seenIds = seenCards(state, me);
+  // (The same few seen sets come up in every position a search tries: one list for each, per game. Unsorted: the same
+  // cards in another order only make another entry, with the same list.)
+  const key = seenIds.join(',');
+  let lists = unseenBySeen.get(list);
+  if (!lists) unseenBySeen.set(list, (lists = new Map()));
+  const found = lists.get(key);
+  if (found) return found;
+  const seen = new Map<string, number>();
+  for (const id of seenIds) seen.set(id, (seen.get(id) ?? 0) + 1);
+  const left: CardDef[] = [];
+  for (const id of list) {
+    const times = seen.get(id);
+    if (times) seen.set(id, times - 1);
+    else if (CARD_DB[id]) left.push(CARD_DB[id]);
   }
-  return left.map((id) => CARD_DB[id]).filter(Boolean);
+  lists.set(key, left);
+  return left;
 }
+
+const unseenBySeen = new WeakMap<readonly string[], Map<string, readonly CardDef[]>>();
 
 /**
  * Cards of the opponent that could still matter: those in play and those not yet seen. With a closed list,
  * what has been seen (play and discard pile): all the bot has to go on.
  */
-export function threatCards(state: GameState, me: PlayerId): CardDef[] {
+export function threatCards(state: GameState, me: PlayerId): readonly CardDef[] {
   const side = state.players[other(me)];
   const inPlay = [side.active, ...side.bench].flatMap((p) => (p ? [p.card] : []));
   const unseen = unseenCards(state, me);

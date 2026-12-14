@@ -23,6 +23,9 @@ const loadReads = new Set<string>();
 let move: number | null = null;
 let firstReads = new Map<string, number>();
 
+/** Counts `setSwitches` calls, so a cache of what the bot read under some switches can tell they changed. */
+export let switchEpoch = 0;
+
 export const exp = (name: string): boolean => {
   if (move === null) loadReads.add(name);
   else if (!firstReads.has(name)) firstReads.set(name, move);
@@ -59,5 +62,6 @@ export function forgetLoadReads(): void {
 export function setSwitches(names: string[]): string[] {
   const before = [...on];
   on = new Set(names);
+  switchEpoch++;
   return before;
 }
