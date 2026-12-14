@@ -1,6 +1,8 @@
 # Ways to improve the bot faster (brainstorm, 2026-12-14)
 
-**Built (2026-12-14):** 1 (`src/ai/why.ts`, the `why` field of `.tune/*.trace.jsonl`, shown by the dumps and the digest), 3 (`src/ai/tune/misplays.ts`: 11 kinds), 5 (`src/ai/puzzles/`, `scripts/puzzle.mjs`) and 13 (`scripts/tune-digest.mjs`). The digest has no loss-cause sorting beyond how games ended (idea 4) and no oracle (idea 2): its turns to read come from the misplay counters.
+**Built (2026-12-14):** 1 (`src/ai/why.ts`, the `why` field of `.tune/*.trace.jsonl`, shown by the dumps and the digest), 2 (`src/ai/tune/oracle.ts`, `scripts/oracle.mjs`: its doubts show in the digest as "Turns the oracle doubts"), 3 (`src/ai/tune/misplays.ts`: 11 kinds), 5 (`src/ai/puzzles/`, `scripts/puzzle.mjs`) and 13 (`scripts/tune-digest.mjs`). The digest has no loss-cause sorting beyond how games ended (idea 4).
+
+The oracle as built: every legal main-phase move of the losing subject (pending searches and choices are not judged), a screen of 3 guesses for all of them, then 12 for the played move and the best 3; rollouts through my next turn (`--turns 3`), scored by Prize difference with a game won or lost as ±10. A doubt is listed at 1+ regret when the preferred move scores higher on at least 3 guesses and on twice as many as it scores lower. About 3 s per decision, 2 minutes per lost game per thread. In a lost position most guesses lose either way, so a lead like "better on 3 of 12" can still be real: it is the move that kept the game going. Better rollouts need a better eval (10).
 
 What I looked at: the `tuning-method` and `exp-switches` skills, `scripts/`, `src/ai/` (bot.ts is 3.2k lines, plus 15 strategy files), the `.tune/` dumps and traces, and the `docs/ai/*` tuning logs.
 

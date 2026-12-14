@@ -4,18 +4,11 @@
 // Reads .tune/<label>.trace.jsonl and .tune/<label>.jsonl (written by scripts/tune-par.mjs). Writes
 // .tune/<label>.digest.md (also printed), .tune/<label>.misplays.json (the counts, for a later --vs) and
 // .tune/<label>.leads.json (the listed turns, for `node scripts/puzzle.mjs save --digest <label> --lead <n>`).
+// With .tune/<label>.oracle.json (scripts/oracle.mjs, run first), it also lists the turns the oracle doubts.
 // Plays the games back and judges other attacks with the current bot: run it on the build that played them.
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { bundleEntry } from './bundle.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -30,38 +23,8 @@ if (!label) {
 const vs = flag('--vs');
 const top = Number(flag('--top') ?? 8);
 
-function newest(paths) {
-  let most = 0;
-  for (const path of paths) {
-    const stat = statSync(path);
-    if (stat.isDirectory())
-      most = Math.max(most, newest(readdirSync(path).map((name) => join(path, name))));
-    else most = Math.max(most, stat.mtimeMs);
-  }
-  return most;
-}
-
-/** A build of src/ai/tune/digest.ts, made again only when a source is newer (as tune-par.mjs does for record.ts). */
-export async function bundleDigest() {
-  const dir = resolve('.tune/build-digest');
-  const file = join(dir, 'digest.js');
-  let built = 0;
-  try {
-    built = statSync(file).mtimeMs;
-  } catch {}
-  if (built > newest(['src', 'package.json'])) return file;
-  const { build } = await import('vite');
-  const temp = resolve(`.tune/build-digest-${process.pid}`);
-  await build({
-    configFile: false,
-    publicDir: false,
-    logLevel: 'warn',
-    build: { ssr: 'src/ai/tune/digest.ts', outDir: temp, emptyOutDir: true, minify: false },
-  });
-  rmSync(dir, { recursive: true, force: true });
-  renameSync(temp, dir);
-  return file;
-}
+/** A build of src/ai/tune/digest.ts, made again only when a source is newer. */
+const bundleDigest = () => bundleEntry('src/ai/tune/digest.ts', 'build-digest');
 
 const lines = (path) =>
   readFileSync(path, 'utf8')
@@ -95,7 +58,18 @@ if (vs) {
   prev = { label: vs, counts: JSON.parse(readFileSync(countsFile, 'utf8')) };
 }
 const { head, traces, records } = load(label);
-const result = digest(label, head, traces, records, { top, prev });
+// The blunder scan's doubts (scripts/oracle.mjs), when it was run on this very run.
+let oracle;
+const oracleFile = `.tune/${label}.oracle.json`;
+if (existsSync(oracleFile)) {
+  const found = JSON.parse(readFileSync(oracleFile, 'utf8'));
+  if (JSON.stringify(found.head) === JSON.stringify(head)) oracle = found;
+  else
+    console.error(
+      `(${oracleFile} is from an earlier run of ${label}: left out; run scripts/oracle.mjs again)`,
+    );
+}
+const result = digest(label, head, traces, records, { top, prev, oracle });
 writeFileSync(`.tune/${label}.digest.md`, result.markdown + '\n');
 writeFileSync(`.tune/${label}.misplays.json`, JSON.stringify(result.counts) + '\n');
 writeFileSync(
