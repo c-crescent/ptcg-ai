@@ -6,6 +6,8 @@ import type { GameState, PlayerId } from '../../engine/types';
 import { OPPONENT_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, chooseSetupAction } from '../bot';
 import { AT_LOAD, beginReads, endReads, readingMove } from '../exp';
+import { keepWhy, takeWhy } from '../why';
+import { env } from './harness';
 
 /**
  * One self-play game with the same seating and seeds as harness.playGame, recorded for analysis: the result and a
@@ -69,6 +71,8 @@ export interface Trace {
   moves: Action[];
   reads: Record<string, number>;
   setup: [number, number];
+  /** Why the bot made each move (see why.ts), by move index; moves with no note are left out. */
+  why?: Record<number, string>;
 }
 
 /** The first move a run with these switches added can play differently on (Infinity: none, the same game). */
@@ -119,6 +123,18 @@ export function playTraced(
   const moves: Action[] = [];
   const liveFrom = replay?.liveFrom ?? 0;
   const recorded = replay?.trace.moves ?? [];
+  const why: Record<number, string> = {};
+  for (const [at, text] of Object.entries(replay?.trace.why ?? {}))
+    if (Number(at) < liveFrom) why[Number(at)] = text;
+  /** The bot's move, with its note kept under the move index it will have. */
+  const decide = (choose: () => Action | null): Action | null => {
+    takeWhy();
+    const action = choose();
+    const text = takeWhy();
+    if (text && action) why[moves.length] = text;
+    return action;
+  };
+  keepWhy(env.WHY !== '0');
   beginReads();
   const apply = (action: Action) => {
     const next = applyAction(state, action);
@@ -138,7 +154,11 @@ export function playTraced(
       const n = moves.length;
       readingMove(n);
       const action =
-        n < liveFrom ? (n < ends ? recorded[n] : null) : chooseSetupAction(state, side);
+        n < liveFrom
+          ? n < ends
+            ? recorded[n]
+            : null
+          : decide(() => chooseSetupAction(state, side));
       if (!action) break;
       const next = apply(action);
       if (next === state) {
@@ -221,7 +241,8 @@ export function playTraced(
     const who = actingPlayer(state);
     const n = moves.length;
     readingMove(n);
-    const action = n < liveFrom && recorded[n] ? recorded[n] : chooseAction(state, who);
+    const action =
+      n < liveFrom && recorded[n] ? recorded[n] : decide(() => chooseAction(state, who))!;
     if (action.type === 'Attack' && state.turn === who) {
       const name = state.players[who].active?.card.attacks?.[action.attackIndex]?.name ?? '?';
       inc(who === seat ? rec.atk : rec.oatk, name);
@@ -386,5 +407,6 @@ export function playTraced(
   for (const [name, at] of Object.entries(replay?.trace.reads ?? {}))
     if (at < liveFrom) reads[name] = at;
   for (const [name, at] of Object.entries(seen)) reads[name] ??= at;
-  return { rec, trace: { moves, reads, setup } };
+  keepWhy(false);
+  return { rec, trace: { moves, reads, setup, why } };
 }

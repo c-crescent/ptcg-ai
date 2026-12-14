@@ -35,7 +35,11 @@ it.skipIf(!env.DUMP)('dump games', () => {
   const deckOf = (n: string) => OPPONENT_DECKS.find((d) => d.name === n)!.cards;
   const wanted = env.DUMP_GAMES!.split(',').map(Number);
   for (const line of lines.slice(1)) {
-    const { i, moves } = JSON.parse(line) as { i: number; moves: Action[] };
+    const { i, moves, why } = JSON.parse(line) as {
+      i: number;
+      moves: Action[];
+      why?: Record<number, string>;
+    };
     if (!wanted.includes(i)) continue;
     const seat: PlayerId = (i >> 1) % 2 === 0 ? 'player' : 'bot';
     const other: PlayerId = seat === 'player' ? 'bot' : 'player';
@@ -49,13 +53,16 @@ it.skipIf(!env.DUMP)('dump games', () => {
     const flush = () => {
       for (; logAt < state.log.length; logAt += 1) out.push(state.log[logAt]);
     };
-    for (const action of moves) {
+    for (const [m, action] of moves.entries()) {
       if (state.phase === 'main' && state.turnNumber !== turnSeen) {
         flush();
         turnSeen = state.turnNumber;
         out.push('', `=== turn ${state.turnNumber}: ${names[state.turn]} ===`, board(state, names));
       }
       state = applyAction(state, action);
+      flush();
+      // Why the bot made the move (see src/ai/why.ts), under what it did.
+      if (why?.[m]) out.push(`    [${m}] why: ${why[m]}`);
     }
     flush();
     out.push('', `winner: ${state.winner ? names[state.winner] : '-'}`);

@@ -2,8 +2,8 @@
 // that each take the next game as they finish one.
 //   node scripts/tune-par.mjs [n=1000] [seed=1000] [jobs=4] [label]
 // Env passes through (EXP=... for experiment switches, PAR_DECK / PAR_OPP for the decks).
-// Writes every game to .tune/<label>.jsonl, its moves and switch reads to .tune/<label>.trace.jsonl, and prints a
-// summary.
+// Writes every game to .tune/<label>.jsonl, its moves, switch reads and why the bot made each move (src/ai/why.ts;
+// WHY=0 leaves the reasons out) to .tune/<label>.trace.jsonl, and prints a summary. scripts/tune-digest.mjs reads them.
 // PAR_BASE=<label>: a run of the same code with fewer switches on (the baseline). A game in which the bots never
 // read a switch this run adds is the same game: its record is copied, not played. Otherwise the baseline's moves
 // are replayed up to the first such read, and the bots play from there. Only with the same build, decks, first
