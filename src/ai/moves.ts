@@ -23,7 +23,8 @@ import { remainingHp } from '../engine/damage';
 import { attackBlock } from '../engine/lasting';
 import { applyAction, other } from '../engine/actions';
 import { attackCostOf, benchLimitOf, energyFrom, energyOn, isTera, retreatCostOf } from '../engine/passives';
-import { benchCounterDamage, disarmIndex } from './matchup';
+import { benchCounterDamage, benchSnipers, disarmIndex } from './matchup';
+import { canFetch } from './canFetch';
 import { threatCards } from './knowledge';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
@@ -928,8 +929,40 @@ export function canSpare(
       matches(plan, rule.card, cardId) &&
       holds(state, me, plan, rule.when),
   );
-  const floor = preferred ? -99 : 0;
+  const floor = preferred || evolvesLineNow(state, me, plan, cardId) ? -99 : 0;
   return others.filter((id) => discardScore(state, me, plan, id) >= floor).length >= cost;
+}
+
+/**
+ * Whether this search finds an evolution the main attacker's line can make this turn, and no card in hand makes it,
+ * while the opponent snipes the Bench: a second Drakloak, so one lives to evolve. Game dg-fix1-Mega_Excadrill 29,
+ * turn 6: Fezandipiti ex sniped a Drakloak every turn, and Ultra Ball for the second waited to keep Rosa's
+ * Encouragement (puzzle dragapult-two-drakloak-vs-sniper).
+ */
+function evolvesLineNow(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+): boolean {
+  if (!benchSnipers(state, me)) return false;
+  const { active, bench, hand, deck } = state.players[me];
+  const ready = [active, ...bench].filter(
+    (p): p is PokemonInPlay => !!p && p.turnPlayed < state.turnNumber,
+  );
+  const evolves = (id: string) => {
+    const card = CARD_DB[id];
+    return (
+      card.supertype === 'Pokemon' &&
+      growsInto(plan, card.name)?.rank === 0 &&
+      ready.some((p) => p.card.name === card.evolvesFrom)
+    );
+  };
+  const waiting = ready.filter((p) =>
+    deck.some((id) => evolves(id) && CARD_DB[id].evolvesFrom === p.card.name),
+  ).length;
+  const held = hand.filter((id) => id !== cardId && evolves(id)).length;
+  return held < waiting && deck.some((id) => evolves(id) && canFetch(cardId, id));
 }
 
 const DISCARD_CHOICES = ['ultraBallDiscard', 'secretBoxDiscard', 'tradeDiscard'];

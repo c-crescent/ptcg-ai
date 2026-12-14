@@ -2458,6 +2458,30 @@ const keptFor = (plan: DeckStrategy | null, cardId: string, pokemonId: string): 
     (rule) => matches(plan!, rule.card!, cardId) && matches(plan!, rule.to, pokemonId),
   );
 
+/**
+ * Whether the plan still holds this Energy back in hand for whom it names: not once one of them in play has the
+ * `upTo` it asks for (the board wants one Munkidori, and it has its Darkness). Game dg-s0-exc 9, turn 14: an Active
+ * Munkidori with one Darkness ended the turn with a second in hand, a Colorless short of Mind Bend.
+ */
+const reservedInHand = (
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  cardId: string,
+): boolean =>
+  reservations(plan).some((rule) => {
+    if (!matches(plan!, rule.card!, cardId)) return false;
+    const { active, bench } = state.players[me];
+    const filled = [active, ...bench].some(
+      (p) =>
+        !!p &&
+        rule.upTo !== undefined &&
+        matches(plan!, rule.to, p.card.id) &&
+        p.energyCards.filter((id) => matches(plan!, rule.card!, id)).length >= rule.upTo,
+    );
+    return !filled;
+  });
+
 export function payRetreat(state: GameState, action: Action & { type: 'Retreat' }): Action {
   const active = state.players[action.player].active;
   if (!active) return action;
@@ -2770,7 +2794,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const energyCard = player.hand.find(
       (id) =>
         CARD_DB[id].supertype === 'Energy' &&
-        !reservations(plan).some((rule) => matches(plan!, rule.card!, id)) &&
+        !reservedInHand(state, me, plan, id) &&
         !(plan?.keyAttack && keyEnergy(plan, id) && !energyGoal(state, plan, active)) &&
         !(plan && offType(state, plan, active, id)) &&
         !(plan && keyEnergy(plan, id) && wastedOnActive(state, me, plan, id)),

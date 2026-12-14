@@ -53,6 +53,9 @@ export function isDeadCard(
   card: CardDef,
 ): boolean {
   if (state.phase === 'setup') return false;
+  // A Pokemon the plan never evolves into (Dudunsparce ex for Dragapult) is never played: Ultra Ball kept it and gave
+  // up a spare Munkidori and Budew instead (Dragapult vs Mega Lucario, puzzle dragapult-discard-dudunsparce-ex).
+  if (card.supertype === 'Pokemon' && plan?.neverEvolveInto?.includes(card.name)) return true;
   if (card.supertype === 'Pokemon') return DEAD_POKEMON[card.name]?.(state, me, plan) ?? false;
   if (card.supertype === 'Trainer' && isItem(card) && purposesOf(card.id).includes('search')) {
     if (settingUp(state, me)) return false;

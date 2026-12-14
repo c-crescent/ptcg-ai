@@ -11,9 +11,17 @@ import {
 } from '../engine/actions';
 import { holds, matches } from './conditions';
 import { savedByHealing } from './threat';
+import { unseenCards } from './knowledge';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
-import { borrowedAttacks, declaredAttack, retreatCostOf, toolAttacks } from '../engine/passives';
+import {
+  attackCostOf,
+  borrowedAttacks,
+  declaredAttack,
+  energyOn,
+  retreatCostOf,
+  toolAttacks,
+} from '../engine/passives';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { attackOutcome } from './outcome';
 import {
@@ -23,12 +31,13 @@ import {
   attackerRank,
   planFor,
   rulesFor,
+  shortfall,
 } from './plan';
 import { targetEase } from './prizeMap';
 import { routeChoice } from './koPlan';
 import { snipes } from './matchup';
 import { GENERAL_STRATEGY } from './strategy/general';
-import type { DeckStrategy, Purpose } from './strategy/types';
+import type { Condition, DeckStrategy, Purpose } from './strategy/types';
 
 /**
  * What the situation calls for, with or without a deck plan: whether setting up is still the job, whether a
@@ -182,6 +191,9 @@ export function stallGust(state: GameState, me: PlayerId): number | null {
   const opponent = other(me);
   const side = state.players[opponent];
   if (!side.active || !hasEnergyToAttack(state, side.active)) return null;
+  // (A condition, an experiment switch, is read last: once there is a Pokemon to gust.)
+  const allowed = (flag: boolean | Condition | undefined) =>
+    flag === true || (!!flag && holds(state, me, plan, flag));
   if (plan.gustOffSniper && snipes(side.active.card)) {
     const shield = side.bench
       .map((pokemon, benchSlot) => ({ pokemon, benchSlot }))
@@ -192,8 +204,21 @@ export function stallGust(state: GameState, me: PlayerId): number | null {
             retreatCostOf(state, opponent, a.pokemon).cost ||
           (b.pokemon.card.hp ?? 0) - (a.pokemon.card.hp ?? 0),
       )[0];
-    if (shield) return shield.benchSlot;
+    if (shield && allowed(plan.gustOffSniper) && allowed(plan.gustToStall)) return shield.benchSlot;
   }
+  // Not one that attacks after their next attachment anyway, as it is or evolved into a card they can still have:
+  // Boss's Orders pulled up a bare Riolu, which Mega Lucario ex evolves from, Aura Jab for one Energy (puzzle
+  // dragapult-boss-with-no-attack).
+  const unseen = unseenCards(state, me) ?? [];
+  const attacksSoon = (pokemon: PokemonInPlay) =>
+    [pokemon.card, ...unseen.filter((card) => card.evolvesFrom === pokemon.card.name)].some(
+      (card) => {
+        const as = { ...pokemon, card };
+        return (card.attacks ?? []).some(
+          (attack) => shortfall(energyOn(state, as), attackCostOf(state, as, attack)) <= 1,
+        );
+      },
+    );
   const found = side.bench
     .map((pokemon, benchSlot) => ({
       benchSlot,
@@ -202,10 +227,13 @@ export function stallGust(state: GameState, me: PlayerId): number | null {
     }))
     .filter(
       ({ pokemon, cost }) =>
-        cost >= 2 && pokemon.energyCards.length < cost && !hasEnergyToAttack(state, pokemon),
+        cost >= 2 &&
+        pokemon.energyCards.length < cost &&
+        !hasEnergyToAttack(state, pokemon) &&
+        !attacksSoon(pokemon),
     )
     .sort((a, b) => b.cost - a.cost)[0];
-  return found ? found.benchSlot : null;
+  return found && allowed(plan.gustToStall) ? found.benchSlot : null;
 }
 
 /** The most Prizes an attack the Active can use now takes. */

@@ -458,13 +458,14 @@ export interface DeckStrategy {
   /**
    * Boss's Orders also denies Energy: with no Prize to gust for, it brings up a Benched Pokemon that can't pay
    * its retreat, so the opponent's attachment goes on retreating. Not while the key attack can be used (see `stallGust`).
+   * A condition is read last, once a Pokemon to gust is found.
    */
-  gustToStall?: boolean;
+  gustToStall?: boolean | Condition;
   /**
    * With `gustToStall`: while their Active snipes the Bench (Fezandipiti ex), gust up the Benched Pokemon with
-   * the dearest retreat that doesn't, so the sniper is stuck behind it (see `stallGust`).
+   * the dearest retreat that doesn't, so the sniper is stuck behind it (see `stallGust`). A condition is read last.
    */
-  gustOffSniper?: boolean;
+  gustOffSniper?: boolean | Condition;
   /**
    * Late in the game, a Pokemon worth the opponent's last Prizes is never benched for its Ability, whatever its
    * draw may bring (Fezandipiti ex with 2 Prizes left to them: a gust ends the game).

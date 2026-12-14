@@ -193,3 +193,45 @@ nearly always benched for Last-Ditch Catch or Flip the Script and then gusted (B
 Meowth ex measured −2.0 in round 6), so it's left for a switch. Also: Ultra Ball for Meowth ex while a Dreepy waits for
 its Drakloak (games 1, 47); a missed lethal with Boss's Orders + Jet Headbutt + Munkidori (game 50); Night Stretcher
 for Fezandipiti ex over a Psychic (game 14).
+
+## Game-by-game round, 2026-12-14 (vs Mega Excadrill and Mega Lucario)
+
+Read 40 games of each (`dg-s0-exc`, `dg-s0-luc`, seed 20000: 42.5% and 60%) from the digest, fixed what the lost
+games showed, each kept as a puzzle in `src/ai/puzzles/dragapult.json`. Verified on 300 paired games, seed 20000,
+against commit 90a5f8c (`dg-base-*` → `dg-fix1-*`).
+
+| Change | Where | Puzzle |
+|---|---|---|
+| A Pokemon the plan never evolves into (Dudunsparce ex) is a dead card: Ultra Ball gives it up before a spare Munkidori or Budew | `fodder.ts` `isDeadCard` (shared) | `dragapult-discard-dudunsparce-ex` |
+| "One early Dragapult ex at most" kept: the last copy in hand on turns 1-3, not only once one is in the discard (Ultra Ball gave up the only Dragapult ex for two waiting Drakloak and kept Rosa's) | `strategy/dragapult.ts` `keep` | `dragapult-keep-dragapult-ex-early` |
+| The stall gust (`gustToStall`) skips a Benched Pokemon that attacks after one attachment, as it is or evolved into a card they can still have (a bare Riolu: Mega Lucario ex, Aura Jab for one Energy) | `situation.ts` `stallGust` (shared) | `dragapult-boss-with-no-attack` |
+| A reserved Energy (Darkness for Munkidori) leaves the hand once one of the Pokemon it is kept for holds its `upTo` (an Active Munkidori with Darkness held a second, a Colorless short of Mind Bend) | `bot.ts` `reservedInHand` (shared) | `dragapult-darkness-for-mind-bend` |
+
+| | before | after | paired diff | flipped |
+|---|---|---|---|---|
+| vs Mega Excadrill | 44.0 | 45.0 | +1.0 ± 1.0 | 6 lost→won, 3 won→lost |
+| vs Mega Lucario | 52.3 | 52.3 | 0.0 ± 1.5 | 10 / 10 |
+
+Flat, kept (correct plays, every puzzle solved). "Ended the turn with an Energy still attachable" vs Excadrill: 52 → 28 per 100
+games. Still seen, not fixed: the stall gust plays Boss's Orders in ~33 of 100 games vs Excadrill with no Prize
+that turn (an owner rule; whether it pays is a value question for a switch); Darkness still held while no
+Munkidori is in play and a bare Dragapult ex could use it for Jet Headbutt (`dg-s0-exc` game 16, turn 13).
+
+### Round 2 (same day)
+
+Read 40 more of each (`dg-s1-exc` 42.5%, `dg-s1-luc` 55%, seed 21000) and the 300 games of `dg-fix1` vs Excadrill.
+Against Mega Excadrill, 41% of the lost games have no Phantom Dive at all (5% of the won ones), and 40 of those 67
+never had a Dragapult ex in play: Fezandipiti ex's Cruel Arrow (100) Knocks Out each Drakloak (90 HP) the turn it
+comes, so none lives to evolve (Drakloak Knocked Out on the Bench 0.8 times a game).
+
+| Change | Where | Puzzle |
+|---|---|---|
+| While the opponent snipes the Bench, a search (Ultra Ball) that finds an evolution the main attacker's line can make this turn, which no card in hand makes, may give up what the plan keeps (Rosa's Encouragement) except its first entry: two Drakloak in one turn, so one lives | `moves.ts` `canSpare` / `evolvesLineNow` (shared) | `dragapult-two-drakloak-vs-sniper` |
+
+Paired, 300 games, seed 20000: vs Mega Excadrill 45.0 → 45.7 (+0.7 ± 1.2; 8 lost→won, 6 won→lost); vs Mega Lucario
+unchanged game for game (no sniper). Both rounds together vs Excadrill: 44.0 → 45.7 (+1.7 ± 1.6).
+
+Switches for the owner (`strategy/dragapult.ts`, off = the plan as it was): `dgNoStallGust` (no Boss's Orders for Energy
+denial at all) and `dgNoSniperGust` (no Boss's Orders on a big non-sniper behind Fezandipiti ex, the plain stall gust
+stays). In 300 games vs Excadrill the stall gusts went 26 times on Mega Excadrill ex, which attacked the next turn 24
+times, and 28 times on Genesect ex, retreated 16 times.

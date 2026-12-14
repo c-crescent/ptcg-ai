@@ -1,3 +1,4 @@
+import { exp } from '../exp';
 import type { Condition, DeckStrategy } from './types';
 
 /**
@@ -78,9 +79,21 @@ export const dragapult: DeckStrategy = {
   neverEvolveInto: ['Dudunsparce ex'],
   // The guide's Boss's Orders "also used as an Energy denial card": only while Phantom Dive is out of reach, setup
   // included (the user, 2026-12-07; the earlier set-up-board-only version measured -0.6 against Mega Lucario).
-  gustToStall: true,
+  // (Against Mega Excadrill, 300 games: 57 stall gusts, 26 of them on Mega Excadrill ex itself, which attacked next
+  // turn 24 times; Genesect ex 28, retreated 16 times. Measured by the switches below.)
+  gustToStall: {
+    not: {
+      // No Boss's Orders for Energy denial at all (stall gusts, the off-sniper one too)
+      exp: () => exp('dgNoStallGust'),
+    },
+  },
   // The user: Boss's Orders up a big non-sniper (Mega Excadrill ex) while Fezandipiti ex snipes from the Active
-  gustOffSniper: true,
+  gustOffSniper: {
+    not: {
+      // No Boss's Orders on a big non-sniper behind Fezandipiti ex (the plain stall gust stays)
+      exp: () => exp('dgNoSniperGust'),
+    },
+  },
   // The user: retreat into Budew and get Itchy Pollen off very early, but not for more than 1 Energy.
   // The user: evolve into Dragapult ex only to Phantom Dive that turn; Recon Directive keeps the Energy that
   // brings Phantom Dive first, and Dragapult ex only if it can attack (else a Supporter); Crispin takes the
@@ -259,9 +272,22 @@ export const dragapult: DeckStrategy = {
     // What is held on to, most important first: no setup pieces early, one early Dragapult ex at most, no Energy,
     // and Rosa's Encouragement (the comeback against fast decks).
     keep: [
+      // "One early Dragapult ex at most": the last copy in hand is kept, and so is any once one is in the discard.
+      // (Only the second rule before: Ultra Ball on turn 3 gave up the one Dragapult ex for two waiting Drakloak and
+      // kept Rosa's Encouragement, puzzle dragapult-keep-dragapult-ex-early.)
       {
         card: 'Dragapult ex',
-        when: { all: [{ turn: { max: 3 } }, { count: 'Dragapult ex', in: 'discard' }] },
+        when: {
+          all: [
+            { turn: { max: 3 } },
+            {
+              any: [
+                { count: 'Dragapult ex', in: 'discard' },
+                { count: 'Dragapult ex', in: 'hand', max: 1 },
+              ],
+            },
+          ],
+        },
       },
       { card: { kind: 'Basic Energy', type: 'Fire' } },
       { card: { kind: 'Basic Energy', type: 'Psychic' } },
