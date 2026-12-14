@@ -28,8 +28,10 @@ import { threatTo } from './threat';
  * Active: Venusaur, Regigigas against a Tera Pokemon, then Ogerpon and Tapu Bulu (Tapu Bulu first against a 1-Prize
  * Pokemon); with no Knock Out, Venusaur, else the Active with its cheapest attack.
  * Against a deck that can Knock Out Venusaur in one hit (the user, 2026-12-14: Fire main attackers, Team Rocket's
- * Honchkrow; Mega Froslass ex and Mega Rayquaza ex when they reach its HP), nothing is banked on Venusaur: the attacker gets just what it needs, the Active attacks rather than a
- * Benched Venusaur coming up with no Knock Out, and the rest stays spread evenly over the other attackers.
+ * Honchkrow; Mega Froslass ex, Mega Rayquaza ex and Alakazam's Powerful Hand when they reach its HP), nothing is
+ * banked on Venusaur: the attacker gets just what it needs, another attacker takes a Knock Out before Venusaur, the
+ * Active attacks rather than a Benched Venusaur coming up with no Knock Out, and the rest stays spread evenly over the
+ * other attackers.
  * Knock Outs count the Energy in play and the Grass still to come this turn (`comingGrass`), brought in before the
  * retreat or scoop (`feedStep`).
  * shortcut: Knock Outs are read against their Active only (no Boss's Orders); upgrade if gust lines with a moved
