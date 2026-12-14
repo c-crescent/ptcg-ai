@@ -611,12 +611,15 @@ function resolveKnockOut(
   victim.active = null;
   state.knockedOutTurn[victimId] = state.turnNumber;
   const byDamage = byAttack && !knockedOut.knockedOutByEffect;
-  (state.knockedOutNames ??= []).push({
-    player: victimId,
-    name: knockedOut.card.name,
-    turn: state.turnNumber,
-    ...(byDamage ? { byAttack: true } : {}),
-  });
+  state.knockedOutNames = [
+    ...(state.knockedOutNames ?? []),
+    {
+      player: victimId,
+      name: knockedOut.card.name,
+      turn: state.turnNumber,
+      ...(byDamage ? { byAttack: true } : {}),
+    },
+  ];
 
   // Briar: 1 more Prize card when a Tera Pokemon's attack damage did this.
   const briar =
@@ -672,12 +675,15 @@ function resolveBenchKnockOuts(
     );
     victim.bench.splice(index, 1);
     state.knockedOutTurn[victimId] = state.turnNumber;
-    (state.knockedOutNames ??= []).push({
-      player: victimId,
-      name: pokemon.card.name,
-      turn: state.turnNumber,
-      ...(byAttack && !pokemon.knockedOutByEffect ? { byAttack: true } : {}),
-    });
+    state.knockedOutNames = [
+      ...(state.knockedOutNames ?? []),
+      {
+        player: victimId,
+        name: pokemon.card.name,
+        turn: state.turnNumber,
+        ...(byAttack && !pokemon.knockedOutByEffect ? { byAttack: true } : {}),
+      },
+    ];
     const byDamage = byAttack && !pokemon.knockedOutByEffect;
     takePrizes(
       state,
@@ -946,7 +952,7 @@ function performAttack(
     const { damage, berries } = attackDamageDetail(base, attacker, defender, state);
     dealAttackDamage(state, other(player), defender, damage, berries);
     if (damage > 0) {
-      (state.attackHits ??= []).push({ instanceId: defender.instanceId, damage });
+      state.attackHits = [...(state.attackHits ?? []), { instanceId: defender.instanceId, damage }];
       log(state, `${attacker.card.name} used ${attack.name} for ${damage} damage.`);
       // Tools that act on this damage (Handheld Fan, Lucky Helmet) wait for the rest of the attack.
       state.damagedByAttack = { attacker: attacker.instanceId, defender: defender.instanceId };

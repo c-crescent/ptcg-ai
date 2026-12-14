@@ -232,7 +232,7 @@ describe('Backtrack Badge', () => {
       }),
       makeMon(wall()),
     );
-  const headsIn = (flips: string[]) => flips.filter((flip) => flip === 'heads').length;
+  const headsIn = (flips: readonly string[]) => flips.filter((flip) => flip === 'heads').length;
 
   it('asks after the coins are flipped, and No keeps the results', () => {
     const asked = attack(setup());

@@ -3050,7 +3050,8 @@ export function dealChosenDamage(
     ));
   }
   dealAttackDamage(state, owner, target, damage, berries);
-  if (damage > 0) (state.attackHits ??= []).push({ instanceId: target.instanceId, damage });
+  if (damage > 0)
+    state.attackHits = [...(state.attackHits ?? []), { instanceId: target.instanceId, damage }];
   // Tools that act on damage to the Active Pokemon wait until the attack is done.
   if (damage > 0 && slot === 'active' && attacker && against) {
     state.damagedByAttack = { attacker: attacker.instanceId, defender: target.instanceId };

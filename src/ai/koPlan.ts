@@ -588,6 +588,32 @@ function positions(
       !onBench || onBench.card.abilities?.some((a) => a.name === 'Adrena-Brain') ? [position] : [];
     const balloon = find(hand, 'Air Balloon');
     const switcher = find(hand, 'Switch');
+    // The Balloon and the Switch are the same for every Benched Pokemon, and the Stadium loop below reads the
+    // plain retreats again: each is worked out once (when first needed, as before).
+    const once = <T>(work: () => T): (() => T) => {
+      let done = false;
+      let value: T;
+      return () => {
+        if (!done) [value, done] = [work(), true];
+        return value;
+      };
+    };
+    const wornBalloon = once(() =>
+      balloon && canAttachTool(at, me, balloon, 'active')
+        ? after(at, { type: 'AttachTool', player: me, cardId: balloon, target: 'active' })
+        : undefined,
+    );
+    const askedSwitch = once(() =>
+      switcher && canPlayTrainer(at, me, switcher)
+        ? after(at, { type: 'UseTrainer', player: me, cardId: switcher })
+        : undefined,
+    );
+    const plainRetreats = new Map<number, GameState | null>();
+    const plainRetreat = (benchIndex: number) => {
+      if (!plainRetreats.has(benchIndex))
+        plainRetreats.set(benchIndex, after(at, { type: 'Retreat', player: me, benchIndex }));
+      return plainRetreats.get(benchIndex)!;
+    };
     bench.forEach((_, benchIndex) => {
       // Energy put on one Benched Pokemon is for moving that one up.
       if (typeof position.charged === 'number' && position.charged !== benchIndex) return;
@@ -599,7 +625,8 @@ function positions(
           steps: [...position.steps, ...steps],
           cost: position.cost + cost,
         });
-      const plain = retreatUnavailableReason(at, me, benchIndex) === null && after(at, retreat);
+      const plain =
+        retreatUnavailableReason(at, me, benchIndex) === null && plainRetreat(benchIndex);
       if (plain) {
         // (Retreating for nothing costs nothing; paying Energy is a small cost.)
         const leaving = at.players[me].active!;
@@ -607,15 +634,15 @@ function positions(
         const paid = leaving.energyCards.length - (left?.energyCards.length ?? 0);
         add(plain, [retreat], 0.2 + Math.max(0, paid));
       }
-      if (balloon && canAttachTool(at, me, balloon, 'active')) {
-        const tool: Action = { type: 'AttachTool', player: me, cardId: balloon, target: 'active' };
-        const worn = after(at, tool);
+      const worn = wornBalloon();
+      if (worn !== undefined) {
+        const tool: Action = { type: 'AttachTool', player: me, cardId: balloon!, target: 'active' };
         const gone = worn && after(worn, retreat);
         if (gone) add(gone, [tool, retreat], 0.8);
       }
-      if (switcher && canPlayTrainer(at, me, switcher)) {
-        const play: Action = { type: 'UseTrainer', player: me, cardId: switcher };
-        const asked = after(at, play);
+      const asked = askedSwitch();
+      if (asked !== undefined) {
+        const play: Action = { type: 'UseTrainer', player: me, cardId: switcher! };
         const option = asked?.pendingChoice?.options.findIndex(
           (o) => o.kind === 'pokemon' && o.slot === benchIndex,
         );
@@ -645,7 +672,7 @@ function positions(
           retreatUnavailableReason(at, me, benchIndex) === null
         ) {
           // (Only worth the Stadium when it saves Energy the plain retreat would pay.)
-          const plainCost = after(at, retreat);
+          const plainCost = plainRetreat(benchIndex);
           const kept = plainCost?.players[me].bench.find(
             (p) => p.instanceId === leaving.instanceId,
           );

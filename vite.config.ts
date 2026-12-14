@@ -13,6 +13,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     isolate: false,
+    // Worker threads, not child processes: loading the modules into each worker ("collect") takes about half the
+    // time, about 15% off the whole run. No test writes process.env or changes the working directory.
+    pool: 'threads',
     // Hard cap: never more than 10 cores.
     maxWorkers: 10,
     minWorkers: 1,

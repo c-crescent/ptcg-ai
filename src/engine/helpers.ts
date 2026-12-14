@@ -18,8 +18,14 @@ export function log(state: GameState, message: string): void {
 
 /** The Pokemon `player` has in play: the Active Pokemon first, then the Bench. */
 export function inPlay(state: GameState, player: PlayerId): PokemonInPlay[] {
+  // (A hot path for the bot: a plain loop, not spreads.)
   const side = state.players[player];
-  return side.active ? [side.active, ...side.bench] : [...side.bench];
+  const { active, bench } = side;
+  const start = active ? 1 : 0;
+  const out = new Array<PokemonInPlay>(bench.length + start);
+  if (active) out[0] = active;
+  for (let i = 0; i < bench.length; i += 1) out[i + start] = bench[i];
+  return out;
 }
 
 /**
@@ -42,7 +48,7 @@ export function flipCoin(state: GameState): 'heads' | 'tails' {
 export function flipCoinLogged(state: GameState): 'heads' | 'tails' {
   const result = flipCoin(state);
   log(state, `Coin flip: ${result}.`);
-  (state.coinFlips ??= []).push(result); // the board animates each flip
+  state.coinFlips = [...(state.coinFlips ?? []), result]; // the board animates each flip
   return result;
 }
 
@@ -218,6 +224,10 @@ export function takePrizes(state: GameState, playerId: PlayerId, count: number):
     if (prize) player.hand.push(prize);
     taken += 1;
   }
-  if (taken > 0) (state.prizeLog ??= []).push({ player: playerId, turn: state.turnNumber, count: taken });
+  if (taken > 0)
+    state.prizeLog = [
+      ...(state.prizeLog ?? []),
+      { player: playerId, turn: state.turnNumber, count: taken },
+    ];
   if (taken > 0) log(state, `${playerId} took ${taken} prize card${taken === 1 ? '' : 's'}.`);
 }

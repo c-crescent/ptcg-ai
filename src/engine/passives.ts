@@ -147,18 +147,28 @@ export function abilityOffReason(
   return null;
 }
 
-const hasAbility = (pokemon: PokemonInPlay, name: string): boolean =>
-  (pokemon.card.abilities ?? []).some((ability) => ability.name === name);
+// (These are asked of every Pokemon in play many times per bot decision: plain loops, no arrays made.)
+const hasAbility = (pokemon: PokemonInPlay, name: string): boolean => {
+  const abilities = pokemon.card.abilities;
+  if (!abilities) return false;
+  for (let i = 0; i < abilities.length; i += 1) if (abilities[i].name === name) return true;
+  return false;
+};
 
 /** Whether this Pokemon has the Ability `name` and it is working (Dopey Face, Durable Body). */
 export const abilityWorking = (state: GameState, pokemon: PokemonInPlay, name: string): boolean =>
   hasAbility(pokemon, name) && abilitiesActive(state, pokemon);
 
 /** Whether `owner` has a Pokemon in play whose passive Ability `name` is working. */
-const hasPassive = (state: GameState, owner: PlayerId, name: string): boolean =>
-  inPlay(state, owner).some(
-    (pokemon) => hasAbility(pokemon, name) && abilitiesActive(state, pokemon),
-  );
+const hasPassive = (state: GameState, owner: PlayerId, name: string): boolean => {
+  const { active, bench } = state.players[owner];
+  if (active && hasAbility(active, name) && abilitiesActive(state, active)) return true;
+  for (let i = 0; i < bench.length; i += 1) {
+    const pokemon = bench[i];
+    if (hasAbility(pokemon, name) && abilitiesActive(state, pokemon)) return true;
+  }
+  return false;
+};
 
 /** What one Energy card attached to this Pokemon provides right now: one entry for each Energy. */
 export function energyFrom(
@@ -166,8 +176,9 @@ export function energyFrom(
   pokemon: PokemonInPlay,
   cardId: string,
 ): ProvidedEnergy[] {
-  const type = CARD_DB[cardId]?.provides ?? 'Colorless';
-  switch (CARD_DB[cardId]?.name) {
+  const card = CARD_DB[cardId];
+  const type = card?.provides ?? 'Colorless';
+  switch (card?.name) {
     // Ignition Energy: [C], or [C][C][C] on an Evolution Pokemon.
     case 'Ignition Energy':
       return pokemon.card.evolvesFrom ? ['Colorless', 'Colorless', 'Colorless'] : ['Colorless'];
@@ -182,7 +193,7 @@ export function energyFrom(
       return ['PsychicOrDarkness', 'PsychicOrDarkness'];
   }
   // Prism Energy: every type, one at a time, but only while on a Basic Pokemon.
-  if (CARD_DB[cardId]?.name === 'Prism Energy' && isBasicPokemon(pokemon.card)) return ['Any'];
+  if (card?.name === 'Prism Energy' && isBasicPokemon(pokemon.card)) return ['Any'];
   if (!isBasicEnergyOfType(cardId, 'Grass')) return [type];
   const owner = ownerOf(state, pokemon);
   return owner && hasPassive(state, owner, 'Wild Growth') ? [type, type] : [type];
@@ -206,7 +217,9 @@ export const hasEnergyType = (
 ): boolean => energyOn(state, pokemon).some((energy) => isEnergyType(energy, type));
 
 export function energyOn(state: GameState, pokemon: PokemonInPlay): ProvidedEnergy[] {
-  return pokemon.energyCards.flatMap((cardId) => energyFrom(state, pokemon, cardId));
+  const out: ProvidedEnergy[] = [];
+  for (const cardId of pokemon.energyCards) out.push(...energyFrom(state, pokemon, cardId));
+  return out;
 }
 
 /**
@@ -514,7 +527,8 @@ export interface Modifier {
 /** Changes to a Pokemon's maximum HP from what is in play. */
 export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[] {
   const modifiers: Modifier[] = [];
-  if (stadiumName(state) === 'Gravity Mountain' && isStage2(pokemon.card)) {
+  const stadium = stadiumName(state);
+  if (stadium === 'Gravity Mountain' && isStage2(pokemon.card)) {
     modifiers.push({ amount: -30, source: 'Gravity Mountain' });
   }
   // Growing Grass Energy: the [G] Pokemon it is attached to gets +20 HP (each one attached).
@@ -524,7 +538,7 @@ export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[
   if (growing > 0 && pokemon.card.type === 'Grass') {
     modifiers.push({ amount: 20 * growing, source: 'Growing Grass Energy' });
   }
-  if (stadiumName(state) === 'Lively Stadium' && isBasicPokemon(pokemon.card)) {
+  if (stadium === 'Lively Stadium' && isBasicPokemon(pokemon.card)) {
     modifiers.push({ amount: 30, source: 'Lively Stadium' });
   }
   const owner = state.players ? ownerOf(state, pokemon) : null;
@@ -776,9 +790,14 @@ export function countersPreventedReason(
 
 /** Which player has this Pokemon in play (matched by its instance id), or null. */
 export function ownerOf(state: GameState, pokemon: PokemonInPlay): PlayerId | null {
+  // (Asked for every modifier of every Pokemon the bot looks at: a plain loop, no arrays or closures made.)
+  const instance = pokemon.instanceId;
   for (const id of ['player', 'bot'] as const) {
-    if (inPlay(state, id).some((p) => p === pokemon || p.instanceId === pokemon.instanceId)) {
-      return id;
+    const { active, bench } = state.players[id];
+    if (active && (active === pokemon || active.instanceId === instance)) return id;
+    for (let i = 0; i < bench.length; i += 1) {
+      const p = bench[i];
+      if (p === pokemon || p.instanceId === instance) return id;
     }
   }
   return null;

@@ -534,14 +534,14 @@ export interface TurnFlags {
 
 export interface GameState {
   /** Prize cards taken, by turn (Settle the Score: "Prize cards your opponent took during their last turn"). */
-  prizeLog?: { player: PlayerId; turn: number; count: number }[];
+  prizeLog?: readonly Readonly<{ player: PlayerId; turn: number; count: number }>[];
   /** The latest attack that was used (for the board's animations); `seq` counts attacks so a repeat is noticed. */
   lastAttack?: { seq: number; player: PlayerId; name: string };
   /**
    * Every time an attack damaged a Pokemon, in order: the board shows the number on it, even when it is Knocked Out in
    * the same step. (Not damage counters an effect places, nor what an attacker does to itself.)
    */
-  attackHits?: { instanceId: string; damage: number }[];
+  attackHits?: readonly Readonly<{ instanceId: string; damage: number }>[];
   /** Tool effects of Pokemon Knocked Out by the attack being resolved, waiting their turn. */
   koTriggers?: KoTrigger[];
   /**
@@ -558,9 +558,14 @@ export interface GameState {
   /** Lasting effects of Trainers on a whole side (see SideEffect). */
   sideEffects?: SideEffect[];
   /** Every Pokemon Knocked Out this game, in order (the bot counts its own). `byAttack`: Knocked Out by damage from an attack (Retaliate and the like read the opponent's last turn). */
-  knockedOutNames?: { player: PlayerId; name: string; turn?: number; byAttack?: boolean }[];
+  knockedOutNames?: readonly Readonly<{
+    player: PlayerId;
+    name: string;
+    turn?: number;
+    byAttack?: boolean;
+  }>[];
   /** The attacks that were used lately (the last few turns only), for "used X during your last turn" (Chaos Crawler). */
-  attackLog?: { player: PlayerId; name: string; turn: number }[];
+  attackLog?: readonly Readonly<{ player: PlayerId; name: string; turn: number }>[];
   /** Which opponent deck each player brought, when known: the bot plays by its strategy. */
   deckNames?: Partial<Record<PlayerId, string>>;
   /**
@@ -571,7 +576,7 @@ export interface GameState {
   /** The seed the game was created with: it tells the board a new game started (for the setup animations). */
   seed?: number;
   /** Every logged coin flip of the game, in order (for the board's coin animation). */
-  coinFlips?: ('heads' | 'tails')[];
+  coinFlips?: readonly ('heads' | 'tails')[];
   /** How many times each player's hand was shuffled into their deck (the board then shows every card of it leaving). */
   handShuffles?: Partial<Record<PlayerId, number>>;
   /** The same for a whole hand discarded (Carmine). */
