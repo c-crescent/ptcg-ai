@@ -1,5 +1,11 @@
-import { CARD_DB } from '../cards/data';
-import { canPlayTrainer, other, retreatUnavailableReason, type Action } from '../engine/actions';
+import { CARD_DB, CARD_LIST } from '../cards/data';
+import {
+  canAttachTool,
+  canPlayTrainer,
+  other,
+  retreatUnavailableReason,
+  type Action,
+} from '../engine/actions';
 import { abilityUnavailableReason } from '../engine/abilities';
 import { cloneState } from '../engine/clone';
 import { remainingHp } from '../engine/damage';
@@ -10,6 +16,7 @@ import { isImmobilized } from '../engine/status';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { threatCards } from './knowledge';
 import { bestLine } from './koPlan';
+import { planFor } from './plan';
 import { attackOutcome } from './outcome';
 import { usableAttacks } from './situation';
 import { threatTo } from './threat';
@@ -23,8 +30,10 @@ import { threatTo } from './threat';
  * Against a deck that can Knock Out Venusaur in one hit (the user, 2026-12-14: Fire main attackers, Team Rocket's
  * Honchkrow; Mega Froslass ex and Mega Rayquaza ex when they reach its HP), nothing is banked on Venusaur: the attacker gets just what it needs, the Active attacks rather than a
  * Benched Venusaur coming up with no Knock Out, and the rest stays spread evenly over the other attackers.
- * shortcut: Knock Outs are read against their Active only (no Boss's Orders) and with the Energy in play only;
- * upgrade if gust lines with a moved attacker turn out to matter.
+ * Knock Outs count the Energy in play and the Grass still to come this turn (`comingGrass`), brought in before the
+ * retreat or scoop (`feedStep`).
+ * shortcut: Knock Outs are read against their Active only (no Boss's Orders); upgrade if gust lines with a moved
+ * attacker turn out to matter.
  */
 
 type Slot = 'active' | number;
@@ -39,6 +48,11 @@ const SPREAD_ON = [OGERPON, 'Tapu Bulu', 'Regigigas'];
  * Typhlosion's Buddy Blast) and Team Rocket's Honchkrow (Rocket Feathers). Add a deck's attacker here to treat it so.
  */
 const ONE_SHOTS = ["Ethan's Typhlosion", "Team Rocket's Honchkrow"];
+/**
+ * The cards a hand attacker's hand (Alakazam's) usually gains by its attack next turn: the draw, Psychic Draw and Run
+ * Away Draw. Alakazam game 9, turn 6: a hand of 13 was 19 when Powerful Hand took the Active Venusaur and its 10 Grass.
+ */
+const HAND_GROWTH = 6;
 
 const at = (state: GameState, me: PlayerId, slot: Slot) =>
   slot === 'active' ? state.players[me].active : state.players[me].bench[slot];
@@ -62,13 +76,23 @@ function transferer(state: GameState, me: PlayerId) {
 }
 
 /**
- * Whether the Pokemon in `slot`, Active with exactly `n` of the Grass Energy in play, attacks for a Knock Out
- * (or, with `any`, has an attack at all).
+ * Whether the Pokemon in `slot`, Active with exactly `n` of the Grass Energy in play (and then of `coming`, the Grass
+ * still to come this turn), attacks for a Knock Out (or, with `any`, has an attack at all).
  */
-function attacksWith(state: GameState, me: PlayerId, slot: Slot, n: number, any = false): boolean {
+function attacksWith(
+  state: GameState,
+  me: PlayerId,
+  slot: Slot,
+  n: number,
+  any = false,
+  coming: string[] = [],
+): boolean {
   const copy = cloneState(state);
   const side = copy.players[me];
-  const grass = slots(copy, me).flatMap((s) => at(copy, me, s)!.energyCards.filter(isGrass));
+  const grass = [
+    ...slots(copy, me).flatMap((s) => at(copy, me, s)!.energyCards.filter(isGrass)),
+    ...coming,
+  ];
   for (const s of slots(copy, me)) {
     const pokemon = at(copy, me, s)!;
     pokemon.energyCards = pokemon.energyCards.filter((id) => !isGrass(id));
@@ -95,11 +119,11 @@ function canRetreatNow(state: GameState, me: PlayerId): boolean {
   );
 }
 
-/** The opponent's list (or, closed, what was seen of it) has an attacker that Knocks Out Venusaur in one hit. */
 /**
  * Whether the opponent could Knock Out one of these Venusaur in one hit next turn: an attacker of `ONE_SHOTS` in
  * their list (or, closed, seen), else (the user, 2026-12-14) Mega Froslass ex or Mega Rayquaza ex once they reach
- * its HP left.
+ * its HP left, and so a hand attacker (their plan's `handAttack`, Alakazam's Powerful Hand) in play or a Stage away,
+ * on their hand and `HAND_GROWTH` more.
  * shortcut: Froslass counts the bot's hand as it is now, not as the turn ends; upgrade if Venusaur is still
  * Knocked Out by Resentful Refrain after a turn that played its hand down.
  */
@@ -115,9 +139,14 @@ function oneShotLooms(state: GameState, me: PlayerId, venusaurs: PokemonInPlay[]
   const charged = theirs
     .flatMap((p) => energyOn(state, p))
     .filter((energy) => isEnergyType(energy, 'Fire') || isEnergyType(energy, 'Lightning')).length;
+  const hand = planFor(state, other(me))?.handAttack;
+  const from = hand && CARD_LIST.find((card) => card.name === hand.pokemon)?.evolvesFrom;
+  const handAttacker =
+    !!hand && theirs.some((p) => p.card.name === hand.pokemon || p.card.name === from);
   const reach = Math.max(
     froslass ? 50 * state.players[me].hand.length : 0,
     names.includes('Mega Rayquaza ex') ? 50 * (charged + 3) : 0,
+    handAttacker ? hand.perCard * (state.players[other(me)].hand.length + HAND_GROWTH) : 0,
   );
   return venusaurs.some((pokemon) => reach >= remainingHp(pokemon, state));
 }
@@ -144,9 +173,14 @@ function targets(state: GameState, me: PlayerId) {
   const side = state.players[me];
   const foe = state.players[other(me)].active;
   const pool = slots(state, me).reduce<number>((sum, s) => sum + grassOn(at(state, me, s)), 0);
+  // The Knock Out may count the Grass still to come this turn: `feedStep` brings it in before the retreat or the scoop.
+  const coming = comingGrass(state, me);
   const want = new Map<Slot, number>(slots(state, me).map((s) => [s, 0]));
   const canRetreat = canRetreatNow(state, me);
-  const retreatCost = side.active ? retreatCostOf(state, me, side.active).cost : 0;
+  // (Less Air Balloon's 2, put on before the retreat: `balloonFor`.)
+  const retreatCost = side.active
+    ? Math.max(0, retreatCostOf(state, me, side.active).cost - (balloonFor(state, me) ? 2 : 0))
+    : 0;
   const venusaurs = slots(state, me).filter((s) => at(state, me, s)!.card.name === VENUSAUR);
   const scoop = scoopTarget(state, me, venusaurs);
   const exposed = oneShotLooms(
@@ -155,20 +189,23 @@ function targets(state: GameState, me: PlayerId) {
     venusaurs.filter((s) => s !== scoop).map((s) => at(state, me, s)!),
   );
 
-  const order = [
-    VENUSAUR,
+  const nonVenusaur = [
     ...(foe && hasTag(foe.card, 'Tera') ? ['Regigigas'] : []),
     ...((foe?.card.prizeValue ?? 1) <= 1 ? ['Tapu Bulu', OGERPON] : [OGERPON, 'Tapu Bulu']),
   ];
+  // A Venusaur that could be Knocked Out in one hit takes the Knock Out last: an Ogerpon that takes it risks 2 Prizes,
+  // not 3 and the engine (Alakazam game 9, turn 6: Jungle Dump on Alakazam, then Powerful Hand on Venusaur).
+  const order = exposed ? [...nonVenusaur, VENUSAUR] : [VENUSAUR, ...nonVenusaur];
   let attacker: { slot: Slot; n: number } | null = null;
   for (const name of order) {
     for (const slot of slots(state, me)) {
       if (attacker || at(state, me, slot)!.card.name !== name || slot === scoop) continue;
       // A Benched attacker comes up by retreating, or is promoted after Scoop Up Cyclone takes the Active.
       if (slot !== 'active' && !canRetreat && scoop !== 'active') continue;
-      const budget = pool - (slot === 'active' || scoop === 'active' ? 0 : retreatCost);
+      const budget =
+        pool + coming.length - (slot === 'active' || scoop === 'active' ? 0 : retreatCost);
       for (let n = 1; n <= budget && !attacker; n += 1) {
-        if (attacksWith(state, me, slot, n)) attacker = { slot, n };
+        if (attacksWith(state, me, slot, n, false, coming)) attacker = { slot, n };
       }
     }
   }
@@ -200,6 +237,8 @@ function targets(state: GameState, me: PlayerId) {
     attacker && attacker.slot !== 'active' && scoop !== 'active' ? attacker.slot : null;
   if (retreatTo !== null) give('active', retreatCost);
   if (attacker) give(attacker.slot, attacker.n);
+  // The attacker needs Grass that isn't in play yet.
+  const short = !!attacker && want.get(attacker.slot)! < attacker.n;
 
   // Venusaur could be Knocked Out in one hit: the rest is spread evenly over the other attackers (else the other
   // Pokemon), moving as little as it can. A Venusaur keeps only what it attacks with.
@@ -220,7 +259,7 @@ function targets(state: GameState, me: PlayerId) {
       rest,
     );
     holders.forEach((s, i) => give(s, shares[i]));
-    return { want, retreatTo, scoop, attacking: attacker !== null };
+    return { want, retreatTo, scoop, attacking: attacker !== null, short, attacker: attacker?.slot ?? null };
   }
 
   // The bank: a Venusaur (the attacking one first), or the Benched Ogerpon when Venusaur could be Knocked Out.
@@ -246,7 +285,7 @@ function targets(state: GameState, me: PlayerId) {
       .sort((a, b) => b.held - a.held)[0].index;
     give(holder, rest);
   } else give('active', rest);
-  return { want, retreatTo, scoop, attacking: attacker !== null };
+  return { want, retreatTo, scoop, attacking: attacker !== null, short, attacker: attacker?.slot ?? null };
 }
 
 /** More Grass can still come into play this turn: the turn's attachment, or a Teal Dance, with Grass in hand. */
@@ -259,6 +298,69 @@ function grassComing(state: GameState, me: PlayerId): boolean {
         at(state, me, slot)!.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
       return index >= 0 && abilityUnavailableReason(state, me, slot, index) === null;
     })
+  );
+}
+
+/** Teal Mask Ogerpon ex's Teal Dance, usable now from this slot: its Ability index, else -1. */
+function tealDance(state: GameState, me: PlayerId, slot: Slot): number {
+  const index = at(state, me, slot)!.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
+  return index >= 0 && abilityUnavailableReason(state, me, slot, index) === null ? index : -1;
+}
+
+/** Night Stretcher in hand, playable, with a Grass Energy in the discard for it to take back. */
+function stretcherForGrass(state: GameState, me: PlayerId): string | undefined {
+  const side = state.players[me];
+  if (!side.discard.some(isGrass)) return undefined;
+  return side.hand.find(
+    (id) => CARD_DB[id].name === 'Night Stretcher' && canPlayTrainer(state, me, id),
+  );
+}
+
+/**
+ * The Grass Energy that can still come into play this turn: the hand's, then one Night Stretcher takes back, as many
+ * as there are ways in (the turn's attachment and each Teal Dance not used yet).
+ */
+function comingGrass(state: GameState, me: PlayerId): string[] {
+  const side = state.players[me];
+  const ways =
+    (state.turnFlags.energyAttached ? 0 : 1) +
+    slots(state, me).filter((slot) => tealDance(state, me, slot) >= 0).length;
+  const back = stretcherForGrass(state, me) ? side.discard.filter(isGrass).slice(0, 1) : [];
+  return [...side.hand.filter(isGrass), ...back].slice(0, ways);
+}
+
+/**
+ * The move that brings in the Grass a Knock Out still needs, before the retreat or the scoop (after Scoop Up
+ * Cyclone, nothing moves it): Teal Dance (the attacker's own first), the turn's attachment to the attacker, else
+ * Night Stretcher for a Grass. Mega Lopunny game 2, turn 7: with 8 Grass in play, Night Stretcher's Grass and Teal Dance
+ * made the 10 for a Myriad Leaf Shower Knock Out on Mega Lopunny ex; the bot scooped first and hit for 240 instead.
+ */
+function feedStep(state: GameState, me: PlayerId, attacker: Slot): Action | null {
+  const side = state.players[me];
+  const grass = side.hand.find(isGrass);
+  if (grass) {
+    const dancer = [attacker, ...slots(state, me)].find((slot) => tealDance(state, me, slot) >= 0);
+    if (dancer !== undefined) {
+      return {
+        type: 'UseAbility',
+        player: me,
+        target: dancer,
+        abilityIndex: tealDance(state, me, dancer),
+      };
+    }
+    if (!state.turnFlags.energyAttached) {
+      return { type: 'AttachEnergy', player: me, cardId: grass, target: attacker };
+    }
+    return null;
+  }
+  const stretcher = stretcherForGrass(state, me);
+  return stretcher ? { type: 'UseTrainer', player: me, cardId: stretcher } : null;
+}
+
+/** An Air Balloon in hand that the Active can take, to put on before it retreats. */
+function balloonFor(state: GameState, me: PlayerId): string | undefined {
+  return state.players[me].hand.find(
+    (id) => CARD_DB[id].name === 'Air Balloon' && canAttachTool(state, me, id, 'active'),
   );
 }
 
@@ -290,12 +392,16 @@ export function solarStep(state: GameState, me: PlayerId): Action | null {
   if (nextMove(state, me)) {
     return { type: 'UseAbility', player: me, target: venusaur.slot, abilityIndex: venusaur.index };
   }
-  const { retreatTo, scoop } = solarTargets(state, me);
+  const { retreatTo, scoop, short, attacker } = solarTargets(state, me);
+  const feed = short && attacker !== null ? feedStep(state, me, attacker) : null;
+  if (feed) return feed;
   if (scoop !== null) {
     const cardId = state.players[me].hand.find((id) => CARD_DB[id].name === 'Scoop Up Cyclone')!;
     return { type: 'UseTrainer', player: me, cardId };
   }
   if (retreatTo !== null && retreatUnavailableReason(state, me, retreatTo) === null) {
+    const balloon = balloonFor(state, me);
+    if (balloon) return { type: 'AttachTool', player: me, cardId: balloon, target: 'active' };
     return { type: 'Retreat', player: me, benchIndex: retreatTo };
   }
   return null;
