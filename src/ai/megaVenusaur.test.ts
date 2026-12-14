@@ -127,6 +127,26 @@ describe('the Mega Venusaur plan', () => {
     expect(promoted([GRASS, GRASS], 0)).toBe('Celebi');
   });
 
+  it('scoops an Active Venusaur about to be Knocked Out, then attacks with the Tapu Bulu it charged', () => {
+    const venusaur = mon('Mega Venusaur ex', 4);
+    venusaur.damageCounters = 30;
+    // 220 HP left: Tapu Bulu's Wood Hammer takes it once Solar Transfer gives it Venusaur's Energy.
+    const lucario = makeMon(CARD_DB[named('Mega Lucario ex')], {
+      energyCards: [named('Fighting Energy'), named('Fighting Energy')],
+      damageCounters: 12,
+    });
+    let state = game(venusaur, [mon('Tapu Bulu', 2)], [named('Scoop Up Cyclone')], lucario);
+    const steps: string[] = [];
+    for (let i = 0; i < 20 && state.turn === 'bot' && !state.winner; i += 1) {
+      const action = chooseAction(state, 'bot');
+      steps.push(action.type);
+      if (action.type === 'Attack') expect(state.players.bot.active!.card.name).toBe('Tapu Bulu');
+      state = applyAction(state, action);
+    }
+    expect(steps).toEqual(expect.arrayContaining(['UseTrainer', 'Promote', 'Attack']));
+    expect(names(state.players.bot.hand)).toContain('Mega Venusaur ex');
+  });
+
   it('benches Regigigas once the opponent has a Drakloak', () => {
     const regi = named('Regigigas');
     const state = game(mon('Teal Mask Ogerpon ex'), [], [regi], mon('Drakloak'));

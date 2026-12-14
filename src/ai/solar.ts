@@ -3,9 +3,12 @@ import { canPlayTrainer, other, retreatUnavailableReason, type Action } from '..
 import { abilityUnavailableReason } from '../engine/abilities';
 import { cloneState } from '../engine/clone';
 import { remainingHp } from '../engine/damage';
-import { hasTag, isBasicEnergyOfType } from '../engine/helpers';
-import { retreatCostOf } from '../engine/passives';
+import { hasTag, inPlay, isBasicEnergyOfType, isItemPokemon } from '../engine/helpers';
+import { retreatBlock } from '../engine/lasting';
+import { energyOn, isEnergyType, retreatCostOf } from '../engine/passives';
+import { isImmobilized } from '../engine/status';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { threatCards } from './knowledge';
 import { bestLine } from './koPlan';
 import { attackOutcome } from './outcome';
 import { usableAttacks } from './situation';
@@ -17,6 +20,9 @@ import { threatTo } from './threat';
  * can't damage there) when Venusaur could be Knocked Out next turn. The attacker is the first that Knocks Out their
  * Active: Venusaur, Regigigas against a Tera Pokemon, then Ogerpon and Tapu Bulu (Tapu Bulu first against a 1-Prize
  * Pokemon); with no Knock Out, Venusaur, else the Active with its cheapest attack.
+ * Against a deck that can Knock Out Venusaur in one hit (the user, 2026-12-14: Fire main attackers, Team Rocket's
+ * Honchkrow; Mega Froslass ex and Mega Rayquaza ex when they reach its HP), nothing is banked on Venusaur: the attacker gets just what it needs, the Active attacks rather than a
+ * Benched Venusaur coming up with no Knock Out, and the rest stays spread evenly over the other attackers.
  * shortcut: Knock Outs are read against their Active only (no Boss's Orders) and with the Energy in play only;
  * upgrade if gust lines with a moved attacker turn out to matter.
  */
@@ -26,6 +32,13 @@ type Slot = 'active' | number;
 const VENUSAUR = 'Mega Venusaur ex';
 const OGERPON = 'Teal Mask Ogerpon ex';
 const isGrass = (id: string) => isBasicEnergyOfType(id, 'Grass');
+/** The Pokemon that hold the Energy spread when Venusaur isn't safe to bank on. */
+const SPREAD_ON = [OGERPON, 'Tapu Bulu', 'Regigigas'];
+/**
+ * The attackers that can Knock Out Mega Venusaur ex in one hit: Fire main attackers (its Weakness; Ethan's
+ * Typhlosion's Buddy Blast) and Team Rocket's Honchkrow (Rocket Feathers). Add a deck's attacker here to treat it so.
+ */
+const ONE_SHOTS = ["Ethan's Typhlosion", "Team Rocket's Honchkrow"];
 
 const at = (state: GameState, me: PlayerId, slot: Slot) =>
   slot === 'active' ? state.players[me].active : state.players[me].bench[slot];
@@ -70,6 +83,54 @@ function attacksWith(state: GameState, me: PlayerId, slot: Slot, n: number, any 
 const threatened = (state: GameState, me: PlayerId, pokemon: PokemonInPlay) =>
   threatTo(state, me, { ...pokemon, energyCards: [] }) >= remainingHp(pokemon, state);
 
+/** The Active can retreat this turn once it holds the Energy (Asleep, Paralyzed or a "can't retreat" effect stops it). */
+function canRetreatNow(state: GameState, me: PlayerId): boolean {
+  const active = state.players[me].active;
+  return (
+    !!active &&
+    !state.turnFlags.retreated &&
+    !isItemPokemon(active.card) &&
+    !isImmobilized(active) &&
+    retreatBlock(state, active) === null
+  );
+}
+
+/** The opponent's list (or, closed, what was seen of it) has an attacker that Knocks Out Venusaur in one hit. */
+/**
+ * Whether the opponent could Knock Out one of these Venusaur in one hit next turn: an attacker of `ONE_SHOTS` in
+ * their list (or, closed, seen), else (the user, 2026-12-14) Mega Froslass ex or Mega Rayquaza ex once they reach
+ * its HP left.
+ * shortcut: Froslass counts the bot's hand as it is now, not as the turn ends; upgrade if Venusaur is still
+ * Knocked Out by Resentful Refrain after a turn that played its hand down.
+ */
+function oneShotLooms(state: GameState, me: PlayerId, venusaurs: PokemonInPlay[]): boolean {
+  const names = threatCards(state, me).map((card) => card.name);
+  if (names.some((name) => ONE_SHOTS.includes(name))) return true;
+  const theirs = inPlay(state, other(me));
+  // Resentful Refrain: 50 for each card in the bot's hand, from a Froslass in play or a Snorunt that evolves into one.
+  const froslass =
+    names.includes('Mega Froslass ex') &&
+    theirs.some((p) => p.card.name === 'Mega Froslass ex' || p.card.name === 'Snorunt');
+  // Storm Emerald: 50 for each [R] and [L] Energy on their Pokemon, and about 3 more can come in a turn.
+  const charged = theirs
+    .flatMap((p) => energyOn(state, p))
+    .filter((energy) => isEnergyType(energy, 'Fire') || isEnergyType(energy, 'Lightning')).length;
+  const reach = Math.max(
+    froslass ? 50 * state.players[me].hand.length : 0,
+    names.includes('Mega Rayquaza ex') ? 50 * (charged + 3) : 0,
+  );
+  return venusaurs.some((pokemon) => reach >= remainingHp(pokemon, state));
+}
+
+/** `held` moved as little as possible to add up to `total`, as evenly as it goes: the fewest get first, the most give first. */
+function evenly(held: number[], total: number): number[] {
+  const out = held.slice();
+  let sum = out.reduce((a, b) => a + b, 0);
+  for (; sum < total; sum += 1) out[out.indexOf(Math.min(...out))] += 1;
+  for (; sum > total; sum -= 1) out[out.indexOf(Math.max(...out))] -= 1;
+  return out;
+}
+
 const remembered = new WeakMap<GameState, ReturnType<typeof targets>>();
 
 /** How many Grass Energy each of the bot's Pokemon should hold this turn, and who comes up to attack. */
@@ -84,10 +145,15 @@ function targets(state: GameState, me: PlayerId) {
   const foe = state.players[other(me)].active;
   const pool = slots(state, me).reduce<number>((sum, s) => sum + grassOn(at(state, me, s)), 0);
   const want = new Map<Slot, number>(slots(state, me).map((s) => [s, 0]));
-  const canRetreat = !!side.active && !state.turnFlags.retreated;
+  const canRetreat = canRetreatNow(state, me);
   const retreatCost = side.active ? retreatCostOf(state, me, side.active).cost : 0;
   const venusaurs = slots(state, me).filter((s) => at(state, me, s)!.card.name === VENUSAUR);
   const scoop = scoopTarget(state, me, venusaurs);
+  const exposed = oneShotLooms(
+    state,
+    me,
+    venusaurs.filter((s) => s !== scoop).map((s) => at(state, me, s)!),
+  );
 
   const order = [
     VENUSAUR,
@@ -98,19 +164,22 @@ function targets(state: GameState, me: PlayerId) {
   for (const name of order) {
     for (const slot of slots(state, me)) {
       if (attacker || at(state, me, slot)!.card.name !== name || slot === scoop) continue;
-      if (slot !== 'active' && (!canRetreat || scoop === 'active')) continue;
+      // A Benched attacker comes up by retreating, or is promoted after Scoop Up Cyclone takes the Active.
+      if (slot !== 'active' && !canRetreat && scoop !== 'active') continue;
       const budget = pool - (slot === 'active' || scoop === 'active' ? 0 : retreatCost);
       for (let n = 1; n <= budget && !attacker; n += 1) {
         if (attacksWith(state, me, slot, n)) attacker = { slot, n };
       }
     }
   }
-  // No Knock Out: Venusaur attacks (Jungle Dump's 4), else the Active with its cheapest attack.
+  // No Knock Out: Venusaur attacks (Jungle Dump's 4), else the Active with its cheapest attack. A Benched Venusaur
+  // doesn't come up for it when it could be Knocked Out in one hit.
   if (!attacker) {
     const main = venusaurs.find(
       (s) =>
         s !== scoop &&
-        (s === 'active' || (canRetreat && scoop !== 'active' && pool - retreatCost >= 4)),
+        (s === 'active' ||
+          (!exposed && canRetreat && scoop !== 'active' && pool - retreatCost >= 4)),
     );
     if (main !== undefined && attacksWith(state, me, main, pool, true)) {
       attacker = { slot: main, n: 4 };
@@ -127,9 +196,32 @@ function targets(state: GameState, me: PlayerId) {
     want.set(slot, want.get(slot)! + given);
     rest -= given;
   };
-  const retreatTo = attacker && attacker.slot !== 'active' ? attacker.slot : null;
+  const retreatTo =
+    attacker && attacker.slot !== 'active' && scoop !== 'active' ? attacker.slot : null;
   if (retreatTo !== null) give('active', retreatCost);
   if (attacker) give(attacker.slot, attacker.n);
+
+  // Venusaur could be Knocked Out in one hit: the rest is spread evenly over the other attackers (else the other
+  // Pokemon), moving as little as it can. A Venusaur keeps only what it attacks with.
+  const others = exposed
+    ? slots(state, me).filter(
+        (s) =>
+          s !== attacker?.slot &&
+          s !== scoop &&
+          !(s === 'active' && retreatTo !== null) &&
+          at(state, me, s)!.card.name !== VENUSAUR,
+      )
+    : [];
+  const spreadOn = others.filter((s) => SPREAD_ON.includes(at(state, me, s)!.card.name));
+  const holders = spreadOn.length > 0 ? spreadOn : others;
+  if (holders.length > 0) {
+    const shares = evenly(
+      holders.map((s) => grassOn(at(state, me, s))),
+      rest,
+    );
+    holders.forEach((s, i) => give(s, shares[i]));
+    return { want, retreatTo, scoop, attacking: attacker !== null };
+  }
 
   // The bank: a Venusaur (the attacking one first), or the Benched Ogerpon when Venusaur could be Knocked Out.
   const bank = venusaurs
@@ -147,7 +239,13 @@ function targets(state: GameState, me: PlayerId) {
     for (let i = 0; rest > 0; i += 1) give(ogerpons[i % ogerpons.length], 1);
   } else if (bank !== undefined) give(bank, rest);
   else if (attacker) give(attacker.slot, rest);
-  else give('active', rest);
+  else if (scoop === 'active' && side.bench.length > 0) {
+    // The Active goes back to the hand: the Energy stays in play on the Bench, where most of it already is.
+    const holder = side.bench
+      .map((p, index) => ({ held: grassOn(p), index }))
+      .sort((a, b) => b.held - a.held)[0].index;
+    give(holder, rest);
+  } else give('active', rest);
   return { want, retreatTo, scoop, attacking: attacker !== null };
 }
 
@@ -240,6 +338,24 @@ export function celebiStep(state: GameState, me: PlayerId): Action | null {
   return grass
     ? { type: 'AttachEnergy', player: me, cardId: grass, target: index }
     : { type: 'Retreat', player: me, benchIndex: index };
+}
+
+/**
+ * After Scoop Up Cyclone takes the Active Venusaur during the bot's turn, the Benched Pokemon that Knocks Out their
+ * Active now with the Energy it holds (the attacker Solar Transfer charged before the scoop).
+ */
+export function solarPromotion(state: GameState, me: PlayerId): number | null {
+  if (state.turn !== me) return null;
+  const index = state.players[me].bench.findIndex((_, i) => {
+    const copy = cloneState(state);
+    const mine = copy.players[me];
+    mine.active = mine.bench[i];
+    mine.bench.splice(i, 1);
+    copy.phase = 'main';
+    copy.pendingPromotions = [];
+    return usableAttacks(copy, me).some((entry) => attackOutcome(copy, me, entry).prizes > 0);
+  });
+  return index < 0 ? null : index;
 }
 
 /**
