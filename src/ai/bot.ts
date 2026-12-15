@@ -64,7 +64,6 @@ import {
 import { savedByHealing, threatNextTurn, threatTo } from './threat';
 import { refrainDump, refrainHoldsDraw } from './refrain';
 import { remainingHp } from '../engine/damage';
-import { exp } from './exp';
 import {
   abilitiesActive,
   attackCostOf,
@@ -1695,15 +1694,14 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const spare = player.benchLimit - player.bench.length > toFill;
   const found = spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
   // A lone Active: any Basic is benched rather than lose the game to one Knock Out, the fewest Prizes first
-  // (Fezandipiti ex included; part of +0.6 for Dragapult against Mega Lucario, see `stranded`). This ignores the plan's
-  // `benchOnly` holds (Slowking's copy targets: Zeraora, Kyurem). With `loneActiveOnlyInDanger` on, only when their
-  // next attack (`threatNextTurn`) could Knock the Active Out; otherwise the held Basic waits, and the rule is asked
-  // again each move and next turn.
+  // (Fezandipiti ex included; part of +0.6 for Dragapult against Mega Lucario, see `stranded`). This overrides the plan's
+  // `benchOnly` holds (Slowking's copy targets: Zeraora, Kyurem), so only when their next attack (`threatNextTurn`)
+  // could Knock the Active Out; otherwise the held Basic waits, and the rule is asked again each move and next turn
+  // (Slowking benched Zeraora with a safe Active; the owner made it the default on 2026-12-15).
   if (!found && player.bench.length === 0 && state.phase === 'main') {
     const active = player.active;
     const safe = !!active && threatNextTurn(state, me, active) < remainingHp(active, state);
-    // Lone-Active fallback only when their next attack could Knock the Active Out (Slowking benched Zeraora)
-    if (safe && exp('loneActiveOnlyInDanger')) return undefined;
+    if (safe) return undefined;
     return basics
       .filter((id) => !boxHolds(state, me, plan, CARD_DB[id].name))
       // (The first turn's cover waits for the end of the turn: a Poffin may fill the Bench first.)
