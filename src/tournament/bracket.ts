@@ -165,18 +165,37 @@ export function simulateMatch(a: Entrant, b: Entrant, seed: number, bestOf: Best
   }
 }
 
-/** Plays every unplayed match of the current round that doesn't involve the player. */
-export function simulateRound(t: Tournament): Tournament {
+/** The other matches of the current round that are still open (the player's own is played on the board). */
+function openOthers(t: Tournament, round: number): number[] {
+  const me = playerId(t);
+  return t.rounds[round].flatMap((m, i) => (m.winner === null && m.a !== me && m.b !== me ? [i] : []));
+}
+
+/**
+ * Plays one game of every other open match of the current round, so their series move along with the
+ * player's. A single-game match is decided by it.
+ */
+export function simulateGameRound(t: Tournament): Tournament {
   const round = currentRound(t);
   if (round === null) return t;
-  const me = playerId(t);
   let next = t;
-  t.rounds[round].forEach((match, index) => {
-    if (match.winner !== null || match.a === me || match.b === me) return;
-    const seed = (t.seed + round * 101 + index * 7 + 13) >>> 0;
-    const winner = simulateMatch(t.entrants[match.a], t.entrants[match.b], seed, t.bestOf ?? 1);
-    next = recordResult(next, round, index, winner);
-  });
+  for (const index of openOthers(t, round)) {
+    const match = next.rounds[round][index];
+    const played = (match.wins?.[0] ?? 0) + (match.wins?.[1] ?? 0);
+    const seed = (t.seed + round * 101 + index * 7 + 13 + played * 1009) >>> 0;
+    next = recordGame(next, round, index, simulateGame(t.entrants[match.a], t.entrants[match.b], seed));
+  }
+  return next;
+}
+
+/** Plays every other match of the current round to its end. */
+export function simulateRound(t: Tournament): Tournament {
+  let next = t;
+  for (let guard = 0; guard < 3; guard += 1) {
+    const round = currentRound(next);
+    if (round === null || openOthers(next, round).length === 0) break;
+    next = simulateGameRound(next);
+  }
   return next;
 }
 

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { useGameStore } from '../store/gameStore';
 import {
-  champion, createTournament, playerMatch, recordGame, simulateAll, simulateRound, standing,
+  champion, createTournament, playerMatch, recordGame, simulateAll, simulateGameRound, simulateRound, standing,
   type BestOf, type PoolDeck, type Tournament,
 } from './bracket';
 
@@ -92,19 +92,19 @@ useGameStore.subscribe((game) => {
   const opponent = match.a === me.id ? match.b : match.a;
   const recorded = recordGame(tournament, active.round, active.index, won ? me.id : opponent);
   save(recorded);
+  const decided = recorded.rounds[active.round][active.index].winner !== null;
   useTournamentStore.setState({
     tournament: recorded,
     active: null,
     finished: { round: active.round, index: active.index, won },
-    simulating: recorded.rounds[active.round][active.index].winner !== null,
+    simulating: true,
   });
-  // The rest is bot-vs-bot play with no board; let the banner show first.
-  // (A match of a series that is still open waits for its next game: nothing else is played yet.)
-  if (recorded.rounds[active.round][active.index].winner === null) return;
+  // The rest is bot-vs-bot play with no board; let the banner show first. While the player's series is open, the
+  // other matches play one game each, so every series moves along together; once it is decided they play out.
   setTimeout(() => {
     const t = useTournamentStore.getState().tournament;
     if (!t) return;
-    const done = standing(t) === 'playing' ? simulateRound(t) : simulateAll(t);
+    const done = !decided ? simulateGameRound(t) : standing(t) === 'playing' ? simulateRound(t) : simulateAll(t);
     save(done);
     useTournamentStore.setState({ tournament: done, simulating: false });
   }, 50);

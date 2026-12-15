@@ -3,7 +3,7 @@ import { describe, it } from '../testGroup';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import {
-  champion, createTournament, currentRound, playerMatch, recordGame, recordResult, simulateRound, standing,
+  champion, createTournament, currentRound, playerMatch, recordGame, recordResult, simulateGameRound, simulateRound, standing,
 } from './bracket';
 
 const pool = OPPONENT_DECKS.filter((d) => hasCustomPlan(d.name)).map((d) => ({ name: d.name, cards: d.cards }));
@@ -48,5 +48,17 @@ describe('tournament bracket', () => {
     t = recordGame(t, 0, 0, m.b);
     expect(t.rounds[0][0].winner).toBe(m.b);
     expect(t.rounds[0][0].wins).toEqual([1, 2]);
+  });
+
+  it('moves the other best-of-3 series along one game at a time', () => {
+    let t = createTournament(pool[0], pool, 11, 3);
+    const mine = playerMatch(t)!.index;
+    t = simulateGameRound(t);
+    const others = t.rounds[0].filter((_, i) => i !== mine);
+    expect(others.every((m) => (m.wins![0] + m.wins![1]) === 1)).toBe(true);
+    expect(t.rounds[0][mine].wins).toBeUndefined();
+    t = simulateRound(t);
+    expect(t.rounds[0].filter((_m, i) => i !== mine).every((m) => m.winner !== null)).toBe(true);
+    expect(t.rounds[0][mine].winner).toBe(null);
   });
 });
