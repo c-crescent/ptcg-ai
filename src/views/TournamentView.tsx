@@ -44,8 +44,15 @@ export function RoundStatus({ t, round, simulating }: { t: Tournament; round: nu
 export function tournamentHeadline(t: Tournament, round: number, index: number, won: boolean): string {
   const match = t.rounds[round][index];
   if (match.winner === null) {
+    // The score from the player's side.
+    const me = t.entrants.find((e) => e.isPlayer)!.id;
     const [a, b] = match.wins ?? [0, 0];
-    return `Game ${a + b} ${won ? 'won' : 'lost'}. The ${ROUND_NAMES[round].toLowerCase()} is ${Math.max(a, b)}–${Math.min(a, b)} ${a === b ? '(level)' : ''}`.trim();
+    const mine = match.a === me ? a : b;
+    const theirs = match.a === me ? b : a;
+    const round_ = ROUND_NAMES[round].toLowerCase();
+    const result = `Game ${a + b} ${won ? 'won' : 'lost'}. `;
+    if (mine === theirs) return `${result}The ${round_} is level, ${mine}–${theirs}`;
+    return `${result}You ${mine > theirs ? 'lead' : 'trail'} the ${round_} ${mine}–${theirs}`;
   }
   if (standing(t) === 'champion') return 'Tournament champion!';
   if (standing(t) === 'eliminated') return `Eliminated in the ${ROUND_NAMES[round]}`;
