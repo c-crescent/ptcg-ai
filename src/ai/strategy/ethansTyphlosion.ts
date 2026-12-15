@@ -139,6 +139,9 @@ export const ethansTyphlosion: DeckStrategy = {
       first: true,
       when: { not: { all: [{ gustWouldKnockOut: true }, { count: "Boss's Orders", in: 'hand' }] } },
     },
+    // The owner: spare Adventures go to Secret Box (each is 60 more for every later Buddy Blast). With two in hand it
+    // waited for a Knock Out that never came (Cynthia's Garchomp games 7, 37, 109, 264).
+    { card: 'Secret Box', use: 'prefer', when: { count: ADVENTURE, in: 'hand', min: 2 } },
     // The owner: Rare Candy for the 2nd Typhlosion (a Quilava stays in play for the engine), or when behind by 2+
     // Prizes and the new Typhlosion Knocks Out at once.
     {

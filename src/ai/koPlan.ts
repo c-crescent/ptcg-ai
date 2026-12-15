@@ -493,6 +493,7 @@ function positions(
 
   evolved.push(...chainsBenched(state, me, heaved));
   evolved.push(...fetchedBenchers(state, me, heaved));
+  evolved.push(...boxed(state, me, heaved));
 
   const charged = evolved
     .flatMap((p) => stretched(p, me))
@@ -829,6 +830,67 @@ function fetchedBenchers(
   return found;
 }
 
+/** The damage Tools a Knock Out line puts on the Active (see `extras`). */
+const DAMAGE_TOOLS = ['Brave Bangle', 'Binding Mochi'];
+
+/**
+ * What an open Secret Box search could take for a Knock Out, as sets of picks: each Stadium the deck has (one set
+ * each, then one with none), with the plan's own Knock Out Supporter (else a boost one), a damage Tool and a boost
+ * Item. Empty when the search is not Secret Box's or finds none of them.
+ */
+export function boxPickSets(state: GameState, me: PlayerId): number[][] {
+  const search = state.pendingSearch;
+  if (!search || search.source !== 'Secret Box' || search.player !== me) return [];
+  const choices = searchChoices(state, search).filter((c) => c.valid);
+  const own = planFor(state, me)?.knockOutSupporters ?? [];
+  const is = (id: string, subtype: string) => !!CARD_DB[id].subtypes?.includes(subtype);
+  const firstOf = (test: (id: string) => boolean) => choices.find((c) => test(c.cardId))?.index;
+  const supporter =
+    firstOf((id) => is(id, 'Supporter') && own.includes(CARD_DB[id].name)) ??
+    firstOf((id) => is(id, 'Supporter') && purposesOf(id).includes('boost'));
+  const tool = firstOf((id) => DAMAGE_TOOLS.includes(CARD_DB[id].name));
+  const item = firstOf((id) => is(id, 'Item') && purposesOf(id).includes('boost'));
+  const inPlay = state.stadium ? CARD_DB[state.stadium].name : null;
+  const seen = new Set<string>();
+  const stadiums = choices.filter((c) => {
+    const name = CARD_DB[c.cardId].name;
+    if (!is(c.cardId, 'Stadium') || name === inPlay || seen.has(name)) return false;
+    seen.add(name);
+    return !forbidden(state, me, c.cardId);
+  });
+  const base = [supporter, tool, item].filter((index): index is number => index !== undefined);
+  return [...stadiums.map((c) => [c.index, ...base]), base].filter((set) => set.length > 0);
+}
+
+/**
+ * Secret Box played for the Knock Out: its 3 discards as the plan makes them (Ethan's Adventures first, each 60 more
+ * for Buddy Blast), then the boosts it finds (`boxPickSets`), which `extras` plays. Gravity Mountain and Kieran
+ * stayed in the deck beside a Secret Box on a turn they Knocked Out a Cynthia's Garchomp ex (Cynthia's Garchomp).
+ */
+function boxed(state: GameState, me: PlayerId, heaved: boolean): (Position & { heave: boolean })[] {
+  const box = find(state.players[me].hand, 'Secret Box');
+  if (!box || !canPlayTrainer(state, me, box)) return [];
+  const play: Action = { type: 'UseTrainer', player: me, cardId: box };
+  const asked = after(state, play);
+  if (!asked?.pendingChoice) return [];
+  const picks = planPicks(
+    { ...asked, pendingChoice: null },
+    me,
+    rulesFor(planFor(state, me)),
+    asked.pendingChoice,
+  );
+  if (!picks) return [];
+  const discard: Action = { type: 'ResolveChoice', player: me, picks };
+  const at = after(asked, discard);
+  if (!at?.pendingSearch) return [];
+  return boxPickSets(at, me).flatMap((set) => {
+    const take: Action = { type: 'ResolveSearch', player: me, picks: set };
+    const next = after(at, take);
+    if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) return [];
+    return [{ state: next, steps: [play, discard, take], cost: 3, heave: heaved }];
+  });
+}
+
 /**
  * The search picks that make a Knock Out line that isn't there without them (Pecharunt ex fetched for Subjugating
  * Chains, see `chainsBenched`; a `benchForKnockOut` Basic, see `fetchedBenchers`): one card, else two alike (Poffin's
@@ -842,7 +904,8 @@ export function fetchPicks(state: GameState, me: PlayerId): number[] | null {
   const valid = searchChoices(state, search).filter(
     (c) => c.valid && (hasChains(c.cardId) || benches.includes(CARD_DB[c.cardId].name)),
   );
-  if (valid.length === 0) return null;
+  const boxSets = boxPickSets(state, me);
+  if (valid.length === 0 && boxSets.length === 0) return null;
   // (Without the pick, a line may still find the card another way, at more cost: Poffin played for a Victini that
   // the line could also get with Poké Pad took nothing, and the Poké Pad went too.)
   const without = bestLine({ ...state, pendingSearch: null }, me);
@@ -857,6 +920,8 @@ export function fetchPicks(state: GameState, me: PlayerId): number[] | null {
       line.prizes > without.prizes || (line.prizes === without.prizes && line.cost < without.cost)
     );
   };
+  // (Secret Box's boosts, see `boxed`.)
+  for (const set of boxSets) if (makes(set)) return set;
   const names = new Set<string>();
   for (const c of valid) {
     if (names.has(CARD_DB[c.cardId].name)) continue;

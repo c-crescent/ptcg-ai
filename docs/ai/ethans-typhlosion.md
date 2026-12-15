@@ -135,10 +135,24 @@ Verify, 300 games paired on seeds 1000+, `ty-gar-base300` → `ty-gar-new300b`: 
 (18 won→lost, 28 lost→won). The direction is positive, but the result is not a clear change. `searchedThenDiscarded`
 went from 65 to 53 per 100 games, and `gustNoPrize` stayed at 0.
 
-Seen and not built yet:
+Then the four left open (same day, `ty-gar-new300b` → `ty-gar-fix4b`, 300 paired games):
 
-- Shaymin is benched against Garchomp and takes a slot a 2nd Victini could use.
-- Secret Box could fetch Gravity Mountain + Kieran for a Knock Out, but the Knock Out search doesn't look through
-  it.
-- A spare Adventure stays in hand next to an Ultra Ball or Secret Box (14 turns in 20 games).
-- A Recon Directive find doesn't count toward a Knock Out after Boss's Orders (game 284: Bangle on top, took Poffin).
+- **Shaymin from Poké Pad.** A Basic the plan keeps off the Bench for now (`benchOnly` whose `when` fails) is now
+  searched after one it would bench (`searchScore`: 350, behind the plain 300). A `benchForKnockOut` card may be held
+  up to its `upTo`, past the board's places (`overfilled`). Poké Pad took Shaymin 19 times in 300 games (was 35) and
+  Victini 48 times (was 33).
+- **Secret Box in the Knock Out search** (`koPlan.ts` `boxed`, `boxPickSets`). It plays the Box with the plan's
+  discards (Adventures first), takes each Stadium in the deck (one line each), the plan's Knock Out Supporter (else a
+  boost one), a damage Tool and a boost Item, and `extras` plays them. The real search takes the line's picks
+  (`fetchPicks`), and `chooseSearchAction` fills the kinds the line leaves free as it otherwise would. Played for a
+  Knock Out 21 times in 300 games.
+- **Spare Adventures to Secret Box.** A `prefer` rule plays Secret Box with 2+ Adventures in hand (`canSpare` then
+  gives up anything but the kept cards). Turns that ended with a spare Adventure and a playable Secret Box went from
+  5 to 0.
+- **Recon Directive's pick for the Knock Out** (`tutorLine.ts` `tutorPick`). A search that must take a card (1 of the
+  top 2) made `tutorPick` give up, because taking nothing was illegal. It now weighs the picks against each other and
+  chooses only when one is worth more than another. Puzzle `garchomp-g284-t11-recon-bangle`: Brave Bangle over
+  Buddy-Buddy Poffin for a 320 into 300 Knock Out.
+
+Verify: `ty-gar-new300b` → `ty-gar-fix4b`: **29.7% → 31.3%, +1.7 ±0.9** (1 won→lost, 6 lost→won). Against the
+day's baseline, `ty-gar-base300` → `ty-gar-fix4b`: **26.3% → 31.3%, +5.0 ±2.3, better**.

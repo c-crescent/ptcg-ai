@@ -11,6 +11,10 @@
     "scope": "turn",
     "added": "2026-12-15",
     "source": "ty-gar-20 game 12 move 157",
+    "expect": {
+      "type": "UseTrainer",
+      "card": "Gravity Mountain"
+    },
     "moves": [
       {
         "type": "ChooseFirst",
@@ -936,10 +940,731 @@
         "player": "bot",
         "yes": true
       }
-    ],
+    ]
+  },
+  {
+    "id": "garchomp-g284-t11-recon-bangle",
+    "note": "After Boss's Orders brought up an unweighted Garchomp ex (300 under Gravity Mountain, in hand), Recon Directive shows Buddy-Buddy Poffin and Brave Bangle. Buddy Blast is 290 with 4 Adventures and a Victini: the Bangle makes 320, a Knock Out. The bot took Poffin (the search must take one, and tutorPick gave up when taking nothing was illegal).",
+    "deck": "Ethan's Typhlosion",
+    "seed": 1284,
+    "decks": {
+      "player": "Ethan's Typhlosion",
+      "bot": "Cynthia's Garchomp"
+    },
+    "scope": "move",
     "expect": {
-      "type": "UseTrainer",
-      "card": "Gravity Mountain"
-    }
+      "type": "ResolveSearch",
+      "took": [
+        "Brave Bangle"
+      ]
+    },
+    "added": "2026-12-15",
+    "source": "ty-gar-new300 game 284 move 121",
+    "moves": [
+      {
+        "type": "ChooseFirst",
+        "player": "bot",
+        "first": "player"
+      },
+      {
+        "type": "ConfirmSetup",
+        "player": "player"
+      },
+      {
+        "type": "SetActive",
+        "player": "bot",
+        "cardId": "DRI-102"
+      },
+      {
+        "type": "ConfirmSetup",
+        "player": "bot"
+      },
+      {
+        "type": "UseTrainer",
+        "player": "player",
+        "cardId": "SVI-196"
+      },
+      {
+        "type": "ResolveChoice",
+        "player": "player",
+        "picks": [
+          3,
+          4
+        ]
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          2
+        ]
+      },
+      {
+        "type": "PlayBasicToBench",
+        "player": "player",
+        "cardId": "DRI-32"
+      },
+      {
+        "type": "AttachEnergy",
+        "player": "player",
+        "cardId": "SVE-2",
+        "target": 0
+      },
+      {
+        "type": "EndTurn",
+        "player": "player"
+      },
+      {
+        "type": "PlayBasicToBench",
+        "player": "bot",
+        "cardId": "DRI-7"
+      },
+      {
+        "type": "UseTrainer",
+        "player": "bot",
+        "cardId": "MEG-116"
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          1
+        ]
+      },
+      {
+        "type": "PlayBasicToBench",
+        "player": "bot",
+        "cardId": "DRI-102"
+      },
+      {
+        "type": "UseTrainer",
+        "player": "bot",
+        "cardId": "TEF-144"
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          6,
+          2
+        ]
+      },
+      {
+        "type": "AttachEnergy",
+        "player": "bot",
+        "cardId": "SVE-6",
+        "target": "active"
+      },
+      {
+        "type": "Attack",
+        "player": "bot",
+        "attackIndex": 0
+      },
+      {
+        "type": "Evolve",
+        "player": "player",
+        "cardId": "TWM-129",
+        "target": "active"
+      },
+      {
+        "type": "UseAbility",
+        "player": "player",
+        "target": "active",
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          1
+        ]
+      },
+      {
+        "type": "Evolve",
+        "player": "player",
+        "cardId": "DRI-33",
+        "target": 0
+      },
+      {
+        "type": "UseAbility",
+        "player": "player",
+        "target": 0,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          11
+        ]
+      },
+      {
+        "type": "UseTrainer",
+        "player": "player",
+        "cardId": "DRI-165"
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          11,
+          22,
+          19
+        ]
+      },
+      {
+        "type": "PlayBasicToBench",
+        "player": "player",
+        "cardId": "DRI-32"
+      },
+      {
+        "type": "PlayBasicToBench",
+        "player": "player",
+        "cardId": "DRI-32"
+      },
+      {
+        "type": "EndTurn",
+        "player": "player"
+      },
+      {
+        "type": "Evolve",
+        "player": "bot",
+        "cardId": "DRI-103",
+        "target": "active"
+      },
+      {
+        "type": "UseAbility",
+        "player": "bot",
+        "target": "active",
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          10
+        ]
+      },
+      {
+        "type": "Evolve",
+        "player": "bot",
+        "cardId": "DRI-8",
+        "target": 0
+      },
+      {
+        "type": "UseTrainer",
+        "player": "bot",
+        "cardId": "ASC-198"
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          3
+        ]
+      },
+      {
+        "type": "Evolve",
+        "player": "bot",
+        "cardId": "DRI-103",
+        "target": 1
+      },
+      {
+        "type": "UseAbility",
+        "player": "bot",
+        "target": 1,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          3
+        ]
+      },
+      {
+        "type": "Evolve",
+        "player": "bot",
+        "cardId": "DRI-103",
+        "target": 2
+      },
+      {
+        "type": "UseAbility",
+        "player": "bot",
+        "target": 2,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          1
+        ]
+      },
+      {
+        "type": "UseTrainer",
+        "player": "bot",
+        "cardId": "PFL-85"
+      },
+      {
+        "type": "Attack",
+        "player": "bot",
+        "attackIndex": 0
+      },
+      {
+        "type": "Promote",
+        "player": "player",
+        "benchIndex": 0
+      },
+      {
+        "type": "Evolve",
+        "player": "player",
+        "cardId": "DRI-34",
+        "target": "active"
+      },
+      {
+        "type": "AttachTool",
+        "player": "player",
+        "cardId": "WHT-80",
+        "target": "active"
+      },
+      {
+        "type": "UseTrainer",
+        "player": "player",
+        "cardId": "MEG-119"
+      },
+      {
+        "type": "Evolve",
+        "player": "player",
+        "cardId": "DRI-33",
+        "target": 0
+      },
+      {
+        "type": "UseAbility",
+        "player": "player",
+        "target": 0,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          5
+        ]
+      },
+      {
+        "type": "PlayBasicToBench",
+        "player": "player",
+        "cardId": "SSP-21"
+      },
+      {
+        "type": "UseTrainer",
+        "player": "player",
+        "cardId": "SFA-61"
+      },
+      {
+        "type": "ResolveChoice",
+        "player": "player",
+        "picks": [
+          0
+        ]
+      },
+      {
+        "type": "PlayBasicToBench",
+        "player": "player",
+        "cardId": "TWM-128"
+      },
+      {
+        "type": "Attack",
+        "player": "player",
+        "attackIndex": 0
+      },
+      {
+        "type": "Promote",
+        "player": "bot",
+        "benchIndex": 1
+      },
+      {
+        "type": "Evolve",
+        "player": "bot",
+        "cardId": "DRI-104",
+        "target": "active"
+      },
+      {
+        "type": "UseAbility",
+        "player": "bot",
+        "target": 1,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          16
+        ]
+      },
+      {
+        "type": "Evolve",
+        "player": "bot",
+        "cardId": "DRI-104",
+        "target": 1
+      },
+      {
+        "type": "Retreat",
+        "player": "bot",
+        "benchIndex": 1
+      },
+      {
+        "type": "AttachEnergy",
+        "player": "bot",
+        "cardId": "POR-87",
+        "target": "active"
+      },
+      {
+        "type": "UseTrainer",
+        "player": "bot",
+        "cardId": "DRI-176"
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          19
+        ]
+      },
+      {
+        "type": "UseTrainer",
+        "player": "bot",
+        "cardId": "SFA-61"
+      },
+      {
+        "type": "ResolveChoice",
+        "player": "bot",
+        "picks": [
+          0
+        ]
+      },
+      {
+        "type": "PlayBasicToBench",
+        "player": "bot",
+        "cardId": "DRI-102"
+      },
+      {
+        "type": "Attack",
+        "player": "bot",
+        "attackIndex": 0
+      },
+      {
+        "type": "ResolveConfirm",
+        "player": "bot",
+        "yes": true
+      },
+      {
+        "type": "Evolve",
+        "player": "player",
+        "cardId": "TWM-129",
+        "target": 3
+      },
+      {
+        "type": "Evolve",
+        "player": "player",
+        "cardId": "DRI-33",
+        "target": 1
+      },
+      {
+        "type": "UseAbility",
+        "player": "player",
+        "target": 0,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          26
+        ]
+      },
+      {
+        "type": "Evolve",
+        "player": "player",
+        "cardId": "DRI-34",
+        "target": 0
+      },
+      {
+        "type": "UseAbility",
+        "player": "player",
+        "target": 1,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": []
+      },
+      {
+        "type": "UseTrainer",
+        "player": "player",
+        "cardId": "DRI-165"
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          3,
+          24,
+          26
+        ]
+      },
+      {
+        "type": "UseAbility",
+        "player": "player",
+        "target": 3,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          0
+        ]
+      },
+      {
+        "type": "UseTrainer",
+        "player": "player",
+        "cardId": "SVI-196"
+      },
+      {
+        "type": "ResolveChoice",
+        "player": "player",
+        "picks": [
+          2,
+          0
+        ]
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          7
+        ]
+      },
+      {
+        "type": "PlayBasicToBench",
+        "player": "player",
+        "cardId": "TWM-128"
+      },
+      {
+        "type": "AttachEnergy",
+        "player": "player",
+        "cardId": "SVE-2",
+        "target": 0
+      },
+      {
+        "type": "Attack",
+        "player": "player",
+        "attackIndex": 0
+      },
+      {
+        "type": "UseTrainer",
+        "player": "bot",
+        "cardId": "MEG-116"
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          7
+        ]
+      },
+      {
+        "type": "AttachEnergy",
+        "player": "bot",
+        "cardId": "SVE-6",
+        "target": "active"
+      },
+      {
+        "type": "UseTrainer",
+        "player": "bot",
+        "cardId": "SFA-61"
+      },
+      {
+        "type": "ResolveChoice",
+        "player": "bot",
+        "picks": [
+          0
+        ]
+      },
+      {
+        "type": "Evolve",
+        "player": "bot",
+        "cardId": "DRI-103",
+        "target": 3
+      },
+      {
+        "type": "UseAbility",
+        "player": "bot",
+        "target": 3,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          1
+        ]
+      },
+      {
+        "type": "UseTrainer",
+        "player": "bot",
+        "cardId": "DRI-176"
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": [
+          0
+        ]
+      },
+      {
+        "type": "AttachTool",
+        "player": "bot",
+        "cardId": "DRI-162",
+        "target": "active"
+      },
+      {
+        "type": "UseTrainer",
+        "player": "bot",
+        "cardId": "ASC-198"
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": []
+      },
+      {
+        "type": "Attack",
+        "player": "bot",
+        "attackIndex": 0
+      },
+      {
+        "type": "ResolveConfirm",
+        "player": "bot",
+        "yes": true
+      },
+      {
+        "type": "Promote",
+        "player": "player",
+        "benchIndex": 0
+      },
+      {
+        "type": "UseAbility",
+        "player": "player",
+        "target": 0,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": []
+      },
+      {
+        "type": "Evolve",
+        "player": "player",
+        "cardId": "DRI-34",
+        "target": 0
+      },
+      {
+        "type": "UseAbility",
+        "player": "player",
+        "target": 2,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          0
+        ]
+      },
+      {
+        "type": "UseTrainer",
+        "player": "player",
+        "cardId": "DRI-165"
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "player",
+        "picks": [
+          2,
+          3
+        ]
+      },
+      {
+        "type": "PlayBasicToBench",
+        "player": "player",
+        "cardId": "DRI-32"
+      },
+      {
+        "type": "AttachEnergy",
+        "player": "player",
+        "cardId": "SVE-2",
+        "target": 0
+      },
+      {
+        "type": "Attack",
+        "player": "player",
+        "attackIndex": 0
+      },
+      {
+        "type": "Promote",
+        "player": "bot",
+        "benchIndex": 0
+      },
+      {
+        "type": "Evolve",
+        "player": "bot",
+        "cardId": "DRI-8",
+        "target": 0
+      },
+      {
+        "type": "UseAbility",
+        "player": "bot",
+        "target": 2,
+        "abilityIndex": 0
+      },
+      {
+        "type": "ResolveSearch",
+        "player": "bot",
+        "picks": []
+      },
+      {
+        "type": "AttachEnergy",
+        "player": "bot",
+        "cardId": "POR-87",
+        "target": 1
+      },
+      {
+        "type": "EndTurn",
+        "player": "bot"
+      },
+      {
+        "type": "UseTrainer",
+        "player": "player",
+        "cardId": "BRS-132"
+      },
+      {
+        "type": "ResolveChoice",
+        "player": "player",
+        "picks": [
+          1
+        ]
+      },
+      {
+        "type": "UseAbility",
+        "player": "player",
+        "target": 2,
+        "abilityIndex": 0
+      }
+    ]
   }
 ]

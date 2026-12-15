@@ -477,6 +477,9 @@ function searchScore(
   if (!toHand && places > 0 && copy >= places) return 250;
   if (want !== null) return want;
   const goal = growsInto(plan, card.name);
+  // A Basic the plan keeps off the Bench for now (`benchOnly`) comes after one it would bench: Poké Pad took Shaymin
+  // against a deck with no Bench attacks over a Drakloak or a 2nd Victini (Cynthia's Garchomp, 35 times in 300 games).
+  if (!goal && !card.evolvesFrom && heldBack(state, me, plan, card)) return 350;
   if (!goal) return 300;
   // An evolution of a Pokemon already in play is the one to take first: it can be played this turn or next.
   const evolvesNow =
@@ -516,7 +519,19 @@ function overfilled(
     [slot.card, ...preEvolutions(slot.card)].includes(name),
   );
   if (places.length === 0) return false; // not a piece of the board: judged by `mayBench`
-  const free = places.filter((slot) => slot.occupant === null).length;
+  // (The Knock Out search benches up to `benchForKnockOut.upTo` of its cards: so many may be held, past the board's
+  // places, a 2nd Victini for Victory Cheer.)
+  const forKnockOut = plan.benchForKnockOut;
+  const extra =
+    forKnockOut?.cards.includes(name) && holds(state, me, plan, forKnockOut.when)
+      ? Math.max(
+          0,
+          (forKnockOut.upTo ?? 1) -
+            [state.players[me].active, ...state.players[me].bench].filter((p) => p?.card.name === name).length -
+            places.filter((slot) => slot.occupant === null).length,
+        )
+      : 0;
+  const free = places.filter((slot) => slot.occupant === null).length + extra;
   const taken = picks.filter(
     (index) => CARD_DB[state.players[me].deck[index]].name === name,
   ).length;
@@ -533,7 +548,11 @@ function overfilled(
  * for first, and with a plan the Pokemon it wants (otherwise deck order). A liability is not searched onto
  * the Bench late in the game.
  */
-export function chooseSearchAction(state: GameState, me: PlayerId): Action | null {
+export function chooseSearchAction(
+  state: GameState,
+  me: PlayerId,
+  forLines = true,
+): Action | null {
   const search = state.pendingSearch;
   if (!search || search.player !== me) return null;
   const stacking = stackSearch(state, me, search, searchChoices(state, search));
@@ -541,7 +560,22 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   const fed = crispinStep(state, me);
   if (fed) return because(`search ${search.source}: Crispin`, fed);
   // The Pokemon a Knock Out line fetched it for (Pecharunt ex for Subjugating Chains, see koPlan.ts)
-  const forLine = fetchPicks(state, me);
+  const forLine = forLines ? fetchPicks(state, me) : null;
+  // (Secret Box takes one of each kind: the kinds the line leaves free are filled as the search otherwise would.)
+  if (forLine && search.source === 'Secret Box') {
+    const kind = (index: number) =>
+      ['Item', 'Tool', 'Supporter', 'Stadium'].find((k) =>
+        CARD_DB[state.players[me].deck[index]].subtypes?.includes(k),
+      );
+    const rest = chooseSearchAction(state, me, false);
+    const used = new Set(forLine.map(kind));
+    const more =
+      rest?.type === 'ResolveSearch' ? rest.picks.filter((i) => !used.has(kind(i))) : [];
+    const picks = [...forLine, ...more];
+    const all: Action = { type: 'ResolveSearch', player: me, picks };
+    if (more.length > 0 && applyAction(state, all) !== state)
+      return because(`search ${search.source}: for the Knock Out line, and the rest`, all);
+  }
   if (forLine)
     return because(`search ${search.source}: for the Knock Out line`, {
       type: 'ResolveSearch',
