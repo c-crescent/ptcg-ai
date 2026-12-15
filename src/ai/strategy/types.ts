@@ -81,9 +81,20 @@ export interface Range {
  * Where to count cards. 'remaining' is the opponent's cards that could still matter, in play or not yet seen
  * (see `threatCards`): a card of theirs that is not in it is gone for the rest of the game.
  */
-/** `settled`: the Pokemon in play since before this turn (the ones that can evolve now). */
+/**
+ * `settled`: the Pokemon in play since before this turn (the ones that can evolve now). `prizes`: the bot's own Prize
+ * cards, which it can work out from its list once it has searched its deck.
+ */
 export type Zone =
-  'hand' | 'play' | 'active' | 'bench' | 'discard' | 'deck' | 'remaining' | 'settled';
+  | 'hand'
+  | 'play'
+  | 'active'
+  | 'bench'
+  | 'discard'
+  | 'deck'
+  | 'remaining'
+  | 'settled'
+  | 'prizes';
 
 /** A question about the game, true or false. "me" is the bot and is the default side. */
 export type Condition =

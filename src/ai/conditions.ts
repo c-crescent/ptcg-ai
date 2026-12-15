@@ -445,6 +445,8 @@ export function holds(
           return side.discard;
         case 'deck':
           return side.deck;
+        case 'prizes':
+          return side.prizes;
         // (In play: the Pokemon and the Tools attached to them.)
         case 'play':
           return [side.active, ...side.bench].flatMap((p) => (p ? [p.card.id, ...p.tools] : []));

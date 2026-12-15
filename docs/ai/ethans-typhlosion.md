@@ -76,3 +76,26 @@ placeholder, so it plays the generic plan today (and never attaches Brave Bangle
   Adventure in hand).
 - **Rare Candy early ("behind on tempo")**: only when the Typhlosion it makes can Knock Out the opposing Active
   with Buddy Blast this turn, and the opponent has 2 or more fewer Prize cards left than we do.
+
+## What was built (2026-12-15)
+
+The plan is `src/ai/strategy/ethansTyphlosion.ts` (tests in `src/ai/ethansTyphlosion.test.ts`). It goes second,
+starts Pichu, benches 2 Typhlosion lines > Dreepy > a 3rd line (kept a Quilava) > Dreepy, takes Victini only when
+the opponent's main attackers are ex and Shaymin only against bench snipers, puts one Fire Energy per line (Active
+first) and Brave Bangle on Typhlosion against ex decks. Ultra Ball and Secret Box discard spare Adventures first,
+then a spare Fire, and keep Typhlosion, Quilava and Rare Candy. Adventure takes Cyndaquil while fewer than 2 lines
+are in play and at most one Fire Energy. Rare Candy waits for a Quilava in play, unless we're 2+ Prizes behind
+and it Knocks Out. Redeemable Ticket waits for no Adventure left in the deck and a key card Prized. Ember only
+when it takes a Prize. Gravity Mountain against an opposing Stage 2 ex, or for a Knock Out.
+
+One new piece of the plan format: the `count` condition reads the `'prizes'` zone (the bot's own Prize cards).
+
+**Ethan's Adventure is a Supporter.** "An Adventure every turn" means no other Supporter that turn: Boss's Orders,
+Lillie's Determination, Kieran and Lana's Aid all compete with it. The plan plays Adventure first unless a gust
+makes a Knock Out this turn.
+
+Not built yet: Kieran's +30 only for a Knock Out, Special Red Card's "3 or fewer Prizes" half (it checks a hand of
+6+ only), the Gravity Mountain self-range check, Lillie's only on a dead hand, and saving one Boss's Orders. The
+general strategy plays those cards meanwhile.
+
+Smoke (20 games each, too few to compare): Mega Lucario 2/20, Mega Excadrill 15/20.

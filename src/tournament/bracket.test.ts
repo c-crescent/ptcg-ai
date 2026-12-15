@@ -26,7 +26,7 @@ describe('tournament bracket', () => {
     const mine = playerMatch(t)!;
     expect(mine.round).toBe(0);
     expect(t.rounds[0].filter((m) => m.winner !== null).length).toBe(3);
-    t = recordResult(t, 0, mine.index, mine.match.a);
+    t = recordResult(t, 0, mine.index, t.entrants.find((e) => e.isPlayer)!.id);
     expect(currentRound(t)).toBe(1);
     expect(t.rounds[1].length).toBe(2);
     for (let i = 0; i < 6 && champion(t) === null; i += 1) {
