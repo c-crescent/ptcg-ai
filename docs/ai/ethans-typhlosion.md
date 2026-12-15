@@ -1,0 +1,74 @@
+# Ethan's Typhlosion bot
+
+Status: planning. The deck has engine code for every card (`docs/card-effects.md`), but its `decks.ts` entry is an empty
+placeholder, so it plays the generic plan today (and never attaches Brave Bangle). Plan to come:
+`src/ai/strategy/ethansTyphlosion.ts`.
+
+## How the deck plays (the owner, 2026-12-15)
+
+### Gameplan
+
+- **Damage**: Buddy Blast (Typhlosion, 1 [R]) does 40, plus 60 for each Ethan's Adventure in the discard pile. It's
+  the attack nearly every turn. Steam Artillery (flat 160 for [R][R][C]) is not a plan.
+- **Engine**: Quilava's Bonded by the Journey fetches one Ethan's Adventure each turn. Play an Adventure every turn to
+  build up the discard count.
+- **Evolving**: always get at least one Quilava on the board for the engine. Rare Candy only for the 2nd/3rd
+  Typhlosion, or when behind on tempo.
+- **Turn order**: go second. Ethan's Pichu starts Active (free retreat, Zapping Draw). The Cyndaquils go on the Bench.
+- **Bench build order**: 2 Typhlosion lines > 1st Dreepy > 3rd Typhlosion line > 2nd Dreepy. Victini, Shaymin and
+  Fezandipiti ex are situational (below).
+
+### Adventures
+
+- **Discard fodder**: when paying Ultra Ball (2) or Secret Box (3), discard spare Ethan's Adventures first (each is
+  +60). Keep one in hand to play for the search.
+- **Always play them**: every Adventure in hand gets played, even when it finds nothing. The discard count is what
+  matters.
+- **What Adventure takes**: whatever evolves next turn first (Quilava for a Benched Cyndaquil, Typhlosion for a
+  Quilava), then Cyndaquil while there are fewer than 2 lines, then a Fire Energy if there's none in hand.
+
+### Energy and the Active spot
+
+- **Energy** (only 5 Fire): one on each Cyndaquil/Quilava/Typhlosion line, Active first, so any of them can Buddy
+  Blast. More only to pay a retreat.
+- **Pivot**: Pichu stays Active until a Typhlosion is ready, then retreats for free. Kieran's switch is the fallback.
+- **Early attacks**: Pichu uses Zapping Draw when Active. Cyndaquil uses Ember only when its 30 Knocks Out (it discards
+  an Energy).
+
+### Support Pokémon
+
+- **Victini**: on the Bench only against decks whose attackers are ex / Mega. Not against single-Prize decks.
+- **Shaymin**: only against decks that damage the Bench with attacks (Dragapult, Fezandipiti snipes, ...), and early,
+  before the Cyndaquils get picked off.
+- **Fezandipiti ex**: bench it on the turn after one of ours was Knocked Out, to draw 3 with Flip the Script. Cruel
+  Arrow only to take a game-ending Prize.
+
+### Items, Supporters, Stadiums
+
+- **Brave Bangle**: on the attacking Typhlosion when the opponent's attackers are ex.
+- **Kieran**: +30 only when it makes a Knock Out. Otherwise it's the switch.
+- **Boss's Orders**: for a 2-Prize Knock Out (a Benched ex or support engine) when it wins the race. Save one for the
+  last Prizes.
+- **Special Red Card**: when the opponent has 3 or fewer Prize cards left and a big hand.
+- **Redeemable Ticket**: when key cards (Typhlosion, Rare Candy, Adventure) are Prized, and **only once no Ethan's
+  Adventure is left in the deck** (so the new Prizes can't hide one).
+- **Lillie's Determination**: when the hand is dead (it can't advance the board or attack). Play Adventures, Items and
+  Energy first so they aren't shuffled away.
+- **Stadiums**:
+  - Battle Cage against decks that put damage counters on the Bench.
+  - Team Rocket's Watchtower against decks that rely on a [C] Ability (e.g. Lopunny, Dudunsparce).
+  - Gravity Mountain only when the -30 HP on an opposing Stage 2 makes a Knock Out. It's also -30 on our Typhlosion
+    (170 → 140).
+  - Any of them to discard an opposing Stadium that helps the opponent.
+
+### Rebuilding
+
+- **Keep a second attacker ready**: before the first Typhlosion goes down, have a second one in play, or a Quilava with
+  Typhlosion in hand. Recovery (Night Stretcher ×2, Lana's Aid, Sacred Ash) fills in behind.
+
+## Open questions
+
+- Pichu exposure: if a sturdier wall is benched, should Pichu still stay Active as a 1-Prize giveaway?
+- Gravity Mountain vs. our own Typhlosion: never play it while a Typhlosion of ours drops into an opposing KO range?
+- When 2 Typhlosion are in play, does the second keep its Quilava (engine) un-evolved?
+- Rare Candy "behind on tempo": what counts as behind (opponent attacking on turn 2, Prize count, ...)?
