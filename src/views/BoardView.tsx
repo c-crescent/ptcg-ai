@@ -1623,7 +1623,7 @@ function SetupIntro() {
 }
 
 import { useTournamentStore } from '../tournament/tournamentStore';
-import { RoundStatus, tournamentHeadline } from './TournamentView';
+import { MiniBracket, tournamentHeadline } from './TournamentView';
 
 const CONFETTI_COLORS = ['#fbbf24', '#f87171', '#60a5fa', '#34d399', '#c084fc', '#f472b6'];
 
@@ -1693,7 +1693,7 @@ function GameEnd() {
           <div className="text-xl font-bold text-slate-100 [text-shadow:0_2px_8px_rgba(0,0,0,0.8)]">
             {tournamentHeadline(tournament, finished.round, finished.index, finished.won)}
           </div>
-          <RoundStatus t={tournament} round={finished.round} simulating={simulating} />
+          <MiniBracket t={tournament} round={finished.round} simulating={simulating} />
           <button
             type="button"
             onClick={() => {

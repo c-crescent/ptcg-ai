@@ -10,29 +10,41 @@ const POOL = OPPONENT_DECKS.filter((deck) => hasCustomPlan(deck.name)).map((deck
   cards: deck.cards,
 }));
 
-/** One round's matches with their results: the game-end banner and the bracket both show it. */
-export function RoundStatus({ t, round, simulating }: { t: Tournament; round: number; simulating: boolean }) {
+/** The whole bracket in small, for the game-end banner: the round just played is ringed in gold. */
+export function MiniBracket({ t, round, simulating }: { t: Tournament; round: number; simulating: boolean }) {
+  const series = (t.bestOf ?? 1) > 1;
   return (
-    <div className="flex flex-col gap-1 text-left text-sm">
-      <div className="ui-eyebrow text-amber-300">{ROUND_NAMES[round]}</div>
-      {t.rounds[round].map((m, i) => {
-        const name = (id: number) => t.entrants[id];
-        const cell = (id: number) => (
-          <span
-            className={`min-w-0 flex-1 truncate ${
-              m.winner === id ? 'font-bold text-amber-300' : m.winner !== null ? 'text-slate-500 line-through' : 'text-slate-200'
-            } ${name(id).isPlayer ? 'underline decoration-sky-400' : ''}`}
-          >
-            {name(id).name}
-          </span>
-        );
+    <div className="flex items-stretch gap-3 text-left">
+      {t.rounds.map((matches, r) => {
+        const slots = matches.length > 0 ? matches : Array.from({ length: 4 >> r }, () => null);
         return (
-          <div key={i} className="flex w-72 items-center gap-2 rounded border border-white/10 bg-black/30 px-2 py-1">
-            {cell(m.a)}
-            <span className="text-[10px] text-slate-500">
-              {(t.bestOf ?? 1) > 1 && m.wins ? `${m.wins[0]}–${m.wins[1]}` : m.winner === null && simulating ? '…' : 'vs'}
-            </span>
-            {cell(m.b)}
+          <div key={r} className="flex flex-col">
+            <div className={`mb-1 text-center text-[9px] font-black uppercase tracking-[0.2em] ${r === round ? 'text-amber-300' : 'text-slate-500'}`}>
+              {ROUND_NAMES[r]}
+            </div>
+            <div className="flex flex-1 flex-col justify-around gap-1">
+              {slots.map((m, i) =>
+                m === null ? (
+                  <div key={i} className="h-[30px] w-32 rounded border border-dashed border-white/10" />
+                ) : (
+                  <div
+                    key={i}
+                    className={`w-32 overflow-hidden rounded border bg-black/40 text-[10px] leading-[14px] ${r === round ? 'border-amber-400/50' : 'border-white/10'}`}
+                  >
+                    {([m.a, m.b] as const).map((id, side) => {
+                      const e = t.entrants[id];
+                      const won = m.winner === id;
+                      return (
+                        <div key={id} className={`flex items-center gap-1 px-1.5 ${won ? 'bg-amber-400/20 font-bold text-amber-200' : m.winner !== null ? 'text-slate-600 line-through' : 'text-slate-200'}`}>
+                          <span className={`min-w-0 flex-1 truncate ${e.isPlayer ? 'underline decoration-sky-400' : ''}`}>{e.name}</span>
+                          {series && m.wins ? <span className="tabular-nums">{m.wins[side]}</span> : m.winner === null && simulating && r === round ? <span>…</span> : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ),
+              )}
+            </div>
           </div>
         );
       })}
