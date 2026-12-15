@@ -92,10 +92,53 @@ One new piece of the plan format: the `count` condition reads the `'prizes'` zon
 
 **Ethan's Adventure is a Supporter.** "An Adventure every turn" means no other Supporter that turn: Boss's Orders,
 Lillie's Determination, Kieran and Lana's Aid all compete with it. The plan plays Adventure first unless a gust
-makes a Knock Out this turn.
+makes a Knock Out this turn and a Boss's Orders is in hand.
 
-Not built yet: Kieran's +30 only for a Knock Out, Special Red Card's "3 or fewer Prizes" half (it checks a hand of
+Not built yet: Kieran's +30 only for a Knock Out (the Knock Out search now plays it, but the general strategy still
+plays it at other times), Special Red Card's "3 or fewer Prizes" half (it checks a hand of
 6+ only), the Gravity Mountain self-range check, Lillie's only on a dead hand, and saving one Boss's Orders. The
 general strategy plays those cards meanwhile.
 
 Smoke (20 games each, too few to compare): Mega Lucario 2/20, Mega Excadrill 15/20.
+
+## Damage mods vs Cynthia's Garchomp (2026-12-15)
+
+Tuning request: damage mods on top of Buddy Blast, and Adventures into the discard early. Read 20 games (seed 1000)
+with `tuning-method`, then verified on 300.
+
+The math: Garchomp ex has 330 HP (400 with Cynthia's Power Weight), and 300 under Gravity Mountain. Buddy Blast does
+40 + 60 per Adventure in the discard, 280 at most with the deck's 4. Brave Bangle adds 30, Kieran 30, and each Victini
+10 (Victory Cheer stacks). So 4 Adventures + Bangle + 2 Victini is 330, and Gravity Mountain buys 30 more.
+
+Misplays found and fixed:
+
+- **The Knock Out search played too few mods** (`koPlan.ts` `extras`). It never tried Kieran's damage mode, only
+  ever tried the first Stadium in hand, and never counted an Adventure played this turn (+60 at once). Now:
+  - each boost sequence opens with one Stadium, each Stadium in its own sequence and before the no-Stadium one;
+  - each sequence ends with one Supporter, either a boost one (Kieran, answered with its damage mode) or one in the
+    plan's new `knockOutSupporters` (Adventure, whose search takes nothing).
+  - Game 12 turn 15: 1 Prize left against an unweighted Garchomp ex. The bot played Lillie's Determination and hit
+    for 230. Gravity Mountain + Adventure was the win. Kept as puzzle `garchomp-g12-t15-lethal`.
+- **A boost Supporter after Boss's Orders.** The search counted a gust by Boss's Orders together with a Kieran
+  boost, which is two Supporters in one turn. It now drops Boss's Orders as the gust when the boost took the
+  Supporter. Game 284 turn 11 of the verify run: Boss's Orders, then no Kieran, 290 into 300.
+- **No 2nd Victini.** `benchForKnockOut: Victini, upTo 2` against ex attackers. The search now also benches what
+  Buddy-Buddy Poffin, Poké Pad or Ultra Ball fetch (`fetchedBenchers`). A pending search takes the picks that make
+  a better Knock Out line than not taking them (`fetchPicks`, which replaced `fetchesLine`; it also takes two of a
+  name).
+- **Adventure held for a gust with no gust in hand.** The `first` rule's "a gust Knocks Out" now also needs Boss's
+  Orders in hand (game 12).
+- **Ultra Ball discarded Brave Bangle and Gravity Mountain** for a Drakloak (game 17 turn 4). Both are now `keep`:
+  Bangle against ex attackers, Gravity Mountain against a Stage 2 ex.
+
+Verify, 300 games paired on seeds 1000+, `ty-gar-base300` → `ty-gar-new300b`: **26.3% → 29.7%, +3.3 ±2.3**
+(18 won→lost, 28 lost→won). The direction is positive, but the result is not a clear change. `searchedThenDiscarded`
+went from 65 to 53 per 100 games, and `gustNoPrize` stayed at 0.
+
+Seen and not built yet:
+
+- Shaymin is benched against Garchomp and takes a slot a 2nd Victini could use.
+- Secret Box could fetch Gravity Mountain + Kieran for a Knock Out, but the Knock Out search doesn't look through
+  it.
+- A spare Adventure stays in hand next to an Ultra Ball or Secret Box (14 turns in 20 games).
+- A Recon Directive find doesn't count toward a Knock Out after Boss's Orders (game 284: Bangle on top, took Poffin).

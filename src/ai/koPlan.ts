@@ -492,6 +492,7 @@ function positions(
   }
 
   evolved.push(...chainsBenched(state, me, heaved));
+  evolved.push(...fetchedBenchers(state, me, heaved));
 
   const charged = evolved
     .flatMap((p) => stretched(p, me))
@@ -761,16 +762,112 @@ function chainsBenched(
   return found;
 }
 
-/** Whether a search pick of this card makes a Knock Out line that isn't there without it (Pecharunt ex fetched
- * for Subjugating Chains, see `chainsBenched`). */
-export function fetchesLine(state: GameState, me: PlayerId, index: number): boolean {
-  const cardId = state.pendingSearch && state.players[me].deck[index];
+/** The Items that find a Basic for the Bench, and how many each takes: Poffin puts up to 2 onto it. */
+const BENCH_FETCHERS: Record<string, number> = {
+  'Buddy-Buddy Poffin': 2,
+  'Poké Pad': 1,
+  'Ultra Ball': 1,
+};
+
+/**
+ * A `benchForKnockOut` Basic fetched from the deck and benched, with any in hand (`upTo` in all): Victini found by
+ * Poffin, Poké Pad or Ultra Ball for Victory Cheer's 10 more. Ultra Ball discards as the plan does (Ethan's Adventures
+ * first, which Buddy Blast counts). The second Victini that made the winning Knock Out stayed in the deck (Cynthia's
+ * Garchomp game 12, turn 15).
+ */
+function fetchedBenchers(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+): (Position & { heave: boolean })[] {
+  const plan = planFor(state, me);
+  const benching = plan?.benchForKnockOut;
+  if (!benching || !holds(state, me, plan, benching.when)) return [];
+  const wanted = (cardId: string) => benching.cards.includes(CARD_DB[cardId].name);
+  const found: (Position & { heave: boolean })[] = [];
+  for (const ball of distinct(state.players[me].hand, (id) => CARD_DB[id].name in BENCH_FETCHERS)) {
+    if (!canPlayTrainer(state, me, ball)) continue;
+    const play: Action = { type: 'UseTrainer', player: me, cardId: ball };
+    let at = after(state, play);
+    const steps: Action[] = [play];
+    if (at?.pendingChoice) {
+      const picks = planPicks({ ...at, pendingChoice: null }, me, rulesFor(plan), at.pendingChoice);
+      if (!picks) continue;
+      const discard: Action = { type: 'ResolveChoice', player: me, picks };
+      at = after(at, discard);
+      steps.push(discard);
+    }
+    const search = at?.pendingSearch;
+    if (!at || !search) continue;
+    const room = at.players[me].benchLimit - at.players[me].bench.length;
+    const most = Math.min(BENCH_FETCHERS[CARD_DB[ball].name], benching.upTo ?? 1, room);
+    const picks = searchChoices(at, search)
+      .filter((c) => c.valid && wanted(c.cardId))
+      .slice(0, most)
+      .map((c) => c.index);
+    if (picks.length === 0) continue;
+    const take: Action = { type: 'ResolveSearch', player: me, picks };
+    let next = after(at, take);
+    steps.push(take);
+    // Then the ones in hand onto the Bench, the found ones with them (`upTo` in all).
+    const direct = search.destination === 'hand' ? 0 : picks.length;
+    for (let benched = direct; next && benched < (benching.upTo ?? 1); benched++) {
+      if (next.pendingChoice || next.pendingSearch || next.pendingConfirm) break;
+      const cardId = next.players[me].hand.find(
+        (id) => wanted(id) && canPlayBasicToBench(next!, me, id),
+      );
+      if (!cardId) break;
+      const bench: Action = { type: 'PlayBasicToBench', player: me, cardId };
+      const placed = after(next, bench);
+      if (!placed) break;
+      next = placed;
+      steps.push(bench);
+    }
+    if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) continue;
+    found.push({ state: next, steps, cost: 2.5, heave: heaved, benched: true });
+  }
+  return found;
+}
+
+/**
+ * The search picks that make a Knock Out line that isn't there without them (Pecharunt ex fetched for Subjugating
+ * Chains, see `chainsBenched`; a `benchForKnockOut` Basic, see `fetchedBenchers`): one card, else two alike (Poffin's
+ * two Victini). Null when none does.
+ */
+export function fetchPicks(state: GameState, me: PlayerId): number[] | null {
+  const search = state.pendingSearch;
+  if (!search) return null;
   // (Subjugating Chains' Pecharunt ex, or a Basic the deck benches for Do the Wave: Poffin's find.)
   const benches = planFor(state, me)?.benchForKnockOut?.cards ?? [];
-  if (!cardId || !(hasChains(cardId) || benches.includes(CARD_DB[cardId].name))) return false;
-  if (bestLine({ ...state, pendingSearch: null }, me)) return false;
-  const next = applyAction(state, { type: 'ResolveSearch', player: me, picks: [index] });
-  return next !== state && !next.pendingChoice && !next.pendingSearch && !!bestLine(next, me);
+  const valid = searchChoices(state, search).filter(
+    (c) => c.valid && (hasChains(c.cardId) || benches.includes(CARD_DB[c.cardId].name)),
+  );
+  if (valid.length === 0) return null;
+  // (Without the pick, a line may still find the card another way, at more cost: Poffin played for a Victini that
+  // the line could also get with Poké Pad took nothing, and the Poké Pad went too.)
+  const without = bestLine({ ...state, pendingSearch: null }, me);
+  const makes = (picks: number[]) => {
+    const next = applyAction(state, { type: 'ResolveSearch', player: me, picks });
+    if (next === state || next.pendingChoice || next.pendingSearch) return false;
+    const line = bestLine(next, me);
+    if (!line) return false;
+    if (!without) return true;
+    if (line.wins !== without.wins) return line.wins;
+    return (
+      line.prizes > without.prizes || (line.prizes === without.prizes && line.cost < without.cost)
+    );
+  };
+  const names = new Set<string>();
+  for (const c of valid) {
+    if (names.has(CARD_DB[c.cardId].name)) continue;
+    names.add(CARD_DB[c.cardId].name);
+    if (makes([c.index])) return [c.index];
+  }
+  for (const name of names) {
+    const [first, second] = valid.filter((c) => CARD_DB[c.cardId].name === name);
+    if (second && makes([first.index, second.index])) return [first.index, second.index];
+  }
+  return null;
 }
 
 /** The positions Subjugating Chains reaches from this one: its UseAbility, then the choice of who comes in. */
@@ -1071,10 +1168,16 @@ function withEmptiedHand<T extends Position>(list: T[], me: PlayerId): T[] {
   });
 }
 
-/** The boost Items in hand and a Stadium from it, each as the move that plays it. */
-function extras(state: GameState, me: PlayerId): Action[] {
+/**
+ * The boosts in hand, as sequences of the moves that play them: each Stadium in hand (or none) first, then the boost
+ * Items, Tools and Abilities, then one boost Supporter (each in its own sequence). Every prefix of a sequence is a
+ * line of its own (see `search`).
+ */
+function extras(state: GameState, me: PlayerId): Action[][] {
   const { hand } = state.players[me];
   const play = (cardId: string): Action => ({ type: 'UseTrainer', player: me, cardId });
+  // Every Stadium, each in a sequence of its own: the first in hand was the only one tried, and a Battle Cage held
+  // ahead of Gravity Mountain kept its -30 HP out of every line (Cynthia's Garchomp game 12, turn 15).
   const stadiums = distinct(
     hand,
     (id) => !!CARD_DB[id].subtypes?.includes('Stadium') && !forbidden(state, me, id),
@@ -1082,10 +1185,17 @@ function extras(state: GameState, me: PlayerId): Action[] {
   const boosts = hand.filter(
     (id) => purposesOf(id).includes('boost') && !!CARD_DB[id].subtypes?.includes('Item'),
   );
-  // A boost Supporter too (Black Belt's Training), one: it takes the turn's Supporter, so not after a Boss's Orders.
-  const supporter = hand.find(
-    (id) => purposesOf(id).includes('boost') && !!CARD_DB[id].subtypes?.includes('Supporter'),
-  );
+  // A boost Supporter too (Black Belt's Training, Kieran's 30 more), or one the plan plays for its damage (Ethan's
+  // Adventure): one per sequence, as it takes the turn's Supporter (so not after a Boss's Orders).
+  const own = planFor(state, me)?.knockOutSupporters ?? [];
+  // (The plan's own first: of two that both Knock Out, the line found first is played, and an Adventure played stays
+  // in the discard pile for every later Buddy Blast.)
+  const supporters = distinct(
+    hand,
+    (id) =>
+      !!CARD_DB[id].subtypes?.includes('Supporter') &&
+      (purposesOf(id).includes('boost') || own.includes(CARD_DB[id].name)),
+  ).sort((a, b) => Number(own.includes(CARD_DB[b].name)) - Number(own.includes(CARD_DB[a].name)));
   // A damage Tool on the Active, when that is what makes the Knock Out: Brave Bangle, Binding Mochi (+40 while
   // Poisoned, e.g. after Subjugating Chains).
   const worn: Action[] = ['Brave Bangle', 'Binding Mochi'].flatMap((name) => {
@@ -1097,11 +1207,7 @@ function extras(state: GameState, me: PlayerId): Action[] {
   // Every Transceiver, ahead of the one Miracle Headset.
   const transceivers = hand.filter((id) => CARD_DB[id].name === TRANSCEIVER);
   const headset = find(hand, 'Miracle Headset');
-  const moves: Action[] = [
-    ...stadiums.slice(0, 1),
-    ...boosts,
-    ...(supporter ? [supporter] : []),
-  ].map(play);
+  const moves: Action[] = boosts.map(play);
   moves.push(...transceivers.map(play), ...worn, ...(headset ? [play(headset)] : []));
   // Munkidori's Adrena-Brain: up to 3 damage counters from one of ours onto their Active (the user's finisher).
   spots(state, me).forEach((target) => {
@@ -1112,7 +1218,29 @@ function extras(state: GameState, me: PlayerId): Action[] {
       moves.push({ type: 'UseAbility', player: me, target, abilityIndex: index });
     }
   });
-  return moves;
+  const ends = supporters.length > 0 ? supporters.map((id) => [play(id)]) : [[]];
+  // (The Stadium sequences first: of two lines that spend as many cards, the one with the Stadium keeps the Items.)
+  return [...stadiums, null].flatMap((stadium) =>
+    ends.map((end) => [...(stadium ? [play(stadium)] : []), ...moves, ...end]),
+  );
+}
+
+/**
+ * A boost Supporter's question, answered for its damage: Kieran's mode (30 more to their Active ex), a search the plan
+ * plays the card for (`knockOutSupporters`) taking nothing. Null when it asks something else.
+ */
+function boostAnswer(state: GameState, me: PlayerId): Action | null {
+  const choice = state.pendingChoice;
+  if (choice?.handler === 'kieran') {
+    const boost = choice.options.findIndex((o) => o.kind === 'mode' && /damage/.test(o.label));
+    return boost < 0 ? null : { type: 'ResolveChoice', player: me, picks: [boost] };
+  }
+  const search = state.pendingSearch;
+  const own = planFor(state, me)?.knockOutSupporters ?? [];
+  if (search && !state.pendingChoice && own.includes(search.source)) {
+    return { type: 'ResolveSearch', player: me, picks: [] };
+  }
+  return null;
 }
 
 /**
@@ -1325,48 +1453,67 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     ];
     const bare = outcomes(position.state, me, slots, sources);
     // Everything that adds damage, one more at a time: only kept where it takes more.
-    let boosted = position;
     const tried = [{ position, results: bare }];
-    for (const action of extras(position.state, me)) {
-      // (Transceiver is its search too: two moves.)
-      const fetched =
-        action.type === 'UseTrainer' && CARD_DB[action.cardId].name === TRANSCEIVER
-          ? transceive(boosted.state, me)
-          : null;
-      if (fetched) {
+    const seen = new Set<string>();
+    for (const chain of extras(position.state, me)) {
+      let boosted = position;
+      for (const action of chain) {
+        // (Transceiver is its search too: two moves.)
+        const fetched =
+          action.type === 'UseTrainer' && CARD_DB[action.cardId].name === TRANSCEIVER
+            ? transceive(boosted.state, me)
+            : null;
+        if (fetched) {
+          boosted = {
+            ...boosted,
+            state: fetched.state,
+            steps: [...boosted.steps, ...fetched.steps],
+            cost: boosted.cost + 1,
+          };
+          tried.push({ position: boosted, results: outcomes(fetched.state, me, slots, sources) });
+          continue;
+        }
+        let next =
+          action.type === 'UseAbility'
+            ? adrenaOnActive(boosted.state, me, action)
+            : after(boosted.state, action);
+        // Miracle Headset: the Supporters it takes back are more cards for Rocket Feathers.
+        if (next?.pendingChoice?.source === 'Miracle Headset') {
+          const picks = headsetPicks(next.pendingChoice);
+          next = after(next, { type: 'ResolveChoice', player: me, picks });
+        }
+        const answer = next && boostAnswer(next, me);
+        if (answer) next = after(next!, answer);
+        if (!next || next.pendingChoice || next.pendingSearch) continue;
         boosted = {
           ...boosted,
-          state: fetched.state,
-          steps: [...boosted.steps, ...fetched.steps],
+          state: next,
+          steps: [...boosted.steps, action],
           cost: boosted.cost + 1,
         };
-        tried.push({ position: boosted, results: outcomes(fetched.state, me, slots, sources) });
-        continue;
+        // (Each sequence starts with the same moves: a prefix already tried is not tried again.)
+        const key = boosted.steps.map((s) => JSON.stringify(s)).join();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        tried.push({ position: boosted, results: outcomes(next, me, slots, sources) });
       }
-      let next =
-        action.type === 'UseAbility'
-          ? adrenaOnActive(boosted.state, me, action)
-          : after(boosted.state, action);
-      // Miracle Headset: the Supporters it takes back are more cards for Rocket Feathers.
-      if (next?.pendingChoice?.source === 'Miracle Headset') {
-        const picks = headsetPicks(next.pendingChoice);
-        next = after(next, { type: 'ResolveChoice', player: me, picks });
-      }
-      if (!next || next.pendingChoice || next.pendingSearch) continue;
-      boosted = {
-        ...boosted,
-        state: next,
-        steps: [...boosted.steps, action],
-        cost: boosted.cost + 1,
-      };
-      tried.push({ position: boosted, results: outcomes(next, me, slots, sources) });
     }
     for (const { position: at, results } of tried) {
       for (const { slot, prizes, wins } of results) {
         if (prizes === 0) continue;
         if (!wins && at.benched && prizes < minBenchedPrizes) continue;
         if (!wins && (exposes(at.state) || misplaces(at.steps))) continue;
-        const used: (GustSource | null)[] = slot === 'active' ? [null] : sources;
+        // (A boost that took the turn's Supporter (Kieran) leaves no Boss's Orders: Cynthia's Garchomp game 284
+        // turn 11 played Boss's Orders for Gravity Mountain + Kieran, then couldn't play Kieran.)
+        const used: (GustSource | null)[] =
+          slot === 'active'
+            ? [null]
+            : sources.filter(
+                (s) =>
+                  s !== 'boss' ||
+                  !at.state.turnFlags.supporterPlayed ||
+                  position.state.turnFlags.supporterPlayed,
+              );
         for (const source of used) {
           const line: Line = {
             prizes,

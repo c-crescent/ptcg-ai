@@ -587,6 +587,11 @@ export interface DeckStrategy {
    * must take to bench for it: 1 for a deck that aims at a one-hit Knock Out of anything (Dipplin's Do the Wave).
    */
   benchForKnockOut?: { cards: CardName[]; when?: Condition; upTo?: number; minPrizes?: number };
+  /**
+   * Supporters the Knock Out search also plays for the damage they add, their search taking nothing (Ethan's
+   * Adventure: Buddy Blast does 60 more for each one in the discard pile). Tried one at a time, like Kieran.
+   */
+  knockOutSupporters?: CardName[];
   /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
   /** On unless set to false (`withDefaults` in plan.ts). */
   retreatLastPrizes?: boolean;

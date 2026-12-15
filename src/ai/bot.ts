@@ -138,7 +138,7 @@ import {
   knockOutNow,
   lineMove,
   routeChoice,
-  fetchesLine,
+  fetchPicks,
   mainLine,
 } from './koPlan';
 import {
@@ -541,14 +541,12 @@ export function chooseSearchAction(state: GameState, me: PlayerId): Action | nul
   const fed = crispinStep(state, me);
   if (fed) return because(`search ${search.source}: Crispin`, fed);
   // The Pokemon a Knock Out line fetched it for (Pecharunt ex for Subjugating Chains, see koPlan.ts)
-  const forLine = searchChoices(state, search).find(
-    (c) => c.valid && fetchesLine(state, me, c.index),
-  );
+  const forLine = fetchPicks(state, me);
   if (forLine)
     return because(`search ${search.source}: for the Knock Out line`, {
       type: 'ResolveSearch',
       player: me,
-      picks: [forLine.index],
+      picks: forLine,
     } as Action);
   const { max, min } = searchLimits(state, search);
   // The deck's last card (Gladion's Final Battle) is the only one left in the hand: a find would stop it being played.

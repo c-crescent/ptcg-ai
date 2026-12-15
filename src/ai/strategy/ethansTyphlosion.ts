@@ -15,6 +15,14 @@ const exAttackers: Condition = {
   of: 'opponent',
 };
 
+/** The opponent's main attackers are Stage 2 Pokemon ex: what Gravity Mountain is for. */
+const stage2Ex: Condition = {
+  count: { kind: 'Stage 2 Pokemon', ex: true },
+  main: true,
+  in: 'remaining',
+  of: 'opponent',
+};
+
 /** The opponent has taken 2 or more Prizes more than we have (their Prizes left are 2+ fewer than ours). */
 const behindTwo: Condition = {
   any: [2, 3, 4, 5, 6].map((n) => ({
@@ -49,6 +57,12 @@ export const ethansTyphlosion: DeckStrategy = {
   // The owner: then a Fire Energy when there is none in hand (after the two Typhlosion lines).
   energyAfterBoard: 1,
   attackers: { main: [TYPHLOSION] },
+  // Victory Cheer adds up: with 4 Adventures in the discard pile, Buddy Blast + Brave Bangle + 2 Victini is 330, an
+  // unweighted Cynthia's Garchomp ex. The Knock Out search benches them (from the hand, Poffin, Poké Pad or Ultra
+  // Ball) for a Knock Out on an ex.
+  benchForKnockOut: { cards: ['Victini'], when: exAttackers, upTo: 2 },
+  // An Adventure played is 60 more for Buddy Blast at once: the Knock Out search counts it, ahead of Kieran's 30.
+  knockOutSupporters: [ADVENTURE],
   // Every Pokemon here is worth 1 Prize but Fezandipiti ex: a 70 HP Dreepy held off the Bench late left a lone
   // Typhlosion and an empty Bench (Mega Lucario game 3, turn 8).
   liabilities: ['Fezandipiti ex'],
@@ -90,7 +104,15 @@ export const ethansTyphlosion: DeckStrategy = {
     ],
     // Ultra Ball gave up a Typhlosion and Rare Candy, with two spare Fire Energy and a Battle Cage in hand (Mega
     // Lucario game 2, turn 3).
-    keep: [{ card: TYPHLOSION }, { card: QUILAVA }, { card: 'Rare Candy' }],
+    // Against ex attackers, Brave Bangle and Gravity Mountain (against a Stage 2 ex) are the damage that makes a
+    // Knock Out: Ultra Ball gave both up for a Drakloak (Cynthia's Garchomp game 17, turn 4).
+    keep: [
+      { card: TYPHLOSION },
+      { card: QUILAVA },
+      { card: 'Rare Candy' },
+      { card: 'Brave Bangle', when: exAttackers },
+      { card: 'Gravity Mountain', when: stage2Ex },
+    ],
     search: [
       // The two Typhlosion lines come first: Cyndaquil while fewer than 2 lines are in play.
       {
@@ -108,8 +130,15 @@ export const ethansTyphlosion: DeckStrategy = {
   },
   uses: [
     // The owner: an Adventure is played every turn, even one that finds nothing (the discard count is the point). It
-    // is a Supporter, so it is the turn's Supporter, unless Boss's Orders takes a 2-Prize Knock Out (the owner).
-    { card: ADVENTURE, use: 'prefer', first: true, when: { gustWouldKnockOut: false } },
+    // is a Supporter, so it is the turn's Supporter, unless Boss's Orders takes a 2-Prize Knock Out (the owner). Only a
+    // Boss's Orders in hand counts: with none, a gust that would win held the Adventure back, and Lillie's Determination
+    // shuffled it away on the turn it made the winning Knock Out (Cynthia's Garchomp game 12, turn 15).
+    {
+      card: ADVENTURE,
+      use: 'prefer',
+      first: true,
+      when: { not: { all: [{ gustWouldKnockOut: true }, { count: "Boss's Orders", in: 'hand' }] } },
+    },
     // The owner: Rare Candy for the 2nd Typhlosion (a Quilava stays in play for the engine), or when behind by 2+
     // Prizes and the new Typhlosion Knocks Out at once.
     {
