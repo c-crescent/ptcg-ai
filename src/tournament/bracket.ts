@@ -16,10 +16,16 @@ export interface Match {
   a: number;
   b: number;
   winner: number | null;
+  /** Games won so far by `a` and by `b` (absent in a bracket saved before best-of-3 existed). */
+  wins?: [number, number];
 }
+
+export type BestOf = 1 | 3;
 
 /** Plain JSON, so it can be kept in localStorage. */
 export interface Tournament {
+  /** Games per match (absent: 1). */
+  bestOf?: BestOf;
   seed: number;
   entrants: Entrant[];
   /** rounds[0] is the quarterfinals (4 matches), then the semifinals (2) and the final (1). */
@@ -38,7 +44,7 @@ export interface PoolDeck {
  * A new bracket: the player's deck plus 7 distinct decks from `pool` (the decks with their own AI), in
  * random seats. A pool deck with the player's deck's name is left out.
  */
-export function createTournament(player: PoolDeck, pool: PoolDeck[], seed: number): Tournament {
+export function createTournament(player: PoolDeck, pool: PoolDeck[], seed: number, bestOf: BestOf = 1): Tournament {
   const rng = { rngState: seed >>> 0 };
   const others = shuffle(
     pool.filter((deck) => deck.name !== player.name),
@@ -51,7 +57,7 @@ export function createTournament(player: PoolDeck, pool: PoolDeck[], seed: numbe
   );
   const entrants = seats.map((entry, id) => ({ id, name: entry.name, cards: entry.cards, isPlayer: entry.isPlayer }));
   const quarter: Match[] = [0, 1, 2, 3].map((i) => ({ a: i * 2, b: i * 2 + 1, winner: null }));
-  return { seed: seed >>> 0, entrants, rounds: [quarter, [], []] };
+  return { bestOf, seed: seed >>> 0, entrants, rounds: [quarter, [], []] };
 }
 
 /** The round being played: the first with an unplayed match, or null when the final is done. */
@@ -64,6 +70,9 @@ export function champion(t: Tournament): Entrant | null {
   const final = t.rounds[2][0];
   return final?.winner == null ? null : t.entrants[final.winner];
 }
+
+/** Games a side must win to take a match. */
+export const gamesToWin = (t: Tournament): number => Math.floor((t.bestOf ?? 1) / 2) + 1;
 
 const playerId = (t: Tournament) => t.entrants.find((entrant) => entrant.isPlayer)!.id;
 
@@ -100,6 +109,21 @@ export function recordResult(t: Tournament, round: number, index: number, winner
   return { ...t, rounds };
 }
 
+/**
+ * Records one game of a match. The match is decided when a side reaches `gamesToWin`; until then it stays open
+ * and its next game is played. Returns a new tournament.
+ */
+export function recordGame(t: Tournament, round: number, index: number, winner: number): Tournament {
+  const match = t.rounds[round][index];
+  if (match.winner !== null || (winner !== match.a && winner !== match.b)) return t;
+  const wins: [number, number] = [...(match.wins ?? [0, 0])] as [number, number];
+  wins[winner === match.a ? 0 : 1] += 1;
+  if (wins[0] >= gamesToWin(t) || wins[1] >= gamesToWin(t)) {
+    return recordResult({ ...t, rounds: t.rounds.map((r, i) => (i === round ? r.map((m, j) => (j === index ? { ...m, wins } : m)) : r)) }, round, index, winner);
+  }
+  return { ...t, rounds: t.rounds.map((r, i) => (i === round ? r.map((m, j) => (j === index ? { ...m, wins } : m)) : r)) };
+}
+
 function playOut(state: GameState): GameState {
   const winner = state.setup!.coinWinner;
   state = applyAction(state, { type: 'ChooseFirst', player: winner, first: winner });
@@ -116,7 +140,7 @@ function playOut(state: GameState): GameState {
  * Plays a bot-vs-bot match with no board. A tie plays a tiebreaker game; a game that still has no winner
  * (or breaks) is settled by the seed, so a bracket never stalls.
  */
-export function simulateMatch(a: Entrant, b: Entrant, seed: number): number {
+export function simulateGame(a: Entrant, b: Entrant, seed: number): number {
   try {
     const options = { playerDeck: a.cards, botDeck: b.cards, deckNames: { player: a.name, bot: b.name } };
     let state = playOut(createInitialState(seed, options));
@@ -130,6 +154,17 @@ export function simulateMatch(a: Entrant, b: Entrant, seed: number): number {
   return mulberry32Step(seed)[0] < 0.5 ? a.id : b.id;
 }
 
+/** Plays a whole match of `bestOf` games with no board. Returns the winner's id. */
+export function simulateMatch(a: Entrant, b: Entrant, seed: number, bestOf: BestOf = 1): number {
+  const need = Math.floor(bestOf / 2) + 1;
+  const wins = { [a.id]: 0, [b.id]: 0 };
+  for (let game = 0; ; game += 1) {
+    const winner = simulateGame(a, b, (seed + game * 1009) >>> 0);
+    wins[winner] += 1;
+    if (wins[winner] >= need) return winner;
+  }
+}
+
 /** Plays every unplayed match of the current round that doesn't involve the player. */
 export function simulateRound(t: Tournament): Tournament {
   const round = currentRound(t);
@@ -139,7 +174,7 @@ export function simulateRound(t: Tournament): Tournament {
   t.rounds[round].forEach((match, index) => {
     if (match.winner !== null || match.a === me || match.b === me) return;
     const seed = (t.seed + round * 101 + index * 7 + 13) >>> 0;
-    const winner = simulateMatch(t.entrants[match.a], t.entrants[match.b], seed);
+    const winner = simulateMatch(t.entrants[match.a], t.entrants[match.b], seed, t.bestOf ?? 1);
     next = recordResult(next, round, index, winner);
   });
   return next;

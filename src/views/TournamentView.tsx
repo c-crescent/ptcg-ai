@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
-import { ROUND_NAMES, champion, currentRound, playerMatch, standing, type Tournament } from '../tournament/bracket';
+import { ROUND_NAMES, champion, currentRound, playerMatch, standing, type BestOf, type Tournament } from '../tournament/bracket';
 import { useTournamentStore } from '../tournament/tournamentStore';
 
 const POOL = OPPONENT_DECKS.filter((deck) => hasCustomPlan(deck.name)).map((deck) => ({
@@ -29,7 +29,9 @@ export function RoundStatus({ t, round, simulating }: { t: Tournament; round: nu
         return (
           <div key={i} className="flex w-72 items-center gap-2 rounded border border-white/10 bg-black/30 px-2 py-1">
             {cell(m.a)}
-            <span className="text-[10px] text-slate-500">{m.winner === null ? (simulating ? '…' : 'vs') : 'vs'}</span>
+            <span className="text-[10px] text-slate-500">
+              {(t.bestOf ?? 1) > 1 && m.wins ? `${m.wins[0]}–${m.wins[1]}` : m.winner === null && simulating ? '…' : 'vs'}
+            </span>
             {cell(m.b)}
           </div>
         );
@@ -39,9 +41,14 @@ export function RoundStatus({ t, round, simulating }: { t: Tournament; round: nu
 }
 
 /** The banner's line about where the player stands after the match just played. */
-export function tournamentHeadline(t: Tournament, round: number, won: boolean): string {
+export function tournamentHeadline(t: Tournament, round: number, index: number, won: boolean): string {
+  const match = t.rounds[round][index];
+  if (match.winner === null) {
+    const [a, b] = match.wins ?? [0, 0];
+    return `Game ${a + b} ${won ? 'won' : 'lost'}. The ${ROUND_NAMES[round].toLowerCase()} is ${Math.max(a, b)}–${Math.min(a, b)} ${a === b ? '(level)' : ''}`.trim();
+  }
   if (standing(t) === 'champion') return 'Tournament champion!';
-  if (!won) return `Eliminated in the ${ROUND_NAMES[round]}`;
+  if (standing(t) === 'eliminated') return `Eliminated in the ${ROUND_NAMES[round]}`;
   return `${ROUND_NAMES[round]} won. Next: ${ROUND_NAMES[round + 1]}`;
 }
 
@@ -76,6 +83,7 @@ export function TournamentView() {
     [savedDecks],
   );
   const [pick, setPick] = useState('');
+  const [bestOf, setBestOf] = useState<BestOf>(1);
   const chosen = choices.find((c) => c.key === pick) ?? choices[0];
   const next = t ? playerMatch(t) : null;
   const status = t ? standing(t) : null;
@@ -107,10 +115,24 @@ export function TournamentView() {
               ))}
             </select>
           </label>
+          <div className="flex items-center gap-2 text-sm text-slate-300">
+            Match length
+            {([1, 3] as const).map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={bestOf === n}
+                onClick={() => setBestOf(n)}
+                className={`rounded border px-3 py-1 ${bestOf === n ? 'border-amber-400/60 bg-amber-400/10 text-amber-300' : 'border-white/15 text-slate-400 hover:bg-white/5'}`}
+              >
+                {n === 1 ? 'Single game' : 'Best of 3'}
+              </button>
+            ))}
+          </div>
           <p className="text-xs text-slate-500">
-            Seven other decks are drawn at random from the decks with their own AI. One game per match.
+            Seven other decks are drawn at random from the decks with their own AI.
           </p>
-          <button type="button" className={button} disabled={!chosen} onClick={() => chosen && start({ name: chosen.name, cards: chosen.cards }, POOL)}>
+          <button type="button" className={button} disabled={!chosen} onClick={() => chosen && start({ name: chosen.name, cards: chosen.cards }, POOL, bestOf)}>
             Start tournament
           </button>
         </section>
@@ -129,7 +151,11 @@ export function TournamentView() {
             </div>
             {status === 'playing' && (
               <button type="button" className={button} disabled={!next || simulating} onClick={playNext}>
-                {simulating ? 'Playing other matches…' : 'Play match'}
+                {simulating
+                  ? 'Playing other matches…'
+                  : (t.bestOf ?? 1) > 1 && next?.match.wins && next.match.wins[0] + next.match.wins[1] > 0
+                    ? `Play game ${next.match.wins[0] + next.match.wins[1] + 1}`
+                    : 'Play match'}
               </button>
             )}
             <button

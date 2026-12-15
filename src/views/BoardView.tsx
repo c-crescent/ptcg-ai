@@ -1691,7 +1691,7 @@ function GameEnd() {
       {inTournament && (
         <>
           <div className="text-xl font-bold text-slate-100 [text-shadow:0_2px_8px_rgba(0,0,0,0.8)]">
-            {tournamentHeadline(tournament, finished.round, finished.won)}
+            {tournamentHeadline(tournament, finished.round, finished.index, finished.won)}
           </div>
           <RoundStatus t={tournament} round={finished.round} simulating={simulating} />
           <button

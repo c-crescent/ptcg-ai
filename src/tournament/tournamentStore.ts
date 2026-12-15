@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { useGameStore } from '../store/gameStore';
 import {
-  champion, createTournament, playerMatch, recordResult, simulateAll, simulateRound, standing,
-  type PoolDeck, type Tournament,
+  champion, createTournament, playerMatch, recordGame, simulateAll, simulateRound, standing,
+  type BestOf, type PoolDeck, type Tournament,
 } from './bracket';
 
 const KEY = 'ptcg.tournament.v1';
@@ -37,10 +37,10 @@ interface TournamentStore {
   tournament: Tournament | null;
   active: Active | null;
   /** The match the board just finished: shown by the game-end banner. */
-  finished: { round: number; won: boolean } | null;
+  finished: { round: number; index: number; won: boolean } | null;
   /** The other matches of the round are being played out. */
   simulating: boolean;
-  start: (player: PoolDeck, pool: PoolDeck[]) => void;
+  start: (player: PoolDeck, pool: PoolDeck[], bestOf?: BestOf) => void;
   /** Plays the player's next match on the board. */
   playNext: () => void;
   abandon: () => void;
@@ -53,8 +53,8 @@ export const useTournamentStore = create<TournamentStore>((set, get) => ({
   finished: null,
   simulating: false,
 
-  start: (player, pool) => {
-    const t = createTournament(player, pool, (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
+  start: (player, pool, bestOf = 1) => {
+    const t = createTournament(player, pool, (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0, bestOf);
     save(t);
     set({ tournament: t, active: null, finished: null, simulating: false });
   },
@@ -90,15 +90,17 @@ useGameStore.subscribe((game) => {
   const won = state.winner === 'player';
   const match = tournament.rounds[active.round][active.index];
   const opponent = match.a === me.id ? match.b : match.a;
-  const recorded = recordResult(tournament, active.round, active.index, won ? me.id : opponent);
+  const recorded = recordGame(tournament, active.round, active.index, won ? me.id : opponent);
   save(recorded);
   useTournamentStore.setState({
     tournament: recorded,
     active: null,
-    finished: { round: active.round, won },
-    simulating: true,
+    finished: { round: active.round, index: active.index, won },
+    simulating: recorded.rounds[active.round][active.index].winner !== null,
   });
   // The rest is bot-vs-bot play with no board; let the banner show first.
+  // (A match of a series that is still open waits for its next game: nothing else is played yet.)
+  if (recorded.rounds[active.round][active.index].winner === null) return;
   setTimeout(() => {
     const t = useTournamentStore.getState().tournament;
     if (!t) return;
