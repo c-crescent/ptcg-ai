@@ -13,7 +13,7 @@ placeholder, so it plays the generic plan today (and never attaches Brave Bangle
 - **Engine**: Quilava's Bonded by the Journey fetches one Ethan's Adventure each turn. Play an Adventure every turn to
   build up the discard count.
 - **Evolving**: always get at least one Quilava on the board for the engine. Rare Candy only for the 2nd/3rd
-  Typhlosion, or when behind on tempo.
+  Typhlosion, or when behind on tempo (see the follow-up rulings).
 - **Turn order**: go second. Ethan's Pichu starts Active (free retreat, Zapping Draw). The Cyndaquils go on the Bench.
 - **Bench build order**: 2 Typhlosion lines > 1st Dreepy > 3rd Typhlosion line > 2nd Dreepy. Victini, Shaymin and
   Fezandipiti ex are situational (below).
@@ -57,8 +57,8 @@ placeholder, so it plays the generic plan today (and never attaches Brave Bangle
 - **Stadiums**:
   - Battle Cage against decks that put damage counters on the Bench.
   - Team Rocket's Watchtower against decks that rely on a [C] Ability (e.g. Lopunny, Dudunsparce).
-  - Gravity Mountain only when the -30 HP on an opposing Stage 2 makes a Knock Out. It's also -30 on our Typhlosion
-    (170 → 140).
+  - Gravity Mountain only when the -30 HP on an opposing Stage 2 ex makes a Knock Out. It's also -30 on our
+    Typhlosion (170 → 140), so not when that puts ours in Knock Out range.
   - Any of them to discard an opposing Stadium that helps the opponent.
 
 ### Rebuilding
@@ -66,9 +66,13 @@ placeholder, so it plays the generic plan today (and never attaches Brave Bangle
 - **Keep a second attacker ready**: before the first Typhlosion goes down, have a second one in play, or a Quilava with
   Typhlosion in hand. Recovery (Night Stretcher ×2, Lana's Aid, Sacred Ash) fills in behind.
 
-## Open questions
+## Follow-up rulings (the owner, 2026-12-15)
 
-- Pichu exposure: if a sturdier wall is benched, should Pichu still stay Active as a 1-Prize giveaway?
-- Gravity Mountain vs. our own Typhlosion: never play it while a Typhlosion of ours drops into an opposing KO range?
-- When 2 Typhlosion are in play, does the second keep its Quilava (engine) un-evolved?
-- Rare Candy "behind on tempo": what counts as behind (opponent attacking on turn 2, Prize count, ...)?
+- **Pichu stays Active** until a Typhlosion can attack, even when something sturdier is on the Bench.
+- **Gravity Mountain** is for the opponent's Stage 2 ex. Don't play it when the -30 puts one of our Typhlosion
+  in the opponent's Knock Out range.
+- **Third line stays Quilava** once 2 Typhlosion are in play, to keep the Adventure search going.
+- **Thin the deck early**: use as many Adventure searches as possible early (every Quilava's ability, every
+  Adventure in hand).
+- **Rare Candy early ("behind on tempo")**: only when the Typhlosion it makes can Knock Out the opposing Active
+  with Buddy Blast this turn, and the opponent has 2 or more fewer Prize cards left than we do.
