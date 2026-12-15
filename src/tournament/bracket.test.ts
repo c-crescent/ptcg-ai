@@ -1,0 +1,40 @@
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
+import { OPPONENT_DECKS } from '../opponents';
+import { hasCustomPlan } from '../ai/strategy/decks';
+import {
+  champion, createTournament, currentRound, playerMatch, recordResult, simulateRound, standing,
+} from './bracket';
+
+const pool = OPPONENT_DECKS.filter((d) => hasCustomPlan(d.name)).map((d) => ({ name: d.name, cards: d.cards }));
+
+describe('tournament bracket', () => {
+  it('seats 8 distinct decks with the player in, deterministically', () => {
+    const t = createTournament(pool[0], pool, 42);
+    expect(t.entrants.length).toBe(8);
+    expect(new Set(t.entrants.map((e) => e.name)).size).toBe(8);
+    expect(t.entrants.filter((e) => e.isPlayer).length).toBe(1);
+    expect(t.entrants.filter((e) => !e.isPlayer).every((e) => hasCustomPlan(e.name))).toBe(true);
+    expect(createTournament(pool[0], pool, 42)).toEqual(t);
+    // A deck outside the pool is fine for the player.
+    expect(createTournament({ name: 'Mine', cards: pool[0].cards }, pool, 1).entrants.length).toBe(8);
+  });
+
+  it('advances winners through three rounds', () => {
+    let t = createTournament(pool[0], pool, 7);
+    t = simulateRound(t);
+    const mine = playerMatch(t)!;
+    expect(mine.round).toBe(0);
+    expect(t.rounds[0].filter((m) => m.winner !== null).length).toBe(3);
+    t = recordResult(t, 0, mine.index, mine.match.a);
+    expect(currentRound(t)).toBe(1);
+    expect(t.rounds[1].length).toBe(2);
+    for (let i = 0; i < 6 && champion(t) === null; i += 1) {
+      const pm = playerMatch(t);
+      t = simulateRound(t);
+      if (pm) t = recordResult(t, pm.round, pm.index, t.entrants.find((e) => e.isPlayer)!.id);
+    }
+    expect(champion(t)?.isPlayer).toBe(true);
+    expect(standing(t)).toBe('champion');
+  });
+});

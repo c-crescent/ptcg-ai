@@ -37,6 +37,15 @@ function ReplayIcon() {
   );
 }
 
+function TrophyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden>
+      <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+      <path d="M8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M12 13v4M8 20h8M10 17h4" />
+    </svg>
+  );
+}
+
 /** The brand mark: a card back's ring, as on the board. */
 function Logo() {
   return (
@@ -56,6 +65,7 @@ function MenuIcon({ open }: { open: boolean }) {
 
 const ITEMS: { id: View; label: string; hint: string; icon: ReactNode }[] = [
   { id: 'play', label: 'Play', hint: 'Battle the AI', icon: <PlayIcon /> },
+  { id: 'tournament', label: 'Tournament', hint: '8-deck bracket', icon: <TrophyIcon /> },
   { id: 'decks', label: 'Decks', hint: 'Build & edit', icon: <DecksIcon /> },
   { id: 'replay', label: 'Replay', hint: 'Watch a game log', icon: <ReplayIcon /> },
 ];

@@ -12,7 +12,7 @@ import { CARD_DB } from '../cards/data';
 import type { GameState, PlayerId } from '../engine/types';
 import { viewFrom, type ReplayTimeline } from '../ui/replaySession';
 
-export type View = 'play' | 'decks' | 'board' | 'replay';
+export type View = 'play' | 'decks' | 'board' | 'replay' | 'tournament';
 
 export const MAX_DECK_SIZE = 60;
 export const MAX_COPIES = 4;

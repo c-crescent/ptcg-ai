@@ -1622,6 +1622,9 @@ function SetupIntro() {
   );
 }
 
+import { useTournamentStore } from '../tournament/tournamentStore';
+import { RoundStatus, tournamentHeadline } from './TournamentView';
+
 const CONFETTI_COLORS = ['#fbbf24', '#f87171', '#60a5fa', '#34d399', '#c084fc', '#f472b6'];
 
 /** The end of a game: VICTORY with confetti, or DEFEAT, over the board until a new game starts. */
@@ -1632,6 +1635,11 @@ function GameEnd() {
   const animations = useGameStore((s) => s.animations);
   const playAgain = useGameStore((s) => s.playAgain);
   const replaying = useGameStore((s) => s.replaySession !== null);
+  const setView = useGameStore((s) => s.setView);
+  const tournament = useTournamentStore((s) => s.tournament);
+  const finished = useTournamentStore((s) => s.finished);
+  const simulating = useTournamentStore((s) => s.simulating);
+  const inTournament = tournament !== null && finished !== null;
   /** null: not shown; otherwise the delay it appears with. */
   const [shown, setShown] = useState<number | null>(null);
   const over = phase === 'game-over' && winner !== null && !tie;
@@ -1680,7 +1688,25 @@ function GameEnd() {
       >
         {won ? 'Victory' : 'Defeat'}
       </div>
-      {!replaying && (
+      {inTournament && (
+        <>
+          <div className="text-xl font-bold text-slate-100 [text-shadow:0_2px_8px_rgba(0,0,0,0.8)]">
+            {tournamentHeadline(tournament, finished.round, finished.won)}
+          </div>
+          <RoundStatus t={tournament} round={finished.round} simulating={simulating} />
+          <button
+            type="button"
+            onClick={() => {
+              useTournamentStore.getState().clearFinished();
+              setView('tournament');
+            }}
+            className="rounded-lg bg-amber-400 px-5 py-2 text-sm font-bold uppercase tracking-wide text-slate-950 shadow transition-colors hover:bg-amber-300"
+          >
+            Continue
+          </button>
+        </>
+      )}
+      {!replaying && !inTournament && (
         <button
           type="button"
           onClick={playAgain}

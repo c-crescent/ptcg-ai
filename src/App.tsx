@@ -6,6 +6,7 @@ import { PlayView } from './views/PlayView';
 import { BoardView } from './views/BoardView';
 import { ReplayView } from './views/ReplayView';
 import { DeckView } from './views/DeckView';
+import { TournamentView } from './views/TournamentView';
 
 export default function App() {
   const view = useGameStore((s) => s.view);
@@ -41,6 +42,8 @@ export default function App() {
             <PlayView />
           ) : view === 'decks' ? (
             <DeckView />
+          ) : view === 'tournament' ? (
+            <TournamentView />
           ) : view === 'replay' ? (
             <ReplayView />
           ) : (
