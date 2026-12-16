@@ -240,6 +240,11 @@ export interface NewGameOptions {
   deckNames?: GameState['deckNames'];
   /** Open deck lists (the default): each side's list is known to the other, and to the bot. */
   openDeckLists?: boolean;
+  /**
+   * Who chooses who goes first, in place of the coin flip: in a match of several games, the loser of the
+   * previous game (rulings.md, "Best of 3: who goes first").
+   */
+  firstChooser?: PlayerId;
 }
 
 const DECK_SIZE = 60;
@@ -285,8 +290,9 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
   // 1) Coin flip: the winner chooses who goes first (see ChooseFirst).
   const [flip, nextRng] = mulberry32Step(state.rngState);
   state.rngState = nextRng;
-  const coinWinner: PlayerId = flip < 0.5 ? 'player' : 'bot';
-  log(state, `${coinWinner} won the coin flip.`);
+  // (The flip is made even when the loser of the last game chooses, so the rest of the game's randomness is the same.)
+  const coinWinner: PlayerId = options.firstChooser ?? (flip < 0.5 ? 'player' : 'bot');
+  log(state, options.firstChooser ? `${coinWinner} lost the last game and chooses who goes first.` : `${coinWinner} won the coin flip.`);
 
   // 2) The decks are set down; the hands are drawn once the coin flip's winner has chosen who goes first
   //    (rulebook p.18: flip, choose, then shuffle and draw 7). See ChooseFirst and dealOpeningHands.
@@ -305,6 +311,7 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
 
   state.setup = {
     coinWinner,
+    ...(options.firstChooser ? { loserChooses: true } : {}),
     mulligans: { player: 0, bot: 0 },
     stage: { player: 'place', bot: 'place' },
     bonusDraws: { player: 0, bot: 0 },

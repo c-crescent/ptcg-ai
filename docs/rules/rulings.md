@@ -801,3 +801,9 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 ## Unreleased Japanese cards (M7 Aura Seeker)
 
 - Vibrava M7 63, Trembling Wings ("if you have this card in your hand, you may use this Ability once during your turn; discard this card, then look at the top card of your deck and put it back"): each copy in hand is its own use, so several Vibrava can be discarded in one turn. Looking at the top card is not modelled (no hidden information in the engine). Owner decision 2026-12-11; text from limitlesstcg.com/cards/jp/M7/63.
+
+## Best of 3: who goes first
+
+- In a best-of-3 match the first game starts with a coin flip; in each later game the loser of the previous game
+  chooses whether to go first or second (no coin flip). Source: Play! Pokémon Tournament Rules Handbook (matches of
+  several games), owner request 2026-12-16. A tiebreaker game after a tie still flips a coin.

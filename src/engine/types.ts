@@ -484,6 +484,8 @@ export type SetupStage = 'place' | 'bonus' | 'ready';
 export interface SetupState {
   /** Winner of the opening coin flip; chooses who goes first. */
   coinWinner: PlayerId;
+  /** No coin flip: `coinWinner` lost the previous game of the match and chooses instead. */
+  loserChooses?: boolean;
   /** Mulligans each player took while drawing their opening hand. */
   mulligans: Record<PlayerId, number>;
   stage: Record<PlayerId, SetupStage>;

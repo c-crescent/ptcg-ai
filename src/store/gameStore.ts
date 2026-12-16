@@ -88,7 +88,8 @@ interface GameStore {
   startGame: () => void;
   /** `botName` is the opponent deck's, so the bot knows its strategy. */
   /** `playerName` is set when the player borrows a bot deck, so the log and replay name it. */
-  startBattle: (playerCards: string[], botCards: string[], botName?: string, playerName?: string) => void;
+  /** `firstChooser`: who chooses who goes first in place of the coin flip (the loser of a match's previous game). */
+  startBattle: (playerCards: string[], botCards: string[], botName?: string, playerName?: string, firstChooser?: PlayerId) => void;
   /** Both players won at once: play a new game where the first Prize taken wins (rulebook p.21). */
   startTiebreaker: () => void;
   /** Start a new game with the same two decks (from the board's menu). */
@@ -428,7 +429,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
-    startBattle: (playerCards, botCards, botName, playerName) => {
+    startBattle: (playerCards, botCards, botName, playerName, firstChooser) => {
       gameGeneration += 1;
       resetAnimationQueue();
       set({
@@ -438,6 +439,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           playerDeck: playerCards,
           botDeck: botCards,
           deckNames: { player: playerName, bot: botName },
+          ...(firstChooser ? { firstChooser } : {}),
         }),
         battleDecks: { player: playerCards, bot: botCards, botName, playerName },
         view: 'board',
