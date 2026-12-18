@@ -279,3 +279,41 @@ Seen, not changed: going first on turn 2 with a charged Active Slowpoke (Telepat
 Benched, both Slowkings evolved the Bench (`lineGuard`, the owner's "the one with the least Energy goes up") and the
 Active used Dangle Tail (`slk-hon-b` game 4, move 20). A blind Seek with no copy target known on top is a guess, so it
 isn't a clear misplay.
+
+## Trifrost as early as possible (2026-12-18)
+
+The owner: make sure the bot isn't missing lines to Trifrost on turn 2 or 3. Checked with a one-off scan (not kept):
+at the start of each of the Slowking side's 2nd and 3rd turns in `slk-hon-b`, `slk-exc-c`, `slk-luc-d` and
+`slk-drg-on` (300 games each), a search over every legal move (no draws: Lillie's, Surfer, Run Errand, Flip the
+Script) for a Seek Inspiration on a copy target known on top, compared with the bot's own turn. Of about 2,400
+positions, 49 had such a line the bot missed. The lines fixed, in `seek.ts` unless said:
+
+- A known top card that isn't a copy target (a Lillie's that Ciphermaniac's put there) no longer stops `stackMove`: the
+  stack's search shuffles it away anyway (`slk-hon-b` game 167 Seeked blind with Ciphermaniac's in hand and Kyurem
+  worth 3 Prizes).
+- Meowth ex fetches Ciphermaniac's for a copy target in the deck that Knocks Out, when no Ciphermaniac's is in hand
+  (`meowthRoute`, the owner's "only for a Supporter the Knock Out needs"): Meowth ex from the hand, else Night Stretcher
+  for one in the discard pile, else Ultra Ball for it. Last-Ditch Catch then takes Ciphermaniac's; the last open
+  Bench spot is kept for it (`benchKeptForStack`), and Sacred Ash waits while Night Stretcher is to take it. 11 of the
+  49 positions (Lillie's played with Meowth ex in hand, Kyurem in the deck).
+- `seekPivot`: a Benched Slowking (or a Slowpoke with a Slowking in hand) behind an Active that retreats for free is
+  readied and retreated into when its stack takes at least the Knock Out line's Prizes: Run Errand first while
+  Kangaskhan is Active, then the evolution, Wondrous Patch and the Energy, then the retreat.
+- The Energy that lets the Active Slowking Seek into the stack (`seekReady` in `seekAttach`): the plan put a second
+  Boomerang onto a Slowking with one Boomerang (no Psychic for Seek), and the doomed-Active rule moved it to the Bench.
+- `kingNow` (Poké Pad or Ultra Ball for the Slowking that Seeks) now also runs ahead of the Knock Out line and the
+  turn's retreat when its stack takes at least the line's Prizes (after Run Errand's draw, which may bring the
+  Slowking), and no planned retreat leaves an Active Slowking whose stack beats the line (`bot.ts`). Its Ultra Ball
+  keeps the Energy and the stack's pieces (Meowth ex) out of the discards (`keptForStack`). It had dropped both copies
+  of a Poké Pad from the hand it imagined (card ids are the card's, not the copy's), so it never saw the second Pad.
+- `patched` (Wondrous Patch) assumed the Energy choice, which the engine skips with one Psychic Energy in the discard
+  pile: it never readied a Benched Slowking that way (`surferPlan` too).
+- A Secret Box or Ultra Ball that the stack starts with is played at once (`stackFetch`), before the hand thins
+  below its discards, unless its discards would take the Energy the Seek still needs (`keepsEnergy`: then the
+  attachment goes first, as before).
+
+After: 16 misses left (of 49), all deeper or outside the owner's rules (Zeraora without a Knock Out, a copy target
+tied with Super Psy Bolt, lines that discard a Pokemon to Ultra Ball for Night Stretcher to take back). The bot's own
+stacked Seeks on those turns rose from 858 to 925 positions over the four matchups (`slk-luc-d` 183 → 211, `slk-hon-b`
+242 → 263, `slk-exc-c` 238 → 247, `slk-drg-on` 195 → 204). Puzzles `slowking-*` in `src/ai/puzzles/slowking.json` keep
+five of the fixed positions.

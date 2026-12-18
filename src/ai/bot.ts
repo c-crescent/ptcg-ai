@@ -167,17 +167,20 @@ import {
   glassFirst,
   stackBeatsAttach,
   seekAttach,
+  benchKeptForStack,
   heldForStack,
   errandBall,
   idleCipher,
   kingNow,
   idleSurfer,
+  seekPivot,
   seekStacked,
   stackGuard,
   stackOverLine,
   surferPrep,
   stackChoice,
   stackMove,
+  stackFetch,
   stackSearch,
   TIE_BROKEN,
   copyTargetPicks,
@@ -1644,6 +1647,8 @@ function boxHolds(state: GameState, me: PlayerId, plan: DeckStrategy, name: stri
 function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const player = state.players[me];
   if (player.bench.length >= player.benchLimit) return undefined;
+  // Slowking: the last spot waits for the Meowth ex that fetches the stack's Ciphermaniac's (see seek.ts).
+  if (benchKeptForStack(state, me)) return undefined;
   const basics = player.hand.filter((id) => isBasicPokemon(CARD_DB[id]));
   const plan = planFor(state, me);
   if (!plan) return basics[0];
@@ -2631,11 +2636,20 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const drawing = plan ? drawThenSwitch(state, me, plan) : null;
   if (drawing) return because('draw, then switch for the Knock Out (drawThenSwitch)', drawing);
   // Slowking: a stacked Seek Inspiration that takes more Prizes than the Knock Out line goes ahead of it.
-  const over = stackOverLine(state, me, bestLine(state, me)?.prizes ?? 0);
+  const linePrizes = bestLine(state, me)?.prizes ?? 0;
+  const over = stackOverLine(state, me, linePrizes);
   if (over && over !== true)
     return because('stacked Seek beats the Knock Out line (stackOverLine)', over);
-  const surfing = over ? null : surferPrep(state, me, bestLine(state, me)?.prizes ?? 0);
+  const fetching = over ? stackFetch(state, me) : null;
+  if (fetching) return because("the stack's Secret Box or Ultra Ball while the hand pays (stackFetch)", fetching);
+  const surfing = over ? null : surferPrep(state, me, linePrizes);
   if (surfing) return because('Surfer prep (surferPrep)', surfing);
+  const seekUp = over ? null : seekPivot(state, me, linePrizes);
+  if (seekUp) return because('Benched Slowking up to Seek into the stack (seekPivot)', seekUp);
+  // The Slowking that Seeks into this turn's stack, fetched ahead of a smaller Knock Out line and the turn's retreat
+  // (game 195 of slk-hon-b: Eon Blade for 1 Prize, Kyurem one Ultra Ball and Ciphermaniac's away).
+  const kingFirst = over ? null : kingNow(state, me, linePrizes);
+  if (kingFirst) return because('Slowking fetched to Seek this turn, ahead of the line (kingNow)', kingFirst);
   // An evolution that adds a tutor (a Benched Grookey into Thwackey) goes before one is used, so the lookahead sees them
   // all (Mega Lucario game 7 turn 10: three Grooves, one at a time, took Thwackey, Thwackey, Air Balloon; Seaking and
   // Festival Grounds Knock Out the Mega Lucario ex).
@@ -2973,7 +2987,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
     return because('back to the Bench to evolve (shelter)', beforeLeaving(state, me, sheltered));
   const holding =
     active?.card.name === 'Elgyem' && !!plan && holds(state, me, plan, { disarms: true });
-  const retreat = set || holding ? null : planRetreat(state, me);
+  // (Not away from an Active Slowking whose stacked Seek beats the line: game 171 of slk-luc-d retreated it into
+  // Kangaskhan for Run Errand, and nothing attacked.)
+  const retreat = set || holding || over === true ? null : planRetreat(state, me);
   if (retreat) return because('retreat (planRetreat)', beforeLeaving(state, me, retreat));
   const stuck = set ? null : unstick(state, me);
   if (stuck) return because('unstick the Active (unstick)', stuck);
