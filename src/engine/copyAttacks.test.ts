@@ -152,6 +152,9 @@ describe('Seek Inspiration (Slowking)', () => {
         'Metallic Hammer',
       );
       expect(asked.pendingConfirm).toMatchObject({ source: 'Metallic Hammer' });
+      // With no Metal Energy (the Slowking deck has none) the 150 more is free: the bot always takes it.
+      if (count === 0)
+        expect(chooseAction(asked, 'player')).toMatchObject({ type: 'ResolveConfirm', yes: true });
       const done = act(asked, { type: 'ResolveConfirm', player: 'player', yes: true });
       expect(dealt(done)).toBe(300);
       expect(done.players.player.active!.energyCards).toEqual(energyFor(['Psychic', 'Colorless']));

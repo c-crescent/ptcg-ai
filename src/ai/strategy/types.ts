@@ -132,6 +132,8 @@ export type Condition =
   | { koLineNeeds: CardName }
   /** As `lastCardTakesPrizes`, with a copy in the deck counting too (Secret Box can fetch it). */
   | { lastCardFindable: CardName }
+  /** As many of this card are in play or have been Knocked Out this game as `setUpAtMost` allows: no more come down. */
+  | { noMoreOf: CardName }
   /**
    * The Active has Festival Lead and a second attack would take a Prize the first doesn't: two hits Knock Out
    * the Active, or the first Knocks It Out and the second one the Pokemon the opponent promotes (Festival Grounds).
@@ -189,6 +191,8 @@ export type Condition =
   | { canAttack: boolean }
   /** The opponent's main or secondary attacker (by their deck's plan) has HP in the range; true when their plan is unknown. */
   | { opponentMainHp: Range }
+  /** One of the opponent's main attackers (by their deck's plan) is of this type; false when their plan is unknown. */
+  | { opponentMainType: EnergyType }
   /** A copy of this Trainer is in hand and can be played now. */
   | { canPlay: CardName }
   /** The Pokemon's activated Ability can be used now. */

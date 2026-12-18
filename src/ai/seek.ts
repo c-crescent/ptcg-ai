@@ -29,6 +29,7 @@ import {
   knownTopCards,
   type Outcome,
 } from './outcome';
+import { holds } from './conditions';
 import { growsInto, planFor, preEvolutions } from './plan';
 import { usableAttacks } from './situation';
 
@@ -287,7 +288,11 @@ export function seekStacked(state: GameState, me: PlayerId): Action | null {
     if (pokemon.card.name !== 'Slowking') continue;
     if (spot === 'active') {
       const seek = seekIndex(state, me);
-      if (seek) return glassFirst(state, me) ?? { type: 'Attack', player: me, attackIndex: seek.index };
+      if (seek)
+        return (
+          glassFirst(state, me) ??
+          benchLineAttach(state, me) ?? { type: 'Attack', player: me, attackIndex: seek.index }
+        );
       return readyAttach(state, me, 'active');
     }
     if (seekIndex(swapIn(state, me, spot), me)) {
@@ -298,6 +303,34 @@ export function seekStacked(state: GameState, me: PlayerId): Action | null {
     const attach = readyAttach(state, me, spot);
     if (attach) return attach;
   }
+  return null;
+}
+
+/**
+ * The turn's attachment, before a stacked Seek Inspiration that doesn't need it: a Psychic (then Boomerang) Energy onto
+ * a Benched Slowking, else a Slowpoke, short of Seek's 2 Energy. It doesn't touch the deck (Telepathic's search would
+ * shuffle the stack away). Game 21 of slk-exc0 copied Thunder Raid with a Psychic in hand and two bare Benched Slowpoke.
+ */
+function benchLineAttach(state: GameState, me: PlayerId): Action | null {
+  if (state.turnFlags.energyAttached) return null;
+  const side = state.players[me];
+  const energy = quietEnergy(state, me).sort(
+    (a, b) =>
+      Number(CARD_DB[b].name === 'Psychic Energy') - Number(CARD_DB[a].name === 'Psychic Energy'),
+  );
+  const line = side.bench
+    .map((p, slot) => ({ p, slot }))
+    .filter(({ p }) => ['Slowking', 'Slowpoke'].includes(p.card.name) && p.energyCards.length < 2)
+    .sort(
+      (a, b) =>
+        Number(b.p.card.name === 'Slowking') - Number(a.p.card.name === 'Slowking') ||
+        b.p.energyCards.length - a.p.energyCards.length,
+    );
+  for (const cardId of energy)
+    for (const { slot } of line) {
+      const attach: Action = { type: 'AttachEnergy', player: me, cardId, target: slot };
+      if (applyAction(state, attach) !== state) return attach;
+    }
   return null;
 }
 
@@ -620,6 +653,55 @@ export function idleSurfer(state: GameState, me: PlayerId, played = false): numb
     )[0].slot;
 }
 
+/**
+ * The spot of a Slowpoke that a Slowking fetched now (Poké Pad, Ultra Ball) turns into a Seek Inspiration into a stack
+ * this turn: evolved, with this turn's Energy, Active or Benched behind an Active that retreats for free. Null when
+ * there is none, or a Slowking is already in hand or play. `played` is the search card already played (its search
+ * pending). Game 9 of slk-exc0 held Ultra Ball with a charged Benched Slowpoke and Ciphermaniac's in hand, and stacked a
+ * Slowking for next turn instead of Trifrost now.
+ */
+function kingSpot(state: GameState, me: PlayerId, played: string | null): 'active' | number | null {
+  const side = state.players[me];
+  if (state.turn !== me || state.turnFlags.attacked || !side.active) return null;
+  if (isSlowkingIn(side) || side.hand.some((id) => CARD_DB[id].name === 'Slowking')) return null;
+  // (The search shuffles the deck: a known top card is lost.)
+  if (knownTopCards(state, me).length > 0) return null;
+  const king = side.deck.find((id) => CARD_DB[id].name === 'Slowking');
+  if (!king) return null;
+  const hand = side.hand.filter((id) => id !== played).concat(king);
+  const deck = side.deck.filter((id) => id !== king);
+  const fetched = {
+    ...state,
+    pendingSearch: null,
+    pendingChoice: null,
+    players: { ...state.players, [me]: { ...side, hand, deck } },
+  };
+  const spots: ('active' | number)[] = [
+    'active',
+    ...(freeRetreat(state, me) && !state.turnFlags.retreated ? side.bench.map((_, slot) => slot) : []),
+  ];
+  for (const spot of spots) {
+    const pokemon = spot === 'active' ? side.active : side.bench[spot];
+    if (pokemon.card.name !== 'Slowpoke' || !canEvolve(fetched, me, king, spot)) continue;
+    const evolved = applyAction(fetched, { type: 'Evolve', player: me, cardId: king, target: spot });
+    if (evolved === fetched) continue;
+    const at = spot === 'active' ? evolved : swapIn(evolved, me, spot);
+    if (canSeek(at, me) && stackPlan(at, me)) return spot;
+  }
+  return null;
+}
+
+/** Poké Pad (no discards), else Ultra Ball, for the Slowking that Seeks this turn (`kingSpot`). */
+export function kingNow(state: GameState, me: PlayerId): Action | null {
+  if (state.pendingSearch || state.pendingChoice) return null;
+  const side = state.players[me];
+  const pad = inHand(state, me, 'Poké Pad');
+  const ball = inHand(state, me, 'Ultra Ball');
+  const card = pad ?? (ball && side.hand.length >= 3 ? ball : undefined);
+  if (!card || kingSpot(state, me, card) === null) return null;
+  return { type: 'UseTrainer', player: me, cardId: card };
+}
+
 /** The next move toward a stacked Seek Inspiration, as the last moves before the attack. */
 export function stackMove(state: GameState, me: PlayerId): Action | null {
   if (surferSlot(state, me) !== null || surferUnstick(state, me) !== null) {
@@ -707,6 +789,11 @@ export function stackSearch(
 ): Action | null {
   if (search.source === CIPHER && !canSeek(state, me))
     return setupSearch(state, me, choices) ?? idleSearch(state, me, choices);
+  // The Slowking that Seeks this turn (`kingNow`).
+  if (['Poké Pad', 'Ultra Ball'].includes(search.source) && kingSpot(state, me, null) !== null) {
+    const king = choices.find((c) => c.valid && CARD_DB[c.cardId].name === 'Slowking');
+    if (king) return { type: 'ResolveSearch', player: me, picks: [king.index] };
+  }
   if (!canSeek(state, me)) return null;
   if (search.source === 'Secret Box') return boxSearch(state, me, choices);
   if (![CIPHER, 'Poké Pad', 'Ultra Ball'].includes(search.source)) return null;
@@ -779,6 +866,10 @@ export function errandBall(state: GameState, me: PlayerId): Action | null {
   const kanga = (id: string) => CARD_DB[id].name === 'Mega Kangaskhan ex';
   if ([side.active, ...side.bench].some((p) => kanga(p.card.id)) || side.hand.some(kanga)) return null;
   if (!side.deck.some(kanga) || side.bench.length >= side.benchLimit || !freeRetreat(state, me)) return null;
+  // Not when the plan keeps it off the Bench now (`benchOnly`).
+  const plan = planFor(state, me);
+  const rule = plan?.benchOnly?.find((entry) => entry.card === 'Mega Kangaskhan ex');
+  if (plan && rule?.when && !holds(state, me, plan, rule.when)) return null;
   // Not off an Active that attacks this turn, nor over a known top card (Ultra Ball shuffles the deck).
   if (usableAttacks(state, me).length > 0 || knownTopCards(state, me).length > 0) return null;
   const ball = inHand(state, me, 'Ultra Ball');

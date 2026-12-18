@@ -170,6 +170,7 @@ import {
   heldForStack,
   errandBall,
   idleCipher,
+  kingNow,
   idleSurfer,
   seekStacked,
   stackGuard,
@@ -3005,6 +3006,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const shielding = fodder === null ? null : chainsAction(state, me, fodder);
   if (shielding) return because('Chains a fodder Pokemon up (fodderSlot)', shielding);
 
+  // A Slowking fetched now when it Seeks into a stack this turn (see seek.ts), ahead of next turn's setup.
+  const king = kingNow(state, me);
+  if (king) return because('Slowking fetched to Seek this turn (kingNow)', king);
   // Slowking's copy target goes on top as the last move before the attack (see seek.ts).
   const stack = stackMove(state, me);
   if (stack) return because('stack the Seek target (stackMove)', stack);
