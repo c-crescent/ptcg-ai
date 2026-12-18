@@ -53,7 +53,7 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents.
 
 When a question needs measuring, add or adjust the switches and end with a reminder for the owner to run them, naming the switches, the deck and the opponents to pick.
 
-**Baseline AIs:** test every change against Mega Lucario and Mega Excadrill (pick both as opponents, and as decks where the change is deck-agnostic) unless the owner says otherwise.
+**Baseline AIs:** when the owner names no opponents, test against Mega Lucario and Mega Excadrill (pick both as opponents, and as decks where the change is deck-agnostic). When the owner names opponents or a matchup, use only those and leave the baseline AIs out.
 
 Agents do the rest: adding switches, keeping their comments accurate, reading reports the owner points them to (`.tune/auto-report-*.md`), and removing switches once decided. When you write a bot strategy change whose effect on win rate isn't certain, put it behind a switch so it shows up in the GUI. Follow the `exp-switches` skill (`.claude/skills/exp-switches/SKILL.md`) for how to write, check, hand over and remove a switch.
 

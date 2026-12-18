@@ -19,7 +19,7 @@ A win rate gap against real play means the bot is misplaying. Big batches only s
 ## Scope
 
 - A tuning request from the owner covers the small batch (step 1) and the 300-game verify (step 4). Run only the deck and matchup named.
-- No baseline AIs (Mega Lucario, Mega Excadrill) or other matchups unless asked. Batches are 300 games, never 1000 unless named.
+- Opponents: the ones the owner named, and only those. When the owner names none, the baseline AIs, Mega Lucario and Mega Excadrill (same rule as CLAUDE.md). Batches are 300 games, never 1000 unless named.
 - A misplay you can see in a game gets fixed directly. Use exp switches (the `exp-switches` skill) only for choices whose value is unclear.
 - Test only decks with their own bot plan.
 
