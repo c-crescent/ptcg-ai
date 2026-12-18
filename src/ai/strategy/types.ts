@@ -441,8 +441,11 @@ export interface DeckStrategy {
    * What is already in hand or in play fills its places in the order, so the search moves on to the next.
    */
   evolutionSearch?: CardName[];
-  /** Basics held back from the Bench until `when` holds (or their Ability is `needed`, see `needs.ts`). */
-  benchOnly?: { card: CardName; when?: Condition; needed?: boolean; note?: string }[];
+  /**
+   * Basics held back from the Bench until `when` holds (or their Ability is `needed`, see `needs.ts`). `strict`: not
+   * even benched to keep a lone Active from losing the game to one Knock Out (Slowking's copy targets).
+   */
+  benchOnly?: { card: CardName; when?: Condition; needed?: boolean; strict?: boolean; note?: string }[];
   /** The ideal board by early to mid game, most important first (final forms: their lines are worked out). */
   board?: BoardPiece[];
   /** Pokemon whose Ability puts Energy on the board each turn (Metang's Metal Maker): about 1 from each. */

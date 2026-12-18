@@ -61,7 +61,7 @@ import {
   shelter,
   stepAside,
 } from './handAttack';
-import { savedByHealing, threatNextTurn, threatTo } from './threat';
+import { oneShotComing, savedByHealing, threatNextTurn, threatTo } from './threat';
 import { refrainDump, refrainHoldsDraw } from './refrain';
 import { remainingHp } from '../engine/damage';
 import {
@@ -1696,7 +1696,7 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const found = spare || player.bench.length === 0 ? allowed.find(fits) : undefined;
   // A lone Active: any Basic is benched rather than lose the game to one Knock Out, the fewest Prizes first
   // (Fezandipiti ex included; part of +0.6 for Dragapult against Mega Lucario, see `stranded`). This overrides the plan's
-  // `benchOnly` holds (Slowking's copy targets: Zeraora, Kyurem), so only when their next attack (`threatNextTurn`)
+  // `benchOnly` holds (not a `strict` one), so only when their next attack (`threatNextTurn`)
   // could Knock the Active Out; otherwise the held Basic waits, and the rule is asked again each move and next turn
   // (Slowking benched Zeraora with a safe Active; the owner made it the default on 2026-12-15).
   if (!found && player.bench.length === 0 && state.phase === 'main') {
@@ -1705,6 +1705,8 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     if (safe) return undefined;
     return basics
       .filter((id) => !boxHolds(state, me, plan, CARD_DB[id].name))
+      // (Not a `strict` hold: Slowking's copy targets never reach the Bench, the owner 2026-12-18.)
+      .filter((id) => !plan.benchOnly?.some((rule) => rule.strict && rule.card === CARD_DB[id].name))
       // (The first turn's cover waits for the end of the turn: a Poffin may fill the Bench first.)
       .filter((id) => state.turnNumber !== 1 || CARD_DB[id].name !== 'Meowth ex')
       .sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0];
@@ -1949,6 +1951,25 @@ function findsNothing(
     const hand = side.hand.filter((x) => x === id || !isBasicPokemon(CARD_DB[x]));
     const only = { ...after, players: { ...after.players, [me]: { ...side, hand } } };
     return basicToBench(only, me) !== undefined;
+  });
+}
+
+/**
+ * This Item's discard cost (Ultra Ball, Secret Box) would take an Energy while the turn's attachment is still to
+ * make: the Energy goes on first (slk-hon-ball game 22, turn 1: Secret Box threw away the Psychic and the Telepathic,
+ * and the Slowpoke had no Energy for a Slowking to attack on turn 2).
+ */
+function costTakesEnergy(state: GameState, me: PlayerId, id: string): boolean {
+  if (state.turnFlags.energyAttached || !(CARD_DB[id].name in DISCARD_COST)) return false;
+  if (!state.players[me].hand.some((card) => CARD_DB[card].supertype === 'Energy')) return false;
+  const played = applyAction(state, { type: 'UseTrainer', player: me, cardId: id });
+  const choice = played.pendingChoice;
+  if (!choice || choice.player !== me) return false;
+  const answer = quiet(() => chooseAction(played, me));
+  if (answer.type !== 'ResolveChoice') return false;
+  return answer.picks.some((index) => {
+    const option = choice.options[index];
+    return option?.kind === 'hand' && CARD_DB[option.cardId].supertype === 'Energy';
   });
 }
 
@@ -2253,13 +2274,20 @@ function benchedKeyAccelerated(state: GameState, me: PlayerId, plan: DeckStrateg
 
 /**
  * A damaged 3-Prize Pokemon they can Knock Out, taking no Prize by staying, retreats behind a 1-Prize one (one that
- * can leave for free first, so it comes back up).
+ * can leave for free first, so it comes back up). Against an attacker that Knocks Out anything (`oneShotComing`), so
+ * does an undamaged one worth 2 Prizes or more that can't attack (slk-hon0 game 13, turn 6: Rocket Feathers took a
+ * full-HP Mega Kangaskhan ex left Active, 3 Prizes, with Slowpokes on the Bench and Latias ex's free retreat).
  */
 function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   const { active, bench } = state.players[me];
-  if (!active?.damageCounters || prizeValue(state, active) < 3 || knockOutNow(state, me))
-    return null;
-  if (threatTo(state, me, active) < remainingHp(active, state)) return null;
+  if (!active || knockOutNow(state, me)) return null;
+  const prizes = prizeValue(state, active);
+  const doomed =
+    !!active.damageCounters &&
+    prizes >= 3 &&
+    threatTo(state, me, active) >= remainingHp(active, state);
+  const oneShot = prizes >= 2 && usableAttacks(state, me).length === 0 && oneShotComing(state, me);
+  if (!doomed && !oneShot) return null;
   const escapes = (p: PokemonInPlay) =>
     Number(!!p.card.abilities?.some((a) => a.name === 'Run Away Draw' || a.name === 'Teleporter'));
   const [front] = bench
@@ -2894,7 +2922,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
       purposesOf(next).includes('shuffleDraw') &&
       !(plan && attachAfterDraw(state, me, plan))) ||
     // Ariana draws up to a hand size: a card out of the hand first is a card more.
-    (!!next && CARD_DB[next].name === "Team Rocket's Ariana");
+    (!!next && CARD_DB[next].name === "Team Rocket's Ariana") ||
+    (!!next && costTakesEnergy(state, me, next));
   const attachment = (): Action | null => {
     const shuffling = !!next && purposesOf(next).includes('shuffleDraw');
     // shortcut: a blocked pick (an ACE SPEC Energy under Genesect's ACE Nullifier) skips the attachment instead of
@@ -2996,11 +3025,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
     );
   }
 
+  // (Hiding first: it goes behind a 1-Prize Pokemon, where the drawer might step aside for a 2-Prize one.)
+  const hide = plan ? hideDamaged(state, me, plan) : null;
+  if (hide) return because('hide the Active behind a 1-Prize one (hideDamaged)', beforeLeaving(state, me, hide));
+
   const out = plan ? drawerLeaves(state, me, plan) : null;
   if (out) return because('drawer leaves (drawerLeaves)', out);
-
-  const hide = plan ? hideDamaged(state, me, plan) : null;
-  if (hide) return because('hide the damaged Active (hideDamaged)', beforeLeaving(state, me, hide));
 
   const fodder = plan && usableAttacks(state, me).length === 0 ? fodderSlot(state, me, plan) : null;
   const shielding = fodder === null ? null : chainsAction(state, me, fodder);

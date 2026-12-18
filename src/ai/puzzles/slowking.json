@@ -180,5 +180,147 @@
     {"type":"Attack","player":"bot","attackIndex":1},
     {"type":"Promote","player":"player","benchIndex":3}
   ]
+},
+{
+  "id": "slk-ball-first-slowpoke",
+  "note": "Our first turn, Kangaskhan Active, no Slowpoke in play, Ultra Ball and Slowking in hand: the bot played an idle Ciphermaniac's and held the Ultra Ball, so no Slowking came down on turn 2",
+  "deck": "Slowking",
+  "seed": 7019,
+  "decks": {
+    "player": "Rocket's Honchkrow",
+    "bot": "Slowking"
+  },
+  "scope": "turn",
+  "expect": {
+    "type": "UseTrainer",
+    "card": "Ultra Ball"
+  },
+  "added": "2026-12-18",
+  "source": "slk-hon0 game 19 move 15",
+  "moves": [
+    {"type":"ChooseFirst","player":"player","first":"player"},
+    {"type":"SetActive","player":"player","cardId":"DRI-127"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"DrawMulliganBonus","player":"player","count":1},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"MEG-104"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"DRI-153"},
+    {"type":"UseTrainer","player":"player","cardId":"DRI-177"},
+    {"type":"ResolveSearch","player":"player","picks":[24,38,39]},
+    {"type":"PlayBasicToBench","player":"player","cardId":"DRI-127"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"DRI-127"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"DRI-127"},
+    {"type":"AttachEnergy","player":"player","cardId":"DRI-182","target":1},
+    {"type":"EndTurn","player":"player"}
+  ]
+},
+{
+  "id": "slk-hide-kanga",
+  "note": "Kangaskhan Active can't attack, Latias ex makes retreat free, Slowpokes and a fresh Slowking on the Bench: the turn ended with the 3-Prize Kangaskhan up and Rocket Feathers took it",
+  "deck": "Slowking",
+  "seed": 7013,
+  "decks": {
+    "player": "Slowking",
+    "bot": "Rocket's Honchkrow"
+  },
+  "scope": "turn",
+  "expect": {
+    "type": "Retreat"
+  },
+  "added": "2026-12-18",
+  "source": "slk-hon0 game 13 move 57",
+  "moves": [
+    {"type":"ChooseFirst","player":"player","first":"bot"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"DrawMulliganBonus","player":"player","count":1},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"DRI-127"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"UseTrainer","player":"bot","cardId":"SVI-196"},
+    {"type":"ResolveChoice","player":"bot","picks":[3,0]},
+    {"type":"ResolveSearch","player":"bot","picks":[1]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"DRI-127"},
+    {"type":"UseTrainer","player":"bot","cardId":"DRI-177"},
+    {"type":"ResolveSearch","player":"bot","picks":[1,3,7]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"DRI-127"},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"DRI-127"},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"DRI-153"},
+    {"type":"AttachEnergy","player":"bot","cardId":"DRI-182","target":0},
+    {"type":"EndTurn","player":"bot"},
+    {"type":"UseTrainer","player":"player","cardId":"SVI-196"},
+    {"type":"ResolveChoice","player":"player","picks":[1,4]},
+    {"type":"ResolveSearch","player":"player","picks":[10]},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-104"},
+    {"type":"UseTrainer","player":"player","cardId":"MEG-119"},
+    {"type":"UseTrainer","player":"player","cardId":"SVI-196"},
+    {"type":"ResolveChoice","player":"player","picks":[3,2]},
+    {"type":"ResolveSearch","player":"player","picks":[20]},
+    {"type":"PlayBasicToBench","player":"player","cardId":"SSP-76"},
+    {"type":"Retreat","player":"player","benchIndex":0},
+    {"type":"UseAbility","player":"player","target":"active","abilityIndex":0},
+    {"type":"PlayBasicToBench","player":"player","cardId":"SCR-57"},
+    {"type":"AttachEnergy","player":"player","cardId":"POR-88","target":2},
+    {"type":"ResolveSearch","player":"player","picks":[10,15]},
+    {"type":"EndTurn","player":"player"},
+    {"type":"EndTurn","player":"bot"},
+    {"type":"Evolve","player":"player","cardId":"SCR-58","target":2},
+    {"type":"UseAbility","player":"player","target":"active","abilityIndex":0},
+    {"type":"Retreat","player":"player","benchIndex":2},
+    {"type":"AttachEnergy","player":"player","cardId":"TWM-166","target":"active"},
+    {"type":"UseTrainer","player":"player","cardId":"MEG-119"},
+    {"type":"UseTrainer","player":"player","cardId":"SFA-54"},
+    {"type":"UseStadium","player":"player"},
+    {"type":"ResolveChoice","player":"player","picks":[0]},
+    {"type":"Attack","player":"player","attackIndex":0},
+    {"type":"ResolveChoice","player":"player","picks":[0,1,2]},
+    {"type":"Promote","player":"bot","benchIndex":0},
+    {"type":"UseTrainer","player":"bot","cardId":"DRI-170"},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[3]},
+    {"type":"Evolve","player":"bot","cardId":"ASC-127","target":"active"},
+    {"type":"AttachEnergy","player":"bot","cardId":"DRI-182","target":"active"},
+    {"type":"UseTrainer","player":"bot","cardId":"SFA-61"},
+    {"type":"ResolveChoice","player":"bot","picks":[0]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"DRI-127"},
+    {"type":"UseTrainer","player":"bot","cardId":"PRE-127"},
+    {"type":"ResolveSearch","player":"bot","picks":[0]},
+    {"type":"Attack","player":"bot","attackIndex":0},
+    {"type":"ResolveChoice","player":"bot","picks":[0]},
+    {"type":"Promote","player":"player","benchIndex":4}
+  ]
+},
+{
+  "id": "slk-kyurem-stays-in-deck",
+  "note": "Latias ex Active alone, Kyurem and Fezandipiti ex in hand, Poké Pad finds a Slowpoke: Kyurem went to the Bench and then Active, and left the deck as a copy target",
+  "deck": "Slowking",
+  "seed": 7031,
+  "decks": {
+    "player": "Rocket's Honchkrow",
+    "bot": "Slowking"
+  },
+  "scope": "turn",
+  "avoid": {
+    "type": "PlayBasicToBench",
+    "card": "Kyurem"
+  },
+  "added": "2026-12-18",
+  "source": "slk-hon0 game 31 move 14",
+  "moves": [
+    {"type":"ChooseFirst","player":"bot","first":"player"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"SSP-76"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"UseTrainer","player":"player","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"player","picks":[18]},
+    {"type":"PlayBasicToBench","player":"player","cardId":"DRI-127"},
+    {"type":"UseTrainer","player":"player","cardId":"DRI-177"},
+    {"type":"ResolveSearch","player":"player","picks":[2,0,32]},
+    {"type":"PlayBasicToBench","player":"player","cardId":"DRI-127"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"DRI-153"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"DRI-153"},
+    {"type":"AttachEnergy","player":"player","cardId":"DRI-182","target":0},
+    {"type":"EndTurn","player":"player"}
+  ]
 }
 ]

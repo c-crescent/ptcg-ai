@@ -85,9 +85,10 @@ export const slowking: DeckStrategy = {
   noEnergy: [KANGASKHAN],
   roles: { copyTarget: COPY_TARGETS },
   benchOnly: [
-    // The copy targets stay in the deck, hand or discard pile.
-    { card: 'Kyurem', when: NEVER, note: 'The user: a copy target, never in play' },
-    { card: 'Zeraora', when: NEVER, note: 'The user: a copy target, never in play' },
+    // The copy targets stay in the deck, hand or discard pile, even with a lone Active at risk (`strict`, the owner
+    // 2026-12-18): the lone-Active rule benched them in 6 to 40 of 300 games (Latias ex alone, slk-hon0 game 31).
+    { card: 'Kyurem', when: NEVER, strict: true, note: 'The user: a copy target, never in play' },
+    { card: 'Zeraora', when: NEVER, strict: true, note: 'The user: a copy target, never in play' },
     {
       card: CLEFAIRY,
       when: pultActive,
@@ -136,8 +137,10 @@ export const slowking: DeckStrategy = {
         first: true,
         when: kangaWanted,
       },
-      // No Slowking line anywhere and no Telepathic to bench Slowpokes: a Slowpoke before Latias ex (game 154 took
-      // Latias on turn 1 and had no Slowpoke until turn 3; the first Seek by turn 3 wins about 70%, later about 20%).
+      // No Slowking line in play and no Slowpoke or Telepathic in hand to bench one: a Slowpoke before Latias ex (game
+      // 154 took Latias on turn 1 and had no Slowpoke until turn 3; the first Seek by turn 3 wins about 70%, later about
+      // 20%). A Slowking in hand doesn't count: it has nothing to evolve (game 19 of slk-hon0, turn 2: Ultra Ball would
+      // take Meowth ex, so it was held, and no Slowking came down on turn 4).
       {
         card: 'Slowpoke',
         from: ['Ultra Ball'],
@@ -145,7 +148,7 @@ export const slowking: DeckStrategy = {
         when: {
           all: [
             { count: [SLOWKING, 'Slowpoke'], in: 'play', max: 0 },
-            { count: [SLOWKING, 'Slowpoke', 'Telepathic Psychic Energy'], in: 'hand', max: 0 },
+            { count: ['Slowpoke', 'Telepathic Psychic Energy'], in: 'hand', max: 0 },
           ],
         },
       },

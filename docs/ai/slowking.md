@@ -236,3 +236,46 @@ What the 300 games say:
   (40.7%, `slk-luc-d`); vs Cynthia's Garchomp the rule measured 39.0% off → 39.7% on (+0.7 ±1.5), so turning it off
   there costs nothing measurable.
 - Copied Metallic Hammer: 137 of 137 answered Yes and did 300 (113 Knock Outs; the other 24 hit a 340-HP Mega Excadrill ex).
+
+## Tuning vs Rocket's Honchkrow (2026-12-18)
+
+The owner: this should be a 70% matchup, it was 47.0% (`slk-hon-on`, 300 games, seed 1000), and "Slowking should be
+able to Trifrost KOs the entire Murkrow bench very fast, leaving them with no attacker". Small batch `slk-hon0` (40
+games, seed 7000, 27.5%) read game by game.
+
+**Where the games are decided: a turn-2 Trifrost.** In `slk-hon-ball` (300 games), a Trifrost (a Seek Inspiration on a
+Kyurem) on our second turn won 84% going first (43 games) and 62% going second (67); every other game won about 30%
+(147 games had no Seek on our turn 2 at all). Why the going-first games had no turn-2 Seek (90 games): no Slowpoke in
+play after turn 1 (24), a Slowpoke but no Slowking evolved on turn 2 (17), a Slowking short of Energy (44: 28 of them
+had a Slowpoke with no Energy after turn 1), a ready Slowking that didn't Seek (5). Most of the Energy shortfall is no
+Energy in hand on turn 2 (games 18, 50 of `slk-hon-b`), not a misplay.
+
+Misplays fixed (puzzles in `puzzles/slowking.json`):
+- `slk-ball-first-slowpoke` (`slk-hon0` game 19, turn 2): no Slowpoke in play, Ultra Ball and Slowking in hand. The
+  Slowpoke search rule counted the Slowking in hand as a Slowpoke, so Ultra Ball would only take Meowth ex and was
+  held; no Slowking came down. The rule now counts only Slowpoke and Telepathic in hand. Measured alone: 46.7%
+  (−0.3 ±0.3, 1 game changed).
+- `slk-hide-kanga` (`slk-hon0` game 13, turn 6): Mega Kangaskhan ex left Active with no attack, Latias ex's free retreat
+  and Slowpokes on the Bench; Rocket Feathers (Ariana draws to 8: 300 damage) took 3 Prizes. `hideDamaged` (shared)
+  now also hides an undamaged Active worth 2+ Prizes that can't attack when a one-shot attacker is coming
+  (`oneShotComing` in `threat.ts`: Ethan's Typhlosion, Rocket's Honchkrow, the list `solar.ts` used), and it runs
+  before `drawerLeaves`, so it goes behind a 1-Prize Pokemon rather than Latias ex.
+- `slk-kyurem-stays-in-deck` (`slk-hon0` game 31, turn 2): Latias ex alone Active, Kyurem benched and then made Active,
+  lost as a copy target. Cause: the lone-Active rule in `basicToBench` overrides `benchOnly` holds when the Active
+  could be Knocked Out. The owner: copy targets never reach the Bench, so `benchOnly` rules take `strict: true`, which
+  that rule respects; Kyurem and Zeraora are strict. Before, the rule benched a copy target in 6 (vs Honchkrow), 18
+  (Excadrill), 40 (Lucario) and 6 (Dragapult) of 300 games; in `slk-hon-b` none.
+- An Ultra Ball or Secret Box whose discard would take the hand's Energy before the turn's attachment now waits for the
+  attachment (`costTakesEnergy` in `bot.ts`; `slk-hon-ball` game 22, turn 1: Secret Box threw away the Psychic and the
+  Telepathic). No puzzle: the turn-1 no-Energy count went 28 → 26.
+
+All together, `slk-hon-b` 46.7% vs `slk-hon-on` 47.0% (−0.3 ±2.5, 28 won → lost, 27 lost → won): flat, kept as correct
+play. The hide fix alone was −1.7 ±2.1 (`slk-hon-ball` → `slk-hon-a`).
+
+Tried and not kept: no Mega Kangaskhan ex searched or benched at all vs Honchkrow (`slk-hon-nokanga`): 42.7%, −4.0 ±2.7
+against `slk-hon-ball`. Run Errand's draw is worth more than its 3 Prizes here.
+
+Seen, not changed: going first on turn 2 with a charged Active Slowpoke (Telepathic + Psychic) and bare Slowpokes
+Benched, both Slowkings evolved the Bench (`lineGuard`, the owner's "the one with the least Energy goes up") and the
+Active used Dangle Tail (`slk-hon-b` game 4, move 20). A blind Seek with no copy target known on top is a guess, so it
+isn't a clear misplay.
