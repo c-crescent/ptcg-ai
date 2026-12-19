@@ -403,3 +403,23 @@ Small samples first: 40 games played back turn by turn, each misplay fixed, then
 The baseline AIs are unchanged at 300 games: N Zoroark vs Mega Lucario 21.3 → 21.7, vs Mega Excadrill 23.3 → 23.7. Dragapult vs both: no clear change.
 
 Still seen in the 40 games: about 1 Night Joker turn in 4 has no Zekrom on the Bench, often under Budew's Itchy Pollen (no Ultra Ball); early losses are mostly Zorua stuck Active with no Zoroark ex reachable. Of 13 Rampaging Thunders on an undamaged Dragapult ex, most had no 70 to add (Gravity Mountain + Adrena-Brain is 10 short).
+
+## Board early, vs Dragapult and Mega Rayquaza (2026-12-19)
+
+Small samples first (40 games of each, seed 1000), then one paired 300-game batch per matchup against the last commit. Vs Dragapult the 40 games had 11 turn-2 Night Jokers lost to no Zekrom on the Bench; the fixes are about getting Zorua, Zoroark ex and Zekrom down early.
+
+| Fix | Where | Puzzle |
+|---|---|---|
+| A paid retreat waits for the turn's draw Supporter, which can change the swap (a Thunder-locked Zoroark ex paid 2 Energy into Budew, then Lillie's Determination drew the Energy for the Benched Zoroark ex) | `bot.ts` `planRetreat`, `drawSupporterToCome` | `zoro-locked-retreat-to-budew` |
+| A Basic leaves a Bench space for each board piece ranked above it that is still missing and can still come (Pecharunt ex took the last space, then Poké Pad found Zekrom with nowhere to go) | `bot.ts` `basicToBench` | `zoro-zekrom-room-over-pecharunt` |
+| Cyrano is kept on turn 1 while Zoroark ex is in the deck; Ultra Ball is played into it for a Zorua (discards allowed) | `nZoroark.ts` `cyranoWaiting`, `cyranoBallZorua` | `zoro-t1-keeps-cyrano` |
+| Searches don't take Budew (`upTo: 0`); Buddy-Buddy Poffin only while a Zorua is left in the deck (all Zorua prized: Poffin fetched Budew) | `nZoroark.ts` | `zoro-pad-not-budew` |
+
+| Matchup | Before | After | Diff (300 paired) | won→lost / lost→won |
+|---|---|---|---|---|
+| vs Dragapult | 45.7 | 48.0 | +2.3 ± 2.2 | 19 / 26 |
+| vs Mega Rayquaza | 59.0 | 62.0 | +3.0 ± 1.7 | 9 / 18 |
+
+Ended the turn with an attack available, vs Dragapult: 21.3 → 16.0 per 100 games.
+
+Knock Out math, read but not fixed: of the Rampaging Thunders that left the Active alive, most were 10–30 short with no reachable boost on the turn (vs Mega Rayquaza: Mega Kangaskhan ex 7, Rayquaza ex 5, Talonflame ex 4 in 40 games; vs Dragapult: Dragapult ex 6). The lines that would have made it were deep (Boss's Orders onto Latias ex after Ultra Ball discarded it; Black Belt's Training drawn after the turn's Supporter; double Subjugating Chains). The Trade discards of N's Zekrom (18 in 40 games vs Dragapult) were spare second copies. Leads for the oracle (`--focus 2`) rather than more reading.

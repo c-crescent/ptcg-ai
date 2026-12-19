@@ -1672,10 +1672,21 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       !spent(id) &&
       !boxHolds(state, me, plan, CARD_DB[id].name),
   );
+  // A board piece leaves a Bench space for each piece ranked above it that is still missing and can still come (its
+  // line in the hand or the deck): zd-s0 game 5, turn 4: Pecharunt ex took the last space, then Poké Pad found
+  // N's Zekrom, Night Joker's copy source, with nowhere to put it.
+  const coming = (slot: (typeof slots)[number]) =>
+    [slot.card, ...preEvolutions(slot.card)].some((name) =>
+      [...player.hand, ...player.deck].some((held) => CARD_DB[held].name === name),
+    );
+  const roomAfter = player.benchLimit - player.bench.length - 1;
+  const crowds = (want: number) =>
+    slots.filter((slot) => slot.occupant === null && slot.rank < want && coming(slot)).length >
+    roomAfter;
   const wanted = allowed
     .flatMap((id) => {
       const want = boardWant(slots, CARD_DB[id]);
-      return want === null ? [] : [{ id, want }];
+      return want === null || crowds(want) ? [] : [{ id, want }];
     })
     .sort((a, b) => a.want - b.want);
   if (wanted.length > 0) return wanted[0].id;
@@ -2253,8 +2264,26 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   // wants when a retreat would cost Energy or can't be paid. (The choice then takes the same Pokemon.)
   const chains = chainsAction(state, me, benchIndex);
   const canRetreat = retreatUnavailableReason(state, me, benchIndex) === null;
-  if (chains && (!canRetreat || retreatCostOf(state, me, active!).cost > 0)) return chains;
-  return canRetreat ? { type: 'Retreat', player: me, benchIndex } : null;
+  const paid = retreatCostOf(state, me, active!).cost > 0;
+  if (chains && (!canRetreat || paid)) return chains;
+  if (!canRetreat) return null;
+  // A paid retreat waits for the turn's draw Supporter: what it draws can change the swap (zd-s0 game 26, turn 11:
+  // a Thunder-locked Zoroark ex paid 2 Energy to retreat into Budew, then Lillie's Determination drew the Energy
+  // that readied the Benched Zoroark ex for a Knock Out).
+  if (paid && drawSupporterToCome(state, me, plan)) return null;
+  return { type: 'Retreat', player: me, benchIndex };
+}
+
+/** A draw Supporter the bot will still play this turn (none played yet, and the plan lets it play this one). */
+function drawSupporterToCome(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  if (state.turnFlags.supporterPlayed || state.turnNumber === 1) return false;
+  const draws = (id: string) =>
+    !!CARD_DB[id].subtypes?.includes('Supporter') &&
+    purposesOf(id).some((x) => x === 'draw' || x === 'shuffleDraw');
+  if (!state.players[me].hand.some(draws)) return false;
+  return trainerOrder(state, me, plan, false).some(
+    (id) => draws(id) && maySpend(state, me, plan, id),
+  );
 }
 
 /**
