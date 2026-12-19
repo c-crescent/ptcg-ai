@@ -435,3 +435,16 @@ The owner also ran `oracle.mjs zr-n300 --games 20 --jobs 4 --focus 2 --score pri
 - Game 9, turn 16 (regret 10, Ultra Ball over ending the turn at one Prize each): every N's Zoroark ex was in the discard pile or the Prizes and no Energy was in hand, so Ultra Ball found no attacker. The rollouts' gain comes from the guessed hands.
 - Game 20, turn 5 (retreat the Thunder-locked Zoroark ex [150] into N's Zekrom): Trade threw away N's PP Up before the Energy that went with it was drawn, and Cyrano then took the Supporter. With both, a fresh Zoroark ex could Chain in and Boss's Orders + Shred would take Mega Kangaskhan ex [250] for 3 Prizes. The bot can't see that line before its draws, so the cards it discards aren't ranked for it.
 - Game 33, turn 4 and game 5, turn 4 (Ultra Ball before Team Rocket's Watchtower; Janine's Secret Art over Secret Box): regrets of 1–2 Prizes from greedy rollouts, not clear on the board.
+
+## Trade discards that keep Knock Out lines (2026-12-19)
+
+Trade discards, then draws 2. It used to discard by the card's value alone. `tradeLineCost` (`koPlan.ts`) now asks what each discard costs the Knock Out lines one more card from the deck would open: for each card name left in the deck, `bestLine` with one copy added to the hand, weighted by its copies and the line's Prizes. A card is charged for the lines that need it, measured from the discard that leaves the most. An Energy is also tried in the discard pile while the hand holds a card that attaches Energy from there (N's PP Up). `planPicks` (`moves.ts`) takes up to 150 off the discard score for that cost. About 0.2 s a Trade (less when positions repeat): 300 self-play games took 38 s instead of 30 vs Dragapult, 24 s instead of 16 vs Mega Rayquaza.
+
+It found a bug in the Knock Out search: with one Basic Energy in the discard pile the engine doesn't ask which one, and the search's "first Energy" pick put N's PP Up's Energy on the first Benched N's Pokémon every time. It now tries each one.
+
+Puzzle `zoro-trade-keeps-pp-up` (zr-n300 game 20, turn 5): Trade discards the Darkness Energy, not N's PP Up; PP Up brings it back, and with a drawn Darkness Energy a fresh Zoroark ex is ready for Boss's Orders onto a 3-Prize Mega Kangaskhan ex [250].
+
+| Matchup | Before | PP Up search fix alone | Both | Diff (300 paired) | won→lost / lost→won |
+|---|---|---|---|---|---|
+| vs Dragapult | 47.3 | 47.7 | 48.7 | +1.3 ± 0.7 (better) | 0 / 4 |
+| vs Mega Rayquaza | 62.3 | 62.7 | 64.7 | +2.3 ± 0.9 (better) | 0 / 7 |

@@ -15,6 +15,7 @@ import {
 import { abilityUnavailableReason } from '../engine/abilities';
 import { abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { cloneState } from '../engine/clone';
 import { attackOutcome, compareOutcomes } from './outcome';
 import { isLateGame, lastingFirst, planFor, preEvolutions, reservations, rulesFor } from './plan';
 import { planPicks } from './moves';
@@ -572,9 +573,14 @@ function positions(
     if (!ppUp || !canPlayTrainer(position.state, me, ppUp)) return [position];
     const play: Action = { type: 'UseTrainer', player: me, cardId: ppUp };
     const asked = after(position.state, play);
-    // (Which Basic Energy: the first.)
-    const energy: Action = { type: 'ResolveChoice', player: me, picks: [0] };
-    const where = asked && after(asked, energy);
+    if (!asked) return [position];
+    // (Which Basic Energy: the first. With one Energy in the discard pile that choice isn't asked, and the first
+    // choice is already where it goes: zr-n300 game 20, turn 5, every line put it on the first Benched N's Pokemon.)
+    const energy: Action[] =
+      asked.pendingChoice?.handler === 'ppUpEnergy'
+        ? [{ type: 'ResolveChoice', player: me, picks: [0] }]
+        : [];
+    const where = energy.length ? after(asked, energy[0]) : asked;
     if (!where) return [position];
     const found = [position];
     const add = (state: GameState, steps: Action[]) =>
@@ -584,11 +590,11 @@ function positions(
         steps: [...position.steps, ...steps],
         cost: position.cost + 1,
       });
-    if (!where.pendingChoice) add(where, [play, energy]);
+    if (!where.pendingChoice) add(where, [play, ...energy]);
     where.pendingChoice?.options.forEach((_, k) => {
       const pick: Action = { type: 'ResolveChoice', player: me, picks: [k] };
       const next = after(where, pick);
-      if (next && !next.pendingChoice) add(next, [play, energy, pick]);
+      if (next && !next.pendingChoice) add(next, [play, ...energy, pick]);
     });
     return found;
   });
@@ -1788,3 +1794,73 @@ export function lineMove(state: GameState, me: PlayerId): Action | null {
 /** Whether an attack Knocks something Out as things stand. */
 export const knockOutNow = (state: GameState, me: PlayerId): boolean =>
   usableAttacks(state, me).some((entry) => attackOutcome(state, me, entry).prizes >= 1);
+
+/**
+ * What each card of the hand costs the Knock Out lines one more card from the deck would open, if Trade discards it
+ * (Trade discards, then draws 2). For each card name left in the deck, the line found with one copy added to the hand
+ * (`bestLine`) counts by that card's copies in the deck and the line's Prizes; a card costs the lines that need it,
+ * measured from the card whose discard leaves the most. An Energy put in the discard pile is tried there too while the
+ * hand holds a card that attaches Energy from the discard (N's PP Up): zr-n300 game 20, turn 5, Trade threw away the
+ * PP Up, where throwing away the Darkness Energy would let the PP Up and a drawn Energy ready a fresh Zoroark ex for
+ * Boss's Orders onto a 3-Prize Mega Kangaskhan ex. Empty while a line exists without a draw (`lineMove` follows it).
+ */
+export function tradeLineCost(state: GameState, me: PlayerId): Map<string, number> {
+  const costs = new Map<string, number>();
+  const base = cloneState({ ...state, log: [] });
+  base.pendingChoice = null;
+  if (bestLine(base, me) !== null) return costs;
+  const { hand } = base.players[me];
+  const held = (id: string) => hand.filter((x) => x === id).length;
+  // The lines one card away, each with its weight and the hand's cards it needs.
+  const linesFrom = (from: GameState) =>
+    [...deckNames(from.players[me].deck)].flatMap(({ id, count }) => {
+      const probe = cloneState(from);
+      const side = probe.players[me];
+      side.deck.splice(side.deck.indexOf(id), 1);
+      side.hand.push(id);
+      const line = bestLine(probe, me);
+      if (!line) return [];
+      const uses = new Map<string, number>();
+      for (const step of line.steps) {
+        const cardId = 'cardId' in step ? (step.cardId as string | undefined) : undefined;
+        if (cardId) uses.set(cardId, (uses.get(cardId) ?? 0) + 1);
+      }
+      // (One of them is the drawn copy.)
+      uses.set(id, (uses.get(id) ?? 0) - 1);
+      return [{ weight: count * Math.max(1, line.prizes), uses }];
+    });
+  const lines = linesFrom(base);
+  const reattaches = hand.some((id) =>
+    /Energy card from your discard pile to/i.test(CARD_DB[id].text ?? ''),
+  );
+  const left = new Map<string, number>();
+  for (const id of new Set(hand)) {
+    if (reattaches && CARD_DB[id].supertype === 'Energy') {
+      const discarded = cloneState(base);
+      const side = discarded.players[me];
+      side.discard.push(...side.hand.splice(side.hand.indexOf(id), 1));
+      left.set(id, linesFrom(discarded).reduce((sum, line) => sum + line.weight, 0));
+      continue;
+    }
+    left.set(
+      id,
+      lines.reduce(
+        (sum, line) => sum + (Math.min(line.uses.get(id) ?? 0, held(id)) >= held(id) ? 0 : line.weight),
+        0,
+      ),
+    );
+  }
+  const most = Math.max(0, ...left.values());
+  for (const [id, value] of left) if (most > value) costs.set(id, most - value);
+  return costs;
+}
+
+/** Each card name in a deck once, with one of its ids and its copies. */
+function deckNames(deck: string[]) {
+  const names = new Map<string, { id: string; count: number }>();
+  for (const id of deck) {
+    const known = names.get(CARD_DB[id].name);
+    names.set(CARD_DB[id].name, { id: known?.id ?? id, count: (known?.count ?? 0) + 1 });
+  }
+  return names.values();
+}
