@@ -423,3 +423,10 @@ Small samples first (40 games of each, seed 1000), then one paired 300-game batc
 Ended the turn with an attack available, vs Dragapult: 21.3 → 16.0 per 100 games.
 
 Knock Out math, read but not fixed: of the Rampaging Thunders that left the Active alive, most were 10–30 short with no reachable boost on the turn (vs Mega Rayquaza: Mega Kangaskhan ex 7, Rayquaza ex 5, Talonflame ex 4 in 40 games; vs Dragapult: Dragapult ex 6). The lines that would have made it were deep (Boss's Orders onto Latias ex after Ultra Ball discarded it; Black Belt's Training drawn after the turn's Supporter; double Subjugating Chains). The Trade discards of N's Zekrom (18 in 40 games vs Dragapult) were spare second copies. Leads for the oracle (`--focus 2`) rather than more reading.
+
+### Oracle leads (2026-12-19)
+
+The owner ran `oracle.mjs zd-n300 --games 20 --jobs 4 --focus 2 --score prizes` (279 s, 56 doubts in 20 lost games). Checked on the board:
+- Game 16, turn 9, kept as `zoro-no-pecharunt-at-two`: Dragapult at 2 Prizes, nothing to attack with, and Pecharunt ex went to the Bench as their gust target. Fixed in `bot.ts` `basicToBench`: a piece outside the main attacker's line waits while the prize map says putting it down hands them the game (`givesUpTheGame`); Knock Out lines still bench it themselves. Paired 300: vs Dragapult 48.0 → 47.3 (−0.7 ± 0.5, 2 games, both divergences where the Dragapult bot, which shares this code, benched differently), vs Mega Rayquaza 62.0 → 62.3 (+0.3 ± 0.3). Kept: correct play, flat.
+- Game 31, turn 12 (Judge over Lillie's Determination against a 10-card hand at 2 Prizes): against the owner rule that the one Judge is a finisher. Not changed.
+- Game 35, turn 10 (Energy to Munkidori for Adrena-Brain instead of the Zoroark ex that Knocked Out Dunsparce): the greedy rollouts' line leaves a Zoroark ex at 220 to Phantom Dive's counters. Not a clear misplay.

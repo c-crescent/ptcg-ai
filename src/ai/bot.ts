@@ -1662,6 +1662,16 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       // (Nor after the turn's Supporter: next turn it can be benched and what it fetches used at once.)
       (player.bench.length > 0 &&
         (state.turnFlags.supporterPlayed || !abilityNeeded(state, me, plan, CARD_DB[id].name))));
+  // A piece that isn't the main attacker's line waits while putting it down hands them the game (their route to their
+  // last Prizes gets shorter than ours): a Knock Out line that needs it benches it itself (`lineMove`). zd-n300
+  // game 16, turn 9: Dragapult at 2 Prizes, nothing to attack with, and Pecharunt ex went down as their gust target.
+  // (Liabilities are judged by `mayBench`; a lone Active's Bench by the fallback below.)
+  const handsOverTheGame = (id: string) =>
+    player.bench.length > 0 &&
+    isLateGame(state) &&
+    !isLiability(plan, CARD_DB[id]) &&
+    growsInto(plan, CARD_DB[id].name)?.rank !== 0 &&
+    givesUpTheGame(state, me, CARD_DB[id]);
   const allowed = basics.filter(
     (id) =>
       mayBench(state, me, plan, CARD_DB[id]) &&
@@ -1670,7 +1680,8 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       !heldBack(state, me, plan, CARD_DB[id]) &&
       !crowdsMurkrow(state, me, id) &&
       !spent(id) &&
-      !boxHolds(state, me, plan, CARD_DB[id].name),
+      !boxHolds(state, me, plan, CARD_DB[id].name) &&
+      !handsOverTheGame(id),
   );
   // A board piece leaves a Bench space for each piece ranked above it that is still missing and can still come (its
   // line in the hand or the deck): zd-s0 game 5, turn 4: Pecharunt ex took the last space, then Poké Pad found
