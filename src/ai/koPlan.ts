@@ -370,19 +370,27 @@ function patchedLines<T extends Position>(position: T, me: PlayerId): T[] {
   const card = find(state.players[me].hand, 'Wondrous Patch');
   if (!card || !canPlayTrainer(state, me, card)) return [position];
   const play: Action = { type: 'UseTrainer', player: me, cardId: card };
-  const asked = after(state, play);
-  if (asked?.pendingChoice?.handler !== 'wondrousPatchEnergy') return [position];
-  const energy: Action = { type: 'ResolveChoice', player: me, picks: [0] };
-  const chosen = after(asked, energy);
-  if (chosen?.pendingChoice?.handler !== 'attachFromDiscard') return [position];
+  // Each question is asked only with more than one answer: one Basic Psychic Energy in the discard pile or one
+  // Benched Psychic Pokemon is taken without asking (the line then has fewer picks).
+  let at = after(state, play);
+  const steps = [...position.steps, play];
+  if (at?.pendingChoice?.handler === 'wondrousPatchEnergy') {
+    const energy: Action = { type: 'ResolveChoice', player: me, picks: [0] };
+    at = after(at, energy);
+    steps.push(energy);
+  }
+  if (!at || at.pendingSearch) return [position];
+  const cost = position.cost + 1;
+  if (!at.pendingChoice) return [position, { ...position, state: at, steps, cost }];
+  const chosen = at.pendingChoice;
+  if (chosen.handler !== 'attachFromDiscard') return [position];
   const found = [position];
-  chosen.pendingChoice.options.forEach((option, k) => {
+  chosen.options.forEach((option, k) => {
     if (option.kind !== 'pokemon') return;
     const pick: Action = { type: 'ResolveChoice', player: me, picks: [k] };
-    const next = after(chosen, pick);
+    const next = after(at, pick);
     if (!next || next.pendingChoice || next.pendingSearch) return;
-    const steps = [...position.steps, play, energy, pick];
-    found.push({ ...position, state: next, steps, cost: position.cost + 1 });
+    found.push({ ...position, state: next, steps: [...steps, pick], cost });
   });
   return found;
 }
@@ -406,7 +414,12 @@ export function patchStep(state: GameState, me: PlayerId): Action | null {
     (s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === 'Wondrous Patch',
   );
   if (at < 0) return null;
-  return steps[at + (choice.handler === 'wondrousPatchEnergy' ? 1 : 2)] ?? null;
+  // The Energy is the first pick when it is asked; the Pokemon is the last of the picks (the only one when the
+  // Energy was taken without asking).
+  if (choice.handler === 'wondrousPatchEnergy') return steps[at + 1] ?? null;
+  let last = at;
+  while (last - at < 2 && steps[last + 1]?.type === 'ResolveChoice') last += 1;
+  return last > at ? steps[last] : null;
 }
 
 /** Night Stretcher's pick, when a Knock Out line plays it (as `crispinStep` does). */
@@ -1765,9 +1778,10 @@ export function lineMove(state: GameState, me: PlayerId): Action | null {
   if (meowth && canPlayBasicToBench(state, me, meowth)) {
     return { type: 'PlayBasicToBench', player: me, cardId: meowth };
   }
-  if (line.source === 'boss') {
-    return { type: 'UseTrainer', player: me, cardId: find(hand, BOSS)! };
-  }
+  // (A Boss drawn on the way, by Enriching Energy, isn't in the hand yet: the line's own steps come first. Alakazam
+  // Dudunsparce vs Basic Box seed 138 turn 11 played a Boss's Orders it didn't have.)
+  const boss = line.source === 'boss' ? find(hand, BOSS) : undefined;
+  if (boss) return { type: 'UseTrainer', player: me, cardId: boss };
   return first ?? null;
 }
 
