@@ -333,7 +333,8 @@ the search rules do, but not the order. It is left out inside look-ahead rollout
 | Tried | Result | Kept |
 |---|---|---|
 | `keepSeekLine`, Meowth ex and idle Surfer rows below, together: 300 paired games | vs Mega Lucario 44.7% → 49.3%, **+4.7 ±1.3** (1 game lost, 15 won). Vs Mega Excadrill 31.3% → 33.3%, +2.0 ±1.2, no clear change (4 lost, 10 won) | yes |
-| Fixes from that run's lost games: a plain attack worth as many Prizes stands (games 216, 241 vs Mega Excadrill), the line is still followed while Secret Box's search is open (229, 240, 261), a target on top gives way to a line worth more (103, 136, 238), fewest fetches first | Only the 40 games were replayed: vs Mega Lucario 32.5% → 45.0% and vs Mega Excadrill 40.0% → 42.5% against the start of the session. Not measured over 300 games | yes, on the board |
+| Fixes from that run's lost games: a plain attack worth as many Prizes stands (games 216, 241 vs Mega Excadrill), the line is still followed while Secret Box's search is open (229, 240, 261), a target on top gives way to a line worth more (103, 136, 238), fewest fetches first | 300 paired games against the row above: vs Mega Lucario 49.3%, 0.0 ±0.5; vs Mega Excadrill 33.3% → 35.3%, +2.0 ±1.0, no clear change (2 lost, 8 won) | yes |
+| **The whole session, final code**: 300 paired games | vs Mega Lucario 44.7% → 49.3%, **+4.7 ±1.3** (1 lost, 15 won). Vs Mega Excadrill 31.3% → 35.3%, **+4.0 ±1.4** (3 lost, 15 won). Without the reply look-ahead, not confirmed with it | yes |
 | Meowth ex is no route to Ciphermaniac's under Team Rocket's Watchtower, which turns Last-Ditch Catch off (`catchReady`) | In the 300 games above. Ultra Ball had discarded Metagross and Academy at Night for it (game 27 vs Mega Excadrill) | yes |
 | Idle Surfer over a Slowpoke's Dangle Tail or Tackle for no Prize, and before a blind Seek when a free retreat brings Slowking back (`idleSurfer`) | In the 300 games above | yes |
 
