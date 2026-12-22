@@ -390,7 +390,9 @@ function searchScore(
     );
   // The one card the turn is waiting on comes before everything else. Between cards that all meet it (any
   // Energy), the plan's search order: Bubbly Water for a Froslass, not the Mist that comes first in the deck.
-  if (!(byAbility && plan.evolutionSearch) && neededCard(state, me, plan)?.finds(cardId)) {
+  // (One copy of an evolution: Ethan's Adventure took 3 Quilava for 2 Cyndaquil, and no Fire, vs Mega Excadrill.)
+  const need = byAbility && plan.evolutionSearch ? null : neededCard(state, me, plan);
+  if (need?.finds(cardId) && !(need.kind === 'evolution' && plan.evolutionSearch && copy > 0)) {
     const at = preferredAt();
     return -300 + (at >= 0 ? at : 99) / 1000;
   }
@@ -419,6 +421,9 @@ function searchScore(
     );
     if (place >= 0) return place - 200;
   }
+  // One more copy than there are Pokemon for it to evolve from (a 3rd Quilava for 2 Cyndaquil): a spare, behind the
+  // turn's Energy (Mega Lucario game 20 turn 3).
+  if (toHand && base && copy > 0 && !hasBase) return 250;
   // A Basic that an evolution held in hand is waiting on (two Gabite held, no Gible in play) takes that
   // evolution's place: the Gabite only count as set up once there is a Gible for each.
   if (
@@ -703,13 +708,18 @@ export function chooseSearchAction(
   // Lead: a lone Applin that couldn't evolve yet saved Poké Pad for the Dipplin and attacked, then lost to a Bench-out,
   // Mega Lucario game 55 turn 2). (Not a search that stacks the deck.)
   const basicFirst = (toHand || search.destination === 'bench') && stranded(state, me);
-  const basic = (cardId: string) => Number(isBasicPokemon(CARD_DB[cardId]));
   choices.sort(
     (a, b) =>
-      (basicFirst ? basic(b.cardId) - basic(a.cardId) : 0) ||
       (first ? Number(playable(b.cardId)) - Number(playable(a.cardId)) : 0) ||
       score(a.cardId, copyOf.get(a.index)) - score(b.cardId, copyOf.get(b.index)),
   );
+  // (Only the first: the Active isn't alone any more after it. Ethan's Adventure took Pichu as its third card over the
+  // only Fire Energy, Mega Lucario games 11, 25 and 35 turn 2.)
+  const toFront = (index: number) => {
+    if (index > 0) choices.unshift(...choices.splice(index, 1));
+  };
+  if (basicFirst) toFront(choices.findIndex((c) => c.valid && isBasicPokemon(CARD_DB[c.cardId])));
+  else if (toHand && !free && plan && max === 1) toFront(tutorToPlayNow(state, me, plan, choices));
   // A search preference's `upTo`: no more of it once that many are in play, held (a search to hand) or picked.
   const capped = (cardId: string) =>
     !!plan?.priorities?.search?.some((entry) => {
@@ -1650,6 +1660,34 @@ function boxHolds(state: GameState, me: PlayerId, plan: DeckStrategy, name: stri
 }
 
 /**
+ * A lone Active needs a Bench, but not this Pokemon, worth the opponent's last Prizes (Fezandipiti ex at 2 left: a gust
+ * wins), while another Basic is in hand or an Item to play (Buddy-Buddy Poffin) benches a board piece: Mega Lucario
+ * games 7 turn 10 and 22 turn 11, lost to Boss's Orders with 2 Poffin in hand.
+ */
+function lastPrizesCanWait(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+): boolean {
+  const { hand, bench, deck } = state.players[me];
+  const worth = (id: string) => CARD_DB[id].prizeValue ?? 1;
+  if (state.phase !== 'main' || bench.length > 0 || worth(cardId) < 2) return false;
+  if (state.players[other(me)].prizes.length > worth(cardId)) return false;
+  const slots = boardSlots(plan, state, me);
+  const piece = (id: string) =>
+    isBasicPokemon(CARD_DB[id]) && worth(id) < worth(cardId) && boardWant(slots, CARD_DB[id]) !== null;
+  return hand.some(
+    (id) =>
+      piece(id) ||
+      (CARD_DB[id].subtypes?.includes('Item') &&
+        /onto your Bench/i.test(CARD_DB[id].text ?? '') &&
+        canPlayTrainer(state, me, id) &&
+        deck.some((target) => piece(target) && canFetch(id, target))),
+  );
+}
+
+/**
  * The Basic Pokemon card to bench, if any. With a plan: what the board is missing first, then one whose
  * Ability is needed; others only while that leaves room for the rest of the board; no liability late in the
  * game unless its Ability is needed or the Bench is empty.
@@ -1684,6 +1722,7 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     givesUpTheGame(state, me, CARD_DB[id]);
   const allowed = basics.filter(
     (id) =>
+      !lastPrizesCanWait(state, me, plan, id) &&
       mayBench(state, me, plan, CARD_DB[id]) &&
       !isDeadCard(state, me, plan, CARD_DB[id]) &&
       !noMoreOf(state, me, plan, CARD_DB[id].name) &&
@@ -1742,6 +1781,7 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     if (safe) return undefined;
     return basics
       .filter((id) => !boxHolds(state, me, plan, CARD_DB[id].name))
+      .filter((id) => !lastPrizesCanWait(state, me, plan, id))
       // (Not a `strict` hold: Slowking's copy targets never reach the Bench, the owner 2026-12-18.)
       .filter((id) => !plan.benchOnly?.some((rule) => rule.strict && rule.card === CARD_DB[id].name))
       // (The first turn's cover waits for the end of the turn: a Poffin may fill the Bench first.)
@@ -1898,6 +1938,39 @@ function playableFromDeck(state: GameState, me: PlayerId, plan: DeckStrategy, id
     players: { ...state.players, [me]: { ...player, hand: [...player.hand, id] } },
   };
   return usableNow(ready, me, plan, id);
+}
+
+/**
+ * When a search for one card would take an evolution that can't come down this turn: the choice that is an evolution
+ * which can, and adds a usable tutor Ability (Drakloak's Recon Directive), or -1. Poké Pad and 2 Ultra Balls were held
+ * for 4 turns for a Typhlosion with nothing to evolve from, next to a Dreepy waiting for Drakloak (Mega Lucario game 30).
+ */
+function tutorToPlayNow(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  choices: { cardId: string; valid: boolean }[],
+): number {
+  const top = choices.find((choice) => choice.valid);
+  if (!top || !CARD_DB[top.cardId].evolvesFrom || playableFromDeck(state, me, plan, top.cardId))
+    return -1;
+  const player = state.players[me];
+  const seen = new Map<string, boolean>();
+  return choices.findIndex(({ cardId, valid }) => {
+    if (!valid || !CARD_DB[cardId].evolvesFrom || !CARD_DB[cardId].abilities?.length) return false;
+    if (!seen.has(cardId)) {
+      // (As if it were the only card held: one already in hand needs no search.)
+      const ready = {
+        ...state,
+        pendingSearch: null,
+        playZone: null,
+        players: { ...state.players, [me]: { ...player, hand: [cardId] } },
+      };
+      const held = player.hand.some((id) => CARD_DB[id].name === CARD_DB[cardId].name);
+      seen.set(cardId, !held && tutorEvolution(ready, me, plan) !== null);
+    }
+    return seen.get(cardId)!;
+  });
 }
 
 /** Whether a card just taken to the hand can be played (or used) this turn. */

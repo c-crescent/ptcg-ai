@@ -484,6 +484,8 @@ export interface DeckStrategy {
    * the dearest retreat that doesn't, so the sniper is stuck behind it (see `stallGust`). A condition is read last.
    */
   gustOffSniper?: boolean | Condition;
+  /** Fezandipiti ex is benched for Flip the Script after a Knock Out with a hand of any size, not only 3 or fewer. */
+  flipWithAnyHand?: boolean;
   /**
    * Late in the game, a Pokemon worth the opponent's last Prizes is never benched for its Ability, whatever its
    * draw may bring (Fezandipiti ex with 2 Prizes left to them: a gust ends the game).

@@ -1,3 +1,4 @@
+import { exp } from '../exp';
 import type { Condition, DeckStrategy } from './types';
 
 const CYNDAQUIL = "Ethan's Cyndaquil";
@@ -66,6 +67,9 @@ export const ethansTyphlosion: DeckStrategy = {
   // Every Pokemon here is worth 1 Prize but Fezandipiti ex: a 70 HP Dreepy held off the Bench late left a lone
   // Typhlosion and an empty Bench (Mega Lucario game 3, turn 8).
   liabilities: ['Fezandipiti ex'],
+  // The owner: Fezandipiti ex on the turn after a Knock Out, for Flip the Script. It waited for a hand of 3 or fewer, and
+  // sat in hand through three Knock Outs (Mega Lucario game 18).
+  flipWithAnyHand: true,
   keyAttack: {
     pokemon: TYPHLOSION,
     attack: 'Buddy Blast',
@@ -123,6 +127,20 @@ export const ethansTyphlosion: DeckStrategy = {
           all: [{ count: [CYNDAQUIL, QUILAVA, TYPHLOSION], in: 'play', max: 1 }, { benchHasRoom: true }],
         },
       },
+      // No Fire in hand or on a line: one before the evolutions, or nothing attacks for turns (Ethan's Adventure took 3
+      // Quilava, then 2 Typhlosion and a Cyndaquil; the first attack came on turn 9: Mega Excadrill game 16).
+      {
+        card: FIRE,
+        from: [ADVENTURE],
+        first: true,
+        upTo: 1,
+        when: {
+          all: [
+            { energyAttached: false },
+            { not: { energyOn: [CYNDAQUIL, QUILAVA, TYPHLOSION] } },
+          ],
+        },
+      },
       // The owner: one Fire Energy for the turn's attachment, not three (an Adventure took 3 Fire with one
       // Cyndaquil on the Bench, and the Bench never grew: Mega Lucario game 2, turn 3).
       { card: FIRE, from: [ADVENTURE], upTo: 1 },
@@ -152,6 +170,15 @@ export const ethansTyphlosion: DeckStrategy = {
           { count: QUILAVA, in: 'play' },
           { count: TYPHLOSION, in: 'play' },
           { all: [behindTwo, { canKnockOut: 'active' }] },
+          // No Quilava in hand and nothing in hand to find one: Rare Candy and Typhlosion sat in hand all game while 70 HP
+          // Basics fell one by one (Mega Lucario games 10, 11, 38).
+          {
+            all: [
+              { count: [QUILAVA, ADVENTURE, 'Poké Pad', 'Ultra Ball'], in: 'hand', max: 0 },
+              // Rare Candy for the 1st Typhlosion too when the hand has no way to a Quilava (against the owner's rule)
+              { exp: () => exp('typhCandyNoQuilava') },
+            ],
+          },
         ],
       },
     },

@@ -13,6 +13,8 @@ What's new in each version of the game. Newest changes are at the top.
   Clefairy ex against Mega Lucario ex, or Dudunsparce to draw when no Alakazam is in hand.
 - **Dragapult.** The bot plays Rosa's Encouragement or Crispin before it retreats, so it no longer misses a Phantom Dive it
   could have used that turn.
+- **Ethan's Typhlosion.** The bot finds its Energy sooner, draws with Fezandipiti ex after each Knock Out, and no longer benches
+  it when it would hand you your last 2 Prizes while something safer can fill the Bench.
 - **Last stand.** With one Pokémon left that is about to be Knocked Out, the bot uses Boss's Orders to buy a turn instead of
   passing.
 

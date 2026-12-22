@@ -1,8 +1,7 @@
 # Ethan's Typhlosion bot
 
-Status: planning. The deck has engine code for every card (`docs/card-effects.md`), but its `decks.ts` entry is an empty
-placeholder, so it plays the generic plan today (and never attaches Brave Bangle). Plan to come:
-`src/ai/strategy/ethansTyphlosion.ts`.
+Status: the plan is `src/ai/strategy/ethansTyphlosion.ts` (see "What was built"). Tuned against Cynthia's Garchomp
+(2026-12-15), Mega Lucario and Mega Excadrill (2026-12-22).
 
 ## How the deck plays (the owner, 2026-12-15)
 
@@ -156,3 +155,30 @@ Then the four left open (same day, `ty-gar-new300b` → `ty-gar-fix4b`, 300 pair
 
 Verify: `ty-gar-new300b` → `ty-gar-fix4b`: **29.7% → 31.3%, +1.7 ±0.9** (1 won→lost, 6 lost→won). Against the
 day's baseline, `ty-gar-base300` → `ty-gar-fix4b`: **26.3% → 31.3%, +5.0 ±2.3, better**.
+
+## Game by game vs Mega Lucario and Mega Excadrill (2026-12-22)
+
+Read 40 games of each (`ty-luc0` 22.5%, `ty-exc0` 87.5%, seeds 1000+) with `tuning-method`, fixed what was misplayed, then
+verified on 300 paired games each, look-ahead off:
+
+| opponent | before | after | paired difference | won→lost / lost→won |
+|---|---|---|---|---|
+| Mega Lucario (`ty-luc-base300` → `ty-luc-new300`) | 27.0% | 30.7% | +3.7 ±2.0, no clear change | 12 / 23 (2 of the new games are draws) |
+| Mega Excadrill (`ty-exc-base300` → `ty-exc-new300`) | 77.0% | 85.0% | +8.0 ±2.0, better | 7 / 31 |
+
+The fixes were measured together, not one by one. Each has a puzzle:
+
+| Misplay | Fix | Kept |
+|---|---|---|
+| With a lone Active, Adventure took Cyndaquil ×2 and a Pichu over the only Fire (Lucario games 11, 25, 35): every Basic was sorted ahead of everything else | Only the first Basic goes ahead, the Active isn't alone after it (`chooseSearchAction`, shared). Puzzle `ty-fire-over-pichu` | yes |
+| Adventure took 3 Quilava, then 2 Typhlosion and a Cyndaquil, with no Fire in play or hand; first attack on turn 9 (Excadrill game 16) | Plan: with no Fire in hand or on a line, Adventure takes one first. Puzzle `ty-fire-over-third-quilava` | yes |
+| Adventure took a 3rd Quilava with 2 Cyndaquil in play over a Fire for the second line (Lucario game 20, Excadrill game 35) | A copy with nothing to evolve from is a spare; only one copy counts as the card the turn waits on (`searchScore`, shared). Puzzle `ty-fire-over-spare-quilava` | yes |
+| Fezandipiti ex sat in hand through three Knock Outs (Lucario game 18): the general rule wants a hand of 3 or fewer | `flipWithAnyHand` in the plan (the owner's rule: bench it the turn after a Knock Out). Flip the Script used 32 → 42 times in the 80 games. Puzzle `ty-flip-the-script` | yes |
+| Fezandipiti ex benched next to a lone Active with the opponent at 2 Prizes and 2 Poffin in hand, then gusted for the game (Lucario games 7, 22) | `lastPrizesCanWait` (shared): another Basic or a Poffin fills the Bench first. Puzzle `ty-no-fez-at-two` | yes |
+| Poké Pad and 2 Ultra Ball held for 4 turns for a Typhlosion with nothing to evolve from, a Dreepy waiting for Drakloak (Lucario game 30) | `tutorToPlayNow` (shared): the search takes the draw or search evolution that comes down now. Puzzle `ty-pad-for-drakloak` | yes |
+| Rare Candy and Typhlosion in hand all game with no way to a Quilava, while Solrock took 70 HP Basics one by one (Lucario games 10, 11, 38). The owner's Rare Candy rule forbids the play | Switch `typhCandyNoQuilava`, off: Rare Candy for the 1st Typhlosion when the hand has no Quilava, Adventure, Poké Pad or Ultra Ball | open: 8 changed plays in 80 games, audit +0.3 ±0.3 (Lucario) and +1.6 ±1.6 (Excadrill), no game flipped; the owner decides |
+
+Not checked: the shared fixes against other decks' matchups (only the tests and puzzles), and the look-ahead run.
+
+What is left against Mega Lucario: most of its losses are never ahead (93 of 206) or have no attack before turn 4 (40). Solrock's
+70 takes a Cyndaquil, Dreepy or Pichu a turn from turn 2, and a Mega Lucario ex (340 HP) takes two Buddy Blasts.

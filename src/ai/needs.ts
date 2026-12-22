@@ -48,9 +48,11 @@ const NEEDS: Record<string, Need> = {
 
   // Flip the Script draws 3 after a Knock Out: needed with a small hand (3 or fewer besides it), or with the opponent on
   // their last Prize (any Knock Out wins for them, so the 2-Prize liability costs nothing: the user, game 3177510966).
-  'Fezandipiti ex': (state, me) =>
+  'Fezandipiti ex': (state, me, plan) =>
     state.knockedOutTurn[me] === state.turnNumber - 1 &&
-    (state.players[me].hand.length - 1 <= 3 || state.players[other(me)].prizes.length <= 1) &&
+    (!!plan.flipWithAnyHand ||
+      state.players[me].hand.length - 1 <= 3 ||
+      state.players[other(me)].prizes.length <= 1) &&
     state.players[me].deck.length > 0 &&
     !inPlayNamed(state, me, 'Fezandipiti ex'),
 
