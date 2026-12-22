@@ -112,7 +112,7 @@ half going first, seats alternating, fixed seeds). Not part of `npm test`.
 - **Stalling fixes (2026-12-08, paired 1000 games against Mega Lucario):** an exposed liability (Budew, Dunsparce) no longer retreats into a Pokemon that falls next turn too for as many Prizes (Budew into an Energy-less Dreepy, game 131), +0.1 ± 0.3 (`wantedSwap`, every deck); Budew never retreats into a Dragapult ex that can't Phantom Dive this turn (`earlyLead.holdsLock`), +0.5 ± 0.5, no-dive games 161 -> 150; a Psychic goes onto an Active Munkidori with Darkness unless a Dragapult ex with Fire needs it, +0.5 ± 0.4. Attach rules reserve their Energy whatever their `when`, so the Munkidori rule is `reserves: false` (reserved, it fell to 24%). Mega Excadrill not measured.
 
 ## Still open
-About 60% of losses never use Phantom Dive: roughly half never reach Dragapult ex, the rest reach it without a Fire and a Psychic. Only 8 Energy are in the deck, so the next levers are Night Stretcher for Energy, Crispin timing and Munkidori's use of damage. Crushing Hammer, Boss's Orders as Energy denial and Fezandipiti's Cruel Arrow are untested.
+About 60% of losses never use Phantom Dive: roughly half never reach Dragapult ex, the rest reach it without a Fire and a Psychic. Only 8 Energy are in the deck, so the next levers are Night Stretcher for Energy, Crispin timing and Munkidori's use of damage.
 
 ## The guide (source of truth; given by the user, quoted in full)
 

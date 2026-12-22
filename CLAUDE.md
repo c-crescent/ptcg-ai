@@ -64,12 +64,11 @@ Agents do the rest: adding switches, keeping their comments accurate, reading re
 ## Docs
 
 - `docs/effects-cookbook.md`: how to add an effect with the existing pieces.
-- `docs/effects-batches.md`: the plan for the cards still without code (batches N–X), and the routine for one batch. `docs/missing-effects-checklist.md` lists those cards by group.
+- `docs/missing-effects-checklist.md`: the cards still without code, by group (generated; none left as of 2026-12-22).
 - `docs/card-effects.md`: effect status per opponent deck, and the features that were missing.
 - Tuning a bot: use the `tuning-method` skill (`.claude/skills/tuning-method/SKILL.md`): read small batches game by game, fix the misplays, then verify with a 300-game paired batch.
-- `docs/ai/bot-improvement-ideas.md`: ranked ideas (2026-12-14) for finding misplays and measuring changes faster. Built so far: decision reasons in the trace (1), the rollout blunder scan (2), misplay counters (3), the puzzle suite (5), the learned eval with the rules' features (10), the digest (13) and turning points with loss sorting (4). Still open: a turn planner and others.
+- `docs/ai/bot-improvement-ideas.md`: open ideas for finding misplays and measuring changes faster, and how the oracle and the learned eval were built.
 - `docs/rules/rulings.md`: every ruling beyond the rulebook (owner decisions, compendium rulings), with sources. Add new rulings there.
-- `docs/unimplemented-effects.md`: scan of effects without code. All 78 are built as of 2026-12-01.
 - `docs/rules/rulebook-summary.md`: summary of the rules. `asc_rulebook_en.pdf` is the full rulebook (git-ignored, local only).
 - `docs/reference/`: notes on another engine's hooks and its card list, for reference.
 

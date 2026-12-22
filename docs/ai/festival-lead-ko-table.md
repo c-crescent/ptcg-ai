@@ -1,7 +1,7 @@
-# Festival Lead: Knock Out benchmarks (draft)
+# Festival Lead: Knock Out benchmarks
 
 A lookup for the bot: for a target HP, which board plus which modifiers reach it, and what that needs in play, in hand
-and from searches. Draft: numbers are from the card text, not yet read by any code.
+and from searches. The numbers are from the card text; `festivalLines.ts` computes the same table (see the end).
 
 ## Rules the numbers rest on
 - Do the Wave (Dipplin, 1 Grass) = 20 × own Benched Pokémon, so 0–100 (Bench is 5 at most). Rapid Draw (Seaking PRE 21,

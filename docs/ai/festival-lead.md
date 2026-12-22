@@ -1,8 +1,7 @@
 # Festival Lead: bot assumptions
 
 From the bootstrap Q&A (2026-12-09). The deck list is `src/opponents/decks/Festival Lead.txt`. The plan is
-`src/ai/strategy/festivalLead.ts`. **Status**: ✅ in the plan, ⚠️ partly, ❌ needs new bot code. Not tuned yet: a
-20-game smoke (not a measurement) won 0 vs Mega Lucario and 5 vs Mega Excadrill.
+`src/ai/strategy/festivalLead.ts`. **Status**: ✅ in the plan, ⚠️ partly, ❌ needs new bot code.
 
 ## Core loop
 | # | Assumption | Status |
@@ -88,25 +87,6 @@ Gladion's Final Battle was played in 10 of 300 games (won 50% of those).
   Seaking pair alone: +3.0 ± 1.4. All three: 22.0% -> 30.7% (+8.7 ± 1.8), but Gladion's games 28 -> 21 (Lillie's
   shuffles it away). (A free Ultra Ball measured -1.0 ± 1.4 and was dropped.)
 - Result: 21.0% -> 30.7% vs Mega Lucario (+9.7 ± 2.2, 300 paired games: 37 won, 8 lost).
-- Still open: Gladion's was in hand at 249 of the turn-starts recorded, 168 with another Supporter and only 46 with an outlet
-  (Ultra Ball, Secret Box); Benches are usually 2 to 4. Read those turns next.
-
-## Game-by-game fixes vs Mega Lucario (2026-12-10)
-Baseline at c90cb6e: 21.0% (300 games, seeds 1000+). Over half of Festival Lead's turns ended without an attack, and
-Gladion's Final Battle was played in 10 of 300 games (won 50% of those).
-- Groove takes the first Dipplin line before Festival Grounds (the user's order; Grounds went first whenever a Lead was
-  Active). Game 21 turn 4. Flat (-0.7 ± 0.7, 4 games).
-- `liabilities: []`: Grookey and Shaymin were held in hand once either side had 3 Prizes left. Game 22 turn 11. +1.0 ± 0.7.
-- An Active evolves into a form that keeps its Abilities and survives their Active's hit (Goldeen into Seaking,
-  `survivesIfEvolved` in moves.ts). Game 16 turn 5. Flat (1 game).
-- The Knock Out search empties the hand for Gladion's with evolutions, Poké Pad (a Basic to bench) and an outlet for the
-  dead cards left: Ultra Ball (2, fetching a Basic to bench) or Secret Box (3), also early with a playable card as fodder
-  (`withEmptiedHand` in koPlan.ts). Gladion's games 10 -> 28, +1.0 ± 0.9.
-- Default after these: 22.0%.
-- Switches (owner rules, measured on the new default, 300 paired games): `festivalLilliesOverGladion` (Lillie's even with
-  Gladion's in hand), `festivalSeakingAttacks` (Rapid Draw whenever it can), `festivalSeakingBoard` (the board wants
-  Seaking, so Goldeen evolves at once). Seaking pair: 25.0% (+3.0 ± 1.4). All three: 30.7% (+8.7 ± 1.8, 29 games won,
-  3 lost), but Gladion's games drop to 21 (Lillie's shuffles it away). (A free Ultra Ball measured -1.0 ± 1.4 and was dropped.)
 - Still open: 115 attacks into Mega Lucario ex had Gladion's in hand and it would have Knocked Out; a dead card was left
   (a second Festival Grounds, Lillie's, Boss's Orders, Rabsca) and Groove took something else than the outlet.
 
@@ -240,6 +220,3 @@ misplay over all 600. Audits on the 40-game batches (Lucario / Excadrill, 8 to 3
 - Seen, not built: Excadrill game 160 turn 5 (Genesect ex alone, a win with Festival Grounds, Bug Catching Set's 2 cards fed to
   Ultra Ball, then Gladion's) and game 140 turn 13 (13 cards emptied through Secret Box and both Ultra Balls, for a 340 HP
   Knock Out). Both need the wide search for emptying the hand, which measured -1.7 ±1.6 and 4.5x slower.
-
-## Left for tuning
-Whether Groove waits for Gladion's (the switch), and an Ultra Ball hand bigger than 4 cards. Use the `tuning-method` skill.

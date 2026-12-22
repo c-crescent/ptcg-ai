@@ -221,8 +221,7 @@ collector number is the left half (DLR-94 left, DLR-95 right). To play one you n
 dragging either half plays both at once (`GameState.stadium` is the left half, `stadiumPartner` the right). The pair counts as
 one Stadium for the once-per-turn limit and the same-name rule, and when it is replaced both halves go to the owner's discard
 pile. On the board the two halves are placed side by side (left half on the left) as one wide card, and that whole card is turned 90° counter-clockwise, so the left half ends up below and the right half above; the box around it has the turned size, so the pair stays vertically centred in the Stadium zone (checked against the gap between the two Actives). It is shown at 0.8 scale; hovering a half previews it. Deck building counts both halves together toward 4 of the
-same name, with no need for equal numbers of each half. The bot plays the pair when it has both. Only Pyroduct's effect exists:
-Summit and Trench play and display correctly but do nothing yet.
+same name, with no need for equal numbers of each half. The bot plays the pair when it has both.
 
 ## Optional attack add-ons (Metallic Hammer)
 
@@ -278,11 +277,9 @@ Not in any opponent deck yet; engine only. Tests: `src/engine/tatsugiriTome.test
 | N's Darumaka                             | ✅ (plain damage attacks)                                                                                                |
 | N's Darmanitan: Back Draft               | ✅ 30 × Basic Energy cards in the opponent's discard pile                                                                |
 | N's Darmanitan: Flamebody Cannon         | ✅ discards its Energy, 90 to a Benched Pokémon (no Weakness / Resistance)                                               |
-| Transformation Tome                      | ✅ second copy discarded as a cost; the bot never plays it (`BOT_HOLDS`). Tatsugiri ex (SSP-142) is not implemented yet. |
+| Transformation Tome                      | ✅ second copy discarded as a cost; the bot never plays it (`BOT_HOLDS`). |
 
-## Decisions made (please confirm or correct)
-
-Rules decisions moved to `docs/rules/rulings.md`. Bot behaviour:
+## Bot behaviour
 
 - The bot no longer plays Items or Supporters that have no implemented effect (they were just thrown away). It also
   keeps Switch and Energy Switch (no plan for them yet) and picks the weakest Pokémon for Boss's Orders and

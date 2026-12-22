@@ -187,7 +187,8 @@ card is paid for. The card waits in the play zone until its searches / choices a
 1. Add the entry in the right registry (above), in a module under `src/engine/cards/` (see `cards/registry.ts`: `EffectModule` has `attacks`, `trainers`, `choices`, `abilities`, `handAbilities`, `onPlayAbilities` and `stadiums`). Passive hooks still go in `passives.ts`. Afterwards run `node scripts/missing-effects.mjs --write` so the card leaves the allowlist. Reuse a recipe; do not copy rule logic into the reducer.
 2. Write a test next to the others (`effects.test.ts`, `choice.test.ts`, ...): the normal case, the "can't use it now" case, and what the bot does.
    Use `cardNamed('Name', 'Attack')` to get the card (a printing that has that attack). Keep the test count low: `describe` / `it` from
-   `src/testGroup.ts`, card tables through `eachRow`. For a batch of cards, follow `docs/effects-batches.md`.
+   `src/testGroup.ts`, card tables through `eachRow`. For several cards at once, group them by
+   shape: a table of keys sharing one effect, then the odd ones (as `cards/energyDiscard.ts` does).
 3. If it adds UI (a prompt, a popup line), check it in the browser once; the generic bars and popups usually already cover it.
 4. If the card is in an opponent deck, update its row in `docs/card-effects.md`. Record rulings in `docs/rules/rulings.md`.
 

@@ -1,57 +1,73 @@
-# Ways to improve the bot faster (brainstorm 2026-12-14, revised 2026-12-18)
+# Ways to improve the bot faster (open ideas)
 
-**Built (2026-12-14):** 1 (`src/ai/why.ts`, the `why` field of `.tune/*.trace.jsonl`, shown by the dumps and the digest), 2 (`src/ai/tune/oracle.ts`, `scripts/oracle.mjs`: its doubts show in the digest as "Turns the oracle doubts"), 3 (`src/ai/tune/misplays.ts`: 11 kinds), 5 (`src/ai/puzzles/`, `scripts/puzzle.mjs`), 10 (`src/ai/evalModel.ts`, 14 features) and 13 (`scripts/tune-digest.mjs`). **Built (2026-12-18):** 4 (`src/ai/tune/turningPoints.ts`, in the digest) and 16 (`scripts/prune-tune.mjs`). **Adopted:** 7 (in the `tuning-method` skill). A **Next** line on an idea comes from a second pass on 2026-12-18 over `.tune/`, the puzzles, `pickAction`, the skills and CLAUDE.md: the core is built, and the gaps are in how much of it gets used and how much it sees.
+From a brainstorm on 2026-12-14, revised 2026-12-18 and 2026-12-22. The numbers are the original ones. Built or settled
+ideas were cut down to what is still worth knowing; their full text is in git history.
 
-The oracle as built: every legal main-phase move of the losing subject (pending searches and choices are not judged), a screen of 3 guesses for all of them, then 12 for the played move and the best 3; rollouts through my next turn (`--turns 3`), scored by Prize difference with a game won or lost as ±10. A doubt is listed at 1+ regret when the preferred move scores higher on at least 3 guesses and on twice as many as it scores lower. About 3 s per decision, 2 minutes per lost game per thread. In a lost position most guesses lose either way, so a lead like "better on 3 of 12" can still be real: it is the move that kept the game going. `--score eval` scores the rollouts' ends by the eval's win chance instead (below).
+## Open, in suggested order
 
-The eval as built (10): the 7 raw counts, plus `toWin` (attacks the prize map needs, `prizeMap.ts`), `activeHits` (attacks to Knock Out their Active), `ready` and `nearReady` (Pokemon with a damaging attack paid, or one Energy short), `supporter` (one in hand), `toMove` (whose turn it is) and `activeSafe` (their board can't Knock Out my Active in one attack, `threat.ts`). Fitted by `node scripts/train-eval.mjs 1000 5000 8` (about 90 s) on greedy self-play between the planned decks, holding out every fifth round of matchups (the old `game % 5` split held out the same opposing deck every time). Held-out log-loss 0.539 and accuracy 70.1%, against 0.566 and 68.0% for the 7 raw counts refitted on the same games. The prize-map, attacker and Supporter features alone barely moved it (0.568); `toMove` and `activeSafe` made the difference. Outs to the key piece is not built (it needs a per-deck key piece).
+- **10. A better learned eval.** Now a logistic regression with 14 features (below). Try more games (10k games is a few
+  minutes), features for which deck or matchup is played, outs to the key piece (needs a per-deck key piece), and a small
+  tree model or 2-layer net, judged by held-out log-loss as now.
+- **9. A turn planner on top of the greedy rules** (after 10). Many logged fixes are about ordering within a turn:
+  Crushing Hammer before the rest, play the hand out before Gladion's, keep the attachment for a retreat. `pickAction` is a
+  chain of about 45 rules in a fixed order, many named after cards, in code every deck shares, so each new deck adds rules
+  whose order interacts with the others. Simplest form, a veto: at the start of the main phase, compare the normal turn with K
+  alternatives that start with a different move and finish greedily, and switch only when the eval prefers one by a wide
+  margin, behind an `exp` switch. Partly built (2026-12-22): the reply look-ahead is such a veto at four points of the turn
+  (`lookahead.md` says what it can and can't judge). Asking at every move measured nothing for Abilities, evolutions and
+  retreats. A one-move version is in git history: `git show 9ce7283:src/ai/evalSearch.ts`.
+- **8. A standing league table.** 300 games take about 11 s, so a round robin of the 15 planned decks at 100 games a pairing
+  (105 pairings) takes 6–7 minutes. Run once per commit (owner-run) into a tracked matrix, it shows when a shared-code fix for
+  one deck costs another. `docs/sim-baseline-custom-ai.md` is a first one, from 2026-12-14.
+- **15. Compare with human play.** "How often the bot plays the human's move" is a low-noise metric that points straight at
+  disagreements. Finished games aren't saved; the only way out is the manual log export with its `Replay:` line
+  (`exportLogText` in `src/ui/historyLog.ts`). Save finished games in the browser (IndexedDB) with an "export all", and add a
+  "bot misplayed here" button on a log line that copies a puzzle stub (replay and move index).
+- **6. Sequential testing (SPRT, as in fishtest).** Stop a batch once the result is clearly better or worse than ±X points.
+  `screen.mjs` already stops early when a change is likely worse; doing it in both directions and for every switch usually
+  saves 40–60% of games on clear cases. Touches owner-run scripts, so the owner decides.
+- **11. Promote rules across decks.** For each deck-specific rule that states a general principle ("don't overkill", "keep a
+  retreat attachment"), try it in `general.ts` behind a switch for every deck.
+- **12. A cross-deck catalog of misplay patterns.** One `docs/ai/misplay-patterns.md`: the pattern, its detector
+  (`misplays.ts`), and the decks checked and fixed, as a checklist for the next deck.
+- **14. Switch hygiene, automated.** The smoke run reports, for each switch, how many games it fired in and its age, and flags
+  those that never fire or are older than N days with no report.
 
-In the oracle on 4 lost games of a 20-game Dragapult vs Mega Lucario run, the eval score kept the top Prize-score lead (Phantom Dive with a damaged Dragapult ex while the opponent needed exactly its 2 Prizes, where retreating to Dreepy scored +0.2 win chance on 5 of 12 guesses and lower on none). It dropped the "end the turn instead of evolving into Dragapult ex" leads that come from counting Prizes over only 3 turns, and found leads on turns 2–6 where no Prizes change hands. It runs about 30% slower. Its leads lean on the eval's features (an Active that survives is worth a lot), so a retreat it prefers early needs the same check on the board. The turn planner (9) and loss sorting (4) can use `evaluate` / `winChance` as they are.
+## Built or settled
 
-What I looked at: the `tuning-method` and `exp-switches` skills, `scripts/`, `src/ai/` (bot.ts is 3.2k lines, plus 15 strategy files), the `.tune/` dumps and traces, and the `docs/ai/*` tuning logs.
+1 (reasons in the trace), 2 (the oracle, with `--focus`), 3 (misplay counters), 4 (turning points and loss causes), 5 (puzzles),
+6b (`audit.mjs`), 7 (don't chase differences under about 2 points), 10's first version, 13 (the digest) and 16
+(`prune-tune.mjs`). How to use them: CLAUDE.md and the `tuning-method` skill. Worth remembering:
 
-## Where the time goes now
+- **Puzzles are not backfilled** (owner, 2026-12-18): most old fixes already have a hand-built row in their deck's test file.
+  Puzzles come from the tuning loop, one per new misplay.
+- **Read a counter's flags before trusting its count.** Alakazam Dudunsparce's 62.5 `idleRetreat` per 100 games were all a
+  Kadabra rightly sheltering behind Dunsparce. A paid retreat with no attack is now flagged only when the Pokemon that left was
+  in no danger (62.5 → 2.5). A swap of Fezandipiti ex for Meowth ex is rightly not flagged: Meowth ex is the better one to give
+  up once its search is used (owner).
+- **Turning points use `boardChance`**, the win chance with whose turn it is left out: the `toMove` weight alone turns an even
+  board into 63%, which put 22 of 31 losses in "threw a lead".
+- **What `--focus` saves:** a lost game has about 45 main-phase decisions; `--focus 1` keeps about 8, 2 about 16, 3 about 23.
 
-1. **Finding misplays.** An agent reads 20–40 games turn by turn. The dumps show the board and the moves but not why the bot made them, so every misplay has to be worked out backwards from the moves. This costs the most context per fix. (2026-12-18: the reasons are in the trace now (1); the gap is that the counters see few of the lost games, see 4.)
-2. **Verifying.** A paired 300-game batch has about ±3 points of error. In `dragapult-tuning.md` about half the rows say "neutral" or "within noise", so many decisions are judgment calls the numbers can't settle.
-3. **Fixes stay in one deck.** Fixes land in a deck's plan or in shared code, and a fix found in one deck (overkill counters, the attachment kept for a retreat, play the hand out before the Supporter) isn't checked against the others.
-4. **Unused search code.** `rollout.ts` (determinized Monte Carlo) and `evalSearch.ts` (search to the end of the turn plus the learned eval) aren't imported by anything. (2026-12-18: the oracle now uses `rollout.ts`; 2026-12-22: `evalSearch.ts` and the play-time search in `rollout.ts` are deleted; `determinize` stays, for the oracle and the look-ahead. The rest is in git history: `git show 9ce7283:src/ai/evalSearch.ts`.)
+## The oracle as built
 
-## Ideas, highest leverage first
+Every legal main-phase move of the losing subject (pending searches and choices are not judged), a screen of 3 guesses for all of
+them, then 12 for the played move and the best 3; rollouts through my next turn (`--turns 3`), scored by Prize difference with a
+game won or lost as ±10. A doubt is listed at 1+ regret when the preferred move scores higher on at least 3 guesses and on twice as
+many as it scores lower. In a lost position most guesses lose either way, so a lead like "better on 3 of 12" can still be real: it is
+the move that kept the game going.
 
-### A. Find misplays mechanically, not by reading
+`--score eval` scores the rollouts' ends by the eval's win chance instead. On 4 lost games of Dragapult vs Mega Lucario it kept the
+top Prize-score lead, dropped the "end the turn instead of evolving into Dragapult ex" leads that come from counting Prizes over
+only 3 turns, and found leads on turns 2–6 where no Prizes change hands. It runs about 30% slower. Its leads lean on the eval's
+features (an Active that survives is worth a lot), so a retreat it prefers early needs a check on the board.
 
-1. **Record a reason for each decision in the trace.** At each decision, `bot.ts` records which rule or priority fired (`search: plan.priorities.search[2] "Drakloak for next turn"`, `attach: energyByRule Darkness→Munkidori`) and the next 2–3 options it turned down, with their scores. `dumpgames` prints a reason under each move. A misplay then reads as "wrong rule fired" or "right rule, wrong order", which you can see at a glance instead of deducing it. It's cheap: a module-level `note()` that is a no-op unless tracing is on, like `exp()`'s read recording.
-2. **Blunder scan with the rollout oracle (offline only).** Bring back `rollout.ts` as an analysis tool, not as a way to play. For each decision of the losing side in lost games, roll out every legal alternative (paired determinizations, about 6–20 rollouts through the opponent's next turn or two) and score each turn by **regret** (best alternative minus the move played). The output is a short list: "game 7, turn 5: played Ultra Ball→Meowth ex, oracle prefers Boss's Orders→Dreepy (+0.9 prize-diff, 18/20 rollouts)". Agents then read only the top-regret turns. That is the same loop as the skill's step 1, maybe 5–10x cheaper per misplay found. Greedy rollouts are noisy and biased, so flag only large, consistent gaps and treat a flag as a lead to check, not a verdict. **Built (2026-12-18):** `--focus N` judges only the decisions of each lost game's N turning points (idea 4; `focusTurns` in `oracle.ts`). The estimate of 10× was high: the turns where a game turns are the busy ones. Over the lost games of `ven-now-alak` (26) and `ven-grow-base` (193), a lost game has about 45 main-phase decisions; `--focus 1` keeps about 8 (a fifth), `--focus 2` about 16 (a third), `--focus 3` about 23. It stays owner-run.
-3. **Misplay counters (a lint for plays).** Deterministic counts over 1000 games, with no win-rate noise. Examples: counters or damage on a Pokémon already Knocked Out, Energy attached to a Pokémon that is Knocked Out before it ever attacks, Energy paid to retreat and the same Pokémon back in Active next turn, ending a turn with an attack available and no reason, a Boss's Orders with no Knock Out and no stall, a Supporter that could have been played left in hand, a card searched and then discarded unused, a deck-out loss, a dead turn with a draw Supporter in the deck. The Dragapult overkill fix (11% of counters wasted) was found this way by hand. As a standing report per deck, every number should only go down, and a change that pushes one up is a regression you can see without 1000 games. **`idleRetreat` narrowed (2026-12-18):** Alakazam Dudunsparce's 62.5 per 100 games on `ven-now-alak` were all the `shelter` rule, a Kadabra retreating to Dunsparce so it survives Venusaur's attack (the next turn it evolved into Alakazam in 17 of 21). A paid retreat with no attack is now flagged only when the Pokemon that left was in no danger, by the threat model and by the attack the opponent made next: 62.5 → 2.5 there, 61.7 → 10.3 on `ven-grow-base`. A swap of Fezandipiti ex for Meowth ex is rightly not flagged: Meowth ex is the better one to give up once its search is used (owner). Read a counter's flags before trusting its count.
-4. **Sort losses by cause, from a turning point in every lost game.** The misplay counters see few losses: the digest of `ven-s-AlakazamDudunsparce` (2026-12-18) says 25 of 31 lost games have no flag at all. Score each position of a lost game's trace with `winChance` (`evalModel.ts`) and list the 2–3 turns where the subject's win chance fell the most: milliseconds a game, and it covers every loss, flagged or not. The digest doesn't use the eval yet. Then label each loss, generalizing the hand-made "no-dive losses" analysis in `dragapult-tuning.md`: the shape of the curve (behind from turn 1 = bricked opening, not a misplay; even until a late drop = the Prize race lost on an even trade) plus facts from the trace (no attacker by its own turn 3, attacker short of Energy, a gust or Knock Out missed, deck-out). The distribution tells you where to read, and shows when a fix moved losses from one bucket to another. **Built (2026-12-18):** `turningPoints.ts` scores the start of each of the subject's turns with `boardChance` (the win chance with whose turn it is left out; the `toMove` weight alone turns an even board into 63%, which put 22 of 31 losses in "threw a lead"). The digest has a cause table (deckOut, benchOut, noAttack, threwLead, neverAhead, close) and each lost game's biggest fall as a lead with its puzzle line. On `ven-s-AlakazamDudunsparce` the top falls were mostly unflagged games with one pattern: Mega Venusaur ex charged on turn 5, then 3 Prizes given up in the reply.
+## The eval as built
 
-### B. Measure with less noise and less CPU
-
-5. **Position puzzles as regression tests.** Turn each confirmed misplay into a puzzle row: a replay line, the move index, the expected action (or the forbidden one). One `eachRow` test per deck runs them all in under a second. This is the per-deck test rows, made uniform and cheap to add (`puzzle.mjs save`). The puzzle set becomes the low-noise metric: "passes 47/50 puzzles" is exact, so a change can be judged on puzzles first and on win rate second. It also keeps the test count low. **Backfill dropped (owner, 2026-12-18):** a puzzle is a deck test row taken from a real game (cheaper to add, more brittle), and most fixes in `docs/ai/*.md` already have a hand-built row in their deck's test file, with their traces pruned. Puzzles come from the tuning loop, one per new misplay.
-6. **Sequential testing (SPRT, as in fishtest).** Replace fixed 300/1000-game batches with a sequential test that stops once the result is clearly better or clearly worse than ±X points. `screen.mjs` already stops early when a change is likely worse. Doing this in both directions and for every switch usually saves 40–60% of games on clear cases, and spends the saved games on close ones.
-6b. **Price the changed plays instead of counting wins.** **Built (2026-12-22):** `scripts/audit.mjs` plays each play a switch changed on to the end of the game against the play it replaced. A few dozen games show which changes gain and which lose. The total is rougher than 300 paired games (60 games: ±2 to ±4 points against ±1.2 to ±1.7 for `replyLookahead`).
-7. **Stop chasing differences under about 2 points.** Adopted: the `tuning-method` skill keeps a correct fix that measures flat, or one that solves its puzzle and breaks no other. Batches are for changes whose direction is uncertain.
-8. **Which opponents to measure against.** Win rate against two fixed bots overfits to their weaknesses, and the opponents' bots are flawed too.
-   - *A standing league table.* 300 games take about 11 s, so a round robin of the 15 planned decks at 100 games a pairing (105 pairings, about 10k games) takes 6–7 minutes. Run once per commit (owner-run) into a tracked matrix: it shows when a shared-code fix for one deck costs another. For a single change, a 4–6-opponent round robin at 150 games each gives a broader signal than two opponents for the same CPU (the custom-AI round-robin baseline points this way).
-   - *One rule.* **Settled (owner, 2026-12-18):** opponents the owner names, and only those; when none are named, Mega Lucario and Mega Excadrill. CLAUDE.md and the `tuning-method` skill both say so now.
-
-### C. Make the bot stronger in whole classes, not one misplay at a time
-
-9. **A turn planner on top of the greedy rules.** Many logged fixes are about ordering within a turn: Crushing Hammer before the rest, play the hand out before Gladion's, keep the attachment for a retreat, Meowth ex after the Supporter. A small beam search over orderings of the turn's first few moves, where greedy finishes the turn and the eval scores the end position, would fix that whole class instead of one rule at a time. `evalSearch.ts` (now only in git history) did the one-move version. Keep the rules as the move generator and prior, with the search as a tiebreaker or veto, behind an `exp` switch. **Next:** `pickAction` is a chain of about 45 rules tried in a fixed order, many named after cards (Celebi, Porygon, Roto-Stick, Vernier, Grand Tree, Surfer, Elgyem) in code every deck shares, so each new deck adds rules whose order interacts with the others. Simplest form, a veto: at the start of the main phase, compare the normal turn with K alternatives that start with a different move and finish greedily, and switch only when the eval prefers one by a wide margin. Build it after 10's next step. **Partly built (2026-12-22):** the reply look-ahead (`lookahead.ts`, the `replyLookahead` switch) is such a veto at four points of the turn; `docs/ai/lookahead.md` says what it can and can't judge. Asking at every move measured nothing for Abilities, evolutions and retreats.
-10. **A better learned eval.** Built with 14 features (above), 70.1% held-out. A good eval powers 2, 4 and 9 together. **Next:** it is a logistic regression. Try more games (10k games is a few minutes), features for which deck or matchup is played, outs to the key piece, and a small tree model or 2-layer net, judged by held-out log-loss as now.
-11. **Promote rules across decks.** For each deck-specific rule written as a general principle ("don't overkill", "keep a retreat attachment"), try it in `general.ts` behind a switch for every deck. "Generic bot: deck-only rules made general" did this once. A recurring pass would catch fixes that help decks that never got tuned.
-12. **A cross-deck catalog of misplay patterns.** The per-deck docs are long (n-zoroark 405 lines, dragapult 195). One `docs/ai/misplay-patterns.md`, with each entry giving the pattern, a detector (from item 3), and the decks checked and fixed, turns each discovery into a checklist for the next deck.
-
-### D. Agent workflow
-
-13. **A one-command digest for a tuning session.** `tune-digest.mjs <label>`: the loss-cause table (4), the misplay counters compared with the last run (3), and the top-N regret turns (2), each with the board, the bot's reason (1) and the oracle's alternative. The agent starts from a 2–3k-token digest instead of raw dumps. This is what makes the other items pay off.
-14. **Switch hygiene, automated.** The smoke run reports, for each switch, how many games it fired in and its age. Flag switches that never fire, or that are older than N days with no report. That stops wasted owner runs and switches left behind.
-15. **Compare with human play.** The owner says the reference win rates come from real competition. If real game logs (pasted or exported) can be replayed, "how often the bot plays the human's move" is a low-noise metric that points straight at disagreements. Even 10 logs per deck give puzzle material for item 5. **Next:** finished games aren't saved; the only way out is the manual log export with its `Replay:` line (`exportLogText` in `src/ui/historyLog.ts`), though tournament mode means more games against the bots. Save finished games in the browser (IndexedDB) with an "export all", and add a "bot misplayed here" button on a log line that copies a puzzle stub (replay and move index), so the owner's misplay reports go straight into the suite (5).
-16. **Prune `.tune/`.** It was 996 MB in about 8,800 files (2026-12-18). **Built:** `scripts/prune-tune.mjs` deletes what is older than `--days` (default 3; dry run unless `--yes`), keeping each run's summary and digest; the first run took it to 20 MB.
-
-## Suggested order
-
-Done: the core (1 → 3 → 5 → 13: reasons in the trace, misplay counters, the puzzle suite, the digest), then 2 (the oracle), 10 (the eval), 4 (turning points and loss sorting) and 2's focused mode.
-
-Next: 10's next step → 9 (the planner). The league table (8) and saved games (15) can happen at any time. 6 and the league table touch owner-run scripts, so the owner decides.
+The 7 raw counts, plus `toWin` (attacks the prize map needs, `prizeMap.ts`), `activeHits` (attacks to Knock Out their Active),
+`ready` and `nearReady` (Pokemon with a damaging attack paid, or one Energy short), `supporter` (one in hand), `toMove` (whose turn it
+is) and `activeSafe` (their board can't Knock Out my Active in one attack, `threat.ts`). Fitted by
+`node scripts/train-eval.mjs 1000 5000 8` on greedy self-play between the planned decks, holding out every fifth round of matchups (a
+`game % 5` split would hold out the same opposing deck every time). Held-out log-loss 0.539 and accuracy 70.1%, against 0.566 and
+68.0% for the 7 raw counts. The prize-map, attacker and Supporter features alone barely moved it (0.568); `toMove` and `activeSafe`
+made the difference.

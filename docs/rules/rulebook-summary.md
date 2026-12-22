@@ -239,8 +239,7 @@ Source of truth for the engine: `src/engine/` (`actions.ts` reducer, `damage.ts`
   Conditions end. A Knocked Out Pokemon discards the whole stack.
 - `src/engine/status.ts`: `applyStatus` (only the latest of Asleep/Confused/Paralyzed; Burned and Poisoned stack, no
   duplicates), `clearStatus`, `removeStatus`, `isImmobilized`, and `inflictStatus(state, player, status)`, the way card
-  effects give a condition: it only ever lands on the player's **Active** Pokemon. **Nothing calls it yet** (attack
-  effects are step 6). **Benched Pokemon never have conditions**: `clearBenchStatus` runs at the end of every
+  effects give a condition: it only ever lands on the player's **Active** Pokemon. **Benched Pokemon never have conditions**: `clearBenchStatus` runs at the end of every
   `applyAction` (a guarantee on top of retreating/evolving clearing them), and the board only shows conditions on the
   Active Pokemon.
 - Asleep and Paralyzed Pokemon cannot attack or retreat. Moving to the Bench (retreat) or evolving clears conditions.
@@ -283,12 +282,6 @@ Source of truth for the engine: `src/engine/` (`actions.ts` reducer, `damage.ts`
   index)` returns why an Ability can't be used (or null). Generic rules: your own turn in the main phase; an
   Ability can be used once per turn (per Pokemon, or across all Pokemon when the text says "You can't use more than
   1 X Ability each turn"; tracked in `turnFlags.abilitiesUsed`); using one does not end the turn.
-- **Only Abilities in the `IMPLEMENTATIONS` registry can be used**: Mega Kangaskhan ex *Run Errand* (draw 2, Active
-  only), Fezandipiti ex *Flip the Script* (draw 3 if one of your Pokemon was Knocked Out during the opponent's
-  last turn; `GameState.knockedOutTurn`), Lunatone *Lunar Cycle* (needs Solrock in play and a Basic Fighting Energy
-  to discard, draw 3). Every other Ability is listed but unavailable with a reason: "Passive: always in effect",
-  "Triggers when this Pokemon is played", or "Not implemented yet" (activated Abilities that need choices, e.g.
-  Metal Maker, Golden Flame, Metallic Signal). Adding one = adding an entry to that registry.
 - `attackUnavailableReason` and `retreatUnavailableReason` (in `actions.ts`) are the single source of truth for the
   reducer and the UI (not your turn, first-turn attack ban, Asleep/Paralyzed, already attacked/retreated, not enough
   Energy, ...). The bot also uses available Abilities before attacking.
@@ -378,26 +371,11 @@ full speed.
   out (a top / bottom look keeps deck order and labels each card's position; a whole-deck search sorts by type and name so the
   shuffled order isn't shown). Click to select (over the limit is allowed but flagged red and blocks Confirm), "i" opens the card
   details, arrows / keyboard scroll, and Escape or "Take nothing" is only offered when the effect allows taking nothing.
-- In dev, `__ptcg.search({...})` in the console opens a search (see `src/main.tsx`) since no card effect uses it yet.
+- In dev, `__ptcg.search({...})` in the console opens a search (see `src/main.tsx`).
 
 **Card effects:** see `docs/card-effects.md` for what is implemented per deck and what blocks the rest.
 
-**Still not implemented:** most Abilities (see above: only three are usable); Stadium *effects* (a Stadium can be played but does nothing); Tool *effects*;
-anything that *inflicts* a Special Condition or applies other attack effects (attack text is not interpreted);
-choosing which Prize card to
-take (they are taken from the end of the pile, equivalent since they are face down and unknown).
-
-**Wrong or simplified:**
-- Trainer cards have no effects yet: Items and Supporters are discarded without doing anything (the engine only
-  understands the tags `heal30` and `draw2`, which no card carries). This is step 6 below.
-- The board shows attached Energy and Tools (strips), damage and Special Conditions on Pokemon (see the display note
-  in section 10); it still shows no game-over message.
-- Bot (`chooseAction`) never uses Abilities. Because Trainer cards do nothing yet, the bot discards its Items
-  without ever fetching Energy, so bot-vs-player games can stall with no attacks until the decks run out.
-- Attack effect text is not interpreted: an attack always does its printed base damage and nothing else, so
-  e.g. "Rapid-Fire Combo 200+" (flip until tails, +50 per heads) always does exactly 200. The popup shows the real text.
-- The UI shows no game-over, win/lose or tie message (the banner was removed on request); the engine sets
-  `phase: 'game-over'`, `winner` / `tie`.
+**Simplified:** Prize cards are taken from the end of the pile (equivalent, since they are face down and unknown).
 
 ## 11. Card data (`src/cards/cards.json`)
 
@@ -419,20 +397,8 @@ resistance, retreat, attacks, text, provides, imageUrl` plus:
 - `tags`: `ex`, `EX`, `Mega`, `Tera`, `ACE SPEC` (Pokemon, Trainers and Energy as applicable).
 
 **Still missing:**
-- Structured Trainer effects: only the free text exists, and the engine understands just the `heal30` and `draw2`
-  tags. This belongs with the card-effects work (step 6 below), not the data pipeline.
 - Attack damage modifiers (`30+`, `100x`) are reduced to the base number; the meaning is only in the attack text.
 - 7 cards could not be fetched from either source and are absent from the data:
   M7-30 Mega Absol Z ex, M7-57 Mega Lucario Z ex, M7-60 Varoom, M7-61 Revavroom, M7-74 Bonding Sash,
   M7-75 Korrina's Determination, MP-143 Lida (see `data/cards.failures.json`). Retry `npm run fetch-cards` later.
 - SP-296 Champions Festival has no TCGdex extras (set code not resolved); it is a Stadium and has all Limitless data.
-
-## 12. Suggested implementation order
-
-1. ~~**Card data:** add `evolvesFrom`, Prize value, Ability data and rule-box markers.~~ Done (section 11).
-2. ~~**Setup:** coin flip, choosing Active and Bench, mulligans, Prize cards.~~ Done (section 10).
-3. ~~**Turn structure:** first-turn restrictions, Supporter/Stadium limits, playing Stadiums and Tools.~~ Done (section 10).
-4. ~~**Evolution, Special Conditions and Pokémon Checkup** (fix Paralysis timing, add Confused).~~ Done (section 10).
-5. ~~**Win conditions:** Prize values, choosing a replacement Active, both-win tiebreaker.~~ Done (section 10).
-6. **Card effects:** Abilities and Trainer effects through the `query` hook system, starting with the cards in
-   the two opponent decks and the sample test deck (`docs/test-decks/sample.txt`).

@@ -1,7 +1,7 @@
 # Basic Box vs Mega Rayquaza: tuning handoff (2026-12-08)
 
 Goal set by the owner: Basic Box bot at 50% against the Mega Rayquaza bot, at most 300 games a test (later 500).
-Reached **39.6%**, up from 34.6%. Strategy changes only; both decklists unchanged. Not committed.
+Reached **39.6%**, up from 34.6%. Strategy changes only; both decklists unchanged.
 
 ## Where it stands
 
@@ -9,16 +9,6 @@ Reached **39.6%**, up from 34.6%. Strategy changes only; both decklists unchange
 |---|---|---|
 | Baseline (commit fe56bf5) | 34.6 | |
 | Now (plain code, no switches) | 39.6 | +5.0 ± 2.4, "better" (59 won→lost, 84 lost→won) |
-
-Both runs are kept in `.tune/` as `r5-base` and `r5-plain` (git-ignored). To check again:
-
-```bash
-PAR_DECK="Basic Box" PAR_OPP="Mega Rayquaza" node scripts/tune-par.mjs 500 1000 8 <label>
-```
-
-```bash
-node scripts/compare-par.mjs r5-base <label>
-```
 
 Other matchups were **not** re-measured. Everything new applies only while the opponent's deck has Mega Rayquaza ex
 (`vsRayquaza`), and the `plan.ts` change plays the same with no nested plan (checked: 34.7% before and after on 300
