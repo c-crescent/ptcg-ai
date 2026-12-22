@@ -877,6 +877,11 @@ describe('Festival Lead bot', () => {
       state = withBench(state, 'player', [makeMon(named('Applin', 'Tumbling Attack'))]);
       expect(play(withHand(state, 'player', [grass])).moves).not.toContain('AttachEnergy');
       expect(play(withHand(state, 'player', [grass, grass])).moves).toContain('AttachEnergy');
+      // An Active that stays and can't pay its retreat needs next turn's Energy for that: the only one goes on now.
+      const stays = withActive(state, 'player', makeMon(named('Shaymin')));
+      expect(play(withHand(stays, 'player', [grass])).moves).toContain('AttachEnergy');
+      const free = withActive(state, 'player', makeMon(named('Shaymin'), { tools: [named('Air Balloon').id] }));
+      expect(play(withHand(free, 'player', [grass])).moves).not.toContain('AttachEnergy');
     });
 
     it('Poké Pad finds the Basic for an evolution in hand, or for a line not in play (games 60 turn 1, 57 turn 4, 37 turn 2)', () =>

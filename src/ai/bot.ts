@@ -1865,6 +1865,14 @@ function heldOffBench(
     );
   }
   const onto = bench[action.target];
+  // (An Active that stays, can't attack and can't pay its retreat takes next turn's Energy for that: this one gains the turn.)
+  if (
+    active &&
+    !hasEnergyToAttack(state, active) &&
+    retreatCostOf(state, me, active).cost > energyOn(state, active).length &&
+    threatNextTurn(state, me, active) < remainingHp(active, state)
+  )
+    return false;
   return (
     !!onto &&
     !hasEnergyToAttack(state, onto) &&

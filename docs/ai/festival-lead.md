@@ -199,5 +199,29 @@ Each step is 300 paired games against the step before.
   - Result: 45.7% -> 48.7% (+3.0 ± 1.1, 10 won, 1 lost); 41.3% -> 48.7% over both passes. Most other close losses had
     no line (the Dipplins, Seaking or Energy all gone, or too many Supporters in hand for Gladion's).
 
+## Game-by-game fixes vs Mega Lucario and Mega Excadrill (2026-12-22)
+40 games each (seeds 1000+), read from the digest and from every turn that ended with no Do the Wave or Rapid Draw while a
+search card was in hand. Start: 44.0% vs Mega Lucario, 33.7% vs Mega Excadrill (300 games). The first numbers are
+`audit.mjs` on those 40 games (points of win rate, Lucario / Excadrill, 8 or 12 playouts): rough.
+
+| What it does | Audit | Kept |
+|---|---|---|
+| Poké Pad with a Lead Active and a settled Grookey takes the Thwackey before the Dipplin (its Groove finds the Dipplin), and Groove leaves the next Dipplin to a Poké Pad still in hand. Lucario game 36 turn 3 | +0.6 ±1.4 / -0.9 ±0.7 | yes: a card more on the board, flat in numbers |
+| Tried with it: Groove leaves the Thwackey to a Poké Pad in hand | -25, -17, -17, -17 on the plays read | no: the second Groove comes too late in the turn |
+| Goldeen is benched whenever there is room (`keepBenching`); the board kept places for 3 Thwackey. Excadrill games 0 turn 3, 15 turn 4 | +3.1 ±2.5 / 0.0 ±1.8 | yes |
+| Tried for it: Seaking ahead of the third Thwackey on the board | -0.9 ±1.1 / -0.9 ±2.0 | no: Poffin and Poké Pad then took Goldeen over a Grookey |
+| Ultra Ball for a first Lead waits until Poké Pad, Poffin and Bug Catching Set are played. Game 29 turn 2 discarded two of them (-33 to -58 in each audit) | not run alone | yes |
+| Ultra Ball for the Dipplin when the Active Applin has its Energy and 2 or more are Benched. Game 34 turn 3 attacked for 10 instead of 100 | +1.7 ±1.7 (1 play, +67 ±14) / 1 play, not audited | yes |
+| Secret Box takes the Air Balloon when the Active is no Lead and one is Benched. Lucario game 12 turn 3 | 0.0 (1 play) / no play | yes: correct on the board |
+| The hand's only Energy does go to the Bench when the Active survives, can't attack and can't pay its retreat (next turn's Energy pays that): an exception to `holdBenchEnergy` | 0.0 (2 plays) / +0.6 ±1.0 | yes |
+| Groove takes Lillie's with 4 or fewer cards in hand, no Energy and nothing to attack with | -0.3 ±0.3 / +0.9 ±1.0 | no: flat |
+| Lillie's played with the Knock Out covered, unless Gladion's is in hand (against the owner's rule) | +0.6 ±0.6 / +0.3 ±1.2 | switch `festivalLilliesOnKo`, for the owner |
+
+- Result, all kept fixes together (300 paired games each): Mega Lucario 44.0% -> 47.0% (+3.0 ±1.8, 19 won, 10 lost), Mega
+  Excadrill 33.7% -> 35.7% (+2.0 ±1.9, 19 won, 13 lost). Neither is clear on its own. The look-ahead was off.
+- Not a misplay: Shaymin kept Active with an Air Balloon on (Excadrill game 10 turn 7): Jamming Tower was in play.
+- What is left: mostly a Thwackey, Grookey or Goldeen Active with no Energy in hand (71 of the 175 dead turns
+  from turn 3 in the 80 games), short of cards; and a Thwackey Active that can't pay its Retreat Cost of 2.
+
 ## Left for tuning
 Whether Groove waits for Gladion's (the switch), and an Ultra Ball hand bigger than 4 cards. Use the `tuning-method` skill.
