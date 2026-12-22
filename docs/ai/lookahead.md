@@ -132,7 +132,7 @@ and the fallback on the main thread, which it would freeze.
 
 So self-play measures a slightly weaker bot than the one the owner plays. Comparing two versions should mostly hold: the
 look-ahead changed who won in 92 of the 1,200 games above. A rule for the plays it corrects (promotions, Trainers before an
-attack, the Energy or the end of the turn) can gain in self-play and add little live. Hence the confirmation run: a winner is
+attack, the Energy or the end of the turn) can gain in self-play and add little live. Hence the confirmation run, when the owner asks for it: a winner is
 played once more with `replyLookahead` on for both sides, in the baseline and the variant (CLAUDE.md, "Experiment
 switches").
 
