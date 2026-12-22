@@ -81,9 +81,20 @@ export interface Range {
  * Where to count cards. 'remaining' is the opponent's cards that could still matter, in play or not yet seen
  * (see `threatCards`): a card of theirs that is not in it is gone for the rest of the game.
  */
-/** `settled`: the Pokemon in play since before this turn (the ones that can evolve now). */
+/**
+ * `settled`: the Pokemon in play since before this turn (the ones that can evolve now). `prizes`: the bot's own Prize
+ * cards, which it can work out from its list once it has searched its deck.
+ */
 export type Zone =
-  'hand' | 'play' | 'active' | 'bench' | 'discard' | 'deck' | 'remaining' | 'settled';
+  | 'hand'
+  | 'play'
+  | 'active'
+  | 'bench'
+  | 'discard'
+  | 'deck'
+  | 'remaining'
+  | 'settled'
+  | 'prizes';
 
 /** A question about the game, true or false. "me" is the bot and is the default side. */
 export type Condition =
@@ -121,6 +132,8 @@ export type Condition =
   | { koLineNeeds: CardName }
   /** As `lastCardTakesPrizes`, with a copy in the deck counting too (Secret Box can fetch it). */
   | { lastCardFindable: CardName }
+  /** As many of this card are in play or have been Knocked Out this game as `setUpAtMost` allows: no more come down. */
+  | { noMoreOf: CardName }
   /**
    * The Active has Festival Lead and a second attack would take a Prize the first doesn't: two hits Knock Out
    * the Active, or the first Knocks It Out and the second one the Pokemon the opponent promotes (Festival Grounds).
@@ -178,6 +191,8 @@ export type Condition =
   | { canAttack: boolean }
   /** The opponent's main or secondary attacker (by their deck's plan) has HP in the range; true when their plan is unknown. */
   | { opponentMainHp: Range }
+  /** One of the opponent's main attackers (by their deck's plan) is of this type; false when their plan is unknown. */
+  | { opponentMainType: EnergyType }
   /** A copy of this Trainer is in hand and can be played now. */
   | { canPlay: CardName }
   /** The Pokemon's activated Ability can be used now. */
@@ -426,8 +441,11 @@ export interface DeckStrategy {
    * What is already in hand or in play fills its places in the order, so the search moves on to the next.
    */
   evolutionSearch?: CardName[];
-  /** Basics held back from the Bench until `when` holds (or their Ability is `needed`, see `needs.ts`). */
-  benchOnly?: { card: CardName; when?: Condition; needed?: boolean; note?: string }[];
+  /**
+   * Basics held back from the Bench until `when` holds (or their Ability is `needed`, see `needs.ts`). `strict`: not
+   * even benched to keep a lone Active from losing the game to one Knock Out (Slowking's copy targets).
+   */
+  benchOnly?: { card: CardName; when?: Condition; needed?: boolean; strict?: boolean; note?: string }[];
   /** The ideal board by early to mid game, most important first (final forms: their lines are worked out). */
   board?: BoardPiece[];
   /** Pokemon whose Ability puts Energy on the board each turn (Metang's Metal Maker): about 1 from each. */
@@ -576,6 +594,11 @@ export interface DeckStrategy {
    * must take to bench for it: 1 for a deck that aims at a one-hit Knock Out of anything (Dipplin's Do the Wave).
    */
   benchForKnockOut?: { cards: CardName[]; when?: Condition; upTo?: number; minPrizes?: number };
+  /**
+   * Supporters the Knock Out search also plays for the damage they add, their search taking nothing (Ethan's
+   * Adventure: Buddy Blast does 60 more for each one in the discard pile). Tried one at a time, like Kieran.
+   */
+  knockOutSupporters?: CardName[];
   /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
   /** On unless set to false (`withDefaults` in plan.ts). */
   retreatLastPrizes?: boolean;

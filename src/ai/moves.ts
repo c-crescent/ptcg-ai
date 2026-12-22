@@ -16,7 +16,7 @@ import {
 } from '../engine/actions';
 import { isDeadCard } from './fodder';
 import { savedByHealing, threatNextTurn, threatTo } from './threat';
-import { knockOutNow } from './koPlan';
+import { knockOutNow, tradeLineCost } from './koPlan';
 import { tutors } from './tutorLine';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
@@ -981,11 +981,16 @@ export function planPicks(
     const picks: number[] = [];
     const without = cloneState({ ...state, log: [] });
     without.players[me].hand = hand;
+    // Trade draws after it discards: what a discard costs the Knock Out lines its draws may complete counts against it
+    // (see `tradeLineCost`).
+    const lineCost = choice.handler === 'tradeDiscard' ? tradeLineCost(state, me) : null;
+    const lineWeight = (cardId: string) => Math.min(150, 40 * (lineCost?.get(cardId) ?? 0));
     while (picks.length < choice.min && left.length > 0) {
       const scored = left.map((entry) =>
         entry.option.kind === 'hand'
           ? discardScore(without, me, plan, entry.option.cardId) -
-            (keptForStack(without, me, entry.option.cardId) ? 1000 : 0)
+            (keptForStack(without, me, entry.option.cardId) ? 1000 : 0) -
+            lineWeight(entry.option.cardId)
           : -Infinity,
       );
       const best = scored.indexOf(Math.max(...scored));

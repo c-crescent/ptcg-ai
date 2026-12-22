@@ -193,19 +193,27 @@ export function tutorStep(state: GameState, me: PlayerId): Action | null {
 export function tutorPick(state: GameState, me: PlayerId): number | null {
   if (!isTutor(state, me)) return null;
   const none = applyAction(state, { type: 'ResolveSearch', player: me, picks: [] });
-  if (none === state) return null;
-  const depth = Math.min(DEPTH - 1, tutors(none, me).length);
-  let best = reach(none, me, depth, '');
+  // (A search that must take a card, Recon Directive's 1 of the top 2: the picks are weighed against each other. It
+  // took Buddy-Buddy Poffin over the Brave Bangle that Knocked Out a Cynthia's Garchomp ex, Cynthia's Garchomp game
+  // 284 turn 11.)
+  const must = none === state;
+  // (`reach` stops by itself when no tutor is left.)
+  const depth = must ? DEPTH - 1 : Math.min(DEPTH - 1, tutors(none, me).length);
+  let best = must ? -Infinity : reach(none, me, depth, '');
+  let worst = Infinity;
   let pick: number | null = null;
   for (const { name, index } of picks(state, me)) {
     const next = applyAction(state, { type: 'ResolveSearch', player: me, picks: [index] });
     if (next === state || next.pendingSearch || next.pendingChoice) continue;
     const value = reach(next, me, depth, name);
+    worst = Math.min(worst, value);
     if (value > best) {
       best = value;
       pick = index;
     }
   }
-  return pick;
+  // (When one must be taken, only a pick worth more than another is chosen: of picks worth the same, the plan's
+  // preferences choose.)
+  return must && best <= worst ? null : pick;
 }
 

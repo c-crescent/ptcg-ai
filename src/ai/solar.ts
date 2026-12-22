@@ -19,7 +19,7 @@ import { bestLine } from './koPlan';
 import { planFor } from './plan';
 import { attackOutcome } from './outcome';
 import { usableAttacks } from './situation';
-import { threatTo } from './threat';
+import { oneShotComing, threatTo } from './threat';
 
 /**
  * Mega Venusaur ex's Solar Transfer, as the user described it (2026-12-08): the attacker of the turn gets just the
@@ -45,11 +45,6 @@ const OGERPON = 'Teal Mask Ogerpon ex';
 const isGrass = (id: string) => isBasicEnergyOfType(id, 'Grass');
 /** The Pokemon that hold the Energy spread when Venusaur isn't safe to bank on. */
 const SPREAD_ON = [OGERPON, 'Tapu Bulu', 'Regigigas'];
-/**
- * The attackers that can Knock Out Mega Venusaur ex in one hit: Fire main attackers (its Weakness; Ethan's
- * Typhlosion's Buddy Blast) and Team Rocket's Honchkrow (Rocket Feathers). Add a deck's attacker here to treat it so.
- */
-const ONE_SHOTS = ["Ethan's Typhlosion", "Team Rocket's Honchkrow"];
 /**
  * The cards a hand attacker's hand (Alakazam's) usually gains by its attack next turn: the draw, Psychic Draw and Run
  * Away Draw. Alakazam game 9, turn 6: a hand of 13 was 19 when Powerful Hand took the Active Venusaur and its 10 Grass.
@@ -130,8 +125,8 @@ function canRetreatNow(state: GameState, me: PlayerId): boolean {
  * Knocked Out by Resentful Refrain after a turn that played its hand down.
  */
 function oneShotLooms(state: GameState, me: PlayerId, venusaurs: PokemonInPlay[]): boolean {
+  if (oneShotComing(state, me)) return true;
   const names = threatCards(state, me).map((card) => card.name);
-  if (names.some((name) => ONE_SHOTS.includes(name))) return true;
   const theirs = inPlay(state, other(me));
   // Resentful Refrain: 50 for each card in the bot's hand, from a Froslass in play or a Snorunt that evolves into one.
   const froslass =

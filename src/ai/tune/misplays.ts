@@ -1,9 +1,11 @@
 import { applyAction, canAttachEnergy, canPlayTrainer, type Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
 import { remainingHp } from '../../engine/damage';
-import type { GameState, PlayerId } from '../../engine/types';
+import { estimateAttackDamage } from '../../engine/effects';
+import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, greedyAction } from '../bot';
 import { purposesOf } from '../situation';
+import { threatNextTurn } from '../threat';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
 import { createInitialState } from '../../engine/actions';
 
@@ -23,7 +25,8 @@ export const KINDS = {
   overkill: { weight: 3, about: 'damage put on a Pokemon already at 0 HP' },
   idleRetreat: {
     weight: 2,
-    about: 'paid Energy to retreat, then ended the turn without attacking',
+    about:
+      "paid Energy to retreat, ended the turn without attacking, and the opponent's next turn couldn't have Knocked Out the Pokemon that left",
   },
   gustNoPrize: { weight: 2, about: "played a gust (Boss's Orders...) and took no Prize that turn" },
   searchedThenDiscarded: { weight: 2, about: 'discarded a card it searched for the same turn' },
@@ -125,7 +128,28 @@ export function scanGame(
   let turnStart = 0;
   let turnKey = '';
   let searched: string[] = [];
-  let paidRetreat = -1; // the move of a retreat this turn that cost Energy
+  // A retreat this turn that cost Energy: its move, and the Pokemon that went to the Bench.
+  let paidRetreat: { move: number; id: string } | null = null;
+  // Such a retreat with no attack after it, judged at the end of the opponent's next turn: a pivot that shelters a
+  // Pokemon (Kadabra behind a Dunsparce, to evolve next turn) is not flagged, so it is flagged only when the
+  // Pokemon that left the Active Spot was in no danger, both by the threat model at the end of the turn and by the
+  // attack the opponent actually made next (Solar Transfer can power an Ogerpon the threat model counts as short).
+  let idle: (Omit<Flag, 'kind' | 'detail'> & { id: string; name: string; danger: boolean }) | null =
+    null;
+  const settleIdle = () => {
+    if (idle && !idle.danger) {
+      const { move, turnStart: start, turn, player, name } = idle;
+      flags.push({
+        kind: 'idleRetreat',
+        move,
+        turnStart: start,
+        turn,
+        player,
+        detail: `${name} was in no danger`,
+      });
+    }
+    idle = null;
+  };
   // A gust played this turn: flagged when the turn passes with no Prize taken.
   let gust: { at: Omit<Flag, 'kind' | 'detail'>; card: string; prizes: number } | null = null;
   const settleGust = () => {
@@ -144,8 +168,9 @@ export function scanGame(
       turnKey = key;
       turnStart = m;
       searched = [];
-      paidRetreat = -1;
+      paidRetreat = null;
       settleGust();
+      if (idle && state.turn === idle.player) settleIdle();
     }
     const p = action.player;
     const mine = state.phase === 'main' && p === state.turn && watch(p);
@@ -177,8 +202,18 @@ export function scanGame(
       }
       if (action.type === 'EndTurn' && attacks.length && !(best && best.prizes > 0))
         flag('passWithAttack', m, p, `could use ${attacks.map((a) => a.name).join(', ')}`);
-      if (action.type === 'EndTurn' && paidRetreat >= 0)
-        flag('idleRetreat', paidRetreat, p, `no attack after it (the turn ended at move ${m})`);
+      const left: PokemonInPlay | null | undefined =
+        paidRetreat && state.players[p].bench.find((x) => x.instanceId === paidRetreat!.id);
+      if (action.type === 'EndTurn' && paidRetreat && left)
+        idle = {
+          move: paidRetreat.move,
+          turnStart,
+          turn: state.turnNumber,
+          player: p,
+          id: left.instanceId,
+          name: left.card.name,
+          danger: threatNextTurn(state, p, left) >= remainingHp(left, state),
+        };
       if (!state.turnFlags.energyAttached) {
         const energy = energyCouldGo(state, p);
         if (energy) flag('noAttachment', m, p, `${energy} in hand`);
@@ -203,6 +238,26 @@ export function scanGame(
     if (mine && action.type === 'ResolveSearch' && state.pendingSearch?.destination === 'hand')
       for (const i of action.picks) searched.push(CARD_DB[state.players[p].deck[i]]?.name ?? '?');
 
+    if (idle && action.type === 'Attack' && p === opponentOf(idle.player) && p === state.turn) {
+      const mineNow = state.players[idle.player];
+      const left = [mineNow.active, ...mineNow.bench].find((x) => x?.instanceId === idle!.id);
+      const source =
+        action.benchSource === undefined
+          ? state.players[p].active
+          : state.players[p].bench[action.benchSource];
+      const attack = source?.card.attacks?.[action.attackIndex];
+      if (left && source && attack) {
+        const board = {
+          ...state,
+          players: { ...state.players, [idle.player]: { ...mineNow, active: left } },
+        };
+        if (
+          estimateAttackDamage(board, p, { attack, source }, 'active') >= remainingHp(left, state)
+        )
+          idle.danger = true;
+      }
+    }
+
     const before = state;
     const next = applyAction(state, action);
     if (next === state)
@@ -213,10 +268,10 @@ export function scanGame(
 
     if (mine && action.type === 'Retreat') {
       const was = before.players[p].active?.energyCards.length ?? 0;
-      const moved = state.players[p].bench.find(
+      const moved: PokemonInPlay | undefined = state.players[p].bench.find(
         (x) => x.instanceId === before.players[p].active?.instanceId,
       );
-      if (moved && moved.energyCards.length < was) paidRetreat = m;
+      if (moved && moved.energyCards.length < was) paidRetreat = { move: m, id: moved.instanceId };
     }
     if (mine && action.type === 'ResolveChoice') {
       for (const card of handToDiscard(before, state, p)) {
@@ -242,6 +297,7 @@ export function scanGame(
     }
   }
   settleGust();
+  if (state.phase !== 'game-over') settleIdle();
 
   if (state.phase === 'game-over' && state.winner) {
     const loser = opponentOf(state.winner);

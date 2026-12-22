@@ -64,6 +64,26 @@ const zoruaWaiting: Condition = {
   })),
 };
 
+/** Cyrano in hand during setup, with Zoroark ex still to fetch: next turn it takes one for every Zorua. */
+const cyranoWaiting: Condition = {
+  all: [
+    { settingUp: true },
+    { count: 'Cyrano', in: 'hand', min: 1 },
+    { count: "N's Zoroark ex", in: 'play', max: 2 },
+    { count: "N's Zoroark ex", in: 'deck', min: 1 },
+  ],
+};
+
+/** Cyrano waits in hand and the board has room for one more Zorua line: a search finds the Zorua. */
+const cyranoBallZorua: Condition = {
+  all: [
+    cyranoWaiting,
+    { benchHasRoom: true },
+    { count: "N's Zorua", in: 'deck' },
+    { count: ["N's Zorua", "N's Zoroark ex"], in: 'play', max: 2 },
+  ],
+};
+
 /** An opposing Alakazam (Powerful Hand: damage by the cards in their hand) and a big hand to fuel it. (7+ cards: +7.0 ± 1.9 against Alakazam;
  * 5+: +6.7, 9+: see the deck doc) */
 const handAttackerLoaded: Condition = {
@@ -257,20 +277,23 @@ export const nZoroark: DeckStrategy = {
       when: { count: {}, in: 'deck', min: 5 },
       note: 'Trade only while the deck holds enough cards',
     },
-    // Never for nothing: only while the deck still holds a Basic of 70 HP or less (Zorua, Budew), and only while fewer
-    // than 3 Zorua lines are out (extra Zorua on the Bench are Prizes for Phantom Dive's spread;
-    // measured with the switch zoroPoffinCap).
+    // Never for nothing: only while the deck still holds a Zorua (Budew is never benched: zd-s0 game 30, all three
+    // Zorua prized, played two Poffins that found nothing), and only while fewer than 3 Zorua lines are out (extra
+    // Zorua on the Bench are Prizes for Phantom Dive's spread; measured with the switch zoroPoffinCap).
     {
       card: 'Buddy-Buddy Poffin',
       use: 'only',
       when: {
         all: [
           { benchHasRoom: true },
-          { count: { kind: 'Basic Pokemon', hp: { max: 70 } }, in: 'deck' },
+          { count: "N's Zorua", in: 'deck' },
           { count: ["N's Zorua", "N's Zoroark ex"], in: 'play', max: 2 },
         ],
       },
     },
+    // Cyrano waits in hand: Ultra Ball finds one more Zorua (so Cyrano takes one more Zoroark ex next turn), paying
+    // with anything the plan doesn't keep (zd-s0 game 36, turn 1: held for want of spare cards, then Items locked).
+    { card: 'Ultra Ball', use: 'prefer', when: cyranoBallZorua },
     // The user: Watchtower early against Colorless Ability decks, but not while Meowth ex still has a Supporter
     // to fetch this turn. Against a deck that relies on them, as early as possible: first in the turn, after the
     // Red Card below when there is one, before a Judge (which shuffles it away) (their new hand can't dig with Abilities).
@@ -455,7 +478,13 @@ export const nZoroark: DeckStrategy = {
           ],
         },
       },
-      { card: "N's Zoroark ex", first: true, when: zoruaWaiting },
+      // Cyrano waits in hand: it takes a Zoroark ex for every Zorua, so a search finds one more Zorua.
+      { card: "N's Zorua", first: true, when: cyranoBallZorua },
+      {
+        card: "N's Zoroark ex",
+        first: true,
+        when: { all: [zoruaWaiting, { not: cyranoWaiting }] },
+      },
       // No Lillie's Determination for turn 2: Meowth ex (Last-Ditch Catch) fetches it.
       {
         card: 'Meowth ex',
@@ -498,6 +527,7 @@ export const nZoroark: DeckStrategy = {
             when: {
               all: [
                 { benchHasRoom: true },
+                { count: "N's Zorua", in: 'deck' },
                 { count: ["N's Zorua", "N's Zoroark ex"], in: 'play', max: 2 },
               ],
             },
@@ -529,6 +559,9 @@ export const nZoroark: DeckStrategy = {
       },
       { card: "Lillie's Determination", from: ['Meowth ex'], when: { settingUp: true } },
       { card: "Boss's Orders", from: ['Meowth ex'] },
+      // Budew is never benched (only a starting Active): a search never takes it (zd-s0 game 23: Poké Pad took it over
+      // N's Zekrom, and Secret Box discarded it).
+      { card: 'Budew', upTo: 0 },
     ],
     // Kept through discards while setting up: the Zoroark ex a Zorua waits for, and one Lillie's Determination.
     keep: [
@@ -575,6 +608,9 @@ export const nZoroark: DeckStrategy = {
           all: [{ settingUp: true }, { count: "Lillie's Determination", in: 'hand', max: 1 }],
         },
       },
+      // The user's setup Supporter: Cyrano takes a Zoroark ex for every Zorua (zd-s0 game 36, turn 1: Ultra Ball
+      // discarded it for one Zoroark ex).
+      { card: 'Cyrano', when: cyranoWaiting },
     ],
     // The user's Trade order: Darkness Energy (mind the N's PP Ups left), extra Stadiums, spent Poffins and Balls.
     discard: [

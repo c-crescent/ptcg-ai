@@ -10,10 +10,10 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
-import { chooseAction, chooseChoiceAction, choosePromotion } from './bot';
+import { actingPlayer, chooseAction, chooseChoiceAction, choosePromotion } from './bot';
 import { applyAction } from '../engine/actions';
 import { setSwitches } from './exp';
-import { bestLine, routeChoice } from './koPlan';
+import { bestLine, lineMove, routeChoice } from './koPlan';
 import { abilityNeeded, mayBench } from './needs';
 import { unseenCards } from './knowledge';
 import {
@@ -94,6 +94,47 @@ describe('prize map', () => {
     // Lucario's Mega Brave does 270: the 2-Prize Active has 270 HP left, the benched one 100.
     const state = game(mon(LUCARIO, 2), [], dummy(900, 2), [dummy(100, 2)], [BOSS], 2);
     expect(bestLine(state, 'bot')).toMatchObject({ prizes: 2, gust: 0, source: 'boss' });
+  });
+
+  it('plays Wondrous Patch in a line, and the line up to a Boss drawn on the way (Alakazam Dudunsparce seed 138)', () => {
+    // Wondrous Patch, then Enriching Energy to retreat the Kadabra (it draws the Boss's Orders on top of the deck),
+    // then the gust for Full Moon Rondo: the bot played a Boss's Orders it didn't have yet. With one Energy and one
+    // Psychic Pokemon Patch asks nothing; with two of each it asks both.
+    const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
+    const [patch, enriching, psychic] = [
+      'Wondrous Patch',
+      'Enriching Energy',
+      'Psychic Energy',
+    ].map(named);
+    for (const two of [false, true]) {
+      const bench = [makeMon(CARD_DB['JTG-56'], { energyCards: [psychic] })];
+      if (two) bench.push(makeMon(CARD_DB['MEG-54']));
+      let state = game(
+        makeMon(CARD_DB['MEG-55']),
+        bench,
+        dummy(900, 2),
+        [dummy(60, 2)],
+        [patch, enriching],
+        2,
+      );
+      state.players.bot.discard = two ? [psychic, psychic] : [psychic];
+      state.players.bot.deck = [
+        BOSS,
+        ...state.players.bot.deck.filter((id) => CARD_DB[id].name !== "Boss's Orders"),
+      ];
+      expect(bestLine(state, 'bot'), `two: ${two}`).toMatchObject({
+        prizes: 2,
+        gust: 0,
+        source: 'boss',
+      });
+      expect(lineMove(state, 'bot'), `two: ${two}`).toMatchObject({
+        type: 'UseTrainer',
+        cardId: patch,
+      });
+      for (let step = 0; step < 20 && state.phase !== 'game-over'; step += 1)
+        state = applyAction(state, chooseAction(state, actingPlayer(state)));
+      expect(state.winner, `two: ${two}`).toBe('bot');
+    }
   });
 
   it('does not spend the gust when the Active is the easier of the two', () => {

@@ -3,7 +3,7 @@ import BotWorker from '../ai/bot.worker?worker';
 import type { OthersRequest } from '../ai/bot.worker';
 import { useGameStore } from '../store/gameStore';
 import {
-  champion, createTournament, playerMatch, recordGame, simulateOthers,
+  champion, createTournament, firstChooser, playerMatch, recordGame, simulateOthers,
   type BestOf, type PoolDeck, type Tournament,
 } from './bracket';
 
@@ -69,7 +69,8 @@ export const useTournamentStore = create<TournamentStore>((set, get) => ({
     if (!t || !next || get().simulating) return;
     const me = t.entrants.find((e) => e.isPlayer)!;
     const opp = t.entrants[next.match.a === me.id ? next.match.b : next.match.a];
-    useGameStore.getState().startBattle(me.cards, opp.cards, opp.name, me.name);
+    // In a match's later games the loser of the last one chooses who goes first, in place of the coin flip.
+    useGameStore.getState().startBattle(me.cards, opp.cards, opp.name, me.name, firstChooser(next.match, me.id));
     set({
       active: { round: next.round, index: next.index, battle: useGameStore.getState().battleDecks },
       finished: null,

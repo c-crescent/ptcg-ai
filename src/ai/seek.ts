@@ -29,6 +29,7 @@ import {
   knownTopCards,
   type Outcome,
 } from './outcome';
+import { holds } from './conditions';
 import { growsInto, planFor, preEvolutions } from './plan';
 import { usableAttacks } from './situation';
 
@@ -134,13 +135,43 @@ function academy(state: GameState, me: PlayerId): Action | null {
 
 /** The cards a stack is built from: kept in hand through discards (Secret Box, Ultra Ball) while Slowking stacks. */
 export function keptForStack(state: GameState, me: PlayerId, cardId: string): boolean {
-  if (!canSeek(state, me)) return false;
-  const name = CARD_DB[cardId].name;
-  // The Energy the Seek still waits for (game 6 threw its only Telepathic to Ultra Ball one Seek from the game).
   const free = { ...state, pendingSearch: null, pendingChoice: null };
-  if (CARD_DB[cardId].supertype === 'Energy' && !state.turnFlags.energyAttached && !seekIndex(free, me))
-    return true;
-  return [ACADEMY, 'Poké Pad', 'Ultra Ball', 'Night Stretcher', CIPHER, ...TARGETS].includes(name);
+  const pieces = [
+    ACADEMY,
+    'Poké Pad',
+    'Ultra Ball',
+    'Night Stretcher',
+    CIPHER,
+    'Meowth ex',
+    ...TARGETS,
+  ];
+  const name = CARD_DB[cardId].name;
+  const energy = CARD_DB[cardId].supertype === 'Energy' && !state.turnFlags.energyAttached;
+  // Also for the Slowking that Ultra Ball fetches to Seek this turn (`kingNow`): game 86 of slk-drg-on discarded the
+  // Psychic Energy, and game 5 of slk-luc-d the Meowth ex that was to fetch Ciphermaniac's.
+  if (!canSeek(state, me))
+    return (energy || pieces.includes(name)) && kingSpot(free, me, null) !== null;
+  // The Energy the Seek still waits for (game 6 threw its only Telepathic to Ultra Ball one Seek from the game).
+  if (energy && !seekIndex(free, me)) return true;
+  return pieces.includes(name);
+}
+
+/** Cards each search discards from the hand as its cost. */
+const DISCARDS: Record<string, number> = { 'Ultra Ball': 2, 'Secret Box': 3 };
+
+/**
+ * Playing this card leaves an Energy in hand for Seek Inspiration when the Active Slowking still needs the turn's
+ * attachment (the discards keep Energy while they can, `keptForStack`). Game 171 of slk-luc-d played Secret Box early
+ * with 3 other cards in hand, and it took the Boomerang Energy the Seek was waiting for.
+ */
+function keepsEnergy(state: GameState, me: PlayerId, cardId: string): boolean {
+  const discards = DISCARDS[CARD_DB[cardId].name] ?? 0;
+  const free = { ...state, pendingSearch: null, pendingChoice: null };
+  if (discards === 0 || seekIndex(free, me) || state.turnFlags.energyAttached) return true;
+  const others = state.players[me].hand.slice();
+  others.splice(others.indexOf(cardId), 1);
+  const energy = others.filter((id) => CARD_DB[id].supertype === 'Energy').length;
+  return energy > discards - (others.length - energy);
 }
 
 /** The first move toward stacking this target, or null when it can't be reached this turn. */
@@ -161,7 +192,74 @@ function route(state: GameState, me: PlayerId, target: Target): Action | null {
     const cipher = play(CIPHER);
     if (cipher) return cipher;
   }
-  return boxRoute(state, me, target);
+  return boxRoute(state, me, target) ?? meowthRoute(state, me, target);
+}
+
+/**
+ * Meowth ex's Last-Ditch Catch can still fetch Ciphermaniac's this turn: no Supporter played, none in hand, the
+ * Ability unused, room on the Bench.
+ */
+function catchReady(state: GameState, me: PlayerId): boolean {
+  const side = state.players[me];
+  return (
+    !state.turnFlags.supporterPlayed &&
+    !state.turnFlags.abilitiesUsed.includes('group:Last-Ditch') &&
+    side.bench.length < side.benchLimit &&
+    !side.hand.some((id) => CARD_DB[id].name === CIPHER) &&
+    side.deck.some((id) => CARD_DB[id].name === CIPHER)
+  );
+}
+
+/**
+ * The user: Meowth ex only for a Supporter the Knock Out needs. A copy target in the deck that Knocks Out, with no
+ * Ciphermaniac's in hand: Meowth ex (from the hand, else Ultra Ball for it) fetches it. Games 86 and 244 of slk-hon-b
+ * played Lillie's on turn 2 with Meowth ex in hand and Kyurem in the deck, and stacked nothing.
+ */
+function meowthRoute(state: GameState, me: PlayerId, target: Target): Action | null {
+  if (target.zone !== 'deck' || target.outcome.prizes < 1 || !catchReady(state, me)) return null;
+  const side = state.players[me];
+  const meowth = side.hand.find((id) => CARD_DB[id].name === 'Meowth ex');
+  if (meowth) return { type: 'PlayBasicToBench', player: me, cardId: meowth };
+  const isMeowth = (id: string) => CARD_DB[id].name === 'Meowth ex';
+  // Night Stretcher (no discards) for the one in the discard pile (games 239 of slk-exc-c and 265 of slk-luc-d),
+  // else Ultra Ball.
+  const stretcher = inHand(state, me, 'Night Stretcher');
+  if (stretcher && side.discard.some(isMeowth))
+    return { type: 'UseTrainer', player: me, cardId: stretcher };
+  const ball = inHand(state, me, 'Ultra Ball');
+  if (ball && side.hand.length >= 3 && side.deck.some(isMeowth))
+    return { type: 'UseTrainer', player: me, cardId: ball };
+  return null;
+}
+
+/**
+ * The last open Bench spot is kept for the Meowth ex this turn's stack fetches Ciphermaniac's with (`meowthRoute`):
+ * game 239 of slk-exc-c benched Mega Kangaskhan ex into it, and Seek Inspiration copied nothing.
+ */
+export function benchKeptForStack(state: GameState, me: PlayerId): boolean {
+  const side = state.players[me];
+  if (side.bench.length !== side.benchLimit - 1) return false;
+  const plan = stackPlan(state, me);
+  if (!plan) return false;
+  const meowth = meowthRoute(state, me, plan.target);
+  return !!meowth && JSON.stringify(meowth) === JSON.stringify(plan.move);
+}
+
+/** Meowth ex is what this turn's stack fetches first (`meowthRoute`), from the deck or the discard pile. */
+function meowthWanted(
+  state: GameState,
+  me: PlayerId,
+  source: 'Ultra Ball' | 'Night Stretcher',
+): boolean {
+  if (!canSeek(state, me) || !catchReady(state, me)) return false;
+  // (With Academy at Night, Ultra Ball takes the copy target itself, and so does a Poké Pad or Ultra Ball in hand.)
+  const viaAcademy = academy(state, me);
+  if (
+    viaAcademy &&
+    (source === 'Ultra Ball' || inHand(state, me, 'Poké Pad') || inHand(state, me, 'Ultra Ball'))
+  )
+    return false;
+  return targets(state, me, ['deck']).some((t) => t.outcome.prizes >= 1);
 }
 
 /** What Secret Box takes for the stack: by kind, the cards wanted first (the rest as the search offers). */
@@ -186,7 +284,9 @@ function boxRoute(state: GameState, me: PlayerId, target: Target): Action | null
     const id = side.deck.find((c) => names.includes(CARD_DB[c].name) && c !== target.cardId);
     return id ? [id] : [];
   });
-  const hand = side.hand.filter((id) => id !== box).concat(fetched);
+  const hand = side.hand.slice();
+  hand.splice(hand.indexOf(box), 1);
+  hand.push(...fetched);
   const after = { ...state, players: { ...state.players, [me]: { ...side, hand } } };
   // (Secret Box's own route is not tried again: one Secret Box a turn is enough to look at.)
   const viaAcademy = academy(after, me);
@@ -235,7 +335,10 @@ function swapIn(state: GameState, me: PlayerId, slot: number): GameState {
   const side = state.players[me];
   const bench = side.bench.slice();
   bench[slot] = side.active!;
-  return { ...state, players: { ...state.players, [me]: { ...side, active: side.bench[slot], bench } } };
+  return {
+    ...state,
+    players: { ...state.players, [me]: { ...side, active: side.bench[slot], bench } },
+  };
 }
 
 /** The Energy cards in hand that attach without touching the deck (Telepathic's search shuffles it), best first. */
@@ -245,7 +348,10 @@ function quietEnergy(state: GameState, me: PlayerId): string[] {
   const order = ['Boomerang Energy', 'Psychic Energy'];
   const rank = (id: string) => (order.indexOf(CARD_DB[id].name) + 3) % 3;
   return state.players[me].hand
-    .filter((id) => CARD_DB[id].supertype === 'Energy' && CARD_DB[id].name !== 'Telepathic Psychic Energy')
+    .filter(
+      (id) =>
+        CARD_DB[id].supertype === 'Energy' && CARD_DB[id].name !== 'Telepathic Psychic Energy',
+    )
     .sort((a, b) => rank(a) - rank(b));
 }
 
@@ -287,7 +393,11 @@ export function seekStacked(state: GameState, me: PlayerId): Action | null {
     if (pokemon.card.name !== 'Slowking') continue;
     if (spot === 'active') {
       const seek = seekIndex(state, me);
-      if (seek) return glassFirst(state, me) ?? { type: 'Attack', player: me, attackIndex: seek.index };
+      if (seek)
+        return (
+          glassFirst(state, me) ??
+          benchLineAttach(state, me) ?? { type: 'Attack', player: me, attackIndex: seek.index }
+        );
       return readyAttach(state, me, 'active');
     }
     if (seekIndex(swapIn(state, me, spot), me)) {
@@ -298,6 +408,34 @@ export function seekStacked(state: GameState, me: PlayerId): Action | null {
     const attach = readyAttach(state, me, spot);
     if (attach) return attach;
   }
+  return null;
+}
+
+/**
+ * The turn's attachment, before a stacked Seek Inspiration that doesn't need it: a Psychic (then Boomerang) Energy onto
+ * a Benched Slowking, else a Slowpoke, short of Seek's 2 Energy. It doesn't touch the deck (Telepathic's search would
+ * shuffle the stack away). Game 21 of slk-exc0 copied Thunder Raid with a Psychic in hand and two bare Benched Slowpoke.
+ */
+function benchLineAttach(state: GameState, me: PlayerId): Action | null {
+  if (state.turnFlags.energyAttached) return null;
+  const side = state.players[me];
+  const energy = quietEnergy(state, me).sort(
+    (a, b) =>
+      Number(CARD_DB[b].name === 'Psychic Energy') - Number(CARD_DB[a].name === 'Psychic Energy'),
+  );
+  const line = side.bench
+    .map((p, slot) => ({ p, slot }))
+    .filter(({ p }) => ['Slowking', 'Slowpoke'].includes(p.card.name) && p.energyCards.length < 2)
+    .sort(
+      (a, b) =>
+        Number(b.p.card.name === 'Slowking') - Number(a.p.card.name === 'Slowking') ||
+        b.p.energyCards.length - a.p.energyCards.length,
+    );
+  for (const cardId of energy)
+    for (const { slot } of line) {
+      const attach: Action = { type: 'AttachEnergy', player: me, cardId, target: slot };
+      if (applyAction(state, attach) !== state) return attach;
+    }
   return null;
 }
 
@@ -337,7 +475,15 @@ export function stackBeatsAttach(state: GameState, me: PlayerId, cardId: string)
  * in hand. `undefined` leaves the attachment as it was. Game 6 put a third Energy (Telepathic) onto a Slowking that
  * could Seek, lost it to Thunder Raid with the Boomerang still in hand, and was one Seek short of the last Prize.
  */
-export function seekAttach(state: GameState, me: PlayerId, made: Action | null): Action | null | undefined {
+export function seekAttach(
+  state: GameState,
+  me: PlayerId,
+  made: Action | null,
+): Action | null | undefined {
+  if (made?.type === 'AttachEnergy') {
+    const ready = seekReady(state, me, made);
+    if (ready) return ready;
+  }
   if (made?.type !== 'AttachEnergy' || made.target !== 'active') return undefined;
   if (!isSlowkingActive(state, me) || !seekIndex(state, me)) return undefined;
   const top = knownTop(state, me);
@@ -364,6 +510,25 @@ export function seekAttach(state: GameState, me: PlayerId, made: Action | null):
     if (applyAction(state, attach) !== state) return attach;
   }
   return null;
+}
+
+/**
+ * The Energy that lets the Active Slowking Seek Inspiration into this turn's stack, instead of one that doesn't. Game
+ * 241 of slk-exc-c had a Slowking with a Boomerang Energy, Psychic and Boomerang in hand and Kyurem to stack: the
+ * plan's Boomerang (2 Colorless, no Seek) was moved to the Bench as the Active was doomed, and nothing attacked.
+ */
+function seekReady(
+  state: GameState,
+  me: PlayerId,
+  made: Action & { type: 'AttachEnergy' },
+): Action | null {
+  if (!isSlowkingActive(state, me) || seekIndex(state, me)) return null;
+  if (made.target === 'active' && seekIndex(applyAction(state, made), me)) return null;
+  const attach = readyAttach(state, me, 'active');
+  if (!attach) return null;
+  const after = applyAction(state, attach);
+  const top = knownTop(after, me);
+  return (top && isTarget(top)) || stackPlan(after, me) ? attach : null;
 }
 
 /** An Energy from the hand that lets the Slowking at this spot Seek Inspiration (from the Active Spot). */
@@ -394,7 +559,8 @@ const isSlowkingIn = (side: GameState['players'][PlayerId]): boolean =>
 
 function setupPlan(state: GameState, me: PlayerId, played = false): Setup | null {
   const side = state.players[me];
-  if (state.turn !== me || state.turnFlags.attacked || !side.active || side.deck.length < 4) return null;
+  if (state.turn !== me || state.turnFlags.attacked || !side.active || side.deck.length < 4)
+    return null;
   if (!played && (state.turnFlags.supporterPlayed || !inHand(state, me, CIPHER))) return null;
   // A target under the card drawn next turn is already set up. One on top, with no Seek this turn, is only drawn
   // next turn: stacked again (game 201: Ciphermaniac's held while the top Kyurem went to the hand).
@@ -408,9 +574,14 @@ function setupPlan(state: GameState, me: PlayerId, played = false): Setup | null
   // but not over a Lillie's in hand (its 8 cards won 13 of those 23 games, the stack 10).
   const held = side.hand.find((id) => CARD_DB[id].name === 'Slowking');
   const drawKing = !held && !isSlowkingIn(side) && !inHand(state, me, "Lillie's Determination");
-  const king = held ?? (drawKing ? side.deck.find((id) => CARD_DB[id].name === 'Slowking') : undefined);
+  const king =
+    held ?? (drawKing ? side.deck.find((id) => CARD_DB[id].name === 'Slowking') : undefined);
   const asKing = (p: PokemonInPlay): PokemonInPlay | null =>
-    p.card.name === 'Slowking' ? p : p.card.name === 'Slowpoke' && king ? { ...p, card: CARD_DB[king] } : null;
+    p.card.name === 'Slowking'
+      ? p
+      : p.card.name === 'Slowpoke' && king
+        ? { ...p, card: CARD_DB[king] }
+        : null;
   const slots: GameState[] = [];
   const kingActive = asKing(side.active);
   if (kingActive) {
@@ -421,22 +592,32 @@ function setupPlan(state: GameState, me: PlayerId, played = false): Setup | null
       if (!as) return;
       const bench = side.bench.slice();
       bench[slot] = as;
-      slots.push(swapIn({ ...state, players: { ...state.players, [me]: { ...side, bench } } }, me, slot));
+      slots.push(
+        swapIn({ ...state, players: { ...state.players, [me]: { ...side, bench } } }, me, slot),
+      );
     });
   }
   let short: number | null = null;
   for (const at of slots) {
-    const free = { ...at, pendingSearch: null, turnFlags: { ...at.turnFlags, energyAttached: false } };
+    const free = {
+      ...at,
+      pendingSearch: null,
+      turnFlags: { ...at.turnFlags, energyAttached: false },
+    };
     if (seekIndex(free, me)) short = 0;
     else if (short === null && energyCard) {
       const mine = free.players[me];
       const active = { ...mine.active!, energyCards: [...mine.active!.energyCards, energyCard] };
-      if (seekIndex({ ...free, players: { ...free.players, [me]: { ...mine, active } } }, me)) short = 1;
+      if (seekIndex({ ...free, players: { ...free.players, [me]: { ...mine, active } } }, me))
+        short = 1;
     }
   }
   if (short === null) return null;
   if (drawKing && short === 1 && !handEnergy) return null;
-  const [target] = targets({ ...state, pendingSearch: null }, me, ['deck'], { prizes: 0, damage: 0 });
+  const [target] = targets({ ...state, pendingSearch: null }, me, ['deck'], {
+    prizes: 0,
+    damage: 0,
+  });
   if (!target) return null;
   const draw = drawKing
     ? ['Slowking']
@@ -461,9 +642,13 @@ function patched(state: GameState, me: PlayerId, slot: number): GameState | null
   const patch = inHand(state, me, 'Wondrous Patch');
   if (!patch || !canPlayTrainer(state, me, patch)) return null;
   const asked = applyAction(state, { type: 'UseTrainer', player: me, cardId: patch });
-  if (asked.pendingChoice?.handler !== 'wondrousPatchEnergy') return null;
-  const chosen = applyAction(asked, { type: 'ResolveChoice', player: me, picks: [0] });
-  const target = chosen.pendingChoice?.options.findIndex((o) => o.kind === 'pokemon' && o.slot === slot) ?? -1;
+  // (With one Psychic Energy in the discard pile the Energy isn't asked for: game 93 of slk-drg-on.)
+  const chosen =
+    asked.pendingChoice?.handler === 'wondrousPatchEnergy'
+      ? applyAction(asked, { type: 'ResolveChoice', player: me, picks: [0] })
+      : asked;
+  const target =
+    chosen.pendingChoice?.options.findIndex((o) => o.kind === 'pokemon' && o.slot === slot) ?? -1;
   if (chosen.pendingChoice?.handler !== 'attachFromDiscard' || target < 0) return null;
   const done = applyAction(chosen, { type: 'ResolveChoice', player: me, picks: [target] });
   return done.pendingChoice || done.pendingSearch ? null : done;
@@ -502,7 +687,11 @@ function surferPlan(state: GameState, me: PlayerId, played = false): SurferPlan 
     if (attach && works(applyAction(state, attach), slot)) return { slot, prep: attach };
     const withPatch = patched(state, me, slot);
     if (!withPatch) continue;
-    const patch: Action = { type: 'UseTrainer', player: me, cardId: inHand(state, me, 'Wondrous Patch')! };
+    const patch: Action = {
+      type: 'UseTrainer',
+      player: me,
+      cardId: inHand(state, me, 'Wondrous Patch')!,
+    };
     if (works(withPatch, slot)) return { slot, prep: patch };
     const then = readyAttach(withPatch, me, slot);
     if (then && works(applyAction(withPatch, then), slot)) return { slot, prep: patch };
@@ -523,9 +712,15 @@ function surferSlot(state: GameState, me: PlayerId, played = false): number | nu
 export function surferPrep(state: GameState, me: PlayerId, linePrizes: number): Action | null {
   const plan = surferPlan(state, me);
   if (!plan?.prep) return null;
-  const at = plan.prep.type === 'AttachEnergy' ? applyAction(state, plan.prep) : patched(state, me, plan.slot)!;
+  const at =
+    plan.prep.type === 'AttachEnergy'
+      ? applyAction(state, plan.prep)
+      : patched(state, me, plan.slot)!;
   const swapped = swapIn(at, me, plan.slot);
-  const stack = stackPlan({ ...swapped, turnFlags: { ...swapped.turnFlags, supporterPlayed: true } }, me);
+  const stack = stackPlan(
+    { ...swapped, turnFlags: { ...swapped.turnFlags, supporterPlayed: true } },
+    me,
+  );
   return stack && stack.target.outcome.prizes > linePrizes ? plan.prep : null;
 }
 
@@ -535,7 +730,11 @@ export function surferPrep(state: GameState, me: PlayerId, linePrizes: number): 
  * Prize tie too).
  * Returns the evolution when one is needed, `true` when the stack already beats the line, else null.
  */
-export function stackOverLine(state: GameState, me: PlayerId, linePrizes: number): Action | true | null {
+export function stackOverLine(
+  state: GameState,
+  me: PlayerId,
+  linePrizes: number,
+): Action | true | null {
   const side = state.players[me];
   if (state.turn !== me || state.turnFlags.attacked || !side.active) return null;
   const beats = (at: GameState, tie: boolean) => {
@@ -544,12 +743,97 @@ export function stackOverLine(state: GameState, me: PlayerId, linePrizes: number
   };
   if (side.active.card.name === 'Slowking') return beats(state, false) ? true : null;
   if (side.active.card.name !== 'Slowpoke') return null;
-  const king = side.hand.find((id) => CARD_DB[id].name === 'Slowking' && canEvolve(state, me, id, 'active'));
+  const king = side.hand.find(
+    (id) => CARD_DB[id].name === 'Slowking' && canEvolve(state, me, id, 'active'),
+  );
   if (!king) return null;
   const evolve: Action = { type: 'Evolve', player: me, cardId: king, target: 'active' };
   // From an Active Slowpoke a tie goes to the stack too: the Knock Out is the same, and a Slowking ready to Seek
   // again stays in front instead of a Slowpoke (game 7: Tackle on Budew left the Slowking on the Bench).
   return beats(applyAction(state, evolve), true) ? evolve : null;
+}
+
+/**
+ * A Benched Slowking (or a Slowpoke with a Slowking in hand) that Seeks Inspiration into this turn's stack once it is
+ * Active, behind an Active that retreats for free (Latias ex's Skyliner): Run Errand first while Kangaskhan is Active,
+ * then the evolution, the Energy and the retreat, ahead of the Knock Out line when the stack takes as many Prizes or
+ * more. Game 160 of slk-exc-c played Lillie's with a ready Benched Slowking, Academy at Night and Kyurem in hand.
+ */
+export function seekPivot(state: GameState, me: PlayerId, linePrizes: number): Action | null {
+  const plan = pivotPlan(state, me, linePrizes);
+  if (!plan) return null;
+  const errand =
+    state.players[me].active!.card.abilities?.findIndex((a) => a.name === 'Run Errand') ?? -1;
+  if (errand >= 0) {
+    const use: Action = { type: 'UseAbility', player: me, target: 'active', abilityIndex: errand };
+    if (applyAction(state, use) !== state) return use;
+  }
+  return plan.steps[0] ?? { type: 'Retreat', player: me, benchIndex: plan.slot };
+}
+
+/** The Benched Slowking `seekPivot` brings up, and the steps before its retreat (evolution, Patch, Energy). */
+function pivotPlan(
+  state: GameState,
+  me: PlayerId,
+  linePrizes: number,
+): { slot: number; steps: Action[] } | null {
+  const side = state.players[me];
+  if (state.turn !== me || state.turnFlags.attacked || state.turnFlags.retreated || !side.active)
+    return null;
+  if (state.pendingSearch || state.pendingChoice || state.pendingConfirm) return null;
+  if (['Slowking', 'Slowpoke'].includes(side.active.card.name) || !freeRetreat(state, me))
+    return null;
+  const ready = (at: GameState, slot: number) => !!seekIndex(swapIn(at, me, slot), me);
+  for (const [slot, pokemon] of side.bench.entries()) {
+    const steps: Action[] = [];
+    let at = state;
+    if (pokemon.card.name === 'Slowpoke') {
+      const king = side.hand.find(
+        (id) => CARD_DB[id].name === 'Slowking' && canEvolve(state, me, id, slot),
+      );
+      if (!king) continue;
+      const evolve: Action = { type: 'Evolve', player: me, cardId: king, target: slot };
+      at = applyAction(state, evolve);
+      if (at === state) continue;
+      steps.push(evolve);
+    } else if (pokemon.card.name !== 'Slowking') continue;
+    if (!ready(at, slot)) {
+      const attach = pivotEnergy(at, me, slot);
+      // Wondrous Patch (a Psychic Energy from the discard pile) first, when the attachment alone isn't enough (game 93
+      // of slk-drg-on: a Benched Slowking with a Boomerang, Patch, Academy at Night and Kyurem in hand).
+      const withPatch = attach ? null : patched(at, me, slot);
+      const then = withPatch && !ready(withPatch, slot) ? pivotEnergy(withPatch, me, slot) : null;
+      if (attach) {
+        at = applyAction(at, attach);
+        steps.push(attach);
+      } else if (withPatch && (ready(withPatch, slot) || then)) {
+        steps.push({ type: 'UseTrainer', player: me, cardId: inHand(at, me, 'Wondrous Patch')! });
+        at = then ? applyAction(withPatch, then) : withPatch;
+        if (then) steps.push(then);
+      } else continue;
+    }
+    const plan = stackPlan(swapIn(at, me, slot), me);
+    if (!plan || plan.target.outcome.prizes + 1 <= linePrizes) continue;
+    if (retreatUnavailableReason(state, me, slot) !== null) continue;
+    return { slot, steps };
+  }
+  return null;
+}
+
+/** The Energy from the hand that lets the Benched Slowking at this slot Seek once Active (Telepathic last). */
+function pivotEnergy(state: GameState, me: PlayerId, slot: number): Action | null {
+  const quiet = readyAttach(state, me, slot);
+  if (quiet || state.turnFlags.energyAttached) return quiet;
+  // (Telepathic's search shuffles the deck, but before the stack is made.)
+  const telepathic = state.players[me].hand.find(
+    (id) => CARD_DB[id].name === 'Telepathic Psychic Energy',
+  );
+  if (!telepathic) return null;
+  const attach: Action = { type: 'AttachEnergy', player: me, cardId: telepathic, target: slot };
+  const after = applyAction(state, attach);
+  if (after === state) return null;
+  const done = { ...after, pendingSearch: null };
+  return seekIndex(swapIn(done, me, slot), me) ? attach : null;
 }
 
 /**
@@ -594,10 +878,12 @@ export function switchUnstick(state: GameState, me: PlayerId): number | null {
  */
 export function idleSurfer(state: GameState, me: PlayerId, played = false): number | null {
   const side = state.players[me];
-  if (state.turn !== me || state.turnFlags.attacked || !side.active || side.bench.length === 0) return null;
+  if (state.turn !== me || state.turnFlags.attacked || !side.active || side.bench.length === 0)
+    return null;
   if (!played) {
     const surfer = inHand(state, me, 'Surfer');
-    if (state.turnFlags.supporterPlayed || !surfer || !canPlayTrainer(state, me, surfer)) return null;
+    if (state.turnFlags.supporterPlayed || !surfer || !canPlayTrainer(state, me, surfer))
+      return null;
     if (side.hand.length > 4 || side.deck.length < 6) return null;
   }
   const free = { ...state, pendingChoice: null, pendingSearch: null };
@@ -615,9 +901,108 @@ export function idleSurfer(state: GameState, me: PlayerId, played = false): numb
   return side.bench
     .map((p, slot) => ({ p, slot }))
     .sort(
-      (a, b) =>
-        (a.p.card.prizeValue ?? 1) - (b.p.card.prizeValue ?? 1) || left(b.p) - left(a.p),
+      (a, b) => (a.p.card.prizeValue ?? 1) - (b.p.card.prizeValue ?? 1) || left(b.p) - left(a.p),
     )[0].slot;
+}
+
+/**
+ * The spot of a Slowpoke that a Slowking fetched now (Poké Pad, Ultra Ball) turns into a Seek Inspiration into a stack
+ * this turn: evolved, with this turn's Energy, Active or Benched behind an Active that retreats for free. Null when
+ * there is none, or a Slowking is already in hand or play. `played` is the search card already played (its search
+ * pending). Game 9 of slk-exc0 held Ultra Ball with a charged Benched Slowpoke and Ciphermaniac's in hand, and stacked a
+ * Slowking for next turn instead of Trifrost now.
+ */
+function kingSpot(
+  state: GameState,
+  me: PlayerId,
+  played: string | null,
+  linePrizes = -1,
+): 'active' | number | null {
+  const side = state.players[me];
+  if (state.turn !== me || state.turnFlags.attacked || !side.active) return null;
+  if (isSlowkingIn(side) || side.hand.some((id) => CARD_DB[id].name === 'Slowking')) return null;
+  // (The search shuffles the deck: a known top card is lost.)
+  if (knownTopCards(state, me).length > 0) return null;
+  const king = side.deck.find((id) => CARD_DB[id].name === 'Slowking');
+  if (!king) return null;
+  // (One copy: the ids are the card's, so a second Poké Pad has the same one; game 79 of slk-exc-c lost it here.)
+  const hand = side.hand.slice();
+  if (played && hand.includes(played)) hand.splice(hand.indexOf(played), 1);
+  hand.push(king);
+  const deck = side.deck.slice();
+  deck.splice(deck.indexOf(king), 1);
+  const fetched = {
+    ...state,
+    pendingSearch: null,
+    pendingChoice: null,
+    players: { ...state.players, [me]: { ...side, hand, deck } },
+  };
+  const spots: ('active' | number)[] = [
+    'active',
+    ...(freeRetreat(state, me) && !state.turnFlags.retreated
+      ? side.bench.map((_, slot) => slot)
+      : []),
+  ];
+  for (const spot of spots) {
+    const pokemon = spot === 'active' ? side.active : side.bench[spot];
+    if (pokemon.card.name !== 'Slowpoke' || !canEvolve(fetched, me, king, spot)) continue;
+    const evolved = applyAction(fetched, {
+      type: 'Evolve',
+      player: me,
+      cardId: king,
+      target: spot,
+    });
+    if (evolved === fetched) continue;
+    const at = spot === 'active' ? evolved : swapIn(evolved, me, spot);
+    const plan = canSeek(at, me) ? stackPlan(at, me) : null;
+    if (plan && plan.target.outcome.prizes + 1 > linePrizes) return spot;
+  }
+  return null;
+}
+
+/**
+ * Poké Pad (no discards), else Ultra Ball, for the Slowking that Seeks this turn (`kingSpot`). With `linePrizes` (the
+ * turn's Knock Out line), only for a stack that takes as many Prizes or more: asked before the turn's retreat too, which
+ * put Latias ex's free retreat into a bare Slowpoke before the Slowking came (game 79 of slk-exc-c).
+ */
+export function kingNow(state: GameState, me: PlayerId, linePrizes = -1): Action | null {
+  if (state.pendingSearch || state.pendingChoice) return null;
+  const side = state.players[me];
+  // Ahead of the line (`linePrizes` given), not before Run Errand's draw: it may draw the Slowking.
+  const errand = side.active?.card.abilities?.findIndex((a) => a.name === 'Run Errand') ?? -1;
+  if (
+    linePrizes >= 0 &&
+    errand >= 0 &&
+    applyAction(state, {
+      type: 'UseAbility',
+      player: me,
+      target: 'active',
+      abilityIndex: errand,
+    }) !== state
+  )
+    return null;
+  const pad = inHand(state, me, 'Poké Pad');
+  const ball = inHand(state, me, 'Ultra Ball');
+  const card = pad ?? (ball && side.hand.length >= 3 ? ball : undefined);
+  if (!card || kingSpot(state, me, card, linePrizes) === null) return null;
+  return { type: 'UseTrainer', player: me, cardId: card };
+}
+
+/**
+ * The stack's first move when it is a Secret Box or an Ultra Ball: played at once, while the hand still pays their
+ * discards (game 171 of slk-luc-d benched Kangaskhan and attached an Energy first, and Secret Box, short of 3 cards to
+ * discard, couldn't be played). Not when its discards would take the Energy the Seek still needs: the attachment goes
+ * first then. Nothing goes on top of the deck yet: Academy at Night and Ciphermaniac's wait.
+ */
+export function stackFetch(state: GameState, me: PlayerId): Action | null {
+  if (knownTopCards(state, me).some(isTarget)) return null;
+  const move = stackPlan(state, me)?.move;
+  if (
+    move?.type !== 'UseTrainer' ||
+    !['Secret Box', 'Ultra Ball'].includes(CARD_DB[move.cardId].name)
+  )
+    return null;
+  return keepsEnergy(state, me, move.cardId) ? move : null;
 }
 
 /** The next move toward a stacked Seek Inspiration, as the last moves before the attack. */
@@ -627,7 +1012,9 @@ export function stackMove(state: GameState, me: PlayerId): Action | null {
   }
   const setup = setupPlan(state, me);
   if (setup) return { type: 'UseTrainer', player: me, cardId: inHand(state, me, CIPHER)! };
-  if (!seekIndex(state, me) || knownTop(state, me)) return null;
+  // (Only a copy target already known on top is kept: any other known card goes with the stack's search. Game 167 of
+  // slk-hon-b Seeked blind with Ciphermaniac's in hand and Kyurem worth 3 Prizes, over a Lillie's it had put on top.)
+  if (!seekIndex(state, me) || knownTopCards(state, me).some(isTarget)) return null;
   return stackPlan(state, me)?.move ?? null;
 }
 
@@ -636,6 +1023,12 @@ export function stackMove(state: GameState, me: PlayerId): Action | null {
  */
 export function heldForStack(state: GameState, me: PlayerId, cardId: string): boolean {
   const card = CARD_DB[cardId];
+  // Sacred Ash shuffles the discard pile's Pokemon into the deck: not while Night Stretcher is to take one for the
+  // stack (game 265 of slk-luc-d shuffled the Meowth ex that fetches Ciphermaniac's).
+  if (card.name === 'Sacred Ash') {
+    const move = stackPlan(state, me)?.move;
+    return move?.type === 'UseTrainer' && CARD_DB[move.cardId].name === 'Night Stretcher';
+  }
   if (!card.subtypes?.includes('Supporter') || card.name === CIPHER) return false;
   if (card.name !== 'Surfer' && surferPlan(state, me) !== null) return true;
   if (setupPlan(state, me)) return true;
@@ -650,20 +1043,27 @@ export function stackChoice(state: GameState, me: PlayerId, choice: PendingChoic
   const pick = (index: number): Action | null =>
     index >= 0 ? { type: 'ResolveChoice', player: me, picks: [index] } : null;
   if (choice.handler === 'attachFromDiscard' && choice.source === 'Wondrous Patch') {
-    // The Benched Slowking that Surfer brings in next (see `surferPlan`).
-    const slots = choice.options.flatMap((o, index) => (o.kind === 'pokemon' ? [{ o, index }] : []));
+    // The Benched Slowking that Surfer brings in next (see `surferPlan`), or that retreats in (`seekPivot`).
+    const slots = choice.options.flatMap((o, index) =>
+      o.kind === 'pokemon' ? [{ o, index }] : [],
+    );
     for (const { o, index } of slots) {
       if (o.kind !== 'pokemon' || o.slot === 'active') continue;
       const done = applyAction(state, { type: 'ResolveChoice', player: me, picks: [index] });
       const next = surferPlan(done, me);
       if (next && next.slot === o.slot && next.prep?.type !== 'UseTrainer') return pick(index);
+      const pivot = pivotPlan(done, me, -1);
+      if (pivot && pivot.slot === o.slot && !pivot.steps.some((s) => s.type === 'UseTrainer'))
+        return pick(index);
     }
   }
   if (choice.handler === 'surferSwitch') {
     // (Surfer has been played: the slot is read as before it.)
     const unplayed = { ...before, turnFlags: { ...state.turnFlags, supporterPlayed: false } };
     const slot =
-      surferSlot(unplayed, me, true) ?? surferUnstick(unplayed, me, true) ?? idleSurfer(unplayed, me, true);
+      surferSlot(unplayed, me, true) ??
+      surferUnstick(unplayed, me, true) ??
+      idleSurfer(unplayed, me, true);
     return slot === null
       ? null
       : pick(choice.options.findIndex((o) => o.kind === 'pokemon' && o.slot === slot));
@@ -677,9 +1077,16 @@ export function stackChoice(state: GameState, me: PlayerId, choice: PendingChoic
   }
   if (choice.source === 'Night Stretcher') {
     const [best] = targets(before, me, ['discard']);
-    return best
-      ? pick(choice.options.findIndex((o) => o.kind === 'discard' && o.cardId === best.cardId))
-      : null;
+    if (best)
+      return pick(
+        choice.options.findIndex((o) => o.kind === 'discard' && o.cardId === best.cardId),
+      );
+    if (!meowthWanted(before, me, 'Night Stretcher')) return null;
+    return pick(
+      choice.options.findIndex(
+        (o) => o.kind === 'discard' && CARD_DB[o.cardId].name === 'Meowth ex',
+      ),
+    );
   }
   if (choice.handler === 'copyAttack' && state.players[me].active?.card.name === 'Slowking') {
     const index = choice.options.findIndex(
@@ -707,10 +1114,29 @@ export function stackSearch(
 ): Action | null {
   if (search.source === CIPHER && !canSeek(state, me))
     return setupSearch(state, me, choices) ?? idleSearch(state, me, choices);
+  // The Slowking that Seeks this turn (`kingNow`).
+  if (['Poké Pad', 'Ultra Ball'].includes(search.source) && kingSpot(state, me, null) !== null) {
+    const king = choices.find((c) => c.valid && CARD_DB[c.cardId].name === 'Slowking');
+    if (king) return { type: 'ResolveSearch', player: me, picks: [king.index] };
+  }
   if (!canSeek(state, me)) return null;
   if (search.source === 'Secret Box') return boxSearch(state, me, choices);
+  const before = { ...state, pendingSearch: null };
+  // Meowth ex's Ciphermaniac's (`meowthRoute`): played for it, or Ultra Ball fetching it with no Academy at Night.
+  if (
+    search.source === 'Last-Ditch Catch' &&
+    !state.turnFlags.supporterPlayed &&
+    targets(before, me, ['deck']).some((t) => t.outcome.prizes >= 1)
+  ) {
+    const cipher = choices.find((c) => c.valid && CARD_DB[c.cardId].name === CIPHER);
+    if (cipher) return { type: 'ResolveSearch', player: me, picks: [cipher.index] };
+  }
+  if (search.source === 'Ultra Ball' && meowthWanted(before, me, 'Ultra Ball')) {
+    const meowth = choices.find((c) => c.valid && CARD_DB[c.cardId].name === 'Meowth ex');
+    if (meowth) return { type: 'ResolveSearch', player: me, picks: [meowth.index] };
+  }
   if (![CIPHER, 'Poké Pad', 'Ultra Ball'].includes(search.source)) return null;
-  const [best] = targets({ ...state, pendingSearch: null }, me, ['deck']);
+  const [best] = targets(before, me, ['deck']);
   const first = best && choices.find((c) => c.valid && c.cardId === best.cardId);
   if (!first) return null;
   if (search.source !== CIPHER) return { type: 'ResolveSearch', player: me, picks: [first.index] };
@@ -734,7 +1160,8 @@ function idleWants(state: GameState, me: PlayerId): string[] {
   const wants: string[] = [];
   // With 2 cards or fewer in hand, Lillie's (8 cards) on top first.
   if (side.hand.length <= 2) wants.push("Lillie's Determination");
-  if (!hand.some((card) => card.supertype === 'Energy')) wants.push('Psychic Energy', 'Boomerang Energy');
+  if (!hand.some((card) => card.supertype === 'Energy'))
+    wants.push('Psychic Energy', 'Boomerang Energy');
   // A Slowpoke first with none in play, even with a Slowking in hand (game 1 of seed 8001 put Lillie's on top there).
   if (!inPlay.includes('Slowking') && !inPlay.includes('Slowpoke')) wants.push('Slowpoke');
   else if (!inPlay.includes('Slowking') && !hand.some((card) => card.name === 'Slowking'))
@@ -746,7 +1173,9 @@ function idleWants(state: GameState, me: PlayerId): string[] {
 /** A deck with Slowking in it: the idle plays want the Slowking line's cards. */
 const slowkingDeck = (side: GameState['players'][PlayerId]): boolean =>
   isSlowkingIn(side) ||
-  [...side.deck, ...side.hand, ...side.discard, ...side.prizes].some((id) => CARD_DB[id].name === 'Slowking');
+  [...side.deck, ...side.hand, ...side.discard, ...side.prizes].some(
+    (id) => CARD_DB[id].name === 'Slowking',
+  );
 
 /**
  * Ciphermaniac's on a turn that plays no other Supporter and can't Seek Inspiration, with no stack or setup to make
@@ -774,11 +1203,18 @@ export function idleCipher(state: GameState, me: PlayerId): Action | null {
  */
 export function errandBall(state: GameState, me: PlayerId): Action | null {
   const side = state.players[me];
-  if (state.turn !== me || state.turnFlags.attacked || state.turnFlags.retreated || !side.active) return null;
+  if (state.turn !== me || state.turnFlags.attacked || state.turnFlags.retreated || !side.active)
+    return null;
   if (!slowkingDeck(side) || state.turnFlags.abilitiesUsed.includes('name:Run Errand')) return null;
   const kanga = (id: string) => CARD_DB[id].name === 'Mega Kangaskhan ex';
-  if ([side.active, ...side.bench].some((p) => kanga(p.card.id)) || side.hand.some(kanga)) return null;
-  if (!side.deck.some(kanga) || side.bench.length >= side.benchLimit || !freeRetreat(state, me)) return null;
+  if ([side.active, ...side.bench].some((p) => kanga(p.card.id)) || side.hand.some(kanga))
+    return null;
+  if (!side.deck.some(kanga) || side.bench.length >= side.benchLimit || !freeRetreat(state, me))
+    return null;
+  // Not when the plan keeps it off the Bench now (`benchOnly`).
+  const plan = planFor(state, me);
+  const rule = plan?.benchOnly?.find((entry) => entry.card === 'Mega Kangaskhan ex');
+  if (plan && rule?.when && !holds(state, me, plan, rule.when)) return null;
   // Not off an Active that attacks this turn, nor over a known top card (Ultra Ball shuffles the deck).
   if (usableAttacks(state, me).length > 0 || knownTopCards(state, me).length > 0) return null;
   const ball = inHand(state, me, 'Ultra Ball');
@@ -802,7 +1238,9 @@ function idleSearch(
     const already = picks.map((i) => CARD_DB[choices.find((c) => c.index === i)!.cardId].name);
     // One Energy is enough.
     if (name === 'Boomerang Energy' && already.includes('Psychic Energy')) continue;
-    take(choices.find((c) => c.valid && !picks.includes(c.index) && CARD_DB[c.cardId].name === name));
+    take(
+      choices.find((c) => c.valid && !picks.includes(c.index) && CARD_DB[c.cardId].name === name),
+    );
   }
   take(choices.find((c) => c.valid && !picks.includes(c.index) && isTarget(c.cardId)));
   // Then any cards, up to the 2 Ciphermaniac's takes (seed 1064 had none of the wants or targets left in the deck).

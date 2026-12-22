@@ -404,6 +404,51 @@ The baseline AIs are unchanged at 300 games: N Zoroark vs Mega Lucario 21.3 → 
 
 Still seen in the 40 games: about 1 Night Joker turn in 4 has no Zekrom on the Bench, often under Budew's Itchy Pollen (no Ultra Ball); early losses are mostly Zorua stuck Active with no Zoroark ex reachable. Of 13 Rampaging Thunders on an undamaged Dragapult ex, most had no 70 to add (Gravity Mountain + Adrena-Brain is 10 short).
 
+## Board early, vs Dragapult and Mega Rayquaza (2026-12-19)
+
+Small samples first (40 games of each, seed 1000), then one paired 300-game batch per matchup against the last commit. Vs Dragapult the 40 games had 11 turn-2 Night Jokers lost to no Zekrom on the Bench; the fixes are about getting Zorua, Zoroark ex and Zekrom down early.
+
+| Fix | Where | Puzzle |
+|---|---|---|
+| A paid retreat waits for the turn's draw Supporter, which can change the swap (a Thunder-locked Zoroark ex paid 2 Energy into Budew, then Lillie's Determination drew the Energy for the Benched Zoroark ex) | `bot.ts` `planRetreat`, `drawSupporterToCome` | `zoro-locked-retreat-to-budew` |
+| A Basic leaves a Bench space for each board piece ranked above it that is still missing and can still come (Pecharunt ex took the last space, then Poké Pad found Zekrom with nowhere to go) | `bot.ts` `basicToBench` | `zoro-zekrom-room-over-pecharunt` |
+| Cyrano is kept on turn 1 while Zoroark ex is in the deck; Ultra Ball is played into it for a Zorua (discards allowed) | `nZoroark.ts` `cyranoWaiting`, `cyranoBallZorua` | `zoro-t1-keeps-cyrano` |
+| Searches don't take Budew (`upTo: 0`); Buddy-Buddy Poffin only while a Zorua is left in the deck (all Zorua prized: Poffin fetched Budew) | `nZoroark.ts` | `zoro-pad-not-budew` |
+
+| Matchup | Before | After | Diff (300 paired) | won→lost / lost→won |
+|---|---|---|---|---|
+| vs Dragapult | 45.7 | 48.0 | +2.3 ± 2.2 | 19 / 26 |
+| vs Mega Rayquaza | 59.0 | 62.0 | +3.0 ± 1.7 | 9 / 18 |
+
+Ended the turn with an attack available, vs Dragapult: 21.3 → 16.0 per 100 games.
+
+Knock Out math, read but not fixed: of the Rampaging Thunders that left the Active alive, most were 10–30 short with no reachable boost on the turn (vs Mega Rayquaza: Mega Kangaskhan ex 7, Rayquaza ex 5, Talonflame ex 4 in 40 games; vs Dragapult: Dragapult ex 6). The lines that would have made it were deep (Boss's Orders onto Latias ex after Ultra Ball discarded it; Black Belt's Training drawn after the turn's Supporter; double Subjugating Chains). The Trade discards of N's Zekrom (18 in 40 games vs Dragapult) were spare second copies. Leads for the oracle (`--focus 2`) rather than more reading.
+
+### Oracle leads (2026-12-19)
+
+The owner ran `oracle.mjs zd-n300 --games 20 --jobs 4 --focus 2 --score prizes` (279 s, 56 doubts in 20 lost games). Checked on the board:
+- Game 16, turn 9, kept as `zoro-no-pecharunt-at-two`: Dragapult at 2 Prizes, nothing to attack with, and Pecharunt ex went to the Bench as their gust target. Fixed in `bot.ts` `basicToBench`: a piece outside the main attacker's line waits while the prize map says putting it down hands them the game (`givesUpTheGame`); Knock Out lines still bench it themselves. Paired 300: vs Dragapult 48.0 → 47.3 (−0.7 ± 0.5, 2 games, both divergences where the Dragapult bot, which shares this code, benched differently), vs Mega Rayquaza 62.0 → 62.3 (+0.3 ± 0.3). Kept: correct play, flat.
+- Game 31, turn 12 (Judge over Lillie's Determination against a 10-card hand at 2 Prizes): against the owner rule that the one Judge is a finisher. Not changed.
+- Game 35, turn 10 (Energy to Munkidori for Adrena-Brain instead of the Zoroark ex that Knocked Out Dunsparce): the greedy rollouts' line leaves a Zoroark ex at 220 to Phantom Dive's counters. Not a clear misplay.
+
+The owner also ran `oracle.mjs zr-n300 --games 20 --jobs 4 --focus 2 --score prizes` (99 s, 17 doubts in 20 lost games; the games were played before the Bench change above, which flipped 1 of 300 vs Mega Rayquaza). None was a fixable misplay:
+- Game 9, turn 16 (regret 10, Ultra Ball over ending the turn at one Prize each): every N's Zoroark ex was in the discard pile or the Prizes and no Energy was in hand, so Ultra Ball found no attacker. The rollouts' gain comes from the guessed hands.
+- Game 20, turn 5 (retreat the Thunder-locked Zoroark ex [150] into N's Zekrom): Trade threw away N's PP Up before the Energy that went with it was drawn, and Cyrano then took the Supporter. With both, a fresh Zoroark ex could Chain in and Boss's Orders + Shred would take Mega Kangaskhan ex [250] for 3 Prizes. The bot can't see that line before its draws, so the cards it discards aren't ranked for it.
+- Game 33, turn 4 and game 5, turn 4 (Ultra Ball before Team Rocket's Watchtower; Janine's Secret Art over Secret Box): regrets of 1–2 Prizes from greedy rollouts, not clear on the board.
+
+## Trade discards that keep Knock Out lines (2026-12-19)
+
+Trade discards, then draws 2. It used to discard by the card's value alone. `tradeLineCost` (`koPlan.ts`) now asks what each discard costs the Knock Out lines one more card from the deck would open: for each card name left in the deck, `bestLine` with one copy added to the hand, weighted by its copies and the line's Prizes. A card is charged for the lines that need it, measured from the discard that leaves the most. An Energy is also tried in the discard pile while the hand holds a card that attaches Energy from there (N's PP Up). `planPicks` (`moves.ts`) takes up to 150 off the discard score for that cost. About 0.2 s a Trade (less when positions repeat): 300 self-play games took 38 s instead of 30 vs Dragapult, 24 s instead of 16 vs Mega Rayquaza.
+
+It found a bug in the Knock Out search: with one Basic Energy in the discard pile the engine doesn't ask which one, and the search's "first Energy" pick put N's PP Up's Energy on the first Benched N's Pokémon every time. It now tries each one.
+
+Puzzle `zoro-trade-keeps-pp-up` (zr-n300 game 20, turn 5): Trade discards the Darkness Energy, not N's PP Up; PP Up brings it back, and with a drawn Darkness Energy a fresh Zoroark ex is ready for Boss's Orders onto a 3-Prize Mega Kangaskhan ex [250].
+
+| Matchup | Before | PP Up search fix alone | Both | Diff (300 paired) | won→lost / lost→won |
+|---|---|---|---|---|---|
+| vs Dragapult | 47.3 | 47.7 | 48.7 | +1.3 ± 0.7 (better) | 0 / 4 |
+| vs Mega Rayquaza | 62.3 | 62.7 | 64.7 | +2.3 ± 0.9 (better) | 0 / 7 |
+
 ## Reply look-ahead again, on a few games (2026-12-22)
 
 `src/ai/lookahead.ts`, behind the `replyLookahead` switch. The owner: no 300-game runs with it; a few games, and each
@@ -422,4 +467,5 @@ At a lower bar (twice as often as worse) it also changed two plays on 8 to 4 spl
 for Chains into a Zorua's Scratch, a fair change. Seed 1003, turn 2: the Energy on Munkidori instead of the Active Zorua,
 which delays Night Joker: wrong. The bar went up to 3 times.
 
-Not done: the same thing as a plain rule (the last Bench place is kept for the copier), which needs no look-ahead.
+The same misplay is now fixed by a plain rule, found separately ("A Basic leaves a Bench space", above), which needs no
+look-ahead. These 6 games were played before that rule was merged.

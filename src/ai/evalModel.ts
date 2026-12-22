@@ -103,3 +103,18 @@ export function evaluate(s: GameState, me: PlayerId): number {
 /** The win probability `evaluate` stands for. */
 export const winChance = (s: GameState, me: PlayerId): number =>
   1 / (1 + Math.exp(-evaluate(s, me)));
+
+const TO_MOVE = FEATURE_NAMES.indexOf('toMove');
+
+/**
+ * `winChance` with whose turn it is left out, so an even board reads 50% at the start of either player's turn (the
+ * `toMove` weight alone turns 50% into about 63%). For comparing positions, not for the chance itself.
+ */
+export function boardChance(s: GameState, me: PlayerId): number {
+  if (!fitted) throw new Error('evalWeights.json is out of date: node scripts/train-eval.mjs');
+  const logit = features(s, me).reduce(
+    (sum, x, i) => (i === TO_MOVE ? sum : sum + x * weights.w[i]),
+    0,
+  );
+  return 1 / (1 + Math.exp(-logit));
+}

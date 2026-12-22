@@ -1,5 +1,6 @@
-// A tuning session's starting point from one self-play run: misplay counts per 100 games, how the lost games ended,
-// and the lost games' turns most worth reading (board, moves, why the bot made them), each with a puzzle to keep.
+// A tuning session's starting point from one self-play run: misplay counts per 100 games, why the lost games were
+// lost (src/ai/tune/turningPoints.ts), and the lost games' turns most worth reading (the flagged ones, then each lost
+// game's turning point by the learned eval), with the board, the moves and why the bot made them, and a puzzle to keep.
 //   node scripts/tune-digest.mjs <label> [--vs <earlier label>] [--top 8]
 // Reads .tune/<label>.trace.jsonl and .tune/<label>.jsonl (written by scripts/tune-par.mjs). Writes
 // .tune/<label>.digest.md (also printed), .tune/<label>.misplays.json (the counts, for a later --vs) and

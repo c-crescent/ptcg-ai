@@ -10,11 +10,21 @@ import {
 } from './gameReplay';
 import { KINDS, scanGame, type Flag, type MisplayKind } from './misplays';
 import type { Doubt } from './oracle';
+import {
+  CAUSES,
+  lossCause,
+  turningPoints,
+  winCurve,
+  type LossCause,
+  type TurningPoint,
+  type WinCurve,
+} from './turningPoints';
 
 /**
  * A tuning session's starting point, from one self-play run (scripts/tune-par.mjs): the misplay counts per 100 games
- * (and their change from an earlier run), how the lost games ended, and the turns of the lost games most worth
- * reading, each with the board, the moves and why the bot made them. Written by scripts/tune-digest.mjs, which
+ * (and their change from an earlier run), why the lost games were lost, and the turns of the lost games most worth
+ * reading (the flagged ones, then each lost game's turning point by the learned eval: src/ai/tune/turningPoints.ts),
+ * each with the board, the moves and why the bot made them. Written by scripts/tune-digest.mjs, which
  * bundles this file. Each listed turn carries a suggested puzzle (see src/ai/puzzles/puzzles.ts).
  */
 
@@ -52,6 +62,8 @@ export interface Lead {
   flags: Flag[];
   /** The oracle's doubts in this turn (scripts/oracle.mjs), when the lead comes from it. */
   oracle?: Doubt[];
+  /** The fall in the eval's win chance over this turn and the reply, when the lead is a turning point. */
+  turning?: TurningPoint;
   puzzle: SuggestedPuzzle | null;
 }
 
@@ -118,6 +130,7 @@ function suggest(flag: Flag, game: number, desc: string): SuggestedPuzzle | null
   }
 }
 
+const pct = (x: number) => `${Math.round(100 * x)}%`;
 const per100 = (n: number, games: number) => +((100 * n) / Math.max(1, games)).toFixed(1);
 
 export function digest(
@@ -134,14 +147,20 @@ export function digest(
     opponent: {},
   };
   const leads: Lead[] = [];
+  const turning: Lead[] = [];
+  const lostGames = new Map<number, { curve: WinCurve; cause: LossCause }>();
   let lostUnflagged = 0;
   let errors = 0;
   for (const trace of traces) {
     const { seat } = seating(trace.i);
     const decks = gameDecks(head.deck, head.opp, trace.i);
+    const record = byIndex.get(trace.i);
     let flags: Flag[];
+    let curve: WinCurve | null = null;
     try {
       flags = scanGame(head.seed + trace.i, optionsFor(decks), trace.moves).flags;
+      if (record?.won === false)
+        curve = winCurve(head.seed + trace.i, optionsFor(decks), trace.moves, seat);
     } catch {
       errors += 1;
       continue;
@@ -150,7 +169,25 @@ export function digest(
       const side = flag.player === seat ? 'subject' : 'opponent';
       raw[side][flag.kind] = (raw[side][flag.kind] ?? 0) + 1;
     }
-    if (byIndex.get(trace.i)?.won !== false) continue;
+    if (!record || record.won !== false || !curve) continue;
+    lostGames.set(trace.i, { curve, cause: lossCause(curve, record.ended) });
+    // Each lost game's biggest fall, so the reading spreads over the games.
+    const [point] = turningPoints(curve, 1);
+    if (point)
+      turning.push({
+        game: trace.i,
+        turn: point.turn,
+        turnStart: point.move,
+        weight: +point.drop.toFixed(2),
+        flags: [],
+        turning: point,
+        puzzle: {
+          game: trace.i,
+          move: point.move,
+          scope: 'turn',
+          note: `turning point: win chance ${pct(point.from)} -> ${pct(point.to)}`,
+        },
+      });
     const mine = flags.filter((f) => f.player === seat);
     if (mine.length === 0) lostUnflagged += 1;
     const turns = new Map<number, Flag[]>();
@@ -177,6 +214,8 @@ export function digest(
       counts[side][kind] = per100(raw[side][kind] ?? 0, games);
   leads.sort((a, b) => b.weight - a.weight || a.game - b.game || a.turnStart - b.turnStart);
   const shown = leads.slice(0, top);
+  turning.sort((a, b) => b.weight - a.weight || a.game - b.game);
+  const turningShown = turning.slice(0, top);
 
   const lost = records.filter((r) => r.won === false);
   const won = records.filter((r) => r.won === true);
@@ -207,13 +246,23 @@ export function digest(
     );
   }
   out.push('');
-  out.push('## How the lost games ended', '');
-  const ends = new Map<string, number>();
-  for (const r of lost)
-    ends.set(r.ended || 'unfinished', (ends.get(r.ended || 'unfinished') ?? 0) + 1);
+  out.push('## Why the lost games were lost', '');
+  const causes = new Map<LossCause, number>();
+  for (const { cause } of lostGames.values()) causes.set(cause, (causes.get(cause) ?? 0) + 1);
+  if (lostGames.size) {
+    out.push(
+      "One cause per lost game, the first that fits, from the learned eval's win chance at the start of each of " +
+        `${head.deck}'s turns (src/ai/tune/turningPoints.ts).`,
+      '',
+      '| cause | games | what it means |',
+      '|---|---|---|',
+      ...(Object.keys(CAUSES) as LossCause[]).map(
+        (c) => `| ${c} | ${causes.get(c) ?? 0} | ${CAUSES[c]} |`,
+      ),
+      '',
+    );
+  } else out.push('none lost', '');
   out.push(
-    [...ends].map(([how, n]) => `${how} ${n}`).join(', ') || 'none lost',
-    '',
     `Prizes taken in the lost games: ${(lost.reduce((s, r) => s + r.pf, 0) / Math.max(1, lost.length)).toFixed(1)} on average. ` +
       `${lostUnflagged} of ${lost.length} lost games have no flag at all: read a few of those too, the counters can't see their misplays.`,
     '',
@@ -302,6 +351,38 @@ export function digest(
       );
     }
   }
+  if (turningShown.length) {
+    out.push(
+      `## Turning points of the lost games (${turningShown.length} of ${turning.length} lost games)`,
+      '',
+      `Each lost game's turn of ${head.deck} after which its win chance (the learned eval's, from the start of the ` +
+        'turn to the start of its next one, so the reply counts) fell the most, biggest fall first. A lead to read, ' +
+        "not a misplay: a strong turn of the opponent's lowers it too.",
+      '',
+    );
+    for (const [j, lead] of turningShown.entries()) {
+      const n = shown.length + j + 1;
+      const t = lead.turning!;
+      const game = lostGames.get(lead.game)!;
+      const flagged = shown.findIndex(
+        (l) => l.game === lead.game && l.turnStart === lead.turnStart,
+      );
+      out.push(
+        `### ${n}. Game ${lead.game}, turn ${lead.turn} (win chance ${pct(t.from)} -> ${pct(t.to)})`,
+        '',
+        `- cause of the loss: **${game.cause}**; Prizes over this turn and the reply: took ${t.took.mine}, gave up ${t.took.theirs}` +
+          (flagged >= 0 ? ` (also #${flagged + 1} above, flagged)` : ''),
+        `- win chance at the start of each turn: ${game.curve.points
+          .map((p, k) =>
+            k === game.curve.points.length - 1 ? `end ${pct(p.chance)}` : pct(p.chance),
+          )
+          .join(' · ')}`,
+        '',
+      );
+      turnBlock(lead, () => '');
+      keepLine(lead, n);
+    }
+  }
   const oracleLeads = options.oracle ? oracleTurns(options.oracle, top) : [];
   if (options.oracle) {
     const o = options.oracle;
@@ -315,7 +396,7 @@ export function digest(
       '',
     );
     for (const [j, lead] of oracleLeads.entries()) {
-      const n = shown.length + j + 1;
+      const n = shown.length + turningShown.length + j + 1;
       const regret = Math.max(...lead.oracle!.map((d) => d.regret));
       out.push(`### ${n}. Game ${lead.game}, turn ${lead.turn} (regret ${regret})`, '');
       for (const d of lead.oracle!)
@@ -334,7 +415,11 @@ export function digest(
       keepLine(lead, n);
     }
   }
-  return { markdown: out.join('\n'), counts, leads: [...shown, ...oracleLeads] };
+  return {
+    markdown: out.join('\n'),
+    counts,
+    leads: [...shown, ...turningShown, ...oracleLeads],
+  };
 }
 
 /** The oracle's doubts grouped by turn, the turns with the most regret first. */

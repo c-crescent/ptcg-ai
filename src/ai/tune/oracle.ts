@@ -6,6 +6,7 @@ import { winChance } from '../evalModel';
 import { determinize } from '../rollout';
 import { usableAttacks } from '../situation';
 import { actionText, describeMove, type MovePattern, type StartOptions } from './gameReplay';
+import { turningPoints, winCurve } from './turningPoints';
 
 /**
  * The blunder scan (offline only, never in play): at each of a player's main-phase decisions in a recorded game,
@@ -28,6 +29,12 @@ export interface OracleSettings {
   turns: number;
   /** What a rollout's end is worth: the Prize difference (default) or the eval's win chance (0..1). */
   score?: 'prizes' | 'eval';
+  /**
+   * Judge only the decisions of the game's `focus` turning points (the subject's turns after which the eval's win
+   * chance fell most, turningPoints.ts), not every turn: about a third of the decisions or fewer. 0 or left out:
+   * every turn.
+   */
+  focus?: number;
 }
 
 export const DEFAULT_SETTINGS: OracleSettings = { seeds: 12, screenSeeds: 3, keep: 3, turns: 3 };
@@ -274,7 +281,26 @@ export function judgeDecision(
 export const worthReading = (d: Doubt, minRegret = 1): boolean =>
   d.regret >= minRegret && d.better >= 2 * d.worse && d.better >= 3;
 
-/** Every main-phase decision of `who` in a recorded game, judged: the doubts, and how many decisions were looked at. */
+/**
+ * The first moves of the turns `focus` keeps: the `count` turns of `who` after which its win chance fell most (any
+ * fall, so a lost game always has one).
+ */
+export function focusTurns(
+  seed: number,
+  options: StartOptions,
+  moves: Action[],
+  who: PlayerId,
+  count: number,
+): Set<number> {
+  return new Set(
+    turningPoints(winCurve(seed, options, moves, who), count, 1e-9).map((t) => t.move),
+  );
+}
+
+/**
+ * Every main-phase decision of `who` in a recorded game (with `settings.focus`, those of its turning points only),
+ * judged: the doubts, and how many decisions were looked at.
+ */
 export function scanGameOracle(
   game: number,
   seed: number,
@@ -285,6 +311,7 @@ export function scanGameOracle(
 ): { doubts: Doubt[]; decisions: number } {
   const doubts: Doubt[] = [];
   let decisions = 0;
+  const focus = settings.focus ? focusTurns(seed, options, moves, who, settings.focus) : null;
   let state = createInitialState(seed, options);
   let turnKey = '';
   let turnStart = 0;
@@ -295,7 +322,7 @@ export function scanGameOracle(
       turnKey = key;
       turnStart = m;
     }
-    if (action.player === who && isTurnDecision(state, who)) {
+    if (action.player === who && isTurnDecision(state, who) && (!focus || focus.has(turnStart))) {
       decisions += 1;
       const judged = judgeDecision(state, who, action, settings);
       if (judged)

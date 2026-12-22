@@ -1,7 +1,7 @@
 import { applyAction, createInitialState } from '../engine/actions';
 import { mulberry32Step, shuffle } from '../engine/rng';
 import { actingPlayer, chooseAction, runBotSetup } from '../ai/bot';
-import type { GameState } from '../engine/types';
+import type { GameState, PlayerId } from '../engine/types';
 
 /** One of the 8 players in the bracket. The human is the one with `isPlayer`. */
 export interface Entrant {
@@ -18,6 +18,8 @@ export interface Match {
   winner: number | null;
   /** Games won so far by `a` and by `b` (absent in a bracket saved before best-of-3 existed). */
   wins?: [number, number];
+  /** The loser of the last game played: chooses who goes first in the next game. */
+  lastLoser?: number;
 }
 
 export type BestOf = 1 | 3;
@@ -76,6 +78,15 @@ export const gamesToWin = (t: Tournament): number => Math.floor((t.bestOf ?? 1) 
 
 const playerId = (t: Tournament) => t.entrants.find((entrant) => entrant.isPlayer)!.id;
 
+/**
+ * Who chooses who goes first in the match's next game, seen from side `me` of the board: the loser of the last
+ * game. Undefined for a match's first game, which starts with a coin flip.
+ */
+export function firstChooser(match: Match, me: number): PlayerId | undefined {
+  if (match.lastLoser === undefined || match.winner !== null) return undefined;
+  return match.lastLoser === me ? 'player' : 'bot';
+}
+
 /** The player's unplayed match in the current round, if they are still in. */
 export function playerMatch(t: Tournament): { round: number; index: number; match: Match } | null {
   const round = currentRound(t);
@@ -118,10 +129,10 @@ export function recordGame(t: Tournament, round: number, index: number, winner: 
   if (match.winner !== null || (winner !== match.a && winner !== match.b)) return t;
   const wins: [number, number] = [...(match.wins ?? [0, 0])] as [number, number];
   wins[winner === match.a ? 0 : 1] += 1;
-  if (wins[0] >= gamesToWin(t) || wins[1] >= gamesToWin(t)) {
-    return recordResult({ ...t, rounds: t.rounds.map((r, i) => (i === round ? r.map((m, j) => (j === index ? { ...m, wins } : m)) : r)) }, round, index, winner);
-  }
-  return { ...t, rounds: t.rounds.map((r, i) => (i === round ? r.map((m, j) => (j === index ? { ...m, wins } : m)) : r)) };
+  const lastLoser = winner === match.a ? match.b : match.a;
+  const updated = { ...t, rounds: t.rounds.map((r, i) => (i === round ? r.map((m, j) => (j === index ? { ...m, wins, lastLoser } : m)) : r)) };
+  if (wins[0] >= gamesToWin(t) || wins[1] >= gamesToWin(t)) return recordResult(updated, round, index, winner);
+  return updated;
 }
 
 function playOut(state: GameState): GameState {
@@ -140,10 +151,10 @@ function playOut(state: GameState): GameState {
  * Plays a bot-vs-bot match with no board. A tie plays a tiebreaker game; a game that still has no winner
  * (or breaks) is settled by the seed, so a bracket never stalls.
  */
-export function simulateGame(a: Entrant, b: Entrant, seed: number): number {
+export function simulateGame(a: Entrant, b: Entrant, seed: number, chooser?: PlayerId): number {
   try {
     const options = { playerDeck: a.cards, botDeck: b.cards, deckNames: { player: a.name, bot: b.name } };
-    let state = playOut(createInitialState(seed, options));
+    let state = playOut(createInitialState(seed, chooser ? { ...options, firstChooser: chooser } : options));
     if (state.phase === 'game-over' && state.tie) {
       state = playOut(createInitialState(seed + 1, { ...options, tiebreaker: true }));
     }
@@ -172,7 +183,7 @@ export function simulateGameRound(t: Tournament): Tournament {
     const match = next.rounds[round][index];
     const played = (match.wins?.[0] ?? 0) + (match.wins?.[1] ?? 0);
     const seed = (t.seed + round * 101 + index * 7 + 13 + played * 1009) >>> 0;
-    next = recordGame(next, round, index, simulateGame(t.entrants[match.a], t.entrants[match.b], seed));
+    next = recordGame(next, round, index, simulateGame(t.entrants[match.a], t.entrants[match.b], seed, firstChooser(match, match.a)));
   }
   return next;
 }

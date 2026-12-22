@@ -3,7 +3,7 @@ import { describe, it } from '../testGroup';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import {
-  champion, createTournament, currentRound, playerMatch, recordGame, recordResult, simulateGameRound, simulateRound, standing,
+  champion, createTournament, currentRound, firstChooser, playerMatch, recordGame, recordResult, simulateGameRound, simulateRound, standing,
 } from './bracket';
 
 const pool = OPPONENT_DECKS.filter((d) => hasCustomPlan(d.name)).map((d) => ({ name: d.name, cards: d.cards }));
@@ -26,7 +26,7 @@ describe('tournament bracket', () => {
     const mine = playerMatch(t)!;
     expect(mine.round).toBe(0);
     expect(t.rounds[0].filter((m) => m.winner !== null).length).toBe(3);
-    t = recordResult(t, 0, mine.index, mine.match.a);
+    t = recordResult(t, 0, mine.index, t.entrants.find((e) => e.isPlayer)!.id);
     expect(currentRound(t)).toBe(1);
     expect(t.rounds[1].length).toBe(2);
     for (let i = 0; i < 6 && champion(t) === null; i += 1) {
@@ -41,8 +41,12 @@ describe('tournament bracket', () => {
   it('decides a best-of-3 match after two wins', () => {
     let t = createTournament(pool[0], pool, 9, 3);
     const m = t.rounds[0][0];
+    expect(firstChooser(t.rounds[0][0], m.a)).toBeUndefined();
     t = recordGame(t, 0, 0, m.a);
     expect(t.rounds[0][0].winner).toBe(null);
+    // The loser of the last game chooses who goes first in the next.
+    expect(firstChooser(t.rounds[0][0], m.b)).toBe('player');
+    expect(firstChooser(t.rounds[0][0], m.a)).toBe('bot');
     t = recordGame(t, 0, 0, m.b);
     expect(t.rounds[0][0].wins).toEqual([1, 1]);
     t = recordGame(t, 0, 0, m.b);

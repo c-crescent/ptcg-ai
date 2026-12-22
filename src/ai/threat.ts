@@ -105,3 +105,14 @@ export function couldKnockOut(state: GameState, me: PlayerId, card: CardDef): bo
     ),
   );
 }
+
+/**
+ * The attackers that can Knock Out almost anything in one hit, whatever its HP: Ethan's Typhlosion (Buddy Blast) and
+ * Team Rocket's Honchkrow (Rocket Feathers, 60 for each Supporter discarded: Ariana draws them up to 8 cards first).
+ * Their damage reads cards `threatTo` can't see, so it underestimates them. Add a deck's attacker here to treat it so.
+ */
+export const ONE_SHOTS = ["Ethan's Typhlosion", "Team Rocket's Honchkrow"];
+
+/** An attacker of `ONE_SHOTS` in the opponent's list (or, closed, seen). */
+export const oneShotComing = (state: GameState, me: PlayerId): boolean =>
+  threatCards(state, me).some((card) => ONE_SHOTS.includes(card.name));

@@ -6,7 +6,7 @@ import { abilityKind } from './abilityKind';
 import { pumpDoubleKnockOut } from './box';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { retreatShortfall } from './moves';
-import { benchNeedsEnergy, boardRecovery, energyGoal, isLateGame, planFor } from './plan';
+import { benchNeedsEnergy, boardRecovery, energyGoal, isLateGame, noMoreOf, planFor } from './plan';
 import {
   energySetsUpKnockOut,
   gustTarget,
@@ -140,7 +140,9 @@ export const SUPPORTED = [
   'itemsLocked',
   'canPlay',
   'opponentMainHp',
+  'opponentMainType',
   'handAttackLoaded',
+  'noMoreOf',
 ];
 
 /**
@@ -372,6 +374,14 @@ export function holds(
         within(card.hp ?? 0, when.opponentMainHp),
     );
   }
+  if ('opponentMainType' in when) {
+    // One of the opponent's main attackers, by their deck's plan, is of this type. No plan: not known, so false.
+    const main = planFor(state, other(me))?.attackers?.main ?? [];
+    return CARD_LIST.some(
+      (card) =>
+        card.supertype === 'Pokemon' && main.includes(card.name) && card.type === when.opponentMainType,
+    );
+  }
   if ('canPlay' in when) {
     return state.players[me].hand.some(
       (id) => CARD_DB[id].name === when.canPlay && canPlayTrainer(state, me, id),
@@ -425,6 +435,7 @@ export function holds(
     const finds = bestKoLine(state, me)?.missing.filter((m) => m.from === 'deck');
     return finds?.length === 1 && finds[0].card === when.koLineNeeds;
   }
+  if ('noMoreOf' in when) return noMoreOf(state, me, plan, when.noMoreOf);
   if ('lastCardFindable' in when)
     return lastCardTakesPrizes(state, me, when.lastCardFindable, true);
   if ('lastCardTakesPrizes' in when)
@@ -445,6 +456,8 @@ export function holds(
           return side.discard;
         case 'deck':
           return side.deck;
+        case 'prizes':
+          return side.prizes;
         // (In play: the Pokemon and the Tools attached to them.)
         case 'play':
           return [side.active, ...side.bench].flatMap((p) => (p ? [p.card.id, ...p.tools] : []));

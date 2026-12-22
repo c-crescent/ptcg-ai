@@ -70,6 +70,20 @@ describe('setup: opening', () => {
       winners.add(createInitialState(seed).setup!.coinWinner);
     expect(winners.size).toBe(2);
   });
+
+  it('lets the loser of the last game choose in place of the flip, with the same shuffle', () => {
+    for (const chooser of ['player', 'bot'] as const) {
+      for (let seed = 1; seed <= 6; seed += 1) {
+        const state = createInitialState(seed, { firstChooser: chooser });
+        expect(state.setup!.coinWinner).toBe(chooser);
+        expect(state.setup!.loserChooses).toBe(true);
+        expect(state.rngState).toBe(createInitialState(seed).rngState);
+        expect(apply(state, { type: 'ChooseFirst', player: other(chooser), first: chooser })).toBe(state);
+        expect(apply(state, { type: 'ChooseFirst', player: chooser, first: other(chooser) }).firstPlayer).toBe(other(chooser));
+      }
+    }
+    expect(createInitialState(1).setup!.loserChooses).toBeUndefined();
+  });
 });
 
 describe('setup: placing Pokemon', () => {

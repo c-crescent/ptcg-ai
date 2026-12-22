@@ -1555,7 +1555,8 @@ function SetupIntro() {
       return;
     }
     seen.current = seed;
-    if (!animations) return;
+    // No coin is flipped when the loser of the match's last game chooses.
+    if (!animations || setup.loserChooses) return;
     const won = setup.coinWinner === 'player';
     playAnimation({
       order: ORDER.intro,
@@ -2904,9 +2905,11 @@ function TurnControls() {
   if (phase === 'setup' && setup) {
     if (firstPlayer === null) {
       captions = tiebreaker ? ['Tiebreaker game: the first Prize taken wins.'] : [];
-      if (setup.coinWinner !== 'player') captions.push('Opponent won the coin flip.');
+      if (setup.coinWinner !== 'player')
+        captions.push(setup.loserChooses ? 'Opponent lost the last game and chooses who goes first.' : 'Opponent won the coin flip.');
       // (In a replay the winner's choice is the next action: nothing on the board asks for it.)
-      else if (replaying) captions.push('You won the coin flip and choose who goes first.');
+      else if (replaying)
+        captions.push(setup.loserChooses ? 'You lost the last game and choose who goes first.' : 'You won the coin flip and choose who goes first.');
     } else if (setup.stage.player === 'bonus') {
       const extra = setup.bonusDraws.player;
       captions =
@@ -3018,7 +3021,7 @@ function TurnControls() {
   );
 }
 
-/** Centered prompt shown when the player wins the coin flip and must choose who goes first. */
+/** Centered prompt shown when the player wins the coin flip (or lost a match's last game) and must choose who goes first. */
 function FirstPlayerChoice() {
   const show = useGameStore(
     (s) =>
@@ -3027,13 +3030,14 @@ function FirstPlayerChoice() {
       s.state.firstPlayer === null &&
       s.state.setup?.coinWinner === 'player',
   );
+  const loserChooses = useGameStore((s) => s.state.setup?.loserChooses === true);
   const dispatch = useGameStore((s) => s.dispatch);
   const animating = useAnimationsBusy();
   if (!show || animating) return null;
   return (
     <div className="ui-panel absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 border-amber-400/60 px-6 py-4">
       <div className="text-center">
-        <div className="ui-eyebrow text-amber-300">Coin flip won</div>
+        <div className="ui-eyebrow text-amber-300">{loserChooses ? 'You lost the last game' : 'Coin flip won'}</div>
         <p className="mt-0.5 text-xs text-slate-200">Do you want to go first or second?</p>
       </div>
       <div className="flex gap-3">

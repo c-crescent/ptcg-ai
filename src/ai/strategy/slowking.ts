@@ -8,6 +8,14 @@ const CLEFAIRY = "Lillie's Clefairy ex";
 /** What Seek Inspiration is meant to copy: kept in the hand, deck or discard pile, never put into play. */
 const COPY_TARGETS = ['Kyurem', 'Metagross', 'Zeraora', 'Annihilape'];
 
+/**
+ * The owner (2026-12-18): Mega Kangaskhan ex is searched for whenever none is in play, at most 2 per game (`setUpAtMost`).
+ * It gave up 3 Prizes in 281 of 300 games vs Mega Excadrill and 280 vs Mega Lucario, most of them from the Bench.
+ */
+const kangaWanted: Condition = {
+  all: [{ count: KANGASKHAN, in: 'play', max: 0 }, { not: { noMoreOf: KANGASKHAN } }],
+};
+
 /** Never true: keeps a Basic off the Bench for good (`{ all: [] }` always holds). */
 const NEVER: Condition = { not: { all: [] } };
 
@@ -67,6 +75,8 @@ export const slowking: DeckStrategy = {
     { card: SLOWKING },
   ],
   attackers: { main: [SLOWKING], secondary: [KANGASKHAN] },
+  // The owner: at most 2 Mega Kangaskhan ex per game (in play or Knocked Out).
+  setUpAtMost: { [KANGASKHAN]: 2 },
   // The user: Run Errand from the Active early; it retreats (free with Skyliner) once a Slowking is ready.
   drawer: KANGASKHAN,
   // The user: Run Errand as often as it can (Trifrost by turn 2 or 3). Kangaskhan's 300 HP takes a Phantom Dive.
@@ -75,9 +85,10 @@ export const slowking: DeckStrategy = {
   noEnergy: [KANGASKHAN],
   roles: { copyTarget: COPY_TARGETS },
   benchOnly: [
-    // The copy targets stay in the deck, hand or discard pile.
-    { card: 'Kyurem', when: NEVER, note: 'The user: a copy target, never in play' },
-    { card: 'Zeraora', when: NEVER, note: 'The user: a copy target, never in play' },
+    // The copy targets stay in the deck, hand or discard pile, even with a lone Active at risk (`strict`, the owner
+    // 2026-12-18): the lone-Active rule benched them in 6 to 40 of 300 games (Latias ex alone, slk-hon0 game 31).
+    { card: 'Kyurem', when: NEVER, strict: true, note: 'The user: a copy target, never in play' },
+    { card: 'Zeraora', when: NEVER, strict: true, note: 'The user: a copy target, never in play' },
     {
       card: CLEFAIRY,
       when: pultActive,
@@ -88,7 +99,7 @@ export const slowking: DeckStrategy = {
     },
     {
       card: KANGASKHAN,
-      when: { count: KANGASKHAN, in: 'play', max: 0 },
+      when: kangaWanted,
       note: 'One drawer: a second is 3 more Prizes on the Bench for Boss to take (benched in 45 of 300 games)',
     },
     {
@@ -124,10 +135,12 @@ export const slowking: DeckStrategy = {
         card: KANGASKHAN,
         from: ['Ultra Ball'],
         first: true,
-        when: { count: KANGASKHAN, in: 'play', max: 0 },
+        when: kangaWanted,
       },
-      // No Slowking line anywhere and no Telepathic to bench Slowpokes: a Slowpoke before Latias ex (game 154 took
-      // Latias on turn 1 and had no Slowpoke until turn 3; the first Seek by turn 3 wins about 70%, later about 20%).
+      // No Slowking line in play and no Slowpoke or Telepathic in hand to bench one: a Slowpoke before Latias ex (game
+      // 154 took Latias on turn 1 and had no Slowpoke until turn 3; the first Seek by turn 3 wins about 70%, later about
+      // 20%). A Slowking in hand doesn't count: it has nothing to evolve (game 19 of slk-hon0, turn 2: Ultra Ball would
+      // take Meowth ex, so it was held, and no Slowking came down on turn 4).
       {
         card: 'Slowpoke',
         from: ['Ultra Ball'],
@@ -135,7 +148,7 @@ export const slowking: DeckStrategy = {
         when: {
           all: [
             { count: [SLOWKING, 'Slowpoke'], in: 'play', max: 0 },
-            { count: [SLOWKING, 'Slowpoke', 'Telepathic Psychic Energy'], in: 'hand', max: 0 },
+            { count: ['Slowpoke', 'Telepathic Psychic Energy'], in: 'hand', max: 0 },
           ],
         },
       },
@@ -185,6 +198,9 @@ export const slowking: DeckStrategy = {
         card: { kind: 'Energy' },
         when: { all: [{ count: { kind: 'Energy' }, in: 'hand', max: 1 }, { energyAttached: false }] },
       },
+      // A Telepathic that still fetches Slowpokes goes after Powerglass and Boomerang (game 4 of slk-luc0, turn 1: Ultra
+      // Ball threw it away with Metagross and kept Boomerang, and the Slowpoke had no second until turn 3).
+      { card: 'Telepathic Psychic Energy', when: { not: telepathicIdle } },
       // The user: Powerglass and Boomerang Energy let Slowking attack twice in a row (they refill it after a copied
       // Trifrost); neither comes back from the discard pile (Powerglass went to Ultra Ball in 44 of 300 games).
       { card: ['Powerglass', 'Boomerang Energy'] },
@@ -238,6 +254,23 @@ export const slowking: DeckStrategy = {
     { card: 'Powerglass', to: SLOWKING, spot: 'active', upTo: 1 },
   ],
   uses: [
+    // The owner (2026-12-18): Kangaskhan is always searched while none is in play (at most 2 a game). Ultra Ball goes
+    // first, before Secret Box can discard it (game 17 of slk-exc-a, turn 2) or the Bench fills. Not against Fighting
+    // main attackers (Mega Lucario, Cynthia's Garchomp): it measured -4.7 vs Mega Lucario, flat vs the others.
+    {
+      card: 'Ultra Ball',
+      use: 'prefer',
+      first: true,
+      when: {
+        all: [
+          kangaWanted,
+          { count: KANGASKHAN, in: 'hand', max: 0 },
+          { count: KANGASKHAN, in: 'deck' },
+          { not: { opponentMainType: 'Fighting' } },
+        ],
+      },
+      note: 'The owner: Kangaskhan always searched while none is in play, at most 2 a game; not vs Fighting main attackers',
+    },
     { card: 'Secret Box', use: 'prefer', when: boxForLillie, note: 'Turns 1-2 with no Supporter: it finds Lillie\'s' },
     // Lillie's 8 cards at 6 Prizes.
     {

@@ -199,3 +199,121 @@ Only a few games change; the fixes are kept as the correct plays.
 | Tried: Ultra Ball for Slowking over Kangaskhan when a Slowpoke already has Seek Inspiration's Energy (`kingBall`) | 56.0% | −0.7 ±0.5 | reverted: game 292's blind Seek missed where Kangaskhan's Run Errand led to a stacked one; restricted to Kangaskhan in play it never fired |
 | Tried: a lone Active: Poké Pad takes a Slowpoke for the Bench first, idle Ciphermaniac's stacks one | 57.3% | +0.3 ±0.3; fresh −0.6 ±0.4 | reverted: game 66 of the fresh set took a Slowpoke over the Slowking with Ultra Ball about to bench Kangaskhan; the idle half never fired |
 | Tried: basic Psychic before Telepathic once 2 Slowpokes are in play (Wondrous Patch brings a hammered basic back, never a Telepathic) | 53.3% | −3.7 ±1.7 | reverted: the owner's Telepathic first stands |
+
+## Session 2026-12-18 (vs the baseline AIs: Mega Lucario, Mega Excadrill)
+In a 100-tournament bot round robin Slowking won 32% of its matches, the fewest of the 14 decks. Read 40 games against
+each baseline AI (seed 7000), then 300 paired games on seed 1000: `slk-luc-base` 39.7% → `slk-luc-a` **40.7%**
+(+1.0 ±0.6, 3 games lost → won), `slk-exc-base` 29.3% → `slk-exc-a` **29.3%** (0.0 ±0.5). Kept as correct plays; each
+is a puzzle in `src/ai/puzzles/slowking.json`.
+
+| Change | Read from |
+|---|---|
+| `kingNow`: Poké Pad (else Ultra Ball) for a Slowking when it turns a charged Slowpoke (Active, or Benched behind a free retreat) into a Seek into a stack this turn, before Ciphermaniac's sets up next turn instead | game 9 of `slk-exc0` (puzzle `slk-ball-for-king`) |
+| A Telepathic that still fetches Slowpokes is kept ahead of Powerglass and Boomerang (Ultra Ball threw it away on turn 1 with Metagross) | game 4 of `slk-luc0` (`slk-telepathic-before-ball`) |
+| Before a stacked Seek, the turn's Psychic (then Boomerang) Energy goes onto a Benched Slowking or Slowpoke short of 2 Energy (`benchLineAttach`); the attack used to come first | game 21 of `slk-exc0` (`slk-bench-energy-before-seek`) |
+
+What the 300 games say:
+- **Speed is not the gap vs Excadrill.** The first Seek came on our turn 2 in 145 of 300 games, and those still won only
+  41% (turn 3: 27%). Seek whiffs are rare: 86 blind whiffs against 448 stacked Seeks (Kyurem 273, Annihilape 82,
+  Metagross 69, Zeraora 24).
+- **Mega Kangaskhan ex is most of the opponent's Prizes.** It was Knocked Out in 281 of 300 games vs Mega Excadrill (199
+  from the Bench, after a gust; Maximum Drilling does 330 to its 300 HP) and 280 vs Mega Lucario (207 from the Bench):
+  about 3 of the opponent's 6 Prizes per game.
+- **The owner's Kangaskhan rule (2026-12-18): at most 2 a game, always searched while none is in play.** The cap is
+  `setUpAtMost` (with a new general condition `{ noMoreOf: card }` for the search rule). It changed no game: no game had put
+  down a third. "Always searched" is a `prefer` + `first` use rule: Ultra Ball goes first while no Kangaskhan is in
+  play or in hand and one is in the deck. Before, it sat in hand on 54 such turns in 300 games vs Excadrill (game 17,
+  turn 2: Secret Box went first and discarded it). Paired on seed 1000 against the step before: vs Mega Excadrill
+  `slk-exc-b` 29.3% (0.0 ±1.5), vs Mega Lucario `slk-luc-b` **36.0% (−4.7 ±1.9, 23 won → lost, 9 lost → won)**. In the 23
+  games it lost, Kangaskhan was Knocked Out 1.57 times a game (0.61 before) and Slowking attacked in 14 of them (all 23
+  before): the Ultra Ball went to Kangaskhan instead of the Slowking line. Searching it first only once a Slowpoke or
+  Slowking is in play still measured −2.7 ±1.3 vs Lucario (+0.7 vs Excadrill). Kept as the owner's rule.
+  Against the owner's other picks (300 paired games, seed 1000, the rule off → on, the cap in both): vs Rocket's
+  Honchkrow 47.0% → 47.0% (0.0 ±1.6, 12 ↔ 12), vs Dragapult 54.3% → 56.0% (+1.7 ±1.7, 11 won → lost, 16 lost → won).
+  **The owner then kept it, but not against Fighting main attackers** (`{ not: { opponentMainType: 'Fighting' } }`, a new
+  general condition read from the opponent's deck plan): off vs Mega Lucario and Cynthia's Garchomp, on vs every other
+  deck with a plan (Mega Garchomp Z has none, so it stays on there). Vs Mega Lucario that is the rule-off games exactly
+  (40.7%, `slk-luc-d`); vs Cynthia's Garchomp the rule measured 39.0% off → 39.7% on (+0.7 ±1.5), so turning it off
+  there costs nothing measurable.
+- Copied Metallic Hammer: 137 of 137 answered Yes and did 300 (113 Knock Outs; the other 24 hit a 340-HP Mega Excadrill ex).
+
+## Tuning vs Rocket's Honchkrow (2026-12-18)
+
+The owner: this should be a 70% matchup, it was 47.0% (`slk-hon-on`, 300 games, seed 1000), and "Slowking should be
+able to Trifrost KOs the entire Murkrow bench very fast, leaving them with no attacker". Small batch `slk-hon0` (40
+games, seed 7000, 27.5%) read game by game.
+
+**Where the games are decided: a turn-2 Trifrost.** In `slk-hon-ball` (300 games), a Trifrost (a Seek Inspiration on a
+Kyurem) on our second turn won 84% going first (43 games) and 62% going second (67); every other game won about 30%
+(147 games had no Seek on our turn 2 at all). Why the going-first games had no turn-2 Seek (90 games): no Slowpoke in
+play after turn 1 (24), a Slowpoke but no Slowking evolved on turn 2 (17), a Slowking short of Energy (44: 28 of them
+had a Slowpoke with no Energy after turn 1), a ready Slowking that didn't Seek (5). Most of the Energy shortfall is no
+Energy in hand on turn 2 (games 18, 50 of `slk-hon-b`), not a misplay.
+
+Misplays fixed (puzzles in `puzzles/slowking.json`):
+- `slk-ball-first-slowpoke` (`slk-hon0` game 19, turn 2): no Slowpoke in play, Ultra Ball and Slowking in hand. The
+  Slowpoke search rule counted the Slowking in hand as a Slowpoke, so Ultra Ball would only take Meowth ex and was
+  held; no Slowking came down. The rule now counts only Slowpoke and Telepathic in hand. Measured alone: 46.7%
+  (−0.3 ±0.3, 1 game changed).
+- `slk-hide-kanga` (`slk-hon0` game 13, turn 6): Mega Kangaskhan ex left Active with no attack, Latias ex's free retreat
+  and Slowpokes on the Bench; Rocket Feathers (Ariana draws to 8: 300 damage) took 3 Prizes. `hideDamaged` (shared)
+  now also hides an undamaged Active worth 2+ Prizes that can't attack when a one-shot attacker is coming
+  (`oneShotComing` in `threat.ts`: Ethan's Typhlosion, Rocket's Honchkrow, the list `solar.ts` used), and it runs
+  before `drawerLeaves`, so it goes behind a 1-Prize Pokemon rather than Latias ex.
+- `slk-kyurem-stays-in-deck` (`slk-hon0` game 31, turn 2): Latias ex alone Active, Kyurem benched and then made Active,
+  lost as a copy target. Cause: the lone-Active rule in `basicToBench` overrides `benchOnly` holds when the Active
+  could be Knocked Out. The owner: copy targets never reach the Bench, so `benchOnly` rules take `strict: true`, which
+  that rule respects; Kyurem and Zeraora are strict. Before, the rule benched a copy target in 6 (vs Honchkrow), 18
+  (Excadrill), 40 (Lucario) and 6 (Dragapult) of 300 games; in `slk-hon-b` none.
+- An Ultra Ball or Secret Box whose discard would take the hand's Energy before the turn's attachment now waits for the
+  attachment (`costTakesEnergy` in `bot.ts`; `slk-hon-ball` game 22, turn 1: Secret Box threw away the Psychic and the
+  Telepathic). No puzzle: the turn-1 no-Energy count went 28 → 26.
+
+All together, `slk-hon-b` 46.7% vs `slk-hon-on` 47.0% (−0.3 ±2.5, 28 won → lost, 27 lost → won): flat, kept as correct
+play. The hide fix alone was −1.7 ±2.1 (`slk-hon-ball` → `slk-hon-a`).
+
+Tried and not kept: no Mega Kangaskhan ex searched or benched at all vs Honchkrow (`slk-hon-nokanga`): 42.7%, −4.0 ±2.7
+against `slk-hon-ball`. Run Errand's draw is worth more than its 3 Prizes here.
+
+Seen, not changed: going first on turn 2 with a charged Active Slowpoke (Telepathic + Psychic) and bare Slowpokes
+Benched, both Slowkings evolved the Bench (`lineGuard`, the owner's "the one with the least Energy goes up") and the
+Active used Dangle Tail (`slk-hon-b` game 4, move 20). A blind Seek with no copy target known on top is a guess, so it
+isn't a clear misplay.
+
+## Trifrost as early as possible (2026-12-18)
+
+The owner: make sure the bot isn't missing lines to Trifrost on turn 2 or 3. Checked with a one-off scan (not kept):
+at the start of each of the Slowking side's 2nd and 3rd turns in `slk-hon-b`, `slk-exc-c`, `slk-luc-d` and
+`slk-drg-on` (300 games each), a search over every legal move (no draws: Lillie's, Surfer, Run Errand, Flip the
+Script) for a Seek Inspiration on a copy target known on top, compared with the bot's own turn. Of about 2,400
+positions, 49 had such a line the bot missed. The lines fixed, in `seek.ts` unless said:
+
+- A known top card that isn't a copy target (a Lillie's that Ciphermaniac's put there) no longer stops `stackMove`: the
+  stack's search shuffles it away anyway (`slk-hon-b` game 167 Seeked blind with Ciphermaniac's in hand and Kyurem
+  worth 3 Prizes).
+- Meowth ex fetches Ciphermaniac's for a copy target in the deck that Knocks Out, when no Ciphermaniac's is in hand
+  (`meowthRoute`, the owner's "only for a Supporter the Knock Out needs"): Meowth ex from the hand, else Night Stretcher
+  for one in the discard pile, else Ultra Ball for it. Last-Ditch Catch then takes Ciphermaniac's; the last open
+  Bench spot is kept for it (`benchKeptForStack`), and Sacred Ash waits while Night Stretcher is to take it. 11 of the
+  49 positions (Lillie's played with Meowth ex in hand, Kyurem in the deck).
+- `seekPivot`: a Benched Slowking (or a Slowpoke with a Slowking in hand) behind an Active that retreats for free is
+  readied and retreated into when its stack takes at least the Knock Out line's Prizes: Run Errand first while
+  Kangaskhan is Active, then the evolution, Wondrous Patch and the Energy, then the retreat.
+- The Energy that lets the Active Slowking Seek into the stack (`seekReady` in `seekAttach`): the plan put a second
+  Boomerang onto a Slowking with one Boomerang (no Psychic for Seek), and the doomed-Active rule moved it to the Bench.
+- `kingNow` (Poké Pad or Ultra Ball for the Slowking that Seeks) now also runs ahead of the Knock Out line and the
+  turn's retreat when its stack takes at least the line's Prizes (after Run Errand's draw, which may bring the
+  Slowking), and no planned retreat leaves an Active Slowking whose stack beats the line (`bot.ts`). Its Ultra Ball
+  keeps the Energy and the stack's pieces (Meowth ex) out of the discards (`keptForStack`). It had dropped both copies
+  of a Poké Pad from the hand it imagined (card ids are the card's, not the copy's), so it never saw the second Pad.
+- `patched` (Wondrous Patch) assumed the Energy choice, which the engine skips with one Psychic Energy in the discard
+  pile: it never readied a Benched Slowking that way (`surferPlan` too).
+- A Secret Box or Ultra Ball that the stack starts with is played at once (`stackFetch`), before the hand thins
+  below its discards, unless its discards would take the Energy the Seek still needs (`keepsEnergy`: then the
+  attachment goes first, as before).
+
+After: 16 misses left (of 49), all deeper or outside the owner's rules (Zeraora without a Knock Out, a copy target
+tied with Super Psy Bolt, lines that discard a Pokemon to Ultra Ball for Night Stretcher to take back). The bot's own
+stacked Seeks on those turns rose from 858 to 925 positions over the four matchups (`slk-luc-d` 183 → 211, `slk-hon-b`
+242 → 263, `slk-exc-c` 238 → 247, `slk-drg-on` 195 → 204). Puzzles `slowking-*` in `src/ai/puzzles/slowking.json` keep
+five of the fixed positions.
