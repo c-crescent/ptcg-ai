@@ -188,7 +188,9 @@ import {
   stackGuard,
   stackOverLine,
   surferPrep,
+  isTarget,
   stackChoice,
+  stackReady,
   stackMove,
   stackFetch,
   stackSearch,
@@ -2143,15 +2145,31 @@ function costsKnockOut(state: GameState, me: PlayerId, cardId: string): boolean 
 function costTakesEnergy(state: GameState, me: PlayerId, id: string): boolean {
   if (state.turnFlags.energyAttached || !(CARD_DB[id].name in DISCARD_COST)) return false;
   if (!state.players[me].hand.some((card) => CARD_DB[card].supertype === 'Energy')) return false;
+  return costOf(state, me, id).some((card) => CARD_DB[card].supertype === 'Energy');
+}
+
+/** The cards (ids) the bot would discard from the hand to play this Item (Ultra Ball, Secret Box). */
+function costOf(state: GameState, me: PlayerId, id: string): string[] {
   const played = applyAction(state, { type: 'UseTrainer', player: me, cardId: id });
   const choice = played.pendingChoice;
-  if (!choice || choice.player !== me) return false;
+  if (!choice || choice.player !== me) return [];
   const answer = quiet(() => greedyAction(played, me));
-  if (answer.type !== 'ResolveChoice') return false;
-  return answer.picks.some((index) => {
+  if (answer.type !== 'ResolveChoice') return [];
+  return answer.picks.flatMap((index) => {
     const option = choice.options[index];
-    return option?.kind === 'hand' && CARD_DB[option.cardId].supertype === 'Energy';
+    return option?.kind === 'hand' ? [option.cardId] : [];
   });
+}
+
+/**
+ * Secret Box with this turn's stacked Seek Inspiration already in hand, and a copy target among its discards: the later
+ * Seeks need that target more (game 295 of slk23-drg-a, turn 6: Annihilape, Kyurem and Metagross went for a Powerglass
+ * and a Night Stretcher that brought Kyurem back, and turn 10 had nothing left to copy for the last Prize). A Box the
+ * stack itself needs is `stackFetch`'s, not held here.
+ */
+function costsTarget(state: GameState, me: PlayerId, id: string): boolean {
+  if (CARD_DB[id].name !== 'Secret Box' || !canPlayTrainer(state, me, id)) return false;
+  return !!stackReady(state, me) && costOf(state, me, id).some(isTarget);
 }
 
 /** A card the plan's `prefer` rule (with `first`) says to play now, ahead of the Bench and the free cards. */
@@ -2227,6 +2245,7 @@ function playableTrainers(
     if (findsNothing(state, me, plan, id)) return false;
     if (emptyProton(state, me, plan, id)) return false;
     if (costsKnockOut(state, me, id)) return false;
+    if (costsTarget(state, me, id)) return false;
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
       (CARD_DB[id].name in TRAINER_EFFECTS &&

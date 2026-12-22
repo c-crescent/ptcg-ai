@@ -358,10 +358,12 @@ the 60% the list wins between people. Read: the first 40 games, plus the turns a
 | A copy target worth nothing on top (Zeraora with no Benched ex to Knock Out) is no stack (`seekStacked`) | Game 1: a Seek for nothing over a Tackle Knock Out on Budew | yes |
 | Idle Surfer brings up a Slowking ready to Seek, not Kangaskhan, when Kangaskhan couldn't retreat back out (`idleSurfer`) | Game 35 | yes |
 | A Benched Slowpoke evolves before an Active one that couldn't attack or retreat as Slowking, also with no free retreat in play yet (`idleIfEvolved` in `bot.ts`) | 20 Active evolutions with no attack that turn, 5 of those games won. Games 16, 230 (now a win) | yes |
+| Secret Box is held when this turn's stacked Seek is already in hand and its discards would take a copy target (`costsTarget` in `bot.ts`). Added after the 300 games above | Game 295, turn 6: Annihilape, Kyurem and Metagross were discarded, and turn 10 had nothing to copy for the last Prize. (The game itself turned on turn 7, when the opponent's Lillie's didn't find the Munkidori that gave Kyurem a third Knock Out.) First 40 games: 2 played differently (34, 36), no result changed, 0.0. Not run on 300 games | yes |
 | The turn's retreat saved for a ready Benched Slowking instead of bringing Kangaskhan in | Not built: in the turns read (games 2, 220) no copy target could be stacked, so the 2 cards were worth more than a blind Seek | no |
 
 Puzzles: `slk-confused-steps-out`, `slk-confused-box`, `slk-switch-ready-king`, `slk-switch-king-ciphers`,
-`slk-surfer-ready-king`, `slk-zeraora-no-ex`, `slk-evolve-bench-first`.
+`slk-surfer-ready-king`, `slk-zeraora-no-ex`, `slk-evolve-bench-first`,
+`slk-box-keeps-targets`.
 
 What still loses: 9 of the 18 lost games of the first 40 had no attack before turn 4 (the digest's count; why
 wasn't counted: opening hands, Budew's Item lock and Crushing Hammer all show up in the ones read).
