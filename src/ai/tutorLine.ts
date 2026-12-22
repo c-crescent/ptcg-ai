@@ -171,7 +171,8 @@ function reach(state: GameState, me: PlayerId, depth: number, floor: string): nu
  */
 export function tutorStep(state: GameState, me: PlayerId): Action | null {
   if (inRollout()) return null;
-  // (Not while the plan holds the tutor back: Groove after Gladion's, or Secret Box fetching it.)
+  // (Not while the plan holds the tutor back, unless the hold gives way to a better Knock Out: Groove waited for a Gladion's
+  // that dead cards in hand kept from being played, and then for Lillie's, Mega Lucario games 98 turn 11 and 140 turn 7.)
   const plan = planFor(state, me);
   const side = state.players[me];
   const list = tutors(state, me).filter((use) => {
@@ -182,7 +183,8 @@ export function tutorStep(state: GameState, me: PlayerId): Action | null {
         rule.use === 'never' &&
         !!pokemon &&
         matches(plan, rule.card, pokemon.card.id) &&
-        holds(state, me, plan, rule.when),
+        holds(state, me, plan, rule.when) &&
+        !rule.yieldsToLine,
     );
   });
   if (list.length === 0) return null;

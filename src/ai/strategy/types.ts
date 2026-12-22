@@ -321,6 +321,11 @@ export interface UseRule {
   when?: Condition;
   /** For `prefer`: played before the Bench is filled and the free cards, not held back for what they would change. */
   first?: boolean;
+  /**
+   * For `never` on a tutor Ability: it is used all the same when its finds make a better Knock Out than the hand has
+   * (`tutorStep`), and when nothing else is left to play.
+   */
+  yieldsToLine?: boolean;
   /** What to aim it at (its target Pokemon, or the cards it takes), best first. */
   targets?: Preference[];
   note?: string;

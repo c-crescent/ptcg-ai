@@ -2426,6 +2426,54 @@ function beforeLeaving(state: GameState, me: PlayerId, move: Action): Action {
   return nextAbility(state, me, planFor(state, me), { gated: false, onlyActive: true }) ?? move;
 }
 
+/**
+ * A tutor Ability held for the deck's last card (Groove until after Gladion's) when nothing else is left to play and
+ * other cards still are in the hand: the last card won't be played this turn, so the finds go now (Mega Excadrill game
+ * 140 turn 5: three Grooves unused, and the Festival Grounds one finds Knocked Out the Metang).
+ */
+function releasedTutor(state: GameState, me: PlayerId, plan: DeckStrategy | null): Action | null {
+  const { hand } = state.players[me];
+  if (!plan?.lastCard || hand.length < 2) return null;
+  if (!hand.some((id) => CARD_DB[id].name === plan.lastCard)) return null;
+  return tutors(state, me)[0] ?? null;
+}
+
+/**
+ * The Active's attack would draw the deck's last card (Rapid Draw's 2, twice with Festival Grounds), which loses the
+ * next turn: a Benched Pokemon that hits without drawing comes up instead (Mega Lucario game 114 turn 13).
+ */
+function drawsOut(state: GameState, me: PlayerId): Action | null {
+  const { deck, bench, active, prizes } = state.players[me];
+  if (!active || deck.length > 4) return null;
+  const twice =
+    !!state.stadium &&
+    CARD_DB[state.stadium].name === 'Festival Grounds' &&
+    active.card.abilities?.some((ability) => ability.name === 'Festival Lead');
+  /** The best attack that leaves a card in the deck, and whether one that draws it out wins now. */
+  const hits = (view: GameState) =>
+    usableAttacks(view, me).map((entry) => {
+      const text = entry.attack.text ?? '';
+      const draws = Number(/\bdraw (\d+) cards/i.exec(text)?.[1] ?? 0) * (twice ? 2 : 1);
+      return { outcome: attackOutcome(view, me, entry), out: draws >= deck.length && draws > 0 };
+    });
+  const now = hits(state);
+  if (now.length === 0 || now.some((hit) => !hit.out || hit.outcome.prizes >= prizes.length))
+    return null;
+  let best: { action: Action; outcome: (typeof now)[number]['outcome'] } | null = null;
+  bench.forEach((_, benchIndex) => {
+    if (retreatUnavailableReason(state, me, benchIndex) !== null) return;
+    const action: Action = { type: 'Retreat', player: me, benchIndex };
+    const view = applyAction(state, action);
+    if (view === state) return;
+    for (const { outcome, out } of hits(view)) {
+      if (out || outcome.damage <= 0) continue;
+      if (!best || compareOutcomes(outcome, best.outcome) > 0) best = { action, outcome };
+    }
+  });
+  const found = best as { action: Action } | null;
+  return found ? found.action : null;
+}
+
 /** A retreat the plan calls for (see `wantedSwap`). */
 function planRetreat(state: GameState, me: PlayerId): Action | null {
   const plan = planFor(state, me);
@@ -3308,6 +3356,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // Nothing is left to wait for: a draw that was held back goes before the attack.
   const held = nextAbility(state, me, plan, { gated: false });
   if (held) return because('held-back draw Ability before the attack', held);
+  const freed = releasedTutor(state, me, plan);
+  if (freed) return because('held tutor, the last card cannot be played (releasedTutor)', freed);
 
   const last = attachment();
   if (last) return because(`attach (${attachRule})`, last);
@@ -3319,6 +3369,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
       beforeLeaving(state, me, { type: 'Retreat', player: me, benchIndex: idle }),
     );
   }
+
+  const dry = plan ? drawsOut(state, me) : null;
+  if (dry) return because('attack without drawing the deck out (drawsOut)', beforeLeaving(state, me, dry));
 
   // (Hiding first: it goes behind a 1-Prize Pokemon, where the drawer might step aside for a 2-Prize one.)
   const hide = plan ? hideDamaged(state, me, plan) : null;

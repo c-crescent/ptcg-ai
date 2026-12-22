@@ -268,6 +268,20 @@ export const festivalLead: DeckStrategy = {
     // (A second line too, as Groove takes one: the next attacker waits behind the one in front.)
     { card: 'Applin', when: { count: ['Applin', DIPPLIN], in: 'play', max: 1 } },
     { card: 'Grookey', when: { count: ['Grookey', 'Thwackey'], in: 'play', max: 2 } },
+    // The last Dipplin, for an Applin on the Bench, with one attacking already: Poke Pad, Ultra Ball and Groove have none
+    // left to find, and they do find Energy (Mega Excadrill games 140 turn 13 and 160 turn 11).
+    {
+      card: DIPPLIN,
+      copies: 3,
+      when: {
+        all: [
+          { count: 'Applin', in: 'play' },
+          { count: DIPPLIN, in: 'hand', max: 0 },
+          { count: DIPPLIN, in: 'deck', max: 0 },
+          { any: [{ energyAttached: true }, { count: { kind: 'Energy' }, in: 'hand' }] },
+        ],
+      },
+    },
     { card: 'Grass Energy', when: { count: { kind: 'Energy' }, in: 'hand', max: 0 } },
   ],
   attackers: { main: [DIPPLIN], secondary: ['Seaking', 'Goldeen'] },
@@ -284,7 +298,18 @@ export const festivalLead: DeckStrategy = {
   benchOnly: [
     {
       card: 'Rellor',
-      when: rabscaWanted,
+      when: {
+        any: [
+          rabscaWanted,
+          {
+            all: [
+              { count: { kind: 'Pokemon' }, in: 'bench', max: 2 },
+              // Rellor is benched for Do the Wave and against a bench-out while the Bench has 2 or fewer
+              { exp: () => exp('festivalRellorShortBench') },
+            ],
+          },
+        ],
+      },
       note: 'The user: the Rabsca line only when it is the one that shields',
     },
     {
@@ -815,6 +840,7 @@ export const festivalLead: DeckStrategy = {
     {
       card: 'Thwackey',
       use: 'never',
+      yieldsToLine: true,
       when: {
         all: [
           // Gladion's in hand, or Secret Box in hand to fetch it
@@ -831,6 +857,20 @@ export const festivalLead: DeckStrategy = {
         ],
       },
       note: "The user: Boom Boom Groove after Gladion's Final Battle",
+    },
+    // Not even for a Knock Out the tutor search sees (`yieldsToLine`) while the hand is ready for a Secret Box that starts
+    // the chain to Gladion's: that search doesn't know what the Box fetches.
+    {
+      card: 'Thwackey',
+      use: 'never',
+      when: {
+        any: ROUTES.filter((route) => route.fetch || route.chain).map((route): Condition => ({
+          all: [
+            route.fetch ? { lastCardFindable: GLADION } : { lastCardTakesPrizes: GLADION },
+            routeReady(route),
+          ],
+        })),
+      },
     },
   ],
   // Seaking's Rapid Draw whenever it can attack (60, twice with Festival Grounds, and 2 cards each): the user, 2026-12-10,

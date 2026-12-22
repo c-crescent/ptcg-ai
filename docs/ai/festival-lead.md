@@ -117,7 +117,7 @@ hand and no Knock Out line, while Groove for Goldeen + Ultra Ball wins the game.
 and Groove's picks were rules one card deep.
 - `tutorLine.ts` (shared, any deck): a tutor Ability (a search of the deck for one card to the hand: Boom Boom Groove) tries the
   finds of up to two tutors, unordered, with picks that can't be played this turn left out, and keeps the one whose `bestLine`
-  takes the most (`tutorStep` uses the tutor first, `tutorPick` answers its search). The plan's `never` rules for the tutor still
+  takes the most (`tutorStep` uses the tutor first, `tutorPick` answers its search). The plan's `never` rules for the tutor (but not one that `yieldsToLine`) still
   hold (Groove after Gladion's, Secret Box fetching it). 30.7% -> 34.0% (+3.3 ± 1.4, 300 paired games, 14 won, 4 lost).
   Gladion's plays 23 -> 46. Self-play time about 2x (21s -> 43s for 300 games).
 - The Knock Out search's hand-emptying plays Bug Catching Set for nothing and Poké Pad with a full Bench (one card fewer), and a
@@ -222,6 +222,24 @@ search card was in hand. Start: 44.0% vs Mega Lucario, 33.7% vs Mega Excadrill (
 - Not a misplay: Shaymin kept Active with an Air Balloon on (Excadrill game 10 turn 7): Jamming Tower was in play.
 - What is left: mostly a Thwackey, Grookey or Goldeen Active with no Energy in hand (71 of the 175 dead turns
   from turn 3 in the 80 games), short of cards; and a Thwackey Active that can't pay its Retreat Cost of 2.
+
+### More losses read (2026-12-22, second pass)
+8 more lost games of the 300-game runs (Lucario 54, 98, 114; Excadrill 140, 160, 241, 296; and 254 in part), then a count of each
+misplay over all 600. Audits on the 40-game batches (Lucario / Excadrill, 8 to 32 playouts): rough.
+
+| What it does | Audit | Kept |
+|---|---|---|
+| Groove's wait for Gladion's gives way to a better Knock Out (`yieldsToLine`), and ends when nothing else is left to play (`releasedTutor`). Dead cards kept Gladion's from being the last card and the Grooves went unused: Excadrill game 140 turn 5 (three), Lucario game 140 turn 7 (three, 2 Prizes there), and game 98 turn 11 waited until Lillie's was the turn's Supporter. The Secret Box chain still holds it | 0.0 (1 play) / +0.6 ±0.4 (4 plays) | yes |
+| Night Stretcher takes the last Dipplin for a Benched Applin, not a Grass Energy, when none is left in the deck and the Energy is covered. Excadrill games 140 turn 13 and 160 turn 11: an Applin with Energy and no Dipplin to evolve into, with a Knock Out that wins in reach | no play / +0.9 ±0.9 (1 play) | yes |
+| A drawing attack that takes the deck's last card gives way to a Benched attacker that doesn't draw (`drawsOut`, every deck). Lucario games 114 turn 13 and 254 turn 11: Rapid Draw decked itself with charged Dipplin Benched. 5 deck-outs in 600 games, 2 of them this | no play | yes: correct on the board |
+| Rellor is benched with 2 or fewer on the Bench (against the owner's rule). Excadrill game 296 held it from turn 3 to 13 | +0.2 ±0.2 (1 play) / +0.3 ±0.2 (3 plays) | switch `festivalRellorShortBench`, for the owner |
+| Tried: the Knock Out search feeds Ultra Ball a Basic that could be benched | puzzle not changed | no: did nothing |
+
+- Not verified at 300 games. The three kept fixes together flipped none of the 80 games of the small batches
+  (50.0% and 32.5% before and after): they are rare plays.
+- Seen, not built: Excadrill game 160 turn 5 (Genesect ex alone, a win with Festival Grounds, Bug Catching Set's 2 cards fed to
+  Ultra Ball, then Gladion's) and game 140 turn 13 (13 cards emptied through Secret Box and both Ultra Balls, for a 340 HP
+  Knock Out). Both need the wide search for emptying the hand, which measured -1.7 ±1.6 and 4.5x slower.
 
 ## Left for tuning
 Whether Groove waits for Gladion's (the switch), and an Ultra Ball hand bigger than 4 cards. Use the `tuning-method` skill.
