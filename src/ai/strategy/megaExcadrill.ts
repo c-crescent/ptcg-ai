@@ -265,13 +265,9 @@ const excadrillPlan: DeckStrategy = {
       onKnockOut: true,
       note: 'Same Knock Out, and it discards the top 2 cards of their deck.',
     },
-    {
-      pokemon: 'Genesect ex',
-      attack: 'Protect Charge',
-      use: 'only',
-      when: { attacksTwice: true },
-      note: 'Only against decks that attack twice: it reduces damage for the whole of their next turn.',
-    },
+    // Genesect ex attacks whenever it has the Energy (owner, 2026-12-22; before: only against decks that attack twice).
+    // It is no attacker of the plan, so none is sent to it: as a secondary one it took Energy from the Metang line, -1.4
+    // ±1.7 vs Mega Lucario and -2.3 ±3.4 vs Mega Excadrill (20 games each, audit).
     {
       pokemon: 'Drilbur',
       attack: 'Call for Family',
@@ -303,7 +299,6 @@ const withoutExcadrill: DeckStrategy = {
   attackers: { main: ['Genesect ex', 'Metagross', 'Fezandipiti ex'] },
   // (Both Fezandipiti ex may come down: holding it to one measured -3.7 ±2.5.)
   benchOnly: excadrillPlan.benchOnly?.filter((rule) => rule.card !== 'Fezandipiti ex'),
-  attacks: excadrillPlan.attacks?.filter((rule) => rule.pokemon !== 'Genesect ex'),
 };
 
 export const megaExcadrill: DeckStrategy = {

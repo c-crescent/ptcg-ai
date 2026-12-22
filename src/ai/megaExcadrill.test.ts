@@ -545,15 +545,11 @@ describe('the Mega Excadrill plan', () => {
     }
   });
 
-  it("uses Genesect's Protect Charge only against a deck that can attack twice", () => {
-    const protect = (against: string, extra: string[] = []) => {
-      const state = game(mon('Genesect ex', 3), [], [], { against, turn: 3 });
-      state.deckLists!.player = [...state.deckLists!.player!, ...extra];
-      return usableAttacks(state, 'bot').some((entry) => entry.attack.name === 'Protect Charge');
-    };
-    // Dipplin's Festival Lead: no opponent deck plays it since Hydrapple was dropped.
-    expect(protect('Mega Venusaur', ['TWM-18'])).toBe(true);
-    expect(protect('Mega Lucario')).toBe(false);
+  it("uses Genesect's Protect Charge when it has the Energy, whatever the opponent plays", () => {
+    const state = game(mon('Genesect ex', 3), [], [], { against: 'Mega Lucario', turn: 3 });
+    expect(usableAttacks(state, 'bot').map((entry) => entry.attack.name)).toContain(
+      'Protect Charge',
+    );
   });
 
   it('attacks with the others once a search shows every Drilbur is Prized', () => {

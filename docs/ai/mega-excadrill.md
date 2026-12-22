@@ -31,3 +31,12 @@ Both Drilbur are Prized in about 1 game of 120, so a 300-game batch would not sh
 
 Open: the look-ahead deals the bot's own Prizes again (`determinize`), so inside its rollouts the Drilbur can be back in the
 deck even after the bot has searched it.
+
+## Genesect ex attacking in normal games (owner, 2026-12-22)
+
+Priced with `scripts/audit.mjs` on 20 games per opponent, 16 playouts a change, no look-ahead; no 300-game batch.
+
+| Change | vs Mega Lucario | vs Mega Excadrill | Kept |
+|---|---|---|---|
+| Protect Charge against any deck, not only those that attack twice | no play changed | no play changed | yes, owner: Genesect ex rarely has the Energy, but uses it when it does (a Drilbur back from the Prizes) |
+| ... and Genesect ex a secondary attacker, so it is sent Energy | −1.4 ±1.7 | −2.3 ±3.4 | no: the Energy came off the Metang line (−2.5 ±1.1 and −2.0 ±1.5 a time) |
