@@ -578,6 +578,30 @@ describe('Dragapult: Risky Ruins (the user: its counters on Munkidori are fuel f
   });
 });
 
+describe('Adrena-Brain (all of its counters go to 1 Pokemon)', () => {
+  it('goes for the 2 Prizes that 3 counters take, not a 1-Prize Pokemon that falls to 1', () => {
+    const munkidori = mon('Munkidori', [DARKNESS]);
+    munkidori.damageCounters = 3;
+    let state = game(munkidori, [mon('Dreepy')], [], []);
+    const left = (name: string, hp: number) => {
+      const pokemon = mon(name);
+      pokemon.damageCounters = (pokemon.card.hp! - hp) / 10;
+      return pokemon;
+    };
+    state = withBench(state, 'player', [
+      left('Solrock', 10),
+      left('Lunatone', 20),
+      left('Fezandipiti ex', 30),
+    ]);
+    state = applyAction(state, { type: 'UseAbility', player: 'bot', target: 'active', abilityIndex: 0 });
+    expect(state.pendingChoice?.handler).toBe('adrenaTarget');
+    while (state.pendingChoice) state = applyAction(state, chooseAction(state, 'bot'));
+    expect(state.players.bot.active!.damageCounters).toBe(0);
+    expect(state.players.player.bench.map((p) => p.card.name)).toEqual(['Solrock', 'Lunatone']);
+    expect(state.players.bot.prizes).toHaveLength(4);
+  });
+});
+
 describe('Dragapult: Darkness Energy (the user: not on the Dragapult line)', () => {
   it('stays in hand rather than go on a Dreepy or Drakloak', () => {
     const state = game(mon('Budew'), [mon('Dreepy'), mon('Drakloak')], [DARKNESS], []);

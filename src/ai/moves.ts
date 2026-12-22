@@ -1176,13 +1176,11 @@ interface CounterTarget {
   hp: number;
 }
 
-/**
- * Which target the next damage counter goes on, with `left` to place: the set that the counters can Knock Out for
- * the most Prizes, finished one after the other (closest to falling first); when none can be taken, the one
- * closest to falling for its Prizes, so a later spread or attack finishes it.
- */
-function bestCounterTarget(targets: CounterTarget[], left: number): number | null {
-  if (targets.length === 0) return null;
+/** The set of targets that `left` counters can Knock Out for the most Prizes, then with the fewest counters. */
+function bestKnockOuts(
+  targets: CounterTarget[],
+  left: number,
+): { chosen: CounterTarget[]; score: number } {
   let best: CounterTarget[] = [];
   let bestScore = 0;
   const walk = (at: number, chosen: CounterTarget[], cost: number, prizes: number) => {
@@ -1197,6 +1195,17 @@ function bestCounterTarget(targets: CounterTarget[], left: number): number | nul
     }
   };
   walk(0, [], 0, 0);
+  return { chosen: best, score: bestScore };
+}
+
+/**
+ * Which target the next damage counter goes on, with `left` to place: the set that the counters can Knock Out for
+ * the most Prizes, finished one after the other (closest to falling first); when none can be taken, the one
+ * closest to falling for its Prizes, so a later spread or attack finishes it.
+ */
+function bestCounterTarget(targets: CounterTarget[], left: number): number | null {
+  if (targets.length === 0) return null;
+  const best = bestKnockOuts(targets, left).chosen;
   if (best.length > 0) return best.slice().sort((a, b) => a.need - b.need)[0].index;
   // No Knock Out this turn: spread, so next turn's counters finish several. Each counter goes to the most
   // valuable target not yet within reach of a follow-up (`FOLLOW_UP` counters: Munkidori's 3), then the rest.
@@ -1323,8 +1332,9 @@ function counterPick(state: GameState, me: PlayerId, choice: PendingChoice): num
 }
 
 /**
- * Adrena-Brain's counters: onto what they Knock Out (the Active counting the attack still to come this turn),
- * otherwise where the next spread finishes it.
+ * Adrena-Brain's counters, which all go to 1 Pokemon: the one that makes for the most Prizes (the Active counting
+ * the attack still to come this turn, the Bench the spread still to come), otherwise where the next spread
+ * finishes it.
  */
 function adrenaPick(
   state: GameState,
@@ -1334,6 +1344,7 @@ function adrenaPick(
 ): number[] | null {
   const left = Number(choice.data?.left ?? 0);
   if (left <= 0) return null;
+  if (choice.options.length === 1) return [0]; // the Pokemon the first counter went to
   // The key attack's spread still to come this turn (Phantom Dive's 6) is planned together with these counters,
   // so Munkidori's 3 and the spread's 6 Knock Out an 80-HP Riolu between them.
   const active = state.players[me].active;
@@ -1344,10 +1355,25 @@ function adrenaPick(
     keyAttackThisTurn(state, me, plan, active)
       ? plan.keyAttack.spread
       : 0;
-  const index = bestCounterTarget(
-    counterTargets(state, me, choice, attackStillToCome(state, me), left),
-    left + spread,
-  );
+  const targets = counterTargets(state, me, choice, attackStillToCome(state, me), left);
+  // The Prizes with these counters on `target` and the spread placed best after them (on the Bench only).
+  const onBench = (target: CounterTarget) => {
+    const option = choice.options[target.index];
+    return option.kind === 'pokemon' && option.slot !== 'active';
+  };
+  const score = (target: CounterTarget) => {
+    const rest = targets.filter((entry) => entry !== target && onBench(entry));
+    const need = target.need - left;
+    if (need <= 0) return target.prizes * 100 + bestKnockOuts(rest, spread).score;
+    return bestKnockOuts(onBench(target) ? [...rest, { ...target, need }] : rest, spread).score;
+  };
+  const ranked = targets
+    .map((target) => ({ target, score: score(target) }))
+    .sort((a, b) => b.score - a.score || a.target.need - b.target.need);
+  const index =
+    ranked.length > 0 && ranked[0].score > 0
+      ? ranked[0].target.index
+      : bestCounterTarget(targets, left + spread);
   return index === null ? leastWasted(state, me, choice) : [index];
 }
 

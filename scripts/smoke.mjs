@@ -1,7 +1,8 @@
 // Browser smoke test: starts the dev server, then plays the first turns of a game between two of the
 // opponent decks in headless Chromium, once normally and once with the bot worker's script blocked
 // (the bot must then carry on from the main thread). The player's side is driven through the dev hook
-// (window.__ptcg) with the bot's own choices, so clicking and dragging are not tested.
+// (window.__ptcg) with the bot's own choices, so clicking and dragging are not tested there. Last, one prompt is
+// answered with real clicks and animations on (Energy Switch).
 //
 // Run: npm run smoke        (first time on a machine: npx playwright install chromium)
 // Screenshots go to .smoke/
@@ -88,6 +89,78 @@ async function play(browser, url, { name, blockWorker }) {
   }
 }
 
+/**
+ * With animations on: a Pokemon holding 2 of the same Energy retreats in, then Energy Switch asks for an Energy and is
+ * answered with real clicks. (The stack of Energy spreads out for the choice; that must not count as new cards sliding
+ * in, or the prompt waits for its own animation for ever.)
+ */
+async function energySwitch(browser, url) {
+  const context = await browser.newContext({
+    viewport: { width: 1600, height: 900 },
+    serviceWorkers: 'block',
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(url);
+    await page.waitForFunction(() => window.__ptcg);
+    await page.evaluate(async () => {
+      const { applyAction, createInitialState } = await import('/src/engine/actions.ts');
+      const { runBotSetup } = await import('/src/ai/bot.ts');
+      const { CARD_LIST } = await import('/src/cards/data.ts');
+      const card = (name) => CARD_LIST.find((c) => c.name === name);
+      const mon = (name, count) => ({
+        instanceId: `smoke-${name}`,
+        card: card(name),
+        damageCounters: 0,
+        energyCards: Array(count).fill(card('Darkness Energy').id),
+        evolvedFrom: [],
+        status: [],
+        turnPlayed: 0,
+        tools: [],
+      });
+      let state = createInitialState(11);
+      const player = state.setup.coinWinner;
+      state = applyAction(state, { type: 'ChooseFirst', player, first: 'player' });
+      state = structuredClone(runBotSetup(runBotSetup(state, 'player'), 'bot'));
+      state.players.player.active = mon('Munkidori', 1);
+      state.players.player.bench = [mon('Brute Bonnet', 2), mon('Toxel', 0)];
+      state.players.player.hand = [card('Energy Switch').id];
+      const { store } = window.__ptcg;
+      store.getState().setAnimations(true);
+      store.setState({ state, view: 'board', busy: false });
+    });
+    await page.waitForTimeout(3000);
+    const dispatch = (action) =>
+      page.evaluate((a) => window.__ptcg.store.getState().dispatch(a), action);
+    await dispatch({ type: 'Retreat', player: 'player', benchIndex: 0 });
+    await page.waitForTimeout(2500);
+    const hand = await page.evaluate(
+      () => window.__ptcg.store.getState().state.players.player.hand,
+    );
+    await dispatch({ type: 'UseTrainer', player: 'player', cardId: hand[0] });
+    // The part of a card that sticks out from under its Pokemon: its left edge. First an Energy, then a Pokemon.
+    for (const prompt of ['Choose a basic Energy', 'Choose another of your']) {
+      await page.getByText(prompt).waitFor({ timeout: 8000 });
+      await page
+        .locator('.outline-dashed')
+        .first()
+        .click({ position: { x: 5, y: 60 } });
+    }
+    const energy = await page.evaluate(() => {
+      const { active, bench } = window.__ptcg.store.getState().state.players.player;
+      return [active, ...bench].map((pokemon) => pokemon.energyCards.length).join(' ');
+    });
+    const ok = energy.startsWith('1 ');
+    console.log(`${ok ? 'ok' : 'FAIL'}  energy-switch: Energy per Pokemon ${energy}`);
+    return ok;
+  } catch (error) {
+    console.log(`FAIL  energy-switch: ${error.message.split('\n')[0]}`);
+    return false;
+  } finally {
+    await context.close();
+  }
+}
+
 await mkdir(OUT_DIR, { recursive: true });
 const server = await createServer({ logLevel: 'error' });
 let browser;
@@ -98,6 +171,7 @@ try {
   const results = [
     await play(browser, url, { name: 'normal', blockWorker: false }),
     await play(browser, url, { name: 'blocked-worker', blockWorker: true }),
+    await energySwitch(browser, url),
   ];
   if (results.includes(false)) process.exitCode = 1;
 } finally {

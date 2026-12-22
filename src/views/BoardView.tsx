@@ -1131,9 +1131,13 @@ function PokemonUnit({
           (o) => o.kind === 'energy' && o.owner === owner && o.slot === target && o.index === index,
         ) >= 0,
     );
-  const groups = choosingEnergy
-    ? energy.map((_, index) => ({ index, count: 1 }))
-    : energyGroups(energy);
+  const stacks = energyGroups(energy);
+  const groups = choosingEnergy ? energy.map((_, index) => ({ index, count: 1 })) : stacks;
+  // A copy that only shows because its stack is spread out for the choice was attached long ago: it doesn't slide in
+  // (prompts wait for animations, so the stack would close and spread out again for ever), and it doesn't fly to the
+  // discard pile when the stack closes.
+  const unstacked = (kind: 'energy' | 'tool', index: number) =>
+    kind === 'energy' && !stacks.some((stack) => stack.index === index);
   // What each Energy card provides right now, one character each: how many (Wild Growth makes a Grass Energy
   // "2"), or "A" for every type (Prism Energy on a Basic).
   const provided = useGameStore((s) =>
@@ -1191,7 +1195,7 @@ function PokemonUnit({
         id={`strip|${trackId}`}
         // Energy pokes out to the left, Tools to the right: they start hidden under the Pokemon.
         slideFrom={kind === 'energy' ? 'calc(var(--cw) * 0.7)' : 'calc(var(--cw) * -0.7)'}
-        animate={!arrived}
+        animate={!arrived && !unstacked(kind, index)}
         style={{
           position: 'absolute',
           top: 0,
@@ -1203,7 +1207,7 @@ function PokemonUnit({
       >
         <Slot
           track={
-            hidden
+            hidden || unstacked(kind, index)
               ? undefined
               : {
                   id: trackId,

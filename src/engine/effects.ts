@@ -185,7 +185,8 @@ export const adrenaTargets = (state: GameState, player: PlayerId): ChoiceOption[
 
 /**
  * Adrena-Brain: each click on an opposing Pokemon moves 1 damage counter (10 damage) from the chosen Pokemon
- * of yours, up to 3 in all or as many as it has. After the first, "Done" stops early.
+ * of yours, up to 3 in all or as many as it has. They all go "to 1 of your opponent's Pokemon": the first click
+ * chooses it (`to`), and after that only it can be clicked, or "Done" stops early.
  */
 function adrenaTargetChoice(
   state: GameState,
@@ -193,18 +194,21 @@ function adrenaTargetChoice(
   slot: 'active' | number,
   left: number,
   then?: PendingChoice['then'],
-  /** The first click is required (at least 10 damage is moved); the later ones may be skipped with Done. */
-  required = false,
+  /** The Pokemon the first counter went to. Left out for the first click, which is required (at least 10 damage). */
+  to?: ChoiceOption,
 ): void {
+  const target = to && optionPokemon(state, to);
   startChoice(state, {
     player,
     source: 'Adrena-Brain',
-    prompt: `Click one of your opponent's Pokémon to move 10 damage to it (${left} more at most).`,
-    options: adrenaTargets(state, player),
-    min: required ? 1 : 0,
+    prompt: target
+      ? `Click ${target.card.name} again to move 10 more damage to it (${left} more at most).`
+      : `Click one of your opponent's Pokémon to move damage to it, 10 per click (up to ${left * 10}, all to the same Pokémon).`,
+    options: to ? [to] : adrenaTargets(state, player),
+    min: to ? 0 : 1,
     max: 1,
     handler: 'adrenaTarget',
-    data: { slot, left, required: required ? 1 : 0 },
+    data: { slot, left },
     doneLabel: 'Done',
     then,
   });
@@ -3806,7 +3810,6 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
         pick.slot,
         Math.min(3, source.damageCounters),
         choice.then,
-        true,
       );
     },
     bot: (state, choice) => {
@@ -3848,7 +3851,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       }
       const left = Number(choice.data?.left) - 1;
       if (left > 0 && from.damageCounters > 0) {
-        adrenaTargetChoice(state, choice.player, slot, left, choice.then);
+        adrenaTargetChoice(state, choice.player, slot, left, choice.then, pick);
       }
     },
     // The bot keeps moving damage until it reaches the limit.

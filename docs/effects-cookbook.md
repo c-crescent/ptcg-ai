@@ -36,7 +36,7 @@ logged coin flip.
 options, min, max, handler })` with options from `pokemonOptions`, `handOptions`, `energyOptions`, `toolOptions`, `stadiumOptions`, `discardOptions`, and a function in
 `CHOICE_HANDLERS[handler]` that carries the effect out (it may start the next question, and may give `data` forward). A choice with exactly as
 many options as must be picked is made for you. "You may" is `min: 0` (the handler must accept no pick; give the handler
-a `bot` if the bot should still take it). For "in any way you like", ask once per card (see Aura Jab, Adrena-Brain). The chooser can be either player (Bounce Back asks the defender). The UI needs no change.
+a `bot` if the bot should still take it). For "in any way you like", ask once per card (see Aura Jab). Several clicks on one target ("up to 3 ... to 1 of ..."): after the first, offer only that target (see Adrena-Brain). The chooser can be either player (Bounce Back asks the defender). The UI needs no change.
 
 **"Look at the top N and attach / take cards"**: `state.pendingAttach = { cards, filter, count: 'one' | 'any', leftover: 'hand' | 'bottom', fixedTarget?,
 optional? }` (see Metal Maker, Ruler's Roar, Crispin).

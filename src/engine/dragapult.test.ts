@@ -181,12 +181,15 @@ describe('Munkidori', () => {
     expect(two.pendingChoice).toBeNull(); // only 20 was there to move
   });
 
-  it('can be spread over different opposing Pokémon', () => {
+  it('moves all of it to 1 opposing Pokémon: after the first click only that one can be clicked', () => {
     let state = adrena(setupAdrena(3));
-    state = choose(state, [0]); // Active
+    expect(state.pendingChoice?.options).toHaveLength(2); // the Active and the Benched Lunatone
     state = choose(state, [1]); // Benched Lunatone
-    expect(state.players.bot.active?.damageCounters).toBe(1);
-    expect(state.players.bot.bench[0].damageCounters).toBe(1);
+    expect(state.pendingChoice?.options).toEqual([{ kind: 'pokemon', owner: 'bot', slot: 0 }]);
+    state = choose(state, [0]);
+    state = choose(state, [0]);
+    expect(state.players.bot.active?.damageCounters).toBe(0);
+    expect(state.players.bot.bench[0].damageCounters).toBe(3);
   });
 
   it('Battle Cage stops the counters landing on a Benched Pokémon, but the damage is still healed', () => {
