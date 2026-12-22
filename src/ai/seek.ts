@@ -201,6 +201,9 @@ function route(state: GameState, me: PlayerId, target: Target): Action | null {
  */
 function catchReady(state: GameState, me: PlayerId): boolean {
   const side = state.players[me];
+  // (Team Rocket's Watchtower turns it off: game 27 of slk22-exc-base, turn 8, discarded Metagross and Academy at Night,
+  // the stack itself, to an Ultra Ball for a Meowth ex that fetched nothing.)
+  if (state.stadium && CARD_DB[state.stadium].name === "Team Rocket's Watchtower") return false;
   return (
     !state.turnFlags.supporterPlayed &&
     !state.turnFlags.abilitiesUsed.includes('group:Last-Ditch') &&
@@ -328,7 +331,21 @@ function canSeek(state: GameState, me: PlayerId): boolean {
   return !!seekIndex({ ...free, players: { ...state.players, [me]: { ...side, active } } }, me);
 }
 
-const isTarget = (cardId: string) => TARGETS.includes(CARD_DB[cardId].name);
+export const isTarget = (cardId: string): boolean => TARGETS.includes(CARD_DB[cardId].name);
+
+/**
+ * The Prizes the Active Slowking's Seek Inspiration takes this turn with a stack that needs no more searching: a copy
+ * target already on top, one in hand with Academy at Night, or one in the deck with Ciphermaniac's. Null when it can't.
+ */
+export function stackReady(state: GameState, me: PlayerId): number | null {
+  if (!isSlowkingActive(state, me) || !seekIndex(state, me)) return null;
+  const top = knownTop(state, me);
+  if (top && isTarget(top)) return valueOf(state, me, top)?.prizes ?? null;
+  const zones: Zone[] = [];
+  if (academy(state, me)) zones.push('hand');
+  if (inHand(state, me, CIPHER)) zones.push('deck');
+  return targets(state, me, zones)[0]?.outcome.prizes ?? null;
+}
 
 /** This state with the Benched Pokemon at `slot` swapped into the Active Spot (Surfer, a free retreat). */
 function swapIn(state: GameState, me: PlayerId, slot: number): GameState {
@@ -887,16 +904,30 @@ export function idleSurfer(state: GameState, me: PlayerId, played = false): numb
     if (side.hand.length > 4 || side.deck.length < 6) return null;
   }
   const free = { ...state, pendingChoice: null, pendingSearch: null };
-  if (usableAttacks(free, me).length > 0) return null;
+  // (Slowpoke's own attacks don't count: game 4 of slk22-luc-base, turn 3, used Dangle Tail on an empty discard pile and
+  // kept the Surfer that draws 3. Nor a blind Seek Inspiration from behind a free retreat: the Pokemon Surfer brings up
+  // steps back into the same Slowking, with the cards drawn.)
+  const attacks = usableAttacks(free, me);
+  const poke = side.active.card.name === 'Slowpoke';
+  if (attacks.some((entry) => attackOutcome(free, me, entry).prizes >= 1)) return null;
+  if (side.active.card.name === 'Slowking' && attacks.length > 0) {
+    if (state.turnFlags.retreated || knownTopCards(state, me).some(isTarget)) return null;
+    const at = (name: string) => side.bench.findIndex((p) => p.card.name === name);
+    const latias = at('Latias ex');
+    const slot =
+      latias < 0 ? -1 : at('Mega Kangaskhan ex') >= 0 ? at('Mega Kangaskhan ex') : latias;
+    return slot >= 0 ? slot : null;
+  }
+  if (attacks.length > 0 && !poke) return null;
   if (!state.turnFlags.abilitiesUsed.includes('name:Run Errand')) {
     const slot = side.bench.findIndex((p) => p.card.name === 'Mega Kangaskhan ex');
     if (slot >= 0) return slot;
   }
-  const attacks = side.bench
+  const ready = side.bench
     .map((p, slot) => ({ p, slot }))
     .filter(({ slot }) => usableAttacks(swapIn(free, me, slot), me).length > 0)
     .sort((a, b) => Number(b.p.card.name === 'Slowking') - Number(a.p.card.name === 'Slowking'));
-  if (attacks.length > 0) return attacks[0].slot;
+  if (ready.length > 0) return ready[0].slot;
   const left = (p: PokemonInPlay) => remainingHp(p);
   return side.bench
     .map((p, slot) => ({ p, slot }))

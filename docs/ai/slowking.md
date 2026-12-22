@@ -317,3 +317,29 @@ tied with Super Psy Bolt, lines that discard a Pokemon to Ultra Ball for Night S
 stacked Seeks on those turns rose from 858 to 925 positions over the four matchups (`slk-luc-d` 183 → 211, `slk-hon-b`
 242 → 263, `slk-exc-c` 238 → 247, `slk-drg-on` 195 → 204). Puzzles `slowking-*` in `src/ai/puzzles/slowking.json` keep
 five of the fixed positions.
+
+## Lines that need two routes together (2026-12-22)
+
+40 games each vs the baseline AIs (Mega Lucario, Mega Excadrill; seed 1000), read game by game. Each rule in `seek.ts` knows
+one route to a stacked Seek Inspiration, so turns that needed two of them together (Ultra Ball for Kyurem, whose Psychic
+discard Wondrous Patch then attaches) were played as set-up turns, or Lillie's or Ultra Ball threw the pieces away. A one-off
+scan (not kept) of the 300-game baselines with the search below found 62 such turns of 1,319 vs Mega Lucario and 70 of
+1,483 vs Mega Excadrill. That count includes lines worth more Prizes than were left to take, so it is a little high.
+
+`src/ai/seekLine.ts` searches the turn's fetches (up to 3), evolution, Wondrous Patch, attachment and switch on the real
+engine. `keepSeekLine` steps in only when the usual move would lose Prizes such a line takes. It knows the bot's own deck, as
+the search rules do, but not the order. It is left out inside look-ahead rollouts. About 4 ms a search, 0.23 s at worst (the 40-game batches).
+
+| Tried | Result | Kept |
+|---|---|---|
+| `keepSeekLine`, Meowth ex and idle Surfer rows below, together: 300 paired games | vs Mega Lucario 44.7% → 49.3%, **+4.7 ±1.3** (1 game lost, 15 won). Vs Mega Excadrill 31.3% → 33.3%, +2.0 ±1.2, no clear change (4 lost, 10 won) | yes |
+| Fixes from that run's lost games: a plain attack worth as many Prizes stands (games 216, 241 vs Mega Excadrill), the line is still followed while Secret Box's search is open (229, 240, 261), a target on top gives way to a line worth more (103, 136, 238), fewest fetches first | Only the 40 games were replayed: vs Mega Lucario 32.5% → 45.0% and vs Mega Excadrill 40.0% → 42.5% against the start of the session. Not measured over 300 games | yes, on the board |
+| Meowth ex is no route to Ciphermaniac's under Team Rocket's Watchtower, which turns Last-Ditch Catch off (`catchReady`) | In the 300 games above. Ultra Ball had discarded Metagross and Academy at Night for it (game 27 vs Mega Excadrill) | yes |
+| Idle Surfer over a Slowpoke's Dangle Tail or Tackle for no Prize, and before a blind Seek when a free retreat brings Slowking back (`idleSurfer`) | In the 300 games above | yes |
+
+Puzzles: `slk-ball-patch-seek`, `slk-box-takes-patch`, `slk-box-before-retreat`, `slk-stretcher-takes-king`,
+`slk-watchtower-no-catch`.
+
+Seen, not changed: a free retreat out of the Active Spot before Ultra Ball finds Kangaskhan, so Run Errand can't be used that
+turn (about 34 turns in 300 games vs Mega Lucario, 53 vs Mega Excadrill, many of those under Watchtower, where Run Errand is
+off anyway), and a playable Wondrous Patch discarded to Ultra Ball (13 and 20 turns).

@@ -124,6 +124,7 @@ import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { itemLockLooms } from './knowledge';
 import { afterReply } from './lookahead';
 import { inRollout } from './rollout';
+import { keepSeekLine } from './seekLine';
 import { holds, matches } from './conditions';
 import {
   accelerationScore,
@@ -2593,9 +2594,14 @@ export function greedyAction(state: GameState, me: PlayerId): Action {
   const active = state.players[me].active;
   const frozen =
     !!active && !!plan?.noRetreat?.includes(active.card.name) && !state.turnFlags.retreated;
-  const action = pickAction(
-    frozen ? { ...state, turnFlags: { ...state.turnFlags, retreated: true } } : state,
+  // (Slowking: not a move that loses this turn's stacked Seek Inspiration, see seekLine.ts.)
+  const action = keepSeekLine(
+    state,
     me,
+    pickAction(
+      frozen ? { ...state, turnFlags: { ...state.turnFlags, retreated: true } } : state,
+      me,
+    ),
   );
   if (action.type === 'Attack' || action.type === 'EndTurn') {
     const back = stepOut(state, me, action);

@@ -15,7 +15,8 @@ import {
 } from '../engine/testUtils';
 import type { CardDef, GameState } from '../engine/types';
 import { chooseAction, chooseSetupAction } from './bot';
-import { copyTargetPicks, glassFirst, keptForStack, switchUnstick } from './seek';
+import { copyTargetPicks, glassFirst, idleSurfer, keptForStack, switchUnstick } from './seek';
+import { seekLine } from './seekLine';
 import { threatTo, threatNextTurn } from './threat';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
@@ -452,5 +453,33 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
     dry.players.bot.prizes = [king, ...dry.players.bot.prizes.slice(1)];
     const search = movesToAttack(dry).moves.find((m) => m.type === 'ResolveSearch');
     expect(search).toMatchObject({ picks: [expect.any(Number), expect.any(Number)] });
+  });
+
+  it('plays the turn that needs two routes together, and Surfer over a worthless attack', () => {
+    const [patch, ball, academy, surfer] = [
+      'Wondrous Patch',
+      'Ultra Ball',
+      'Academy at Night',
+      'Surfer',
+    ].map((name) => named(name).id);
+    // Ultra Ball discards a Psychic (and a Switch) for Kyurem, and Wondrous Patch puts it on the Benched Slowking.
+    const both = game([patch, ball, academy, psychic, psychic, named('Switch').id]);
+    both.turnFlags.energyAttached = false;
+    const side = both.players.bot;
+    side.bench = [makeMon(cardNamed('Slowking', 'Seek Inspiration'))];
+    side.active = makeMon(named('Latias ex'));
+    side.discard = [];
+    side.deck.push(kyurem);
+    expect(seekLine(both, 'bot')?.prizes).toBe(1);
+    const { moves, state: after } = movesToAttack(both);
+    expect(moves.at(-1)).toMatchObject({ type: 'Attack', attackIndex: SEEK });
+    expect(after.players.bot.active?.card.name).toBe('Slowking');
+    // The turn's attack already made: no line.
+    expect(seekLine({ ...both, turnFlags: { ...both.turnFlags, attacked: true } }, 'bot')).toBeNull();
+    // Slowpoke Active with an Energy and an empty discard pile: Surfer brings up the Pokemon that draws.
+    const poke = game([surfer]);
+    poke.players.bot.active = makeMon(named('Slowpoke'), { energyCards: [psychic] });
+    poke.players.bot.bench = [makeMon(named('Latias ex')), makeMon(named('Mega Kangaskhan ex'))];
+    expect(idleSurfer(poke, 'bot')).toBe(1);
   });
 });
