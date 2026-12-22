@@ -1,6 +1,6 @@
 // Cache-first service worker for Limitless card images (hotlinked from the CDN),
 // so repeat loads are served from Cache Storage instead of the network.
-const CACHE = 'ptcg-card-images-v1';
+const CACHE = 'ptcg-card-images-v1'; // the same name as in src/cards/images.ts
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -26,13 +26,15 @@ async function cacheFirst(request) {
   const cached = await cache.match(request, { ignoreVary: true });
   if (cached) return cached;
 
-  try {
-    const response = await fetch(request);
-    if (response && (response.ok || response.type === 'opaque')) {
+  const response = await fetch(request);
+  // The CDN allows no cross-origin reads, so its answers are opaque: an error can't be told from an image here. The page
+  // removes the ones that turn out not to be images (forgetCardImage in src/cards/images.ts).
+  if (response.ok || response.type === 'opaque') {
+    try {
       await cache.put(request, response.clone());
+    } catch {
+      // Storage is full: the image is still shown, just not kept.
     }
-    return response;
-  } catch (error) {
-    return cached || Response.error();
   }
+  return response;
 }

@@ -62,6 +62,7 @@ import {
 } from './helpers';
 import { mulberry32Step, shuffle } from './rng';
 import { CARD_DB, buildDeck } from '../cards/data';
+import { deckProblem } from '../cards/deckRules';
 import {
   abilityUnavailableReason,
   activateAbility,
@@ -242,14 +243,10 @@ export interface NewGameOptions {
   openDeckLists?: boolean;
 }
 
-const DECK_SIZE = 60;
-
-/** Use the supplied deck if it is a legal 60-card deck, otherwise fall back to the starter. */
+/** Use the supplied deck if it can be played (the views only offer those), otherwise fall back to the starter. */
 function resolveDeck(candidate?: string[]): string[] {
-  const cleaned = (candidate ?? []).filter((id) => id in CARD_DB);
-  const hasBasic = cleaned.some((id) => isBasicPokemon(CARD_DB[id]));
-  if (cleaned.length !== DECK_SIZE || !hasBasic) return buildDeck();
-  return cleaned;
+  if (!candidate || deckProblem(candidate)) return buildDeck();
+  return candidate.filter((id) => id in CARD_DB);
 }
 
 export function createInitialState(seed: number, options: NewGameOptions = {}): GameState {

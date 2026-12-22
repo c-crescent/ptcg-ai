@@ -154,17 +154,6 @@ export function simulateGame(a: Entrant, b: Entrant, seed: number): number {
   return mulberry32Step(seed)[0] < 0.5 ? a.id : b.id;
 }
 
-/** Plays a whole match of `bestOf` games with no board. Returns the winner's id. */
-export function simulateMatch(a: Entrant, b: Entrant, seed: number, bestOf: BestOf = 1): number {
-  const need = Math.floor(bestOf / 2) + 1;
-  const wins = { [a.id]: 0, [b.id]: 0 };
-  for (let game = 0; ; game += 1) {
-    const winner = simulateGame(a, b, (seed + game * 1009) >>> 0);
-    wins[winner] += 1;
-    if (wins[winner] >= need) return winner;
-  }
-}
-
 /** The other matches of the current round that are still open (the player's own is played on the board). */
 function openOthers(t: Tournament, round: number): number[] {
   const me = playerId(t);
@@ -204,4 +193,13 @@ export function simulateAll(t: Tournament): Tournament {
   let next = t;
   for (let guard = 0; guard < 4 && currentRound(next) !== null; guard += 1) next = simulateRound(next);
   return next;
+}
+
+/**
+ * The bot-vs-bot play owed after the player's game. While the player's series is open the other matches play one game
+ * each, so every series moves along together; once it is `decided` they play out, to the end if the player is out.
+ */
+export function simulateOthers(t: Tournament, decided: boolean): Tournament {
+  if (!decided) return simulateGameRound(t);
+  return standing(t) === 'playing' ? simulateRound(t) : simulateAll(t);
 }

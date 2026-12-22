@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { clearQueryHandlers, registerQueryHandler } from './query';
+import { expect } from 'vitest';
+import { describe, it } from '../testGroup';
 import { computeAttackDamage, isKnockedOut, remainingHp } from './damage';
 import type { Attack, GameState, PokemonInPlay } from './types';
 
@@ -21,8 +21,6 @@ function mon(overrides: Partial<PokemonInPlay> & Pick<PokemonInPlay, 'card'>): P
 function attack(overrides: Partial<Attack> = {}): Attack {
   return { name: 'Test', cost: [], damage: 30, ...overrides };
 }
-
-beforeEach(() => clearQueryHandlers());
 
 describe('computeAttackDamage', () => {
   it('returns base damage with no modifiers', () => {
@@ -53,18 +51,12 @@ describe('computeAttackDamage', () => {
     );
   });
 
-  it('applies prevention hooks', () => {
-    registerQueryHandler<number>('preventedDamages', () => 20);
-    const attacker = mon({ card: { id: 'a', name: 'A', supertype: 'Pokemon', type: 'Fire' } });
-    const defender = mon({ card: { id: 'b', name: 'B', supertype: 'Pokemon' } });
-    expect(computeAttackDamage(attack(), attacker, defender, state)).toBe(10);
-  });
-
   it('never returns negative damage', () => {
-    registerQueryHandler<number>('preventedDamages', () => 999);
     const attacker = mon({ card: { id: 'a', name: 'A', supertype: 'Pokemon', type: 'Water' } });
-    const defender = mon({ card: { id: 'b', name: 'B', supertype: 'Pokemon' } });
-    expect(computeAttackDamage(attack(), attacker, defender, state)).toBe(0);
+    const defender = mon({
+      card: { id: 'b', name: 'B', supertype: 'Pokemon', resistance: 'Water' },
+    });
+    expect(computeAttackDamage(attack({ damage: 10 }), attacker, defender, state)).toBe(0);
   });
 });
 

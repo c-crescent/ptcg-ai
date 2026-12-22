@@ -74,6 +74,9 @@ interface GameStore {
   deckBaseline: DeckSnapshot;
   deckHistory: string[][];
   savedDecks: SavedDeck[];
+  /** The last change to the saved decks could not be stored (storage full or blocked). */
+  decksNotSaved: boolean;
+  dismissDecksNotSaved: () => void;
   /** The decks of the current battle, kept so a tiebreaker game can use the same ones. */
   battleDecks: { player: string[]; bot: string[]; botName?: string; playerName?: string } | null;
   currentDeckId: string | null;
@@ -116,10 +119,15 @@ function newDeckId(): string {
   return `deck-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function loadSavedDecks(): SavedDeck[] {
+/** The decks in the browser's storage, or null when it can't be read. */
+function readSavedDecks(): SavedDeck[] | null {
+  let raw: string | null;
   try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  try {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -135,13 +143,33 @@ function loadSavedDecks(): SavedDeck[] {
   }
 }
 
-function persistSavedDecks(decks: SavedDeck[]): void {
+/** Decks whose last save failed: they are only in this tab. */
+const unsaved = new Set<string>();
+
+/**
+ * Changes the saved decks. The change is made to the stored list as it is now, not to this tab's copy, so decks saved
+ * in another tab are kept. When storage is full or blocked the change lasts for this session, and `decksNotSaved`
+ * tells the player.
+ */
+function changeSavedDecks(
+  mine: SavedDeck[],
+  change: (decks: SavedDeck[]) => SavedDeck[],
+): { savedDecks: SavedDeck[]; decksNotSaved: boolean } {
+  const stored = readSavedDecks();
+  const before = stored
+    ? [
+        ...stored.filter((deck) => !unsaved.has(deck.id)),
+        ...mine.filter((deck) => unsaved.has(deck.id)),
+      ]
+    : mine;
+  const savedDecks = change(before);
   try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(decks));
-    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedDecks));
+    unsaved.clear();
+    return { savedDecks, decksNotSaved: false };
   } catch {
-    // Ignore storage errors (quota, private mode, etc.).
+    for (const deck of savedDecks) if (!before.includes(deck)) unsaved.add(deck.id);
+    return { savedDecks, decksNotSaved: true };
   }
 }
 
@@ -204,6 +232,23 @@ function apply(state: GameState, action: Action): GameState {
   const next = applyAction(state, action);
   if (next !== state) record(action);
   return next;
+}
+
+/**
+ * The game after the bot's action. If the engine refuses it, asking again would give the same action for ever, so the
+ * bot ends its turn instead, or concedes when it can't. Null when none of these is accepted.
+ */
+export function playBotAction(state: GameState, action: Action): GameState | null {
+  for (const tried of [
+    action,
+    { type: 'EndTurn', player: 'bot' },
+    { type: 'Concede', player: 'bot' },
+  ] as Action[]) {
+    const next = apply(state, tried);
+    if (next !== state) return settle(next);
+    console.error("The engine refused the bot's action.", tried);
+  }
+  return null;
 }
 
 /**
@@ -309,7 +354,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     deckName: 'New Deck',
     deckBaseline: { name: 'New Deck', cards: [] },
     deckHistory: [],
-    savedDecks: loadSavedDecks(),
+    savedDecks: readSavedDecks() ?? [],
+    decksNotSaved: false,
+    dismissDecksNotSaved: () => set({ decksNotSaved: false }),
     battleDecks: null,
     currentDeckId: null,
 
@@ -359,6 +406,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({
         replaySession: { timeline, step: 0, side },
         replayPlaying: true,
+        // The game on the board is gone: the replay's result must not count as its result (a tournament match).
+        battleDecks: null,
         state: viewFrom(timeline.states[0], side),
         view: 'board',
         busy: false,
@@ -488,7 +537,13 @@ export const useGameStore = create<GameStore>((set, get) => {
         if (state.turn !== 'bot' || state.phase !== 'main' || actingPlayer(state) !== 'bot') break;
         const action = await requestBotAction(state, 'bot');
         if (generation !== gameGeneration) return;
-        set((current) => ({ state: settle(apply(current.state, action)) }));
+        if (get().state !== state) continue; // it changed while the bot was choosing (a concession)
+        const next = playBotAction(state, action);
+        if (!next) {
+          set({ busy: false });
+          return; // (and not afterChange, which would ask for the same action again)
+        }
+        set({ state: next });
         if (action.type === 'EndTurn') break;
       }
       set({ busy: false });
@@ -501,8 +556,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       const generation = gameGeneration;
       await botPause();
       if (generation !== gameGeneration) return;
-      set((current) => ({ state: runBotPromotions(current.state, 'bot', record) }));
-      set({ busy: false });
+      const before = get().state;
+      const state = runBotPromotions(before, 'bot', record);
+      set({ state, busy: false });
+      if (state === before) return; // refused: afterChange would ask for the same promotion again
       afterChange();
     },
 
@@ -550,9 +607,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         name: name.trim() || 'Imported Deck',
         cards: valid,
       };
-      const savedDecks = [...get().savedDecks, saved];
-      persistSavedDecks(savedDecks);
-      set({ savedDecks });
+      set(changeSavedDecks(get().savedDecks, (decks) => [...decks, saved]));
       return saved.id;
     },
 
@@ -570,14 +625,15 @@ export const useGameStore = create<GameStore>((set, get) => {
         const id = current.currentDeckId ?? newDeckId();
         const name = current.deckName.trim() || 'New Deck';
         const saved: SavedDeck = { id, name, cards: [...current.deck] };
-        const existing = current.savedDecks.findIndex((deck) => deck.id === id);
-        const savedDecks =
-          existing === -1
-            ? [...current.savedDecks, saved]
-            : current.savedDecks.map((deck) => (deck.id === id ? saved : deck));
-        persistSavedDecks(savedDecks);
+        const result = changeSavedDecks(current.savedDecks, (decks) =>
+          decks.some((deck) => deck.id === id)
+            ? decks.map((deck) => (deck.id === id ? saved : deck))
+            : [...decks, saved],
+        );
+        // Not stored: the deck still counts as changed, so Save can be tried again.
+        if (result.decksNotSaved) return { ...result, currentDeckId: id, deckName: name };
         return {
-          savedDecks,
+          ...result,
           currentDeckId: id,
           deckName: name,
           deckBaseline: { name, cards: saved.cards },
@@ -600,13 +656,15 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     deleteDeck: (id) =>
       set((current) => {
-        const savedDecks = current.savedDecks.filter((deck) => deck.id !== id);
-        persistSavedDecks(savedDecks);
-        if (current.currentDeckId !== id) return { savedDecks };
+        const result = changeSavedDecks(current.savedDecks, (decks) =>
+          decks.filter((deck) => deck.id !== id),
+        );
+        const { savedDecks } = result;
+        if (current.currentDeckId !== id) return result;
         const first = [...savedDecks].sort((a, b) => a.name.localeCompare(b.name))[0];
         if (first) {
           return {
-            savedDecks,
+            ...result,
             deck: [...first.cards],
             deckName: first.name,
             currentDeckId: first.id,
@@ -615,7 +673,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           };
         }
         return {
-          savedDecks,
+          ...result,
           deck: [],
           deckName: 'New Deck',
           currentDeckId: null,

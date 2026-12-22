@@ -1,11 +1,11 @@
 import { it } from 'vitest';
-// @ts-expect-error no Node types in this project (see env in harness.ts); vitest runs it under Node
+// @ts-expect-error no Node types in this project (see env.ts); vitest runs it under Node
 import { readFileSync, writeFileSync } from 'node:fs';
 import { applyAction, createInitialState, type Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
 import { OPPONENT_DECKS } from '../../opponents';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
-import { env } from './harness';
+import { env } from './env';
 
 // Scratch (tuning session): DUMP=<label> DUMP_GAMES=0,1,2 writes .tune/<label>-<i>.txt, a readable log of each
 // traced game with the board at the start of every turn.

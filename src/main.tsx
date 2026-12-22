@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
+import { forgetCardImage } from './cards/images';
 import { useGameStore } from './store/gameStore';
 import { beginSearch } from './engine/actions';
 
@@ -31,6 +32,15 @@ if ('serviceWorker' in navigator) {
     });
   });
 }
+
+// (Error events don't bubble either, so they are caught on the way down too.)
+document.addEventListener(
+  'error',
+  (event) => {
+    if (event.target instanceof HTMLImageElement) forgetCardImage(event.target.src);
+  },
+  { capture: true },
+);
 
 // Lists with .scroll-autohide show their scrollbar only while they are scrolling (scroll events don't bubble,
 // so they are caught on the way down).

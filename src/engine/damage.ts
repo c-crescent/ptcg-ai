@@ -21,11 +21,9 @@ import {
   weaknessFactorOf,
   weaknessOf,
 } from './passives';
-import { query } from './query';
 import { flipCoinLogged, log } from './helpers';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from './types';
 
-export const WEAKNESS_FACTOR = 2;
 export const RESISTANCE_AMOUNT = -30;
 
 export function damageOf(pokemon: PokemonInPlay): number {
@@ -44,8 +42,7 @@ export function isKnockedOut(pokemon: PokemonInPlay, state?: GameState): boolean
 
 /**
  * Effective attack damage, following the rules order:
- *   base -> before-weakness hooks -> weakness -> resistance -> after-weakness hooks
- *   -> prevention.
+ *   base -> bonuses and penalties -> weakness -> resistance -> reductions.
  */
 export function computeAttackDamage(
   attack: Attack,
@@ -84,9 +81,7 @@ export function attackDamageDetail(
   let berries: string[] = [];
   // A Stadium is not an effect on the Defending Pokemon: Neutralization Zone also stops attacks that ignore those.
   if (stadiumDamagePrevention(state, defender, attacker)) return none;
-  const ctx = { state, attacker, defender, attack };
-  let dmg = query('attackDamageBeforeWeakness', attack.damage, ctx);
-  dmg += damageBonus(state, attacker, defender);
+  let dmg = attack.damage + damageBonus(state, attacker, defender);
   // Echoed Voice, Mochi Rush, Rowdy Hammer: a lasting boost on the attacker (it only reaches the Active Pokemon, as this does).
   dmg += attackBoost(state, attacker, attack);
   // Growl on the attacker. An attack can't do less than nothing, and then there is no Weakness to apply.
@@ -97,7 +92,7 @@ export function attackDamageDetail(
     !attack.ignoreWeakness &&
     typesOf(state, attacker).includes(weaknessOf(state, defender, attack.ignoreDefenderEffects)!)
   ) {
-    dmg *= query('weaknessFactor', weaknessFactorOf(state), ctx);
+    dmg *= weaknessFactorOf(state);
   }
 
   if (
@@ -105,16 +100,12 @@ export function attackDamageDetail(
     defender.card.resistance &&
     typesOf(state, attacker).includes(defender.card.resistance)
   ) {
-    dmg += query('resistanceFactor', RESISTANCE_AMOUNT, ctx);
+    dmg += RESISTANCE_AMOUNT;
   }
 
   if (dmg > 0) {
     // Screech, Pouncing Trap: "takes more damage from attacks (after applying Weakness and Resistance)".
     if (!attack.ignoreDefenderEffects) dmg += extraDamageTaken(state, defender);
-    dmg = query('attackDamageAfterWeakness', dmg, ctx);
-    if (query('canDamageBePrevented', true, ctx)) {
-      dmg -= query('preventedDamages', 0, ctx);
-    }
     // "Takes 30 less damage from attacks (after applying Weakness and Resistance)": a lasting effect.
     if (!attack.ignoreDefenderEffects) dmg -= damageReduction(state, defender);
     dmg -= armorReduction(state, attacker, defender);

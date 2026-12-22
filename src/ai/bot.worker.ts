@@ -1,16 +1,28 @@
 import { chooseAction } from './bot';
 import type { GameState, PlayerId } from '../engine/types';
+import { simulateOthers, type Tournament } from '../tournament/bracket';
 
+/** The bot's next action in a game (botClient.ts). */
 interface BotRequest {
   state: GameState;
   me: PlayerId;
 }
 
+/** The tournament's matches with no board (tournamentStore.ts), in a worker of their own running this same script. */
+export interface OthersRequest {
+  tournament: Tournament;
+  decided: boolean;
+}
+
 const scope = self as unknown as {
-  onmessage: ((event: MessageEvent<BotRequest>) => void) | null;
+  onmessage: ((event: MessageEvent<BotRequest | OthersRequest>) => void) | null;
   postMessage: (value: unknown) => void;
 };
 
-scope.onmessage = (event) => {
-  scope.postMessage(chooseAction(event.data.state, event.data.me));
+scope.onmessage = ({ data }) => {
+  scope.postMessage(
+    'tournament' in data
+      ? simulateOthers(data.tournament, data.decided)
+      : chooseAction(data.state, data.me),
+  );
 };

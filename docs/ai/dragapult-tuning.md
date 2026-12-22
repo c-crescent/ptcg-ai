@@ -1,6 +1,6 @@
 # Dragapult AI tuning
 
-Harness: `TUNE=1 TUNE_N=500 npx vitest run src/ai/tune/tune` (Dragapult vs Mega Lucario and Mega Excadrill, 500 games each,
+Harness: 500-game sweeps, today `PAR_DECK=Dragapult PAR_OPP="Mega Lucario" node scripts/tune-par.mjs 500 1000 10 <label>` (Dragapult vs Mega Lucario and Mega Excadrill, 500 games each,
 half going first, seats alternating, fixed seeds). Not part of `npm test`.
 
 ## Results so far (win % vs Lucario / vs Excadrill, n=500 each, about ±4 points)

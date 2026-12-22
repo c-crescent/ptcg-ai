@@ -3,7 +3,7 @@ import { applyAction, createInitialState, type Action } from '../../engine/actio
 import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, chooseAction } from '../bot';
-import { env } from './harness';
+import { env } from './env';
 
 /**
  * Plays back an exported game (see scripts/replay.mjs, which passes the log's `Replay:` line as REPLAY_JSON) up to

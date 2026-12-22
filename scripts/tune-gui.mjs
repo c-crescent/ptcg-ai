@@ -13,7 +13,7 @@
 //    - if the server dies without a chance to clean up (kill -9), the run notices within 2 seconds and stops itself.
 // ============================================================================================================
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
@@ -120,17 +120,28 @@ function readDefaults() {
 //  Running auto-tune
 // ------------------------------------------------------------------------------------------------------------
 
+/** The run this server started, while it goes: the only one that is stopped when the server stops. */
+let ownRun = null;
+
+/** Whether this process is an auto-tune run. (After a crash or a restart the number may be another program's.) */
+function isAutoTune(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    return execFileSync('ps', ['-ww', '-o', 'args=', '-p', String(pid)], { encoding: 'utf8' }).includes(
+      'scripts/auto-tune.mjs',
+    );
+  } catch {
+    return false; // no such process
+  }
+}
+
 /** The process id of the run in progress, if one is. */
 function runningPid() {
   if (!existsSync(PID)) return null;
   const pid = Number(readFileSync(PID, 'utf8'));
-  try {
-    process.kill(pid, 0);
-    return pid;
-  } catch {
-    unlinkSync(PID);
-    return null;
-  }
+  if (isAutoTune(pid)) return pid;
+  unlinkSync(PID);
+  return null;
 }
 
 /** Checks what the page sent and turns it into auto-tune settings, or throws with the reason. */
@@ -177,6 +188,8 @@ function start(settings) {
     },
   });
   writeFileSync(PID, String(child.pid));
+  ownRun = child.pid;
+  child.on('exit', () => (ownRun = null));
   child.unref();
 }
 
@@ -213,7 +226,7 @@ let shuttingDown = false;
 function shutDown(why, code = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
-  const pid = runningPid();
+  const pid = ownRun;
   if (pid) {
     console.log(`\n${why}: stopping the tuning run.`);
     stop(`${why}: the GUI server stopped, so the run was stopped.`);
@@ -231,8 +244,7 @@ process.on('uncaughtException', (error) => {
 });
 // Last resort, on any other exit: no time to wait, kill at once.
 process.on('exit', () => {
-  const pid = runningPid();
-  if (pid) signalRun(pid, 'SIGKILL');
+  if (ownRun) signalRun(ownRun, 'SIGKILL');
 });
 
 function status() {
@@ -292,15 +304,28 @@ const send = (res, code, body, type = 'application/json') => {
 };
 
 const readBody = (req) =>
-  new Promise((done) => {
+  new Promise((done, fail) => {
     let data = '';
     req.on('data', (chunk) => (data += chunk));
-    req.on('end', () => done(data ? JSON.parse(data) : {}));
+    req.on('error', fail);
+    req.on('end', () => {
+      try {
+        done(data ? JSON.parse(data) : {});
+      } catch (error) {
+        fail(error);
+      }
+    });
   });
 
-createServer(async (req, res) => {
+/** A browser names the page a POST comes from: only this one may start or stop runs and delete reports. */
+const OWN_ORIGINS = [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`];
+
+const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
+    const { origin } = req.headers;
+    if (req.method === 'POST' && origin !== undefined && !OWN_ORIGINS.includes(origin))
+      return send(res, 403, { error: 'Not allowed from another page' });
     if (url.pathname === '/') return send(res, 200, PAGE, 'text/html; charset=utf-8');
     if (url.pathname === '/api/options')
       return send(res, 200, {
@@ -329,7 +354,13 @@ createServer(async (req, res) => {
   } catch (error) {
     send(res, 400, { error: error.message });
   }
-}).listen(PORT, '127.0.0.1', () =>
+});
+server.on('error', (error) => {
+  if (error.code !== 'EADDRINUSE') throw error;
+  console.error(`Port ${PORT} is in use: the tune GUI is probably open already, at http://localhost:${PORT}`);
+  process.exit(1);
+});
+server.listen(PORT, '127.0.0.1', () =>
   console.log(`Tune GUI: http://localhost:${PORT}  (Ctrl+C closes it and stops any run)`),
 );
 

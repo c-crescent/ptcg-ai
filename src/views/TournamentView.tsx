@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
+import { deckProblem } from '../cards/deckRules';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import { ROUND_NAMES, champion, currentRound, playerMatch, standing, type BestOf, type Tournament } from '../tournament/bracket';
@@ -185,7 +186,8 @@ function Bracket({ t, simulating }: { t: Tournament; simulating: boolean }) {
 
 export function TournamentView() {
   const savedDecks = useGameStore((s) => s.savedDecks);
-  const { tournament: t, simulating, start, playNext, abandon } = useTournamentStore();
+  const { tournament: t, simulating, start, playNext, resume, abandon } = useTournamentStore();
+  useEffect(resume, [resume, t]);
   const choices = useMemo(
     () => [
       ...[...savedDecks].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ key: `s:${d.id}`, name: d.name, cards: d.cards, group: 'My decks' })),
@@ -196,6 +198,7 @@ export function TournamentView() {
   const [pick, setPick] = useState('');
   const [bestOf, setBestOf] = useState<BestOf>(1);
   const chosen = choices.find((c) => c.key === pick) ?? choices[0];
+  const problem = chosen ? deckProblem(chosen.cards) : null;
   const next = t ? playerMatch(t) : null;
   const status = t ? standing(t) : null;
   const me = t?.entrants.find((e) => e.isPlayer);
@@ -249,9 +252,12 @@ export function TournamentView() {
           <p className="text-xs text-slate-500">
             Seven other decks are drawn at random from the decks with their own AI.
           </p>
-          <button type="button" className={button} disabled={!chosen} onClick={() => chosen && start({ name: chosen.name, cards: chosen.cards }, POOL, bestOf)}>
+          <button type="button" className={button} disabled={!chosen || problem !== null} onClick={() => chosen && start({ name: chosen.name, cards: chosen.cards }, POOL, bestOf)}>
             Start tournament
           </button>
+          {problem && (
+            <p role="status" className="text-xs text-red-300">This deck can&apos;t be played. {problem}</p>
+          )}
         </section>
       ) : (
         <>

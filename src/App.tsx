@@ -10,6 +10,8 @@ import { TournamentView } from './views/TournamentView';
 
 export default function App() {
   const view = useGameStore((s) => s.view);
+  const decksNotSaved = useGameStore((s) => s.decksNotSaved);
+  const dismissDecksNotSaved = useGameStore((s) => s.dismissDecksNotSaved);
   // Upright phones: a top bar holds the menu and log buttons above the board.
   const portrait = usePortrait();
   // A new game starts a fresh board, so nothing from the last game (animations, ghosts, banners) is left on screen.
@@ -51,6 +53,20 @@ export default function App() {
           )}
         </main>
       </div>
+      {decksNotSaved && (
+        <div
+          role="alert"
+          className="fixed inset-x-4 bottom-4 z-[60] mx-auto flex max-w-lg items-center gap-3 rounded-lg border border-red-400/60 bg-slate-950 p-3 text-sm text-red-200"
+        >
+          <p className="flex-1">
+            Your browser could not save your deck change: its storage is full or blocked. The change is lost when you
+            close this page.
+          </p>
+          <button type="button" onClick={dismissDecksNotSaved} className="ui-btn-secondary">
+            OK
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import { create } from 'zustand';
+import BotWorker from '../ai/bot.worker?worker';
+import type { OthersRequest } from '../ai/bot.worker';
 import { useGameStore } from '../store/gameStore';
 import {
-  champion, createTournament, playerMatch, recordGame, simulateAll, simulateGameRound, simulateRound, standing,
+  champion, createTournament, playerMatch, recordGame, simulateOthers,
   type BestOf, type PoolDeck, type Tournament,
 } from './bracket';
 
@@ -43,6 +45,8 @@ interface TournamentStore {
   start: (player: PoolDeck, pool: PoolDeck[], bestOf?: BestOf) => void;
   /** Plays the player's next match on the board. */
   playNext: () => void;
+  /** Plays out matches the page was closed on (the player's result is saved before the others are played). */
+  resume: () => void;
   abandon: () => void;
   clearFinished: () => void;
 }
@@ -72,6 +76,11 @@ export const useTournamentStore = create<TournamentStore>((set, get) => ({
     });
   },
 
+  resume: () => {
+    const t = get().tournament;
+    if (t && !get().simulating && !playerMatch(t) && !champion(t)) playOthers(true);
+  },
+
   abandon: () => {
     save(null);
     set({ tournament: null, active: null, finished: null, simulating: false });
@@ -79,6 +88,38 @@ export const useTournamentStore = create<TournamentStore>((set, get) => ({
 
   clearFinished: () => set({ finished: null }),
 }));
+
+/**
+ * Plays the other matches (simulateOthers) in a worker, so the page doesn't freeze, or here when the worker can't.
+ * The result is dropped if the tournament has changed in the meantime (abandoned, or played on in another tab).
+ */
+function playOthers(decided: boolean) {
+  const { tournament } = useTournamentStore.getState();
+  if (!tournament) return;
+  useTournamentStore.setState({ simulating: true });
+  const finish = (done: Tournament) => {
+    if (useTournamentStore.getState().tournament !== tournament) return;
+    save(done);
+    useTournamentStore.setState({ tournament: done, simulating: false });
+  };
+  // (After a moment, for the page to show it first.)
+  const playHere = () => setTimeout(() => finish(simulateOthers(tournament, decided)), 50);
+  try {
+    const worker = new BotWorker();
+    worker.onmessage = (event: MessageEvent<Tournament>) => {
+      worker.terminate();
+      finish(event.data);
+    };
+    worker.onerror = () => {
+      worker.terminate();
+      playHere();
+    };
+    const request: OthersRequest = { tournament, decided };
+    worker.postMessage(request);
+  } catch {
+    playHere();
+  }
+}
 
 /** Records the player's result when the match's game ends, then plays out the rest of the round. */
 useGameStore.subscribe((game) => {
@@ -99,15 +140,21 @@ useGameStore.subscribe((game) => {
     finished: { round: active.round, index: active.index, won },
     simulating: true,
   });
-  // The rest is bot-vs-bot play with no board; let the banner show first. While the player's series is open, the
-  // other matches play one game each, so every series moves along together; once it is decided they play out.
-  setTimeout(() => {
-    const t = useTournamentStore.getState().tournament;
-    if (!t) return;
-    const done = !decided ? simulateGameRound(t) : standing(t) === 'playing' ? simulateRound(t) : simulateAll(t);
-    save(done);
-    useTournamentStore.setState({ tournament: done, simulating: false });
-  }, 50);
+  playOthers(decided);
 });
+
+// Another tab changed the tournament: carry on from there, or this tab's next save would undo it.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== KEY && event.key !== null) return;
+    const tournament = load();
+    const { active, tournament: old } = useTournamentStore.getState();
+    useTournamentStore.setState({
+      tournament,
+      active: tournament?.seed === old?.seed ? active : null,
+      simulating: false,
+    });
+  });
+}
 
 export { champion };

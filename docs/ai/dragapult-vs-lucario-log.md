@@ -53,9 +53,8 @@ excels at long games), and look at subversive plays and hand disruption against 
 
 ## Method
 
-- `node scripts/tune-par.mjs <n> <seed> 4 <label>` plays n games in 4 processes (same seating and seeds as
-  `harness.playGame`: half going first, seats alternating) and writes each game to `.tune/<label>.jsonl`.
-- `node scripts/tune-compare.mjs <base> <variant>` compares two runs over the same seeds game by game. The games
+- `node scripts/tune-par.mjs <n> <seed> 4 <label>` plays n games in 4 processes (half going first, seats alternating) and writes each game to `.tune/<label>.jsonl`.
+- `node scripts/compare-par.mjs <base> <variant>` compares two runs over the same seeds game by game. The games
   are deterministic, so only games in which a changed decision came up can differ, and the paired difference
   (games flipped to a win minus games flipped to a loss) has a much smaller standard error than two separate win
   rates.

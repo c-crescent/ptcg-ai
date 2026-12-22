@@ -1,11 +1,22 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
+import { OPPONENT_DECKS } from '../opponents';
 import { CARD_LIST } from './data';
-import { checkDeckRules, isAceSpec, isRadiant } from './deckRules';
+import { checkDeckRules, deckProblem, isAceSpec, isRadiant } from './deckRules';
 
 const aceSpecs = CARD_LIST.filter(isAceSpec);
 
 describe('deck rules', () => {
+  it('says why a deck cannot be played: not 60 known cards, or no Basic Pokémon', () => {
+    const { cards } = OPPONENT_DECKS[0];
+    const energy = CARD_LIST.find((card) => card.supertype === 'Energy')!.id;
+    expect(deckProblem(cards)).toBeNull();
+    expect(deckProblem(cards.slice(1))).toMatch('59 cards');
+    expect(deckProblem([...cards, energy])).toMatch('61 cards');
+    expect(deckProblem([...cards.slice(1), 'GONE-1'])).toMatch('59 cards');
+    expect(deckProblem(Array(60).fill(energy))).toMatch('no Basic');
+  });
+
   it('finds ACE SPEC cards in the data', () => {
     expect(aceSpecs.length).toBeGreaterThan(1);
   });

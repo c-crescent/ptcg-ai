@@ -7,12 +7,12 @@ import { OPPONENT_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, chooseSetupAction } from '../bot';
 import { AT_LOAD, beginReads, endReads, readingMove } from '../exp';
 import { keepWhy, takeWhy } from '../why';
-import { env } from './harness';
+import { env } from './env';
 
 /**
- * One self-play game with the same seating and seeds as harness.playGame, recorded for analysis: the result and a
- * few counts. Played by scripts/tune-par.mjs (through scripts/par-worker.mjs, on a build of this file) and by the
- * par.test.ts shard.
+ * One self-play game, recorded for analysis: the result and a few counts. Half the games have the subject going first,
+ * and the seat (player/bot) alternates independently. Played by scripts/tune-par.mjs (through scripts/par-worker.mjs,
+ * on a build of this file).
  */
 const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
 
@@ -83,15 +83,6 @@ export function divergesAt(trace: Trace, added: string[]): number {
     if (at !== undefined) first = Math.min(first, at === AT_LOAD ? 0 : at);
   }
   return first;
-}
-
-export function playRecorded(
-  subject: string,
-  opponent: string,
-  index: number,
-  baseSeed: number,
-): Record_ {
-  return playTraced(subject, opponent, index, baseSeed).rec;
 }
 
 /**

@@ -1,6 +1,7 @@
 name: Deploy to GitHub Pages
 
-# Runs after CI passes on main, so only tested commits get deployed.
+# Runs after CI passes on a push to main, so only tested commits get deployed. (A fork's pull request can come from
+# a branch called main too, so `branches` alone is not enough: the event must be a push.)
 on:
   workflow_run:
     workflows: [CI]
@@ -19,7 +20,9 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

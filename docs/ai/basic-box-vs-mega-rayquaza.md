@@ -124,6 +124,4 @@ confirm it.
 
 - `.tune/<label>.jsonl` per-game records: `atk`, `oatk`, `hit`, `lost`, `how`, `hand` (turns 1–3) and `board` were
   enough to split wins from losses. `compare-par.mjs` for every verdict.
-- To read whole games: a throwaway `src/ai/tune/*.test.ts` calling `playGame('Basic Box', 'Mega Rayquaza', i)` from
-  `harness.ts` and printing `state.log` (the same games as `tune-par.mjs` with the same index and seed 1000). It was
-  deleted; it is a dozen lines to write again.
+- To read whole games: `DUMP=<label> DUMP_GAMES=0,1,2 npx vitest run src/ai/tune/dumpgames` on a `tune-par.mjs` run.

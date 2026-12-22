@@ -1,5 +1,6 @@
 import type { CardDef } from '../engine/types';
 import { CARD_DB, CARD_LIST } from './data';
+import { DECK_SIZE } from './deckRules';
 
 /** Serialize a deck into a standard grouped deck-list string. */
 export function deckListText(deck: string[]): string {
@@ -153,7 +154,8 @@ export function readDeckList(text: string): DeckListResult {
     const line = rawLine.trim();
     const entry = line.match(/^(?:[*•-]\s*)?(\d+)\s*[x×]?\s+(.+)$/i);
     if (!entry) continue;
-    const quantity = Number.parseInt(entry[1], 10);
+    // (No more than a whole deck of one card: a typing mistake like 999999999 would fill the memory.)
+    const quantity = Math.min(Number.parseInt(entry[1], 10), DECK_SIZE);
     // Foil markers some exports add ("PH", "*"), and brackets around the set and number.
     const rest = entry[2]
       .replace(/(\s+(PH|\*+|\(PH\)))+$/, '')
@@ -177,6 +179,10 @@ export function readDeckList(text: string): DeckListResult {
   }
   return result;
 }
+
+/** What an import says about the lines it found no card for. */
+export const unmatchedText = (lines: string[]): string =>
+  `No card found for: ${lines.join(', ')}. Correct the list, or import it without ${lines.length === 1 ? 'that line' : 'those lines'}.`;
 
 /** Parse a standard deck-list string into an array of card ids. */
 export function parseDeckList(text: string): string[] {

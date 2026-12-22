@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useGameStore, type SavedDeck } from '../store/gameStore';
-import { deckListText, parseDeckList } from '../cards/decklist';
+import { deckListText, readDeckList, unmatchedText } from '../cards/decklist';
+import { deckProblem } from '../cards/deckRules';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import { useNarrow } from '../ui/usePortrait';
@@ -119,10 +120,14 @@ export function PlayView() {
       : OPPONENT_DECKS.find((deck) => deck.id === activeBorrowedId)) ?? null;
   const selectedBotDeck = OPPONENT_DECKS.find((deck) => deck.id === activeOpponentId) ?? null;
 
+  const playerDeckProblem = selectedPlayerDeck && deckProblem(selectedPlayerDeck.cards);
+
   const [importOpen, setImportOpen] = useState(false);
   const [importName, setImportName] = useState('');
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
+  /** The player was told about lines with no card: the next save leaves them out. */
+  const [skipUnmatched, setSkipUnmatched] = useState(false);
   const [viewDeck, setViewDeck] = useState<Pick<SavedDeck, 'name' | 'cards'> | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -130,14 +135,20 @@ export function PlayView() {
     setImportName('');
     setImportText('');
     setImportError(null);
+    setSkipUnmatched(false);
     setViewDeck(null);
     setImportOpen(true);
   };
 
   const saveImport = () => {
-    const cards = parseDeckList(importText);
+    const { cards, unmatched } = readDeckList(importText);
     if (cards.length === 0) {
       setImportError('No recognizable cards found.');
+      return;
+    }
+    if (unmatched.length > 0 && !skipUnmatched) {
+      setImportError(unmatchedText(unmatched));
+      setSkipUnmatched(true);
       return;
     }
     const id = createDeck(importName.trim() || 'Imported Deck', cards);
@@ -276,7 +287,7 @@ export function PlayView() {
         </section>
 
         {/* Center: start battle */}
-        <div className="flex items-center justify-center">
+        <div className="flex flex-col items-center justify-center gap-2">
           <button
             type="button"
             aria-label="Start battle"
@@ -292,7 +303,7 @@ export function PlayView() {
             disabled={
               !selectedPlayerDeck ||
               !selectedBotDeck ||
-              selectedPlayerDeck.cards.length === 0 ||
+              playerDeckProblem !== null ||
               selectedBotDeck.cards.length === 0
             }
             className="ui-btn-primary px-5 py-3 text-sm lg:flex-col lg:gap-1 lg:px-4"
@@ -302,6 +313,11 @@ export function PlayView() {
             </svg>
             Battle
           </button>
+          {playerDeckProblem && (
+            <p role="status" className="text-center text-xs text-red-300 lg:max-w-32">
+              This deck can&apos;t be played. {playerDeckProblem}
+            </p>
+          )}
         </div>
 
         {/* Right: bot deck selection */}
@@ -374,6 +390,7 @@ export function PlayView() {
               onChange={(event) => {
                 setImportText(event.target.value);
                 setImportError(null);
+                setSkipUnmatched(false);
               }}
               readOnly={viewing}
               rows={12}
@@ -401,7 +418,7 @@ export function PlayView() {
                     Cancel
                   </button>
                   <button type="button" onClick={saveImport} className="ui-btn-primary">
-                    Save deck
+                    {skipUnmatched ? 'Save without them' : 'Save deck'}
                   </button>
                 </>
               )}

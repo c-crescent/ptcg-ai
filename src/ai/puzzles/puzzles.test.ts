@@ -1,7 +1,7 @@
 import { expect, it as vitestIt } from 'vitest';
 import { eachRow } from '../../eachRow';
 import { it } from '../../testGroup';
-import { env } from '../tune/harness';
+import { env } from '../tune/env';
 import { PUZZLES, solve } from './puzzles';
 
 /** Every solved puzzle stays solved (see puzzles.ts). One test for all of them, to keep the count low. */

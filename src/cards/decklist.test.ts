@@ -76,7 +76,11 @@ describe('deck list import', () => {
     expect(parseDeckList(deckListText(ids)).sort()).toEqual([...ids].sort());
   });
 
-  // A deck that is not 60 cards is silently replaced by the starter deck when a game begins.
+  it('takes no more than a deck of one card from a line (a mistyped quantity)', () => {
+    expect(parseDeckList('999999999 Lightning Energy')).toHaveLength(60);
+  });
+
+  // A deck that is not 60 cards can't be played.
   it('imports all 60 cards of every deck, guessing none', () =>
     eachRow(
       OPPONENT_DECKS.map((deck) => [deck.name, deck.deckList]),

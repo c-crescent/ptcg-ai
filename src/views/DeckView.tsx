@@ -3,7 +3,7 @@ import { MAX_COPIES, MAX_DECK_SIZE, useGameStore } from '../store/gameStore';
 import { checkDeckRules } from '../cards/deckRules';
 import { CARD_LIST, CARD_DB, damageLabel } from '../cards/data';
 import { cardImageUrl } from '../cards/images';
-import { deckListText, parseDeckList } from '../cards/decklist';
+import { deckListText, readDeckList, unmatchedText } from '../cards/decklist';
 import { OPPONENT_DECKS } from '../opponents';
 import { BRACKET_TYPES, TypeBadge } from '../ui/TypeBadge';
 import { CardName } from '../ui/Glyph';
@@ -648,6 +648,8 @@ export function DeckView() {
   const [dialog, setDialog] = useState<'import' | 'export' | null>(null);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
+  /** The player was told about lines with no card: the next import leaves them out. */
+  const [skipUnmatched, setSkipUnmatched] = useState(false);
   const [exportText, setExportText] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -796,14 +798,20 @@ export function DeckView() {
   const openImport = () => {
     setImportText('');
     setImportError(null);
+    setSkipUnmatched(false);
     setDialog('import');
     setOptionsOpen(false);
   };
 
   const handleImport = () => {
-    const cards = parseDeckList(importText);
+    const { cards, unmatched } = readDeckList(importText);
     if (cards.length === 0) {
       setImportError('No recognizable cards found in that list.');
+      return;
+    }
+    if (unmatched.length > 0 && !skipUnmatched) {
+      setImportError(unmatchedText(unmatched));
+      setSkipUnmatched(true);
       return;
     }
     importDeckCards(cards);
@@ -1532,6 +1540,7 @@ export function DeckView() {
                   onChange={(event) => {
                     setImportText(event.target.value);
                     setImportError(null);
+                    setSkipUnmatched(false);
                   }}
                   rows={12}
                   spellCheck={false}
@@ -1548,7 +1557,7 @@ export function DeckView() {
                     Cancel
                   </button>
                   <button type="button" onClick={handleImport} className="ui-btn-primary">
-                    Import
+                    {skipUnmatched ? 'Import without them' : 'Import'}
                   </button>
                 </div>
               </>

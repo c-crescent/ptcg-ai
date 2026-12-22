@@ -11,6 +11,19 @@ export function cardImageUrl(url: string | undefined, size: CardImageSize): stri
 const preloaded = new Map<string, HTMLImageElement>();
 
 /**
+ * Drops a card image that failed to load from the service worker's cache, which can't tell an error page from an image
+ * (see public/sw.js), so the next time it is shown it is fetched again.
+ */
+export function forgetCardImage(url: string): void {
+  preloaded.delete(url);
+  if (typeof caches === 'undefined' || !url.includes('/tpci/')) return;
+  caches
+    .open('ptcg-card-images-v1')
+    .then((cache) => cache.delete(url, { ignoreVary: true }))
+    .catch(() => {}); // storage blocked: nothing is cached either
+}
+
+/**
  * Warm the image cache for a URL. The element is kept in memory so later uses are instant;
  * the card-image service worker (public/sw.js) persists the response across page loads.
  */
@@ -18,6 +31,7 @@ export function preloadCardImage(url: string | undefined): void {
   if (!url || preloaded.has(url) || typeof Image === 'undefined') return;
   const img = new Image();
   img.decoding = 'async';
+  img.addEventListener('error', () => forgetCardImage(url), { once: true });
   img.src = url;
   preloaded.set(url, img);
 }

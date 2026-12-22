@@ -1,5 +1,16 @@
 import { CARD_DB } from './data';
+import { isBasicPokemon } from '../engine/helpers';
 import type { CardDef } from '../engine/types';
+
+export const DECK_SIZE = 60;
+
+/** Why no game can be played with this deck, or null when one can (cards missing from the data don't count). */
+export function deckProblem(deck: readonly string[]): string | null {
+  const known = deck.filter((id) => id in CARD_DB);
+  if (known.length !== DECK_SIZE) return `It has ${known.length} cards; a deck needs exactly ${DECK_SIZE}.`;
+  if (!known.some((id) => isBasicPokemon(CARD_DB[id]))) return 'It has no Basic Pokémon.';
+  return null;
+}
 
 /** ACE SPEC cards (Trainers or Energy): a deck may hold only one in total (rulebook p.22). */
 export function isAceSpec(card: CardDef | undefined): boolean {

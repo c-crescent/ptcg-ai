@@ -399,10 +399,6 @@ export function targetEase(state: GameState, me: PlayerId): (slot: Slot) => numb
   };
 }
 
-/** Whether this opposing Pokemon is one the route goes through. */
-export const onRoute = (state: GameState, me: PlayerId, slot: Slot): boolean =>
-  targetEase(state, me)(slot) < OFF_ROUTE;
-
 /** What the opponent takes by Knocking this Pokemon Out. */
 export const prizeValue = (state: GameState, pokemon: PokemonInPlay): number =>
   knockOutPrizes(state, pokemon);
