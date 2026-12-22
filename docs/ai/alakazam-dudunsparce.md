@@ -159,6 +159,40 @@ The bot replayed every decision of the user's won game. It disagreed with 29 of 
 
 **Bug found from item 9:** the bot never played Boss's Orders for a Powerful Hand Knock Out. Its damage estimate (`estimateAttackDamage`) counted only attack damage, and Powerful Hand places counters in an `after` hook, so every gusted target read as 0. Fixed with an `AttackEffect.counters` estimate, and `koPlan` takes the gust card out of the hand for gust lines. Screened at 1000 games: Mega Lucario 56.4 → 58.7 (better), Mega Excadrill 61.4 → 59.2 (worse), Dragapult 49.9 → 50.7 (no clear change).
 
+## Who is promoted (2026-12-22)
+
+`handPromotion` in `handAttack.ts`, before the usual promotion score. That score likes Kadabra (30 damage from Super Psy
+Bolt, 4 copies in the deck), about 1.5 times a game. The reply look-ahead kept correcting it, which looked like "Kadabra is
+promoted too often". It isn't. Each promotion of Kadabra in 100 plain games, played on to the end against the other choices
+(12 playouts each):
+
+| Instead of Kadabra | vs Mega Excadrill | vs Mega Lucario |
+|---|---|---|
+| Dunsparce | −2.3 ± 2.2 | +1.2 ± 2.4 |
+| Abra | −2.9 ± 2.8 | −16.5 ± 3.4 |
+| Dudunsparce | +2.5 ± 3.6 | 0.0 (5 plays) |
+
+With an Alakazam in hand Kadabra is the right one: it evolves and attacks. The rule goes where it isn't, and each part was
+priced over all promotions of 300 plain games a matchup:
+
+| Rule | vs Mega Excadrill | vs Mega Lucario |
+|---|---|---|
+| On our own turn (after Run Away Draw): whoever becomes a charged Alakazam this turn | +15.4 ± 6.3 (13 plays) | −2.1 ± 5.2 (4) |
+| No Alakazam ready or in hand: Clefairy ex with Energy on it, in front of a big Pokémon Weak to [P] | not tried (none) | +15.8 ± 5.9 (30) |
+| No Alakazam ready or in hand, nothing takes a Prize: Dudunsparce | +4.4 ± 1.8 (64) | −1.9 ± 3.0 (9) |
+
+Priced and left out: Dudunsparce with an Alakazam in hand (−2.7 ± 1.8, −0.4 ± 3.4), Clefairy ex over Kadabra with an
+Alakazam in hand (−1.0 ± 2.4), Clefairy ex with no Energy (+1.2 ± 2.6), Dudunsparce at their last Prize (−8.9 ± 5.6, +9.1 ± 4.1).
+
+300 paired games on fresh seeds (30000+), and once more with `replyLookahead` on for both sides:
+
+| Matchup | Before | After | Difference | won→lost / lost→won | Difference with the look-ahead |
+|---|---|---|---|---|---|
+| Mega Excadrill | 50.7 | 52.3 | +1.7 ± 0.9 | 1 / 6 | +2.0 ± 1.0 (2 / 8) |
+| Mega Lucario | 61.0 | 62.3 | +1.3 ± 0.8 | 1 / 5 | −0.7 ± 1.1 (6 / 4) |
+
+So against Mega Lucario the live bot, which looks ahead, already had it. Puzzles: `alk-promote-*`.
+
 ## Testing
 Focus on the three built opponents: Mega Excadrill, Mega Lucario and Dragapult. The standard check is **1,000 games each** on the same seeds (1000+), in parallel:
 

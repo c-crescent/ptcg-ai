@@ -4,11 +4,13 @@ import {
   applyAction,
   canAttachEnergy,
   canEvolve,
+  canPayCost,
   other,
   retreatUnavailableReason,
   type Action,
 } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
+import { energyOn } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
@@ -385,4 +387,73 @@ export function shelter(state: GameState, me: PlayerId, plan: DeckStrategy | nul
       return attach;
   }
   return null;
+}
+
+/** The smallest deck Run Away Draw still draws from for the Knock Out (the plan's `uses` rule for Dudunsparce). */
+const SHORT_DECK = 6;
+
+/**
+ * Who goes Active for a hand-attack deck, as a score to add to the usual one, or null to leave it to the usual promotion
+ * (docs/ai/alakazam-dudunsparce.md, "Who is promoted"):
+ *  - in the middle of the bot's own turn, whoever becomes a charged hand attacker this turn: the attacker itself, a
+ *    Stage 1 that can evolve, an older Basic with Rare Candy. Not a Stage 1 that evolved this turn: it can only wait;
+ *  - with no hand attacker ready and none in hand, a secondary attacker with Energy on it, in front of a big Pokemon
+ *    Weak to it (Lillie's Clefairy ex and Mega Lucario ex: 3 Prizes with one more Energy);
+ *  - then, when nothing on the Bench takes a Prize as it is, a Pokemon that draws and clears itself off the Active Spot
+ *    (Dudunsparce), to dig for the attacker.
+ * With the attacker in hand the usual choice, the Stage 1 it evolves from, is the right one.
+ */
+export function handPromotion(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  index: number,
+  takesPrize: () => boolean,
+): number | null {
+  if (!plan.handAttack) return null;
+  const { stage2, stage1 } = line(plan);
+  if (!stage2 || !stage1) return null;
+  const { bench, hand, deck } = state.players[me];
+  const pokemon = bench[index];
+  const energy = hand.filter((id) => CARD_DB[id].supertype === 'Energy');
+  const feeds = (p: PokemonInPlay, more: string[]) => {
+    const attack = stage2.attacks?.find((a) => a.name === plan.handAttack!.attack);
+    const attacker = { ...p, card: stage2, energyCards: [...p.energyCards, ...more] };
+    return !!attack && canPayCost(energyOn(state, attacker), attack.cost);
+  };
+  const isCharged = (p: PokemonInPlay) => feeds(p, []);
+  const inHand = hand.some((id) => CARD_DB[id].name === stage2.name);
+  const resume = state.promotionResume?.kind;
+  if (state.turn === me && (!resume || resume === 'continue')) {
+    const attach = !state.turnFlags.energyAttached && energy.some((id) => feeds(pokemon, [id]));
+    if (!isCharged(pokemon) && !attach) return null;
+    const evolves = inHand && pokemon.turnPlayed < state.turnNumber;
+    const candy = hand.some((id) => CARD_DB[id].name === 'Rare Candy');
+    const name = pokemon.card.name;
+    const step =
+      name === stage2.name
+        ? 3
+        : name === stage1.name && evolves
+          ? 2
+          : name === stage1.evolvesFrom && evolves && candy
+            ? 1
+            : 0;
+    return step === 0 ? null : 1.9e9 + step * 2e7 + (isCharged(pokemon) ? 1e7 : 0);
+  }
+  const ready = bench.some(
+    (p) => p.card.name === stage2.name && (isCharged(p) || energy.some((id) => feeds(p, [id]))),
+  );
+  if (ready || inHand) return null;
+  const facing = state.players[other(me)].active;
+  if (
+    attackerRank(plan, pokemon.card.name) === 1 &&
+    pokemon.energyCards.length > 0 &&
+    facing &&
+    (facing.card.prizeValue ?? 1) >= 2 &&
+    facing.card.weakness === pokemon.card.type
+  ) {
+    return 1.85e9;
+  }
+  const clears = pokemon.card.abilities?.some((ability) => ability.name === 'Run Away Draw');
+  return clears && deck.length >= SHORT_DECK && !takesPrize() ? 1.8e9 : null;
 }

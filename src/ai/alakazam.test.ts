@@ -1001,3 +1001,45 @@ describe('Dudunsparce ex and Mist Energy (Alakazam Dudunsparce)', () => {
     expect(mistGuard(state, 'bot', alakazam)).toMatchObject({ type: 'AttachEnergy', target: 0 });
   });
 });
+
+describe('who is promoted (Alakazam Dudunsparce)', () => {
+  const CLEFAIRY = "Lillie's Clefairy ex";
+  const theirMega = makeMon(CARD_LIST.find((c) => c.name === 'Mega Lucario ex')!);
+  /** Who the bot promotes: on its own turn (after Run Away Draw), or after their Knock Out, before its turn. */
+  const promoted = (own: boolean, bench: PokemonInPlay[], hand: string[], them = dummy(120)) => {
+    let state = game(mon('Abra'), bench, hand, 120);
+    state = withActive(state, 'player', them);
+    state.players.bot.active = null;
+    state = {
+      ...state,
+      phase: 'promotion',
+      turn: own ? 'bot' : 'player',
+      pendingPromotions: ['bot'],
+      promotionResume: { kind: own ? 'continue' : 'nextTurn', player: own ? 'bot' : 'player' },
+    };
+    const action = choosePromotion(state, 'bot')!;
+    return action.type === 'Promote' ? bench[action.benchIndex].card.name : null;
+  };
+  const fresh = (name: string, energy = 0) => ({ ...mon(name, energy), turnPlayed: 99 });
+  const ready = [named('Rare Candy'), named('Alakazam'), PSYCHIC];
+
+  it('on its own turn, whoever attacks as Alakazam this turn', () => {
+    // (A Kadabra that evolved this turn can't evolve again.)
+    expect(promoted(true, [fresh('Kadabra'), mon('Abra')], ready)).toBe('Abra');
+    expect(promoted(true, [mon('Kadabra'), mon('Abra')], ready)).toBe('Kadabra');
+    expect(promoted(true, [mon('Kadabra'), mon('Alakazam')], ready)).toBe('Alakazam');
+  });
+
+  it('a charged Clefairy ex in front of a big Pokemon Weak to it, unless an Alakazam is in hand', () => {
+    const bench = [mon('Kadabra'), mon(CLEFAIRY, 1)];
+    expect(promoted(false, bench, [], theirMega)).toBe(CLEFAIRY);
+    expect(promoted(false, bench, [named('Alakazam')], theirMega)).toBe('Kadabra');
+    expect(promoted(false, [mon('Kadabra'), mon(CLEFAIRY)], [], theirMega)).toBe('Kadabra');
+  });
+
+  it('Dudunsparce to dig for an Alakazam, unless one is in hand', () => {
+    const bench = [mon('Kadabra'), byId('TEF-129')];
+    expect(promoted(false, bench, [])).toBe('Dudunsparce');
+    expect(promoted(false, bench, [named('Alakazam')])).toBe('Kadabra');
+  });
+});

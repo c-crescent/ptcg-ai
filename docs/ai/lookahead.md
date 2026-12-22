@@ -109,9 +109,13 @@ bot playing the games out, so the 300 paired games above are the real check.
 
 ## Leads for plain rules
 
-A change that keeps coming back is a missing rule, which costs nothing at play time. Alakazam Dudunsparce promotes Kadabra
-where Dunsparce or Dudunsparce is far better (+75 and +83 points: `m2-3` game 5, turns 6 and 9: seed 4005 against Mega
-Excadrill), and leaves Rare Candy and Special Red Card unplayed.
+A change that keeps coming back is a missing rule, which costs nothing at play time. But price the rule on every position it
+would touch, not on the changes the look-ahead made: those are the positions picked because the usual play was bad there.
+The first lead, "Alakazam Dudunsparce promotes Kadabra where Dunsparce or Dudunsparce is far better" (+75 and +83 points in
+two plays), was wrong as a rule. Over 156 Kadabra promotions Dunsparce was no better, and Abra much worse. What the good
+changes had in common made three narrower rules, worth +1.5 ± 0.6 points (`alakazam-dudunsparce.md`, "Who is promoted").
+
+Still open: Alakazam Dudunsparce leaves Rare Candy and Special Red Card unplayed.
 
 ## Tried and dropped
 

@@ -9,6 +9,8 @@ What's new in each version of the game. Newest changes are at the top.
 - **The bot thinks ahead.** Before it promotes a Pokémon, attaches its Energy, attacks or ends its turn, the bot now plays out
   your likely reply and changes its mind when another move clearly holds up better. It can take up to about 3 seconds over a
   move.
+- **Alakazam Dudunsparce.** The bot picks its next Active Pokémon better: one that can attack right away, a charged Lillie's
+  Clefairy ex against Mega Lucario ex, or Dudunsparce to draw when no Alakazam is in hand.
 
 ## [0.3.0] - 2026-12-07
 

@@ -56,6 +56,7 @@ import {
   candyTarget,
   digAttachment,
   disarmStep,
+  handPromotion,
   mayCandy,
   maySpend,
   shelter,
@@ -1409,6 +1410,11 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
     (rule) => matches(plan, rule.card, pokemon.card.id) && holds(state, me, plan, rule.when),
   );
   if (preferred >= 0) return 2e9 - preferred * 1e7 + score;
+  // A deck that attacks with its hand: who gets it to the attack (see handAttack.ts).
+  const forHand = handPromotion(state, me, plan, index, () =>
+    state.players[me].bench.some((_, i) => prizesAsActive(state, me, i) > 0),
+  );
+  if (forHand !== null) return forHand + score;
   // A deck with walls for its key attacker decides by them (see keyAttack.ts).
   const keyed = keyPromotionScore(state, me, plan, pokemon);
   if (keyed !== null) return keyed + score;
