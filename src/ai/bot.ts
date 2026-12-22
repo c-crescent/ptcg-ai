@@ -92,6 +92,7 @@ import {
 } from '../engine/effects';
 import { distinctKey, picksFitModes, searchChoices, searchLimits } from '../engine/search';
 import type {
+  EnergyType,
   Attack,
   CardDef,
   GameState,
@@ -145,6 +146,7 @@ import {
   switchStep,
   stretchStep,
   patchStep,
+  hitLine,
   knockOutNow,
   lineMove,
   routeChoice,
@@ -564,6 +566,54 @@ function overfilled(
   return taken + held >= free;
 }
 
+/** Teal Mask Ogerpon ex in play with a Teal Dance left this turn, and no Grass in hand for it. */
+function grassForDance(state: GameState, me: PlayerId): boolean {
+  const side = state.players[me];
+  if (side.hand.some((id) => CARD_DB[id].name === 'Grass Energy')) return false;
+  const grass = CARD_LIST.find((card) => card.name === 'Grass Energy')!.id;
+  const at: GameState = {
+    ...state,
+    pendingSearch: null,
+    pendingAttach: null,
+    players: { ...state.players, [me]: { ...side, hand: [...side.hand, grass] } },
+  };
+  return [side.active, ...side.bench].some((pokemon, i) => {
+    const index = pokemon?.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
+    return (
+      index >= 0 && abilityUnavailableReason(at, me, i === 0 ? 'active' : i - 1, index) === null
+    );
+  });
+}
+
+/**
+ * How much Crispin should take this Energy among ones the plan ranks the same (0 to 9): a type an attacker in play
+ * still misses with the Energy on it and in the hand, more when that completes its attack this turn, or a Grass for
+ * Teal Dance. (Basic Box vs Mega Lucario game 10, turn 7: Clefairy ex with a Grass lacked a Psychic, and Crispin took
+ * Grass and Lightning.)
+ */
+function crispinWant(state: GameState, me: PlayerId, plan: DeckStrategy, cardId: string): number {
+  const side = state.players[me];
+  const type = CARD_DB[cardId].provides as EnergyType;
+  const held = side.hand.filter((id) => isBasicEnergy(id));
+  let want = type === 'Grass' && grassForDance(state, me) ? 5 : 0;
+  for (const pokemon of [side.active, ...side.bench]) {
+    const goal = pokemon && energyGoal(state, plan, pokemon);
+    if (!pokemon || !goal?.evolved) continue;
+    const now = energyOn(state, pokemon);
+    for (const cost of goal.costs) {
+      const asks = cost.filter((c) => c === type).length;
+      const has = [...now, ...held.map((id) => CARD_DB[id].provides)].filter(
+        (t) => t === type,
+      ).length;
+      if (asks <= has) continue;
+      // (Crispin attaches one, the turn's attachment another.)
+      const left = shortfall([...now, type], cost) - (state.turnFlags.energyAttached ? 0 : 1);
+      want = Math.max(want, (left <= 0 ? 6 : 1) + Math.max(0, 3 - goal.rank));
+    }
+  }
+  return want;
+}
+
 /**
  * The bot's answer to a deck search it owes: as many valid cards as it may, the Trainers the situation calls
  * for first, and with a plan the Pokemon it wants (otherwise deck order). A liability is not searched onto
@@ -708,8 +758,13 @@ export function chooseSearchAction(
           : CARD_DB[cardId].supertype === 'Pokemon'
             ? 204.5
             : otherScore(state, me, cardId);
-    scores.set(key, value);
-    return value;
+    // (Too small to change the plan's order: only between Energy it ranks the same.)
+    const tie =
+      plan && !plan.keyAttack && search.source === 'Crispin'
+        ? crispinWant(state, me, plan, cardId) / 1e5
+        : 0;
+    scores.set(key, value - tie);
+    return value - tie;
   };
   // Before a shuffle of the hand, a Pokemon to play now comes first.
   const now = new Map<string, boolean>();
@@ -856,18 +911,28 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
   if (plan && index >= 0 && !held.fixedTarget) {
     const attachable = held.cards.filter((_, i) => heldAttachable(held, i));
     const side = state.players[me];
-    const best = attackerEnergy(
-      {
-        ...state,
-        pendingAttach: null,
-        turnFlags: { ...state.turnFlags, energyAttached: false },
-        players: { ...state.players, [me]: { ...side, hand: attachable } },
-      },
-      me,
-      plan,
-      undefined,
-      spareEnergy(state, me),
-    );
+    const wanted = (hand: string[]) =>
+      attackerEnergy(
+        {
+          ...state,
+          pendingAttach: null,
+          turnFlags: { ...state.turnFlags, energyAttached: false },
+          players: { ...state.players, [me]: { ...side, hand } },
+        },
+        me,
+        plan,
+        undefined,
+        spareEnergy(state, me),
+      );
+    // Crispin's Grass goes to the hand for Teal Dance, one more Energy and a card, when the other one is of use too.
+    const others = attachable.filter((id) => CARD_DB[id].name !== 'Grass Energy');
+    const forDance =
+      !plan.keyAttack &&
+      held.source === 'Crispin' &&
+      others.length > 0 &&
+      others.length < attachable.length &&
+      grassForDance(state, me);
+    const best = (forDance ? wanted(others) : null) ?? wanted(attachable);
     const at = best
       ? held.cards.findIndex((id, i) => id === best.cardId && heldAttachable(held, i))
       : -1;
@@ -3018,6 +3083,17 @@ function pickAction(state: GameState, me: PlayerId): Action {
       }
     }
     return because('Knock Out line (lineMove)', beforeLeaving(state, me, toKnockOut));
+  }
+  const hit = over || routed ? null : hitLine(state, me);
+  if (hit) {
+    // (What the draw finds may be a Knock Out.)
+    const draw = nextAbility(state, me, plan, { gated: false });
+    const from =
+      draw?.type === 'UseAbility' &&
+      (draw.target === 'active' ? player.active : player.bench[draw.target]);
+    if (draw && from && abilityKind(from.card.abilities![draw.abilityIndex]) === 'draw')
+      return because('draw Ability before the big hit', draw);
+    return because('big hit (hitLine)', beforeLeaving(state, me, hit[0]));
   }
   const set = knockOutNow(state, me); // set up for one: don't move or heal it away
 

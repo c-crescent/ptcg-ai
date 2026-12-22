@@ -592,6 +592,11 @@ export interface DeckStrategy {
    * there already.
    */
   drawAmongLiabilities?: boolean;
+  /**
+   * With nothing to Knock Out, Energy and a retreat go to the most damage on their Active, when the
+   * Active as it stands does little (see `hitLine` in koPlan.ts). For an `energyForKnockOut` deck.
+   */
+  hitLine?: boolean;
   /** The Knock Out search also plays Energy Switch. */
   switchForKnockOut?: boolean;
   /**
@@ -599,8 +604,16 @@ export interface DeckStrategy {
    * Out worth 2 or more Prizes (or the game), while `when` holds. `upTo` (default 1) benches several in a row: for an
    * attack that counts the Benched Pokemon (Full Moon Rondo). `minPrizes` (default 2) is the least Prizes a Knock Out
    * must take to bench for it: 1 for a deck that aims at a one-hit Knock Out of anything (Dipplin's Do the Wave).
+   * `fill`: more Basics that only make up the numbers, for such an attack of a Pokemon already in play: one set of each
+   * size is tried, `cards` first, and they get no Energy.
    */
-  benchForKnockOut?: { cards: CardName[]; when?: Condition; upTo?: number; minPrizes?: number };
+  benchForKnockOut?: {
+    cards: CardName[];
+    when?: Condition;
+    upTo?: number;
+    minPrizes?: number;
+    fill?: CardName[];
+  };
   /**
    * Supporters the Knock Out search also plays for the damage they add, their search taking nothing (Ethan's
    * Adventure: Buddy Blast does 60 more for each one in the discard pile). Tried one at a time, like Kieran.

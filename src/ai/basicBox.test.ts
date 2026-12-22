@@ -380,6 +380,35 @@ describe('Basic Box bot', () => {
     expect(after.players.bot.active!.energyCards).toHaveLength(0);
   });
 
+  it('powers up a Benched attacker for a big hit rather than Sob', () => {
+    let state = board(['Psychic Energy']);
+    state = withActive(state, 'bot', mon('Wellspring Mask Ogerpon ex', [id('Water Energy')]));
+    state = withBench(state, 'bot', [
+      mon('Latias ex'),
+      mon("Lillie's Clefairy ex", [id('Grass Energy')]),
+    ]);
+    state = withActive(state, 'player', mon('Mega Lucario ex'));
+    state = withBench(
+      state,
+      'player',
+      ['Riolu', 'Solrock', 'Lunatone', 'Riolu'].map((n) => mon(n)),
+    );
+    const after = turn(state);
+    expect(after.players.bot.active!.card.name).toBe("Lillie's Clefairy ex");
+    expect(after.players.player.active!.damageCounters).toBeGreaterThanOrEqual(15);
+  });
+
+  it('attaches the other Energy from Crispin and keeps the Grass for Teal Dance', () => {
+    let state = board(['Crispin']);
+    state = withActive(state, 'bot', mon('Raging Bolt ex', [id('Fighting Energy')]));
+    state = withBench(state, 'bot', [mon(TEAL)]);
+    state.players.bot.deck.push(id('Grass Energy'), id('Lightning Energy'));
+    state = withActive(state, 'player', mon('Mega Excadrill ex'));
+    const after = turn(state);
+    expect(after.players.bot.active!.energyCards).toContain(id('Lightning Energy'));
+    expect(after.players.bot.bench[0].energyCards).toEqual([id('Grass Energy')]);
+  });
+
   it('puts Glass Trumpet on Mega Kangaskhan ex first', () => {
     let state = board(['Glass Trumpet']);
     state = withActive(state, 'bot', mon('Latias ex'));

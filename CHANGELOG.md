@@ -11,6 +11,8 @@ What's new in each version of the game. Newest changes are at the top.
   move.
 - **Alakazam Dudunsparce.** The bot picks its next Active Pokémon better: one that can attack right away, a charged Lillie's
   Clefairy ex against Mega Lucario ex, or Dudunsparce to draw when no Alakazam is in hand.
+- **Basic Box.** The bot counts Teal Dance and a fuller Bench toward its Knock Outs, takes the Energy its attackers need with
+  Crispin, and powers up a big attack instead of settling for Sob or Burst Roar.
 - **Dragapult.** The bot plays Rosa's Encouragement or Crispin before it retreats, so it no longer misses a Phantom Dive it
   could have used that turn.
 - **Ethan's Typhlosion.** The bot finds its Energy sooner, draws with Fezandipiti ex after each Knock Out, and no longer benches

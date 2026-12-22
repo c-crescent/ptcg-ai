@@ -209,11 +209,20 @@ const opening: DeckStrategy = {
   // The user: no Energy Switch for Sob or the like.
   switchOnto: [KANG, CLEFAIRY, BOLT],
   switchForKnockOut: true,
-  // Against Mega Rayquaza, Raging Bolt ex comes from the hand to the Bench and up, for a Knock Out worth 2+ Prizes.
-  benchForKnockOut: { cards: [BOLT], when: vsRayquaza },
+  // Raging Bolt ex comes from the hand to the Bench and up for a Knock Out worth 2+ Prizes against Mega Rayquaza, and
+  // with Clefairy in play Basics are benched for Full Moon Rondo's 20 each. (vs Mega Lucario game 28, turn 5: 3 of the
+  // Basics in hand made 340 on Mega Lucario ex; the bot gusted a Riolu for 1 Prize.)
+  benchForKnockOut: {
+    cards: [BOLT],
+    when: { any: [vsRayquaza, { count: CLEFAIRY, in: 'play' }] },
+    upTo: 3,
+    fill: [TEAL, 'Latias ex', 'Passimian', WELLSPRING, KANG],
+  },
   drawAmongLiabilities: true,
   energySwitch: true,
   energyForKnockOut: true,
+  // With no Knock Out in reach, Energy and a retreat go to a 150+ hit this turn instead of Sob or Burst Roar.
+  hitLine: true,
   drawer: KANG,
   drawerPays: true,
   trimOwnStadium: true,

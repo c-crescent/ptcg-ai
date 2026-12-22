@@ -121,7 +121,18 @@ interface Position {
   charged?: Target;
   /** A Basic was benched from the hand for this line (`benchForKnockOut`): worth it for 2 or more Prizes. */
   benched?: boolean;
+  /**
+   * Basics benched to make up the numbers (`fill`): they get no Energy, and none is moved (the search would
+   * try every Energy on every one of them).
+   */
+  filled?: boolean;
 }
+
+/** One of the Basics a `filled` position benched. */
+const filler = (position: Position, me: PlayerId, target: Target): boolean =>
+  !!position.filled &&
+  target !== 'active' &&
+  position.state.players[me].bench[target].turnPlayed === position.state.turnNumber;
 
 /** For an `energyForKnockOut` deck: this position, and each place Crispin's attached Energy can go (the other to hand). */
 function crispined<T extends Position>(position: T, me: PlayerId): T[] {
@@ -156,6 +167,7 @@ function crispined<T extends Position>(position: T, me: PlayerId): T[] {
     }
     held.pendingAttach?.cards.forEach((id, index) => {
       for (const target of reservedFirst(held, me, id)) {
+        if (filler(position, me, target)) continue;
         const key = `${id}|${target}`;
         if (state.turnFlags.energyAttached && tried.has(key)) continue;
         tried.add(key);
@@ -195,7 +207,7 @@ export function crispinStep(state: GameState, me: PlayerId): Action | null {
       },
     },
   };
-  const steps = bestLine(before, me)?.steps ?? [];
+  const steps = turnLine(before, me)?.steps ?? [];
   const at = steps.findIndex((s) => s.type === 'UseTrainer' && s.cardId === crispin);
   const [play, pick, attach] = at < 0 ? [] : steps.slice(at);
   if (pick?.type !== 'ResolveSearch') return null;
@@ -240,13 +252,47 @@ function flamed<T extends Position>(position: T, me: PlayerId): T[] {
 }
 
 /**
+ * For an `energyForKnockOut` deck: this position, and the one after every Teal Dance the Grass in hand allows (after
+ * Crispin and the turn's attachment, so it takes only Grass they leave). The cards drawn are not known: they stay out
+ * of the position. (Basic Box vs Mega Excadrill game 28, turn 7: the 5th Energy for Bellowing Thunder, and the game.)
+ */
+function danced<T extends Position>(position: T, me: PlayerId): T[] {
+  if (!planFor(position.state, me)?.energyForKnockOut) return [position];
+  let { state } = position;
+  const steps = [...position.steps];
+  for (const target of spots(state, me)) {
+    const side = state.players[me];
+    const pokemon = target === 'active' ? side.active : side.bench[target];
+    const index = pokemon?.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
+    if (index < 0 || abilityUnavailableReason(state, me, target, index) !== null) continue;
+    const use: Action = { type: 'UseAbility', player: me, target, abilityIndex: index };
+    const next = after(state, use);
+    if (!next || next.pendingChoice || next.pendingSearch) continue;
+    // (One Grass out of the hand, then the drawn card at its end, when the deck had one.)
+    const known = next.players[me].hand.slice(0, side.hand.length - 1);
+    state = {
+      ...next,
+      players: { ...next.players, [me]: { ...next.players[me], hand: known } },
+    };
+    steps.push(use);
+  }
+  // (Never worth leaving out: it is free, and the attachment has had its pick of the Grass.)
+  return [{ ...position, state, steps }];
+}
+
+/**
  * For a `switchForKnockOut` deck: this position, and each Energy Switch that gives a Pokemon an attack it couldn't
  * pay for. (Onto the Pokemon this turn's Energy went to, when that is a Benched one: that is who is to come up.)
  */
 function switched<T extends Position>(position: T, me: PlayerId): T[] {
   const { state } = position;
   const card = find(state.players[me].hand, 'Energy Switch');
-  if (!planFor(state, me)?.switchForKnockOut || !card || !canPlayTrainer(state, me, card)) {
+  if (
+    position.filled ||
+    !planFor(state, me)?.switchForKnockOut ||
+    !card ||
+    !canPlayTrainer(state, me, card)
+  ) {
     return [position];
   }
   const play: Action = { type: 'UseTrainer', player: me, cardId: card };
@@ -298,7 +344,7 @@ export function switchStep(state: GameState, me: PlayerId): Action | null {
     playZone: null,
     players: { ...state.players, [me]: { ...side, hand: [...side.hand, card] } },
   };
-  const steps = bestLine(before, me)?.steps ?? [];
+  const steps = turnLine(before, me)?.steps ?? [];
   const at = steps.findIndex(
     (s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === 'Energy Switch',
   );
@@ -411,7 +457,7 @@ export function patchStep(state: GameState, me: PlayerId): Action | null {
     playZone: null,
     players: { ...state.players, [me]: { ...side, hand: [...side.hand, card] } },
   };
-  const steps = bestLine(before, me)?.steps ?? [];
+  const steps = turnLine(before, me)?.steps ?? [];
   const at = steps.findIndex(
     (s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === 'Wondrous Patch',
   );
@@ -436,7 +482,7 @@ export function stretchStep(state: GameState, me: PlayerId): Action | null {
     playZone: null,
     players: { ...state.players, [me]: { ...side, hand: [...side.hand, card] } },
   };
-  const steps = bestLine(before, me)?.steps ?? [];
+  const steps = turnLine(before, me)?.steps ?? [];
   const at = steps.findIndex(
     (s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === 'Night Stretcher',
   );
@@ -470,10 +516,14 @@ function positions(
   const plan = planFor(state, me);
   const benching = plan?.benchForKnockOut;
   if (benching) {
+    const cards = [...benching.cards, ...(benching.fill ?? [])];
     const wanted = distinct(
       state.players[me].hand,
-      (id) => benching.cards.includes(CARD_DB[id].name) && canPlayBasicToBench(state, me, id),
+      (id) => cards.includes(CARD_DB[id].name) && canPlayBasicToBench(state, me, id),
     );
+    // (`fill`: which ones doesn't matter, only how many: one set of each size, in the plan's order.)
+    const place = (id: string) => cards.indexOf(CARD_DB[id].name);
+    if (benching.fill) wanted.sort((a, b) => place(a) - place(b));
     if (wanted.length > 0 && holds(state, me, plan, benching.when)) {
       // Each level benches one more, in the order of `wanted` (so each set is tried once).
       let level: { state: GameState; steps: Action[]; from: number }[] = [
@@ -497,8 +547,13 @@ function positions(
               cost: 1.5 * steps.length,
               heave: heaved,
               benched: true,
+              filled:
+                !!benching.fill &&
+                (steps.length > 1 || benching.fill.includes(CARD_DB[cardId].name)),
             });
+            // (With `fill` the next one may be another copy of the same card.)
             deeper.push({ state: next, steps, from: index });
+            if (benching.fill) break;
           }
         }
         level = deeper;
@@ -522,6 +577,7 @@ function positions(
         distinct(hand, (id) => CARD_DB[id].supertype === 'Energy'),
       )) {
         for (const target of preferred(position.state, me)) {
+          if (filler(position, me, target)) continue;
           if (!canAttachEnergy(position.state, me, cardId, target)) continue;
           const action: Action = { type: 'AttachEnergy', player: me, cardId, target };
           const next = after(position.state, action);
@@ -538,6 +594,7 @@ function positions(
   // Benched Darkness Pokemon. (The Active alone, a Benched one alone, or the Active and one Benched.)
   const janined = charged
     .flatMap((p) => flamed(p, me))
+    .flatMap((p) => danced(p, me))
     .flatMap((p) => switched(p, me))
     .flatMap((position) => {
       const janine = find(position.state.players[me].hand, "Janine's Secret Art");
@@ -1443,6 +1500,50 @@ export function bestLine(
   const line = sameLine(state, key, () => search(state, me, heaved, fetching));
   remembered.set(state, (remembered.get(state) ?? new Map()).set(key, line));
   return line;
+}
+
+/** How much a hit must do for `hitLine`, and how much more than the Active would do as it stands. */
+const HIT = { least: 150, more: 100 };
+
+/**
+ * For a `hitLine` deck with nothing to Knock Out: the line (Energy and a retreat, as the Knock Out lines) to the most
+ * damage on their Active, when the Active as it stands does little. Not one that puts up a Pokemon worth the game
+ * to them. (Basic Box vs Mega Lucario game 10, turn 7: Sob for 20 with 280 from the Benched Clefairy ex payable.)
+ */
+export function hitLine(state: GameState, me: PlayerId): Action[] | null {
+  const plan = planFor(state, me);
+  if (!plan?.hitLine || state.phase !== 'main' || state.turn !== me || state.turnNumber === 1)
+    return null;
+  if (bestLine(state, me)) return null;
+  const clear = { ...state, pendingChoice: null, pendingConfirm: null, pendingSearch: null };
+  const at = { ...clear, pendingAttach: null, log: [] };
+  const damage = (from: GameState) =>
+    Math.max(0, ...usableAttacks(from, me).map((e) => attackOutcome(from, me, e).damage));
+  const now = damage(at);
+  const least = Math.max(HIT.least, now + HIT.more);
+  const theirs = state.players[other(me)].prizes.length;
+  const before = state.players[me].active;
+  const loses = (pokemon: PokemonInPlay | null) =>
+    !!pokemon && (pokemon.card.prizeValue ?? 1) >= theirs;
+  let found: { steps: Action[]; damage: number; cost: number } | null = null;
+  for (const position of positions(at, me, false)) {
+    if (position.benched || position.steps.length === 0) continue;
+    const front = position.state.players[me].active;
+    if (front?.instanceId !== before?.instanceId && loses(front) && !loses(before)) continue;
+    const does = damage(position.state);
+    if (does < least) continue;
+    if (!found || does > found.damage || (does === found.damage && position.cost < found.cost))
+      found = { steps: position.steps, damage: does, cost: position.cost };
+  }
+  return found && found.steps;
+}
+
+/** The line this turn is played by: a Knock Out's, else a big hit's. */
+function turnLine(state: GameState, me: PlayerId): { steps: Action[] } | null {
+  const line = bestLine(state, me);
+  if (line) return line;
+  const steps = hitLine(state, me);
+  return steps && { steps };
 }
 
 const remembered = new WeakMap<GameState, Map<string, Line | null>>();
