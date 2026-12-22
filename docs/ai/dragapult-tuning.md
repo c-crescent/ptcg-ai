@@ -256,7 +256,7 @@ Paired, 300 games, seed 43000 (before → after):
 
 | | plain | look-ahead on for both sides |
 |---|---|---|
-| vs Mega Lucario | 49.7 → 50.3, +0.7 ± 0.5 (2 lost→won, 0 won→lost) | (running) |
-| vs Mega Excadrill | 50.7 → 51.0, +0.3 ± 0.3 (1 lost→won, 0 won→lost) | (running) |
+| vs Mega Lucario | 49.7 → 50.3, +0.7 ± 0.5 (2 lost→won, 0 won→lost) | 51.0 → 50.7, -0.3 ± 0.3 (0 lost→won, 1 won→lost) |
+| vs Mega Excadrill | 50.7 → 51.0, +0.3 ± 0.3 (1 lost→won, 0 won→lost) | not run (stopped) |
 
 Puzzles: `dragapult-rosa-before-retreat`, `dragapult-crispin-before-retreat`, `dragapult-last-stand-gust`.
