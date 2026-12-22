@@ -25,7 +25,6 @@ half going first, seats alternating, fixed seeds). Not part of `npm test`.
 | 3. Crushing Hammer picks the Energy whose loss stops an attack, then the biggest Prize Pokemon, Active first | 42.4 | 43.0 | yes (neutral) |
 | 3b. Crushing Hammer played before the rest of the turn (each later move is chosen knowing the flip) | 42.8 | 43.4 | yes (neutral) |
 | 4. Crispin also when an evolved attacker is short of Energy | 43.6 | 41.4 | no (+0.8 / -2.0); kept the user's order |
-| 4b. Crispin also when the Active can't attack | 42.8 | 43.4 | no change; kept the user's order |
 | 5. Boss's Orders for Energy denial (`gustToStall`): with no Prize to gust for, bring up what can't pay its retreat | 41.8 | 43.8 | yes (neutral; Boss played ~2x as often) |
 | 6. Fezandipiti ex as a secondary attacker (Cruel Arrow) | 41.6 | 44.2 | yes (neutral; Cruel Arrow used 3 times in 400 games) |
 | **Round 3** (the user's instructions) | | | |

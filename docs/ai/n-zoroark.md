@@ -96,8 +96,6 @@ Target: Mega Excadrill only, 300 games, paired on the same seeds.
 | Baseline | 31.0 | | |
 | Trade only while the deck holds 5+ cards | 36.0 | +5.0 ± 1.3 | yes |
 | (floors 3 / 4 / 6 / 7 / 10 / 12 / 15 / 20) | | +3.7 / +3.0 / +4.3 / +4.3 / +3.7 / −0.7 / −1.0 / −5.0 | |
-| No Budew lead or board slot | 34.3 | −1.7 ± 1.6 | no |
-| Promote Budew / Munkidori / Zekrom before Zorua (bot support added for it) | 35.7 | −0.3 ± 1.5 | no, reverted |
 | Search N's Zekrom first when a Zoroark is ready and none is out | 36.0 | 0.0 ± 1.2 | yes (harmless) |
 
 Findings:
@@ -120,7 +118,6 @@ Target switched to Alakazam Dudunsparce. 300 games, paired.
 | Judge and Special Red Card also (and first) when an opposing Alakazam is in play and their hand is 7+ | 43.7 | +7.0 ± 1.9 | yes |
 | (hand 5+ / 9+) | | +6.7 / +6.7 | |
 | Prefer a copy without the lock when both Knock Out | 43.7 | 0.0 | no, reverted (it already happens: overkill doesn't count) |
-| Meowth ex held back against Alakazam | 41.0 | −2.7 ± 2.1 | no (Powerful Hand only hits the Active anyway) |
 | On tied copies, a Zekrom attack before Zorua's Scratch | 43.7 | 0.0 | yes (removes the last Scratch copies) |
 
 What Night Joker copies against Alakazam (100 games): Shred on Alakazam 150 times, all Knock Outs (70 doubled by
@@ -133,10 +130,8 @@ Tatsugiri and N's Reshiram (Virtuous Flame) aren't in this list: ignored. Agains
 
 | Change | Alakazam | Excadrill | Kept |
 |---|---|---|---|
-| Turn's Energy to a Benched Zorua before the Active Zorua | −1.0 ± 0.9 | | no |
 | Zekrom from Poké Pad on turn 1 (the guide), for every matchup | +3.0 ± 2.7, +5.7 ± 2.8 on seeds 2000 | −3.0 ± 2.7 | no |
 | … only when the opponent's deck has Alakazam (else "only when ready") | +3.0 ± 2.7 | −0.3 ± 0.6 | yes |
-| Special Red Card whenever it can be played (the guide) | +0.3 ± 0.7 | −0.7 ± 1.2 | no |
 | N's PP Up to an attacker short of Energy (or a Zorua), never Zekrom; Trade keeps the only Zekrom | **+6.3 ± 1.8** (53.0%) | **+4.0 ± 1.6** (40.3%) | yes |
 
 The attacking-turn order of the guide (Trade, Mochi, PP Up and the attachment, Chains, Boss or Black Belt, Night
@@ -171,10 +166,8 @@ Baseline 28.7%. What the records showed:
 
 | Change | Dragapult | Alakazam | Excadrill | Kept |
 |---|---|---|---|---|
-| Pecharunt ex benched only late | −3.0 ± 1.6 | | | no (Chains needs it) |
 | Boss's Orders for a 1-Prize Knock Out when the Active can't be Knocked Out | −3.7 ± 1.5 | | | no |
 | An Active under "can't attack" (Thunder's lock) isn't ready: the plan swaps (`moves.ts`), and the turn's Energy readies the next Zoroark ex first (`canAttack: false`) | +2.0 ± 1.8 | −0.3 ± 0.7 | **+9.3 ± 2.3** | yes |
-| Zekrom's board slot always held (benched only when ready) | +0.7 ± 2.0 | | | no |
 | Subjugating Chains for the swap the plan wants when a retreat costs Energy or can't be paid (`bot.ts`) | −0.7 ± 0.8 | 0.0 | **+3.0 ± 1.4** | yes |
 | **Iteration total** | +1.3 ± 1.8 (30.0%) | −0.3 ± 0.7 (52.7%) | **+12.3 ± 2.2 (52.7%)** | |
 
@@ -200,9 +193,7 @@ Zoroark should build reliable one-hit Knock Outs.
 | Change (300 games) | Dragapult | Kept |
 |---|---|---|
 | Black Belt's Training in the Knock Out search | +2.7 ± 1.5 | yes |
-| Combo pieces searched first and kept once a Zoroark ex is ready (vs a Stage 2 deck) | −1.3 ± 1.6 | no |
-| … kept only | −0.7 ± 1.4 | yes (the user's intent, neutral) |
-| Munkidori powered once a Zoroark ex is ready, not just with damage on board | 0.0 ± 0.5 | no |
+| Combo pieces kept once a Zoroark ex is ready (vs a Stage 2 deck), not searched first | −0.7 ± 1.4 | yes (the user's intent, neutral) |
 
 All of the above, against the previous state: Dragapult +2.0 ± 1.9 (32.0%), Alakazam −1.3 ± 1.2 (51.3%), Excadrill
 0.0 ± 1.4 (52.7%).
@@ -216,7 +207,6 @@ Both ideas were the user's. Measured against the state above (Dragapult 32.0%), 
 | No Night Joker into a Dragapult ex it doesn't Knock Out (let it attack first, so Adrena-Brain has damage to move) | −10.0 ± 1.9 | no |
 | … only while nothing on our side has 30+ damage and a Munkidori is in play | −1.7 ± 0.7 | no |
 | Copy Shred (70, no lock) instead of Rampaging Thunder when it doesn't Knock Out; next turn's Thunder makes 320 | −2.7 ± 1.3 | no |
-| … only on a full-HP Dragapult ex | −2.0 ± 1.2 | no |
 
 With Shred, Knock Outs on Dragapult ex went up (134 → 163 in 300 games), but the games were lost more often.
 Shred's 70 left Dragapult ex at 250, in range of Thunder alone. In these self-play games, the 250 from Thunder
@@ -261,8 +251,6 @@ are N's PP Up (321 games: no Energy in the discard), Night Stretcher (142) and S
 |---|---|---|
 | Secret Box first during setup, discarding anything the plan doesn't keep (the user) | −1.0 ± 1.5 | yes (held past turn 1: 5 → 0 of 300 games) |
 | Its Supporter: Cyrano while fewer than 3 Zoroark ex are out | +0.3 ± 0.7 | yes |
-| Its Stadium: Gravity Mountain against a Stage 2 deck | −1.3 ± 1.4 | no |
-| Secret Box first without the looser discard rule, + Cyrano | 0.0 ± 0.5 | no (still held 4 times) |
 | Kept together | −1.0 ± 1.5 | |
 
 **The user's Secret Box targets** for the early game (while setting up), replacing the picks above:

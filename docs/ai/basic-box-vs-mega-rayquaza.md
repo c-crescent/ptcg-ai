@@ -66,22 +66,16 @@ confirm it.
 | One Kangaskhan in play at a time | 35.7 | -1.3 | no |
 | Dig for Crispin early (`opening`, Last-Ditch Catch takes Crispin) | 36.3 | -0.7 | no |
 | Judge first when their hand is 6+ | 36.3 | -0.7 | no |
-| Unfair Stamp `prefer` | 37.0 | 0 | no (changed no game) |
-| Burst Roar `prefer` early on a hand of 4 or fewer | 37.0 | 0 | no (changed no game) |
 | **500 games** (baseline 34.6) | | | |
 | All the kept steps above | 35.8 | +1.2 ± 1.5 | yes |
 | Clefairy built and benched as an attacker | 37.2 | +1.4 ± 1.9 | yes |
 | Burst Roar never on a hand of 5+ | 36.2 | -1.0 | no |
 | Burst Roar never when retreating into Raging Bolt with a hand of 3+ | 36.4 | -0.8 | no |
 | No `drawer` at all (Kangaskhan only comes up to attack) | 34.6 | -2.6 | no: the draws matter |
-| Raging Bolt ex a main attacker beside Kangaskhan | 36.2 | +0.4 | no (4 games changed) |
 | `drawerDespiteThreat` | 38.2 | +1.0 ± 0.9 | yes |
 | Clefairy's bench rule removed (it kept Clefairy in hand) | 38.4 | +0.2 | yes |
 | `kangOk` on top | 39.6 | +1.2 ± 0.9 | yes |
-| Burst Roar doesn't make Raging Bolt "ready" (new `utilityAttacks`, removed) | 39.6 | 0 | no (10 games changed) |
-| Crispin `prefer` over Cyrano with Kangaskhan or Raging Bolt in play | 40.2 | +0.6 | no (5 games changed) |
 | Talonflame ex built all game | 39.6 | 0 | no (57 won→lost, 57 lost→won) |
-| Boss's Orders for a likelier Rapid-Fire Combo Knock Out (coin-flip odds, new `flipGust.ts`, removed) | 39.8 | +0.2 | no (3 games changed) |
 
 ## What the games show
 
