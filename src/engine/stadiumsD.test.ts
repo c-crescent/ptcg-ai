@@ -316,6 +316,11 @@ describe('Once-per-turn Stadium effects', () => {
     });
     expect(declined.pendingSearch).toBeNull();
     expect(declined.players.player.active!.card.name).toBe('Chikorita');
+    // The deck is private: with no Stage 1 in it the search still comes. An empty deck stops it.
+    state.players.player.deck = [fire.id];
+    expect(use(state).pendingSearch).toMatchObject({ source: 'Grand Tree' });
+    state.players.player.deck = [];
+    expect(use(state)).toBe(state);
   });
 
   it("Grand Tree can't evolve a Pokémon put into play this turn", () => {

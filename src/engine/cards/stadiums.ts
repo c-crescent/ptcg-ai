@@ -22,15 +22,17 @@ const deckHas = (state: GameState, player: PlayerId): string | null =>
 const isBasicLightning = (id: string) => isBasicEnergyOfType(id, 'Lightning');
 const isEnergyCard = (id: string) => CARD_DB[id]?.supertype === 'Energy';
 
-/** Basic Pokémon in play that Grand Tree may evolve: not on the first turn, not one put into play this turn. */
+/**
+ * Basic Pokémon in play that Grand Tree may evolve: not on the first turn, not one put into play this turn. Whether the
+ * deck has a Stage 1 for it isn't looked at: the deck is private.
+ */
 function grandTreeTargets(state: GameState, player: PlayerId): PokemonInPlay[] {
   if (state.turnNumber <= 2) return [];
   return inPlay(state, player).filter(
     (pokemon) =>
       (pokemon.card.subtypes ?? []).includes('Basic') &&
       pokemon.evolvedFrom.length === 0 &&
-      pokemon.turnPlayed < state.turnNumber &&
-      side(state, player).deck.some((id) => CARD_DB[id].evolvesFrom === pokemon.card.name),
+      pokemon.turnPlayed < state.turnNumber,
   );
 }
 
@@ -206,10 +208,10 @@ const stadiums: Record<string, StadiumEffectImplementation> = {
   'Grand Tree': {
     unavailable: (state, player) =>
       grandTreeTargets(state, player).length > 0
-        ? null
+        ? deckHas(state, player)
         : state.turnNumber <= 2
           ? "Players can't evolve a Pokémon during their first turn"
-          : 'No Basic Pokémon in play can evolve from a Stage 1 in your deck',
+          : 'You have no Basic Pokémon in play that can evolve this turn',
     use: (state, player) =>
       startChoice(state, {
         player,

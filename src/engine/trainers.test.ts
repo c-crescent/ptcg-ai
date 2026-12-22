@@ -343,12 +343,20 @@ describe("Janine's Secret Art", () => {
     expect(done.players.player.active!.status).toContain('Poisoned');
   });
 
-  it('cannot be played with no Darkness Pokémon or no Basic Darkness Energy in the deck', () => {
+  it('cannot be played with no Darkness Pokémon or an empty deck, but can when no Energy is left in it', () => {
     const none = prepare([dark.id]);
     none.state.players.player.active = makeMon(plain);
     none.state.players.player.bench = [makeMon(plain)];
     expect(trainerUnavailableReason(none.state, 'player', none.id)).not.toBeNull();
     const noEnergy = prepare([fire.id]);
-    expect(trainerUnavailableReason(noEnergy.state, 'player', noEnergy.id)).not.toBeNull();
+    // The deck is private: finding nothing in it is for the player to see.
+    expect(trainerUnavailableReason(noEnergy.state, 'player', noEnergy.id)).toBeNull();
+    const looking = choose(play(noEnergy.state, noEnergy.id), [1]);
+    expect(looking.pendingSearch).not.toBeNull();
+    const done = applyAction(looking, { type: 'ResolveSearch', player: 'player', picks: [] });
+    expect(done.pendingSearch).toBeNull();
+    expect(done.players.player.deck).toEqual([fire.id]);
+    const empty = prepare([]);
+    expect(trainerUnavailableReason(empty.state, 'player', empty.id)).toBe('Your deck is empty');
   });
 });

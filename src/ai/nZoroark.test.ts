@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { applyAction, type Action } from '../engine/actions';
+import { applyAction, canPlayTrainer, type Action } from '../engine/actions';
 import {
   advanceTo,
   mainState,
@@ -557,6 +557,13 @@ describe("Janine's Secret Art", () => {
     const { moves } = play(state);
     expect(moves.at(-1)?.type).toBe('Attack');
     expect(moves.some((m) => m.type === 'UseTrainer' && m.cardId === janine)).toBe(true);
+  });
+
+  it('keeps Janine in hand when the deck has no Darkness Energy left, though it may be played', () => {
+    const state = board([janine], 1);
+    state.players.bot.deck = state.players.bot.deck.filter((id) => id !== DARK);
+    expect(canPlayTrainer(state, 'bot', janine)).toBe(true);
+    expect(play(state).moves.some((m) => m.type === 'UseTrainer' && m.cardId === janine)).toBe(false);
   });
 
   it('keeps Janine in hand when no line needs it and Energy is in hand', () => {

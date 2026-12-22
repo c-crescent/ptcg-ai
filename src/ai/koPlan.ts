@@ -74,6 +74,10 @@ function forbidden(state: GameState, me: PlayerId, cardId: string): boolean {
   );
 }
 
+/** Whether Janine's Secret Art has an Energy left to find: it may be played without one, for nothing. */
+export const janineFinds = (state: GameState, me: PlayerId): boolean =>
+  state.players[me].deck.some((id) => CARD_DB[id].name === 'Darkness Energy');
+
 /** One of each card name in the hand that passes. */
 const distinct = (hand: string[], wanted: (id: string) => boolean) => [
   ...new Map(hand.filter(wanted).map((id) => [CARD_DB[id].name, id])).values(),
@@ -602,6 +606,7 @@ function positions(
     .flatMap((position) => {
       const janine = find(position.state.players[me].hand, "Janine's Secret Art");
       if (!janine || !canPlayTrainer(position.state, me, janine)) return [position];
+      if (!janineFinds(position.state, me)) return [position];
       const play: Action = { type: 'UseTrainer', player: me, cardId: janine };
       const asked = after(position.state, play);
       const options = asked?.pendingChoice?.options ?? [];

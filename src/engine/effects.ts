@@ -96,6 +96,7 @@ interface DeckSearchOptions {
   attachEach?: PendingSearch['attachEach'];
   attachCounters?: PendingSearch['attachCounters'];
   allOrNothing?: PendingSearch['allOrNothing'];
+  skipIfNone?: PendingSearch['skipIfNone'];
   attachRule?: PendingSearch['attachRule'];
   attachBench?: PendingSearch['attachBench'];
   attachOne?: PendingSearch['attachOne'];
@@ -130,6 +131,7 @@ export function deckSearch(
     ...(options.attachEach ? { attachEach: options.attachEach } : {}),
     ...(options.attachCounters ? { attachCounters: options.attachCounters } : {}),
     ...(options.allOrNothing ? { allOrNothing: true } : {}),
+    ...(options.skipIfNone ? { skipIfNone: true } : {}),
     ...(options.attachRule ? { attachRule: options.attachRule } : {}),
     ...(options.attachBench ? { attachBench: true } : {}),
     ...(options.attachOne ? { attachOne: true } : {}),
@@ -402,11 +404,8 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
   "Janine's Secret Art": {
     // Up to 2 of your [D] Pokemon each get a Basic [D] Energy from the deck; the Active one is Poisoned.
     unavailable: (state, player) => {
-      const side = state.players[player];
-      if (!side.deck.some((id) => isBasicEnergyOfType(id, 'Darkness')))
-        return 'There is no Basic Darkness Energy in your deck';
       return pokemonOptions(state, player, isDarkness).length > 0
-        ? null
+        ? needsDeck(state, player)
         : 'You have no Darkness Pokémon in play';
     },
     play: (state, player, source) =>

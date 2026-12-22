@@ -141,6 +141,8 @@ export interface PendingSearch {
   attachEach?: ('active' | number)[];
   /** With destination 'attach': damage counters placed on a Pokemon that gets Energy this way (Sinister Surge). */
   attachCounters?: number;
+  /** A follow-up search left out when the deck, which the player has just seen, has nothing for it. */
+  skipIfNone?: boolean;
   /** All `max` cards or none, nothing in between (Deduction Kit: put all of them back in order, or none). */
   allOrNothing?: boolean;
   /** With destination 'attach' and no `attachTo`: which Pokemon the cards may go on. */

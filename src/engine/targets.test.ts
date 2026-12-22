@@ -1545,6 +1545,17 @@ describe('Batch P2: searching, attaching and evolving on your Bench', () => {
     const done = search(third, [1]);
     expect(ownBenchOf(done).map((p) => p.energyCards.length)).toEqual([1, 0, 1]);
     expect(done.pendingSearch).toBeNull();
+    // The deck is private: it is shown once even with nothing in it to find. With no cards there is no search.
+    const nothing = (...ids: string[]) =>
+      attack('Mega Gardevoir ex|Overflowing Wishes', {
+        ownBench: [mon(), mon()],
+        tweak: deckOf(...ids),
+      });
+    expect(nothing(fire).pendingSearch).toMatchObject({ attachTo: 0 });
+    const over = search(nothing(fire, fire), []);
+    expect(over.pendingSearch).toBeNull();
+    expect(over.turn).toBe('bot');
+    expect(nothing().pendingSearch).toBeNull();
     expect(
       ownBenchOf(
         botPlaysOut(
@@ -1572,6 +1583,14 @@ describe('Batch P2: searching, attaching and evolving on your Bench', () => {
     expect(ownBenchOf(done)[0].card.name).toBe('Vaporeon ex');
     expect(ownBenchOf(done)[0].evolvedFrom).toEqual([eevee.id]);
     expect(done.pendingSearch).toBeNull();
+    // Taking nothing for the first leaves the next one's search, and the attack still ends the turn.
+    const two = attack('Vivillon|Evo-Powder', {
+      ...board,
+      ownBench: [makeMon(eevee), makeMon(eevee)],
+    });
+    const next = search(two, []);
+    expect(next.pendingSearch).toMatchObject({ attachTo: 1 });
+    expect(search(next, []).turn).toBe('bot');
     expect(ownBenchOf(botPlaysOut(attack('Vivillon|Evo-Powder', board)))[0].card.name).not.toBe(
       'Eevee',
     );

@@ -152,6 +152,7 @@ import {
   routeChoice,
   fetchPicks,
   mainLine,
+  janineFinds,
 } from './koPlan';
 import {
   canSpare,
@@ -1295,7 +1296,12 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     const index =
       knocksOut >= 0
         ? knocksOut
-        : slots.findIndex((slot) => slot !== null && !treeWastes(state, me, slot));
+        : slots.findIndex(
+            (slot) =>
+              slot !== null &&
+              treeSlots(state, me).includes(slot) &&
+              !treeWastes(state, me, slot),
+          );
     if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
   }
   if (choice.handler === 'janineSecretArt') return janinePicks(state, me, choice);
@@ -2328,6 +2334,7 @@ function playableTrainers(
     if (CARD_DB[id].name === 'Energy Switch') {
       return !!plan && energySwitchMove(state, me, plan) !== null;
     }
+    if (CARD_DB[id].name === "Janine's Secret Art" && !janineFinds(state, me)) return false;
     if (CARD_DB[id].name === 'Kieran' && !kieranHelps(state, me, plan)) return false;
     // Healing the Active takes its Energy back too: with a Knock Out set up, only a Benched Mega is healed.
     const { active } = state.players[me];

@@ -155,6 +155,7 @@ card is paid for. The card waits in the play zone until its searches / choices a
 - "During your opponent's next turn, if this Pokémon is damaged by an attack, put N counters on the Attacker": PokemonEffect `retaliate` (`retaliates(n)` in lastingAttacks.ts; `'damageDone'` counts the damage taken); runs from `onActivePokemonDamaged`.
 - Poison with more than 1 counter: `PokemonInPlay.poisonCounters` (optional), set by `poisonWith(n)` (conditions.ts), read at Checkup; a new Poison replaces it.
 - Devolve to the deck or each Pokémon: `devolve(..., to)` and `devolveEach` (devolve.ts).
+- The deck is private: never refuse, narrow or skip an effect because of what is in a deck; only an empty deck (`needsDeck`) stops it. The player finds nothing in the search itself. The bot may check its own deck before playing the card.
 - One search per Benched Pokémon and attach-to-Bench: `forEachBenched` and `PendingSearch.attachBench` (drawSearch.ts).
 - Discard Energy from your Bench for damage: `discardForDamage` with `from: 'bench'`, `more: true` for "you may discard more" (energyDiscard.ts).
 - Knock Out by an effect (no attack damage): `knockOutByEffect` (coinFlips.ts).

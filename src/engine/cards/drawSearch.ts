@@ -2,7 +2,7 @@ import { CARD_DB } from '../../cards/data';
 import { handOptions, optionPokemon, pokemonOptions } from '../choice';
 import { type AttackContext, deckSearch, startChoice } from '../effects';
 import { discardHand, drawUpTo, flipCoinLogged, healDamage, inPlay, log } from '../helpers';
-import { beginSearch, matchesFilter } from '../search';
+import { beginSearch } from '../search';
 import { inflictStatus } from '../status';
 import { isFuture, isTera } from '../passives';
 import type {
@@ -186,14 +186,11 @@ const isBasicGrass = (cardId: string): boolean =>
   (CARD_DB[cardId].subtypes ?? []).includes('Basic') &&
   CARD_DB[cardId].provides === 'Grass';
 
-/** Whether the deck has a card that matches. */
-const deckHas = (state: GameState, player: PlayerId, filter: CardFilter): boolean =>
-  state.players[player].deck.some((id) => matchesFilter(CARD_DB[id], filter));
-
 /**
  * "For each of your Benched Pokémon, search your deck for <a card> and <attach / evolve> it": one search for each
- * Benched Pokémon, one after another (`make` gives it, or null for a Pokémon with nothing to look for). The deck is
- * shuffled after the last.
+ * Benched Pokémon, one after another (`make` gives it, or null for a Pokémon that can't get anything). The deck is
+ * private, so the first search always comes; once the player has seen the deck, one with nothing to find is left out.
+ * The deck is shuffled after the last.
  */
 const forEachBenched =
   (
@@ -201,12 +198,12 @@ const forEachBenched =
       pokemon: PokemonInPlay,
       slot: number,
       state: GameState,
-      player: PlayerId,
     ) => SearchOptions | null,
   ) =>
   ({ state, player, attack }: AttackContext): void => {
+    if (state.players[player].deck.length === 0) return;
     const searches = state.players[player].bench.flatMap((pokemon, slot) => {
-      const options = make(pokemon, slot, state, player);
+      const options = make(pokemon, slot, state);
       return options ? [options] : [];
     });
     let next: PendingSearch | undefined;
@@ -214,6 +211,7 @@ const forEachBenched =
       next = deckSearch(player, attack.name, {
         ...searches[index],
         rest: index === searches.length - 1 ? 'shuffle' : 'keep',
+        ...(index > 0 ? { skipIfNone: true } : {}),
         ...(next ? { then: { kind: 'search' as const, search: next } } : {}),
       });
     }
@@ -359,29 +357,27 @@ export const effects: EffectModule = {
     'Cinderace|Turbo Flare': { after: attachAnyWay(BASIC_ENERGY, 3, { bench: true }) },
     // "For each of your Benched Pokémon, search your deck for a Basic [P] Energy card and attach it to that Pokémon."
     'Mega Gardevoir ex|Overflowing Wishes': {
-      after: forEachBenched((_, slot, state, player) =>
-        deckHas(state, player, { ...BASIC_ENERGY, type: 'Psychic' })
-          ? {
-              filter: { ...BASIC_ENERGY, type: 'Psychic' },
-              max: 1,
-              destination: 'attach',
-              attachTo: slot,
-            }
-          : null,
-      ),
+      after: forEachBenched((_, slot) => ({
+        filter: { ...BASIC_ENERGY, type: 'Psychic' },
+        max: 1,
+        destination: 'attach',
+        attachTo: slot,
+      })),
     },
     // "For each of your Benched Pokémon, search your deck for a card that evolves from that Pokémon and put it onto
     // that Pokémon to evolve it." Only a Pokémon that could evolve now (not put down or evolved this turn, and not on
     // a player's first turn).
     'Vivillon|Evo-Powder': {
-      after: forEachBenched((pokemon, slot, state, player) => {
-        const filter: CardFilter = { supertype: 'Pokemon', evolvesFrom: pokemon.card.name };
-        return state.turnNumber > 2 &&
-          pokemon.turnPlayed < state.turnNumber &&
-          deckHas(state, player, filter)
-          ? { filter, max: 1, destination: 'evolve', attachTo: slot }
-          : null;
-      }),
+      after: forEachBenched((pokemon, slot, state) =>
+        state.turnNumber > 2 && pokemon.turnPlayed < state.turnNumber
+          ? {
+              filter: { supertype: 'Pokemon', evolvesFrom: pokemon.card.name },
+              max: 1,
+              destination: 'evolve',
+              attachTo: slot,
+            }
+          : null,
+      ),
     },
     // "Search your deck for a Basic Pokémon and put it onto your Bench. ... move an Energy from this Pokémon to the
     // new Benched Pokémon."

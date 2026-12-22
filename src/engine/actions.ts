@@ -86,6 +86,7 @@ import {
   isValidPick,
   picksAreDistinct,
   picksFitModes,
+  searchChoices,
   searchLimits,
   searchWindow,
 } from './search';
@@ -1755,7 +1756,13 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   } else if (search.destination === 'evolve' && search.attachTo !== undefined) {
     // The Pokemon is already chosen (Grand Tree): evolve it, and stop a follow-up search if nothing was found.
     for (const cardId of taken) evolveInPlay(state, player, search.attachTo, cardId, search.source);
-    if (taken.length === 0 && search.then?.kind === 'search') search.then = undefined;
+    // (Evo-Powder's next search is for another Pokemon and still comes.)
+    if (
+      taken.length === 0 &&
+      search.then?.kind === 'search' &&
+      search.then.search.attachTo === search.attachTo
+    )
+      search.then = undefined;
   } else if (search.destination === 'evolve') {
     for (const cardId of taken)
       beginEvolveChoice(state, player, search.source, cardId, search.then);
@@ -1857,8 +1864,14 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   if (search.hook && taken.length > 0) SEARCH_HOOKS[search.hook]?.(state, player, taken, search);
   // Held cards carry the follow-up with them until they are placed.
   if (state.pendingAttach) return true;
-  if (search.then?.kind === 'search') beginSearch(state, search.then.search);
-  else if (search.then?.kind === 'afterAttack') finishAttackStep(state, search.then.player);
+  if (search.then?.kind === 'search') {
+    const following = search.then.search;
+    if (following.skipIfNone && !searchChoices(state, following).some((choice) => choice.valid)) {
+      state.pendingSearch = following;
+      return resolveSearch(state, player, []); // (Its shuffle and what follows it still happen.)
+    }
+    beginSearch(state, following);
+  } else if (search.then?.kind === 'afterAttack') finishAttackStep(state, search.then.player);
   else if (search.then?.kind === 'endTurn') finishTurn(state, search.then.player); // "Your turn ends" (Boxed Order)
   return true;
 }

@@ -697,7 +697,12 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   nothing), then the Benched [D] Pokémon is picked and gets the 2 damage counters. With no Energy taken none are placed.
   The counters are an Ability's, not an attack's.
 - **Janine's Secret Art:** the Pokémon are chosen first, then one search finds an Energy for each of them, in the order
-  they were chosen. The Active Pokémon is Poisoned only if it got one. (Card text.)
+  they were chosen. The Active Pokémon is Poisoned only if it got one. (Card text.) It can be played with no Basic [D]
+  Energy left in the deck (see "The deck is private" below).
+- **The deck is private** (owner decision, 2026-12-22): a card, Ability, attack or Stadium that searches a deck is never
+  refused, narrowed or skipped because of what the deck holds; only an empty deck stops it. Grand Tree offers every Basic
+  that may evolve this turn. Overflowing Wishes and Evo-Powder always open the first search; after it, a search for
+  another Benched Pokémon with nothing to find is left out, since the player has just seen the deck.
 - **Steven's Metagross ex, X-Boot:** a search for up to 2 different types, placed on any [P] or [M] Pokémon in any way
   (`PendingSearch.attachTypes`). **Marnie's Grimmsnarl ex, Punk Up:** `attachPrefix` limits it to Marnie's Pokémon.
 - **Farfetch'd, Impromptu Carrier:** the Tool found goes on Farfetch'd (`attachTool`); it was just played, so it has no Tool

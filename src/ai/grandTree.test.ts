@@ -42,6 +42,8 @@ describe('Grand Tree', () => {
 
   it('is left alone when only Makuhita could use it', () => {
     expect(chooseAction(game(['Makuhita']), 'bot').type).not.toBe('UseStadium');
+    // Nor for a Basic with no Stage 1 in the deck, which may use it (the deck is private) but finds nothing.
+    expect(chooseAction(game(['Lunatone']), 'bot').type).not.toBe('UseStadium');
   });
 
   it('is used on Makuhita when Hariyama then takes a Knock Out', () => {
@@ -70,6 +72,12 @@ describe('Grand Tree', () => {
 
   it('offers no from-hand Ability for Hariyama out of the deck', () => {
     let state = applyAction(game(['Makuhita']), { type: 'UseStadium', player: 'bot' });
+    // Every Basic is offered (the deck is private), Solrock too.
+    const makuhita = state.pendingChoice!.options.findIndex(
+      (option) => option.kind === 'pokemon' && option.slot === 0,
+    );
+    expect(state.pendingChoice!.options).toHaveLength(2);
+    state = applyAction(state, { type: 'ResolveChoice', player: 'bot', picks: [makuhita] });
     state = applyAction(state, { type: 'ResolveSearch', player: 'bot', picks: [0] });
     expect(state.players.bot.bench[0].card.name).toBe('Hariyama');
     expect(state.pendingConfirm).toBeNull();
