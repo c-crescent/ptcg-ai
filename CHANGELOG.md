@@ -11,6 +11,10 @@ What's new in each version of the game. Newest changes are at the top.
   move.
 - **Alakazam Dudunsparce.** The bot picks its next Active Pokémon better: one that can attack right away, a charged Lillie's
   Clefairy ex against Mega Lucario ex, or Dudunsparce to draw when no Alakazam is in hand.
+- **Dragapult.** The bot plays Rosa's Encouragement or Crispin before it retreats, so it no longer misses a Phantom Dive it
+  could have used that turn.
+- **Last stand.** With one Pokémon left that is about to be Knocked Out, the bot uses Boss's Orders to buy a turn instead of
+  passing.
 
 ## [0.3.0] - 2026-12-07
 

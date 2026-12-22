@@ -318,10 +318,26 @@ export function keyEvolutionAllowed(
   if (another) return true;
   if (target !== 'active') {
     // The Benched one too, when the Active can retreat into it (and isn't a key attacker itself).
-    return (
-      active?.card.name !== plan.keyAttack.pokemon &&
-      retreatUnavailableReason(state, me, target) === null &&
-      keyAttackThisTurn(state, me, plan, { ...bench[target], card: CARD_DB[cardId] })
+    if (
+      active?.card.name === plan.keyAttack.pokemon ||
+      retreatUnavailableReason(state, me, target) !== null
+    )
+      return false;
+    const evolvedThere = { ...bench[target], card: CARD_DB[cardId] };
+    if (keyAttackThisTurn(state, me, plan, evolvedThere)) return true;
+    // Or with the Supporter in hand that puts Energy from the discard on it once evolved (Rosa's Encouragement).
+    const side = state.players[me];
+    const after: GameState = {
+      ...state,
+      players: {
+        ...state.players,
+        [me]: { ...side, bench: [evolvedThere] },
+      },
+    };
+    return hand.some(
+      (id) =>
+        !!plan.keyAttack!.fromDiscard?.includes(CARD_DB[id].name) &&
+        supporterAttacks(after, me, plan, id),
     );
   }
   if (!active) return false;
@@ -494,8 +510,9 @@ export function attachAfterDraw(state: GameState, me: PlayerId, plan: DeckStrate
   const card = keyCard(plan);
   if (!card) return false;
   // (A Drakloak that can evolve this turn counts as the Dragapult ex in hand or deck: the draw may find both.)
-  const evolves =
-    [...hand, ...deck].some((id) => CARD_DB[id].name === card.name) ? card.evolvesFrom : undefined;
+  const evolves = [...hand, ...deck].some((id) => CARD_DB[id].name === card.name)
+    ? card.evolvesFrom
+    : undefined;
   const candidates = [active, ...bench]
     .filter((pokemon): pokemon is PokemonInPlay => !!pokemon)
     .flatMap((pokemon) =>

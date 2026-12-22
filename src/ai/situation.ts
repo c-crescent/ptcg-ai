@@ -36,6 +36,7 @@ import {
 import { targetEase } from './prizeMap';
 import { routeChoice } from './koPlan';
 import { snipes } from './matchup';
+import { threatNextTurn } from './threat';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { Condition, DeckStrategy, Purpose } from './strategy/types';
 
@@ -148,7 +149,8 @@ export function gustTarget(
   const worth = ({ benchSlot, prizes }: { benchSlot: number; prizes: number }) => {
     if (prizes <= now) return false;
     if (prizes >= prizesLeft || prizes >= 2) return true;
-    // A gust for 1 Prize when the Active can't be Knocked Out, onto a Pokemon on its way to evolve (Drakloak, Dreepy)
+    // A gust for 1 Prize when the Active can't be Knocked Out, onto a Pokemon on its way to evolve (Drakloak, Dreepy).
+    // (Onto any Pokemon: rejected three times, `node scripts/tried.mjs "boss|gust" "1.prize|single prize"`.)
     const benched = state.players[other(me)].bench[benchSlot];
     return (
       now === 0 &&
@@ -169,10 +171,50 @@ export function gustTarget(
 /** The board after each Energy in hand is attached to the Active as the turn's attachment (none once it is made). */
 export function withAttachment(state: GameState, me: PlayerId): GameState[] {
   if (state.turnFlags.energyAttached) return [];
-  const ids = [...new Set(state.players[me].hand.filter((id) => CARD_DB[id].supertype === 'Energy'))];
+  const ids = [
+    ...new Set(state.players[me].hand.filter((id) => CARD_DB[id].supertype === 'Energy')),
+  ];
   return ids
-    .map((cardId) => applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' }))
+    .map((cardId) =>
+      applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' }),
+    )
     .filter((next) => next !== state && next.pendingAttach === null && !next.pendingChoice);
+}
+
+/** A gust that takes no Prize but costs them a turn: for Energy denial, or to keep a lone Active alive. */
+export function stallGust(state: GameState, me: PlayerId): number | null {
+  return energyDenialGust(state, me) ?? lastStandGust(state, me);
+}
+
+/**
+ * A lone Active that their next attack Knocks Out loses the game: any Benched Pokemon that can't attack goes up in place
+ * of an Active that can, the one furthest from attacking or leaving first.
+ */
+function lastStandGust(state: GameState, me: PlayerId): number | null {
+  const { active, bench } = state.players[me];
+  const side = state.players[other(me)];
+  if (!active || bench.length > 0 || !side.active || !hasEnergyToAttack(state, side.active))
+    return null;
+  if (activeTakesPrizes(state, me)) return null;
+  if (threatNextTurn(state, me, active) < remainingHp(active, state)) return null;
+  const unpaid = (pokemon: PokemonInPlay) =>
+    Math.max(0, retreatCostOf(state, other(me), pokemon).cost - pokemon.energyCards.length);
+  const short = (pokemon: PokemonInPlay) =>
+    Math.min(
+      9,
+      ...(pokemon.card.attacks ?? []).map((attack) =>
+        shortfall(energyOn(state, pokemon), attackCostOf(state, pokemon, attack)),
+      ),
+    );
+  const found = side.bench
+    .map((pokemon, benchSlot) => ({ pokemon, benchSlot }))
+    .filter(({ pokemon }) => !hasEnergyToAttack(state, pokemon) && unpaid(pokemon) > 0)
+    .sort(
+      (a, b) =>
+        Math.min(2, short(b.pokemon)) - Math.min(2, short(a.pokemon)) ||
+        unpaid(b.pokemon) - unpaid(a.pokemon),
+    )[0];
+  return found?.benchSlot ?? null;
 }
 
 /**
@@ -180,7 +222,7 @@ export function withAttachment(state: GameState, me: PlayerId): GameState[] {
  * the opposing Benched Pokemon that can't attack and can't pay its retreat, while their Active can attack, so
  * their next attachment goes on retreating instead of attacking. The dearest retreat first. Null for none.
  */
-export function stallGust(state: GameState, me: PlayerId): number | null {
+function energyDenialGust(state: GameState, me: PlayerId): number | null {
   const plan = planFor(state, me);
   if (!plan?.gustToStall) return null;
   const key = plan.keyAttack && keyAttacker(state, me, plan);

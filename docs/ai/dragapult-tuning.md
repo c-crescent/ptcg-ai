@@ -235,3 +235,29 @@ Switches for the owner (`strategy/dragapult.ts`, off = the plan as it was): `dgN
 denial at all) and `dgNoSniperGust` (no Boss's Orders on a big non-sniper behind Fezandipiti ex, the plain stall gust
 stays). In 300 games vs Excadrill the stall gusts went 26 times on Mega Excadrill ex, which attacked the next turn 24
 times, and 28 times on Genesect ex, retreated 16 times.
+
+## Game-by-game round, 2026-12-22 (vs Mega Lucario and Mega Excadrill)
+
+40 games of each (`dp-luc0` 57.5%, `dp-exc0` 50%, seed 40000), the lost ones read turn by turn. Each idea was priced with
+`scripts/audit.mjs` on 100 more games of each, every changed play played out against the one it replaced.
+
+| Change | Priced (points a game, both matchups) | Kept |
+|---|---|---|
+| The retreat waits for the Supporter that brings Phantom Dive this turn: Rosa's Encouragement for the Active or a Benched Dragapult ex, Crispin for a Benched Drakloak about to evolve (before: only Crispin, only a Dragapult ex already evolved). Not for a Crispin whose missing type is no longer in the deck. The last Benched Drakloak also evolves for Rosa's (`bot.ts` `accelerationFirst`, `keyAttack.ts` `keyEvolutionAllowed`) | +0.6 ± 0.4 | yes |
+| A lone Active that falls next turn: Boss's Orders on a Pokemon that can't attack, whatever its retreat costs (`situation.ts` `lastStandGust`, every deck) | +0.1 ± 0.1 | yes (it only replaces a turn that loses the game) |
+| Boss's Orders for 1 Prize on any Pokemon when the Active can't be Knocked Out | -1.3 ± 0.5 | no: the third time (n-zoroark.md -3.7, dragapult-vs-lucario-log.md -3.0) |
+| At the opponent's last Prize, no Basic benched that would be the easiest Knock Out | -0.1 ± 0.1 | no |
+| Fire or Psychic that completes a Dragapult ex or Drakloak before Darkness on Munkidori | 0.0 ± 0.3 | no |
+| Night Stretcher doesn't take Fezandipiti ex with the opponent at 2 Prizes (it isn't benched then) | not priced: 1 game in 200 changed | no |
+
+`dgNoStallGust` (no Boss's Orders for Energy denial) priced at -4.6 ± 2.2 vs Excadrill on 40 games and `dgNoSniperGust` at
+-0.4 ± 0.3: the stall gust earns its card, though the digest flags it as a gust with no Prize.
+
+Paired, 300 games, seed 43000 (before → after):
+
+| | plain | look-ahead on for both sides |
+|---|---|---|
+| vs Mega Lucario | 49.7 → 50.3, +0.7 ± 0.5 (2 lost→won, 0 won→lost) | (running) |
+| vs Mega Excadrill | 50.7 → 51.0, +0.3 ± 0.3 (1 lost→won, 0 won→lost) | (running) |
+
+Puzzles: `dragapult-rosa-before-retreat`, `dragapult-crispin-before-retreat`, `dragapult-last-stand-gust`.

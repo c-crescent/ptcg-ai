@@ -131,6 +131,8 @@ import {
   accelerateBeforeDraw,
   keyShort,
   attachAfterDraw,
+  keyReady,
+  supporterAttacks,
 } from './keyAttack';
 import {
   bestLine,
@@ -2280,6 +2282,7 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   // into the key attacker (game dpz-base 50, turn 5: Budew went into Munkidori, then Crispin gave the Benched
   // Dragapult ex its Fire and Psychic, and nothing could come up to Phantom Dive).
   if (benchedKeyAccelerated(state, me, plan)) return null;
+  if (accelerationFirst(state, me, plan, benchIndex)) return null;
   // Subjugating Chains (Pecharunt ex) swaps a Benched Darkness Pokemon in for free: used for the swap the plan
   // wants when a retreat would cost Energy or can't be paid. (The choice then takes the same Pokemon.)
   const chains = chainsAction(state, me, benchIndex);
@@ -2303,6 +2306,49 @@ function drawSupporterToCome(state: GameState, me: PlayerId, plan: DeckStrategy)
   if (!state.players[me].hand.some(draws)) return false;
   return trainerOrder(state, me, plan, false).some(
     (id) => draws(id) && maySpend(state, me, plan, id),
+  );
+}
+
+/**
+ * A Supporter in hand that brings the key attack this turn (Crispin, Rosa's Encouragement), for the Active or a Benched
+ * key attacker, one that evolves into it this turn included: the turn's retreat waits for it.
+ */
+function accelerationFirst(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  benchIndex: number,
+): boolean {
+  const key = plan.keyAttack;
+  if (!key || state.turnFlags.supporterPlayed) return false;
+  const player = state.players[me];
+  if (keyReady(state, me, plan, player.bench[benchIndex])) return false;
+  const evolveId = player.hand.find((id) => CARD_DB[id].name === key.pokemon);
+  // The board with each Benched Pokemon that can evolve into the key attacker as it.
+  const evolved = {
+    ...state,
+    players: {
+      ...state.players,
+      [me]: {
+        ...player,
+        bench: player.bench.map((pokemon, index) =>
+          evolveId && canEvolve(state, me, evolveId, index)
+            ? { ...pokemon, card: CARD_DB[evolveId] }
+            : pokemon,
+        ),
+      },
+    },
+  };
+  // Crispin's Energy comes from the deck: not while a type it still needs is neither there nor in the hand.
+  const basics = [...player.deck, ...player.hand].filter(isBasicEnergy);
+  const found = [player.active, ...evolved.players[me].bench].some(
+    (pokemon) =>
+      pokemon?.card.name === key.pokemon && keyShort(state, me, plan, basics, pokemon) === 0,
+  );
+  return player.hand.some((id) =>
+    key.accelerators?.includes(CARD_DB[id].name)
+      ? found && supporterAttacks(evolved, me, plan, id)
+      : supporterAttacks(state, me, plan, id),
   );
 }
 
