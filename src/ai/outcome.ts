@@ -48,7 +48,8 @@ function counterKnockOuts(
     bench.forEach((pokemon, i) => {
       if (!(mask & (1 << i))) return;
       used += need[i];
-      prizes += knockOutPrizes(state, pokemon);
+      // (Counters aren't damage: Lillie's Pearl and the like take nothing off.)
+      prizes += knockOutPrizes(state, pokemon, false);
     });
     if (used > counters) continue;
     if (prizes > best.prizes || (prizes === best.prizes && used < best.used)) best = { prizes, used };
@@ -96,12 +97,17 @@ function directOutcome(state: GameState, me: PlayerId, cardName: string, attack:
     }
   }
 
+  // Damage counters finish the Active off (Powerful Hand), not damage.
+  const counting =
+    !!ATTACK_EFFECTS[`${cardName}|${attack.name}`]?.counters &&
+    attack.damage < remainingHp(opponent.active, state);
   let prizes = 0;
   let damage = 0;
   for (const [pokemon, amount] of dealt) {
     const left = remainingHp(pokemon, state);
     damage += Math.min(amount, left);
-    if (amount > 0 && amount >= left) prizes += knockOutPrizes(state, pokemon);
+    const byDamage = !(counting && pokemon === opponent.active);
+    if (amount > 0 && amount >= left) prizes += knockOutPrizes(state, pokemon, byDamage);
   }
   const counters = BENCH_COUNTERS[`${cardName}|${attack.name}`];
   if (counters) {

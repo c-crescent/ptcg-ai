@@ -634,6 +634,12 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Fainting Spell:** after Gengar ex is Knocked Out by attack damage (Active or Benched), heads Knocks Out the opponent's
   Active Pokémon (the attacker). Gengar's owner takes the Prize cards for it. A Knock Out by an effect, so Durable Body
   and the like don't save it.
+- **"Knocked Out by damage from an attack"** (all cards that say it: Fainting Spell, Infinite Shadow, Final Chain,
+  Exploding Needles, Durable Body, Amulet of Hope, Heavy Baton, Lillie's Pearl, Legacy Energy, Retaliate, ...): only when
+  the attack's damage takes the last HP (`PokemonInPlay.fatalDamage`). Damage counters an attack places (Powerful Hand,
+  Phantom Dive's on the Bench) are not damage, also when the same attack did damage first. (Card text; owner's report,
+  2026-12-22.) "Knocked Out during your opponent's last turn" without "by damage" (Flip the Script, Unfair Stamp, Hassel)
+  still counts them.
 - **Incandescent Body, Poison Point:** the Attacking Pokémon is made Burned / Poisoned if it is still the Active Pokémon,
   even when the Ability's Pokémon was Knocked Out. An Ability's effect, so Emperor's Stance and Mist Energy don't stop it.
 - **Inviting Wink:** the player may take 0 or more of the Basic Pokémon in the revealed hand, up to the opponent's free Bench

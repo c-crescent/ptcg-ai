@@ -123,6 +123,50 @@ describe('Abilities when Knocked Out by an attack: Prize cards', () => {
   });
 });
 
+describe('Knocked Out by damage counters an attack placed (Powerful Hand): not "by damage from an attack"', () => {
+  const alakazam = CARD_LIST.find(
+    (c) => c.name === 'Alakazam' && c.attacks?.some((attack) => attack.name === 'Powerful Hand'),
+  )!;
+  const psychic = basicEnergyOf('Psychic')!.id;
+  /** Powerful Hand with 2 cards in hand (4 counters) on a Pokémon with 40 HP left. */
+  const counters = (name: string, extra: Partial<PokemonInPlay> = {}, flip?: 'heads') => {
+    const victim = mon(name, extra);
+    victim.damageCounters = victim.card.hp! / 10 - 4;
+    let state = attackState(victim, { flip }, alakazam);
+    state.players.player.active!.energyCards = [psychic];
+    state = withHand(state, 'player', [fire, fire]);
+    const after = act(state, { type: 'Attack', player: 'player', attackIndex: 0 });
+    expect(after.players.bot.active?.instanceId).not.toBe(victim.instanceId);
+    return { before: state, after };
+  };
+
+  it("Fainting Spell, Exploding Needles, Infinite Shadow and Final Chain don't work", () => {
+    eachRow(['Gengar ex', 'Maractus', 'Gengar', 'Pecharunt'], (name) => {
+      const { before, after } = counters(name, {}, 'heads');
+      expect(after.players.player.active!.card.id).toBe(alakazam.id);
+      expect(after.players.player.active!.damageCounters).toBe(0);
+      expect(after.coinFlips ?? []).toEqual(before.coinFlips ?? []);
+      expect(after.pendingSearch).toBeNull();
+      expect(after.players.bot.discard).toContain(withAbility(name).id);
+      expect(after.knockedOutNames!.at(-1)!.byAttack).toBeUndefined();
+      // (It was still Knocked Out during this turn, for Flip the Script.)
+      expect(after.knockedOutTurn.bot).toBe(before.turnNumber);
+    });
+  });
+
+  it("Tenacious Body doesn't flip, and Amulet of Hope and Legacy Energy do nothing", () => {
+    expect(counters('Mega Hawlucha ex', {}, 'heads').after.players.bot.active?.card.name).not.toBe(
+      'Mega Hawlucha ex',
+    );
+    const { before, after } = counters('Shedinja', {
+      tools: [cardNamed('Amulet of Hope').id],
+      energyCards: [cardNamed('Legacy Energy').id],
+    });
+    expect(after.pendingSearch).toBeNull();
+    expect(taken(before, after)).toBe(1);
+  });
+});
+
 describe('Abilities that keep a Pokémon from being Knocked Out', () => {
   it('Resolute Heart: only at full HP', () => {
     const full = hit(attackState(mon('Pikachu ex')));

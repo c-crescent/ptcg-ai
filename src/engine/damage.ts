@@ -156,7 +156,10 @@ export function dealAttackDamage(
   berries: string[],
 ): void {
   const before = pokemon.damageCounters;
+  const standing = before * 10 < effectiveHp(state, pokemon);
   putAttackDamage(state, owner, pokemon, damage, berries);
+  if (standing && pokemon.damageCounters * 10 >= effectiveHp(state, pokemon))
+    pokemon.fatalDamage = true;
   noteDamageTaken(state, pokemon, (pokemon.damageCounters - before) * 10);
 }
 

@@ -463,17 +463,22 @@ function darkestImpulse(state: GameState, player: PlayerId, evolved: PokemonInPl
     placeDamageCounters(state, other(player), player, slot, evolved, 4, null, 'Darkest Impulse');
 }
 
+/** "Knocked Out by damage from an attack": the damage took its last HP, not counters or another effect of the attack. */
+const knockedOutByDamage = (pokemon: PokemonInPlay): boolean =>
+  !!pokemon.fatalDamage && !pokemon.knockedOutByEffect;
+
 /**
  * Durable Body: a Pokemon that would be Knocked Out by damage from an attack flips a coin; on heads it stays
  * with 10 HP left. Returns true when it was saved.
  */
 function durableBodySaves(state: GameState, pokemon: PokemonInPlay): boolean {
-  if (!isKnockedOut(pokemon, state) || pokemon.knockedOutByEffect) return false;
+  if (!isKnockedOut(pokemon, state) || !knockedOutByDamage(pokemon)) return false;
   // Durable Body, Tenacious Body: the same coin flip.
   const name = ['Durable Body', 'Tenacious Body'].find((n) => abilityWorking(state, pokemon, n));
   if (!name) return false;
   if (flipCoinLogged(state) !== 'heads') return false;
   pokemon.damageCounters = Math.max(0, Math.floor((effectiveHp(state, pokemon) - 10) / 10));
+  delete pokemon.fatalDamage;
   log(state, `${pokemon.card.name}'s ${name}: it is not Knocked Out and has 10 HP left.`);
   return true;
 }
@@ -593,7 +598,7 @@ function resolveKnockOut(
   state: GameState,
   victimId: PlayerId,
   attackerId: PlayerId,
-  /** Knocked Out by damage from an attack of the opponent's Pokemon (Lillie's Pearl cares). */
+  /** During an attack of the opponent's Pokemon; `knockedOutByDamage` says whether its damage did it. */
   byAttack = false,
 ): boolean {
   const victim = state.players[victimId];
@@ -601,21 +606,15 @@ function resolveKnockOut(
   if (byAttack && durableBodySaves(state, victim.active)) return false;
 
   const knockedOut = victim.active;
+  const byDamage = byAttack && knockedOutByDamage(knockedOut);
   log(state, `${knockedOut.card.name} was knocked out!`);
-  const { cardToHand } = queueKoTriggers(
-    state,
-    victimId,
-    knockedOut,
-    byAttack && !knockedOut.knockedOutByEffect,
-    true,
-  );
+  const { cardToHand } = queueKoTriggers(state, victimId, knockedOut, byDamage, true);
   victim.discard.push(...knockedOut.evolvedFrom, ...(cardToHand ? [] : [knockedOut.card.id]));
   // Everything attached goes to the discard pile with it.
   victim.discard.push(...knockedOut.energyCards);
   victim.discard.push(...knockedOut.tools);
   victim.active = null;
   state.knockedOutTurn[victimId] = state.turnNumber;
-  const byDamage = byAttack && !knockedOut.knockedOutByEffect;
   state.knockedOutNames = [
     ...(state.knockedOutNames ?? []),
     {
@@ -664,14 +663,9 @@ function resolveBenchKnockOuts(
     if (!isKnockedOut(pokemon, state)) continue;
     if (byAttack && durableBodySaves(state, pokemon)) continue;
     knockedOut = true;
+    const byDamage = byAttack && knockedOutByDamage(pokemon);
     log(state, `${pokemon.card.name} was knocked out!`);
-    const { cardToHand } = queueKoTriggers(
-      state,
-      victimId,
-      pokemon,
-      byAttack && !pokemon.knockedOutByEffect,
-      false,
-    );
+    const { cardToHand } = queueKoTriggers(state, victimId, pokemon, byDamage, false);
     victim.discard.push(
       ...pokemon.evolvedFrom,
       ...(cardToHand ? [] : [pokemon.card.id]),
@@ -686,14 +680,13 @@ function resolveBenchKnockOuts(
         player: victimId,
         name: pokemon.card.name,
         turn: state.turnNumber,
-        ...(byAttack && !pokemon.knockedOutByEffect ? { byAttack: true } : {}),
+        ...(byDamage ? { byAttack: true } : {}),
       },
     ];
-    const byDamage = byAttack && !pokemon.knockedOutByEffect;
     takePrizes(
       state,
       attackerId,
-      prizesFor(state, pokemon, byAttack, victimId) +
+      prizesFor(state, pokemon, byDamage, victimId) +
         abilityExtraPrizes(state, attackerId, pokemon, byDamage, false),
     );
     if (byDamage) faintingSpell(state, pokemon, attackerId);
@@ -708,6 +701,9 @@ function resolveAttackKnockOuts(state: GameState, attackerId: PlayerId): void {
   resolveKnockOut(state, attackerId, opponentId); // an attack can hurt its own user
   resolveBenchKnockOuts(state, opponentId, attackerId, true);
   resolveBenchKnockOuts(state, attackerId, opponentId);
+  // (One that is still in play after all, healed or with its counters moved, starts afresh.)
+  for (const pokemon of [...inPlay(state, 'player'), ...inPlay(state, 'bot')])
+    delete pokemon.fatalDamage;
 }
 
 /**

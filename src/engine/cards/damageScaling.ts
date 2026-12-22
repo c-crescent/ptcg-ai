@@ -297,9 +297,8 @@ export const effects: EffectModule = {
     },
     // "If your opponent's Pokémon is Knocked Out by damage from this attack, take 1 more Prize card."
     'Unown|Mysterious Signal': {
-      after: ({ state, defender }) => {
-        if (remainingHp(defender, state) <= 0)
-          defender.extraPrizes = (defender.extraPrizes ?? 0) + 1;
+      after: ({ defender }) => {
+        if (defender.fatalDamage) defender.extraPrizes = (defender.extraPrizes ?? 0) + 1;
       },
     },
 

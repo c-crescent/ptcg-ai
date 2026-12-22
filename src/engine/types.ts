@@ -452,6 +452,11 @@ export interface PokemonInPlay {
   attackedTurn?: number;
   /** Prize cards its Knock Out gives on top of the usual (Mysterious Signal). */
   extraPrizes?: number;
+  /**
+   * Damage from the attack being carried out took its last HP: only then is it "Knocked Out by damage from an attack"
+   * (not by damage counters the attack placed, as Powerful Hand does).
+   */
+  fatalDamage?: boolean;
   /** An effect Knocked it Out (Destined Fight): it is not "Knocked Out by damage from an attack". */
   knockedOutByEffect?: boolean;
   /** Poisoned for more than the usual 1 damage counter at each Pokemon Checkup (Poison Fang 2, Pernicious Poison 16). */

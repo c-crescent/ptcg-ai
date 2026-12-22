@@ -120,7 +120,7 @@ describe("Lillie's Pearl (1 fewer Prize card)", () => {
       : attacked;
   };
   const weak = (name: string, tools: string[]) =>
-    withTools(name, tools, { damageCounters: 9, card: { ...named(name), hp: 90 } });
+    withTools(name, tools, { damageCounters: 8, card: { ...named(name), hp: 90 } });
 
   it("the opponent takes 1 fewer Prize card when the Lillie's Pokémon is Knocked Out by an attack", () => {
     const state = turnState();
