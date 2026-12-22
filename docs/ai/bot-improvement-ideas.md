@@ -18,7 +18,7 @@ ideas were cut down to what is still worth knowing; their full text is in git hi
   retreats. A one-move version is in git history: `git show 9ce7283:src/ai/evalSearch.ts`.
 - **8. A standing league table.** 300 games take about 11 s, so a round robin of the 15 planned decks at 100 games a pairing
   (105 pairings) takes 6–7 minutes. Run once per commit (owner-run) into a tracked matrix, it shows when a shared-code fix for
-  one deck costs another. `docs/sim-baseline-custom-ai.md` is a first one, from 2026-12-14.
+  one deck costs another.
 - **15. Compare with human play.** "How often the bot plays the human's move" is a low-noise metric that points straight at
   disagreements. Finished games aren't saved; the only way out is the manual log export with its `Replay:` line
   (`exportLogText` in `src/ui/historyLog.ts`). Save finished games in the browser (IndexedDB) with an "export all", and add a

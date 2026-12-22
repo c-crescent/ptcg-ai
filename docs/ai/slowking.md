@@ -201,8 +201,7 @@ Only a few games change; the fixes are kept as the correct plays.
 | Tried: basic Psychic before Telepathic once 2 Slowpokes are in play (Wondrous Patch brings a hammered basic back, never a Telepathic) | 53.3% | −3.7 ±1.7 | reverted: the owner's Telepathic first stands |
 
 ## Session 2026-12-18 (vs the baseline AIs: Mega Lucario, Mega Excadrill)
-In a 100-tournament bot round robin Slowking won 32% of its matches, the fewest of the 14 decks. Read 40 games against
-each baseline AI (seed 7000), then 300 paired games on seed 1000: `slk-luc-base` 39.7% → `slk-luc-a` **40.7%**
+Read 40 games against each baseline AI (seed 7000), then 300 paired games on seed 1000: `slk-luc-base` 39.7% → `slk-luc-a` **40.7%**
 (+1.0 ±0.6, 3 games lost → won), `slk-exc-base` 29.3% → `slk-exc-a` **29.3%** (0.0 ±0.5). Kept as correct plays; each
 is a puzzle in `src/ai/puzzles/slowking.json`.
 
