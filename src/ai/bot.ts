@@ -1537,7 +1537,11 @@ function benchFirst(
   targets: ('active' | number)[],
 ): ('active' | number)[] {
   const active = state.players[me].active;
-  if (plan?.drawer && active && stuckIfEvolved(state, me, cardId)) {
+  if (
+    plan?.drawer &&
+    active &&
+    (stuckIfEvolved(state, me, cardId) || idleIfEvolved(state, me, active, cardId))
+  ) {
     // A deck with a `drawer` keeps a Basic it can retreat out of in the Active Spot: the Bench evolves first.
     return [...targets.filter((t) => t !== 'active'), ...targets.filter((t) => t === 'active')];
   }
@@ -1546,6 +1550,28 @@ function benchFirst(
   const evolved = { ...active, card: CARD_DB[cardId] };
   if (threatTo(state, me, evolved) < remainingHp(evolved, state)) return targets;
   return [...targets.filter((t) => t !== 'active'), ...targets.filter((t) => t === 'active')];
+}
+
+/**
+ * The Active evolved into this card can't attack this turn, not even with the turn's Energy from the hand, nor pay its
+ * retreat. Without the free retreat in play yet it was evolved ahead of the Bench (20 turns of slk22-drg-base, 5 won):
+ * in game 16, turn 3, Lillie's then drew Latias ex and Mega Kangaskhan ex, with a Slowking stuck in front of them.
+ */
+function idleIfEvolved(
+  state: GameState,
+  me: PlayerId,
+  active: PokemonInPlay,
+  cardId: string,
+): boolean {
+  const evolved = { ...active, card: CARD_DB[cardId] };
+  if (retreatCostOf(state, me, evolved).cost <= active.energyCards.length) return false;
+  if (hasEnergyToAttack(state, evolved)) return false;
+  if (state.turnFlags.energyAttached) return true;
+  return !state.players[me].hand.some(
+    (id) =>
+      CARD_DB[id].supertype === 'Energy' &&
+      hasEnergyToAttack(state, { ...evolved, energyCards: [...evolved.energyCards, id] }),
+  );
 }
 
 /** The most damage an attack of the Active can pay for, with this Energy card attached or not. */

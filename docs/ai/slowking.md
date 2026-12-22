@@ -344,3 +344,24 @@ Puzzles: `slk-ball-patch-seek`, `slk-box-takes-patch`, `slk-box-before-retreat`,
 Seen, not changed: a free retreat out of the Active Spot before Ultra Ball finds Kangaskhan, so Run Errand can't be used that
 turn (about 34 turns in 300 games vs Mega Lucario, 53 vs Mega Excadrill, many of those under Watchtower, where Run Errand is
 off anyway), and a playable Wondrous Patch discarded to Ultra Ball (13 and 20 turns).
+
+## Tuning vs Dragapult, again (2026-12-22)
+
+Only vs Dragapult, on the code of the section above: 300 games (seed 1000) at 59.7% (70.7% going first, 48.7% second), about
+the 60% the list wins between people. Read: the first 40 games, plus the turns a one-off scan (not kept) picked from all 300.
+
+| Tried | Result | Kept |
+|---|---|---|
+| **All the rows below together**: 300 paired games, `slk22-drg-base` → `slk23-drg-a` | 59.7% → 59.7%, 0.0 ±0.7: 56 games played differently, 2 lost and 2 won. The first 40 games: no result changed. Without the reply look-ahead, not confirmed with it | yes, as the correct plays |
+| A Confused Slowking (Munkidori's Mind Bend) steps out with Switch or Surfer behind a Pokémon that retreats for free, and back in cured, before the stacked Seek; a Confused attack counts half (`cured` in `seekLine.ts`) | 32 Confused Seeks in 300 games, 7 with the cure in hand (games 46, 272). Game 46 turned into a win | yes |
+| The line search answers Switch, Surfer and Wondrous Patch itself: Switch played for the ready Slowking took Kangaskhan (games 117, 281) | It also plays a spare Wondrous Patch onto the Bench before the Seek, which it used to skip: most of the 56 games. The 2 lost ones (255, 295) made the same Seek for as many Prizes | yes |
+| A copy target worth nothing on top (Zeraora with no Benched ex to Knock Out) is no stack (`seekStacked`) | Game 1: a Seek for nothing over a Tackle Knock Out on Budew | yes |
+| Idle Surfer brings up a Slowking ready to Seek, not Kangaskhan, when Kangaskhan couldn't retreat back out (`idleSurfer`) | Game 35 | yes |
+| A Benched Slowpoke evolves before an Active one that couldn't attack or retreat as Slowking, also with no free retreat in play yet (`idleIfEvolved` in `bot.ts`) | 20 Active evolutions with no attack that turn, 5 of those games won. Games 16, 230 (now a win) | yes |
+| The turn's retreat saved for a ready Benched Slowking instead of bringing Kangaskhan in | Not built: in the turns read (games 2, 220) no copy target could be stacked, so the 2 cards were worth more than a blind Seek | no |
+
+Puzzles: `slk-confused-steps-out`, `slk-confused-box`, `slk-switch-ready-king`, `slk-switch-king-ciphers`,
+`slk-surfer-ready-king`, `slk-zeraora-no-ex`, `slk-evolve-bench-first`.
+
+What still loses: 9 of the 18 lost games of the first 40 had no attack before turn 4 (the digest's count; why
+wasn't counted: opening hands, Budew's Item lock and Crushing Hammer all show up in the ones read).

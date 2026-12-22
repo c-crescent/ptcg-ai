@@ -340,7 +340,8 @@ export const isTarget = (cardId: string): boolean => TARGETS.includes(CARD_DB[ca
 export function stackReady(state: GameState, me: PlayerId): number | null {
   if (!isSlowkingActive(state, me) || !seekIndex(state, me)) return null;
   const top = knownTop(state, me);
-  if (top && isTarget(top)) return valueOf(state, me, top)?.prizes ?? null;
+  const stacked = top && isTarget(top) ? valueOf(state, me, top) : null;
+  if (stacked) return stacked.prizes;
   const zones: Zone[] = [];
   if (academy(state, me)) zones.push('hand');
   if (inHand(state, me, CIPHER)) zones.push('deck');
@@ -387,7 +388,9 @@ export function seekStacked(state: GameState, me: PlayerId): Action | null {
   const side = state.players[me];
   if (state.turnFlags.attacked || !side.active) return null;
   const top = knownTop(state, me);
-  if (!top || !isTarget(top)) return null;
+  // (Zeraora on top with no Benched ex left to Knock Out is no stack: game 1 of slk22-drg-base, turn 4, copied it for
+  // nothing over a Tackle that Knocked Out Budew, with Lillie's in hand.)
+  if (!top || !isTarget(top) || valueOf(state, me, top) === null) return null;
   const spots: ('active' | number)[] = ['Slowking', 'Slowpoke'].includes(side.active.card.name)
     ? ['active']
     : freeRetreat(state, me) && retreatUnavailableReason(state, me, 0) !== 'no-bench'
@@ -919,6 +922,13 @@ export function idleSurfer(state: GameState, me: PlayerId, played = false): numb
     return slot >= 0 ? slot : null;
   }
   if (attacks.length > 0 && !poke) return null;
+  // (A Slowking ready to Seek comes up itself when Kangaskhan couldn't step back out for it: game 35 of slk22-drg-base,
+  // turn 10, brought Kangaskhan in with no Latias ex, drew Metagross and had to end the turn.)
+  const stays = state.turnFlags.retreated || !side.bench.some((p) => p.card.name === 'Latias ex');
+  const king = side.bench.findIndex(
+    (p, slot) => p.card.name === 'Slowking' && !!seekIndex(swapIn(free, me, slot), me),
+  );
+  if (stays && king >= 0) return king;
   if (!state.turnFlags.abilitiesUsed.includes('name:Run Errand')) {
     const slot = side.bench.findIndex((p) => p.card.name === 'Mega Kangaskhan ex');
     if (slot >= 0) return slot;
@@ -1045,7 +1055,8 @@ export function stackMove(state: GameState, me: PlayerId): Action | null {
   if (setup) return { type: 'UseTrainer', player: me, cardId: inHand(state, me, CIPHER)! };
   // (Only a copy target already known on top is kept: any other known card goes with the stack's search. Game 167 of
   // slk-hon-b Seeked blind with Ciphermaniac's in hand and Kyurem worth 3 Prizes, over a Lillie's it had put on top.)
-  if (!seekIndex(state, me) || knownTopCards(state, me).some(isTarget)) return null;
+  const kept = (id: string) => isTarget(id) && valueOf(state, me, id) !== null;
+  if (!seekIndex(state, me) || knownTopCards(state, me).some(kept)) return null;
   return stackPlan(state, me)?.move ?? null;
 }
 

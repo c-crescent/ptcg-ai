@@ -112,7 +112,9 @@ export function seekLine(state: GameState, me: PlayerId, floor = 0): SeekLine | 
   };
   const offer = (at: GameState, steps: Action[]) => {
     // (More Prizes than are left take the game all the same.)
-    const prizes = Math.min(stackReady(at, me) ?? 0, state.players[me].prizes.length);
+    // (A Confused Slowking's attack fails on Tails: half.)
+    const shaky = at.players[me].active?.status.includes('Confused') ? 0.5 : 1;
+    const prizes = Math.min(stackReady(at, me) ?? 0, state.players[me].prizes.length) * shaky;
     if (prizes <= floor) return;
     if (
       !best ||
@@ -138,7 +140,10 @@ export function seekLine(state: GameState, me: PlayerId, floor = 0): SeekLine | 
       steps.push(evolve);
     }
     const come = (from: GameState, made: Action[]) => {
-      if (spot === 'active') return offer(from, made);
+      if (spot === 'active') {
+        offer(from, made);
+        return cured(from, made);
+      }
       for (const move of movesUp(from, spot)) {
         let next: GameState | null = from;
         for (const action of move) next = next && step(next, action);
@@ -164,6 +169,32 @@ export function seekLine(state: GameState, me: PlayerId, floor = 0): SeekLine | 
       steps.push(...patch.steps);
       attach(at, [...steps]);
     }
+  };
+
+  /**
+   * The Confused Active Slowking out (Switch, Surfer) behind a Pokemon that retreats for free, and back in cured. Of 32
+   * Confused Seeks in slk22-drg-base (Munkidori's Mind Bend), 7 had the Switch or Surfer in hand.
+   */
+  const cured = (from: GameState, made: Action[]) => {
+    const side = from.players[me];
+    if (!side.active?.status.includes('Confused') || from.turnFlags.retreated) return;
+    side.bench.forEach((p, slot) => {
+      if (['Slowking', 'Slowpoke'].includes(p.card.name)) return;
+      for (const move of movesUp(from, slot)) {
+        let next: GameState | null = from;
+        for (const action of move) next = next && step(next, action);
+        const front = next?.players[me].active;
+        if (!next || !front || next.pendingChoice || next.pendingSearch) continue;
+        if (retreatCostOf(next, me, front).cost > 0) continue;
+        const back = next.players[me].bench.findIndex(
+          (b) => b.instanceId === side.active!.instanceId,
+        );
+        if (back < 0 || retreatUnavailableReason(next, me, back) !== null) continue;
+        const retreat: Action = { type: 'Retreat', player: me, benchIndex: back };
+        const home = step(next, retreat);
+        if (home) offer(home, [...made, ...move, retreat]);
+      }
+    });
   };
 
   const playPatch = (at: GameState, spot: number): { state: GameState; steps: Action[] } | null => {
@@ -259,14 +290,14 @@ export function keepSeekLine(state: GameState, me: PlayerId, usual: Action): Act
   if (inRollout() || state.turn !== me || state.phase !== 'main') return usual;
   const { pendingSearch, pendingChoice } = state;
   const asked = pendingSearch?.source ?? pendingChoice?.source;
-  if (asked && !FETCHES.includes(asked)) return usual;
+  if (asked && ![...FETCHES, ...MOVERS].includes(asked)) return usual;
   const line = seekLine(state, me);
   if (!line) return usual;
   const after = applyAction(state, usual);
   const won = state.players[me].prizes.length - after.players[me].prizes.length;
   if (after === state || after.winner === me || won >= line.prizes) return usual;
   // The stack itself, and the copy of a target already on top.
-  if (usual.type === 'UseStadium') return usual;
+  if (usual.type === 'UseStadium' && !line.steps.length) return usual;
   if (usual.type === 'UseTrainer' && STACKERS.includes(nameOf(usual.cardId)) && !line.steps.length)
     return usual;
   if (usual.type === 'Attack' && !line.steps.length && seekStacked(state, me)?.type === 'Attack')
@@ -278,22 +309,26 @@ export function keepSeekLine(state: GameState, me: PlayerId, usual: Action): Act
     const kept = seekLine(free, me);
     if (kept && kept.prizes >= line.prizes) return usual;
     // Or a plain attack takes as many now (games 216 and 241 of slk22-exc-base: the Energy for Super Psy Bolt).
-    if (
-      !free.pendingSearch &&
-      !free.pendingChoice &&
-      (bestLine(free, me)?.prizes ?? 0) >= line.prizes
-    )
+    if (!free.pendingSearch && !free.pendingChoice && plainPrizes(free, me) >= line.prizes)
       return usual;
   }
   // A Knock Out line already worth as much stands.
-  if (!asked && (bestLine(state, me)?.prizes ?? 0) >= line.prizes) return usual;
+  if (!asked && plainPrizes(state, me) >= line.prizes) return usual;
   const move = line.steps[0] ?? stackMove(state, me);
   return move
     ? because(`instead: the line to a stacked Seek for ${line.prizes} (keepSeekLine)`, move)
     : usual;
 }
 
+/** Prizes of the best line without a stack, half for one from a Confused attacker (as `seekLine` counts its own). */
+function plainPrizes(state: GameState, me: PlayerId): number {
+  const line = bestLine(state, me);
+  return line ? line.prizes / (line.shaky ? 2 : 1) : 0;
+}
+
 const STACKERS = ['Academy at Night', "Ciphermaniac's Codebreaking"];
+/** Cards of the line whose choice (which Pokemon) is answered for the line too. */
+const MOVERS = ['Switch', 'Surfer', 'Wondrous Patch'];
 const FETCHES = ['Poké Pad', 'Night Stretcher', 'Ultra Ball', 'Secret Box'];
 
 /** The Slowking (or the Slowpoke, with a Slowking in hand) at `spot` can have 2 Energy with what is in hand. */
@@ -331,6 +366,13 @@ function answers(state: GameState, me: PlayerId): Action[] {
   const choice = state.pendingChoice;
   if (choice) {
     if (choice.player !== me) return [];
+    // (Game 117 of slk22-drg-base, turn 12: Switch played for the ready Slowking took Kangaskhan.)
+    if (choice.source && MOVERS.includes(choice.source))
+      return choice.options.map((_, index) => ({
+        type: 'ResolveChoice',
+        player: me,
+        picks: [index],
+      }));
     const cards = choice.options.map((o) => ('cardId' in o && o.cardId ? o.cardId : ''));
     if (choice.handler === 'ultraBallDiscard' || choice.handler === 'secretBoxDiscard')
       return discardSets(cards, choice.min, choice.min === 2 ? 12 : 8).map((picks) => ({

@@ -18,7 +18,7 @@ What's new in each version of the game. Newest changes are at the top.
 - **Rocket's Honchkrow.** The bot goes and gets a Honchkrow with Team Rocket's Petrel and Poké Pad when it can attack that same
   turn, draws with Ariana before it switches with Giovanni, and no longer throws away the Supporters its attack needs.
 - **Slowking.** The bot finds more of the turns where it can put a Pokémon on top of its deck and copy its attack for Prizes,
-  and no longer throws those cards away first.
+  and no longer throws those cards away first. A Confused Slowking steps out and back in before it attacks when it can.
 - **Last stand.** With one Pokémon left that is about to be Knocked Out, the bot uses Boss's Orders to buy a turn instead of
   passing.
 
