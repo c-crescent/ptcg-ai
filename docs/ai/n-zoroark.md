@@ -62,7 +62,7 @@ so they don't affect decks without these cards.
 
 ## Early setup: 3 Zoroark ex on turn 2 (2026-12-03)
 
-`par.test.ts` now records the subject's board at the end of its turns 1–3 (`board`) and its hand at the start of
+The game records (`src/ai/tune/record.ts`) now hold the subject's board at the end of its turns 1–3 (`board`) and its hand at the start of
 them (`hand`). 300 games each:
 
 | | vs Dragapult | vs Mega Lucario |
@@ -403,3 +403,23 @@ Small samples first: 40 games played back turn by turn, each misplay fixed, then
 The baseline AIs are unchanged at 300 games: N Zoroark vs Mega Lucario 21.3 → 21.7, vs Mega Excadrill 23.3 → 23.7. Dragapult vs both: no clear change.
 
 Still seen in the 40 games: about 1 Night Joker turn in 4 has no Zekrom on the Bench, often under Budew's Itchy Pollen (no Ultra Ball); early losses are mostly Zorua stuck Active with no Zoroark ex reachable. Of 13 Rampaging Thunders on an undamaged Dragapult ex, most had no 70 to add (Gravity Mountain + Adrena-Brain is 10 short).
+
+## Reply look-ahead again, on a few games (2026-12-22)
+
+`src/ai/lookahead.ts`, behind the `replyLookahead` switch. The owner: no 300-game runs with it; a few games, and each
+changed play has to justify itself. It asks about promotions, the turn's Energy and benching a Basic, and changes the
+play only when another one does better on fresh guesses at the hidden cards: 5+ points of win chance, better on at least
+half of them and 3 times as often as worse. About 40 s of computing per game, both sides asking.
+
+6 games against Dragapult (seeds 1000-1005), 104 decisions asked, 2 changed, both the same misplay:
+
+- Seeds 1002 (turn 5) and 1005 (turn 4): Pecharunt ex took the last Bench place with no N's Zekrom in play. Night Joker
+  then has nothing to copy, and the Zekrom found later the same turn stays in hand. Kept in hand instead, the place went
+  to Zekrom; in 1002 Night Joker took a Prize that turn. Both games were lost without the change and won with it (two
+  games, not a measurement).
+
+At a lower bar (twice as often as worse) it also changed two plays on 8 to 4 splits. Seed 1001, turn 4: no Pecharunt ex
+for Chains into a Zorua's Scratch, a fair change. Seed 1003, turn 2: the Energy on Munkidori instead of the Active Zorua,
+which delays Night Joker: wrong. The bar went up to 3 times.
+
+Not done: the same thing as a plain rule (the last Bench place is kept for the copier), which needs no look-ahead.

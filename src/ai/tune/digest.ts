@@ -264,6 +264,44 @@ export function digest(
     turnBlock(lead, (m) => (lead.flags.some((f) => f.move === m) ? '  <-- flagged' : ''));
     keepLine(lead, k + 1);
   }
+  const changed = traces.flatMap((t) =>
+    Object.entries(t.why ?? {})
+      .filter(([, why]) => why.includes('look-ahead: '))
+      .map(([move, why]) => ({ trace: t, move: Number(move), why: why.split('look-ahead: ')[1] })),
+  );
+  const agreed = traces
+    .flatMap((t) => Object.values(t.why ?? {}))
+    .filter((why) => why.includes('look-ahead agrees')).length;
+  if (changed.length + agreed > 0) {
+    out.push(
+      `## Plays the look-ahead changed (${changed.length} of ${changed.length + agreed} asked)`,
+      '',
+      'Both sides, every game (src/ai/lookahead.ts). Read each on the board: the numbers are the greedy bot playing on.',
+      '',
+    );
+    for (const { trace, move, why } of changed) {
+      const decks = gameDecks(head.deck, head.opp, trace.i);
+      let state = replayMoves(head.seed + trace.i, optionsFor(decks), trace.moves, 0);
+      let turnStart = 0;
+      let turnKey = '';
+      for (let m = 0; m <= move; m += 1) {
+        const key = `${state.turn}:${state.turnNumber}`;
+        if (state.phase === 'main' && key !== turnKey) [turnKey, turnStart] = [key, m];
+        if (m < move) state = applyAction(state, trace.moves[m]);
+      }
+      const { player } = trace.moves[move];
+      out.push(
+        `### Game ${trace.i}, turn ${state.turnNumber}, ${decks[player]}`,
+        '',
+        `- ${why}`,
+        '',
+      );
+      turnBlock(
+        { game: trace.i, turn: state.turnNumber, turnStart, weight: 0, flags: [], puzzle: null },
+        (m) => (m === move ? '  <-- look-ahead' : ''),
+      );
+    }
+  }
   const oracleLeads = options.oracle ? oracleTurns(options.oracle, top) : [];
   if (options.oracle) {
     const o = options.oracle;

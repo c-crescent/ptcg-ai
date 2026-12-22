@@ -2,7 +2,7 @@ import { applyAction, canAttachEnergy, canPlayTrainer, type Action } from '../..
 import { CARD_DB } from '../../cards/data';
 import { remainingHp } from '../../engine/damage';
 import type { GameState, PlayerId } from '../../engine/types';
-import { actingPlayer, chooseAction } from '../bot';
+import { actingPlayer, greedyAction } from '../bot';
 import { purposesOf } from '../situation';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
 import { createInitialState } from '../../engine/actions';
@@ -61,7 +61,7 @@ function playOut(
   if (s === state) return null;
   for (let i = 0; i < 80 && s.phase !== 'game-over'; i += 1) {
     if (s.turn !== me && s.phase === 'main' && !s.pendingChoice && !s.pendingSearch) break;
-    const next = applyAction(s, chooseAction(s, actingPlayer(s)));
+    const next = applyAction(s, greedyAction(s, actingPlayer(s)));
     if (next === s) break;
     s = next;
   }

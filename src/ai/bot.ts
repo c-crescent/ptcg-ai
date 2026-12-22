@@ -117,6 +117,7 @@ import {
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { itemLockLooms } from './knowledge';
+import { afterReply, isHeld } from './lookahead';
 import { holds, matches } from './conditions';
 import {
   accelerationScore,
@@ -1632,7 +1633,8 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       !heldBack(state, me, plan, CARD_DB[id]) &&
       !crowdsMurkrow(state, me, id) &&
       !spent(id) &&
-      !boxHolds(state, me, plan, CARD_DB[id].name),
+      !boxHolds(state, me, plan, CARD_DB[id].name) &&
+      !isHeld(state, me, CARD_DB[id].name),
   );
   const wanted = allowed
     .flatMap((id) => {
@@ -1770,7 +1772,7 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
       if (!after.pendingSearch && !after.pendingChoice && !after.pendingAttach) break;
       const next = applyAction(
         after,
-        quiet(() => chooseAction(after, me)),
+        quiet(() => greedyAction(after, me)),
       );
       if (next === after) return false;
       after = next;
@@ -2265,10 +2267,11 @@ function chainsAction(state: GameState, me: PlayerId, benchIndex: number): Actio
 /**
  * Greedy bot. Attacking ends the turn, so it develops first (evolve, use Abilities, attach Energy,
  * bench Basics, play Trainers), then attacks with the affordable attack that does the most, otherwise passes.
- * Deterministic given the state, so it is easy to test and can later be swapped for a searching AI.
+ * Deterministic given the state. `chooseAction` is what plays: the greedy move, or with the `replyLookahead` switch a
+ * better one for a few decisions (lookahead.ts).
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
-  return greedyAction(state, me);
+  return afterReply(state, me, greedyAction(state, me));
 }
 
 /**
