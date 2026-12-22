@@ -140,9 +140,10 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
           { handSize: { min: 6 }, of: 'opponent' },
           { all: [{ canAttack: false }, { count: { kind: 'Basic Energy' }, in: 'hand', max: 0 }] },
           judgeDraws,
+          { newHandBetter: true },
         ],
       },
-      note: "When no better Supporter presents itself and the opponent's hand is large, or when the bot's own hand can't make an attack (no attack now, no Basic Energy in hand): a new 4 beats a dead hand.",
+      note: "When no better Supporter presents itself and the opponent's hand is large, or when the bot's own hand can't make an attack (no attack now, no Basic Energy in hand): a new 4 beats a dead hand. The owner: always to undead a hand, judged correctly (`newHandBetter`).",
     },
     // As a draw into a small hand of our own (Dragapult's rule, measured +1.2 there against Mega Lucario).
     { card: 'Judge', use: 'prefer', when: judgeDraws },

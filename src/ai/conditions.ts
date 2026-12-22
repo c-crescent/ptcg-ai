@@ -19,6 +19,7 @@ import { bestLine } from './koPlan';
 import { bestKoLine } from './strategy/festivalLines';
 import { listKnown, threatCards, unseenCards } from './knowledge';
 import { handShort } from './handAttack';
+import { newHandBetter } from './deadHand';
 import {
   benchCountersComing,
   benchCountersThreaten,
@@ -95,6 +96,7 @@ export const SUPPORTED = [
   'opponentKnocksOut',
   'handSize',
   'deadHand',
+  'newHandBetter',
   'lanaTargets',
   'benchSpace',
   'prizesLeft',
@@ -292,6 +294,7 @@ export function holds(
     });
     return within(dead.length, when.deadHand);
   }
+  if ('newHandBetter' in when) return newHandBetter(state, me) === when.newHandBetter;
   if ('handSize' in when) {
     const side = when.of === 'opponent' ? other(me) : me;
     return within(state.players[side].hand.length, when.handSize);

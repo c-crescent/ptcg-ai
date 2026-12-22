@@ -160,6 +160,8 @@ export type Condition =
   | { handSize: Range; of?: Side }
   /** Cards in hand a Gladion's Final Battle turn can't play: other Supporters, a Stadium already in play, Energy past the turn's attachment, Basics with no Bench space. */
   | { deadHand: Range }
+  /** Judge's 4 new cards do more for the board than the hand: a dead hand (`newHandBetter`, deadHand.ts). */
+  | { newHandBetter: boolean }
   /** How many cards Lana's Aid could take from the discard pile (Pokemon with no Rule Box, basic Energy). */
   | { lanaTargets: Range }
   | { benchSpace: Range; of?: Side }

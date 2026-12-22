@@ -401,11 +401,12 @@ export const nZoroark: DeckStrategy = {
     },
     { card: "Janine's Secret Art", use: 'prefer', when: janineReadies },
     // The user: Judge and Special Red Card right before taking a Prize, to stop the opponent's recovery.
-    // The user: the one Judge only as a finisher, right before a Knock Out (or against a loaded hand attacker)
+    // The user: the one Judge as a finisher, right before a Knock Out (or against a loaded hand attacker), and always
+    // to undead a hand (2026-12-22).
     {
       card: 'Judge',
       use: 'only',
-      when: { any: [{ canKnockOut: 'any' }, handAttackerLoaded] },
+      when: { any: [{ canKnockOut: 'any' }, handAttackerLoaded, { newHandBetter: true }] },
     },
     {
       card: 'Special Red Card',
@@ -430,6 +431,9 @@ export const nZoroark: DeckStrategy = {
           all: [
             { count: ['Buddy-Buddy Poffin', 'Poké Pad'], in: 'hand' },
             { count: "N's Zorua", in: 'deck' },
+            // (Not with 3 out: the bot doesn't play Poffin for a fourth, and Cyrano waited for it on turns 3, 5 and 7;
+            // zv-ray-new game 182.)
+            { count: "N's Zorua", in: 'play', max: 2 },
             { benchHasRoom: true },
             { itemsLocked: false },
           ],

@@ -132,7 +132,7 @@ export const megaRayquaza: DeckStrategy = {
     { card: 'Crispin', use: 'only', when: attackerOut, note: 'the user: not with no attacker out' },
     { card: 'Crispin', use: 'prefer', when: { not: cyranoWanted } },
     { card: 'Special Red Card', use: 'only', when: bigHand },
-    { card: 'Judge', use: 'only', when: bigHand },
+    { card: 'Judge', use: 'only', when: { any: [bigHand, { newHandBetter: true }] } },
     {
       card: 'Judge',
       use: 'prefer',

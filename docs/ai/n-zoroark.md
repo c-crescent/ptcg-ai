@@ -349,7 +349,7 @@ The user's rules (plain code, not measured yet):
 - **N's Reshiram** is benched (from the start, ahead of the Zekrom and the third Zoroark ex; searched first when a Zoroark is ready and no copy source is out) against Dragapult (Powerful Rage, copied by Night Joker: the Zoroark's own counters count) and against small decks (no Pokémon of 250 HP or more in their list: the Alakazam and Typhlosion decks; Virtuous Flame 170, no lock). Night Joker is used with a Zekrom or a Reshiram on the Bench. Which attack is copied is the usual best outcome (Knock Outs, then damage).
 - **N's Zekrom** against Dragapult only with a piece of the 250 combo at hand (Black Belt's Training or Binding Mochi in hand, Gravity Mountain out or in hand); otherwise Reshiram is the copy there. Still wanted against Alakazam and elsewhere as before.
 - **Janine's Secret Art** is played when the Knock Out search's best line plays it (`lineUses` condition; `koPlan.ts` tries it as a way to Energy, with the Active Poisoned for Binding Mochi's +40), or for Night Joker's Energy when no Energy is in hand. Its choice (`janinePicks` in `bot.ts`): the pair that gives the best Knock Out, else the attackers short of Energy, the Active only when it can't attack without it. Not done: a play for a +40 breakpoint next turn (no way to see it yet).
-- **Pecharunt ex**, the only copy, is kept through discards; the one **Judge** is a finisher only (no setup play).
+- **Pecharunt ex**, the only copy, is kept through discards; the one **Judge** is a finisher, and since 2026-12-22 is also played to undead a hand (last section).
 
 Measured against Dragapult (1000 games, the three Reshiram rules together: early bench, first board place, search first): 36.8% → 42.6% (+5.8 ± 1.2); alone +3.4 / +1.3 / +2.3. Without Reshiram at all −5.3 ± 2.7 (300 games); without Janine −1.0 ± 0.7 (it rarely fires); Zekrom always benched against Dragapult, no clear change (−1.7 ± 2.5). Other decks not measured.
 
@@ -489,9 +489,32 @@ and 9.7 → 6.7 per 100 games). Self-play is 6% slower vs Basic Box and 20% slow
 
 Read, not fixed:
 
-- `supporterLeft` stays high (32 and 35 per 100 games): often Judge held in a dead hand, by the owner's rule that the
-  one Judge is a finisher.
 - The Energy goes to a Benched Zoroark ex while the Active one has none and nothing swaps them (Mega Rayquaza games 11,
   21 and 23): no attack this turn, but a ready attacker next turn.
 - Keeping Janine's Secret Art can cost another draw Supporter to Trade (Mega Rayquaza game 21).
 - Trade throws away Secret Box in the mid game when no line needs it yet (Basic Box games 23, 26, 27 and 39).
+
+## Judge for a dead hand (2026-12-22)
+
+The owner: Judge should always be able to undead a hand, but it must assess that correctly. (It was a finisher only.)
+
+`newHandBetter` (`deadHand.ts`) lists what the board still lacks: Energy for an attacker, the evolution of one in play, a
+missing Basic of the board, the way in for a ready Benched attacker. It weighs the jobs the hand covers (search cards and
+draw Supporters count for what they can bring) against the chance that 4 cards from the deck and the hand cover them. Judge
+is played when the hand covers less than half and 4 new cards do clearly more. Not when a main attacker can attack this
+turn, while an evolution can still be played, or when the hand evolves the first main attacker next turn. A small hand of
+theirs counts against it (they draw 4 too). The general Judge rule and Mega Rayquaza's allow it too, so every deck
+with a plan gets it; only the two matchups below were measured.
+
+Checked on the 181 turns of the 600 games above that ended with a playable Judge in hand and no Supporter played: yes on
+100, read on the board. Puzzles: `zoro-judge-dead-hand`, `zoro-judge-empty-hand`, `zoro-judge-keeps-the-way-in` (must not).
+
+Found on the way: Cyrano waited for a held Buddy-Buddy Poffin the bot never plays with 3 N's Zorua out (three turns in a
+row in Mega Rayquaza game 182). It now waits only with 2 or fewer (`zoro-cyrano-not-waiting`).
+
+Both together, 300 paired games each against the section above (seeds from 1000, no look-ahead):
+
+| Matchup | Before | After | Diff | won→lost / lost→won | supporterLeft per 100 games |
+|---|---|---|---|---|---|
+| vs Basic Box | 50.7 | 54.0 | +3.3 ± 1.2 (better) | 2 / 12 | 32.3 → 15.3 |
+| vs Mega Rayquaza | 65.0 | 67.7 | +2.7 ± 1.2 (better) | 3 / 11 | 35.0 → 14.3 |
