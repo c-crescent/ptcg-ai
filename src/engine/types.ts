@@ -576,7 +576,7 @@ export interface GameState {
   };
   /** Lasting effects of Trainers on a whole side (see SideEffect). */
   sideEffects?: SideEffect[];
-  /** Every Pokemon Knocked Out this game, in order (the bot counts its own). `byAttack`: Knocked Out by damage from an attack (Retaliate and the like read the opponent's last turn). */
+  /** Every Pokemon Knocked Out this game, in order (the bot counts its own). `byAttack`: Knocked Out by damage from an attack (Retaliate and the like read the opponent's last turn). No `turn`: Knocked Out in Pokemon Checkup, between turns. */
   knockedOutNames?: readonly Readonly<{
     player: PlayerId;
     name: string;
@@ -633,7 +633,7 @@ export interface GameState {
   firstPlayer: PlayerId | null;
   /** Pre-game setup progress; null once the game has begun. */
   setup: SetupState | null;
-  /** The turn number in which each player's Pokemon were last Knocked Out (null = never). */
+  /** The turn number in which each player's Pokemon were last Knocked Out during a turn, not in Pokemon Checkup (null = never). */
   knockedOutTurn: Record<PlayerId, number | null>;
   /** Both players won at the same time: the game ended in a tie (winner is null). */
   tie: boolean;

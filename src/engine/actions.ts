@@ -463,6 +463,29 @@ function darkestImpulse(state: GameState, player: PlayerId, evolved: PokemonInPl
     placeDamageCounters(state, other(player), player, slot, evolved, 4, null, 'Darkest Impulse');
 }
 
+/**
+ * Remember a Knock Out and when it was. One during Pokemon Checkup is between turns: it is in nobody's turn, so it has
+ * no turn number and doesn't count for "Knocked Out during your opponent's last turn" (Flip the Script).
+ */
+function noteKnockOut(
+  state: GameState,
+  owner: PlayerId,
+  pokemon: PokemonInPlay,
+  byDamage: boolean,
+  inCheckup: boolean,
+): void {
+  if (!inCheckup) state.knockedOutTurn[owner] = state.turnNumber;
+  state.knockedOutNames = [
+    ...(state.knockedOutNames ?? []),
+    {
+      player: owner,
+      name: pokemon.card.name,
+      ...(inCheckup ? {} : { turn: state.turnNumber }),
+      ...(byDamage ? { byAttack: true } : {}),
+    },
+  ];
+}
+
 /** "Knocked Out by damage from an attack": the damage took its last HP, not counters or another effect of the attack. */
 const knockedOutByDamage = (pokemon: PokemonInPlay): boolean =>
   !!pokemon.fatalDamage && !pokemon.knockedOutByEffect;
@@ -600,6 +623,7 @@ function resolveKnockOut(
   attackerId: PlayerId,
   /** During an attack of the opponent's Pokemon; `knockedOutByDamage` says whether its damage did it. */
   byAttack = false,
+  inCheckup = false,
 ): boolean {
   const victim = state.players[victimId];
   if (!victim.active || !isKnockedOut(victim.active, state)) return false;
@@ -614,16 +638,7 @@ function resolveKnockOut(
   victim.discard.push(...knockedOut.energyCards);
   victim.discard.push(...knockedOut.tools);
   victim.active = null;
-  state.knockedOutTurn[victimId] = state.turnNumber;
-  state.knockedOutNames = [
-    ...(state.knockedOutNames ?? []),
-    {
-      player: victimId,
-      name: knockedOut.card.name,
-      turn: state.turnNumber,
-      ...(byDamage ? { byAttack: true } : {}),
-    },
-  ];
+  noteKnockOut(state, victimId, knockedOut, byDamage, inCheckup);
 
   // Briar: 1 more Prize card when a Tera Pokemon's attack damage did this.
   const briar =
@@ -655,6 +670,7 @@ function resolveBenchKnockOuts(
   victimId: PlayerId,
   attackerId: PlayerId,
   byAttack = false,
+  inCheckup = false,
 ): boolean {
   const victim = state.players[victimId];
   let knockedOut = false;
@@ -673,16 +689,7 @@ function resolveBenchKnockOuts(
       ...pokemon.tools,
     );
     victim.bench.splice(index, 1);
-    state.knockedOutTurn[victimId] = state.turnNumber;
-    state.knockedOutNames = [
-      ...(state.knockedOutNames ?? []),
-      {
-        player: victimId,
-        name: pokemon.card.name,
-        turn: state.turnNumber,
-        ...(byDamage ? { byAttack: true } : {}),
-      },
-    ];
+    noteKnockOut(state, victimId, pokemon, byDamage, inCheckup);
     takePrizes(
       state,
       attackerId,
@@ -1208,7 +1215,9 @@ function pokemonCheckup(state: GameState, endingPlayer: PlayerId): void {
   }
 
   checkupCounters(state);
-  for (const id of order) resolveKnockOut(state, id, other(id));
+  // Active and Benched alike (Freezing Shroud, Sand Stream), before the next turn begins.
+  for (const id of order) resolveKnockOut(state, id, other(id), false, true);
+  for (const id of order) resolveBenchKnockOuts(state, id, other(id), false, true);
 }
 
 /** The opponent's turn begins: it passes to them, flags reset, and they draw a card. */

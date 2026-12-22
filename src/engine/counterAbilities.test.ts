@@ -273,6 +273,45 @@ describe('Passive Abilities in Batch U', () => {
     expect(counters(nextTurn(sand))).toEqual([2, 2, 2]);
   });
 
+  it('a Knock Out in Pokémon Checkup is between turns: no Flip the Script, Active or Benched', () => {
+    const fezandipiti = () => mon('Fezandipiti ex', 'Flip the Script');
+    const last = () => {
+      const shuckle = mon('Shuckle', 'Fermented Juice');
+      return { ...shuckle, damageCounters: shuckle.card.hp! / 10 - 1 };
+    };
+    const script = (state: GameState) => abilityUnavailableReason(state, 'bot', 'active', 0);
+    // The player's turn ends, and Freezing Shroud Knocks Out one of the bot's: Active first, then on the Bench.
+    for (const active of [true, false]) {
+      let state = game(mon('Froslass', 'Freezing Shroud'));
+      state.players.bot.active = active ? last() : fezandipiti();
+      state.players.bot.bench = active ? [fezandipiti(), makeMon(plain)] : [last(), makeMon(plain)];
+      const hand = state.players.bot.hand.length;
+      state = act(state, { type: 'EndTurn', player: 'player' });
+      if (active) {
+        expect(state.phase).toBe('promotion');
+        expect(state.players.bot.hand).toHaveLength(hand); // the bot's turn hasn't begun
+        state = act(state, { type: 'Promote', player: 'bot', benchIndex: 0 });
+      }
+      expect(state.turn).toBe('bot');
+      expect(state.players.player.prizes).toHaveLength(5);
+      expect(state.players.bot.active!.card.name).toBe('Fezandipiti ex');
+      expect(script(state)).toMatch(/None of your Pokémon were Knocked Out/);
+      expect(state.knockedOutTurn.bot).toBeNull();
+      expect(state.knockedOutNames!.at(-1)).toEqual({ player: 'bot', name: 'Shuckle' });
+      // Prize cards are taken before the next player draws.
+      expect(state.log.indexOf('Shuckle was knocked out!')).toBeLessThan(
+        state.log.lastIndexOf("bot's turn."),
+      );
+    }
+    // The other way round: the player's own Benched Pokémon falls as their turn ends, two turns before their next.
+    let own = game(mon('Froslass', 'Freezing Shroud'));
+    own.players.player.bench = [last(), fezandipiti()];
+    own = nextTurn(nextTurn(own));
+    expect(own.turn).toBe('player');
+    expect(own.players.player.bench).toHaveLength(1);
+    expect(abilityUnavailableReason(own, 'player', 0, 0)).toMatch(/None of your Pokémon were/);
+  });
+
   it('Life-Locked, Watchful Eye, Darkest Impulse', () => {
     // Yveltal: the opponent's Active Pokémon can't be healed.
     let state = game(mon('Nidorina', 'Share Happiness'));

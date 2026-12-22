@@ -70,9 +70,7 @@ without asking the owner.
   `card-effects.md`, "Knock Outs wait for the effect to finish".)
 - Durable Body (Annihilape PBL): checked when an attack's damage would Knock the Pokémon Out, before the Knock Out is
   resolved. Heads leaves it at 10 HP left (damage counters = HP - 10). It is not asked for Knock Outs from other causes
-  (an Ability, HP dropping, Pokémon-Checkup damage). Known gap: damage counters placed by an attack are not told apart
-  from damage, so they can trigger it too, and a Knock Out that waits for a choice (a chosen-target attack) is settled
-  later and skips it. (Card text; the compendium was not checked, 2026-12-04.)
+  (an Ability, HP dropping, Pokémon-Checkup damage, damage counters an attack places). (Card text; the compendium was not checked, 2026-12-04.)
 - Dopey Face (Slowpoke MEP): the Pokémon can't be Confused while the Ability works; its other Special Conditions and
   the rest of the attack are unaffected. (Card text.)
 
@@ -640,6 +638,12 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   Phantom Dive's on the Bench) are not damage, also when the same attack did damage first. (Card text; owner's report,
   2026-12-22.) "Knocked Out during your opponent's last turn" without "by damage" (Flip the Script, Unfair Stamp, Hassel)
   still counts them.
+- **Knocked Out in Pokémon Checkup** (Poison, Burn, Freezing Shroud, Sand Stream): the Checkup is between turns (rulebook
+  p.15), so it is in neither player's turn and never counts as "Knocked Out during your opponent's last turn" (Flip the
+  Script, Unfair Stamp, Hassel, Rust Syndicate Grunt, Team Rocket's Archer). Benched Pokémon that fall there are Knocked
+  Out in the Checkup too, before the next player draws. (Owner decision, 2026-12-22. The Rules
+  Compendium says the same of Teammates, worded alike: Poison damage is between turns. Read in a web search's summary, not
+  on the page itself.)
 - **Incandescent Body, Poison Point:** the Attacking Pokémon is made Burned / Poisoned if it is still the Active Pokémon,
   even when the Ability's Pokémon was Knocked Out. An Ability's effect, so Emperor's Stance and Mist Energy don't stop it.
 - **Inviting Wink:** the player may take 0 or more of the Basic Pokémon in the revealed hand, up to the opponent's free Bench
