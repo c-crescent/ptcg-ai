@@ -117,7 +117,8 @@ import {
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { itemLockLooms } from './knowledge';
-import { afterReply, isHeld } from './lookahead';
+import { afterReply } from './lookahead';
+import { inRollout } from './rollout';
 import { holds, matches } from './conditions';
 import {
   accelerationScore,
@@ -1605,7 +1606,7 @@ export function runBotPromotions(
 }
 
 /** A Basic the plan keeps off the Bench until it is needed (Fezandipiti ex after a Knock Out, Skarmory late). */
-function heldBack(state: GameState, me: PlayerId, plan: DeckStrategy, card: CardDef): boolean {
+export function heldBack(state: GameState, me: PlayerId, plan: DeckStrategy, card: CardDef): boolean {
   const rule = plan.benchOnly?.find((entry) => entry.card === card.name);
   if (!rule) return false;
   return !(
@@ -1682,8 +1683,7 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       !crowdsMurkrow(state, me, id) &&
       !spent(id) &&
       !boxHolds(state, me, plan, CARD_DB[id].name) &&
-      !handsOverTheGame(id) &&
-      !isHeld(state, me, CARD_DB[id].name),
+      !handsOverTheGame(id),
   );
   // A board piece leaves a Bench space for each piece ranked above it that is still missing and can still come (its
   // line in the hand or the deck): zd-s0 game 5, turn 4: Pecharunt ex took the last space, then Poké Pad found
@@ -1827,6 +1827,7 @@ const lateSearches = new WeakMap<GameState, Map<string, boolean>>();
 function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | null, id: string) {
   const card = CARD_DB[id];
   if (!plan || !card.subtypes?.includes('Item') || !purposesOf(id).includes('search')) return false;
+  if (inRollout()) return false;
   const known = lateSearches.get(state)?.get(id);
   if (known !== undefined) return known;
   const worked = (() => {
@@ -1994,7 +1995,7 @@ function costTakesEnergy(state: GameState, me: PlayerId, id: string): boolean {
   const played = applyAction(state, { type: 'UseTrainer', player: me, cardId: id });
   const choice = played.pendingChoice;
   if (!choice || choice.player !== me) return false;
-  const answer = quiet(() => chooseAction(played, me));
+  const answer = quiet(() => greedyAction(played, me));
   if (answer.type !== 'ResolveChoice') return false;
   return answer.picks.some((index) => {
     const option = choice.options[index];

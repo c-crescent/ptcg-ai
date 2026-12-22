@@ -1,5 +1,6 @@
 import BotWorker from './bot.worker?worker';
 import { chooseAction } from './bot';
+import { withinTime } from './rollout';
 import type { Action } from '../engine/actions';
 import type { GameState, PlayerId } from '../engine/types';
 
@@ -13,7 +14,8 @@ let abandonPending: (() => void) | null = null;
 /** The action chosen here instead, when the worker can't: if the bot itself fails, it ends its turn. */
 function fallbackAction(state: GameState, me: PlayerId): Action {
   try {
-    return chooseAction(state, me);
+    // (Without the look-ahead: it would freeze the page.)
+    return withinTime(0, () => chooseAction(state, me));
   } catch (error) {
     console.error('The bot could not choose an action; ending its turn.', error);
     return { type: 'EndTurn', player: me };

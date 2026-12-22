@@ -25,6 +25,7 @@ import { exp, switchEpoch } from './exp';
 import { hasCustomPlan } from './strategy/decks';
 import { holds, matches } from './conditions';
 import { threatCards } from './knowledge';
+import { inRollout } from './rollout';
 import { searchChoices } from '../engine/search';
 import { hasTag, isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 
@@ -1806,6 +1807,7 @@ export const knockOutNow = (state: GameState, me: PlayerId): boolean =>
  */
 export function tradeLineCost(state: GameState, me: PlayerId): Map<string, number> {
   const costs = new Map<string, number>();
+  if (inRollout()) return costs;
   const base = cloneState({ ...state, log: [] });
   base.pendingChoice = null;
   if (bestLine(base, me) !== null) return costs;

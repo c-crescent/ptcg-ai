@@ -1,3 +1,4 @@
+import { inRollout } from './rollout';
 import { ABILITY_NAMES, CARD_DB } from '../cards/data';
 import { applyAction, type Action } from '../engine/actions';
 import { searchChoices } from '../engine/search';
@@ -57,10 +58,14 @@ function attacks(state: GameState, me: PlayerId): boolean {
     s,
     ...hand
       .filter((id) => CARD_DB[id].subtypes?.includes('Tool'))
-      .map((cardId) => applyAction(s, { type: 'AttachTool', player: me, cardId, target: 'active' })),
+      .map((cardId) =>
+        applyAction(s, { type: 'AttachTool', player: me, cardId, target: 'active' }),
+      ),
     ...hand
       .filter((id) => CARD_DB[id].supertype === 'Energy')
-      .map((cardId) => applyAction(s, { type: 'AttachEnergy', player: me, cardId, target: 'active' })),
+      .map((cardId) =>
+        applyAction(s, { type: 'AttachEnergy', player: me, cardId, target: 'active' }),
+      ),
   ].filter((at, i) => i === 0 || at !== s);
   return fronts.some((at) =>
     at.players[me].bench.some((p, benchIndex) => {
@@ -165,6 +170,7 @@ function reach(state: GameState, me: PlayerId, depth: number, floor: string): nu
  * game). Null when they don't (the plan's own order then decides when it is used, and what it takes).
  */
 export function tutorStep(state: GameState, me: PlayerId): Action | null {
+  if (inRollout()) return null;
   // (Not while the plan holds the tutor back: Groove after Gladion's, or Secret Box fetching it.)
   const plan = planFor(state, me);
   const side = state.players[me];
@@ -198,7 +204,8 @@ export function tutorPick(state: GameState, me: PlayerId): number | null {
   // 284 turn 11.)
   const must = none === state;
   // (`reach` stops by itself when no tutor is left.)
-  const depth = must ? DEPTH - 1 : Math.min(DEPTH - 1, tutors(none, me).length);
+  const more = inRollout() ? 0 : DEPTH - 1;
+  const depth = must ? more : Math.min(more, tutors(none, me).length);
   let best = must ? -Infinity : reach(none, me, depth, '');
   let worst = Infinity;
   let pick: number | null = null;
@@ -216,4 +223,3 @@ export function tutorPick(state: GameState, me: PlayerId): number | null {
   // preferences choose.)
   return must && best <= worst ? null : pick;
 }
-

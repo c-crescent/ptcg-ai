@@ -1,63 +1,56 @@
 import { CARD_DB } from '../cards/data';
 import { applyAction, type Action } from '../engine/actions';
 import { other } from '../engine/helpers';
-import type { GameState, PlayerId } from '../engine/types';
-import { actingPlayer, greedyAction } from './bot';
+import type { CardDef, GameState, PlayerId } from '../engine/types';
+import { actingPlayer, greedyAction, heldBack } from './bot';
+import { matches } from './conditions';
 import { winChance } from './evalModel';
 import { exp } from './exp';
-import { determinize } from './rollout';
+import { isTurnDecision, legalMoves } from './legalMoves';
+import { mayEvolve, mayUseAbility } from './moves';
+import { planFor, reservations } from './plan';
+import { asRollout, determinize, outOfTime } from './rollout';
+import { trainerPriority, usableAttacks } from './situation';
 import { note, quiet } from './why';
 
 /**
- * Looking at the opponent's reply before committing (the `replyLookahead` switch). Three decisions are asked, the ones
- * whose cost shows only on their turn: who is promoted, where the turn's Energy goes, and whether a Basic is benched
- * now. Each option is played on by the greedy bot for both sides, through their reply and the turn after it, on guesses
- * at the hidden cards (never their real hand), the same guesses for every option.
+ * Looking at the opponent's reply before committing (the `replyLookahead` switch), for the decisions whose cost shows
+ * only on their turn: who is promoted, and, before the turn's Energy goes on and before the turn ends, whether another
+ * move the plan allows would leave a better position. Each option is played on by the greedy bot for both sides until
+ * their reply is over, on guesses at the hidden cards (never their real hand), the same guesses for every option.
  *
- * The usual play stands unless another one earns the change twice: it looks best on a few guesses, and is then clearly
- * and consistently better on fresh ones (the first guesses would flatter whichever option they picked). The evidence
- * goes into the move's note (why.ts); scripts/tune-digest.mjs lists every changed play with it.
+ * The usual play stands unless another one is never worse on any guess, gains win chance (the learned eval) and wins
+ * Prizes by it: takes more or gives up fewer over the reply. The eval alone isn't trusted: it likes a fuller Bench
+ * whatever sits there, and changes it liked with no Prize in them were worth nothing when played out to the end.
+ *
+ * What keeps it cheap enough for batches (docs/ai/lookahead.md has the measurements):
+ *  - My own turn is played out once per option, up to the first hidden card (`settle`); only what comes after it is
+ *    played again for each guess. Options that end up in the same position are one option.
+ *  - When their reply to the usual play takes no Prize there is nothing to fix, and no other option is tried.
+ *  - An option is dropped when its position is worse than the usual play's before the opponent has even replied, and
+ *    after that at the first guess it does worse on.
+ *  - A rollout stops when their reply ends. Playing my next turn too took half as long again and told less.
+ *  - The bot's own look-aheads are off inside a rollout (`inRollout`).
+ * A live game also has a time limit (`withinTime`, set in bot.worker.ts): the usual play stands when it is up.
  */
 
-/** Guesses for the first look at every option, and fresh ones to confirm the best of them. */
-const SCREEN = 4;
-const CONFIRM = 12;
-/** Turns played on, this one included: a turn of theirs and one of mine come after or around the decision. */
-const TURNS = 3;
-/** The win chance a change has to gain on the fresh guesses. */
+/** Guesses at the reply, and after how many of them an option has to look promising to go on. */
+const GUESSES = 6;
+const SCREEN = 2;
+/** How many options besides the usual play get a look at the reply. */
+const KEEP = 2;
+/** The win chance a change has to gain: after the screen, and in the end. */
+const PROMISING = 0.02;
 const MARGIN = 0.05;
-/**
- * How many times more often a change has to do better than worse. (At 2, an 8 to 4 split put N Zoroark's turn-2 Energy
- * on Munkidori instead of the Zorua it needs to attack: seed 1003.)
- */
-const CLEAR = 3;
 const STEP_CAP = 400;
+
+/** The decisions asked about. */
+const ASKED = new Set<Action['type']>(['Promote', 'AttachEnergy', 'Attack', 'EndTurn']);
 
 export interface Option {
   first: Action;
   text: string;
-  /** The Basic held this turn while this option is played (see `isHeld`). */
-  holds?: string;
 }
-
-/** Basics held for the turn: 'seed:player:turn:name'. Empty unless the look-ahead is on. */
-const held = new Set<string>();
-const holdKey = (state: GameState, me: PlayerId, name: string) =>
-  `${state.seed}:${me}:${state.turnNumber}:${name}`;
-
-/** Whether the look-ahead keeps this Basic in the hand this turn. */
-export const isHeld = (state: GameState, me: PlayerId, name: string): boolean =>
-  held.size > 0 && held.has(holdKey(state, me, name));
-
-const holding = <T>(key: string | undefined, fn: () => T): T => {
-  if (!key || held.has(key)) return fn();
-  held.add(key);
-  try {
-    return fn();
-  } finally {
-    held.delete(key);
-  }
-};
 
 /** The other plays for a decision, the usual one first; just the usual one when the decision isn't asked about. */
 export function optionsAt(state: GameState, me: PlayerId, usual: Action): Option[] {
@@ -85,22 +78,128 @@ export function optionsAt(state: GameState, me: PlayerId, usual: Action): Option
       }))
       .filter(legal);
   }
-  if (usual.type === 'AttachEnergy') {
-    const energy = CARD_DB[usual.cardId].name;
-    return distinct(['active', ...bench.map((_, i) => i)], usual.target)
-      .map((target) => ({ first: { ...usual, target }, text: `${energy} on ${nameAt(target)}` }))
-      .filter(legal);
-  }
-  if (usual.type === 'PlayBasicToBench' && bench.length > 0) {
-    const { name } = CARD_DB[usual.cardId];
-    const holds = holdKey(state, me, name);
-    // (A copy of the state: what the bot remembers of this one was worked out with the Basic free to go down.)
-    const first = holding(holds, () => quiet(() => greedyAction({ ...state }, me)));
-    const again = first.type === 'PlayBasicToBench' && CARD_DB[first.cardId].name === name;
-    const options: Option[] = [{ first: usual, text: `bench ${name}` }];
-    return again ? options : [...options, { first, text: `keep ${name} in hand`, holds }];
+  // Before the turn's Energy goes on or the turn ends: every other move the plan allows. (Not the same Energy on another
+  // Pokemon: that pays off over later turns, which the reply doesn't show, and measured worse.)
+  if (
+    ASKED.has(usual.type) &&
+    isTurnDecision(state, me) &&
+    applyAction(state, usual).winner !== me
+  ) {
+    const others = legalMoves(state, me).filter(
+      (first) =>
+        !(first.type === usual.type && first.type === 'AttachEnergy') &&
+        JSON.stringify(first) !== JSON.stringify(usual) &&
+        allowed(state, me, first),
+    );
+    return [usual, ...others].map((first) => ({ first, text: textOf(state, first) }));
   }
   return [{ first: usual, text: usual.type }];
+}
+
+function textOf(state: GameState, action: Action): string {
+  const { active, bench } = state.players[action.player];
+  const at = (slot: 'active' | number) => (slot === 'active' ? active : bench[slot])?.card.name;
+  if (action.type === 'Attack') {
+    const attack = usableAttacks(state, action.player, false).find(
+      (entry) => entry.index === action.attackIndex && entry.benchSource === action.benchSource,
+    );
+    return `attack with ${attack?.attack.name}`;
+  }
+  if (action.type === 'Retreat') return `retreat into ${at(action.benchIndex)}`;
+  const card = 'cardId' in action ? ` ${CARD_DB[action.cardId!]?.name}` : '';
+  const onto = 'target' in action ? ` on ${at(action.target as 'active' | number)}` : '';
+  return `${action.type}${card}${onto}`;
+}
+
+/**
+ * The plan's own rules hold here too: they are rulings, not guesses the look-ahead may overrule (a reserved Energy, a
+ * Pokemon that never retreats, a Basic kept off the Bench, a card with a `never` or `only` rule).
+ */
+export function allowed(state: GameState, me: PlayerId, action: Action): boolean {
+  const plan = planFor(state, me);
+  if (!plan) return true;
+  const { active, bench } = state.players[me];
+  switch (action.type) {
+    case 'Attack':
+      return usableAttacks(state, me).some(
+        (entry) => entry.index === action.attackIndex && entry.benchSource === action.benchSource,
+      );
+    case 'Retreat':
+      return !active || !plan.noRetreat?.includes(active.card.name);
+    case 'PlayBasicToBench':
+      return !heldBack(state, me, plan, CARD_DB[action.cardId]);
+    case 'Evolve':
+      return mayEvolve(state, me, plan, action.cardId, action.target);
+    case 'UseTrainer':
+      return trainerPriority(state, me, action.cardId, true) !== null;
+    case 'UseAbility': {
+      const pokemon = action.target === 'active' ? active : bench[action.target];
+      return !!pokemon && mayUseAbility(state, me, plan, pokemon);
+    }
+    case 'AttachEnergy': {
+      const onto = action.target === 'active' ? active : bench[action.target];
+      if (!onto || plan.noEnergy?.includes(onto.card.name)) return false;
+      const kept = reservations(plan).filter((rule) => matches(plan, rule.card!, action.cardId));
+      return kept.length === 0 || kept.some((rule) => matches(plan, rule.to, onto.card.id));
+    }
+    default:
+      return true;
+  }
+}
+
+/** A position reached without seeing a hidden card, and the move that comes next (the bot's own when null). */
+interface Settled {
+  at: GameState;
+  next: Action | null;
+  /** An attack was made on the way, or comes next. */
+  attacks: boolean;
+}
+
+const PLAYERS = ['player', 'bot'] as const;
+
+/** Whether this move showed or moved a card its player couldn't know: a draw, a flip, a shuffle, a deck looked at. */
+const showsHidden = (before: GameState, after: GameState): boolean =>
+  before.rngState !== after.rngState ||
+  (!!after.pendingSearch && !before.pendingSearch) ||
+  PLAYERS.some(
+    (p) =>
+      before.players[p].deck.length !== after.players[p].deck.length ||
+      before.players[p].prizes.length !== after.players[p].prizes.length,
+  );
+
+/** `first` and the bot's moves after it, up to the first one that shows a hidden card or that isn't mine. */
+function settle(state: GameState, me: PlayerId, first: Action): Settled | null {
+  let at = state;
+  let next = first;
+  let attacks = false;
+  for (let i = 0; i < STEP_CAP; i += 1) {
+    if (outOfTime()) throw new OutOfTime();
+    const after = applyAction(at, next);
+    if (after === at) return i === 0 ? null : { at, next: null, attacks };
+    attacks ||= next.type === 'Attack';
+    if (showsHidden(at, after)) return { at, next, attacks };
+    at = after;
+    if (at.phase === 'game-over' || actingPlayer(at) !== me) return { at, next: null, attacks };
+    next = greedyAction(at, me);
+  }
+  return { at, next, attacks };
+}
+
+/** The same text for two settled positions that play on the same: the order of the Bench and of the hand aside. */
+function keyOf({ at, next }: Settled): string {
+  const moves = (action: Action | null) =>
+    action && 'benchIndex' in action ? at.players[action.player].bench[action.benchIndex] : action;
+  const plain = (name: string, value: unknown) =>
+    name === 'log' || name === 'deckLists' || name === 'instanceId'
+      ? undefined
+      : name === 'card'
+        ? `${(value as CardDef).id} ${(value as CardDef).name}`
+        : name === 'bench' && Array.isArray(value)
+          ? value.map((p) => JSON.stringify(p, plain)).sort()
+          : name === 'hand' && Array.isArray(value)
+            ? [...value].sort()
+            : value;
+  return JSON.stringify([at, moves(next)], plain);
 }
 
 interface End {
@@ -109,28 +208,32 @@ interface End {
   theirs: number;
 }
 
+/** Thrown when a live game's time for the look-ahead is up (`withinTime`). */
+class OutOfTime extends Error {}
+
 const prizesTaken = (s: GameState, p: PlayerId) => 6 - s.players[p].prizes.length;
 
-function playOn(state: GameState, me: PlayerId, option: Option, seed: number): End {
-  let s = determinize(state, me, seed);
-  const stop = s.turnNumber + TURNS;
-  let action: Action | null = option.first;
+/** The bot plays both sides from here until `done`, `next` first. */
+function playUntil(
+  from: GameState,
+  next: Action | null,
+  done: (s: GameState) => boolean,
+): GameState {
+  let s = from;
+  let action = next;
   for (let i = 0; i < STEP_CAP && s.phase !== 'game-over'; i += 1) {
-    const next = applyAction(s, action ?? greedyAction(s, actingPlayer(s)));
+    if (outOfTime()) throw new OutOfTime();
+    const after = applyAction(s, action ?? greedyAction(s, actingPlayer(s)));
     action = null;
-    if (next === s) break; // rejected: judge the position as it stands
-    s = next;
-    if (s.turnNumber >= stop && s.phase === 'main' && actingPlayer(s) === s.turn) break;
+    if (after === s) break; // rejected: judge the position as it stands
+    s = after;
+    if (s.phase === 'main' && actingPlayer(s) === s.turn && done(s)) break;
   }
-  const win =
-    s.phase === 'game-over' ? (s.winner === me ? 1 : s.winner ? 0 : 0.5) : winChance(s, me);
-  const them = other(me);
-  return {
-    win,
-    mine: prizesTaken(s, me) - prizesTaken(state, me),
-    theirs: prizesTaken(s, them) - prizesTaken(state, them),
-  };
+  return s;
 }
+
+const worth = (s: GameState, me: PlayerId): number =>
+  s.phase === 'game-over' ? (s.winner === me ? 1 : s.winner ? 0 : 0.5) : winChance(s, me);
 
 const mean = (ends: End[], of: keyof End) => ends.reduce((sum, e) => sum + e[of], 0) / ends.length;
 const percent = (n: number) => `${Math.round(n * 100)}%`;
@@ -142,53 +245,104 @@ export function better(
   options: Option[],
 ): { option: Option; why: string } | null {
   if (options.length < 2) return null;
-  const ends = (option: Option, from: number, count: number) =>
-    holding(option.holds, () =>
-      quiet(() =>
-        Array.from({ length: count }, (_, i) =>
-          playOn(state, me, option, ((state.rngState ^ 0x9e3779b9) + (from + i) * 7919) >>> 0),
-        ),
-      ),
+  // (Their next whole turn is this turn's reply, or the one after mine when they are still in theirs.)
+  const until = state.turnNumber + (state.turn === me ? 2 : 3);
+  const guess = (i: number) => ((state.rngState ^ 0x9e3779b9) + i * 7919) >>> 0;
+  const simulate = <T>(fn: () => T): T => quiet(() => asRollout(fn));
+  /** An option with my own turn played out as far as it can be known, and its first guess up to their reply. */
+  const start = (option: Option) => {
+    const settled = quiet(() => settle(state, me, option.first));
+    return settled && { option, settled, first: null as GameState | null, ends: [] as End[] };
+  };
+  type Tried = NonNullable<ReturnType<typeof start>>;
+  /** My turn over on guess `i`, their reply to come. */
+  const handOver = (one: Tried, i: number): GameState => {
+    if (i === 0 && one.first) return one.first;
+    const { at, next } = one.settled;
+    const s = simulate(() =>
+      playUntil(determinize(at, me, guess(i)), next, (now) => now.turnNumber >= until - 1),
     );
-  const [usual] = options;
-  const screen = options.map((option) => mean(ends(option, 0, SCREEN), 'win'));
-  const pick = screen.indexOf(Math.max(...screen));
-  if (screen[pick] <= screen[0]) return null;
-  const before = ends(usual, SCREEN, CONFIRM);
-  const after = ends(options[pick], SCREEN, CONFIRM);
-  const up = after.filter((e, i) => e.win > before[i].win + 1e-9).length;
-  const down = after.filter((e, i) => e.win < before[i].win - 1e-9).length;
-  if (mean(after, 'win') - mean(before, 'win') < MARGIN || up * 2 < CONFIRM || up < CLEAR * down)
-    return null;
-  const change = (of: 'mine' | 'theirs') =>
-    `${mean(before, of).toFixed(1)} -> ${mean(after, of).toFixed(1)}`;
+    if (i === 0) one.first = s;
+    return s;
+  };
+  const before = (one: Tried) => worth(handOver(one, 0), me);
+  const reply = (one: Tried, i: number) => {
+    const from = handOver(one, i);
+    const s = simulate(() => playUntil(from, null, (now) => now.turnNumber >= until));
+    one.ends[i] = {
+      win: worth(s, me),
+      mine: prizesTaken(s, me),
+      theirs: prizesTaken(s, other(me)),
+    };
+  };
+  const usual = start(options[0]);
+  if (!usual) return null;
+  // Nothing to fix when their reply takes no Prize: most of the early game, and the cheapest way out.
+  for (let i = 0; i < SCREEN; i += 1) reply(usual, i);
+  const lost = prizesTaken(state, other(me));
+  if (usual.ends.every((end) => end.theirs <= lost)) return null;
+  const seen = new Set([keyOf(usual.settled)]);
+  const candidates = options
+    .slice(1)
+    .flatMap((option) => start(option) ?? [])
+    .filter(({ settled }) => {
+      const key = keyOf(settled);
+      return !seen.has(key) && !!seen.add(key);
+    })
+    // (An attack isn't given up to end the turn some other way: the eval undervalues what it does.)
+    .filter(
+      ({ settled }) =>
+        !usual.settled.attacks || settled.attacks || settled.next?.type === 'UseTrainer',
+    )
+    .filter((one) => before(one) >= before(usual))
+    .sort((a, b) => before(b) - before(a))
+    .slice(0, KEEP);
+  const gain = (one: Tried, of: (end: End) => number = (end) => end.win) =>
+    one.ends.reduce((sum, e, i) => sum + of(e) - of(usual.ends[i]), 0) / one.ends.length;
+  let left = candidates;
+  for (let i = 0; i < GUESSES && left.length > 0; i += 1) {
+    if (i >= SCREEN) reply(usual, i);
+    for (const one of left) reply(one, i);
+    left = left.filter(
+      (one) =>
+        one.ends[i].win >= usual.ends[i].win - 1e-9 && (i + 1 !== SCREEN || gain(one) > PROMISING),
+    );
+  }
+  left = left.filter((one) => gain(one) >= MARGIN && gain(one, (e) => e.mine - e.theirs) > 0);
+  if (left.length === 0) return null;
+  const pick = left.reduce((best, one) => (gain(one) > gain(best) ? one : best));
+  const up = pick.ends.filter((e, i) => e.win > usual.ends[i].win + 1e-9).length;
+  const change = (of: keyof End, taken: number) =>
+    `${(mean(usual.ends, of) - taken).toFixed(1)} -> ${(mean(pick.ends, of) - taken).toFixed(1)}`;
   return {
-    option: options[pick],
+    option: pick.option,
     why:
-      `look-ahead: ${options[pick].text} instead of ${usual.text}: ` +
-      `win chance ${percent(mean(before, 'win'))} -> ${percent(mean(after, 'win'))}, ` +
-      `better on ${up} of ${CONFIRM} guesses, worse on ${down}; ` +
-      `Prizes we take ${change('mine')}, they take ${change('theirs')}`,
+      `look-ahead: ${pick.option.text} instead of ${usual.option.text}: ` +
+      `win chance ${percent(mean(usual.ends, 'win'))} -> ${percent(mean(pick.ends, 'win'))}, ` +
+      `better on ${up} of ${GUESSES} guesses, worse on none; ` +
+      `Prizes we take ${change('mine', prizesTaken(state, me))}, ` +
+      `they take ${change('theirs', prizesTaken(state, other(me)))}`,
   };
 }
 
-const ASKED = new Set<Action['type']>(['Promote', 'AttachEnergy', 'PlayBasicToBench']);
-
 /** The usual play, or a better one when their reply speaks clearly against it. */
 export function afterReply(state: GameState, me: PlayerId, usual: Action): Action {
-  if (!ASKED.has(usual.type)) return usual;
-  // Look at the opponent's reply before promoting, attaching or benching. SLOW: a few games only, never a 300-game batch
+  if (!ASKED.has(usual.type) || state.phase === 'setup') return usual;
+  // Look at the opponent's reply before promoting, attaching the turn's Energy or ending the turn
   if (!exp('replyLookahead')) return usual;
   const options = optionsAt(state, me, usual);
-  const found = better(state, me, options);
+  let found: ReturnType<typeof better>;
+  try {
+    found = better(state, me, options);
+  } catch (error) {
+    if (!(error instanceof OutOfTime)) throw error;
+    note('look-ahead out of time');
+    return usual;
+  }
   if (!found) {
     if (options.length > 1) note('look-ahead agrees');
     return usual;
   }
   note(found.why);
-  if (found.option.holds) {
-    if (held.size > 500) held.clear();
-    held.add(found.option.holds);
-  }
   return found.option.first;
 }

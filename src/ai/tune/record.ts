@@ -5,7 +5,7 @@ import { handLockReason } from '../../engine/lasting';
 import type { GameState, PlayerId } from '../../engine/types';
 import { OPPONENT_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, chooseSetupAction } from '../bot';
-import { AT_LOAD, beginReads, endReads, readingMove } from '../exp';
+import { AT_LOAD, beginReads, endReads, muteSwitches, readingMove } from '../exp';
 import { keepWhy, takeWhy } from '../why';
 import { env } from './env';
 
@@ -118,9 +118,11 @@ export function playTraced(
   for (const [at, text] of Object.entries(replay?.trace.why ?? {}))
     if (Number(at) < liveFrom) why[Number(at)] = text;
   /** The bot's move, with its note kept under the move index it will have. */
-  const decide = (choose: () => Action | null): Action | null => {
+  const decide = (who: PlayerId, choose: () => Action | null): Action | null => {
     takeWhy();
+    muteSwitches(who !== seat && env.PAR_SIDE === 'subject');
     const action = choose();
+    muteSwitches(false);
     const text = takeWhy();
     if (text && action) why[moves.length] = text;
     return action;
@@ -149,7 +151,7 @@ export function playTraced(
           ? n < ends
             ? recorded[n]
             : null
-          : decide(() => chooseSetupAction(state, side));
+          : decide(side, () => chooseSetupAction(state, side));
       if (!action) break;
       const next = apply(action);
       if (next === state) {
@@ -233,7 +235,7 @@ export function playTraced(
     const n = moves.length;
     readingMove(n);
     const action =
-      n < liveFrom && recorded[n] ? recorded[n] : decide(() => chooseAction(state, who))!;
+      n < liveFrom && recorded[n] ? recorded[n] : decide(who, () => chooseAction(state, who))!;
     if (action.type === 'Attack' && state.turn === who) {
       const name = state.players[who].active?.card.attacks?.[action.attackIndex]?.name ?? '?';
       inc(who === seat ? rec.atk : rec.oatk, name);

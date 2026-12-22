@@ -26,7 +26,16 @@ let firstReads = new Map<string, number>();
 /** Counts `setSwitches` calls, so a cache of what the bot read under some switches can tell they changed. */
 export let switchEpoch = 0;
 
+// Self-play with the switches on for one side only (PAR_SIDE=subject): off while the other side decides.
+let muted = false;
+
+/** Self-play only: whether every switch reads as off from here (see PAR_SIDE in scripts/tune-par.mjs). */
+export function muteSwitches(value: boolean): void {
+  muted = value;
+}
+
 export const exp = (name: string): boolean => {
+  if (muted) return false;
   if (move === null) loadReads.add(name);
   else if (!firstReads.has(name)) firstReads.set(name, move);
   return on.has(name);

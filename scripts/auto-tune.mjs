@@ -101,9 +101,13 @@ function codeVersion() {
 
 const VERSION = codeVersion();
 
+/** PAR_SIDE=subject: the switches are on for the deck only, not for its opponents (see tune-par.mjs). */
+const ONE_SIDED = process.env.PAR_SIDE === 'subject';
+
 /** The name of a run's files in .tune/. */
 const labelOf = (switches, opponent) =>
-  `auto-${VERSION}-${safe(SETTINGS.deck)}-${safe(opponent)}-${safe(switches)}-${SETTINGS.games}`;
+  `auto-${VERSION}-${safe(SETTINGS.deck)}-${safe(opponent)}-${safe(switches)}-${SETTINGS.games}` +
+  (ONE_SIDED && switches ? '-subject' : '');
 
 /** What tune-par said of a run (games skipped as unchanged, among others), or null for an older run. */
 function summaryOf(switches, opponent) {
@@ -213,6 +217,7 @@ say(`Report will be saved to ${reportFile}`);
 write(`# Auto-tune: ${SETTINGS.deck}`);
 write();
 write(`- Code: ${VERSION}`);
+if (ONE_SIDED) write('- Switches on for the deck only, not for its opponents (PAR_SIDE=subject)');
 write(`- Opponents: ${SETTINGS.opponents.join(', ')}`);
 write(`- Games per run: ${SETTINGS.games}`);
 if (SETTINGS.variants.length > 0)

@@ -4,6 +4,8 @@
 // Env passes through (EXP=... for experiment switches, PAR_DECK / PAR_OPP for the decks).
 // Writes every game to .tune/<label>.jsonl, its moves, switch reads and why the bot made each move (src/ai/why.ts;
 // WHY=0 leaves the reasons out) to .tune/<label>.trace.jsonl, and prints a summary. scripts/tune-digest.mjs reads them.
+// PAR_SIDE=subject: the switches are on for the PAR_DECK side only (scripts/audit.mjs needs it; a mirror match then
+// measures them on their own).
 // PAR_BASE=<label>: a run of the same code with fewer switches on (the baseline). A game in which the bots never
 // read a switch this run adds is the same game: its record is copied, not played. Otherwise the baseline's moves
 // are replayed up to the first such read, and the bots play from there. Only with the same build, decks, first
@@ -75,7 +77,8 @@ const t0 = Date.now();
 const file = await bundle();
 const build = createHash('sha1').update(readFileSync(file)).digest('hex').slice(0, 12);
 const exp = switchList(process.env.EXP).sort().join(',');
-const header = { exp, deck: subject, opp: opponent, seed: Number(seed), build };
+const side = process.env.PAR_SIDE === 'subject' ? { side: 'subject' } : {};
+const header = { exp, deck: subject, opp: opponent, seed: Number(seed), build, ...side };
 
 /** The baseline's games and traces by index, and the switches this run adds; null when it can't be used. */
 function baseline(base) {
@@ -92,11 +95,14 @@ function baseline(base) {
   const why =
     them.build !== build
       ? 'another build of the code'
-      : them.deck !== subject || them.opp !== opponent || them.seed !== Number(seed)
-        ? 'other decks or seeds'
-        : !theirs.every((name) => mine.includes(name))
-          ? `a switch on there and off here (${them.exp})`
-          : '';
+      : // (A one-sided run doesn't keep what the other side read; a run with no switches on serves either way.)
+        them.side !== side.side && (them.side || them.exp)
+        ? 'switches on for other sides'
+        : them.deck !== subject || them.opp !== opponent || them.seed !== Number(seed)
+          ? 'other decks or seeds'
+          : !theirs.every((name) => mine.includes(name))
+            ? `a switch on there and off here (${them.exp})`
+            : '';
   if (why) {
     console.error(`PAR_BASE ${base}: ${why}, playing every game`);
     return null;

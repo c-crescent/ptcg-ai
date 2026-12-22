@@ -451,6 +451,8 @@ Puzzle `zoro-trade-keeps-pp-up` (zr-n300 game 20, turn 5): Trade discards the Da
 
 ## Reply look-ahead again, on a few games (2026-12-22)
 
+(The first version. It has been rebuilt since, about ten times faster and with other questions: `docs/ai/lookahead.md`.)
+
 `src/ai/lookahead.ts`, behind the `replyLookahead` switch. The owner: no 300-game runs with it; a few games, and each
 changed play has to justify itself. It asks about promotions, the turn's Energy and benching a Basic, and changes the
 play only when another one does better on fresh guesses at the hidden cards: 5+ points of win chance, better on at least

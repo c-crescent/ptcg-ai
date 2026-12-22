@@ -12,7 +12,10 @@ import {
   withHand,
 } from '../../engine/testUtils';
 import type { CardDef, GameState } from '../../engine/types';
-import { judgeDecision, legalMoves, moveKey } from './oracle';
+import { legalMoves } from '../legalMoves';
+import { exp, muteSwitches, setSwitches } from '../exp';
+import { priceChange } from './audit';
+import { judgeDecision, moveKey } from './oracle';
 import { evaluate, features } from '../evalModel';
 
 /** A plain Basic: 100 HP, one 30-damage attack for one Colorless Energy. */
@@ -71,6 +74,25 @@ describe('oracle', () => {
     expect(judgeDecision(state, 'bot', pass, { ...settings, score: 'eval' })!.best.mean).toBe(1);
     const attack: Action = { type: 'Attack', player: 'bot', attackIndex: 0 };
     expect(judgeDecision(state, 'bot', attack, settings)).toBeNull();
+  });
+  it('prices a changed play by the games won after it (audit)', () => {
+    const state = withHand(lastPrize(), 'bot', []);
+    const attack: Action = { type: 'Attack', player: 'bot', attackIndex: 0 };
+    expect(priceChange(state, 'bot', attack, attack, 1)).toEqual({ gain: 0, se: 0 });
+    const pass: Action = { type: 'EndTurn', player: 'bot' };
+    expect(priceChange(state, 'bot', attack, pass, 2).gain).toBeLessThanOrEqual(0);
+  });
+  it('reads every switch as off while the side without them decides (PAR_SIDE)', () => {
+    const name = 'oracleTestSwitch'; // (not a literal in the call, so the GUI skips it)
+    const before = setSwitches([name]);
+    try {
+      expect(exp(name)).toBe(true);
+      muteSwitches(true);
+      expect(exp(name)).toBe(false);
+    } finally {
+      muteSwitches(false);
+      setSwitches(before);
+    }
   });
   it('scores a position the same from either side, the other way round', () => {
     const state = lastPrize();
