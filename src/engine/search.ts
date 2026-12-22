@@ -125,6 +125,7 @@ export function beginSearch(state: GameState, search: PendingSearch): void {
       ? 'their deck'
       : `the ${search.scope.kind} ${search.scope.count} cards of their deck`;
   state.log.push(`${search.player} searches ${where} (${search.source}).`);
+  if (search.scope.kind === 'all') state.players[search.player].searchedDeck = true;
 }
 
 /** The type a card counts as for "of different types": a Pokemon's type or the type an Energy provides. */

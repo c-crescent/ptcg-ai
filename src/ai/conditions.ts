@@ -124,6 +124,7 @@ export const SUPPORTED = [
   'knockedOutLastTurn',
   'supporterPlayed',
   'openingTurn',
+  'searchedDeck',
   'accelerationAttacks',
   'recoveryAttacks',
   'recoveryBuilds',
@@ -357,6 +358,7 @@ export function holds(
   }
   if ('energyAttached' in when) return state.turnFlags.energyAttached === when.energyAttached;
   if ('openingTurn' in when) return (state.turnNumber === 1) === when.openingTurn;
+  if ('searchedDeck' in when) return !!state.players[me].searchedDeck === when.searchedDeck;
   if ('supporterPlayed' in when) return state.turnFlags.supporterPlayed === when.supporterPlayed;
   if ('knockedOutLastTurn' in when) {
     const last = state.knockedOutTurn[me];

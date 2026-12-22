@@ -183,6 +183,8 @@ export type Condition =
   | { energyAttached: boolean }
   /** Whether this is the game's first turn, when no Supporter can be played. */
   | { openingTurn: boolean }
+  /** Whether the bot has looked through its whole deck this game, and so knows which of its cards are Prized. */
+  | { searchedDeck: boolean }
   /** Whether this turn's Supporter has been played. */
   | { supporterPlayed: boolean }
   /** Any of the bot's Pokemon was Knocked Out during the opponent's last turn. */

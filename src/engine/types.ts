@@ -468,6 +468,8 @@ export interface PlayerState {
    * only while the deck is that deck minus cards drawn from the top (a shuffle or any other change ends it).
    */
   stacked?: { deck: string[]; count: number };
+  /** This player has looked through their whole deck this game, so they can work out which cards are Prized. */
+  searchedDeck?: boolean;
 }
 
 export type Phase =

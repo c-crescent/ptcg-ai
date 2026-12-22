@@ -78,7 +78,9 @@ const taken = (state: GameState, names: string[]) => {
 
 describe('the Mega Excadrill plan', () => {
   it('is written for cards the deck has', () => {
-    expect(planFor(game(mon('Drilbur'), [], []), 'bot')).toMatchObject({ deck: megaExcadrill.deck });
+    expect(planFor(game(mon('Drilbur'), [], []), 'bot')).toMatchObject({
+      deck: megaExcadrill.deck,
+    });
   });
 
   it('plays Petrel to find Precious Trolley, and takes it', () => {
@@ -552,5 +554,48 @@ describe('the Mega Excadrill plan', () => {
     // Dipplin's Festival Lead: no opponent deck plays it since Hydrapple was dropped.
     expect(protect('Mega Venusaur', ['TWM-18'])).toBe(true);
     expect(protect('Mega Lucario')).toBe(false);
+  });
+
+  it('attacks with the others once a search shows every Drilbur is Prized', () => {
+    const prized = (searched: boolean, name = 'Drilbur') => {
+      const state = game(
+        mon('Genesect ex'),
+        [mon('Metang'), mon('Metang'), mon('Metang')],
+        [ENERGY],
+        { turn: 3 },
+      );
+      const bot = state.players.bot;
+      bot.prizes = [
+        ...bot.deck.filter((id) => CARD_DB[id].name === name),
+        ...Array(4).fill(ENERGY),
+      ];
+      bot.deck = bot.deck.filter((id) => CARD_DB[id].name !== name);
+      bot.searchedDeck = searched;
+      return state;
+    };
+    const mains = (state: GameState) => planFor(state, 'bot')!.attackers!.main;
+    expect(mains(prized(false))).toEqual(['Mega Excadrill ex']);
+    expect(mains(prized(true, 'Mega Excadrill ex'))[0]).toBe('Genesect ex');
+    const state = prized(true);
+    expect(mains(state)[0]).toBe('Genesect ex');
+    // Metallic Signal leaves the Excadrill that can't be played.
+    const signal = applyAction(state, {
+      type: 'UseAbility',
+      player: 'bot',
+      target: 'active',
+      abilityIndex: 0,
+    });
+    const found = taken(signal, ['Metagross', 'Mega Excadrill ex']);
+    expect(found.hand).toEqual(['Metagross']);
+    expect(attackerEnergy(state, 'bot', planFor(state, 'bot')!)).toMatchObject({
+      target: 'active',
+    });
+    state.players.bot.active = mon('Genesect ex', 3);
+    expect(usableAttacks(state, 'bot').map((entry) => entry.attack.name)).toContain(
+      'Protect Charge',
+    );
+    // A Prize gives a Drilbur back: Excadrill leads again.
+    state.players.bot.hand.push(named('Drilbur'));
+    expect(mains(state)).toEqual(['Mega Excadrill ex']);
   });
 });

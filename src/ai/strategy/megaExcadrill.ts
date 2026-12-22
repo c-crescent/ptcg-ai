@@ -7,6 +7,28 @@ const petrel = ["Team Rocket's Petrel"];
  */
 const dreepyLine: Condition = { count: ['Dreepy', 'Drakloak'], in: 'remaining', of: 'opponent' };
 
+/** None of these cards is in the bot's hand, play, deck or discard pile: every copy is Prized. */
+const allPrized = (card: string): Condition => ({
+  all: ['hand', 'play', 'deck', 'discard'].map((zone) => ({
+    not: { count: card, in: zone as 'hand' },
+  })),
+});
+/**
+ * Mega Excadrill ex can't come into play until a Prize is taken: every copy of it, or every Drilbur, is Prized. Known
+ * from the first search of the deck on, as for a player.
+ */
+const excadrillPrized: Condition = {
+  all: [
+    { searchedDeck: true },
+    {
+      any: [
+        allPrized('Mega Excadrill ex'),
+        { all: [{ not: { count: 'Mega Excadrill ex', in: 'play' } }, allPrized('Drilbur')] },
+      ],
+    },
+  ],
+};
+
 /**
  * Mega Excadrill, as described (the notes are the instructions' own words).
  *
@@ -14,7 +36,7 @@ const dreepyLine: Condition = { count: ['Dreepy', 'Drakloak'], in: 'remaining', 
  * put out 3 Beldum, 1 Genesect ex and 1 or 2 Drilbur. Genesect ex finds the Metangs and the Excadrills; evolve to
  * Metang as fast as possible and begin attaching Energy (Metal Maker) to Excadrill, the main attacker.
  */
-export const megaExcadrill: DeckStrategy = {
+const excadrillPlan: DeckStrategy = {
   deck: 'Mega Excadrill',
   // "If Trolley cannot be found, fall back to Buddy-Buddy Poffin, Brock's Scouting (prefers to find Genesect +1),
   // and Drilbur's Call for Family attack to set up the ideal bench."
@@ -259,4 +281,32 @@ export const megaExcadrill: DeckStrategy = {
       note: 'Fills the Bench when the cards to do it are missing.',
     },
   ],
+};
+
+const notExcadrill = (name: string) => name !== 'Mega Excadrill ex';
+
+/**
+ * Mega Excadrill ex is Prized (`excadrillPrized`): the other attackers take over until a Prize brings the line back.
+ * Genesect ex first: it is usually Active already, and Protect Charge does 150 for 3 Energy. Then Metagross, and
+ * Fezandipiti ex on the Bench. Nothing is looked for that can't be played (owner's game 2243095236: Metallic Signal took
+ * a Mega Excadrill ex with both Drilbur Prized, and the Energy was spread over three Metang). From that game's turn 1,
+ * playouts won 8% with the plan above and 50% with this one; 2% with Fezandipiti ex but no attacks by Genesect ex
+ * (docs/ai/mega-excadrill.md).
+ */
+const withoutExcadrill: DeckStrategy = {
+  ...excadrillPlan,
+  evolutionSearch: excadrillPlan.evolutionSearch?.filter(notExcadrill),
+  board: [
+    ...(excadrillPlan.board ?? []).filter((piece) => notExcadrill(piece.card)),
+    { card: 'Fezandipiti ex', when: { not: dreepyLine } },
+  ],
+  attackers: { main: ['Genesect ex', 'Metagross', 'Fezandipiti ex'] },
+  // (Both Fezandipiti ex may come down: holding it to one measured -3.7 ±2.5.)
+  benchOnly: excadrillPlan.benchOnly?.filter((rule) => rule.card !== 'Fezandipiti ex'),
+  attacks: excadrillPlan.attacks?.filter((rule) => rule.pokemon !== 'Genesect ex'),
+};
+
+export const megaExcadrill: DeckStrategy = {
+  ...excadrillPlan,
+  later: { when: excadrillPrized, plan: withoutExcadrill },
 };
