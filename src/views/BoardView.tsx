@@ -2023,7 +2023,9 @@ function AttachBar() {
                   ? anyLeft
                     ? 'Select one or more Energy (or Select all), then the Pokémon to attach them to, or drag them onto a Pokémon. Repeat for other Pokémon. Done ends the effect; the other cards are shuffled and put on the bottom of your deck.'
                     : 'There is nothing left to attach. Press Done: the other cards are shuffled and put on the bottom of your deck.'
-                  : 'Select the Energy to attach, then the Pokémon to attach it to (or drag the Energy onto a Pokémon). The other Energy goes to your hand.'}
+                  : held.cards.length === 1
+                    ? `Click ${held.benchOnly ? 'the Benched Pokémon' : 'the Pokémon'} to attach it to (or drag the Energy onto it).`
+                    : 'Select the Energy to attach, then the Pokémon to attach it to (or drag the Energy onto a Pokémon). The other Energy goes to your hand.'}
           </div>
         </div>
         <div
@@ -4029,6 +4031,15 @@ export function BoardView() {
   const [heldSelected, setHeldSelected] = useState<number[]>([]);
   useEffect(() => {
     if (!held) setHeldSelected([]);
+    // A single card that has to be attached (Sinister Surge) is picked up already: only the Pokemon is left to click.
+    else if (
+      held.count === 'one' &&
+      held.cards.length === 1 &&
+      !held.optional &&
+      held.fixedTarget === undefined &&
+      heldAttachable(held, 0)
+    )
+      setHeldSelected([0]);
   }, [held]);
   const selectHeld = useCallback(
     (index: number) => {

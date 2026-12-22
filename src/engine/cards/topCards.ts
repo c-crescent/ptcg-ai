@@ -1,8 +1,7 @@
-import { startChoice, deckSearch } from '../effects';
+import { deckSearch } from '../effects';
 import { log } from '../helpers';
-import { shuffle } from '../rng';
 import { beginSearch } from '../search';
-import type { CardFilter, GameState, PendingSearch, PlayerId } from '../types';
+import type { CardFilter, GameState, PlayerId } from '../types';
 import type { EffectModule } from './registry';
 
 /**
@@ -26,8 +25,6 @@ const lookAtTop =
       ...deckSearch(player, source, options),
       scope: { kind: 'top', count },
     });
-
-const DECK_MODES = ['Put them back in any order', 'Shuffle them and put them on the bottom'];
 
 export const effects: EffectModule = {
   trainers: {
@@ -107,50 +104,19 @@ export const effects: EffectModule = {
       },
     },
 
+    // "Put them back in any order" (all of them chosen, the first one on top) "or shuffle them and put them on the bottom"
+    // (none chosen). One panel, so the cards are seen before deciding.
     'Deduction Kit': {
       unavailable: needsDeck,
-      play: (state, player, source) =>
-        startChoice(state, {
-          player,
-          source,
-          prompt: 'Look at the top 3 cards of your deck. Choose 1.',
-          options: DECK_MODES.map((label) => ({ kind: 'mode' as const, label })),
-          min: 1,
-          max: 1,
-          handler: 'deductionKit',
-        }),
-    },
-  },
-
-  choices: {
-    deductionKit: {
-      resolve: (state, choice, [pick]) => {
-        const player = choice.player;
-        const owner = state.players[player];
-        if (pick.kind === 'mode' && pick.label === DECK_MODES[1]) {
-          const looked = owner.deck.splice(0, 3);
-          owner.deck.push(...shuffle(looked, state));
-          log(
-            state,
-            `${player} shuffled the top ${looked.length} cards and put them on the bottom of their deck.`,
-          );
-          return;
-        }
-        // "Put them back in any order": the first one chosen goes on top.
-        const count = Math.min(3, owner.deck.length);
-        if (count < 2) return;
-        const reorder: PendingSearch = {
-          ...deckSearch(player, choice.source, {
-            filter: {},
-            min: count,
-            max: count,
-            destination: 'top',
-            rest: 'keep',
-            then: choice.then,
-          }),
-          scope: { kind: 'top', count },
-        };
-        beginSearch(state, reorder);
+      play: (state, player, source) => {
+        const count = Math.min(3, state.players[player].deck.length);
+        lookAtTop(count, {
+          filter: {},
+          max: count,
+          allOrNothing: true,
+          destination: 'top',
+          rest: 'shuffleBottom',
+        })(state, player, source);
       },
     },
   },

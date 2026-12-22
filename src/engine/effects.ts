@@ -93,6 +93,9 @@ interface DeckSearchOptions {
   modes?: PendingSearch['modes'];
   rest?: PendingSearch['rest'];
   attachTo?: PendingSearch['attachTo'];
+  attachEach?: PendingSearch['attachEach'];
+  attachCounters?: PendingSearch['attachCounters'];
+  allOrNothing?: PendingSearch['allOrNothing'];
   attachRule?: PendingSearch['attachRule'];
   attachBench?: PendingSearch['attachBench'];
   attachOne?: PendingSearch['attachOne'];
@@ -124,6 +127,9 @@ export function deckSearch(
     distinct: options.distinct,
     modes: options.modes,
     ...(options.attachTo !== undefined ? { attachTo: options.attachTo } : {}),
+    ...(options.attachEach ? { attachEach: options.attachEach } : {}),
+    ...(options.attachCounters ? { attachCounters: options.attachCounters } : {}),
+    ...(options.allOrNothing ? { allOrNothing: true } : {}),
     ...(options.attachRule ? { attachRule: options.attachRule } : {}),
     ...(options.attachBench ? { attachBench: true } : {}),
     ...(options.attachOne ? { attachOne: true } : {}),
@@ -1670,7 +1676,16 @@ export function discardAllEnergy(state: GameState, player: PlayerId, pokemon: Po
 export const SEARCH_HOOKS: Record<
   string,
   (state: GameState, player: PlayerId, taken: string[], search: PendingSearch) => void
-> = {};
+> = {
+  // Janine's Secret Art: "If you attached Energy to your Active Pokemon in this way, it is now Poisoned."
+  janinePoison: (state, player, taken, search) => {
+    const active = state.players[player].active;
+    const charged = search.attachEach?.slice(0, taken.length) ?? [];
+    if (active && charged.includes('active') && inflictStatus(state, player, 'Poisoned')) {
+      log(state, `${active.card.name} is now Poisoned.`);
+    }
+  },
+};
 
 export const ATTACK_EFFECTS: Record<string, AttackEffect> = {
   'Mega Lopunny ex|Gale Thrust': {
@@ -3324,28 +3339,25 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
     },
   },
 
+  // The Pokemon are chosen; the deck is searched for an Energy for each of them.
   janineSecretArt: {
     resolve: (state, choice, picks) => {
-      const owner = state.players[choice.player];
-      for (const pick of picks) {
-        const target = optionPokemon(state, pick);
-        const index = owner.deck.findIndex((id) => isBasicEnergyOfType(id, 'Darkness'));
-        if (!target || index < 0) continue;
-        const [cardId] = owner.deck.splice(index, 1);
-        target.energyCards.push(cardId);
-        log(
-          state,
-          `${choice.player} attached ${CARD_DB[cardId].name} from their deck to ${target.card.name}.`,
-        );
-        if (
-          pick.kind === 'pokemon' &&
-          pick.slot === 'active' &&
-          inflictStatus(state, choice.player, 'Poisoned')
-        ) {
-          log(state, `${target.card.name} is now Poisoned.`);
-        }
+      const slots = picks.flatMap((pick) => (pick.kind === 'pokemon' ? [pick.slot] : []));
+      if (slots.length === 0) {
+        const owner = state.players[choice.player];
+        owner.deck = shuffle(owner.deck, state);
+        return;
       }
-      owner.deck = shuffle(owner.deck, state);
+      beginSearch(
+        state,
+        deckSearch(choice.player, choice.source, {
+          filter: { supertype: 'Energy', subtype: 'Basic', type: 'Darkness' },
+          max: slots.length,
+          destination: 'attach',
+          attachEach: slots,
+          hook: 'janinePoison',
+        }),
+      );
     },
     // The Bench first (the Active is Poisoned), the one with the least Energy first.
     bot: (state, choice) =>

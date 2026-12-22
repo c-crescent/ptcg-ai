@@ -137,6 +137,12 @@ export interface PendingSearch {
   deckOwner?: PlayerId;
   /** With destination 'attach': the Pokemon (Active or Bench slot) every card found is attached to. */
   attachTo?: 'active' | number;
+  /** With destination 'attach': one card for each of these Pokemon, in this order (Janine's Secret Art). */
+  attachEach?: ('active' | number)[];
+  /** With destination 'attach': damage counters placed on a Pokemon that gets Energy this way (Sinister Surge). */
+  attachCounters?: number;
+  /** All `max` cards or none, nothing in between (Deduction Kit: put all of them back in order, or none). */
+  allOrNothing?: boolean;
   /** With destination 'attach' and no `attachTo`: which Pokemon the cards may go on. */
   attachRule?: AttachRule;
   /** With destination 'attach' and no `attachTo`: only the Benched Pokemon may get them (Turbo Flare). */
@@ -279,6 +285,8 @@ export interface PendingAttach {
   fromHand?: boolean;
   /** Every card goes onto the one Pokemon that is picked (a search for "attach them to 1 of your Pokemon"). */
   allToOne?: boolean;
+  /** Damage counters placed on a Pokemon for each card attached to it (Sinister Surge). */
+  attachCounters?: number;
   then?: SearchFollowUp;
 }
 

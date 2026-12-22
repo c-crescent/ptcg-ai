@@ -26,7 +26,7 @@ import { hasCustomPlan } from './strategy/decks';
 import { holds, matches } from './conditions';
 import { threatCards } from './knowledge';
 import { inRollout } from './rollout';
-import { searchChoices } from '../engine/search';
+import { firstPicks, searchChoices } from '../engine/search';
 import { hasTag, isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 
 /**
@@ -616,12 +616,19 @@ function positions(
       const found = [position];
       for (const picks of sets) {
         const pick: Action = { type: 'ResolveChoice', player: me, picks };
-        const next = after(asked, pick);
+        const searching = after(asked, pick);
+        if (!searching?.pendingSearch) continue;
+        const take: Action = {
+          type: 'ResolveSearch',
+          player: me,
+          picks: firstPicks(searching, searching.pendingSearch),
+        };
+        const next = after(searching, take);
         if (!next || next.pendingChoice || next.pendingSearch) continue;
         found.push({
           ...position,
           state: next,
-          steps: [...position.steps, play, pick],
+          steps: [...position.steps, play, pick, take],
           cost: position.cost + 1.2,
         });
       }

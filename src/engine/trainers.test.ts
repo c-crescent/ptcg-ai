@@ -318,7 +318,14 @@ describe("Janine's Secret Art", () => {
     const { state, id } = prepare([dark.id, dark.id, dark.id, fire.id]);
     const asked = play(state, id);
     expect(asked.pendingChoice!.options).toHaveLength(3); // the Active and 2 Benched [D]; not the Fire one
-    const done = choose(asked, [1, 2]);
+    const looking = choose(asked, [1, 2]);
+    expect(looking.pendingSearch).toMatchObject({ max: 2, scope: { kind: 'all' } }); // the deck is shown
+    const search = (picks: number[]) =>
+      applyAction(looking, { type: 'ResolveSearch', player: 'player', picks });
+    expect(search([3])).toBe(looking); // not the Fire Energy
+    // Only 1 found: it goes to the Pokémon chosen first.
+    expect(search([1]).players.player.bench.map((p) => p.energyCards.length)).toEqual([1, 0, 0]);
+    const done = search([0, 2]);
     expect(done.players.player.bench[0].energyCards).toEqual([dark.id]);
     expect(done.players.player.bench[1].energyCards).toEqual([dark.id]);
     expect(done.players.player.deck).toHaveLength(2);
@@ -327,7 +334,11 @@ describe("Janine's Secret Art", () => {
 
   it('Poisons the Active Pokémon when it gets the Energy', () => {
     const { state, id } = prepare([dark.id, dark.id]);
-    const done = choose(play(state, id), [0]);
+    const looking = choose(play(state, id), [0]);
+    const search = (picks: number[]) =>
+      applyAction(looking, { type: 'ResolveSearch', player: 'player', picks });
+    expect(search([]).players.player.active!.status).not.toContain('Poisoned'); // found nothing
+    const done = search([0]);
     expect(done.players.player.active!.energyCards).toEqual([dark.id]);
     expect(done.players.player.active!.status).toContain('Poisoned');
   });

@@ -810,6 +810,18 @@ function resolveAttach(
     held.used.push(index);
     log(state, `${player} attached ${CARD_DB[cardId].name} to ${pokemon.card.name}.`);
     if (held.fromHand) onEnergyAttachedFromHand(state, player, pokemon, cardId);
+    if (held.attachCounters) {
+      placeDamageCounters(
+        state,
+        player,
+        player,
+        target,
+        pokemon,
+        held.attachCounters,
+        null,
+        held.source,
+      );
+    }
   }
   const more = held.cards.some((_, index) => heldAttachable(held, index));
   const full = held.limit !== undefined && held.used.length >= held.limit;
@@ -1702,6 +1714,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   const { min, max } = searchLimits(state, search);
   const unique = new Set(picks);
   if (unique.size !== picks.length || picks.length < min || picks.length > max) return false;
+  if (search.allOrNothing && picks.length > 0 && picks.length < max) return false;
   if (!picksAreDistinct(state, search, picks)) return false;
   if (
     !picksFitModes(
@@ -1753,7 +1766,15 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
         : search.attachTo === 'active'
           ? owner.active
           : owner.bench[search.attachTo];
-    if (target && search.attachTool) {
+    if (search.attachEach) {
+      taken.forEach((cardId, i) => {
+        const slot = search.attachEach![i];
+        const pokemon = slot === 'active' ? owner.active : owner.bench[slot];
+        if (!pokemon) return;
+        pokemon.energyCards.push(cardId);
+        log(state, `${player} attached ${CARD_DB[cardId].name} to ${pokemon.card.name}.`);
+      });
+    } else if (target && search.attachTool) {
       // Farfetch'd's Impromptu Carrier: the Tool found goes on the Pokémon.
       target.tools.push(...taken);
       log(
@@ -1782,6 +1803,7 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
         ...(search.attachTypes ? { targetTypes: search.attachTypes } : {}),
         ...(search.attachPrefix ? { targetPrefix: search.attachPrefix } : {}),
         ...(search.attachOne ? { allToOne: true } : {}),
+        ...(search.attachCounters ? { attachCounters: search.attachCounters } : {}),
         then: search.then,
       };
     }

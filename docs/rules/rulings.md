@@ -97,8 +97,8 @@ without asking the owner.
 - Grimsley's Move can't be used on either player's first turn (turn 1 and 2). Only a Basic [D] Pokémon can go to the
   Bench. Hassel needs a Pokémon of yours Knocked Out during the opponent's last turn (`knockedOutTurn`).
 - Waitress: the top 6 cards are held while the player picks one Basic Energy and a Pokémon (or stops with none); the
-  other cards are shuffled back into the deck. Deduction Kit: "any order" is one panel taking all 3 cards, the first
-  picked on top; the other option shuffles the 3 onto the bottom. (Card text.)
+  other cards are shuffled back into the deck. Deduction Kit: one panel shows the 3 cards; taking all 3 puts them back,
+  the first picked on top, and taking none shuffles them onto the bottom. (Card text.)
 
 ## Recovering cards
 
@@ -693,9 +693,11 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Magneton, Overvolt Discharge:** the Knock Out happens even if no Energy is attached; it is marked at once and
   carried out when the attaching is done (it isn't Knocked Out by an attack, so no Lillie's Pearl or Amulet of Hope). The
   bot never uses it (`BOT_HOLDS_ABILITIES`): it gives the opponent a Prize card.
-- **Toxtricity, Sinister Surge:** the Basic [D] Energy are all alike, so the Pokémon is asked first and the first one in
-  the deck goes on it; the deck is shuffled even if none was found, and then no damage counters are placed. The counters
-  are an Ability's, not an attack's.
+- **Toxtricity, Sinister Surge:** in the card's order: the deck is searched first (the player sees it and may find
+  nothing), then the Benched [D] Pokémon is picked and gets the 2 damage counters. With no Energy taken none are placed.
+  The counters are an Ability's, not an attack's.
+- **Janine's Secret Art:** the Pokémon are chosen first, then one search finds an Energy for each of them, in the order
+  they were chosen. The Active Pokémon is Poisoned only if it got one. (Card text.)
 - **Steven's Metagross ex, X-Boot:** a search for up to 2 different types, placed on any [P] or [M] Pokémon in any way
   (`PendingSearch.attachTypes`). **Marnie's Grimmsnarl ex, Punk Up:** `attachPrefix` limits it to Marnie's Pokémon.
 - **Farfetch'd, Impromptu Carrier:** the Tool found goes on Farfetch'd (`attachTool`); it was just played, so it has no Tool
@@ -800,7 +802,7 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 
 ## Unreleased Japanese cards (M7 Aura Seeker)
 
-- Vibrava M7 63, Trembling Wings ("if you have this card in your hand, you may use this Ability once during your turn; discard this card, then look at the top card of your deck and put it back"): each copy in hand is its own use, so several Vibrava can be discarded in one turn. Looking at the top card is not modelled (no hidden information in the engine). Owner decision 2026-12-11; text from limitlesstcg.com/cards/jp/M7/63.
+- Vibrava M7 63, Trembling Wings ("if you have this card in your hand, you may use this Ability once during your turn; discard this card, then look at the top card of your deck and put it back"): each copy in hand is its own use, so several Vibrava can be discarded in one turn. The top card is shown to the player in the search panel, with nothing to take (since 2026-12-22). Owner decision 2026-12-11; text from limitlesstcg.com/cards/jp/M7/63.
 
 ## Best of 3: who goes first
 

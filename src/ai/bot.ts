@@ -90,7 +90,7 @@ import {
   rankTargets,
   TRAINER_EFFECTS,
 } from '../engine/effects';
-import { distinctKey, picksFitModes, searchChoices, searchLimits } from '../engine/search';
+import { distinctKey, firstPicks, picksFitModes, searchChoices, searchLimits } from '../engine/search';
 import type {
   EnergyType,
   Attack,
@@ -626,6 +626,19 @@ export function chooseSearchAction(
 ): Action | null {
   const search = state.pendingSearch;
   if (!search || search.player !== me) return null;
+  // Put them all back in the best order (Deduction Kit), as for a search that must take them.
+  if (search.allOrNothing) {
+    const all = { ...search, allOrNothing: undefined, min: search.max };
+    return chooseSearchAction({ ...state, pendingSearch: all }, me, forLines);
+  }
+  // The Pokemon are chosen already (Janine's Secret Art): an Energy for each.
+  if (search.attachEach) {
+    return because<Action>(`search ${search.source}: one for each Pokemon chosen`, {
+      type: 'ResolveSearch',
+      player: me,
+      picks: firstPicks(state, search),
+    });
+  }
   const stacking = stackSearch(state, me, search, searchChoices(state, search));
   if (stacking) return because(`search ${search.source}: stack a Seek target`, stacking);
   const fed = crispinStep(state, me);
@@ -1155,8 +1168,14 @@ function janinePicks(
   let best: number[] | null = null;
   let most = 0;
   for (const picks of sets) {
-    const next = applyAction(state, resolve(picks));
-    if (next === state || next.pendingChoice || next.pendingSearch) continue;
+    const asked = applyAction(state, resolve(picks));
+    if (!asked.pendingSearch) continue;
+    const next = applyAction(asked, {
+      type: 'ResolveSearch',
+      player: me,
+      picks: firstPicks(asked, asked.pendingSearch),
+    });
+    if (next === asked || next.pendingChoice || next.pendingSearch) continue;
     const prizes = bestLine(next, me)?.prizes ?? 0;
     if (prizes > most) {
       most = prizes;

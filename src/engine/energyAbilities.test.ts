@@ -368,7 +368,13 @@ describe('Searches and other Abilities in Batch T', () => {
     state = game(mon('Toxtricity', 'Sinister Surge'), { deck: deckOf(energy('Darkness')) });
     expect(reason(state, 'Sinister Surge')).toMatch(/Benched/);
     state.players.player.bench = [makeMon(ofType('Darkness'))];
-    done = settle(use(state, 'Sinister Surge'));
+    const surge = use(state, 'Sinister Surge');
+    expect(surge.pendingSearch).toMatchObject({ scope: { kind: 'all' }, destination: 'attach' }); // the deck is shown
+    const found = applyAction(surge, { type: 'ResolveSearch', player: 'player', picks: [0] });
+    expect(attach(found, 0, 'active')).toBe(found); // a Benched one only
+    const nothing = applyAction(surge, { type: 'ResolveSearch', player: 'player', picks: [] });
+    expect(nothing.players.player.bench[0].damageCounters).toBe(0);
+    done = settle(surge);
     expect(done.players.player.bench[0]).toMatchObject({
       energyCards: [energy('Darkness')],
       damageCounters: 2,

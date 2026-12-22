@@ -93,6 +93,14 @@ export function searchLimits(
   return { min: Math.min(search.min, max), max };
 }
 
+/** The first cards this search may take, as many as it may (for a search whose cards are all alike). */
+export function firstPicks(state: GameState, search: PendingSearch): number[] {
+  return searchChoices(state, search)
+    .filter((choice) => choice.valid)
+    .slice(0, searchLimits(state, search).max)
+    .map((choice) => choice.index);
+}
+
 /**
  * The order the search panel shows cards in: valid cards first, then the invalid (but visible)
  * ones. A look at the top or bottom keeps deck order inside each group, because the order is the

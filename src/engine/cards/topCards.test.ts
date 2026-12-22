@@ -180,25 +180,23 @@ describe('Deduction Kit', () => {
     return play(state, id);
   };
   it('puts the top 3 back in the order chosen', () => {
-    const choosing = asked();
-    const looking = applyAction(choosing, { type: 'ResolveChoice', player: 'player', picks: [0] });
+    const looking = asked(); // the 3 cards are shown before anything is decided
     expect(window(looking)).toBe(3);
     expect(take(looking, [0, 1])).toBe(looking); // all 3
     const done = take(looking, [2, 0, 1]);
     expect(done.players.player.deck).toEqual([grass, fire, water, mon, supporter]);
   });
   it('or shuffles them to the bottom', () => {
-    const done = applyAction(asked(), { type: 'ResolveChoice', player: 'player', picks: [1] });
+    const done = take(asked(), []);
     expect(done.players.player.deck.slice(0, 2)).toEqual([mon, supporter]);
     expect(sorted(done.players.player.deck.slice(2))).toEqual(sorted([fire, water, grass]));
   });
-  it('the bot answers both questions', () => {
-    let state = asked();
-    for (let i = 0; i < 2; i += 1) {
-      const next = applyAction(state, chooseAction(state, 'player'));
-      expect(next).not.toBe(state);
-      state = next;
-    }
+  it('the bot puts them all back', () => {
+    const state = asked();
+    const action = chooseAction(state, 'player');
+    expect(action).toMatchObject({ type: 'ResolveSearch' });
+    expect(action.type === 'ResolveSearch' && action.picks).toHaveLength(3);
+    expect(applyAction(state, action)).not.toBe(state);
   });
 });
 

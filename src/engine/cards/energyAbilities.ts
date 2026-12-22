@@ -1,12 +1,11 @@
 import { CARD_DB } from '../../cards/data';
 import { energyOptions, pokemonOptions } from '../choice';
 import type { AbilityImplementation, OnPlayAbilityImplementation } from '../abilities';
-import { type ChoiceHandler, deckSearch, placeDamageCounters, startChoice } from '../effects';
+import { deckSearch, startChoice } from '../effects';
 import {
   flipCoinLogged,
   hasTag,
   inPlay,
-  isBasicEnergyOfType,
   log,
   other,
   pokemonAt,
@@ -341,23 +340,24 @@ export const effects: EffectModule = {
         ),
     },
     // "Search your deck for a Basic [D] Energy card and attach it to 1 of your Benched [D] Pokémon. Then, shuffle your
-    // deck. If you attached Energy to a Pokémon in this way, place 2 damage counters on that Pokémon." Basic Energy of
-    // a type are all alike, so the Pokémon is chosen first and the deck is searched for the player.
+    // deck. If you attached Energy to a Pokémon in this way, place 2 damage counters on that Pokémon."
     'Toxtricity|Sinister Surge': {
       unavailable: (state, ctx) =>
-        sinisterTargets(state, ctx.player).length > 0
+        state.players[ctx.player].bench.some((pokemon) => pokemon.card.type === 'Darkness')
           ? needsDeck(state, ctx.player)
           : 'You have no Benched [D] Pokémon',
       use: (state, ctx) =>
-        startChoice(state, {
-          player: ctx.player,
-          source: 'Sinister Surge',
-          prompt: 'Choose a Benched [D] Pokémon to attach a Basic [D] Energy to from your deck.',
-          options: sinisterTargets(state, ctx.player),
-          min: 1,
-          max: 1,
-          handler: 'sinisterSurge',
-        }),
+        beginSearch(
+          state,
+          deckSearch(ctx.player, 'Sinister Surge', {
+            filter: basic('Darkness'),
+            max: 1,
+            destination: 'attach',
+            attachBench: true,
+            attachType: 'Darkness',
+            attachCounters: 2,
+          }),
+        ),
     },
     // "Once during your turn, if this Pokémon has any Energy attached, ... search your deck for an Evolution Pokémon, reveal
     // it, and put it into your hand."
@@ -571,48 +571,7 @@ export const effects: EffectModule = {
       );
     },
   },
-
-  choices: {
-    // Sinister Surge: the first Basic [D] Energy in the deck goes on the Pokémon, which gets 2 damage counters; the deck is
-    // shuffled whether or not one was found.
-    sinisterSurge: {
-      resolve: (state, choice, [pick]) => {
-        if (pick?.kind !== 'pokemon' || typeof pick.slot !== 'number') return;
-        const side = state.players[choice.player];
-        const target = side.bench[pick.slot];
-        if (!target) return;
-        const index = side.deck.findIndex((id) => isBasicEnergyOfType(id, 'Darkness'));
-        if (index >= 0) {
-          const [id] = side.deck.splice(index, 1);
-          target.energyCards.push(id);
-          log(
-            state,
-            `${choice.player} attached ${CARD_DB[id].name} from their deck to ${target.card.name}.`,
-          );
-          placeDamageCounters(
-            state,
-            choice.player,
-            choice.player,
-            pick.slot,
-            target,
-            2,
-            null,
-            'Sinister Surge',
-          );
-        }
-        side.deck = shuffle(side.deck, state);
-        log(state, `${choice.player} shuffled their deck.`);
-      },
-    },
-  } satisfies Record<string, ChoiceHandler>,
 };
-
-const sinisterTargets = (state: GameState, player: PlayerId) =>
-  pokemonOptions(
-    state,
-    player,
-    (pokemon, slot) => slot !== 'active' && pokemon.card.type === 'Darkness',
-  );
 
 const damagedOptions = (state: GameState, player: PlayerId) =>
   pokemonOptions(state, player, (pokemon) => pokemon.damageCounters > 0);

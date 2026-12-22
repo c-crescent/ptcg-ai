@@ -505,7 +505,7 @@ const isColorlessMegaEx = (pokemon: PokemonInPlay): boolean =>
 export const HAND_ABILITIES: Record<string, HandAbilityImplementation> = {
   // Vibrava (M7): "If you have this card in your hand, you may use this Ability once during your turn. If you do, discard
   // this card, then look at the top card of your deck and put it back." Each copy is its own use (owner ruling,
-  // docs/rules/rulings.md). Looking at the top card changes nothing in the engine, so only the discard is modelled.
+  // docs/rules/rulings.md). The look is a search of the top card that can take nothing (`max: 0`).
   'Vibrava|Trembling Wings': {
     unavailable: () => null,
     use: (state, player, cardId) => {
@@ -517,6 +517,17 @@ export const HAND_ABILITIES: Record<string, HandAbilityImplementation> = {
         `${player} used Trembling Wings, discarded ${CARD_DB[cardId].name} and looked at the top card of their deck.`,
       );
       noteAbilityUsed(state, player, 'Trembling Wings', null);
+      if (owner.deck.length > 0) {
+        beginSearch(state, {
+          ...deckSearch(player, 'Trembling Wings', {
+            filter: {},
+            max: 0,
+            destination: 'top',
+            rest: 'keep',
+          }),
+          scope: { kind: 'top', count: 1 },
+        });
+      }
     },
   },
   // Talonflame ex: "...if this Pokemon is in your hand, and if you have any [C] Mega Evolution

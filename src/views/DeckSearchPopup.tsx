@@ -41,9 +41,18 @@ function describeRest(search: PendingSearch): string | null {
     return 'Then you attach one to a Pokémon and put the other into your hand. Your deck is shuffled.';
   }
   if (search.destination === 'attach') {
+    if (search.attachEach) {
+      return search.attachEach.length > 1
+        ? 'One is attached to each of the Pokémon you chose, in the order you chose them. Your deck is shuffled.'
+        : 'It is attached to the Pokémon you chose. Your deck is shuffled.';
+    }
     return search.attachTo === undefined
       ? 'Then you attach it to one of your Pokémon. Your deck is shuffled.'
       : 'Then they are attached to the Pokémon you chose. Your deck is shuffled.';
+  }
+  if (search.max === 0) return null;
+  if (search.destination === 'top' && search.rest !== 'shuffle') {
+    return 'The first one you choose is the top card.';
   }
   if (search.destination === 'top') {
     return 'Your deck is shuffled, then these go on top: the first one you choose is the top card.';
@@ -289,7 +298,11 @@ export function DeckSearchPopup() {
       ? { ...baseLimits, max: Math.max(0, ...openModes.map((mode) => mode.max)) }
       : baseLimits;
   const over = picks.length > limits.max;
-  const missing = picks.length < limits.min;
+  // All or nothing (Deduction Kit): put every card back in order, or none and they go to the bottom.
+  const partial = search.allOrNothing === true && picks.length > 0 && picks.length < limits.max;
+  const missing = picks.length < limits.min || partial;
+  // Only a look (Trembling Wings): there is nothing to pick.
+  const lookOnly = search.max === 0;
   const rest = describeRest(search);
   const cards = `${validCount} card${validCount === 1 ? '' : 's'} you can take${
     search.distinct === 'type'
@@ -319,15 +332,20 @@ export function DeckSearchPopup() {
     ? `Choose up to ${search.modes
         .map((mode) => `${mode.max} ${mode.label}`)
         .join(' or ')} (${validCount} you can take).`
-    : limits.max === 0
-      ? 'Nothing here can be chosen.'
-      : limits.min === 0
-        ? `Choose up to ${limits.max} of the ${cards}.`
-        : limits.min === limits.max
-          ? `Choose ${limits.max} of the ${cards}.`
-          : `Choose ${limits.min} to ${limits.max} of the ${cards}.`;
+    : lookOnly
+      ? 'You look at it, then it goes back.'
+      : search.allOrNothing
+        ? `Choose all ${limits.max} to put them back on top in that order, or none to shuffle them and put them on the bottom of your deck.`
+        : limits.max === 0
+          ? 'Nothing here can be chosen.'
+          : limits.min === 0
+            ? `Choose up to ${limits.max} of the ${cards}.`
+            : limits.min === limits.max
+              ? `Choose ${limits.max} of the ${cards}.`
+              : `Choose ${limits.min} to ${limits.max} of the ${cards}.`;
   const firstInvalid = choices.findIndex((choice) => !choice.valid);
   const toggle = (index: number) =>
+    !lookOnly &&
     setChosen((current) => {
       const base = current.key === searchKey ? current.picks : [];
       if (base.includes(index)) return { key: searchKey, picks: base.filter((i) => i !== index) };
@@ -349,13 +367,15 @@ export function DeckSearchPopup() {
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 className="text-lg font-bold text-slate-100">{search.source}</h2>
               <span className="text-sm text-slate-400">{describeScope(search)}</span>
-              <span
-                className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
-                  over ? 'bg-red-500/20 text-red-300' : 'bg-white/10 text-slate-200'
-                }`}
-              >
-                Selected {picks.length} / {limits.max}
-              </span>
+              {lookOnly ? null : (
+                <span
+                  className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                    over ? 'bg-red-500/20 text-red-300' : 'bg-white/10 text-slate-200'
+                  }`}
+                >
+                  Selected {picks.length} / {limits.max}
+                </span>
+              )}
             </div>
             <p className="-mt-1 text-xs text-slate-400">
               {instruction} {rest}
@@ -472,8 +492,8 @@ export function DeckSearchPopup() {
                 {over
                   ? `Too many: take at most ${limits.max}.`
                   : missing
-                    ? `Choose at least ${limits.min}.`
-                    : canSkip
+                    ? `Choose ${partial ? `all ${limits.max}` : `at least ${limits.min}`}.`
+                    : canSkip && !lookOnly && !search.allOrNothing
                       ? 'You may also take nothing.'
                       : ''}
               </span>
@@ -483,7 +503,17 @@ export function DeckSearchPopup() {
                 disabled={over || missing}
                 className="ml-auto rounded-lg bg-amber-400 px-5 py-2 text-xs font-bold uppercase tracking-wide text-slate-950 shadow transition-colors enabled:hover:bg-amber-300 disabled:bg-white/10 disabled:text-slate-500"
               >
-                {picks.length > 0 ? `Take ${picks.length}` : canSkip ? 'Take nothing' : 'Confirm'}
+                {lookOnly
+                  ? 'Done'
+                  : search.allOrNothing
+                    ? picks.length > 0
+                      ? 'Put back on top'
+                      : 'Shuffle to the bottom'
+                    : picks.length > 0
+                      ? `Take ${picks.length}`
+                      : canSkip
+                        ? 'Take nothing'
+                        : 'Confirm'}
               </button>
             </div>
           </div>
