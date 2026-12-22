@@ -618,6 +618,7 @@ export function energyByRule(state: GameState, me: PlayerId, plan: DeckStrategy)
     for (const cardId of hand) {
       if (CARD_DB[cardId].supertype !== 'Energy') continue;
       if (rule.card && !matches(plan, rule.card, cardId)) continue;
+      let first: Action | null = null;
       for (const [index, pokemon] of spots.entries()) {
         if (!pokemon || !matches(plan, rule.to, pokemon.card.id)) continue;
         if (rule.spot && (index === 0) !== (rule.spot === 'active')) continue;
@@ -629,10 +630,14 @@ export function energyByRule(state: GameState, me: PlayerId, plan: DeckStrategy)
           continue;
         if (attackBlock(state, pokemon) !== null) continue;
         const target = index === 0 ? 'active' : index - 1;
-        if (canAttachEnergy(state, me, cardId, target)) {
-          return { type: 'AttachEnergy', player: me, cardId, target };
-        }
+        if (!canAttachEnergy(state, me, cardId, target)) continue;
+        // Of the Pokemon the rule names, one this Energy readies comes before one it leaves short (zb-s0 game 9, turn 6:
+        // the Active Zoroark ex went to 1 of 2 Energy beside a Benched one with 1, and neither could attack).
+        const action: Action = { type: 'AttachEnergy', player: me, cardId, target };
+        if (firstAttack()) return action;
+        first ??= action;
       }
+      if (first) return first;
     }
   }
   return null;

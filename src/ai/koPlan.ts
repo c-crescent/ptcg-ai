@@ -126,6 +126,8 @@ interface Position {
    * try every Energy on every one of them).
    */
   filled?: boolean;
+  /** Meowth ex was benched to fetch this line's Supporter (`meowthed`). */
+  fetcher?: boolean;
 }
 
 /** One of the Basics a `filled` position benched. */
@@ -564,6 +566,7 @@ function positions(
   evolved.push(...chainsBenched(state, me, heaved));
   evolved.push(...fetchedBenchers(state, me, heaved));
   evolved.push(...boxed(state, me, heaved));
+  evolved.push(...meowthed(state, me, heaved));
 
   const charged = evolved
     .flatMap((p) => stretched(p, me))
@@ -907,6 +910,51 @@ function fetchedBenchers(
   return found;
 }
 
+/** A Supporter that a Knock Out line plays itself: a boost (Black Belt's Training), or Janine's Secret Art's Energy. */
+const lineSupporter = (cardId: string) =>
+  !!CARD_DB[cardId].subtypes?.includes('Supporter') &&
+  (CARD_DB[cardId].name === "Janine's Secret Art" || purposesOf(cardId).includes('boost'));
+
+/**
+ * Meowth ex benched to fetch the Supporter the Knock Out needs (`lineSupporter`; Boss's Orders is a gust source, see
+ * `gustSources`). Not late in the game for less than the win, as for the Boss. (zb-s0 game 9, turn 12, one Prize left:
+ * Janine's Secret Art and the turn's Energy ready the Benched Zoroark ex, Chains brings it in, and Night Joker wins.)
+ */
+function meowthed(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+): (Position & { heave: boolean })[] {
+  const { hand, deck } = state.players[me];
+  const meowth = find(hand, 'Meowth ex');
+  if (
+    !meowth ||
+    state.turnFlags.supporterPlayed ||
+    state.turnFlags.abilitiesUsed.includes('group:Last-Ditch') ||
+    !deck.some(lineSupporter) ||
+    !canPlayBasicToBench(state, me, meowth) ||
+    !abilitiesActive(state, { card: CARD_DB[meowth] } as PokemonInPlay)
+  )
+    return [];
+  const bench: Action = { type: 'PlayBasicToBench', player: me, cardId: meowth };
+  const yes: Action = { type: 'ResolveConfirm', player: me, yes: true };
+  const benched = after(state, bench);
+  const at = benched?.pendingConfirm ? after(benched, yes) : null;
+  const search = at?.pendingSearch;
+  if (!at || !search) return [];
+  const seen = new Set(hand.map((id) => CARD_DB[id].name));
+  return searchChoices(at, search).flatMap((choice) => {
+    const { name } = CARD_DB[choice.cardId];
+    if (!choice.valid || !lineSupporter(choice.cardId) || seen.has(name)) return [];
+    seen.add(name);
+    const take: Action = { type: 'ResolveSearch', player: me, picks: [choice.index] };
+    const next = after(at, take);
+    if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) return [];
+    const steps = [bench, yes, take];
+    return [{ state: next, steps, cost: 2.5, heave: heaved, benched: true, fetcher: true }];
+  });
+}
+
 /** The damage Tools a Knock Out line puts on the Active (see `extras`). */
 const DAMAGE_TOOLS = ['Brave Bangle', 'Binding Mochi'];
 
@@ -936,7 +984,20 @@ export function boxPickSets(state: GameState, me: PlayerId): number[][] {
     return !forbidden(state, me, c.cardId);
   });
   const base = [supporter, tool, item].filter((index): index is number => index !== undefined);
-  return [...stadiums.map((c) => [c.index, ...base]), base].filter((set) => set.length > 0);
+  const sets = [...stadiums.map((c) => [c.index, ...base]), base];
+  // N's PP Up for the Benched attacker's last Energy, with the boost Supporter or with Boss's Orders (zb-s0 game 14,
+  // turn 7: a Thunder-locked Active, a Benched Zoroark ex one Energy short and a Mega Kangaskhan ex at 250 damage).
+  const side = state.players[me];
+  const ppUp = firstOf((id) => CARD_DB[id].name === "N's PP Up");
+  const boss = state.turnFlags.supporterPlayed
+    ? undefined
+    : firstOf((id) => CARD_DB[id].name === BOSS);
+  if (ppUp !== undefined && side.discard.some((id) => isBasicEnergy(id))) {
+    for (const with_ of new Set([boss, supporter])) {
+      sets.push([with_, tool, ppUp].filter((index): index is number => index !== undefined));
+    }
+  }
+  return sets.filter((set) => set.length > 0);
 }
 
 /**
@@ -979,7 +1040,11 @@ export function fetchPicks(state: GameState, me: PlayerId): number[] | null {
   // (Subjugating Chains' Pecharunt ex, or a Basic the deck benches for Do the Wave: Poffin's find.)
   const benches = planFor(state, me)?.benchForKnockOut?.cards ?? [];
   const valid = searchChoices(state, search).filter(
-    (c) => c.valid && (hasChains(c.cardId) || benches.includes(CARD_DB[c.cardId].name)),
+    (c) =>
+      c.valid &&
+      (hasChains(c.cardId) ||
+        benches.includes(CARD_DB[c.cardId].name) ||
+        (search.source === 'Last-Ditch Catch' && lineSupporter(c.cardId))),
   );
   const boxSets = boxPickSets(state, me);
   if (valid.length === 0 && boxSets.length === 0) return null;
@@ -998,7 +1063,13 @@ export function fetchPicks(state: GameState, me: PlayerId): number[] | null {
     );
   };
   // (Secret Box's boosts, see `boxed`.)
-  for (const set of boxSets) if (makes(set)) return set;
+  let box: { set: number[]; line: Line } | null = null;
+  for (const set of boxSets) {
+    if (!makes(set)) continue;
+    const line = bestLine(applyAction(state, { type: 'ResolveSearch', player: me, picks: set }), me)!;
+    if (!box || (line.wins && !box.line.wins) || line.prizes > box.line.prizes) box = { set, line };
+  }
+  if (box) return box.set;
   const names = new Set<string>();
   for (const c of valid) {
     if (names.has(CARD_DB[c.cardId].name)) continue;
@@ -1688,6 +1759,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
       for (const { slot, prizes, wins } of results) {
         if (prizes === 0) continue;
         if (!wins && at.benched && prizes < minBenchedPrizes) continue;
+        if (!wins && at.fetcher && isLateGame(state)) continue;
         if (!wins && (exposes(at.state) || misplaces(at.steps))) continue;
         // (A boost that took the turn's Supporter (Kieran) leaves no Boss's Orders: Cynthia's Garchomp game 284
         // turn 11 played Boss's Orders for Gravity Mountain + Kieran, then couldn't play Kieran.)
@@ -1897,6 +1969,9 @@ export function lineMove(state: GameState, me: PlayerId): Action | null {
 export const knockOutNow = (state: GameState, me: PlayerId): boolean =>
   usableAttacks(state, me).some((entry) => attackOutcome(state, me, entry).prizes >= 1);
 
+/** A card no Knock Out line can use from the hand (a Stage 2), standing in for an unknown draw. */
+const BLANK = Object.keys(CARD_DB).find((id) => CARD_DB[id].subtypes?.includes('Stage 2'))!;
+
 /**
  * What each card of the hand costs the Knock Out lines one more card from the deck would open, if Trade discards it
  * (Trade discards, then draws 2). For each card name left in the deck, the line found with one copy added to the hand
@@ -1904,15 +1979,29 @@ export const knockOutNow = (state: GameState, me: PlayerId): boolean =>
  * measured from the card whose discard leaves the most. An Energy put in the discard pile is tried there too while the
  * hand holds a card that attaches Energy from the discard (N's PP Up): zr-n300 game 20, turn 5, Trade threw away the
  * PP Up, where throwing away the Darkness Energy would let the PP Up and a drawn Energy ready a fresh Zoroark ex for
- * Boss's Orders onto a 3-Prize Mega Kangaskhan ex. Empty while a line exists without a draw (`lineMove` follows it).
+ * Boss's Orders onto a 3-Prize Mega Kangaskhan ex. While a line exists without a draw, a card costs what that line loses
+ * without it, the 2 cards drawn counted as blanks (they still pay for a Secret Box; zb-s0 game 14, turn 7: Trade, used
+ * before the line's Secret Box, threw the Box away).
  */
 export function tradeLineCost(state: GameState, me: PlayerId): Map<string, number> {
   const costs = new Map<string, number>();
   if (inRollout()) return costs;
   const base = cloneState({ ...state, log: [] });
   base.pendingChoice = null;
-  if (bestLine(base, me) !== null) return costs;
   const { hand } = base.players[me];
+  const ready = bestLine(base, me);
+  if (ready) {
+    for (const id of new Set(hand)) {
+      const discarded = cloneState(base);
+      const side = discarded.players[me];
+      side.discard.push(...side.hand.splice(side.hand.indexOf(id), 1));
+      side.hand.push(...side.deck.slice(0, 2).map(() => BLANK));
+      const rest = bestLine(discarded, me);
+      const lost = ready.prizes - (rest?.prizes ?? 0) + (ready.wins && !rest?.wins ? 1 : 0);
+      if (lost > 0) costs.set(id, 4 * lost);
+    }
+    return costs;
+  }
   const held = (id: string) => hand.filter((x) => x === id).length;
   // The lines one card away, each with its weight and the hand's cards it needs.
   const linesFrom = (from: GameState) =>

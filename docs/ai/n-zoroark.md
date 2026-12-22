@@ -459,3 +459,39 @@ which delays Night Joker: wrong. The bar went up to 3 times.
 
 The same misplay is now fixed by a plain rule, found separately ("A Basic leaves a Bench space", above), which needs no
 look-ahead. These 6 games were played before that rule was merged.
+
+## Game-by-game fixes vs Basic Box and Mega Rayquaza (2026-12-22)
+
+40 games of each (seeds 1000-1039, no look-ahead), the lost ones read turn by turn. Most lost turns were a Zoroark ex
+with nothing to copy or one Energy short, with the missing card one search away.
+
+| Fix (all default behaviour) | Where | Puzzle | Kept |
+|---|---|---|---|
+| Ultra Ball takes N's Zekrom when a Zoroark ex is ready and no Zekrom is in play or in hand (`copierBall`) | `strategy/nZoroark.ts` | `zoro-ball-for-zekrom`, `zoro-ball-zekrom-chains` | yes |
+| Janine's Secret Art is played when it readies an attacker (`janineReadies`), and is kept in hand while no Zoroark ex has its 2 Energy | `strategy/nZoroark.ts` | `zoro-janine-after-attach` | yes |
+| The Knock Out search benches Meowth ex for Janine's Secret Art or a boost Supporter (`meowthed`); late in the game only for the win | `koPlan.ts` | `zoro-meowth-janine-wins` | yes |
+| Secret Box can take N's PP Up in a Knock Out line, and takes the best line's set, not the first that works | `koPlan.ts` | `zoro-box-pp-up` | yes |
+| Trade no longer discards a card of a Knock Out line that already exists; the 2 draws count as blanks (`tradeLineCost`) | `koPlan.ts` | `zoro-box-pp-up` | yes |
+| Among the Pokémon one Energy rule names, the one this Energy gives its first attack | `moves.ts` `energyByRule` | `zoro-energy-finishes-bench`, `-2` | yes |
+| A board piece goes down before Trade (`pieceToBench`), so the discard is judged with it in play | `bot.ts` | `zoro-trade-keeps-janine` | yes |
+| Meowth ex doesn't take the last Bench space of a board piece the hand brings this turn | `bot.ts` `basicToBench` | `zoro-meowth-last-space` | yes |
+
+All of them together against the commit before, 300 paired games each (seeds from 1000, no look-ahead):
+
+| Matchup | Before | After | Diff | won→lost / lost→won | On the 260 games not read |
+|---|---|---|---|---|---|
+| vs Basic Box | 48.7 | 50.7 | +2.0 ± 1.8 (no clear change) | 11 / 17 | 10 / 11 |
+| vs Mega Rayquaza | 64.3 | 65.0 | +0.7 ± 1.6 (no clear change) | 11 / 13 | 10 / 11 |
+
+Nearly all of the net gain is in the 40 games the fixes were made from: on the others they are flat. They stay because
+each is the right play on its board and none measured worse. Turns ended with an attack available went down (11.3 → 9.0
+and 9.7 → 6.7 per 100 games). Self-play is 6% slower vs Basic Box and 20% slower vs Mega Rayquaza (213 → 225 s and 65 → 78 s).
+
+Read, not fixed:
+
+- `supporterLeft` stays high (32 and 35 per 100 games): often Judge held in a dead hand, by the owner's rule that the
+  one Judge is a finisher.
+- The Energy goes to a Benched Zoroark ex while the Active one has none and nothing swaps them (Mega Rayquaza games 11,
+  21 and 23): no attack this turn, but a ready attacker next turn.
+- Keeping Janine's Secret Art can cost another draw Supporter to Trade (Mega Rayquaza game 21).
+- Trade throws away Secret Box in the mid game when no line needs it yet (Basic Box games 23, 26, 27 and 39).

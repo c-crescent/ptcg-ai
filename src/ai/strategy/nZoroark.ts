@@ -84,6 +84,61 @@ const cyranoBallZorua: Condition = {
   ],
 };
 
+/**
+ * A Zoroark ex is ready (or one Energy in hand short) with no N's Zekrom to copy, in play or in hand: Ultra Ball finds
+ * it, paying with anything. zb-s0 game 29: two Ultra Balls were held for want of spare cards for three turns, and a
+ * Zoroark ex with 2 Energy never attacked.
+ */
+const copierBall: Condition = {
+  all: [
+    zoroarkReady,
+    { benchHasRoom: true },
+    { count: "N's Zekrom", in: 'play', max: 0 },
+    { count: "N's Zekrom", in: 'hand', max: 0 },
+    { count: "N's Zekrom", in: 'deck' },
+  ],
+};
+
+/**
+ * Janine's Secret Art readies Night Joker this turn: a Zoroark ex has 1 Energy and the turn's attachment is made (or
+ * there is no Energy for it), or has none and the attachment gives the first. It is Active, or Chains brings it in.
+ */
+const janineReadies: Condition = {
+  all: [
+    { count: "N's Zekrom", in: 'bench' },
+    { count: 'Darkness Energy', in: 'deck' },
+    { canAttack: false },
+    {
+      any: [
+        {
+          all: [
+            { energyOn: "N's Zoroark ex", min: 1, max: 1 },
+            { any: [{ energyAttached: true }, { not: { count: { kind: 'Basic Energy' }, in: 'hand' } }] },
+          ],
+        },
+        {
+          all: [
+            { energyOn: "N's Zoroark ex", min: 0, max: 0 },
+            { energyAttached: false },
+            { count: { kind: 'Basic Energy' }, in: 'hand' },
+          ],
+        },
+      ],
+    },
+    {
+      any: [
+        { abilityReady: 'Pecharunt ex' },
+        {
+          all: [
+            { count: "N's Zoroark ex", in: 'active' },
+            { not: { energyOn: "N's Zoroark ex", min: 2 } },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 /** An opposing Alakazam (Powerful Hand: damage by the cards in their hand) and a big hand to fuel it. (7+ cards: +7.0 ± 1.9 against Alakazam;
  * 5+: +6.7, 9+: see the deck doc) */
 const handAttackerLoaded: Condition = {
@@ -294,6 +349,7 @@ export const nZoroark: DeckStrategy = {
     // Cyrano waits in hand: Ultra Ball finds one more Zorua (so Cyrano takes one more Zoroark ex next turn), paying
     // with anything the plan doesn't keep (zd-s0 game 36, turn 1: held for want of spare cards, then Items locked).
     { card: 'Ultra Ball', use: 'prefer', when: cyranoBallZorua },
+    { card: 'Ultra Ball', use: 'prefer', when: copierBall },
     // The user: Watchtower early against Colorless Ability decks, but not while Meowth ex still has a Supporter
     // to fetch this turn. Against a deck that relies on them, as early as possible: first in the turn, after the
     // Red Card below when there is one, before a Judge (which shuffles it away) (their new hand can't dig with Abilities).
@@ -331,6 +387,7 @@ export const nZoroark: DeckStrategy = {
       when: {
         any: [
           { lineUses: "Janine's Secret Art" },
+          janineReadies,
           {
             all: [
               { count: "N's Zekrom", in: 'bench' },
@@ -342,6 +399,7 @@ export const nZoroark: DeckStrategy = {
         ],
       },
     },
+    { card: "Janine's Secret Art", use: 'prefer', when: janineReadies },
     // The user: Judge and Special Red Card right before taking a Prize, to stop the opponent's recovery.
     // The user: the one Judge only as a finisher, right before a Knock Out (or against a loaded hand attacker)
     {
@@ -596,6 +654,18 @@ export const nZoroark: DeckStrategy = {
             { count: "N's Zekrom", in: 'play', max: 0 },
             { count: "N's Zekrom", in: 'hand', max: 0 },
             { count: "N's Zekrom", in: 'deck', min: 1 },
+          ],
+        },
+      },
+      // No Zoroark ex has its 2 Energy: Janine's Secret Art gives one, or two of them one each (zb-s0 game 37, turn 6;
+      // zry-s0 game 15, turn 4: Trade threw it away).
+      {
+        card: "Janine's Secret Art",
+        when: {
+          all: [
+            { count: "N's Zoroark ex", in: 'play' },
+            { not: { energyOn: "N's Zoroark ex", min: 2 } },
+            { count: 'Darkness Energy', in: 'deck' },
           ],
         },
       },

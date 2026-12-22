@@ -1862,7 +1862,29 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const room = player.benchLimit - player.bench.length - toFill;
   const fits = (id: string) =>
     !HOLDS_A_SPACE.has(CARD_DB[id].name) || room >= 2 || player.bench.length === 0;
-  const needed = allowed.find((id) => abilityNeeded(state, me, plan, CARD_DB[id].name) && fits(id));
+  // (Nor the space of a missing piece the hand brings this turn, itself or by a search Item: zb-s0 game 2, turn 5,
+  // Meowth ex took the last one with a Poké Pad held for N's Zekrom, and a ready Zoroark ex had nothing to copy.)
+  const brought = (slot: (typeof slots)[number]) =>
+    player.hand.some((id) => isBasicPokemon(CARD_DB[id]) && CARD_DB[id].name === slot.card) ||
+    player.deck.some(
+      (target) =>
+        CARD_DB[target].name === slot.card &&
+        isBasicPokemon(CARD_DB[target]) &&
+        player.hand.some(
+          (id) =>
+            CARD_DB[id].subtypes?.includes('Item') &&
+            !(CARD_DB[id].name in DISCARD_COST) &&
+            canPlayTrainer(state, me, id) &&
+            canFetch(id, target),
+        ),
+    );
+  const spaceTaken = (id: string) =>
+    CARD_DB[id].name === 'Meowth ex' &&
+    state.phase === 'main' &&
+    slots.filter((slot) => slot.occupant === null && brought(slot)).length > roomAfter;
+  const needed = allowed.find(
+    (id) => abilityNeeded(state, me, plan, CARD_DB[id].name) && fits(id) && !spaceTaken(id),
+  );
   if (needed) return needed;
   // The early lead (Budew), when it would be retreated into this turn (`earlyLead.bench`).
   const lead = plan.earlyLead?.bench && player.active ? plan.earlyLead.card : undefined;
@@ -2367,6 +2389,22 @@ function arianaPlanned(state: GameState, me: PlayerId, plan: DeckStrategy | null
   return supporter === ariana ? ariana : null;
 }
 
+/** Whether this move is an Ability that draws for a discard from the hand (Trade). */
+function isTrade(state: GameState, me: PlayerId, action: Action): boolean {
+  if (action.type !== 'UseAbility') return false;
+  const { active, bench } = state.players[me];
+  const pokemon = action.target === 'active' ? active : bench[action.target];
+  const ability = pokemon?.card.abilities?.[action.abilityIndex];
+  return !!ability && /discard a card from your hand/i.test(ability.effect);
+}
+
+/** The Basic `basicToBench` puts down, when it fills a place of the plan's board. */
+function pieceToBench(state: GameState, me: PlayerId): string | undefined {
+  const plan = planFor(state, me);
+  const id = plan ? basicToBench(state, me) : undefined;
+  return id && boardWant(boardSlots(plan!, state, me), CARD_DB[id]) !== null ? id : undefined;
+}
+
 /**
  * The next Ability worth using, in the order of a turn: ones that search the deck (and any that do neither)
  * before ones that draw from it, so a draw sees the thinned deck; and a draw waits while a card that searches
@@ -2452,14 +2490,7 @@ function nextAbility(
     order.some((id) => CARD_DB[id].subtypes?.includes('Item') && searches(id)) ||
     (!!supporter && searches(supporter));
   // Trade (a draw that costs a discard) comes before any search: it also feeds the search's discards.
-  const trade = found.find((entry) => {
-    const at = entry.action.type === 'UseAbility' ? entry.action : null;
-    const pokemon = at && (at.target === 'active' ? player.active : player.bench[at.target]);
-    return (
-      !!pokemon &&
-      /discard a card from your hand/i.test(pokemon.card.abilities![at.abilityIndex].effect)
-    );
-  });
+  const trade = found.find((entry) => isTrade(state, me, entry.action));
   if (trade) return trade.action;
   // The user: Crispin waits for Flip the Script (see `accelerateBeforeDraw`).
   const flip = found.find((entry) => {
@@ -3162,6 +3193,16 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // Use any Ability that is available (they are free: using one does not end the turn). A draw waits for
   // the searches still to play; the one before the attack leaves that out.
   const ability = nextAbility(state, me, plan);
+  // A board piece goes down before Trade draws: the Knock Out lines its discard is judged by then see it there
+  // (zry-s0 game 15, turn 4: N's Zekrom still in hand, so no line, and Trade threw away the Energy's Janine).
+  const piece =
+    ability?.type === 'UseAbility' && isTrade(state, me, ability) ? pieceToBench(state, me) : undefined;
+  if (piece)
+    return because('a board piece before Trade (pieceToBench)', {
+      type: 'PlayBasicToBench',
+      player: me,
+      cardId: piece,
+    } as Action);
   if (ability) return because('Ability (nextAbility)', ability);
 
   // The Stadium's effect, when there is one the bot can use (Community Center after a Supporter).
