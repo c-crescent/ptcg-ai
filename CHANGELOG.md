@@ -4,6 +4,12 @@ What's new in each version of the game. Newest changes are at the top.
 
 ## [Unreleased]
 
+### Improved
+
+- **The bot thinks ahead.** Before it promotes a Pokémon, attaches its Energy, attacks or ends its turn, the bot now plays out
+  your likely reply and changes its mind when another move clearly holds up better. It can take up to about 3 seconds over a
+  move.
+
 ## [0.3.0] - 2026-12-07
 
 ### New

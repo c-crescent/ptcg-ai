@@ -13,7 +13,7 @@ import {
 import type { CardDef, GameState } from '../engine/types';
 import { setSwitches } from './exp';
 import { afterReply, allowed, better, optionsAt } from './lookahead';
-import { withinTime } from './rollout';
+import { asLiveGame } from './rollout';
 
 const plain = (name: string, hp: number, damage: number): CardDef => ({
   ...CARD_LIST.find((c) => c.supertype === 'Pokemon' && c.subtypes?.includes('Basic'))!,
@@ -100,16 +100,18 @@ describe('reply look-ahead', () => {
     const before = setSwitches(['replyLookahead']);
     try {
       const state = promoting();
-      expect(withinTime(0, () => afterReply(state, 'bot', frail))).toBe(frail);
+      expect(asLiveGame(0, () => afterReply(state, 'bot', frail))).toBe(frail);
       expect(afterReply(state, 'bot', frail)).toEqual({ ...frail, benchIndex: 2 });
     } finally {
       setSwitches(before);
     }
   });
-  it('does nothing with the switch off', () => {
+  it('runs in a live game with the switch off, and in nothing else', () => {
     const before = setSwitches([]);
     try {
       const state = promoting();
+      const live = asLiveGame(60_000, () => afterReply(state, 'bot', frail));
+      expect(live).toEqual({ ...frail, benchIndex: 2 });
       expect(afterReply(state, 'bot', frail)).toBe(frail);
     } finally {
       setSwitches(before);

@@ -1,6 +1,6 @@
 # The reply look-ahead (2026-12-22)
 
-`src/ai/lookahead.ts`, behind the `replyLookahead` switch. The owner's goal: generic improvements through look-ahead,
+`src/ai/lookahead.ts`: on in live games (owner, 2026-12-22), and behind the `replyLookahead` switch in self-play. The owner's goal: generic improvements through look-ahead,
 judged on few games; a little slower in play is fine, too slow for testing is not.
 
 The first version asked good questions but cost about 40 s a game (a plain game takes 0.7 s), so it could only be read,
@@ -61,7 +61,7 @@ A game takes about 1.5 to 6 s of computing with one side using it (a plain game 
 sides before. 60 games on 4 threads: 88 s, 24 s plain. What is left is mostly the Knock Out search (`bestLine`).
 
 In 30 games between all 15 decks, 52 of about 3,400 moves took over a second and the slowest 8 s (three games at a time on
-the machine). A live game therefore has a limit of 3 s (`withinTime` in `bot.worker.ts`): when it is up, the usual play
+the machine). A live game therefore has a limit of 3 s (`asLiveGame` in `bot.worker.ts`): when it is up, the usual play
 stands. Self-play has no limit, so its games stay the same on every machine.
 
 ## What it is worth
@@ -120,6 +120,18 @@ Excadrill), and leaves Rare Candy and Special Red Card unplayed.
 - **Asking at the start of the turn** about the first move: 35 questions, negative.
 - **Remembering the usual play** between questions of one turn: no faster, the position has changed by then.
 
+## Live games and self-play
+
+The live bot always looks ahead. Self-play doesn't unless the switch is on: with one side using it a batch takes about 6
+times as long (4 to 9 by matchup). Left out are also the puzzles, the tournament's other matches (only their result shows)
+and the fallback on the main thread, which it would freeze.
+
+So self-play measures a slightly weaker bot than the one the owner plays. Comparing two versions should mostly hold: the
+look-ahead changed who won in 92 of the 1,200 games above. A rule for the plays it corrects (promotions, Trainers before an
+attack, the Energy or the end of the turn) can gain in self-play and add little live. Hence the confirmation run: a winner is
+played once more with `replyLookahead` on for both sides, in the baseline and the variant (CLAUDE.md, "Experiment
+switches").
+
 ## Working with it
 
 ```bash
@@ -130,5 +142,5 @@ EXP=replyLookahead PAR_SIDE=subject PAR_DECK="Mega Lucario" PAR_OPP="Dragapult" 
 node scripts/audit.mjs la
 ```
 
-`PAR_SIDE=subject` matters here: with the look-ahead on for both sides, the win rate only shows which deck gains more by it.
-It works for the tune GUI too (`PAR_SIDE=subject npm run tune-gui`).
+That measures the look-ahead itself, so `PAR_SIDE=subject` matters: with the look-ahead on for both sides, the win rate only shows which deck gains more by it.
+It works for the tune GUI too (`PAR_SIDE=subject npm run tune-gui`). The confirmation run is the other way round: both sides.

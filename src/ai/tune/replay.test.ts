@@ -3,11 +3,12 @@ import { applyAction, createInitialState, type Action } from '../../engine/actio
 import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, chooseAction } from '../bot';
+import { asLiveGame } from '../rollout';
 import { env } from './env';
 
 /**
  * Plays back an exported game (see scripts/replay.mjs, which passes the log's `Replay:` line as REPLAY_JSON) up to
- * the start of turn REPLAY_TURN, prints the position, then lets the current bot play that turn (REPLAY_PLAY=1, the
+ * the start of turn REPLAY_TURN, prints the position, then lets the current bot, as it plays live, play that turn (REPLAY_PLAY=1, the
  * default) so a fix can be checked against the exact game. Not part of `npm test`.
  */
 interface Replay {
@@ -79,7 +80,8 @@ it.skipIf(!env.REPLAY_JSON)('replay', () => {
     for (let step = 0; step < 400 && state.turnNumber < until && state.phase !== 'game-over'; step += 1) {
       if (step > 0 && state.phase === 'main' && out[out.length - 1]?.startsWith('  ' + state.turn) === false && /Promote|Attack|ResolveConfirm/.test(out[out.length - 1] ?? '') === false) { /* noop */ }
       const acting = actingPlayer(state);
-      const action = chooseAction(state, acting);
+      // (As in the game it was exported from, but with no time limit.)
+      const action = asLiveGame(Infinity, () => chooseAction(state, acting));
       const next = applyAction(state, action);
       if (next.turnNumber !== state.turnNumber) out.push(`  --- turn ${next.turnNumber} ---`, board(next));
       out.push(`  ${acting}: ${describe(action)}${next === state ? '  (rejected)' : ''}${env.HANDS ? '   hand=[' + next.players[acting].hand.map(name).join(', ') + ']' : ''}`);

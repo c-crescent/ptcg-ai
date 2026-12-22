@@ -41,21 +41,27 @@ export function asRollout<T>(fn: () => T): T {
  */
 export const inRollout = (): boolean => depth > 0;
 
+let live = false;
 let stopAt = Infinity;
 
 /**
- * Runs `fn` with a time limit on the bot's look-ahead: once `ms` are over it stops and the usual play stands. For live
- * games only, where a player waits; self-play has no limit, so a run plays the same on every machine.
+ * Runs `fn` as the bot of a live game: it uses the reply look-ahead (lookahead.ts) whatever the `replyLookahead` switch
+ * says, for `ms` at most; when they are over the usual play stands. Self-play leaves the look-ahead to the switch (it
+ * makes a batch about 6 times slower), and has no limit, so a run plays the same on every machine.
  */
-export function withinTime<T>(ms: number, fn: () => T): T {
-  const before = stopAt;
+export function asLiveGame<T>(ms: number, fn: () => T): T {
+  const before = { live, stopAt };
+  live = true;
   stopAt = performance.now() + ms;
   try {
     return fn();
   } finally {
-    stopAt = before;
+    ({ live, stopAt } = before);
   }
 }
 
-/** Whether the look-ahead has used up its time (see `withinTime`). */
+/** Whether the move being decided is for a live game (see `asLiveGame`). */
+export const inLiveGame = (): boolean => live;
+
+/** Whether the look-ahead has used up its time (see `asLiveGame`). */
 export const outOfTime = (): boolean => stopAt !== Infinity && performance.now() >= stopAt;

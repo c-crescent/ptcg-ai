@@ -9,14 +9,14 @@ import { exp } from './exp';
 import { isTurnDecision, legalMoves } from './legalMoves';
 import { mayEvolve, mayUseAbility } from './moves';
 import { planFor, reservations } from './plan';
-import { asRollout, determinize, outOfTime } from './rollout';
+import { asRollout, determinize, inLiveGame, outOfTime } from './rollout';
 import { trainerPriority, usableAttacks } from './situation';
 import { note, quiet } from './why';
 
 /**
- * Looking at the opponent's reply before committing (the `replyLookahead` switch), for the decisions whose cost shows
- * only on their turn: who is promoted, and, before the turn's Energy goes on and before the turn ends, whether another
- * move the plan allows would leave a better position. Each option is played on by the greedy bot for both sides until
+ * Looking at the opponent's reply before committing, for the decisions whose cost shows only on their turn: who is
+ * promoted, and, before the turn's Energy goes on and before the turn ends, whether another move the plan allows would
+ * leave a better position. On in live games (`asLiveGame`), and in self-play with the `replyLookahead` switch. Each option is played on by the greedy bot for both sides until
  * their reply is over, on guesses at the hidden cards (never their real hand), the same guesses for every option.
  *
  * The usual play stands unless another one is never worse on any guess, gains win chance (the learned eval) and wins
@@ -31,7 +31,7 @@ import { note, quiet } from './why';
  *    after that at the first guess it does worse on.
  *  - A rollout stops when their reply ends. Playing my next turn too took half as long again and told less.
  *  - The bot's own look-aheads are off inside a rollout (`inRollout`).
- * A live game also has a time limit (`withinTime`, set in bot.worker.ts): the usual play stands when it is up.
+ * A live game also has a time limit (`asLiveGame`, set in bot.worker.ts): the usual play stands when it is up.
  */
 
 /** Guesses at the reply, and after how many of them an option has to look promising to go on. */
@@ -208,7 +208,7 @@ interface End {
   theirs: number;
 }
 
-/** Thrown when a live game's time for the look-ahead is up (`withinTime`). */
+/** Thrown when a live game's time for the look-ahead is up (`asLiveGame`). */
 class OutOfTime extends Error {}
 
 const prizesTaken = (s: GameState, p: PlayerId) => 6 - s.players[p].prizes.length;
@@ -328,8 +328,8 @@ export function better(
 /** The usual play, or a better one when their reply speaks clearly against it. */
 export function afterReply(state: GameState, me: PlayerId, usual: Action): Action {
   if (!ASKED.has(usual.type) || state.phase === 'setup') return usual;
-  // Look at the opponent's reply before promoting, attaching the turn's Energy or ending the turn
-  if (!exp('replyLookahead')) return usual;
+  // The live bot's reply look-ahead, in self-play too: Always on (both sides) to confirm a winner; about 6x slower a side
+  if (!inLiveGame() && !exp('replyLookahead')) return usual;
   const options = optionsAt(state, me, usual);
   let found: ReturnType<typeof better>;
   try {

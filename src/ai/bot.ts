@@ -2380,8 +2380,8 @@ function chainsAction(state: GameState, me: PlayerId, benchIndex: number): Actio
 /**
  * Greedy bot. Attacking ends the turn, so it develops first (evolve, use Abilities, attach Energy,
  * bench Basics, play Trainers), then attacks with the affordable attack that does the most, otherwise passes.
- * Deterministic given the state. `chooseAction` is what plays: the greedy move, or with the `replyLookahead` switch a
- * better one for a few decisions (lookahead.ts).
+ * Deterministic given the state. `chooseAction` is what plays: the greedy move, or in a live game (and in self-play with
+ * the `replyLookahead` switch) a better one for a few decisions (lookahead.ts).
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
   return afterReply(state, me, greedyAction(state, me));
