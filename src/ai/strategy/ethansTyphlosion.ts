@@ -1,4 +1,3 @@
-import { exp } from '../exp';
 import type { Condition, DeckStrategy } from './types';
 
 const CYNDAQUIL = "Ethan's Cyndaquil";
@@ -29,6 +28,30 @@ const behindTwo: Condition = {
   any: [2, 3, 4, 5, 6].map((n) => ({
     all: [{ prizesLeft: { min: n } }, { prizesLeft: { max: n - 2 }, of: 'opponent' }],
   })),
+};
+
+/**
+ * A Quilava is in hand, or something can still bring one: a search in hand with one in the deck, a recovery card in hand
+ * with one in the discard pile, or a draw Ability not used yet this turn (it is used first, then this is asked again).
+ */
+const quilavaInReach: Condition = {
+  any: [
+    { count: QUILAVA, in: 'hand' },
+    {
+      all: [
+        { count: QUILAVA, in: 'deck' },
+        { count: [ADVENTURE, 'Poké Pad', 'Ultra Ball', 'Secret Box'], in: 'hand' },
+      ],
+    },
+    {
+      all: [
+        { count: QUILAVA, in: 'discard' },
+        { count: ['Night Stretcher', "Lana's Aid"], in: 'hand' },
+      ],
+    },
+    { abilityReady: 'Drakloak' },
+    { abilityReady: 'Fezandipiti ex' },
+  ],
 };
 
 /**
@@ -170,15 +193,9 @@ export const ethansTyphlosion: DeckStrategy = {
           { count: QUILAVA, in: 'play' },
           { count: TYPHLOSION, in: 'play' },
           { all: [behindTwo, { canKnockOut: 'active' }] },
-          // No Quilava in hand and nothing in hand to find one: Rare Candy and Typhlosion sat in hand all game while 70 HP
-          // Basics fell one by one (Mega Lucario games 10, 11, 38).
-          {
-            all: [
-              { count: [QUILAVA, ADVENTURE, 'Poké Pad', 'Ultra Ball'], in: 'hand', max: 0 },
-              // Rare Candy for the 1st Typhlosion too when the hand has no way to a Quilava (against the owner's rule)
-              { exp: () => exp('typhCandyNoQuilava') },
-            ],
-          },
+          // The owner (2026-12-22): the 1st Typhlosion too, when no Quilava can be had (see `quilavaInReach`). Rare Candy
+          // and Typhlosion sat in hand all game while 70 HP Basics fell one by one (Mega Lucario games 10, 11, 38).
+          { not: quilavaInReach },
         ],
       },
     },

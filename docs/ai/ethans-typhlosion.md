@@ -75,6 +75,7 @@ Status: the plan is `src/ai/strategy/ethansTyphlosion.ts` (see "What was built")
   Adventure in hand).
 - **Rare Candy early ("behind on tempo")**: only when the Typhlosion it makes can Knock Out the opposing Active
   with Buddy Blast this turn, and the opponent has 2 or more fewer Prize cards left than we do.
+  Also for the 1st Typhlosion when no Quilava can be had (added 2026-12-22).
 
 ## What was built (2026-12-15)
 
@@ -176,7 +177,7 @@ The fixes were measured together, not one by one. Each has a puzzle:
 | Fezandipiti ex sat in hand through three Knock Outs (Lucario game 18): the general rule wants a hand of 3 or fewer | `flipWithAnyHand` in the plan (the owner's rule: bench it the turn after a Knock Out). Flip the Script used 32 → 42 times in the 80 games. Puzzle `ty-flip-the-script` | yes |
 | Fezandipiti ex benched next to a lone Active with the opponent at 2 Prizes and 2 Poffin in hand, then gusted for the game (Lucario games 7, 22) | `lastPrizesCanWait` (shared): another Basic or a Poffin fills the Bench first. Puzzle `ty-no-fez-at-two` | yes |
 | Poké Pad and 2 Ultra Ball held for 4 turns for a Typhlosion with nothing to evolve from, a Dreepy waiting for Drakloak (Lucario game 30) | `tutorToPlayNow` (shared): the search takes the draw or search evolution that comes down now. Puzzle `ty-pad-for-drakloak` | yes |
-| Rare Candy and Typhlosion in hand all game with no way to a Quilava, while Solrock took 70 HP Basics one by one (Lucario games 10, 11, 38). The owner's Rare Candy rule forbids the play | Switch `typhCandyNoQuilava`, off: Rare Candy for the 1st Typhlosion when the hand has no Quilava, Adventure, Poké Pad or Ultra Ball | open: 8 changed plays in 80 games, audit +0.3 ±0.3 (Lucario) and +1.6 ±1.6 (Excadrill), no game flipped; the owner decides |
+| Rare Candy and Typhlosion in hand all game with no way to a Quilava, while Solrock took 70 HP Basics one by one (Lucario games 10, 11, 38). The Rare Candy rule forbade the play | Default since the owner's ruling (2026-12-22): Rare Candy for the 1st Typhlosion when no Quilava can be had (`quilavaInReach`): none in hand, no search in hand with one in the deck, no recovery card with one in the discard pile, no Drakloak or Fezandipiti ex draw left this turn | yes: as a switch with a looser check, audit +0.3 ±0.3 (Lucario) and +1.6 ±1.6 (Excadrill); as built, no result changed in 40 paired games of each |
 
 Not checked: the shared fixes against other decks' matchups (only the tests and puzzles), and the look-ahead run.
 

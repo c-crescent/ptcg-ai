@@ -51,4 +51,36 @@ describe("Ethan's Typhlosion", () => {
     expect(names.filter((n) => n === 'Fire Energy').length).toBeLessThanOrEqual(1);
     expect(names).toContain("Ethan's Cyndaquil");
   });
+
+  it('plays Rare Candy for the 1st Typhlosion only when no Quilava can be had', () => {
+    const CANDY = ["Ethan's Typhlosion", 'Rare Candy'];
+    /** Whether the turn plays Rare Candy with no Quilava in play; `gone` moves every Quilava from the deck to the discard pile. */
+    const candies = (extra: string[], { gone = false } = {}) => {
+      // (Two Cyndaquil: with one, Poké Pad takes the second first, and then Rare Candy is right.)
+      const bench = ["Ethan's Cyndaquil", "Ethan's Cyndaquil"];
+      let state = game('Victini', bench, [...CANDY, ...extra]);
+      if (gone) {
+        const side = state.players.bot;
+        const quilava = named("Ethan's Quilava");
+        side.discard.push(...side.deck.filter((id) => id === quilava));
+        side.deck = side.deck.filter((id) => id !== quilava);
+      }
+      for (let i = 0; i < 40 && state.turn === 'bot' && state.phase === 'main'; i += 1) {
+        const action = chooseAction(state, 'bot');
+        if (action.type === 'UseTrainer' && action.cardId === named('Rare Candy')) {
+          return !state.players.bot.bench.some((p) => p.card.name === "Ethan's Quilava");
+        }
+        if (action.type === 'EndTurn' || action.type === 'Attack') return false;
+        const next = applyAction(state, action);
+        expect(next, JSON.stringify(action)).not.toBe(state);
+        state = next;
+      }
+      return false;
+    };
+    expect(candies([]), 'nothing finds one').toBe(true);
+    expect(candies(["Ethan's Quilava"]), 'one in hand').toBe(false);
+    expect(candies(['Poké Pad']), 'a search, one in the deck').toBe(false);
+    expect(candies(['Poké Pad'], { gone: true }), 'a search, none in the deck').toBe(true);
+    expect(candies(["Lana's Aid"], { gone: true }), 'a recovery, one in the discard pile').toBe(false);
+  });
 });
