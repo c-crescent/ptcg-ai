@@ -11,8 +11,8 @@ import { actionText, gameDecks, optionsFor, seating } from './gameReplay';
  * the hidden cards. A game's gain is the sum over its changed plays of (win rate after the new move - after the old one).
  *
  * The mean of that sum over games is the win rate the switches add against the plain bot (the performance difference
- * lemma: the new player's games, each of its moves priced by the old player's play), so 60 games with 12 playouts per
- * change had about the error of 300 paired games (±2 to ±4 points), and show which plays gained and which lost.
+ * lemma: the new player's games, each of its moves priced by the old player's play), so a few dozen games show which plays
+ * gained and which lost. The total is rougher than 300 paired games (60 games: ±2 to ±4 points for replyLookahead).
  * It holds when only the subject had the switches (PAR_SIDE=subject). Run by scripts/audit.mjs.
  */
 

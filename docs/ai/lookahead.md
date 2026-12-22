@@ -66,6 +66,20 @@ stands. Self-play has no limit, so its games stay the same on every machine.
 
 ## What it is worth
 
+**300 paired games per matchup** (fresh seeds 20000-20299, the switch on for the first deck only, asked for by the owner):
+
+| Matchup | Without | With | Difference | won→lost / lost→won |
+|---|---|---|---|---|
+| Mega Lucario vs Mega Excadrill | 67.3 | 70.7 | +3.3 ± 1.6 | 7 / 17 |
+| Mega Excadrill vs Mega Lucario | 30.7 | 34.7 | +4.0 ± 1.2 | 1 / 13 |
+| Alakazam Dudunsparce vs Mega Excadrill | 55.0 | 60.0 | +5.0 ± 1.7 | 6 / 21 |
+| Alakazam Dudunsparce vs Mega Lucario | 59.7 | 66.7 | +7.0 ± 1.7 | 3 / 24 |
+| **Average** | | | **+4.8 ± 0.8** | 17 / 75 |
+
+The four runs with the switch on took 102 to 224 s on 4 threads, against 24 to 32 s without.
+
+The audit that came before it, with few games, got the direction right and the sizes only roughly:
+
 Audited on 60 fresh games (seeds 4000-4009, 10 for each matchup, the switch on for the first deck only):
 **+8.1 ± 3.7 points of win rate per game**, 19 plays changed. An earlier build with the Energy and Bench questions still in
 it had +4.4 ± 2.0 on 60 other games.
@@ -91,7 +105,7 @@ it had +4.4 ± 2.0 on 60 other games.
 Read this with care: it is one small sample, and most of the average comes from Alakazam Dudunsparce, the deck whose plain
 rules leave the most to fix. For the decks with the most tuning the gain is small, as is their number of changed plays (an
 earlier build gained +0.8 ± 0.7 on 40 games between Mega Lucario and Mega Excadrill). The gain is also measured with the plain
-bot playing the games out, so 300 paired games are the real check, and are affordable now.
+bot playing the games out, so the 300 paired games above are the real check.
 
 ## Leads for plain rules
 
