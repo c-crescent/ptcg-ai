@@ -15,6 +15,10 @@ import {
   TRANSCEIVER,
   transceiverPick,
   unstick,
+  idleGiovanni,
+  krowFinish,
+  krowPick,
+  factoryDraws,
   waitsForAriana,
   benchedEnergy,
   porygonFinish,
@@ -654,6 +658,14 @@ export function chooseSearchAction(
   }
   const toPorygon = porygonPick(state, me, search.source);
   if (toPorygon !== null) return { type: 'ResolveSearch', player: me, picks: [toPorygon] };
+  const toKrow = krowPick(state, me, search.source);
+  if (toKrow !== null) {
+    return because<Action>(`search ${search.source}: on the way to Honchkrow (krowPick)`, {
+      type: 'ResolveSearch',
+      player: me,
+      picks: [toKrow],
+    });
+  }
   if (search.source === TRANSCEIVER) {
     const index = transceiverPick(state, me);
     if (index !== null) return { type: 'ResolveSearch', player: me, picks: [index] };
@@ -2065,6 +2077,37 @@ function findsNothing(
   });
 }
 
+/** Proton with no Basic the bot would take is a card for Rocket Feathers, unless his play is what the Factory draws for. */
+function emptyProton(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  cardId: string,
+): boolean {
+  if (plan?.deck !== "Rocket's Honchkrow" || CARD_DB[cardId].name !== "Team Rocket's Proton")
+    return false;
+  if (factoryDraws(state, me)) return false;
+  const played = applyAction(state, { type: 'UseTrainer', player: me, cardId });
+  if (!played.pendingSearch) return false;
+  const picked = quiet(() => chooseSearchAction(played, me));
+  return picked?.type === 'ResolveSearch' && picked.picks.length === 0;
+}
+
+/** Paying for this search (Ultra Ball) would discard what the turn's Knock Out needs (Rocket Feathers' Supporters). */
+function costsKnockOut(state: GameState, me: PlayerId, cardId: string): boolean {
+  if (!(CARD_DB[cardId].name in DISCARD_COST)) return false;
+  const now = bestLine(state, me)?.prizes ?? 0;
+  if (now === 0) return false;
+  let after = applyAction(state, { type: 'UseTrainer', player: me, cardId });
+  if (after === state) return false;
+  for (let i = 0; i < 3 && (after.pendingChoice || after.pendingSearch); i += 1) {
+    const action = quiet(() => chooseChoiceAction(after, me) ?? chooseSearchAction(after, me));
+    if (!action) break;
+    after = applyAction(after, action);
+  }
+  return (bestLine(after, me)?.prizes ?? 0) < now;
+}
+
 /**
  * This Item's discard cost (Ultra Ball, Secret Box) would take an Energy while the turn's attachment is still to
  * make: the Energy goes on first (slk-hon-ball game 22, turn 1: Secret Box threw away the Psychic and the Telepathic,
@@ -2155,6 +2198,8 @@ function playableTrainers(
       return false;
     }
     if (findsNothing(state, me, plan, id)) return false;
+    if (emptyProton(state, me, plan, id)) return false;
+    if (costsKnockOut(state, me, id)) return false;
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
       (CARD_DB[id].name in TRAINER_EFFECTS &&
@@ -2792,6 +2837,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const finish = porygonFinish(state, me);
   if (finish) return because('Porygon finish (porygonFinish)', finish);
 
+  const krow = krowFinish(state, me);
+  if (krow) return because('Honchkrow by Petrel and Poke Pad (krowFinish)', krow);
+
   const stick = arianaPlanned(state, me, plan) ? null : rotoStickFirst(state, me);
   if (stick) return because('Roto-Stick first (rotoStickFirst)', stick);
 
@@ -3194,6 +3242,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
       beforeLeaving(state, me, { type: 'UseTrainer', player: me, cardId: trainer }),
     );
   }
+
+  const spare = idleGiovanni(state, me);
+  if (spare) return because('Giovanni with nothing else to play (idleGiovanni)', spare);
 
   // Nothing is left to wait for: a draw that was held back goes before the attack.
   const held = nextAbility(state, me, plan, { gated: false });

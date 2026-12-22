@@ -123,7 +123,14 @@ function work(state: GameState, me: PlayerId, plan: DeckStrategy | null): Need |
     !state.turnFlags.supporterPlayed &&
     gustTarget({ ...state, pendingChoice: null, pendingSearch: null }, me) !== null
   ) {
-    const gust = missing('gust', (id) => isSupporter(id) && purposesOf(id).includes('gust'));
+    const gust = missing(
+      'gust',
+      (id) =>
+        isSupporter(id) &&
+        purposesOf(id).includes('gust') &&
+        // Giovanni moves our Active too, so the Active's gust is not his
+        CARD_DB[id].name !== "Team Rocket's Giovanni",
+    );
     if (gust) return gust;
   }
 

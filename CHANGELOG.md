@@ -15,6 +15,8 @@ What's new in each version of the game. Newest changes are at the top.
   could have used that turn.
 - **Ethan's Typhlosion.** The bot finds its Energy sooner, draws with Fezandipiti ex after each Knock Out, and no longer benches
   it when it would hand you your last 2 Prizes while something safer can fill the Bench.
+- **Rocket's Honchkrow.** The bot goes and gets a Honchkrow with Team Rocket's Petrel and Poké Pad when it can attack that same
+  turn, draws with Ariana before it switches with Giovanni, and no longer throws away the Supporters its attack needs.
 - **Last stand.** With one Pokémon left that is about to be Knocked Out, the bot uses Boss's Orders to buy a turn instead of
   passing.
 

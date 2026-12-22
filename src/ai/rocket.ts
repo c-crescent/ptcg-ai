@@ -198,6 +198,7 @@ export function rotoStickFirst(state: GameState, me: PlayerId): Action | null {
   return worth(lucky, me) > worth(state, me) ? { type: 'UseTrainer', player: me, cardId } : null;
 }
 
+const HONCHKROW = "Team Rocket's Honchkrow";
 const PORYGON = "Team Rocket's Porygon";
 const PORYGON2 = "Team Rocket's Porygon2";
 const PETREL = "Team Rocket's Petrel";
@@ -323,6 +324,93 @@ export function porygonPick(state: GameState, me: PlayerId, source: string): num
   return better || factoryGamble(route, me) ? index : null;
 }
 
+/** A Trainer from the hand played to take the first `wanted` card of the deck, on top of the moves so far, or null. */
+function fetched(from: Reached, me: PlayerId, trainer: string, wanted: string): Reached | null {
+  const { hand } = from.state.players[me];
+  const cardId = hand.find(
+    (id) => CARD_DB[id].name === trainer && canPlayTrainer(from.state, me, id),
+  );
+  if (!cardId) return null;
+  const play: Action = { type: 'UseTrainer', player: me, cardId };
+  const asked = after(from.state, play);
+  const index = asked?.players[me].deck.findIndex((id) => CARD_DB[id].name === wanted) ?? -1;
+  if (!asked || index < 0) return null;
+  const pick: Action = { type: 'ResolveSearch', player: me, picks: [index] };
+  const next = after(asked, pick);
+  return next && { state: next, steps: [...from.steps, play, pick] };
+}
+
+/** The damage the Active does now to their Active. */
+const hitNow = (state: GameState, me: PlayerId): number =>
+  Math.max(
+    0,
+    ...usableAttacks(state, me).map((entry) => estimateAttackDamage(state, me, entry, 'active')),
+  );
+
+/**
+ * With an Active Murkrow, Energy for it and no Honchkrow in hand: Petrel (from the hand, or by Transceiver) for the
+ * Poke Pad that finds one, evolved and charged. The moves, and the position after them.
+ */
+function krowRoute(state: GameState, me: PlayerId): Reached | null {
+  if (planFor(state, me)?.deck !== "Rocket's Honchkrow") return null;
+  const { active, hand, deck } = state.players[me];
+  const held = (name: string) => hand.some((id) => CARD_DB[id].name === name);
+  if (active?.card.name !== MURKROW || held(HONCHKROW) || deck.length < RESERVE + 3) return null;
+  // (An empty Bench takes the Pad's find for a Basic, see `refillPick`.)
+  if (state.players[me].bench.length === 0 && !hand.some(isBasic)) return null;
+  const energy = lastingFirst(hand).find((id) => CARD_DB[id].supertype === 'Energy');
+  if (active.energyCards.length === 0 && (!energy || state.turnFlags.energyAttached)) return null;
+  const start: Reached = { state, steps: [] };
+  let at: Reached | null = start;
+  if (!held('Poké Pad')) {
+    at = held(PETREL) ? start : fetched(start, me, TRANSCEIVER, PETREL);
+    at = at && fetched(at, me, PETREL, 'Poké Pad');
+  }
+  at = at && fetched(at, me, 'Poké Pad', HONCHKROW);
+  const cardId = at?.state.players[me].hand.find((id) => CARD_DB[id].name === HONCHKROW);
+  if (!at || !cardId) return null;
+  const evolve: Action = { type: 'Evolve', player: me, cardId, target: 'active' };
+  const evolved = after(at.state, evolve);
+  if (!evolved) return null;
+  const steps = [...at.steps, evolve];
+  if (active.energyCards.length > 0) return { state: evolved, steps };
+  const attach: Action = { type: 'AttachEnergy', player: me, cardId: energy!, target: 'active' };
+  const charged = after(evolved, attach);
+  return charged && { state: charged, steps: [...steps, attach] };
+}
+
+/** That route takes more than the Knock Out search finds, or hits for two Supporters or more on a turn with no attack. */
+function krowPays(route: Reached, state: GameState, me: PlayerId): boolean {
+  const now = worth(state, me);
+  return (
+    worth(route.state, me) > now ||
+    (now === 0 && hitNow(state, me) === 0 && hitNow(route.state, me) >= 120)
+  );
+}
+
+/** The next move toward a Honchkrow that attacks this turn (see `krowRoute`). */
+export function krowFinish(state: GameState, me: PlayerId): Action | null {
+  if (state.phase !== 'main' || state.turn !== me || state.turnNumber === 1) return null;
+  const route = krowRoute(state, me);
+  return route && krowPays(route, state, me) ? route.steps[0] : null;
+}
+
+/** Transceiver's, Petrel's or the Poke Pad's pick on that route: its place in the deck, or null. */
+export function krowPick(state: GameState, me: PlayerId, source: string): number | null {
+  const next = { [TRANSCEIVER]: PETREL, [PETREL]: 'Poké Pad', 'Poké Pad': HONCHKROW }[source];
+  if (!next) return null;
+  const index = state.players[me].deck.findIndex((id) => CARD_DB[id].name === next);
+  if (index < 0) return null;
+  const taken = after(state, { type: 'ResolveSearch', player: me, picks: [index] });
+  if (!taken || source === 'Poké Pad') return null; // (The Pad takes the Honchkrow the turn waits on anyway.)
+  const route = krowRoute(taken, me);
+  if (!route || !krowPays(route, taken, me)) return null;
+  // (Transceiver: only when no Supporter it could take makes a Knock Out of its own.)
+  if (source === TRANSCEIVER && transceiverPick(state, me) !== null && worth(route.state, me) === 0)
+    return null;
+  return index;
+}
+
 /** Lower is better to leave in the opponent's Active Spot: unable to attack, then unable to retreat. */
 function threatening(state: GameState, owner: PlayerId, pokemon: PokemonInPlay): number {
   const energy = energyOn(state, pokemon).length;
@@ -389,9 +477,53 @@ export function unstick(state: GameState, me: PlayerId): Action | null {
   if (!/^Team Rocket's (Porygon|Articuno)/.test(active.card.name)) return null;
   if (state.turnFlags.retreated || active.energyCards.length > 0) return null;
   if (veiled(state, me, active)) return null;
+  if (drawsFirst(state, me)) return null;
   return bench.some((p) => p.card.name === "Team Rocket's Honchkrow")
     ? { type: 'UseTrainer', player: me, cardId }
     : null;
+}
+
+const ARIANA = "Team Rocket's Ariana";
+
+/**
+ * Ariana goes before a Giovanni that only brings up a Honchkrow with no Energy to attack with: she may draw it, and
+ * the bare Honchkrow only falls instead.
+ */
+function drawsFirst(state: GameState, me: PlayerId): boolean {
+  const { bench, hand } = state.players[me];
+  const energy =
+    !state.turnFlags.energyAttached && hand.some((id) => CARD_DB[id].supertype === 'Energy');
+  const armed = bench.some((p) => p.card.name.endsWith('Honchkrow') && p.energyCards.length > 0);
+  if (energy || armed || hand.length > 7) return false;
+  const ariana = hand.find((id) => CARD_DB[id].name === ARIANA && canPlayTrainer(state, me, id));
+  if (!ariana || drainsDeck(state, me, { type: 'UseTrainer', player: me, cardId: ariana }))
+    return false;
+  return true;
+}
+
+/** Team Rocket's Factory draws 2 for a Rocket Supporter played now: it is in play, or in hand to be played. */
+export function factoryDraws(state: GameState, me: PlayerId): boolean {
+  if (state.stadium && CARD_DB[state.stadium].name === FACTORY) return true;
+  return state.players[me].hand.some(
+    (id) => CARD_DB[id].name === FACTORY && canPlayTrainer(state, me, id),
+  );
+}
+
+/**
+ * With no Supporter left to play and no attack, Giovanni still draws 2 through the Factory, and their Active has to come
+ * back: better than ending the turn with him in hand.
+ */
+export function idleGiovanni(state: GameState, me: PlayerId): Action | null {
+  if (planFor(state, me)?.deck !== "Rocket's Honchkrow") return null;
+  const cardId = giovanniInHand(state, me);
+  if (!cardId || state.players[me].bench.length === 0) return null;
+  if (state.players[other(me)].bench.length === 0 || !factoryDraws(state, me)) return null;
+  if (state.players[me].deck.length < RESERVE + 2) return null;
+  if (
+    usableAttacks(state, me).some((entry) => estimateAttackDamage(state, me, entry, 'active') > 0)
+  )
+    return null;
+  return { type: 'UseTrainer', player: me, cardId };
 }
 
 /**
