@@ -72,6 +72,10 @@ Agents do the rest: adding switches, keeping their comments accurate, reading re
 - `docs/rules/rulebook-summary.md`: summary of the rules. `asc_rulebook_en.pdf` is the full rulebook (git-ignored, local only).
 - `docs/reference/tcgmasters-card-list.tsv`: the card list `npm run fetch-cards` reads.
 
+## Git
+
+Work on `main` only (owner rule, 2026-12-22): commit and push there, even when a session's setup names another branch. Don't create feature branches or pull requests unless the owner asks.
+
 ## Notes
 
 - Strict TS with `noUnusedLocals` and `noUnusedParameters`: unused names fail the build.
