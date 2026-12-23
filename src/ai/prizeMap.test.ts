@@ -12,7 +12,6 @@ import {
 import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { actingPlayer, chooseAction, chooseChoiceAction, choosePromotion } from './bot';
 import { applyAction } from '../engine/actions';
-import { setSwitches } from './exp';
 import { bestLine, lineMove, routeChoice } from './koPlan';
 import { abilityNeeded, mayBench } from './needs';
 import { unseenCards } from './knowledge';
@@ -167,7 +166,7 @@ describe('prize map', () => {
     expect(prizeRoute(placed, 'bot').targets).toHaveLength(3);
   });
 
-  it('plans the turns to the win: damage on a 3-Prize Pokemon over a 1-Prize Knock Out (routeTurns)', () => {
+  it('plans the turns to the win: damage on a 3-Prize Pokemon over a 1-Prize Knock Out', () => {
     // 200 a hit. Their Active is a 1-Prize one it Knocks Out; the 3-Prize one on the Bench takes two hits.
     const hitter = dummy(990, 1, {
       attacks: [{ name: 'Big', cost: [], damage: 200, text: '' }] as CardDef['attacks'],
@@ -177,31 +176,24 @@ describe('prize map', () => {
       ...game(hitter, [], dummy(100, 1), [dummy(350, 3), dummy(100, 1)], [BOSS], prizes),
       deckNames: {},
     });
-    const before = setSwitches(['routeTurns']);
-    try {
-      // 3 to take: two 1-Prize Knock Outs and one more is 3 attacks, the 3-Prize one is 2.
-      const state = board(3);
-      expect(bestLine(state, 'bot')).toMatchObject({ prizes: 1, gust: null });
-      const ko = turnsToWin(state, 'bot', { slot: 'active', prizes: 1, damage: 0, gusts: false });
-      const hit = turnsToWin(state, 'bot', { slot: 0, prizes: 0, damage: 200, gusts: true });
-      expect([ko, hit]).toEqual([3, 2]);
-      expect(routeChoice(state, 'bot')).toEqual({ gust: 0 });
-      // It plays the Boss's Orders, gusts the 3-Prize one and hits it.
-      expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: BOSS });
-      const asked = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: BOSS });
-      const pick = chooseChoiceAction(asked, 'bot');
-      const gusted = applyAction(asked, pick!);
-      expect(gusted.players.player.active!.card.prizeValue).toBe(3);
-      expect(chooseAction(gusted, 'bot')).toMatchObject({ type: 'Attack' });
-      // 4 to take: the 1-Prize Knock Out is on a fastest route (it, then the 3-Prize one), so it is taken now.
-      expect(routeChoice(board(4), 'bot')).toBeNull();
-      // A deck with its own plan only with routeTurnsAll; switch off, the Knock Out as before.
-      expect(routeChoice({ ...board(3), deckNames: { bot: 'Mega Lucario' } }, 'bot')).toBeNull();
-      setSwitches([]);
-      expect(routeChoice(board(3), 'bot')).toBeNull();
-    } finally {
-      setSwitches(before);
-    }
+    // 3 to take: two 1-Prize Knock Outs and one more is 3 attacks, the 3-Prize one is 2.
+    const state = board(3);
+    expect(bestLine(state, 'bot')).toMatchObject({ prizes: 1, gust: null });
+    const ko = turnsToWin(state, 'bot', { slot: 'active', prizes: 1, damage: 0, gusts: false });
+    const hit = turnsToWin(state, 'bot', { slot: 0, prizes: 0, damage: 200, gusts: true });
+    expect([ko, hit]).toEqual([3, 2]);
+    expect(routeChoice(state, 'bot')).toEqual({ gust: 0 });
+    // It plays the Boss's Orders, gusts the 3-Prize one and hits it.
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'UseTrainer', cardId: BOSS });
+    const asked = applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: BOSS });
+    const pick = chooseChoiceAction(asked, 'bot');
+    const gusted = applyAction(asked, pick!);
+    expect(gusted.players.player.active!.card.prizeValue).toBe(3);
+    expect(chooseAction(gusted, 'bot')).toMatchObject({ type: 'Attack' });
+    // 4 to take: the 1-Prize Knock Out is on a fastest route (it, then the 3-Prize one), so it is taken now.
+    expect(routeChoice(board(4), 'bot')).toBeNull();
+    // A deck with its own plan too.
+    expect(routeChoice({ ...board(3), deckNames: { bot: 'Mega Lucario' } }, 'bot')).toEqual({ gust: 0 });
   });
 
   describe("weighing a liability against the opponent's prize map", () => {
