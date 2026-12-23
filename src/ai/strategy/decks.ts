@@ -10,7 +10,9 @@ import { megaLopunny } from './megaLopunny';
 import { megaLucario } from './megaLucario';
 import { megaRayquaza } from './megaRayquaza';
 import { megaVenusaur } from './megaVenusaur';
+import { exp } from '../exp';
 import { nZoroark } from './nZoroark';
+import { nZoroarkAlt } from './nZoroarkAlt';
 import { rocketHonchkrow } from './rocketHonchkrow';
 import { slowking } from './slowking';
 import type { DeckStrategy } from './types';
@@ -46,7 +48,10 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
 ];
 
 export const strategyFor = (deck: string): DeckStrategy | undefined =>
-  DECK_STRATEGIES.find((strategy) => strategy.deck === deck);
+  // N's Zoroark plays its alternative plan (nZoroarkAlt.ts), worked out from scratch
+  deck === nZoroarkAlt.deck && exp('zoroAltPlan')
+    ? nZoroarkAlt
+    : DECK_STRATEGIES.find((strategy) => strategy.deck === deck);
 
 /** True when the deck has its own plan, not one of the empty placeholders above that play the general strategy. */
 export const hasCustomPlan = (deck: string): boolean => {
