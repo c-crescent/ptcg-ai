@@ -1,4 +1,4 @@
-import { mayEvolve } from './moves';
+import { energyByRule, mayEvolve } from './moves';
 import { mistGuard } from './matchup';
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
@@ -17,7 +17,15 @@ import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction, choosePromotion, payRetreat, powerFirst } from './bot';
 import { mayBench } from './needs';
 import { holds } from './conditions';
-import { candyTarget, knockOutCount, mayCandy, maySpend, shelter } from './handAttack';
+import {
+  candyTarget,
+  energyRemovalLooms,
+  knockOutCount,
+  mayCandy,
+  maySpend,
+  shelter,
+} from './handAttack';
+import { lineMove } from './koPlan';
 import { alakazam } from './strategy/alakazam';
 
 const DECK = 'Alakazam Dudunsparce';
@@ -516,9 +524,14 @@ describe('Enriching Energy without a Dunsparce line (Alakazam Dudunsparce)', () 
     return null;
   };
 
-  it('goes on a Benched Abra while setting up', () => {
+  it('goes on an Abra only as the last resort of a setup turn', () => {
     const action = attached(mon('Abra'), [mon('Abra')], [ENRICHING]);
     expect(action).toMatchObject({ cardId: ENRICHING });
+  });
+
+  it('waits for a Dunsparce in hand to be benched', () => {
+    const action = attached(mon('Abra'), [mon('Abra')], [ENRICHING, DUNSPARCE]);
+    expect(action).toMatchObject({ cardId: ENRICHING, target: 1 });
   });
 
   it('goes on Clefairy ex before the Abra line', () => {
@@ -526,16 +539,55 @@ describe('Enriching Energy without a Dunsparce line (Alakazam Dudunsparce)', () 
     expect(action).toMatchObject({ cardId: ENRICHING, target: 1 });
   });
 
-  it('goes on before an Energy for Super Psy Bolt while setting up', () => {
-    // Turn 6 of a bad start: Kadabra Active, a fresh Abra, no Alakazam yet.
-    const fresh = mon('Abra');
-    const action = attached(mon('Kadabra'), [fresh], [ENRICHING, PSYCHIC, named("Boss's Orders")]);
-    expect(action).toMatchObject({ cardId: ENRICHING, target: 0 });
+  it('stays in hand when the Abra line can take a [P] instead', () => {
+    const hand = [ENRICHING, PSYCHIC, named("Boss's Orders")];
+    const action = attached(mon('Kadabra'), [mon('Abra')], hand);
+    expect(action).toMatchObject({ cardId: PSYCHIC });
   });
 
   it('never goes on Alakazam', () => {
     const action = attached(mon('Alakazam'), [], [ENRICHING]);
     expect(action === null || action.target !== 'active').toBe(true);
+  });
+});
+
+describe('a second Energy on the Abra line (Alakazam Dudunsparce)', () => {
+  const ENRICHING = named('Enriching Energy');
+  /** A big hand, everything in play charged, facing this deck. */
+  const spare = (theirs: string) => {
+    const hand = [PSYCHIC, ...Array(14).fill(named("Boss's Orders"))];
+    const bench = [mon('Kadabra', 1), mon("Lillie's Clefairy ex", 2)];
+    const state = game(mon('Alakazam', 1), bench, hand, 990);
+    state.turnFlags.supporterPlayed = true;
+    const deck = OPPONENT_DECKS.find((d) => d.name === theirs)!.cards;
+    state.deckLists = { bot: state.deckLists?.bot ?? [], player: deck };
+    return state;
+  };
+
+  it('is kept in hand against a deck that cannot discard Energy', () => {
+    const state = spare('Mega Lucario');
+    expect(energyRemovalLooms(state, 'bot')).toBe(false);
+    expect(chooseAction(state, 'bot').type).toBe('Attack');
+  });
+
+  it('is a spare against Crushing Hammer (Dragapult)', () => {
+    const state = spare('Dragapult');
+    expect(energyRemovalLooms(state, 'bot')).toBe(true);
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'AttachEnergy', target: 'active' });
+  });
+
+  it('is not a Telepathic Psychic Energy while a Kadabra has none', () => {
+    const hand = [named('Telepathic Psychic Energy')];
+    const state = game(mon('Abra', 1), [mon('Kadabra')], hand, 300);
+    state.players.bot.deck.push(named('Abra'), named('Abra'));
+    expect(energyByRule(state, 'bot', alakazam)).toMatchObject({ target: 0 });
+  });
+
+  it('is not Enriching Energy for a Knock Out with a Dunsparce on the Bench', () => {
+    // 6 cards, 160 HP needs 8: Enriching makes 9.
+    const hand = [ENRICHING, ...Array(5).fill(named("Boss's Orders"))];
+    const state = game(mon('Alakazam', 1), [mon('Kadabra', 1), mon('Dunsparce')], hand, 160);
+    expect(lineMove(state, 'bot')).toMatchObject({ cardId: ENRICHING, target: 1 });
   });
 });
 

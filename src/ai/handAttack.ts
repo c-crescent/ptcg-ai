@@ -14,6 +14,7 @@ import { energyOn } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
+import { threatCards } from './knowledge';
 import { disarmer } from './matchup';
 import { holds } from './conditions';
 import { attackerRank } from './plan';
@@ -147,14 +148,94 @@ export function digging(state: GameState, me: PlayerId, plan: DeckStrategy | nul
   return held < count && held + drawsToCome(state, me) >= count;
 }
 
+/** The hand attacker's line, lowest stage first (Abra, Kadabra, Alakazam). */
+function lineOf(plan: DeckStrategy): string[] {
+  const { stage1, stage2 } = line(plan);
+  return [stage1?.evolvesFrom, stage1?.name, stage2?.name].flatMap((name) => name ?? []);
+}
+
 /**
- * While digging, the turn's attachment is Enriching Energy (4 cards for 1), onto a Pokemon that isn't the hand
- * attacker: a Dunsparce or Dudunsparce first (Run Away Draw shuffles it back to be played again).
+ * Where an Energy that draws (Enriching Energy) goes, best first: the Dunsparce line (Run Away Draw shuffles it back to
+ * be played again), Clefairy ex (Full Moon Rondo uses the [C]), anyone else, and last the hand attacker's line, which
+ * attacks for [P] and would need a second Energy.
+ */
+export function drawEnergyRank(plan: DeckStrategy, name: string): number {
+  if (/Dunsparce/.test(name)) return 0;
+  if (/Clefairy/.test(name)) return 1;
+  const stage = lineOf(plan).indexOf(name);
+  return stage < 0 ? 2 : 3 + stage;
+}
+/** The first `drawEnergyRank` of the hand attacker's line. */
+const ON_THE_LINE = 3;
+
+/** An Energy that draws as it is attached (Enriching Energy). */
+export const drawsAttached = (cardId: string): boolean =>
+  CARD_DB[cardId].supertype === 'Energy' && refills(cardId);
+
+/** An Energy in hand that gives a Pokemon of the hand attacker's line its attack (a [P] for an Abra without one). */
+function lineEnergyInHand(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const { active, bench, hand } = state.players[me];
+  const names = lineOf(plan);
+  return [active, ...bench].some(
+    (p) =>
+      p &&
+      names.includes(p.card.name) &&
+      !pays(state, plan, p, p.energyCards) &&
+      hand.some((id) => CARD_DB[id].supertype === 'Energy' && pays(state, plan, p, [id])),
+  );
+}
+
+/** Whether the Pokemon could pay the hand attack with these Energy cards on it. */
+function pays(state: GameState, plan: DeckStrategy, pokemon: PokemonInPlay, energyCards: string[]) {
+  const cost = line(plan).stage2?.attacks?.find((a) => a.name === plan.handAttack!.attack)?.cost;
+  return !!cost && canPayCost(energyOn(state, { ...pokemon, energyCards }), cost);
+}
+
+/** Text that discards the other side's Energy (Crushing Hammer, an attack or Ability that does the same). */
+const REMOVES_ENERGY =
+  /discard (?!pile)[^.]*Energy(?: cards?)? (?:attached to|from) (?:all of |1 of )?your opponent's/i;
+
+/** A card the opponent can still have discards the bot's Energy. */
+export function energyRemovalLooms(state: GameState, me: PlayerId): boolean {
+  return threatCards(state, me).some((card) =>
+    [
+      card.text,
+      ...(card.attacks ?? []).map((attack) => attack.text),
+      ...(card.abilities ?? []).map((ability) => ability.effect),
+    ].some((text) => REMOVES_ENERGY.test(text ?? '')),
+  );
+}
+
+/**
+ * An Energy that does nothing for the Pokemon of the hand attacker's line it would go on: it doesn't pay for the hand
+ * attack, or that is paid already. It is 20 damage more in hand. (A second one that pays is a spare against a deck that
+ * discards Energy.)
+ */
+export function idleOnLine(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  action: Action | null,
+): boolean {
+  if (!plan?.handAttack || action?.type !== 'AttachEnergy') return false;
+  const { active, bench } = state.players[me];
+  const onto = action.target === 'active' ? active : bench[action.target];
+  if (!onto || !lineOf(plan).includes(onto.card.name)) return false;
+  if (!pays(state, plan, onto, [action.cardId])) return true;
+  return pays(state, plan, onto, onto.energyCards) && !energyRemovalLooms(state, me);
+}
+
+/**
+ * The turn's attachment as a draw: Enriching Energy (4 cards for 1), onto the best Pokemon for it (`drawEnergyRank`).
+ * `more`: what can still come before the attachment. 'basic': a Basic in hand is about to be benched, which may be the
+ * Dunsparce it belongs on. 'turn': the rest of the turn, so the attacker's line waits. 'none': this is the turn's last
+ * chance, and the line takes it when nothing else is in play and no Energy in hand is of use to the line.
  */
 export function digAttachment(
   state: GameState,
   me: PlayerId,
   plan: DeckStrategy | null,
+  more: 'basic' | 'turn' | 'none' = 'none',
 ): Action | null {
   if (!plan?.handAttack || state.turnFlags.energyAttached) return null;
   // While digging for the Knock Out; and while setting up, unless an Alakazam still needs its [P] (that comes
@@ -170,23 +251,23 @@ export function digAttachment(
   // The Active attacker without its Energy needs this turn's attachment to attack at all: no dig with it.
   if (side.active?.card.name === attacker && side.active.energyCards.length < line(plan).cost)
     return null;
-  const enriching = side.hand.find((id) => CARD_DB[id].name === 'Enriching Energy');
-  if (!enriching) return null;
+  const cardId = side.hand.find(drawsAttached);
+  if (!cardId) return null;
   const spots: ('active' | number)[] = [...side.bench.map((_, index) => index), 'active'];
-  const at = (spot: 'active' | number) => (spot === 'active' ? side.active : side.bench[spot]);
-  // The plan's order: the Dunsparce line, then Clefairy ex, then the rest (never the hand attacker).
-  const rank = (name: string) => (/Dunsparce/.test(name) ? 0 : /Clefairy/.test(name) ? 1 : 2);
-  const order = spots
-    .filter((spot) => at(spot) && at(spot)!.card.name !== attacker)
-    .sort((a, b) => rank(at(a)!.card.name) - rank(at(b)!.card.name));
-  const target =
-    order.find((spot) => canAttachEnergy(state, me, enriching, spot)) ??
-    (dig
-      ? spots.find((spot) => at(spot) && canAttachEnergy(state, me, enriching, spot))
-      : undefined);
-  return target === undefined
-    ? null
-    : { type: 'AttachEnergy', player: me, cardId: enriching, target };
+  const [best] = spots
+    .flatMap((target) => {
+      const pokemon = target === 'active' ? side.active : side.bench[target];
+      if (!pokemon || !canAttachEnergy(state, me, cardId, target)) return [];
+      return [{ target, rank: drawEnergyRank(plan, pokemon.card.name) }];
+    })
+    .sort((a, b) => a.rank - b.rank);
+  if (!best) return null;
+  const attach: Action = { type: 'AttachEnergy', player: me, cardId, target: best.target };
+  if (dig) return attach;
+  if (best.rank > 0 && more === 'basic') return null;
+  if (best.rank < ON_THE_LINE) return attach;
+  const onAttacker = best.rank === drawEnergyRank(plan, attacker);
+  return more !== 'none' || onAttacker || lineEnergyInHand(state, me, plan) ? null : attach;
 }
 
 /**

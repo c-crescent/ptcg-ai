@@ -495,21 +495,27 @@ export const alakazam: DeckStrategy = {
   ],
   attach: [
     // Onto Abra while it still finds Abra (otherwise it is plain Psychic Energy, for whoever needs it).
-    {
+    // One without Energy first, of the whole line, before a second Energy on an Abra.
+    ...[
+      { to: 'Abra', upTo: 1 },
+      { to: ['Alakazam', 'Kadabra', "Lillie's Clefairy ex"], upTo: 1 },
+      { to: 'Abra' },
+    ].map((spot) => ({
       card: 'Telepathic Psychic Energy',
-      to: 'Abra',
-      when: { all: [{ not: abrasOut }, { count: 'Abra', in: 'deck', min: 1 }] },
+      ...spot,
+      when: { all: [{ not: abrasOut }, { count: 'Abra', in: 'deck' as const, min: 1 }] },
       note: 'Turn 1: fetches 2 more Abra',
-    },
+    })),
     // Once enough Abra are out, basic Psychic goes on before Telepathic (Telepathic only fetches Abra then), so the
     // basics reach the discard pile for Wondrous Patch to use
     { card: 'Psychic Energy', to: 'Alakazam', upTo: 1, when: abrasOut },
     { card: 'Psychic Energy', to: "Lillie's Clefairy ex", upTo: 2, when: abrasOut },
     { card: 'Enriching Energy', to: 'Dunsparce', note: 'Draw 4; Run Away Draw shuffles it back' },
     { card: 'Enriching Energy', to: 'Dudunsparce' },
-    // Without a Dunsparce line in play: still worth its 4 cards while setting up or on a small hand, onto anything
-    // but Alakazam (Powerful Hand needs [P]). Clefairy ex first (Full Moon Rondo uses the [C]), then the Abra line.
-    ...["Lillie's Clefairy ex", 'Abra', 'Kadabra', 'Genesect', 'Fezandipiti ex'].map((to) => ({
+    // Without a Dunsparce line in play: still worth its 4 cards while setting up or on a small hand. Clefairy ex first
+    // (Full Moon Rondo uses the [C]). Not the Abra line, which needs [P]: `digAttachment` puts it there only when
+    // nothing else is in play at the end of a setup turn and the hand has no [P] for the line.
+    ...["Lillie's Clefairy ex", 'Genesect', 'Fezandipiti ex'].map((to) => ({
       card: 'Enriching Energy',
       to,
       when: { any: [{ settingUp: true }, { handSize: { max: 3 } }] },
