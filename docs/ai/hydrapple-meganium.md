@@ -95,6 +95,18 @@ says. Compare a run's win rates going first and second instead.
 The shared changes left other decks where they were (40 paired games each): Mega Venusaur against Mega Lucario +2.5 ± 4.4 and
 Ethan's Typhlosion -2.5 ± 5.6, Basic Box against Mega Lucario 0, Slowking against Rocket's Honchkrow 0.
 
+## Against Rocket's Honchkrow (owner, 2026-12-23)
+
+From a game the owner won on turn 11. Honchkrow's deck has 130 HP at most, so nothing needs Meganium's doubling: Hydrapple ex comes first
+(330 HP), and Meganium is an attacker that gives up 1 Prize, not an enabler. `versusHonchkrow` in the plan, seeds 21000 and 23000,
+100 paired games each, look-ahead off.
+
+| Change | Result | Kept |
+|---|---|---|
+| Hydrapple ex first on the board and in every search (Traverse Time: Applin, Dipplin, Forest), Meganium a second attacker | 47 → 48 (+1.0 ± 4.4) | yes |
+| With it: Ogerpon ex doesn't hide behind the first Applin or Dipplin (`keepsFirstLine`), and Rocket Feathers counts as a Knock Out on up to 300 HP when weighing who gives up fewer Prizes (`feathersReach`; also outside this plan for a `weighsReply` deck, which is only this one) | 47 → 57 (+10.0 ± 5.2); fresh seeds 50 → 56 (+6.0 ± 5.5) | yes |
+| Traverse Time finishes Meganium's line instead with Bayleef in hand | never came up in 100 games. From the owner's turn 2, 100 playouts: 61% against 51% for Hydrapple ex's line and 49% as played (±6 to 7) | no: the owner wants Hydrapple ex first |
+
 ## Still open
 
 - Alakazam Dudunsparce, Dragapult and Mega Lopunny. The losses are mostly Active Ogerpon ex Knocked Out one a turn before the

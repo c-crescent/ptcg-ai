@@ -2869,7 +2869,9 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
     .map((pokemon, index) => ({ pokemon, index }))
     .filter(
       ({ pokemon, index }) =>
-        prizeValue(state, pokemon) === 1 && retreatUnavailableReason(state, me, index) === null,
+        prizeValue(state, pokemon) === 1 &&
+        !(plan.keepsFirstLine && startsMainLine(state, me, plan, pokemon)) &&
+        retreatUnavailableReason(state, me, index) === null,
     )
     .sort(
       (a, b) =>
@@ -2878,6 +2880,20 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
     );
   return front ? { type: 'Retreat', player: me, benchIndex: front.index } : null;
 }
+
+/** On the way to a main attacker while none is in play (Applin or Dipplin before the first Hydrapple ex). */
+const startsMainLine = (
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+) => {
+  const { active, bench } = state.players[me];
+  return (
+    growsInto(plan, pokemon.card.name)?.rank === 0 &&
+    ![active, ...bench].some((p) => p && attackerRank(plan, p.card.name) === 0)
+  );
+};
 
 /** The Bench slot of the `shield` fodder, when the Active is one it should go up for. */
 function fodderSlot(state: GameState, me: PlayerId, plan: DeckStrategy): number | null {

@@ -1,6 +1,7 @@
 import { other } from '../engine/actions';
 import { estimateAttackDamage } from '../engine/effects';
 import { attackCostOf, effectiveHp, energyOn } from '../engine/passives';
+import { remainingHp } from '../engine/damage';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { threatCards, unseenCards } from './knowledge';
 import { isDamaged, shortfall } from './plan';
@@ -106,12 +107,30 @@ export function couldKnockOut(state: GameState, me: PlayerId, card: CardDef): bo
   );
 }
 
+const HONCHKROW = "Team Rocket's Honchkrow";
+
 /**
  * The attackers that can Knock Out almost anything in one hit, whatever its HP: Ethan's Typhlosion (Buddy Blast) and
  * Team Rocket's Honchkrow (Rocket Feathers, 60 for each Supporter discarded: Ariana draws them up to 8 cards first).
  * Their damage reads cards `threatTo` can't see, so it underestimates them. Add a deck's attacker here to treat it so.
  */
-export const ONE_SHOTS = ["Ethan's Typhlosion", "Team Rocket's Honchkrow"];
+export const ONE_SHOTS = ["Ethan's Typhlosion", HONCHKROW];
+
+/** What Rocket Feathers reaches: 5 of the up to 8 cards Ariana leaves in hand (Hydrapple ex's 330 HP is out of it). */
+const FEATHERS_REACH = 300;
+
+/** Team Rocket's Honchkrow is in play, or a Stage away, and Rocket Feathers could Knock Out this Pokemon next turn. */
+export const feathersReach = (state: GameState, me: PlayerId, pokemon: PokemonInPlay): boolean => {
+  const { active, bench } = state.players[other(me)];
+  const near = [active, ...bench].some(
+    (p) => p?.card.name === HONCHKROW || p?.card.name === "Team Rocket's Murkrow",
+  );
+  return (
+    near &&
+    remainingHp(pokemon, state) <= FEATHERS_REACH &&
+    threatCards(state, me).some((card) => card.name === HONCHKROW)
+  );
+};
 
 /** An attacker of `ONE_SHOTS` in the opponent's list (or, closed, seen). */
 export const oneShotComing = (state: GameState, me: PlayerId): boolean =>

@@ -33,7 +33,7 @@ const evolvable = (from: string, to: string): Condition => ({
  * Hydrapple Meganium, planned by Claude at the owner's request (2026-12-23; docs/ai/hydrapple-meganium.md). Wild Growth
  * doubles every Basic Grass Energy: Syrup Storm does 30 + 60 for each one in play, 30 + 30 without Meganium.
  */
-export const hydrappleMeganium: DeckStrategy = {
+const doublesFirst: DeckStrategy = {
   deck: 'Hydrapple Meganium',
   plan: 'Meganium first (it doubles the Grass), Grass spread over the board, one-hit Knock Outs with Hydrapple ex or Ogerpon ex.',
   goFirst: true,
@@ -202,4 +202,84 @@ export const hydrappleMeganium: DeckStrategy = {
   // (A Knock Out by Solar Cutter still comes first. Mega Lopunny game 26: with Meganium out and no attacker in play, Celebi
   // hit for 30 four turns running.)
   attacks: [{ pokemon: 'Celebi', attack: 'Traverse Time', use: 'prefer' }],
+};
+
+const noDipplin: Condition = { count: 'Dipplin', in: 'play', max: 0 };
+
+/**
+ * Against Rocket's Honchkrow (the owner, 2026-12-23): its Pokemon have 130 HP or less, so nothing needs Meganium's doubling to
+ * Knock Out. Hydrapple ex comes first (330 HP: Rocket Feathers needs 6 Supporters, 4 for Ogerpon ex), and Meganium is an
+ * attacker, not an enabler: Solar Beam's 140 Knocks Out anything there and it gives up 1 Prize.
+ */
+const versusHonchkrow: DeckStrategy = {
+  ...doublesFirst,
+  board: [
+    { card: OGERPON },
+    { card: 'Celebi', when: { all: [noHydrapple, { turn: { max: 2 } }] } },
+    { card: HYDRAPPLE },
+    { card: MEGANIUM },
+    { card: OGERPON, count: 2 },
+    { card: HYDRAPPLE, count: 2 },
+    { card: 'Celebi', when: noHydrapple },
+  ],
+  attackers: { main: [HYDRAPPLE], secondary: [MEGANIUM, OGERPON] },
+  searcher: { card: 'Celebi', until: HYDRAPPLE, afterFreePlays: true },
+  switchOnto: [HYDRAPPLE, MEGANIUM, OGERPON],
+  // (The log of 2026-12-23, turn 4: Ogerpon ex hid behind the only Chikorita, its evolutions in hand.)
+  keepsFirstLine: true,
+  priorities: {
+    ...doublesFirst.priorities,
+    promote: [{ card: 'Celebi', when: noHydrapple }],
+    // Forest before the piece the next turns can still draw: with it the whole line comes down in one turn.
+    search: [
+      {
+        card: 'Applin',
+        from: ['Traverse Time'],
+        first: true,
+        upTo: 1,
+        when: { all: [noHydrapple, noDipplin] },
+      },
+      {
+        card: 'Dipplin',
+        from: ['Traverse Time'],
+        first: true,
+        upTo: 1,
+        when: { all: [noHydrapple, noDipplin] },
+      },
+      {
+        card: FOREST,
+        from: ['Traverse Time'],
+        first: true,
+        upTo: 1,
+        when: { all: [noHydrapple, noForest] },
+      },
+      { card: HYDRAPPLE, from: ['Traverse Time'], first: true, upTo: 1, when: noHydrapple },
+      // Any search finishes the line that has started.
+      {
+        card: HYDRAPPLE,
+        first: true,
+        upTo: 1,
+        when: { all: [noHydrapple, { count: 'Dipplin', in: 'play' }] },
+      },
+      {
+        card: 'Dipplin',
+        first: true,
+        upTo: 1,
+        when: { all: [noHydrapple, noDipplin, { count: 'Applin', in: 'play' }] },
+      },
+      ...doublesFirst.priorities!.search!,
+    ],
+  },
+};
+
+export const hydrappleMeganium: DeckStrategy = {
+  ...doublesFirst,
+  later: {
+    when: {
+      count: ["Team Rocket's Murkrow", "Team Rocket's Honchkrow"],
+      in: 'remaining',
+      of: 'opponent',
+    },
+    plan: versusHonchkrow,
+  },
 };

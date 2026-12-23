@@ -89,6 +89,38 @@ describe('the Hydrapple Meganium plan', () => {
     );
   });
 
+  describe("against Rocket's Honchkrow (owner, 2026-12-23)", () => {
+    const facing = (state: GameState): GameState => ({
+      ...withActive(state, 'player', mon("Team Rocket's Honchkrow")),
+      deckLists: { player: deckOf("Rocket's Honchkrow"), bot: deckOf(DECK) },
+    });
+
+    it('searches for the Hydrapple ex line first, with Bayleef in hand too', () => {
+      let state = facing(game(mon('Celebi', 1), [mon(OGERPON)], ['Bayleef', 'Grass Energy']));
+      state = applyAction(state, { type: 'Attack', player: 'bot', attackIndex: 0 });
+      for (let i = 0; i < 4 && (state.pendingSearch || state.pendingChoice); i += 1) {
+        state = applyAction(state, chooseAction(state, 'bot'));
+      }
+      expect(names(state.players.bot.hand)).toEqual(
+        expect.arrayContaining(['Applin', 'Dipplin', 'Forest of Vitality']),
+      );
+    });
+
+    it('promotes a charged Meganium, worth 1 Prize, over Ogerpon ex', () => {
+      let state = facing(game(mon('Celebi'), [mon(OGERPON, 3), mon('Meganium', 2)], []));
+      state = withBench(state, 'player', [mon("Team Rocket's Honchkrow")]);
+      state.players.bot.active = null;
+      state = { ...state, turn: 'player', phase: 'promotion', pendingPromotions: ['bot'] };
+      expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Promote', benchIndex: 1 });
+    });
+
+    it('keeps the Hydrapple ex line off the Active Spot', () => {
+      const state = facing(game(mon(OGERPON, 1), [mon('Dipplin')], ['Bayleef']));
+      const { moves } = play(state);
+      expect(moves.some((move) => move.type === 'Retreat')).toBe(false);
+    });
+  });
+
   it('brings a Benched Celebi up to search until Meganium is in play', () => {
     const waiting = game(mon(OGERPON, 1), [mon('Celebi')], ['Grass Energy']);
     expect(celebiStep(waiting, 'bot')).toMatchObject({ type: 'AttachEnergy', target: 0 });

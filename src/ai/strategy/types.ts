@@ -648,6 +648,8 @@ export interface DeckStrategy {
    * same for who is promoted, by the Knock Out line each would have next turn (`linePromotion`).
    */
   weighsReply?: boolean;
+  /** An Active in danger doesn't hide behind the start of the first main attacker's line (`hideDamaged`). */
+  keepsFirstLine?: boolean;
   /**
    * A deck that puts several Grass Energy down a turn (Teal Dance, Ripening Charge): Knock Out lines play Night Stretcher
    * for the Grass those can still attach, Teal Dance leaves the Grass a big hit needs, and it goes on the Bench first

@@ -26,7 +26,7 @@ import { holds, matches } from './conditions';
 import { remainingHp } from '../engine/damage';
 import { drawEnergyRank, drawsAttached } from './handAttack';
 import { threatCards } from './knowledge';
-import { threatNextTurn } from './threat';
+import { feathersReach, threatNextTurn } from './threat';
 import { inRollout } from './rollout';
 import { firstPicks, searchChoices } from '../engine/search';
 import { hasTag, isBasicEnergy, isBasicEnergyOfType, isBasicPokemon } from '../engine/helpers';
@@ -1701,7 +1701,9 @@ function givesUp(state: GameState, me: PlayerId, slot: Target): number {
       ? { ...side, active: null }
       : { ...side, bench: side.bench.filter((_, i) => i !== slot) };
   const reply = { ...state, players: { ...state.players, [them]: left } };
-  return threatNextTurn(reply, me, active) >= remainingHp(active, state)
+  // (Rocket Feathers counts cards in hand the threat can't see, for a deck that weighs who gives up less.)
+  const feathers = !!planFor(state, me)?.weighsReply && feathersReach(reply, me, active);
+  return feathers || threatNextTurn(reply, me, active) >= remainingHp(active, state)
     ? (active.card.prizeValue ?? 1)
     : 0;
 }
