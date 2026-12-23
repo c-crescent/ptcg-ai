@@ -11,6 +11,17 @@ const noHydrapple: Condition = { count: HYDRAPPLE, in: 'play', max: 0 };
 const noForest: Condition = {
   all: [{ not: { stadium: FOREST } }, { count: FOREST, in: 'hand', max: 0 }],
 };
+/**
+ * Mega Lucario ex takes a searching Celebi on turn 2 for one Energy, and Aura Jab builds its Bench as it does. Fetching
+ * Celebi early, 80 paired games each: Dragapult 14 won, 3 lost; Mega Lopunny 12, 7; Mega Excadrill 8, 7; Mega Lucario
+ * 4, 12.
+ */
+const fastLucario: Condition = {
+  count: ['Riolu', 'Mega Lucario ex'],
+  in: 'remaining',
+  of: 'opponent',
+};
+
 const evolvable = (from: string, to: string): Condition => ({
   all: [
     { count: to, in: 'hand' },
@@ -27,6 +38,8 @@ export const hydrappleMeganium: DeckStrategy = {
   plan: 'Meganium first (it doubles the Grass), Grass spread over the board, one-hit Knock Outs with Hydrapple ex or Ogerpon ex.',
   goFirst: true,
   board: [
+    { card: OGERPON },
+    { card: 'Celebi', when: { all: [noMeganium, { turn: { max: 2 } }, { not: fastLucario }] } },
     { card: OGERPON, count: 2 },
     { card: MEGANIUM },
     { card: HYDRAPPLE },
@@ -176,9 +189,13 @@ export const hydrappleMeganium: DeckStrategy = {
           evolvable('Bayleef', MEGANIUM),
           evolvable('Applin', 'Dipplin'),
           evolvable('Dipplin', HYDRAPPLE),
+          // It puts 2 damage counters on each Basic benched here.
+          { stadium: 'Risky Ruins' },
         ],
       },
     },
   ],
-  attacks: [{ pokemon: 'Celebi', attack: 'Traverse Time', use: 'prefer', when: noMeganium }],
+  // (A Knock Out by Solar Cutter still comes first. Mega Lopunny game 26: with Meganium out and no attacker in play, Celebi
+  // hit for 30 four turns running.)
+  attacks: [{ pokemon: 'Celebi', attack: 'Traverse Time', use: 'prefer' }],
 };

@@ -66,7 +66,7 @@ import {
   shelter,
   stepAside,
 } from './handAttack';
-import { oneShotComing, savedByHealing, threatNextTurn, threatTo } from './threat';
+import { oneShotNext, savedByHealing, threatNextTurn, threatTo } from './threat';
 import { refrainDump } from './refrain';
 import { remainingHp } from '../engine/damage';
 import {
@@ -2772,7 +2772,9 @@ function benchedKeyAccelerated(state: GameState, me: PlayerId, plan: DeckStrateg
  * A damaged 3-Prize Pokemon they can Knock Out, taking no Prize by staying, retreats behind a 1-Prize one (one that
  * can leave for free first, so it comes back up). Against an attacker that Knocks Out anything (`oneShotComing`), so
  * does an undamaged one worth 2 Prizes or more that can't attack (slk-hon0 game 13, turn 6: Rocket Feathers took a
- * full-HP Mega Kangaskhan ex left Active, 3 Prizes, with Slowpokes on the Bench and Latias ex's free retreat).
+ * full-HP Mega Kangaskhan ex left Active, 3 Prizes, with Slowpokes on the Bench and Latias ex's free retreat), once
+ * that attacker is in play or a Stage away (Hydrapple Meganium vs Ethan's Typhlosion: an Ogerpon ex paid a Grass on turn
+ * 1 to hide behind the only Chikorita from a lone Cyndaquil).
  */
 function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   const { active, bench } = state.players[me];
@@ -2782,7 +2784,7 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
     !!active.damageCounters &&
     prizes >= 3 &&
     threatTo(state, me, active) >= remainingHp(active, state);
-  const oneShot = prizes >= 2 && usableAttacks(state, me).length === 0 && oneShotComing(state, me);
+  const oneShot = prizes >= 2 && usableAttacks(state, me).length === 0 && oneShotNext(state, me);
   if (!doomed && !oneShot) return null;
   const escapes = (p: PokemonInPlay) =>
     Number(!!p.card.abilities?.some((a) => a.name === 'Run Away Draw' || a.name === 'Teleporter'));

@@ -116,3 +116,12 @@ export const ONE_SHOTS = ["Ethan's Typhlosion", "Team Rocket's Honchkrow"];
 /** An attacker of `ONE_SHOTS` in the opponent's list (or, closed, seen). */
 export const oneShotComing = (state: GameState, me: PlayerId): boolean =>
   threatCards(state, me).some((card) => ONE_SHOTS.includes(card.name));
+
+/** One of them is in play, or a Stage away from it: it could attack next turn. */
+export const oneShotNext = (state: GameState, me: PlayerId): boolean => {
+  const { active, bench } = state.players[other(me)];
+  const stages = threatCards(state, me).filter((card) => ONE_SHOTS.includes(card.name));
+  return stages.some((card) =>
+    [active, ...bench].some((p) => !!p && [card.name, card.evolvesFrom].includes(p.card.name)),
+  );
+};

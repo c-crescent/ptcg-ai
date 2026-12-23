@@ -157,6 +157,24 @@ describe('the Hydrapple Meganium plan', () => {
     expect(moves.some((m) => m.type === 'UseTrainer')).toBe(false);
   });
 
+  it('searches with Celebi rather than hit for 30, with Meganium out too', () => {
+    const state = game(mon('Celebi', 1), [mon('Meganium'), mon('Applin')], []);
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Attack', attackIndex: 0 });
+  });
+
+  it('hides Ogerpon ex from Typhlosion only once it is a Stage away', () => {
+    const facing = (theirs: string) => {
+      const state = game(mon(OGERPON, 1), [mon('Chikorita')], [], {
+        theirs: mon(theirs),
+        deck: ['Judge'],
+      });
+      state.deckLists = { player: deckOf("Ethan's Typhlosion"), bot: deckOf(DECK) };
+      return play(state).moves.some((m) => m.type === 'Retreat');
+    };
+    expect(facing("Ethan's Cyndaquil")).toBe(false);
+    expect(facing("Ethan's Quilava")).toBe(true);
+  });
+
   it('takes the Knock Out that needs both Grass in hand on the board', () => {
     // Syrup Storm: 30 + 60 for each of 3 Grass is Fezandipiti ex's 210, with one of them on Hydrapple ex itself.
     const theirs = mon('Fezandipiti ex');
