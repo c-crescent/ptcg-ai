@@ -426,14 +426,17 @@ export function solarChoice(state: GameState, me: PlayerId): Action | null {
 }
 
 /**
- * Before Mega Venusaur ex is in play, with no Knock Out to take this turn, a Benched Celebi comes up to use Traverse
- * Time (the user, 2026-12-08): the turn's Grass Energy goes on it first if it has none, then the Active retreats.
+ * Before the plan's `searcher.until` (Mega Venusaur ex, Meganium) is in play, with no Knock Out to take this turn, a
+ * Benched Celebi comes up to use Traverse Time (the user, 2026-12-08, for Mega Venusaur): the turn's Grass Energy goes
+ * on it first if it has none, then the Active retreats.
  */
 export function celebiStep(state: GameState, me: PlayerId): Action | null {
   const side = state.players[me];
-  if (state.turnNumber === 1 || !side.active || side.active.card.name === 'Celebi') return null;
-  if (slots(state, me).some((s) => at(state, me, s)!.card.name === VENUSAUR)) return null;
-  const index = side.bench.findIndex((p) => p.card.name === 'Celebi');
+  const searcher = planFor(state, me)?.searcher;
+  if (!searcher || state.turnNumber === 1) return null;
+  if (!side.active || side.active.card.name === searcher.card) return null;
+  if (slots(state, me).some((s) => at(state, me, s)!.card.name === searcher.until)) return null;
+  const index = side.bench.findIndex((p) => p.card.name === searcher.card);
   if (index < 0 || retreatUnavailableReason(state, me, index) !== null) return null;
   const grass = grassOn(side.bench[index]) > 0 ? null : side.hand.find(isGrass);
   if (grass === undefined || (grass && state.turnFlags.energyAttached)) return null;

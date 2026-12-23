@@ -4,6 +4,7 @@ import { dragapult } from './dragapult';
 import { ethansTyphlosion } from './ethansTyphlosion';
 import { festivalLead } from './festivalLead';
 import { garchomp } from './garchomp';
+import { hydrappleMeganium } from './hydrappleMeganium';
 import { megaExcadrill } from './megaExcadrill';
 import { megaLopunny } from './megaLopunny';
 import { megaLucario } from './megaLucario';
@@ -33,6 +34,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
     board: [],
     attackers: { main: [], secondary: [] },
   },
+  hydrappleMeganium,
   megaExcadrill,
   megaLopunny,
   megaLucario,

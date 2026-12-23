@@ -626,6 +626,11 @@ export interface DeckStrategy {
   /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
   /** On unless set to false (`withDefaults` in plan.ts). */
   retreatLastPrizes?: boolean;
+  /**
+   * The Pokemon that comes up from the Bench to search (Celebi's Traverse Time) while no `until` is in play and there is
+   * no Knock Out to take (`celebiStep` in solar.ts).
+   */
+  searcher?: { card: CardName; until: CardName };
   /** Energy Switch outside a Knock Out line only powers these, and takes nothing off them. */
   switchOnto?: CardName[];
   /**

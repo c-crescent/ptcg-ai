@@ -173,6 +173,7 @@ import {
   isTrapped,
   stuckIfEvolved,
 } from './moves';
+import { ripeningPick } from './ripening';
 import { celebiStep, ogerponPromotion, solarChoice, solarPromotion, solarStep } from './solar';
 import { pivotPromotion, pivotStep } from './pivot';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
@@ -401,8 +402,19 @@ function searchScore(
   // The one card the turn is waiting on comes before everything else. Between cards that all meet it (any
   // Energy), the plan's search order: Bubbly Water for a Froslass, not the Mist that comes first in the deck.
   // (One copy of an evolution: Ethan's Adventure took 3 Quilava for 2 Cyndaquil, and no Fire, vs Mega Excadrill.)
+  // (Nor two Dipplin for the one Applin, whatever the plan: Traverse Time took both, Mega Lucario game 33.)
   const need = byAbility && plan.evolutionSearch ? null : neededCard(state, me, plan);
-  if (need?.finds(cardId) && !(need.kind === 'evolution' && plan.evolutionSearch && copy > 0)) {
+  const spare =
+    copy > 0 &&
+    !!card.evolvesFrom &&
+    copy >=
+      [state.players[me].active, ...state.players[me].bench].filter(
+        (p) => p?.card.name === card.evolvesFrom,
+      ).length;
+  if (
+    need?.finds(cardId) &&
+    !(need.kind === 'evolution' && ((plan.evolutionSearch && copy > 0) || spare))
+  ) {
     const at = preferredAt();
     return -300 + (at >= 0 ? at : 99) / 1000;
   }
@@ -565,6 +577,38 @@ function overfilled(
       ? state.players[me].hand.filter((id) => CARD_DB[id].name === name).length
       : 0;
   return taken + held >= free;
+}
+
+/** The Abilities that attach a Basic Grass Energy from the hand. */
+const GRASS_ABILITIES = ['Teal Dance', 'Ripening Charge'];
+
+/** One of these Abilities (by default, any that attaches a Grass from the hand) can be used now. */
+function grassAbility(state: GameState, me: PlayerId, names = GRASS_ABILITIES): Action | null {
+  const side = state.players[me];
+  const targets: ('active' | number)[] = ['active', ...side.bench.map((_, index) => index)];
+  for (const target of targets) {
+    const pokemon = target === 'active' ? side.active : side.bench[target];
+    const index = pokemon?.card.abilities?.findIndex((a) => names.includes(a.name)) ?? -1;
+    if (index >= 0 && abilityUnavailableReason(state, me, target, index) === null) {
+      return { type: 'UseAbility', player: me, target, abilityIndex: index };
+    }
+  }
+  return null;
+}
+
+/**
+ * The hand's only Grass goes on by Teal Dance, which draws a card (often the Grass for the attachment), rather than by the
+ * turn's attachment: unless that gives the Active the attack it lacks and the dance wouldn't. (Hydrapple Meganium vs Mega
+ * Lucario game 7, turn 2: the only Grass was attached to the first Ogerpon ex, and neither one danced.)
+ */
+function danceInstead(state: GameState, me: PlayerId, made: Action | null): Action | null {
+  if (made?.type !== 'AttachEnergy' || CARD_DB[made.cardId].name !== 'Grass Energy') return null;
+  const { active, hand } = state.players[me];
+  if (hand.filter((id) => CARD_DB[id].name === 'Grass Energy').length > 1) return null;
+  const dance = grassAbility(state, me, ['Teal Dance']);
+  if (dance?.type !== 'UseAbility') return null;
+  const readies = made.target === 'active' && !!active && !hasEnergyToAttack(state, active);
+  return readies && dance.target !== 'active' ? null : dance;
 }
 
 /** Teal Mask Ogerpon ex in play with a Teal Dance left this turn, and no Grass in hand for it. */
@@ -1397,6 +1441,9 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     );
     if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
   }
+  if (plan && choice.handler === 'ripeningCharge') {
+    return { type: 'ResolveChoice', player: me, picks: ripeningPick(state, me, plan, choice) };
+  }
   if (plan?.trimOwnStadium && choice.handler === 'benchTrim') {
     return { type: 'ResolveChoice', player: me, picks: trimPicks(state, me, choice) };
   }
@@ -1697,8 +1744,8 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
       player: me,
       benchIndex: elgyem,
     } as Action);
-  // Mega Venusaur: after Scoop Up Cyclone, the attacker charged for this turn; else an Ogerpon that Knocks Out next
-  // turn goes up ahead of the plan's Celebi.
+  // Mega Venusaur: after Scoop Up Cyclone, the attacker charged for this turn; else, in a deck with a `searcher`, an
+  // Ogerpon that Knocks Out next turn goes up ahead of the plan's Celebi.
   const venusaurDeck = planFor(state, me)?.deck === 'Mega Venusaur';
   const charged = venusaurDeck ? solarPromotion(state, me) : null;
   if (charged !== null)
@@ -1707,7 +1754,7 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
       player: me,
       benchIndex: charged,
     } as Action);
-  const ogerpon = venusaurDeck ? ogerponPromotion(state, me) : null;
+  const ogerpon = planFor(state, me)?.searcher ? ogerponPromotion(state, me) : null;
   if (ogerpon !== null)
     return because('promote Ogerpon (ogerponPromotion)', {
       type: 'Promote',
@@ -2138,7 +2185,14 @@ function tutorToPlayNow(
 function usableNow(state: GameState, me: PlayerId, plan: DeckStrategy, id: string): boolean {
   const card = CARD_DB[id];
   const player = state.players[me];
-  if (card.supertype === 'Energy') return !!player.active && !state.turnFlags.energyAttached;
+  if (card.supertype === 'Energy') {
+    // (Past the turn's attachment, a Grass still goes on by Teal Dance or Ripening Charge.)
+    return (
+      !!player.active &&
+      (!state.turnFlags.energyAttached ||
+        (card.name === 'Grass Energy' && grassAbility(state, me) !== null))
+    );
+  }
   if (card.supertype === 'Trainer') return canPlayTrainer(state, me, id);
   if (card.evolvesFrom) {
     return ['active' as const, ...player.bench.map((_, index) => index)].some(
@@ -3060,7 +3114,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // Mega Venusaur ex moves the Energy to the turn's attacker before anything reads the board (see solar.ts).
   const solar = solarStep(state, me);
   if (solar) return because('Solar Transfer to the attacker (solarStep)', solar);
-  const celebi = plan?.deck === 'Mega Venusaur' ? celebiStep(state, me) : null;
+  const celebi = celebiStep(state, me);
   if (celebi) return because('Celebi step (celebiStep)', celebi);
 
   const finish = porygonFinish(state, me);
@@ -3414,6 +3468,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const made = plan?.noWastedEnergy ? unwasted(state, me, plan, found, shuffling) : found;
     // Never onto a Pokemon the plan gives no Energy (Slowking's Kangaskhan).
     if (noEnergyFor(state, me, plan, made)) return null;
+    const dance = danceInstead(state, me, made);
+    if (dance) return dance;
     if (plan?.holdBenchEnergy && heldOffBench(state, me, made, shuffling)) return null;
     // Not onto an Active Slowking whose stacked Seek discards it anyway (Boomerang instead, or the Bench).
     const seeking = seekAttach(state, me, made);

@@ -257,6 +257,39 @@ function flamed<T extends Position>(position: T, me: PlayerId): T[] {
 }
 
 /**
+ * For an `energyForKnockOut` deck: this position, and each Pokemon a Ripening Charge (Hydrapple ex) can put a Grass on. It
+ * comes before Teal Dance, which would take the Grass without readying anyone else. (With two Hydrapple ex, the second
+ * one's Energy goes to the same Pokemon.)
+ */
+function ripened<T extends Position>(position: T, me: PlayerId): T[] {
+  if (!planFor(position.state, me)?.energyForKnockOut) return [position];
+  const found = [position];
+  for (const target of spots(position.state, me)) {
+    let { state } = position;
+    const steps = [...position.steps];
+    for (const from of spots(state, me)) {
+      const side = state.players[me];
+      const pokemon = from === 'active' ? side.active : side.bench[from];
+      const index = pokemon?.card.abilities?.findIndex((a) => a.name === 'Ripening Charge') ?? -1;
+      if (index < 0 || abilityUnavailableReason(state, me, from, index) !== null) continue;
+      const use: Action = { type: 'UseAbility', player: me, target: from, abilityIndex: index };
+      const asked = after(state, use);
+      const k = asked?.pendingChoice?.options.findIndex(
+        (option) => option.kind === 'pokemon' && option.slot === target,
+      );
+      if (!asked || k === undefined || k < 0) continue;
+      const pick: Action = { type: 'ResolveChoice', player: me, picks: [k] };
+      const next = after(asked, pick);
+      if (!next || next.pendingChoice || next.pendingSearch) continue;
+      state = next;
+      steps.push(use, pick);
+    }
+    if (steps.length > position.steps.length) found.push({ ...position, state, steps });
+  }
+  return found;
+}
+
+/**
  * For an `energyForKnockOut` deck: this position, and the one after every Teal Dance the Grass in hand allows (after
  * Crispin and the turn's attachment, so it takes only Grass they leave). The cards drawn are not known: they stay out
  * of the position. (Basic Box vs Mega Excadrill game 28, turn 7: the 5th Energy for Bellowing Thunder, and the game.)
@@ -600,6 +633,7 @@ function positions(
   // Benched Darkness Pokemon. (The Active alone, a Benched one alone, or the Active and one Benched.)
   const janined = charged
     .flatMap((p) => flamed(p, me))
+    .flatMap((p) => ripened(p, me))
     .flatMap((p) => danced(p, me))
     .flatMap((p) => switched(p, me))
     .flatMap((position) => {

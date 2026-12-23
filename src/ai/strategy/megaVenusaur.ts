@@ -31,6 +31,7 @@ export const megaVenusaur: DeckStrategy = {
   // Bulbasaur is not limited: it goes down whenever there is room (measured 2026-12-08, +4.6 overall against
   // holding the line in hand until Forest could evolve it at once).
   benchOnly: [{ card: 'Regigigas', when: regigigasWanted }],
+  searcher: { card: 'Celebi', until: VENUSAUR },
   liabilities: ['Meowth ex', 'Fezandipiti ex'],
   priorities: {
     // The user: Celebi, Ogerpon, Bulbasaur, then the 2-Prize Pokemon, Meowth ex last.
