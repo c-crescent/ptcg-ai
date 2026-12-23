@@ -60,7 +60,9 @@ import {
   candyTarget,
   digAttachment,
   disarmStep,
+  drawsAttached,
   handPromotion,
+  idleOnLine,
   mayCandy,
   maySpend,
   shelter,
@@ -3367,9 +3369,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
     attachRule = rule;
     return action;
   };
-  const chosenAttachment = (): Action | null => {
+  const chosenAttachment = (more: 'turn' | 'none'): Action | null => {
     // Digging for a Powerful Hand Knock Out: Enriching Energy draws 4.
-    const dig = digAttachment(state, me, plan);
+    const dig = digAttachment(state, me, plan, more);
     if (dig) return tagged('Enriching Energy dig (digAttachment)', dig);
     // Mist Energy onto a Benched Pokemon Phantom Dive could Knock Out, unless the Active needs this Energy to attack.
     const guard = active && hasEnergyToAttack(state, active) ? mistGuard(state, me, plan) : null;
@@ -3452,6 +3454,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const energyCard = player.hand.find(
       (id) =>
         CARD_DB[id].supertype === 'Energy' &&
+        !(plan?.handAttack && drawsAttached(id)) &&
         !reservedInHand(state, me, plan, id) &&
         !(plan?.keyAttack && keyEnergy(plan, id) && !energyGoal(state, plan, active)) &&
         !(plan && offType(state, plan, active, id)) &&
@@ -3472,11 +3475,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
           target: slot,
         } as Action);
     }
+    // (Nor onto a hand attacker's line that has what it needs: the card is worth more in hand. See `idleOnLine`.)
+    const idle = (target: 'active' | number) =>
+      !!energyCard &&
+      idleOnLine(state, me, plan, { type: 'AttachEnergy', player: me, cardId: energyCard, target });
     // Not onto an Active that isn't one of the plan's attackers while one waits on the Bench.
     if (energyCard && plan && attackerRank(plan, active.card.name) === null) {
       const slot = player.bench
         .map((p, index) => ({ index, rank: attackerRank(plan, p.card.name) }))
-        .filter((entry) => entry.rank !== null)
+        .filter((entry) => entry.rank !== null && !idle(entry.index))
         .sort((a, b) => a.rank! - b.rank!)[0]?.index;
       if (slot !== undefined) {
         return tagged('to a Benched attacker', {
@@ -3489,7 +3496,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     }
     return tagged(
       'to the Active',
-      energyCard
+      energyCard && !idle('active')
         ? { type: 'AttachEnergy', player: me, cardId: energyCard, target: 'active' }
         : null,
     );
@@ -3508,11 +3515,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
     // Ariana draws up to a hand size: a card out of the hand first is a card more.
     (!!next && CARD_DB[next].name === "Team Rocket's Ariana") ||
     (!!next && costTakesEnergy(state, me, next));
-  const attachment = (): Action | null => {
+  const attachment = (more: 'turn' | 'none' = 'none'): Action | null => {
     const shuffling = !!next && purposesOf(next).includes('shuffleDraw');
     // shortcut: a blocked pick (an ACE SPEC Energy under Genesect's ACE Nullifier) skips the attachment instead of
     // trying the next Energy; upgrade if a deck leans on ACE SPEC Energy against Genesect.
-    const picked = chosenAttachment();
+    const picked = chosenAttachment(more);
     const found =
       picked?.type === 'AttachEnergy' && !canAttachEnergy(state, me, picked.cardId, picked.target)
         ? null
@@ -3538,7 +3545,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
       player: me,
       cardId: firstCard,
     } as Action);
-  const early = attachNow && !benchBasic ? attachment() : digAttachment(state, me, plan);
+  const early =
+    attachNow && !benchBasic
+      ? attachment('turn')
+      : digAttachment(state, me, plan, benchBasic ? 'basic' : 'turn');
   if (early) return because(`attach early (${attachRule || 'Enriching dig'})`, early);
 
   if (benchBasic)

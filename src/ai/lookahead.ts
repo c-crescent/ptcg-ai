@@ -6,6 +6,7 @@ import { actingPlayer, greedyAction, heldBack } from './bot';
 import { matches } from './conditions';
 import { winChance } from './evalModel';
 import { exp } from './exp';
+import { idleOnLine } from './handAttack';
 import { isTurnDecision, legalMoves } from './legalMoves';
 import { mayEvolve, mayUseAbility } from './moves';
 import { planFor, reservations } from './plan';
@@ -139,6 +140,7 @@ export function allowed(state: GameState, me: PlayerId, action: Action): boolean
     case 'AttachEnergy': {
       const onto = action.target === 'active' ? active : bench[action.target];
       if (!onto || plan.noEnergy?.includes(onto.card.name)) return false;
+      if (idleOnLine(state, me, plan, action)) return false;
       const kept = reservations(plan).filter((rule) => matches(plan, rule.card!, action.cardId));
       return kept.length === 0 || kept.some((rule) => matches(plan, rule.to, onto.card.id));
     }

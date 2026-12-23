@@ -15,6 +15,8 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Improved
 
+- **Alakazam Dudunsparce attaches Energy more sensibly.** The bot puts Enriching Energy on its Dunsparce line and keeps spare
+  Energy in hand, where it adds damage, instead of doubling up on Abra, Kadabra and Alakazam.
 - **The bot thinks ahead.** Before it promotes a Pokémon, attaches its Energy, attacks or ends its turn, the bot now plays out
   your likely reply and changes its mind when another move clearly holds up better. It can take up to about 3 seconds over a
   move.

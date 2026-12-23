@@ -24,6 +24,7 @@ import { purposesOf, usableAttacks, withAttachment } from './situation';
 import { switchEpoch } from './exp';
 import { holds, matches } from './conditions';
 import { remainingHp } from '../engine/damage';
+import { drawEnergyRank, drawsAttached } from './handAttack';
 import { threatCards } from './knowledge';
 import { threatNextTurn } from './threat';
 import { inRollout } from './rollout';
@@ -112,6 +113,20 @@ function preferred(state: GameState, me: PlayerId): Target[] {
     return spare.includes(name) ? spare.indexOf(name) : spare.length;
   };
   return spots(state, me).sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * The same for this Energy: one that draws, in a hand-attack deck, is tried on the Dunsparce line first and on the
+ * attacker's own line last (of lines that do the same the first is kept: Enriching went on an Alakazam that had its [P]).
+ */
+function energyTargets(state: GameState, me: PlayerId, cardId: string): Target[] {
+  const plan = planFor(state, me);
+  const targets = preferred(state, me);
+  if (!plan?.handAttack || !drawsAttached(cardId)) return targets;
+  const side = state.players[me];
+  const rank = (target: Target) =>
+    drawEnergyRank(plan, (target === 'active' ? side.active! : side.bench[target]).card.name);
+  return targets.sort((a, b) => rank(a) - rank(b));
 }
 
 /** The state after the move, or null when the engine refuses it. */
@@ -689,14 +704,16 @@ function positions(
       for (const cardId of lastingFirst(
         distinct(hand, (id) => CARD_DB[id].supertype === 'Energy'),
       )) {
-        for (const target of preferred(position.state, me)) {
+        for (const target of energyTargets(position.state, me, cardId)) {
           if (filler(position, me, target)) continue;
           if (!canAttachEnergy(position.state, me, cardId, target)) continue;
           const action: Action = { type: 'AttachEnergy', player: me, cardId, target };
           const next = after(position.state, action);
           if (next && !next.pendingSearch && !next.pendingChoice) {
             const steps = [...position.steps, action];
-            found.push({ ...position, state: next, steps, charged: target });
+            // (One attached for its draw isn't there to move that Pokemon up.)
+            const draws = !!planFor(state, me)?.handAttack && drawsAttached(cardId);
+            found.push({ ...position, state: next, steps, charged: draws ? undefined : target });
           }
         }
       }
