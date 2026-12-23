@@ -67,7 +67,7 @@ import {
   stepAside,
 } from './handAttack';
 import { oneShotComing, savedByHealing, threatNextTurn, threatTo } from './threat';
-import { refrainDump, refrainHoldsDraw } from './refrain';
+import { refrainDump } from './refrain';
 import { remainingHp } from '../engine/damage';
 import {
   abilitiesActive,
@@ -3390,10 +3390,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
   };
   const swap = plan && state.turnNumber !== 1 ? wantedSwap(state, me, plan) : null;
   const spendable = trainerOrder(state, me, plan, set).filter(
-    (id) =>
-      maySpend(state, me, plan, id) &&
-      !heldForStack(state, me, id) &&
-      !refrainHoldsDraw(state, me, id, (energy) => attachTarget(state, me, energy)),
+    (id) => maySpend(state, me, plan, id) && !heldForStack(state, me, id),
   );
   const next = spendable[0];
   const attachNow =

@@ -1,4 +1,3 @@
-import { exp } from '../exp';
 import type { Condition, DeckStrategy, Preference } from './types';
 
 const DIPPLIN = 'Dipplin';
@@ -298,18 +297,7 @@ export const festivalLead: DeckStrategy = {
   benchOnly: [
     {
       card: 'Rellor',
-      when: {
-        any: [
-          rabscaWanted,
-          {
-            all: [
-              { count: { kind: 'Pokemon' }, in: 'bench', max: 2 },
-              // Rellor is benched for Do the Wave and against a bench-out while the Bench has 2 or fewer
-              { exp: () => exp('festivalRellorShortBench') },
-            ],
-          },
-        ],
-      },
+      when: rabscaWanted,
       note: 'The user: the Rabsca line only when it is the one that shields',
     },
     {
@@ -818,13 +806,6 @@ export const festivalLead: DeckStrategy = {
                 any: [
                   { count: GLADION, in: 'hand' },
                   { count: GLADION, in: 'deck' },
-                ],
-              },
-              {
-                any: [
-                  { count: GLADION, in: 'hand' },
-                  // Lillie's is played with the Knock Out covered too, unless Gladion's is in hand
-                  { not: { exp: () => exp('festivalLilliesOnKo') } },
                 ],
               },
             ],

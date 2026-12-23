@@ -21,8 +21,7 @@ import { isLateGame, lastingFirst, planFor, preEvolutions, reservations, rulesFo
 import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
 import { purposesOf, usableAttacks, withAttachment } from './situation';
-import { exp, switchEpoch } from './exp';
-import { hasCustomPlan } from './strategy/decks';
+import { switchEpoch } from './exp';
 import { holds, matches } from './conditions';
 import { threatCards } from './knowledge';
 import { inRollout } from './rollout';
@@ -1876,10 +1875,9 @@ export interface RouteChoice {
 
 /**
  * Multi-turn prize mapping (see `turnsToWin`): the turn's attack is aimed where the bot needs the fewest attacks
- * to win, not where it takes the most Prizes now. Against the best Knock Out line (or, with none, a hit on the
- * Active), each other way is read: hitting the Active, or a Boss's Orders onto each Benched Pokemon, for a Knock
- * Out or for damage on one the route goes through next turn. Null when the line (or the hit on the Active) is as
- * fast as any; a choice only when one is strictly faster. `gusting`: a Boss's Orders is being resolved, so a gust
+ * to win, not where it takes the most Prizes now. Against the best Knock Out line, each other way is read: hitting
+ * the Active, or a Boss's Orders onto each Benched Pokemon, for a Knock Out or for damage on one the route goes
+ * through next turn. Null when there is no line or it is as fast as any; a choice only when one is strictly faster. `gusting`: a Boss's Orders is being resolved, so a gust
  * is there whatever the hand holds.
  */
 export function routeChoice(
@@ -1903,8 +1901,8 @@ function chooseRoute(state: GameState, me: PlayerId, gusting: boolean): RouteCho
   const opponent = state.players[other(me)];
   if (!opponent.active || opponent.bench.length === 0) return null;
   const line = bestLine(state, me);
-  // (Nor past a denial: the user's rule, which the count of attacks doesn't see.)
-  if (line?.wins || line?.denies) return null;
+  // (Only with a Knock Out line: choosing without one too added nothing over 1200 paired games. Nor past a denial: the user's rule, which the count of attacks doesn't see.)
+  if (!line || line.wins || line.denies) return null;
   const bossId = find(state.players[me].hand, BOSS);
   const canGust =
     gusting ||
@@ -1913,14 +1911,8 @@ function chooseRoute(state: GameState, me: PlayerId, gusting: boolean): RouteCho
       canPlayTrainer(state, me, bossId) &&
       !bossRuledOut(state, me, bossId));
   // (Nothing to choose: the Active is hit either way.)
-  if (!canGust && (!line || line.gust === null)) return null;
-  // Generic-plan decks aim the attack by fewest attacks to win, not most Prizes now (3-Prize setup over 1-Prize KO)
-  if (!exp('routeTurns')) return null;
-  const generic = !hasCustomPlan(state.deckNames?.[me] ?? '');
-  // With routeTurns: every deck, the ones with their own plan too (else only the generic-plan ones)
-  if (!generic && !exp('routeTurnsAll')) return null;
-  // With routeTurns: also with no Knock Out line (a gust for a 1-Prize Knock Out, or damage on the route's target)
-  if (!line && !exp('routeTurnsIdle')) return null;
+  if (!canGust && line.gust === null) return null;
+  // (Measured in 5200 paired games of Mega Lucario and Mega Excadrill against both: +0.4 ± 0.1. Other decks weren't.)
   const boards = [state, ...withAttachment(state, me)];
   const outcome = (slot: 'active' | number) =>
     boards
@@ -1932,19 +1924,17 @@ function chooseRoute(state: GameState, me: PlayerId, gusting: boolean): RouteCho
     const { prizes, damage } = outcome(slot);
     return turnsToWin(state, me, { slot, prizes: Math.floor(prizes), damage, gusts });
   };
-  const base = line
-    ? turnsToWin(state, me, {
-        slot: line.gust ?? 'active',
-        prizes: line.prizes,
-        damage: 0,
-        gusts: line.source === 'boss',
-      })
-    : turns('active', false);
+  const base = turnsToWin(state, me, {
+    slot: line.gust ?? 'active',
+    prizes: line.prizes,
+    damage: 0,
+    gusts: line.source === 'boss',
+  });
   const options: { gust: number | null; turns: number }[] = [];
-  if (line && line.gust !== null) options.push({ gust: null, turns: turns('active', false) });
+  if (line.gust !== null) options.push({ gust: null, turns: turns('active', false) });
   if (canGust) {
     opponent.bench.forEach((_, slot) => {
-      if (slot !== line?.gust) options.push({ gust: slot, turns: turns(slot, true) });
+      if (slot !== line.gust) options.push({ gust: slot, turns: turns(slot, true) });
     });
   }
   // (Strictly faster only: of ways as fast, the Prizes now. Of the faster ones, no gust first, then by the Bench.)

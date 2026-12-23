@@ -41,6 +41,10 @@ What's new in each version of the game. Newest changes are at the top.
 - **Mega Venusaur.** Solar Transfer counts the Grass Energy still to come this turn, and no longer piles Energy on a Venusaur
   that could be Knocked Out in one hit.
 - **Mega Garchomp Z.** The deck list was updated.
+- **All bot decks.** When it can take a Knock Out, the bot now checks whether another target would win the game in fewer attacks,
+  such as damaging a Pokémon worth 3 Prizes instead of Knocking Out one worth 1.
+- **Against Mega Froslass ex.** The bot plays cards from its hand before its turn ends, when that keeps its Active Pokémon from
+  being Knocked Out by Resentful Refrain.
 - **Last stand.** With one Pokémon left that is about to be Knocked Out, the bot uses Boss's Orders to buy a turn instead of
   passing.
 - **Searches show you the deck.** Sinister Surge and Janine's Secret Art now let you pick the Energy yourself. Deduction Kit

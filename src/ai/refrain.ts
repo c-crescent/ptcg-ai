@@ -3,11 +3,9 @@ import { applyAction, canAttachEnergy, canEvolve, other, type Action } from '../
 import { remainingHp } from '../engine/damage';
 import { hasRuleBox, isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
-import { exp } from './exp';
 import { threatCards } from './knowledge';
 import { mayEvolve } from './moves';
 import { planFor } from './plan';
-import { purposesOf } from './situation';
 import { threatNextTurn } from './threat';
 
 /**
@@ -15,8 +13,9 @@ import { threatNextTurn } from './threat';
  * the opponent's hand; Chandelure's Mind Ruler). The bot sees their list, so it knows when one can come. The
  * "safe hand" is the most cards the bot's Active can end the turn holding and not be Knocked Out by it next turn
  * (`threatNextTurn`: their Pokemon in play, a Snorunt evolved, one Energy short). Before the turn ends the hand is
- * played down to it (`refrainDump`), when the cards that can go are enough; and a draw that would leave too many is
- * held (`refrainHoldsDraw`).
+ * played down to it (`refrainDump`), when the cards that can go are enough. Against Mega Lopunny (300 paired games each):
+ * Mega Lucario +1.3 ± 0.7, Mega Excadrill +1.3 ± 0.7, Dragapult -0.3 ± 0.3. (Also holding back a draw that would leave
+ * too many cards lost: 0.0, 0.0 and -1.7 ± 1.0.)
  * shortcut: only the Active is protected (a gust onto a low-HP Benched Pokemon isn't), and only Pokemon and basic
  * Energy are played down (no Items or Tools); the hand the opponent can make the bot draw (Iono-like cards) isn't
  * counted. Upgrade if Benched Pokemon are lost to a gust and Refrain.
@@ -150,47 +149,5 @@ export function refrainDump(
     return prizesLeft(applyAction(applyAction(state, move), action), me) <= prizesLeft(next, me);
   });
   if (moves.length < excess) return null;
-  // Read last: a game where nothing above lets the hand matter plays as before.
-  // Play the hand down before the turn ends so Resentful Refrain can't Knock Out the Active
-  if (!exp('refrainDump')) return null;
   return moves[0];
-}
-
-/** The hand after this draw card is played, read from its text, or null when the text doesn't say. */
-export function handAfterDraw(state: GameState, me: PlayerId, cardId: string): number | null {
-  const text = CARD_DB[cardId].text ?? '';
-  const left = state.players[me].hand.length - 1;
-  const upTo = /draw cards until you have (\d+) cards/i.exec(text);
-  if (upTo) return Math.max(left - (/only if you discard/i.test(text) ? 1 : 0), Number(upTo[1]));
-  const fresh = /(shuffles? (?:their|your) hand|discard your hand)[^]*?draws? (\d+) cards/i.exec(text);
-  if (fresh) return Number(fresh[2]);
-  if (/for each card you discarded/i.test(text)) return null;
-  const more = /draw (\d+) cards/i.exec(text) ?? /put (\d+) of them into your hand/i.exec(text);
-  return more ? left + Number(more[1]) : null;
-}
-
-/**
- * A draw card held back: the hand can be played down under their hand attack now (see `refrainDump`), and after the
- * draw it couldn't be (a shuffle loses the cards that could go).
- */
-export function refrainHoldsDraw(
-  state: GameState,
-  me: PlayerId,
-  cardId: string,
-  energyTarget: (cardId: string) => 'active' | number,
-): boolean {
-  const purposes = purposesOf(cardId);
-  const shuffles = purposes.includes('shuffleDraw');
-  if (!shuffles && !purposes.includes('draw')) return false;
-  if (state.phase !== 'main' || state.turn !== me) return false;
-  const side = state.players[me];
-  if (!side.active || planFor(state, me)?.handAttack || !handPunished(state, me)) return false;
-  const after = handAfterDraw(state, me, cardId);
-  if (after === null) return false;
-  const safe = safeHand(state, me, side.active);
-  if (safe === null || after <= safe) return false;
-  const dumps = dumpMoves(state, me, energyTarget).length;
-  if (side.hand.length - dumps > safe || after - (shuffles ? 0 : dumps) <= safe) return false;
-  // Hold a draw card that would leave too many cards for Resentful Refrain to Knock Out the Active
-  return exp('refrainHoldDraw');
 }
