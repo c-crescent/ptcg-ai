@@ -20,6 +20,7 @@ import { currentReplay, useGameStore } from '../store/gameStore';
 import { CARD_DB, damageLabel } from '../cards/data';
 import { ImpactBurst } from '../ui/ImpactBurst';
 import { burstMs } from '../ui/burstLevel';
+import { handOrder } from '../ui/handOrder';
 import { cardImageUrl, preloadCardImage } from '../cards/images';
 import { useCardImageSrc } from '../cards/useCardImageSrc';
 import { CardPopup, PokemonPopup, type PopupTarget } from './PokemonPopup';
@@ -3528,19 +3529,34 @@ function Hand() {
     [],
   );
 
-  // Identical cards stack into one slot with a count badge; first-seen order is kept.
-  const stacks: { cardId: string; count: number }[] = [];
-  for (const cardId of hand) {
-    const stack = stacks.find((entry) => entry.cardId === cardId);
-    if (stack) stack.count += 1;
-    else stacks.push({ cardId, count: 1 });
+  // Identical cards stack into one slot with a count badge. The stacks keep their places as copies are played (see
+  // handOrder); a new game or a replaced hand starts over.
+  const seed = useGameStore((s) => s.state.seed);
+  const [shown, setShown] = useState(() => ({
+    hand,
+    seed,
+    handsGone,
+    order: handOrder([], hand),
+  }));
+  let order = shown.order;
+  if (shown.hand !== hand || shown.seed !== seed || shown.handsGone !== handsGone) {
+    const replaced = shown.seed !== seed || shown.handsGone !== handsGone;
+    order = handOrder(replaced ? [] : shown.order, hand);
+    setShown({ hand, seed, handsGone, order });
   }
 
   // The hand spans the full window width, independent of the board. Cards always keep their
   // full size; when they do not fit side by side they overlap instead of shrinking.
   const entries = choosingHand
-    ? hand.map((cardId, handIndex) => ({ cardId, count: 1, handIndex }))
-    : stacks.map((stack) => ({ ...stack, handIndex: -1 }));
+    ? // (Spread out where their stack was, so the cards don't move for the choice either.)
+      hand
+        .map((cardId, handIndex) => ({ cardId, count: 1, handIndex }))
+        .sort((a, b) => order.indexOf(a.cardId) - order.indexOf(b.cardId))
+    : order.map((cardId) => ({
+        cardId,
+        count: hand.filter((id) => id === cardId).length,
+        handIndex: -1,
+      }));
   const rowRef = useRef<HTMLDivElement>(null);
   const [overlap, setOverlap] = useState(0);
   const stackCount = entries.length;

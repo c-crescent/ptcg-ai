@@ -56,6 +56,7 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Fixed
 
+- **Your hand stays in order.** Playing one of several copies of a card no longer moves the other cards in your hand.
 - **Adrena-Brain** moves its damage counters to only 1 of your opponent's Pokémon, as the card says.
 - **Damage counters are not damage from an attack.** A Pokémon Knocked Out by counters an attack places, such as Powerful
   Hand's, no longer sets off cards that need a Knock Out "by damage from an attack", such as Fainting Spell or Heavy Baton.
