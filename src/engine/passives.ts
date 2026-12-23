@@ -64,8 +64,9 @@ export const isFuture = (card: CardDef): boolean => card.name.startsWith('Iron '
 
 /** Initialization (Iron Thorns ex) works while it is in either Active Spot. */
 const initializing = (state: GameState): boolean =>
-  Object.values(state.players).some(({ active }) =>
-    (active?.card.abilities ?? []).some((ability) => ability.name === 'Initialization'),
+  Object.values(state.players).some(
+    // (Midnight Fluttering switches it off. Iron Thorns ex is a Future Pokémon, so it never asks about itself.)
+    ({ active }) => active !== null && abilityWorking(state, active, 'Initialization'),
   );
 
 /**
@@ -89,6 +90,16 @@ export function abilitiesOffReason(state: GameState, pokemon: PokemonInPlay): st
 }
 
 /**
+ * Abilities that prevent the effects of the opponent's Abilities on their own Pokémon. They take precedence over
+ * Midnight Fluttering (official ruling for Hide 'n' Sneak: see rulings.md).
+ */
+const ABILITY_SHIELDS = ["Hide 'n' Sneak", 'Luminous Wing'];
+
+/** Why the effects of the opponent's Abilities on this Pokémon are prevented, or null. */
+export const abilityShield = (state: GameState, target: PokemonInPlay): string | null =>
+  ABILITY_SHIELDS.find((name) => abilityWorking(state, target, name)) ?? null;
+
+/**
  * Midnight Fluttering (Flutter Mane): while it is Active, the opponent's Active Pokémon has no Abilities (its own
  * Midnight Fluttering is the exception). Sticky Bind (Gastrodon): while it is on a Bench, Benched Stage 2 Pokémon of both
  * players have no Abilities.
@@ -102,6 +113,7 @@ function abilitiesLockedByAbility(state: GameState, pokemon: PokemonInPlay): str
     foe &&
     state.players[owner].active === pokemon &&
     !hasAbility(pokemon, 'Midnight Fluttering') &&
+    !ABILITY_SHIELDS.some((name) => hasAbility(pokemon, name)) &&
     abilityWorking(state, foe, 'Midnight Fluttering')
   ) {
     return 'No Abilities (Midnight Fluttering)';
@@ -400,12 +412,6 @@ export const prizesTaken = (state: GameState, owner: PlayerId): number =>
   PRIZES - state.players[owner].prizes.length;
 const PRIZES = 6;
 
-/** Whether this Pokémon has an Energy attached that provides `type` (Adrena-Power, Metal Bridge). */
-const hasEnergyOfType = (state: GameState, pokemon: PokemonInPlay, type: EnergyType): boolean => {
-  const mixed: ProvidedEnergy = type === 'Darkness' ? 'PsychicOrDarkness' : type;
-  return energyOn(state, pokemon).some((provided) => provided === type || provided === mixed);
-};
-
 /**
  * Damage added by passive Abilities (and Feraligatr's Torrential Heart) to an attack of `attacker`, whose owner is
  * `owner`, on `defender` the opponent's Active Pokémon. A bonus that says it doesn't stack counts once.
@@ -435,7 +441,7 @@ function abilityDamageBonus(
   if (own('Supreme Overlord')) bonus += 30 * prizesTaken(state, other(owner));
   if (types.includes('Grass') || types.includes('Fire'))
     bonus += 20 * passiveCount(state, owner, 'Sunny Day');
-  if (own('Adrena-Power') && hasEnergyOfType(state, attacker, 'Darkness')) bonus += 100;
+  if (own('Adrena-Power') && hasEnergyType(state, attacker, 'Darkness')) bonus += 100;
   bonus += 20 * passiveCount(state, owner, 'Regal Cheer');
   if (
     own('Excited Power') &&
@@ -545,7 +551,7 @@ export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[
   if (owner) {
     if (
       abilityWorking(state, pokemon, 'Scale Up') &&
-      energyOn(state, pokemon).filter((provided) => provided === 'Grass').length >= 6
+      energyOn(state, pokemon).filter((provided) => isEnergyType(provided, 'Grass')).length >= 6
     ) {
       modifiers.push({ amount: 250, source: 'Scale Up' });
     }
@@ -558,7 +564,7 @@ export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[
     }
     if (
       abilityWorking(state, pokemon, 'Adrena-Power') &&
-      hasEnergyOfType(state, pokemon, 'Darkness')
+      hasEnergyType(state, pokemon, 'Darkness')
     ) {
       modifiers.push({ amount: 100, source: 'Adrena-Power' });
     }
@@ -591,7 +597,7 @@ function freeRetreatAbility(
   if (isBasicPokemon(pokemon.card) && hasPassive(state, owner, 'Cottony Carrier')) {
     return 'Cottony Carrier';
   }
-  if (hasPassive(state, owner, 'Metal Bridge') && hasEnergyOfType(state, pokemon, 'Metal')) {
+  if (hasPassive(state, owner, 'Metal Bridge') && hasEnergyType(state, pokemon, 'Metal')) {
     return 'Metal Bridge';
   }
   const bare = energyOn(state, pokemon).length === 0 && pokemon.energyCards.length === 0;
@@ -609,6 +615,7 @@ function freeRetreatAbility(
 
 /** Big Net and Binding Flame: the opponent's Active Pokémon's Retreat Cost is [C] more. */
 function retreatAbilityIncrease(state: GameState, owner: PlayerId, pokemon: PokemonInPlay): number {
+  if (abilityShield(state, pokemon)) return 0;
   const against = other(owner);
   return (
     (pokemon.card.evolvesFrom ? passiveCount(state, against, 'Big Net') : 0) +
@@ -778,11 +785,13 @@ export function countersPreventedReason(
   target: PokemonInPlay,
   /** The attacking Pokemon when an attack places them (an Ability passes null). */
   attacker: PokemonInPlay | null,
+  /** False for a Tool's or an Energy card's counters, which no Ability placed. */
+  byAbility = attacker === null,
 ): string | null {
   if (sourceOwner === targetOwner) return null;
   if (slot !== 'active' && stadiumName(state) === 'Battle Cage') return 'Battle Cage';
-  // Luminous Wing (Mega Clefable ex): the effects of the opponent's Pokémon's Abilities on it are prevented.
-  if (!attacker && abilityWorking(state, target, 'Luminous Wing')) return 'Luminous Wing';
+  // Luminous Wing, Hide 'n' Sneak: the effects of the opponent's Pokémon's Abilities on it are prevented.
+  if (byAbility) return abilityShield(state, target);
   if (attacker)
     return attackEffectsPreventedReason(state, sourceOwner, targetOwner, target, attacker);
   return null;
@@ -956,21 +965,31 @@ export function armorReduction(
   state: GameState,
   attacker: PokemonInPlay | null,
   defender: PokemonInPlay,
+  /** Damage an attack does to its own player's Pokémon. */
   ownSide = false,
+  /** The attack's damage isn't affected by effects on the Defending Pokémon: Abilities don't reduce it. */
+  ignoreEffects = false,
 ): number {
   // (A bare state, as the damage calculation's own tests use, has no players.)
   if (!state.players) return 0;
   const owner = ownerOf(state, defender);
-  // `ownSide`: damage an attack does to its own player's Benched Pokémon is reduced too (owner decision, 2026-12-04).
-  if (!ownSide && attacker && owner === ownerOf(state, attacker)) return 0;
+  // Everything but Exoskeleton and Diamond Coat says "from (your) opponent's Pokémon" (owner decision, 2026-12-23).
+  if (ownSide) return ignoreEffects ? 0 : selfReduction(state, defender);
+  if (attacker && owner === ownerOf(state, attacker)) return 0;
   const active = owner ? state.players[owner].active : null;
   const armor = active && abilityWorking(state, active, 'Protective Armor') ? 10 : 0;
   // Full Metal Lab: [M] Pokemon (both players') and Granite Cave: Steven's Pokemon take 30 less.
   const stadium = stadiumName(state);
   const lab = stadium === 'Full Metal Lab' && defender.card.type === 'Metal' ? 30 : 0;
   const cave = stadium === 'Granite Cave' && defender.card.name.startsWith("Steven's ") ? 30 : 0;
-  return armor + lab + cave + abilityReduction(state, owner, defender);
+  // A Stadium is not an effect on the Defending Pokémon, so its reduction always counts.
+  return lab + cave + (ignoreEffects ? 0 : armor + abilityReduction(state, owner, defender));
 }
+
+/** Exoskeleton (Kakuna) and Diamond Coat (Mega Diancie ex): less damage from any attack, its own player's too. */
+const selfReduction = (state: GameState, defender: PokemonInPlay): number =>
+  (abilityWorking(state, defender, 'Exoskeleton') ? 20 : 0) +
+  (abilityWorking(state, defender, 'Diamond Coat') ? 30 : 0);
 
 /**
  * Abilities that make Pokémon take less damage from attacks (after Weakness and Resistance), for `owner`'s `defender`:
@@ -983,9 +1002,7 @@ function abilityReduction(
   owner: PlayerId | null,
   defender: PokemonInPlay,
 ): number {
-  let less = 0;
-  if (abilityWorking(state, defender, 'Exoskeleton')) less += 20;
-  if (abilityWorking(state, defender, 'Diamond Coat')) less += 30;
+  let less = selfReduction(state, defender);
   if (!owner) return less;
   const mine = inPlay(state, owner);
   if (
@@ -1090,6 +1107,7 @@ export function abilityEffectPrevention(
   const both = abilityBothPrevention(state, target, attacker);
   if (both || !state.players) return both;
   if (abilityWorking(state, target, 'Unaware')) return 'Unaware';
+  if (abilityWorking(state, target, "Hide 'n' Sneak")) return "Hide 'n' Sneak";
   const owner = ownerOf(state, target);
   if (
     owner &&
@@ -1170,6 +1188,7 @@ export function handReturnBlocked(state: GameState, pokemon: PokemonInPlay): boo
 setHealBlocker((state, pokemon) => {
   const owner = ownerOf(state, pokemon);
   if (!owner || state.players[owner].active?.instanceId !== pokemon.instanceId) return false;
+  if (abilityShield(state, pokemon)) return false;
   return inPlay(state, other(owner)).some((found) => abilityWorking(state, found, 'Life-Locked'));
 });
 

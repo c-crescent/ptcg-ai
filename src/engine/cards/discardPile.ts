@@ -4,6 +4,7 @@ import { matchesFilter } from '../search';
 import { type AttackContext, startChoice } from '../effects';
 import { isAncient, log } from '../helpers';
 import { shuffle } from '../rng';
+import { onPutOnBench } from '../passives';
 import type {
   CardDef,
   CardFilter,
@@ -220,13 +221,15 @@ export const effects: EffectModule = {
         const side = state.players[choice.player];
         const room = side.benchLimit - side.bench.length;
         const cards = takeFromDiscard(state, choice.player, picks).slice(0, Math.max(0, room));
-        for (const id of cards) side.bench.push(newPokemon(CARD_DB[id], state));
+        const benched = cards.map((id) => newPokemon(CARD_DB[id], state));
+        side.bench.push(...benched);
         if (cards.length > 0) {
           log(
             state,
             `${choice.player} put ${cards.map((id) => CARD_DB[id].name).join(', ')} onto their Bench.`,
           );
         }
+        for (const pokemon of benched) onPutOnBench(state, choice.player, pokemon); // Risky Ruins
       },
       bot: firstN,
     },

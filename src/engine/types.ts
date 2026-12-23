@@ -561,6 +561,8 @@ export interface GameState {
    * the same step. (Not damage counters an effect places, nor what an attacker does to itself.)
    */
   attackHits?: readonly Readonly<{ instanceId: string; damage: number }>[];
+  /** The Pokemon using the attack being resolved: it may have moved to the Bench or left play since. Gone after its Knock Outs. */
+  attacking?: { instanceId: string; cardId: string };
   /** Tool effects of Pokemon Knocked Out by the attack being resolved, waiting their turn. */
   koTriggers?: KoTrigger[];
   /**

@@ -1,6 +1,6 @@
 import { CARD_DB } from '../../cards/data';
 import { handOptions } from '../choice';
-import { evolveInPlay, placeDamageCounters, startChoice } from '../effects';
+import { evolveInPlay, placeDamageCounters, startChoice, darkestImpulse } from '../effects';
 import { log } from '../helpers';
 import { handLockReason } from '../lasting';
 import { playLockReason } from '../passives';
@@ -96,6 +96,7 @@ export const effects: EffectModule = {
         evolveInPlay(state, choice.player, where, pick.cardId, 'Spiteful Evolution');
         const evolved = pokemonIn(state, choice.player, slot);
         if (evolved) {
+          darkestImpulse(state, choice.player, evolved);
           placeDamageCounters(
             state,
             choice.player,

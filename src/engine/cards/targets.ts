@@ -25,6 +25,7 @@ import {
   log,
   other,
   removeFromPlay,
+  stadiumName,
 } from '../helpers';
 import { usedAttackLastTurn } from '../lasting';
 import {
@@ -325,8 +326,9 @@ function hurtOwn(
       pokemon,
       amount,
       pokemon !== state.players[player].active,
+      true,
     );
-    dealAttackDamage(state, player, pokemon, damage, berries);
+    dealAttackDamage(state, player, pokemon, damage, berries, true);
     log(state, `${attack.name} did ${damage} damage to ${player}'s ${pokemon.card.name}.`);
   }
 }
@@ -603,9 +605,17 @@ const undulatingSlice: AttackEffect = {
 const touchable = (ctx: AttackContext, pokemon: PokemonInPlay): boolean =>
   attackEffectsPreventedReason(ctx.state, ctx.player, ctx.opponent, pokemon, ctx.attacker) === null;
 
-/** Move `count` damage counters from one Pokémon to another (not damage, and not counters placed). */
+/** Whether Battle Cage stops counters an attack of `player`'s moves onto this Pokémon. */
+const caged = (state: GameState, player: PlayerId, to: PokemonInPlay): boolean =>
+  stadiumName(state) === 'Battle Cage' && state.players[other(player)].bench.includes(to);
+
+/**
+ * Move `count` damage counters from one Pokémon to another with an attack of `player`'s. Battle Cage keeps them off
+ * the opponent's Bench: they still leave the Pokémon they were on and are discarded (official ruling: see rulings.md).
+ */
 function moveCounters(
   state: GameState,
+  player: PlayerId,
   from: PokemonInPlay,
   to: PokemonInPlay,
   count: number,
@@ -618,6 +628,13 @@ function moveCounters(
     return;
   }
   from.damageCounters -= moved;
+  if (caged(state, player, to)) {
+    log(
+      state,
+      `${source}: ${moved} damage counters left ${from.card.name}; those on ${to.card.name} were prevented (Battle Cage).`,
+    );
+    return;
+  }
   to.damageCounters += moved;
   log(state, `${source} moved ${moved} damage counters from ${from.card.name} to ${to.card.name}.`);
 }
@@ -636,7 +653,7 @@ function hackPlan(
     (pokemon) => allowed(pokemon) && remainingHp(pokemon, state) > 0,
   );
   const targets = all
-    .filter((pokemon) => pokemon !== not)
+    .filter((pokemon) => pokemon !== not && !caged(state, other(owner), pokemon))
     .sort((a, b) => (b.card.prizeValue ?? 1) - (a.card.prizeValue ?? 1));
   for (const to of targets) {
     const sources = all.filter((pokemon) => pokemon !== to && pokemon.damageCounters > 0);
@@ -703,6 +720,7 @@ function counterTargetBot(state: GameState, choice: PendingChoice, count: number
   const score = (index: number): number => {
     const target = optionPokemon(state, choice.options[index]);
     if (!target) return -Infinity;
+    if (caged(state, choice.player, target)) return -1e6;
     const left = remainingHp(target, state);
     return (count * 10 >= left ? 1000 * (target.card.prizeValue ?? 1) : 0) - left;
   };
@@ -1227,7 +1245,7 @@ export const effects: EffectModule = {
         const from = raw === 'active' ? side.active : side.bench[Number(raw)];
         const to = optionPokemon(state, pick);
         if (!from || !to) return;
-        moveCounters(state, from, to, 1, choice.source);
+        moveCounters(state, choice.player, from, to, 1, choice.source);
         // Another counter, if the player wants one.
         askHackFrom(ctx);
       },
@@ -1252,7 +1270,14 @@ export const effects: EffectModule = {
             log(state, `${choice.source}: its effect on ${ctx.defender.card.name} was prevented.`);
             return;
           }
-          moveCounters(state, from, ctx.defender, from.damageCounters, choice.source);
+          moveCounters(
+            state,
+            choice.player,
+            from,
+            ctx.defender,
+            from.damageCounters,
+            choice.source,
+          );
           return;
         }
         startChoice(state, {
@@ -1279,7 +1304,8 @@ export const effects: EffectModule = {
       resolve: (state, choice, [pick]) => {
         const from = state.players[choice.player].bench[Number(choice.data?.from)];
         const to = pick && optionPokemon(state, pick);
-        if (from && to) moveCounters(state, from, to, from.damageCounters, choice.source);
+        if (from && to)
+          moveCounters(state, choice.player, from, to, from.damageCounters, choice.source);
       },
       bot: (state, choice) => {
         const from = state.players[choice.player].bench[Number(choice.data?.from)];

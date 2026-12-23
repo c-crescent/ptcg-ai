@@ -1,6 +1,6 @@
 import { CARD_DB } from '../cards/data';
 import { isItemPokemon, log, stadiumName } from './helpers';
-import { abilityWorking, attackEffectsPreventedReason } from './passives';
+import { abilityShield, abilityWorking, attackEffectsPreventedReason } from './passives';
 import type { GameState, PlayerId, PokemonInPlay, StatusCondition } from './types';
 
 /**
@@ -93,6 +93,17 @@ export function inflictStatus(
   }
   applyStatus(active, status, poisonCounters);
   return true;
+}
+
+/** `inflictStatus` by an Ability of the opponent's Pokemon: Hide 'n' Sneak and Luminous Wing prevent it. */
+export function inflictByAbility(
+  state: GameState,
+  player: PlayerId,
+  status: StatusCondition,
+): boolean {
+  const active = state.players[player].active;
+  if (active && abilityShield(state, active)) return false;
+  return inflictStatus(state, player, status);
 }
 
 /**

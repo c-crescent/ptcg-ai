@@ -6,6 +6,7 @@ import {
   type AttackContext,
   type AttackEffect,
   type AttackQuestion,
+  onEnergyAttachedFromHand,
   returnActiveToHand,
   startChoice,
 } from '../effects';
@@ -225,6 +226,7 @@ function holdFromHand(
     leftover: 'hand',
     used: [],
     optional: true,
+    fromHand: true,
   };
 }
 
@@ -342,7 +344,10 @@ export const effects: EffectModule = {
         });
         const water = at.map((index) => side.hand[index]);
         side.hand = side.hand.filter((_, index) => !at.includes(index));
-        attacker.energyCards.push(...water);
+        for (const id of water) {
+          attacker.energyCards.push(id);
+          onEnergyAttachedFromHand(state, player, attacker, id);
+        }
         if (water.length > 0) {
           log(
             state,
@@ -374,7 +379,9 @@ export const effects: EffectModule = {
       after: ({ state, player, attacker, addon }) => {
         if (addon !== true || state.players[player].active !== attacker) return;
         const side = state.players[player];
-        side.discard.push(...attacker.energyCards.splice(0), ...attacker.tools.splice(0));
+        // Mentally Calm keeps it in play, so it keeps its cards too.
+        if (!handReturnBlocked(state, attacker))
+          side.discard.push(...attacker.energyCards.splice(0), ...attacker.tools.splice(0));
         returnActiveToHand(state, player);
       },
     },

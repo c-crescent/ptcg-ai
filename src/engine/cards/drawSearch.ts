@@ -1,6 +1,6 @@
 import { CARD_DB } from '../../cards/data';
 import { handOptions, optionPokemon, pokemonOptions } from '../choice';
-import { type AttackContext, deckSearch, startChoice } from '../effects';
+import { type AttackContext, deckSearch, startChoice, onEnergyAttachedFromHand } from '../effects';
 import { discardHand, drawUpTo, flipCoinLogged, healDamage, inPlay, log } from '../helpers';
 import { beginSearch } from '../search';
 import { inflictStatus } from '../status';
@@ -63,7 +63,10 @@ const discardHandAndDraw =
   (count: number) =>
   (ctx: AttackContext): void => {
     const dropped = discardHand(ctx.state, ctx.player);
-    log(ctx.state, `${ctx.player} discarded their hand (${ctx.attack.name}): ${dropped.map((id) => CARD_DB[id].name).join(', ') || 'no cards'}.`);
+    log(
+      ctx.state,
+      `${ctx.player} discarded their hand (${ctx.attack.name}): ${dropped.map((id) => CARD_DB[id].name).join(', ') || 'no cards'}.`,
+    );
     draw(count)(ctx);
   };
 
@@ -193,13 +196,7 @@ const isBasicGrass = (cardId: string): boolean =>
  * The deck is shuffled after the last.
  */
 const forEachBenched =
-  (
-    make: (
-      pokemon: PokemonInPlay,
-      slot: number,
-      state: GameState,
-    ) => SearchOptions | null,
-  ) =>
+  (make: (pokemon: PokemonInPlay, slot: number, state: GameState) => SearchOptions | null) =>
   ({ state, player, attack }: AttackContext): void => {
     if (state.players[player].deck.length === 0) return;
     const searches = state.players[player].bench.flatMap((pokemon, slot) => {
@@ -481,6 +478,7 @@ export const effects: EffectModule = {
         const [cardId] = hand.splice(Number(choice.data?.card), 1);
         if (!target || !cardId) return;
         target.energyCards.push(cardId);
+        onEnergyAttachedFromHand(state, choice.player, target, cardId);
         log(state, `${choice.player} attached ${CARD_DB[cardId].name} to ${target.card.name}.`);
         const healed = healDamage(state, target, target.damageCounters * 10);
         if (healed > 0) log(state, `${target.card.name} was healed of all damage (${healed}).`);

@@ -12,12 +12,12 @@ import {
   pokemonAt,
 } from '../helpers';
 import { shuffle } from '../rng';
-import { inflictStatus } from '../status';
+import { inflictByAbility } from '../status';
 import type { ChoiceOption, EnergyType, GameState, PlayerId, PokemonInPlay } from '../types';
 import { devolve } from './devolve';
 import { chooseFromHand } from './opponentHand';
 import type { EffectModule } from './registry';
-import { handReturnBlocked, isStage2 } from '../passives';
+import { handReturnBlocked, isStage2, abilityShield } from '../passives';
 
 /**
  * Batch X: the Abilities that were left over. The ones that only change a rule (Double Type, Midnight Fluttering, Sticky
@@ -89,7 +89,7 @@ function moveCard(
 
 const burn = (state: GameState, player: PlayerId): void => {
   const foe = state.players[other(player)].active;
-  if (foe && inflictStatus(state, other(player), 'Burned')) {
+  if (foe && inflictByAbility(state, other(player), 'Burned')) {
     log(state, `${foe.card.name} is now Burned.`);
   }
 };
@@ -192,9 +192,9 @@ export const effects: EffectModule = {
         const active = state.players[other(ctx.player)].active;
         return either(
           inActiveSpot(ctx.target),
-          active && active.energyCards.length > 0
+          active && active.energyCards.length > 0 && !abilityShield(state, active)
             ? null
-            : "Your opponent's Active Pokémon has no Energy",
+            : "Your opponent's Active Pokémon has no Energy that can be discarded",
         );
       },
       use: (state, ctx) => {
@@ -374,7 +374,7 @@ export const effects: EffectModule = {
         if (pick?.kind !== 'mode') return;
         const status = pick.label as 'Burned' | 'Confused' | 'Poisoned';
         const foe = state.players[other(choice.player)].active;
-        if (foe && inflictStatus(state, other(choice.player), status)) {
+        if (foe && inflictByAbility(state, other(choice.player), status)) {
           log(state, `${foe.card.name} is now ${status}.`);
         }
       },
@@ -396,7 +396,10 @@ function evolvedOptions(state: GameState, player: PlayerId): ChoiceOption[] {
   return pokemonOptions(
     state,
     opponent,
-    (pokemon) => pokemon.evolvedFrom.length > 0 && !handReturnBlocked(state, pokemon),
+    (pokemon) =>
+      pokemon.evolvedFrom.length > 0 &&
+      !handReturnBlocked(state, pokemon) &&
+      abilityShield(state, pokemon) === null,
   );
 }
 

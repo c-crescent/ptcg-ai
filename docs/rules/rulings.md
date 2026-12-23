@@ -285,7 +285,8 @@ without asking the owner.
   its 60 off (an attack from another type, or one that did no damage, leaves it attached). It works against damage to
   a Benched Pokémon as well.
 - Survival Brace (owner decision): it also works on a Benched Pokémon that damage from an attack would Knock Out, as the
-  card text only asks for full HP. The Pokémon is left with 10 HP and the Brace is discarded.
+  card text only asks for full HP. The Pokémon is left with 10 HP and the Brace is discarded. Not for damage from its
+  own player's attack (2026-12-23, see "Card interactions").
 - Deluxe Bomb and Punk Helmet: counters go on the Attacking Pokémon after the attack, even if the holder was Knocked
   Out; Deluxe Bomb is discarded only if counters were placed (not when they were prevented).
 - Amulet of Hope and Heavy Baton wait for the attack to finish (`koTriggers`), then the holder's owner is asked. Heavy
@@ -582,9 +583,9 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - Spread attacks (Emolga, Flygon ex, Frosmoth, Hippowdon, Kyurem ex, Vanilluxe, Salamence ex, Arbok, Ting-Lu, Vaporeon ex): `hitEach` hits every Pokémon in the scope, with prevention checked per target. A Tera Pokemon on the own Bench still prevents it (**Doubt**). The bot estimate (`chosen`) for the no-Weakness spreads (Flygon ex, Vaporeon ex) passes "no Weakness" on (owner decision, 2026-12-04). Nullifying Zero is a coin flip and is not described to the bot.
 - Gusting (Clefairy, Follow Me; Primeape, Drag Off): a Benched Pokémon protected from the attack's effects (Mist Energy and the like) can't be picked. Drag Off's 30 is dealt to the new Active Pokémon with Weakness (**Doubt**).
 - Retaliation (Bouffalant, Iron Boulder ex, Mega Slowbro ex, Zamazenta): an effect of the defender's attack, so attack-effect prevention on the Attacker (Mist Energy) stops it (owner decision, 2026-12-04). The counters are placed with the retaliator as the source. It fires only for the damaged Active Pokémon. Strong Bash counts the damage done.
-- Moving damage counters (Alakazam, Cofagrigus, Ninetales, Wobbuffet): it is neither damage nor placing counters, so damage prevention and the Battle Cage rule don't apply; attack-effect prevention applies to each Pokémon touched (source and destination) (owner decision, 2026-12-04).
+- Moving damage counters (Alakazam, Cofagrigus, Ninetales, Wobbuffet): it is not damage, so damage prevention doesn't apply; attack-effect prevention applies to each Pokémon touched (source and destination) (owner decision, 2026-12-04). Battle Cage does stop counters moved onto the opponent's Bench (changed 2026-12-23, see "Card interactions").
 - Evo-Powder (Vivillon): only Pokémon that could evolve normally are evolved (not played or evolved this turn; never on turn 1 or 2) (owner decision, 2026-12-04). Forest of Vitality is not applied.
-- Bench damage reductions (owner decision, 2026-12-04): attack damage to a Benched Pokémon, the opponent's or the player's own (spread, picked, self-damage of Centiskorch, Diggersby, Girafarig, Drifblim), takes every reduction that applies to that Pokémon except Weakness and Resistance: lasting effects (`damageReduction`, side `typeReduction`), Protective Armor, Full Metal Lab, Granite Cave, Berries (discarded when they reduced it), Sacred Charm, Custom Vest and Thick Scale. Both sides go through `chosenHitDamage` (`damage.ts`), which `dealChosenDamage`, the bot's estimate (`rankTargets`) and `hurtOwn` use. An Active Pokémon hurting itself (Palafin, Vanguard Punch; the Drifblim itself) takes none of them. Extra damage taken (Screech) is not a reduction and still doesn't apply to Bench damage.
+- Bench damage reductions (owner decision, 2026-12-04): attack damage to a Benched Pokémon, the opponent's or the player's own (spread, picked, self-damage of Centiskorch, Diggersby, Girafarig, Drifblim; **for the player's own Bench this changed on 2026-12-23, see "Card interactions"**), takes every reduction that applies to that Pokémon except Weakness and Resistance: lasting effects (`damageReduction`, side `typeReduction`), Protective Armor, Full Metal Lab, Granite Cave, Berries (discarded when they reduced it), Sacred Charm, Custom Vest and Thick Scale. Both sides go through `chosenHitDamage` (`damage.ts`), which `dealChosenDamage`, the bot's estimate (`rankTargets`) and `hurtOwn` use. An Active Pokémon hurting itself (Palafin, Vanguard Punch; the Drifblim itself) takes none of them. Extra damage taken (Screech) is not a reduction and still doesn't apply to Bench damage.
 - Azurill (DLR-80), Bouncy-Bounce Charge is only an attack, not an Ability (owner decision, 2026-12-04). The TCGdex data lists it as an Ability too; `scripts/build-card-data.mjs` drops an extra Ability with the name of one of the card's attacks.
 - Search-and-attach to 1 Pokémon (Azurill, Smoochum, Shaymin, Flareon ex): the deck is searched first, then the player picks the Pokémon, and every card found goes on it (owner decision, 2026-12-04; held cards with `allToOne`). With no Pokémon that could take them (no Benched Pokémon, no Benched [G] Pokémon for Shaymin) there is no search. The bot picks the Pokémon whose attack the Energy brings closest to being paid (the plan's own pick when the deck has one), else the one with the most Energy. Mega Gardevoir ex and Vivillon use one search per Benched Pokémon, chained.
 - Expelling Tornado (Shiftry) with 3 or fewer Benched Pokémon does nothing. Sylveon ex, Illumise: with fewer Pokémon than picks, all are chosen. Illumise, Slowing Perfume is usable only on turn 2 (all checked against the card texts).
@@ -600,7 +601,8 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **"Isn't affected by any effects on your opponent's Active Pokémon"** (Sonic Edge, Shred, Superb Scissors, ...): the
   existing `ignoreDefenderEffects`, as for Destructive Drill. Lasting effects on the Defending Pokémon (damage reduction,
   "takes more damage", prevention from `preventAll` / `preventDamageFrom`) are skipped; Weakness and Resistance still
-  apply unless the card says so (Demolish, Swift, Nebula Beam), and Abilities and Tools still reduce damage.
+  apply unless the card says so (Demolish, Swift, Nebula Beam), and Tools still reduce damage (Abilities no longer do, 2026-12-23, see
+  "Card interactions").
   **Abilities that prevent the damage are skipped too** (owner decision, 2026-12-23: Crustle's Mysterious Rock Inn, Sylveon,
   Cornerstone Mask Ogerpon ex, Milotic ex, ...). Before, they still stopped these attacks. The owner: "Shred effects
   like Lopunny's 2nd attack is specifically made to ignore abilities like Crustle's." Also players on
@@ -626,7 +628,7 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   damage ones are rules, in `koAbilities.ts` (called from `resolveKnockOut` / `resolveBenchKnockOuts`), `damage.ts`
   (Resolute Heart) and `onActivePokemonDamaged` (Heatran, Scolipede).
 - **Fewer Prize cards** (Shadowy Concealment, Oh No You Don't, Fragile Husk) are added to `knockOutPrizes`, so the bot's
-  estimates see them. "An ex attacked" means the opponent's Active Pokémon has the `ex` tag (Mega ex too). Shadowy
+  estimates see them. "An ex attacked" means the Attacking Pokémon has the `ex` tag (Mega ex too). Shadowy
   Concealment is applied once however many Mega Gengar ex are in play. Fragile Husk takes all the Prize cards away.
 - **Resolute Heart:** works in `putAttackDamage` like Survival Brace: the Pokémon had no damage counters and the attack's
   damage would Knock it Out. Damage that isn't from an attack (counters put on it) doesn't trigger it.
@@ -636,7 +638,7 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **Wonder Kiss:** only when the opponent's _Active_ Pokémon is Knocked Out, whatever the cause; one coin flip however
   many Togekiss are in play.
 - **Fainting Spell:** after Gengar ex is Knocked Out by attack damage (Active or Benched), heads Knocks Out the opponent's
-  Active Pokémon (the attacker). Gengar's owner takes the Prize cards for it. A Knock Out by an effect, so Durable Body
+  Attacking Pokémon, also when it switched itself out. Gengar's owner takes the Prize cards for it. A Knock Out by an effect, so Durable Body
   and the like don't save it.
 - **"Knocked Out by damage from an attack"** (all cards that say it: Fainting Spell, Infinite Shadow, Final Chain,
   Exploding Needles, Durable Body, Amulet of Hope, Heavy Baton, Lillie's Pearl, Legacy Energy, Retaliate, ...): only when
@@ -755,8 +757,8 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   and Sand Stream (2 on each of the opponent's Basic Pokémon) come after the conditions and before the Knock Outs.
   The texts don't say they don't stack, so each Froslass / Magmortar counts. "Has an Ability" is the printed Ability, even
   if it is switched off.
-- **Darkest Impulse:** counted when a Pokémon is played from the hand with the `Evolve` action. **Simplification:**
-  Rare Candy and other effects that evolve are not counted.
+- **Darkest Impulse:** counted when a Pokémon is played from the hand to evolve, with Rare Candy or Spiteful Evolution too
+  (owner decision, 2026-12-23). An evolution out of the deck is not counted.
 - **Life-Locked:** only the Pokémon in the Active Spot at that moment; a Pokémon that moves to the Bench can be healed.
 - **Watchful Eye:** stops every move of damage counters (Adrena-Brain, Strange Hacking and the other attacks that move
   counters). Counters placed, healed or dealt are unaffected.
@@ -775,8 +777,8 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   Benched Pokémon of its player, while Rabsca is in play anywhere).
 - **Prevent effects only:** Skeledirge (itself), Team Rocket's Articuno (its player's Basic Team Rocket's Pokémon).
   Existing effects are not removed.
-- **Luminous Wing (Mega Clefable ex):** **simplification:** only damage counters an opposing Ability places on it are
-  prevented. Other effects of Abilities (switching it with a Hariyama) are not.
+- **Luminous Wing (Mega Clefable ex):** the same code as the Abilities half of Hide 'n' Sneak (2026-12-23, see "Card
+  interactions").
 - **Snow Camouflage (Cetitan ex):** an Item or Supporter's effects on it are prevented where the Protective Sail check
   already is: placing damage counters and switching. **Simplification:** other Trainer effects on it (devolving, Energy
   discards by an Item) are not.
@@ -789,7 +791,7 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   damage estimates don't count the flip.
 - **Insomnia (Hoothoot):** no Asleep, from any source; the other conditions are unaffected.
 - **Azure Seas (Walking Wake ex):** its attacks ignore effects on the Defending Pokémon like "ignores the Defending
-  Pokémon's effects" attacks do: lasting effects, and Abilities that prevent the damage (see Batch Q), but not ones that reduce it.
+  Pokémon's effects" attacks do: lasting effects, and Abilities that prevent the damage (see Batch Q) or, since 2026-12-23, reduce it.
 
 ## Batch W: passive modifier Abilities
 
@@ -830,3 +832,44 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - In a best-of-3 match the first game starts with a coin flip; in each later game the loser of the previous game
   chooses whether to go first or second (no coin flip). Source: Play! Pokémon Tournament Rules Handbook (matches of
   several games), owner request 2026-12-16. A tiebreaker game after a tie still flips a coin.
+
+## Card interactions (scan of 2026-12-23)
+
+Found by a scan of all cards against each other; the owner approved every fix and suggested reading below on 2026-12-23.
+Tests: `src/engine/interactions.test.ts`.
+
+- **Shadowy Concealment (Mega Gengar ex)** counts for Mega Gengar ex itself, also when it is the only one. Source: TPCi Rules
+  Team, 2025-11-13, [compendium](https://compendium.pokegym.net/category/4-abilities/shadowy-concealment/).
+- **Hide 'n' Sneak (Banette, Shuppet, Sinistcha, Poltchageist)** prevents the effects of the opponent's attacks and Abilities on
+  that Pokémon, and works against Midnight Fluttering whatever the order. Source: TPCi Rules Team, 2026-07-16,
+  [compendium](https://compendium.pokegym.net/ruling/2426/). Luminous Wing has the same wording for Abilities, so it is
+  treated alike (our reading). Covered: damage counters, Special Conditions, being switched, Energy taken off, devolving,
+  a higher Retreat Cost, Life-Locked, Fainting Spell. Counters from Tools, Energy cards and Items are not Abilities' and
+  still land. **Simplification:** a higher attack cost (Primal Root) and less attack damage (Intimidating Jaw) still apply.
+- **Battle Cage and moved counters:** counters an attack moves onto the opponent's Bench (Extended Damagriiigus, Strange
+  Hacking) leave the Pokémon they were on and are lost, as for Adrena-Brain. Source: TPCi Rules Team, 2025-11-13, on
+  Adrena-Brain, [compendium](https://compendium.pokegym.net/ruling/2257/); applying it to attacks is an owner decision
+  (it replaces the one of 2026-12-04).
+- **An attack's damage to its own player's Bench** is reduced only by cards that don't say "from your opponent's Pokémon":
+  Exoskeleton, Diamond Coat and lasting effects. Full Metal Lab, Granite Cave, Protective Armor, Tundra Wall, Curly Wall,
+  Stone Palace, Berries, Sacred Charm, Custom Vest, Thick Scale and Survival Brace don't help. Owner decision (it replaces
+  the one of 2026-12-04), from the card texts.
+- **Rare Candy** plays the Stage 2 from the hand: Evolution Jammer and Potent Glare stop it. Owner decision; no official
+  ruling was found.
+- **Initialization (Iron Thorns ex)** stops while Midnight Fluttering switches it off. Owner decision; no official ruling found.
+- **Boom Boom Groove (Thwackey)** needs a Festival Lead that works, not just a printed one. Owner decision.
+- **"Isn't affected by any effects on your opponent's Active Pokémon"** also ignores Abilities that reduce the damage
+  (Diamond Coat, Exoskeleton, Tundra Wall, Curly Wall, Stone Palace, Protective Armor). Owner decision. Stadiums still count, and
+  so do Tools.
+- **Energy counts:** "Psychic" (Alakazam, Beheeyem, Rabsca) and Magnetic Burst count the Energy provided, like Batch L.
+- **Energy of every type** (Prism Energy on a Basic Pokémon, Legacy, Neo Upper on a Stage 2) counts for Adrena-Power, Metal
+  Bridge and Scale Up.
+- **The Attacking Pokémon** is the one that used the attack, also after it switched itself out (Exploding Needles, Fainting
+  Spell, Fragile Husk, Shadowy Concealment, Greedy Eater).
+- **Knock Out Abilities** are judged as the Pokémon leaves play: one that is switched off then stays off.
+- **Risky Ruins** also counts Basic Pokémon put onto the Bench from the discard pile.
+- **Energy attached from the hand by an effect** sets off Gnawing Curse and Auto Heal (Golden Flame, Tropical Frenzy, Lucky
+  Attachment, Crescendo Wave, Leaflet Blessings).
+- **Attacks borrowed** with Memory Helix keep their "you can't use this attack" conditions.
+- **Cleaning Up and Slight Shift** don't touch a Pokémon that is protected from the attack's effects.
+- **Assassin's Return into Mentally Calm:** Crobat ex stays in play with its cards (our reading of the card text).

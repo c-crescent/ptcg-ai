@@ -2,7 +2,7 @@ import { CARD_DB } from '../../cards/data';
 import { remainingHp } from '../damage';
 import { type AttackContext, recoil } from '../effects';
 import { discardStadium, hasTag, inPlay, isAncient, isBasicPokemon, log } from '../helpers';
-import { isFuture, isTera, retreatCostOf } from '../passives';
+import { energyOn, isFuture, isTera, retreatCostOf } from '../passives';
 import { shuffle } from '../rng';
 import type { PlayerId, PokemonInPlay } from '../types';
 import { knockOutByAttack } from './coinFlips';
@@ -26,7 +26,8 @@ const isPokemonV = (pokemon: PokemonInPlay): boolean =>
   /( V| VMAX| VSTAR)$/.test(pokemon.card.name);
 const isEvolution = (pokemon: PokemonInPlay): boolean =>
   hasSubtype(pokemon, 'Stage 1') || hasSubtype(pokemon, 'Stage 2');
-const defendingEnergy = (ctx: AttackContext): number => theirs(ctx).active?.energyCards.length ?? 0;
+/** "For each Energy" counts the Energy provided, not the cards (Ignition Energy on an Evolution Pokémon is 3). */
+const defendingEnergy = (ctx: AttackContext): number => energyOn(ctx.state, ctx.defender).length;
 const stadiumInPlay = ({ state }: AttackContext): boolean => state.stadium !== null;
 const benched = (ctx: AttackContext, player: PlayerId = ctx.player): PokemonInPlay[] =>
   ctx.state.players[player].bench;
@@ -71,7 +72,7 @@ const colorlessInRetreat = ({ state, opponent, defender }: AttackContext): numbe
 const movedToActive = ({ state, attacker }: AttackContext): boolean =>
   attacker.movedActiveTurn === state.turnNumber;
 const energyInPlay = (ctx: AttackContext): number =>
-  ownInPlay(ctx).reduce((sum, pokemon) => sum + pokemon.energyCards.length, 0);
+  ownInPlay(ctx).reduce((sum, pokemon) => sum + energyOn(ctx.state, pokemon).length, 0);
 const nameOf = (id: string): string => CARD_DB[id]?.name ?? '';
 
 /** Discard the Stadium in play (the attack's own effect, after its damage). */

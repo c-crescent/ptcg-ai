@@ -1,6 +1,7 @@
 import { flipCoinLogged, hasTag, inPlay, isBasicPokemon, log, other } from './helpers';
 import { placeDamageCounters } from './effects';
-import { abilityWorking, effectiveHp, ownerOf } from './passives';
+import { CARD_DB } from '../cards/data';
+import { abilityShield, abilityWorking, effectiveHp, ownerOf } from './passives';
 import type { GameState, PlayerId, PokemonInPlay } from './types';
 
 /**
@@ -13,8 +14,28 @@ const anyWorking = (state: GameState, owner: PlayerId, name: string): boolean =>
   inPlay(state, owner).some((pokemon) => abilityWorking(state, pokemon, name));
 
 /**
- * Prize cards the opponent takes fewer for `victim` Knocked Out by damage from an attack (the attacker is the
- * opponent's Active Pokémon):
+ * The Attacking Pokémon of `owner`: the one using the attack being resolved, wherever it is now (it may have switched
+ * itself out), or null when it left play. With no attack going on (the bot planning), the Active Pokémon.
+ */
+function attackerOf(state: GameState, owner: PlayerId): PokemonInPlay | null {
+  const { attacking } = state;
+  if (!attacking) return state.players[owner].active;
+  return inPlay(state, owner).find((found) => found.instanceId === attacking.instanceId) ?? null;
+}
+
+/** Whether the Attacking Pokémon is a Pokémon ex, also when it has left play. */
+function attackedByEx(state: GameState, owner: PlayerId): boolean {
+  const gone = state.attacking && CARD_DB[state.attacking.cardId];
+  const card = attackerOf(state, owner)?.card ?? gone;
+  return !!card && hasTag(card, 'ex');
+}
+
+/** The Knock Out Abilities of `victim` that work, asked while it is still in play. */
+export const knockOutAbilities = (state: GameState, victim: PokemonInPlay): string[] =>
+  ['Fainting Spell', 'Exploding Needles'].filter((name) => abilityWorking(state, victim, name));
+
+/**
+ * Prize cards the opponent takes fewer for `victim` Knocked Out by damage from an attack:
  *  - Shadowy Concealment (Mega Gengar ex): 1 fewer for a [D] Pokémon of its owner's, when an ex attacked.
  *  - Oh No You Don't (Munkidori ex): 1 fewer for itself, with a Pecharunt ex in play.
  *  - Fragile Husk (Shedinja): none at all when an ex attacked.
@@ -26,8 +47,7 @@ export function abilityPrizeReduction(
 ): number {
   const owner = given ?? ownerOf(state, victim);
   if (!owner) return 0;
-  const attacker = state.players[other(owner)].active;
-  const byEx = !!attacker && hasTag(attacker.card, 'ex');
+  const byEx = attackedByEx(state, other(owner));
   if (byEx && abilityWorking(state, victim, 'Fragile Husk')) return 99;
   let fewer = 0;
   if (byEx && victim.card.type === 'Darkness' && anyWorking(state, owner, 'Shadowy Concealment')) {
@@ -56,7 +76,7 @@ export function abilityExtraPrizes(
   wasActive: boolean,
 ): number {
   let more = 0;
-  const attacker = state.players[taker].active;
+  const attacker = attackerOf(state, taker);
   if (
     byDamage &&
     attacker &&
@@ -74,14 +94,15 @@ export function abilityExtraPrizes(
 }
 
 /** Fainting Spell (Gengar ex): when it is Knocked Out by damage from an attack, a coin flip Knocks the attacker Out. */
-export function faintingSpell(
-  state: GameState,
-  victim: PokemonInPlay,
-  attackerOwner: PlayerId,
-): void {
-  const attacker = state.players[attackerOwner].active;
-  if (!attacker || !abilityWorking(state, victim, 'Fainting Spell')) return;
+export function faintingSpell(state: GameState, attackerOwner: PlayerId): void {
+  const attacker = attackerOf(state, attackerOwner);
+  if (!attacker) return;
   if (flipCoinLogged(state) !== 'heads') return;
+  const shield = abilityShield(state, attacker);
+  if (shield) {
+    log(state, `Fainting Spell: its effect on ${attacker.card.name} was prevented (${shield}).`);
+    return;
+  }
   attacker.damageCounters = Math.max(
     attacker.damageCounters,
     Math.ceil(effectiveHp(state, attacker) / 10),
@@ -94,18 +115,15 @@ export function faintingSpell(
  * Exploding Needles (Maractus): when it is Knocked Out in the Active Spot by damage from an attack, 6 damage counters on
  * the Attacking Pokémon.
  */
-export function explodingNeedles(
-  state: GameState,
-  victim: PokemonInPlay,
-  attackerOwner: PlayerId,
-): void {
-  const attacker = state.players[attackerOwner].active;
-  if (!attacker || !abilityWorking(state, victim, 'Exploding Needles')) return;
+export function explodingNeedles(state: GameState, attackerOwner: PlayerId): void {
+  const attacker = attackerOf(state, attackerOwner);
+  if (!attacker) return;
+  const side = state.players[attackerOwner];
   placeDamageCounters(
     state,
     other(attackerOwner),
     attackerOwner,
-    'active',
+    side.active === attacker ? 'active' : side.bench.indexOf(attacker),
     attacker,
     6,
     null,

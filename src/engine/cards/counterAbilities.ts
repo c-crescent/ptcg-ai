@@ -1,5 +1,6 @@
 import { CARD_DB } from '../../cards/data';
 import { handOptions, optionPokemon, pokemonOptions } from '../choice';
+import { abilityShield } from '../passives';
 import type { AbilityImplementation, OnPlayAbilityImplementation } from '../abilities';
 import {
   CHOICE_HANDLERS,
@@ -8,6 +9,7 @@ import {
   startChoice,
   swapWithActive,
   switchOwnChoice,
+  gustable,
 } from '../effects';
 import { hasTag, healDamage, inPlay, isBasicEnergyOfType, log, other } from '../helpers';
 import type { GameState, PlayerId, PokemonInPlay } from '../types';
@@ -186,15 +188,15 @@ export const effects: EffectModule = {
     "Hop's Dubwool|Defiant Horn": {
       trigger: 'evolve',
       unavailable: (state, player) =>
-        state.players[other(player)].bench.length > 0
+        gustable(state, player).length > 0
           ? null
-          : 'Your opponent has no Benched Pokémon',
+          : 'Your opponent has no Benched Pokémon this can switch in',
       use: (state, player) =>
         startChoice(state, {
           player,
           source: 'Defiant Horn',
           prompt: "Choose 1 of your opponent's Benched Pokémon to switch into the Active Spot.",
-          options: benchedOptions(state, other(player)),
+          options: gustable(state, player),
           min: 1,
           max: 1,
           handler: 'bossOrders',
@@ -284,7 +286,8 @@ export const effects: EffectModule = {
         swapWithActive(state, choice.player, pick.slot);
         if (state.players[choice.player].active === before) return; // it didn't happen
         const opponent = other(choice.player);
-        if (state.players[opponent].bench.length === 0) return;
+        const { active, bench } = state.players[opponent];
+        if (bench.length === 0 || (active && abilityShield(state, active))) return;
         startChoice(state, {
           player: opponent,
           source: choice.source,

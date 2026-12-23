@@ -108,7 +108,7 @@ export function attackDamageDetail(
     if (!attack.ignoreDefenderEffects) dmg += extraDamageTaken(state, defender);
     // "Takes 30 less damage from attacks (after applying Weakness and Resistance)": a lasting effect.
     if (!attack.ignoreDefenderEffects) dmg -= damageReduction(state, defender);
-    dmg -= armorReduction(state, attacker, defender);
+    dmg -= armorReduction(state, attacker, defender, false, attack.ignoreDefenderEffects);
     berries = dmg > 0 ? berryNames(state, attacker, defender) : [];
     dmg -= toolReduction(state, attacker, defender);
   }
@@ -119,9 +119,10 @@ export function attackDamageDetail(
 /**
  * Damage an attack's own effect does to a Pokémon it picked or covers ("also does 30 damage to 1 of your opponent's
  * Benched Pokémon"), where Weakness and Resistance are not applied (the Active Pokémon's go through
- * `attackDamageDetail`). With `reduce` (a Benched Pokémon, either player's, owner decision 2026-12-04) every other
- * reduction that applies to the target counts: lasting effects, Protective Armor, Full Metal Lab, Granite Cave,
- * Berries, Sacred Charm, Custom Vest, Thick Scale. Growl and Intimidating Jaw on the attacker count anywhere. Without
+ * `attackDamageDetail`). With `reduce` (a Benched Pokémon, either player's) every other reduction that applies to the
+ * target counts: lasting effects, Protective Armor, Full Metal Lab, Granite Cave, Berries, Sacred Charm, Custom Vest,
+ * Thick Scale. With `ownSide` (an attack hurting its own player's Bench) only those whose text doesn't say "from your
+ * opponent's Pokémon" do (owner decision, 2026-12-23): lasting effects, Exoskeleton and Diamond Coat. Growl and Intimidating Jaw on the attacker count anywhere. Without
  * it (an Active Pokémon hurting itself) only those two do.
  */
 export function chosenHitDamage(
@@ -130,16 +131,19 @@ export function chosenHitDamage(
   target: PokemonInPlay,
   base: number,
   reduce: boolean,
+  ownSide = false,
 ): { damage: number; berries: string[] } {
   const before = Math.max(
     0,
     base -
       (attacker ? attackPenalty(state, attacker) + jawPenalty(state, attacker) : 0) -
-      (reduce ? damageReduction(state, target) + armorReduction(state, attacker, target, true) : 0),
+      (reduce
+        ? damageReduction(state, target) + armorReduction(state, attacker, target, ownSide)
+        : 0),
   );
   return {
-    damage: Math.max(0, before - (reduce ? toolReduction(state, attacker, target) : 0)),
-    berries: reduce && before > 0 ? berryNames(state, attacker, target) : [],
+    damage: Math.max(0, before - (reduce && !ownSide ? toolReduction(state, attacker, target) : 0)),
+    berries: reduce && !ownSide && before > 0 ? berryNames(state, attacker, target) : [],
   };
 }
 
@@ -154,10 +158,12 @@ export function dealAttackDamage(
   pokemon: PokemonInPlay,
   damage: number,
   berries: string[],
+  /** Damage from an attack of its own player's Pokémon: Survival Brace says "from your opponent's Pokémon". */
+  ownSide = false,
 ): void {
   const before = pokemon.damageCounters;
   const standing = before * 10 < effectiveHp(state, pokemon);
-  putAttackDamage(state, owner, pokemon, damage, berries);
+  putAttackDamage(state, owner, pokemon, damage, berries, ownSide);
   if (standing && pokemon.damageCounters * 10 >= effectiveHp(state, pokemon))
     pokemon.fatalDamage = true;
   noteDamageTaken(state, pokemon, (pokemon.damageCounters - before) * 10);
@@ -179,6 +185,7 @@ function putAttackDamage(
   pokemon: PokemonInPlay,
   damage: number,
   berries: string[],
+  ownSide: boolean,
 ): void {
   // Smooth Coat (Cinccino ex), Adrena-Pheromone (Fezandipiti, with [D] Energy): flip a coin, heads prevents the damage.
   const coat =
@@ -192,6 +199,7 @@ function putAttackDamage(
   discardTools(state, owner, pokemon, berries);
   const hp = effectiveHp(state, pokemon);
   if (
+    !ownSide &&
     damage > 0 &&
     pokemon.damageCounters === 0 &&
     damage >= hp &&

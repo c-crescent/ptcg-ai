@@ -633,6 +633,7 @@ export const effects: EffectModule = {
           2,
           null,
           choice.source,
+          false, // an Item's counters, not an Ability's
         );
       },
       bot: weakestFirst,

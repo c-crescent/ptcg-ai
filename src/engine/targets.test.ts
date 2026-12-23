@@ -772,14 +772,13 @@ describe('Batch P2: damage to each of a set (hitEach)', () => {
       effects: [{ kind: 'damageReduction' as const, amount, source: 'test', from: 1, until: 99 }],
     });
     const occa = named('Occa Berry').id;
-    // Own Bench (Centiskorch is [R]): a Berry takes 60 off and is discarded, a lasting effect takes 20 off.
+    // Own Bench (Centiskorch is [R]): a lasting effect takes 20 off; a Berry is for "attacks from your opponent's" Pokémon.
     const own = attack('Centiskorch|Billowing Heat Wave', {
       ownBench: [mon({ tools: [occa] }), mon({}, cut(20)), mon({ weakness: 'Fire' })],
       foeBench: [mon()],
     });
-    expect(ownDamage(own)).toEqual([0, 0, 10, 30]);
-    expect(ownBenchOf(own)[0].tools).toEqual([]);
-    expect(own.players.player.discard).toContain(occa);
+    expect(ownDamage(own)).toEqual([0, 30, 10, 30]);
+    expect(ownBenchOf(own)[0].tools).toEqual([occa]);
     // Own Bench picked by the player (Girafarig, Dual Headbutt: 30 less 20).
     const picked = answer(
       attack('Girafarig|Dual Headbutt', { ownBench: [mon({}, cut(20)), mon()] }),

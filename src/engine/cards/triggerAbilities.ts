@@ -3,6 +3,7 @@ import { energyOptions } from '../choice';
 import { startChoice } from '../effects';
 import { log, other } from '../helpers';
 import { flipCoinLogged } from '../helpers';
+import { abilityShield } from '../passives';
 import type { EffectModule } from './registry';
 import { chooseFromHand } from './opponentHand';
 
@@ -66,9 +67,9 @@ export const effects: EffectModule = {
       trigger: 'evolve',
       unavailable: (state, player) => {
         const active = state.players[other(player)].active;
-        return active && active.energyCards.length > 0
+        return active && active.energyCards.length > 0 && !abilityShield(state, active)
           ? null
-          : "Your opponent's Active Pokémon has no Energy";
+          : "Your opponent's Active Pokémon has no Energy that can be discarded";
       },
       use: (state, player) => {
         if (flipCoinLogged(state) !== 'heads') return;

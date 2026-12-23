@@ -98,8 +98,13 @@ export const effects: EffectModule = {
 
     // "Discard up to 2 Pokémon Tools from your opponent's Pokémon."
     'Minccino|Cleaning Up': {
-      after: ({ state, player, opponent, attack }) => {
-        const options = toolOptions(state, opponent);
+      after: ({ state, player, opponent, attacker, attack }) => {
+        const options = toolOptions(
+          state,
+          opponent,
+          (_, pokemon) =>
+            attackEffectsPreventedReason(state, player, opponent, pokemon, attacker) === null,
+        );
         if (options.length === 0) return;
         startChoice(state, {
           player,

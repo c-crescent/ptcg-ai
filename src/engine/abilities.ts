@@ -11,7 +11,6 @@ import {
   pokemonAt,
   stadiumName,
   discardStadium,
-  other,
   DISCARD_FROM_PLAY,
 } from './helpers';
 import {
@@ -28,6 +27,7 @@ import {
   setEvolveHook,
   startChoice,
   rapidVernier,
+  gustable,
 } from './effects';
 import { shuffle } from './rng';
 import { beginSearch } from './search';
@@ -631,13 +631,15 @@ export const ON_PLAY_ABILITIES: Record<string, OnPlayAbilityImplementation> = {
   'Hariyama|Heave-Ho Catcher': {
     trigger: 'evolve',
     unavailable: (state, player) =>
-      state.players[other(player)].bench.length > 0 ? null : 'Your opponent has no Benched Pokémon',
+      gustable(state, player).length > 0
+        ? null
+        : 'Your opponent has no Benched Pokémon this can switch in',
     use: (state, player) =>
       startChoice(state, {
         player,
         source: 'Heave-Ho Catcher',
         prompt: "Choose 1 of your opponent's Benched Pokémon to switch into the Active Spot.",
-        options: pokemonOptions(state, other(player), (_, slot) => slot !== 'active'),
+        options: gustable(state, player),
         min: 1,
         max: 1,
         handler: 'bossOrders',

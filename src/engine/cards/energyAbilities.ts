@@ -2,15 +2,14 @@ import { CARD_DB } from '../../cards/data';
 import { energyOptions, pokemonOptions } from '../choice';
 import type { AbilityImplementation, OnPlayAbilityImplementation } from '../abilities';
 import { deckSearch, startChoice } from '../effects';
+import { flipCoinLogged, hasTag, inPlay, log, other, pokemonAt } from '../helpers';
 import {
-  flipCoinLogged,
-  hasTag,
-  inPlay,
-  log,
-  other,
-  pokemonAt,
-} from '../helpers';
-import { effectiveHp, handReturnBlocked, hasEnergyType, heldTargetFits } from '../passives';
+  effectiveHp,
+  handReturnBlocked,
+  hasEnergyType,
+  heldTargetFits,
+  abilityShield,
+} from '../passives';
 import { shuffle } from '../rng';
 import { beginSearch, matchesFilter } from '../search';
 import type {
@@ -386,7 +385,7 @@ export const effects: EffectModule = {
         if (!active || active.energyCards.length === 0) {
           return "Your opponent's Active Pokémon has no Energy";
         }
-        return handReturnBlocked(state, active)
+        return handReturnBlocked(state, active) || abilityShield(state, active)
           ? "Your opponent's Pokémon can't be put into their hand"
           : null;
       },

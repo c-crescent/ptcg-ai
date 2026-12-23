@@ -7,7 +7,7 @@ import {
   dealAttackDamage,
   remainingHp,
 } from './damage';
-import { activeEffects, addEffect, addSideEffect } from './lasting';
+import { activeEffects, addEffect, addSideEffect, handLockReason } from './lasting';
 import { discardTools } from './tools';
 import { toolsActive, workingTools } from './tools';
 import {
@@ -27,6 +27,8 @@ import {
   handReturnBlocked,
   ownerOf,
   sailShielded,
+  playLockReason,
+  abilityShield,
 } from './passives';
 import {
   discardOptions,
@@ -57,7 +59,7 @@ import {
 } from './helpers';
 import { shuffle } from './rng';
 import { beginSearch } from './search';
-import { clearStatus, inflictStatus } from './status';
+import { clearStatus, inflictStatus, inflictByAbility } from './status';
 import type {
   Attack,
   CardFilter,
@@ -610,6 +612,9 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
   'Rare Candy': {
     unavailable: (state, player) => {
       if (state.turnNumber <= 2) return "Can't be used during your first turn";
+      // It plays the Stage 2 from the hand, so Evolution Jammer stops it (owner decision, 2026-12-23).
+      const locked = handLockReason(state, player, 'evolve');
+      if (locked) return locked;
       return rareCandyTargets(state, player).length > 0
         ? null
         : 'No Basic Pokémon in play can evolve into a Stage 2 card in your hand';
@@ -1279,6 +1284,7 @@ export function estimateAttackDamage(
     ...attack,
     damage,
     ...(effect?.ignoreDefenderEffects ? { ignoreDefenderEffects: true } : {}),
+    ...(effect?.ignoreWeakness ? { ignoreWeakness: true } : {}),
     ...(effect?.ignoreResistance ? { ignoreResistance: true } : {}),
     ...(effect?.ignoreWeaknessAndResistance
       ? { ignoreWeakness: true, ignoreResistance: true }
@@ -1455,10 +1461,12 @@ export function placeDamageCounters(
   count: number,
   attacker: PokemonInPlay | null,
   source: string,
+  /** False for a Tool, an Energy card or an Item: Abilities' effects are prevented, not theirs. */
+  byAbility = attacker === null,
 ): boolean {
   const reason = sailShielded(state, target)
     ? 'Protective Sail'
-    : countersPreventedReason(state, sourceOwner, targetOwner, slot, target, attacker);
+    : countersPreventedReason(state, sourceOwner, targetOwner, slot, target, attacker, byAbility);
   if (reason !== null) {
     log(state, `${source}: damage counters on ${target.card.name} were prevented (${reason}).`);
     return false;
@@ -2494,10 +2502,10 @@ export function onActivePokemonDamaged(
   // this Pokemon was Knocked Out). An Ability's effect, not an attack's, so effect prevention doesn't stop it.
   if (attacker && state.players[attackerOwner].active === attacker) {
     if (abilityWorking(state, defender, 'Incandescent Body')) {
-      inflictStatus(state, attackerOwner, 'Burned');
+      inflictByAbility(state, attackerOwner, 'Burned');
     }
     if (abilityWorking(state, defender, 'Poison Point')) {
-      inflictStatus(state, attackerOwner, 'Poisoned');
+      inflictByAbility(state, attackerOwner, 'Poisoned');
     }
   }
   // Needly Armor (Chesnaught, Active only): 3 damage counters on the Attacking Pokémon for each [G] Energy attached to it.
@@ -2580,6 +2588,7 @@ export function onActivePokemonDamaged(
         2,
         null,
         'Spiky Energy',
+        false,
       );
     }
   }
@@ -2598,7 +2607,17 @@ export function onActivePokemonDamaged(
     const slot = side.active === attacker ? 'active' : side.bench.indexOf(attacker);
     const put = (tool: string, count: number): boolean =>
       slot !== -1 &&
-      placeDamageCounters(state, defenderOwner, attackerOwner, slot, attacker, count, null, tool);
+      placeDamageCounters(
+        state,
+        defenderOwner,
+        attackerOwner,
+        slot,
+        attacker,
+        count,
+        null,
+        tool,
+        false,
+      );
     for (const tool of tools) {
       if (tool === 'Deluxe Bomb' && put(tool, 12)) {
         discardTools(state, defenderOwner, defender, [tool]);
@@ -2770,10 +2789,18 @@ export function swirlingProse(state: GameState, owner: PlayerId): void {
   if (state.turn !== owner) return;
   const foe = state.players[other(owner)].active;
   if (!foe || !abilityWorking(state, foe, 'Swirling Prose')) return;
-  if (inflictStatus(state, owner, 'Confused')) {
+  if (inflictByAbility(state, owner, 'Confused')) {
     log(state, `Swirling Prose: ${state.players[owner].active?.card.name} is now Confused.`);
   }
 }
+
+/** The opponent's Benched Pokemon an Ability can switch in (Heave-Ho Catcher, Defiant Horn): not one that is shielded. */
+export const gustable = (state: GameState, player: PlayerId): ChoiceOption[] =>
+  pokemonOptions(
+    state,
+    other(player),
+    (pokemon, slot) => slot !== 'active' && abilityShield(state, pokemon) === null,
+  );
 
 const slotOf = (option: ChoiceOption): 'active' | number =>
   option.kind === 'pokemon' || option.kind === 'energy' ? option.slot : 'active';
@@ -2910,6 +2937,22 @@ export function evolveInPlay(
 }
 
 /**
+ * Darkest Impulse (Team Rocket's Ampharos): whenever the opponent plays a Pokémon from their hand to evolve one of
+ * theirs, 4 damage counters on it; it doesn't stack. Rare Candy and Spiteful Evolution play the card from the hand too
+ * (owner decision, 2026-12-23); an evolution out of the deck doesn't.
+ */
+export function darkestImpulse(state: GameState, player: PlayerId, evolved: PokemonInPlay): void {
+  if (
+    !inPlay(state, other(player)).some((found) => abilityWorking(state, found, 'Darkest Impulse'))
+  )
+    return;
+  const side = state.players[player];
+  const slot = side.active === evolved ? 'active' : side.bench.indexOf(evolved);
+  if (slot !== -1)
+    placeDamageCounters(state, other(player), player, slot, evolved, 4, null, 'Darkest Impulse');
+}
+
+/**
  * The Pokemon an evolution effect that ignores "can't evolve the turn it was played" may use (Salvatore): any
  * Pokemon put down during setup or this turn, and the usual ones. One that already evolved this turn can't evolve
  * again (a Pokemon that has Evolution cards under it and was played this turn).
@@ -2970,13 +3013,14 @@ function rareCandyTargets(state: GameState, player: PlayerId): ChoiceOption[] {
   );
 }
 
-/** Stage 2 cards in hand whose Stage 1 evolves from this Pokemon. */
+/** Stage 2 cards in hand whose Stage 1 evolves from this Pokemon, and that may be played (Potent Glare). */
 function rareCandyCards(state: GameState, player: PlayerId, pokemon: PokemonInPlay): string[] {
   return state.players[player].hand.filter((cardId) => {
     const card = CARD_DB[cardId];
     return (
       card?.supertype === 'Pokemon' &&
       (card.subtypes ?? []).includes('Stage 2') &&
+      playLockReason(state, player, card) === null &&
       CARD_LIST.some(
         (stage1) => stage1.name === card.evolvesFrom && stage1.evolvesFrom === pokemon.card.name,
       )
@@ -3065,9 +3109,10 @@ export function dealChosenDamage(
       target,
       base,
       slot !== 'active' && !ignoreEffects,
+      !against,
     ));
   }
-  dealAttackDamage(state, owner, target, damage, berries);
+  dealAttackDamage(state, owner, target, damage, berries, !against);
   if (damage > 0)
     state.attackHits = [...(state.attackHits ?? []), { instanceId: target.instanceId, damage }];
   // Tools that act on damage to the Active Pokemon wait until the attack is done.
@@ -3679,7 +3724,13 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
           opponent,
           (pokemon, slot) =>
             slot !== pick.slot &&
-            attackEffectsPreventedReason(state, choice.player, opponent, pokemon, null) === null,
+            attackEffectsPreventedReason(
+              state,
+              choice.player,
+              opponent,
+              pokemon,
+              state.players[choice.player].active,
+            ) === null,
         ),
         min: 1,
         max: 1,
@@ -4027,6 +4078,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
       owner.hand.splice(pick.index, 1);
       const slot = (choice.data?.slot ?? 'active') as 'active' | number;
       evolveInPlay(state, choice.player, slot, pick.cardId, 'Rare Candy');
+      darkestImpulse(state, choice.player, pokemon);
       // Only from the hand: an evolution out of the deck (Grand Tree, Salvatore) offers no such Ability.
       evolveHook?.(state, choice.player, slot);
     },
@@ -4075,6 +4127,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
         const index = owner.hand.indexOf(cardId);
         if (index >= 0) owner.hand.splice(index, 1);
         target.energyCards.push(cardId);
+        onEnergyAttachedFromHand(state, choice.player, target, cardId);
       }
       log(state, `${choice.player} attached ${ids.length} Fire Energy to ${target.card.name}.`);
     },

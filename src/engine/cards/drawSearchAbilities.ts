@@ -3,8 +3,15 @@ import { handOptions } from '../choice';
 import { type AbilityImplementation } from '../abilities';
 import { type ChoiceHandler, deckSearch, handValue, startChoice } from '../effects';
 import type { CardFilter, EnergyType, GameState, PlayerId } from '../types';
-import { drawUpTo, isBasicEnergyOfType, log, noteHandToDeck, other, shuffleHandIntoDeck } from '../helpers';
-import { isTera } from '../passives';
+import {
+  drawUpTo,
+  isBasicEnergyOfType,
+  log,
+  noteHandToDeck,
+  other,
+  shuffleHandIntoDeck,
+} from '../helpers';
+import { isTera, abilityWorking } from '../passives';
 import { shuffle } from '../rng';
 import { discardOptions } from '../choice';
 import { beginSearch, matchesFilter } from '../search';
@@ -282,10 +289,13 @@ export const effects: EffectModule = {
       'Boom Boom Groove',
       {},
       {
-        condition: (state, player) =>
-          state.players[player].active?.card.abilities?.some((a) => a.name === 'Festival Lead')
+        // (A Festival Lead that is switched off doesn't count: owner decision, 2026-12-23.)
+        condition: (state, player) => {
+          const { active } = state.players[player];
+          return active && abilityWorking(state, active, 'Festival Lead')
             ? null
-            : 'Your Active Pokémon needs the Festival Lead Ability',
+            : 'Your Active Pokémon needs the Festival Lead Ability';
+        },
       },
     ),
 

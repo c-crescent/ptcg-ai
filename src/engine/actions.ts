@@ -52,6 +52,7 @@ import {
   abilityPrizeReduction,
   explodingNeedles,
   faintingSpell,
+  knockOutAbilities,
 } from './koAbilities';
 import {
   hasTag,
@@ -103,6 +104,7 @@ import {
   evolveInPlay,
   type AttackContext,
   type AttackEffect,
+  darkestImpulse,
   onActivePokemonDamaged,
   popQueuedChoice,
   TRAINER_EFFECTS,
@@ -449,21 +451,6 @@ export function knockOutPrizes(
 }
 
 /**
- * Darkest Impulse (Team Rocket's Ampharos): whenever the opponent plays a Pokémon from their hand to evolve one of
- * theirs, 4 damage counters on it; it doesn't stack. (Evolving by Rare Candy or a search isn't counted: see rulings.md.)
- */
-function darkestImpulse(state: GameState, player: PlayerId, evolved: PokemonInPlay): void {
-  if (
-    !inPlay(state, other(player)).some((found) => abilityWorking(state, found, 'Darkest Impulse'))
-  )
-    return;
-  const side = state.players[player];
-  const slot = side.active === evolved ? 'active' : side.bench.indexOf(evolved);
-  if (slot !== -1)
-    placeDamageCounters(state, other(player), player, slot, evolved, 4, null, 'Darkest Impulse');
-}
-
-/**
  * Remember a Knock Out and when it was. One during Pokemon Checkup is between turns: it is in nobody's turn, so it has
  * no turn number and doesn't count for "Knocked Out during your opponent's last turn" (Flip the Script).
  */
@@ -637,6 +624,10 @@ function resolveKnockOut(
   // Everything attached goes to the discard pile with it.
   victim.discard.push(...knockedOut.energyCards);
   victim.discard.push(...knockedOut.tools);
+  // Prize cards and Abilities are judged with it still in play: Mega Gengar ex counts for itself, and Abilities that
+  // are switched off (Midnight Fluttering) stay off.
+  const prizes = prizesFor(state, knockedOut, byDamage, victimId);
+  const abilities = byDamage ? knockOutAbilities(state, knockedOut) : [];
   victim.active = null;
   noteKnockOut(state, victimId, knockedOut, byDamage, inCheckup);
 
@@ -647,14 +638,10 @@ function resolveKnockOut(
   takePrizes(
     state,
     attackerId,
-    prizesFor(state, knockedOut, byDamage, victimId) +
-      briar +
-      abilityExtraPrizes(state, attackerId, knockedOut, byDamage, true),
+    prizes + briar + abilityExtraPrizes(state, attackerId, knockedOut, byDamage, true),
   );
-  if (byDamage) {
-    faintingSpell(state, knockedOut, attackerId);
-    explodingNeedles(state, knockedOut, attackerId);
-  }
+  if (abilities.includes('Fainting Spell')) faintingSpell(state, attackerId);
+  if (abilities.includes('Exploding Needles')) explodingNeedles(state, attackerId);
   if (victim.bench.length > 0 && !state.pendingPromotions.includes(victimId)) {
     state.pendingPromotions.push(victimId);
   }
@@ -688,15 +675,16 @@ function resolveBenchKnockOuts(
       ...pokemon.energyCards,
       ...pokemon.tools,
     );
+    const prizes = prizesFor(state, pokemon, byDamage, victimId);
+    const abilities = byDamage ? knockOutAbilities(state, pokemon) : [];
     victim.bench.splice(index, 1);
     noteKnockOut(state, victimId, pokemon, byDamage, inCheckup);
     takePrizes(
       state,
       attackerId,
-      prizesFor(state, pokemon, byDamage, victimId) +
-        abilityExtraPrizes(state, attackerId, pokemon, byDamage, false),
+      prizes + abilityExtraPrizes(state, attackerId, pokemon, byDamage, false),
     );
-    if (byDamage) faintingSpell(state, pokemon, attackerId);
+    if (abilities.includes('Fainting Spell')) faintingSpell(state, attackerId);
   }
   return knockedOut;
 }
@@ -711,6 +699,7 @@ function resolveAttackKnockOuts(state: GameState, attackerId: PlayerId): void {
   // (One that is still in play after all, healed or with its counters moved, starts afresh.)
   for (const pokemon of [...inPlay(state, 'player'), ...inPlay(state, 'bot')])
     delete pokemon.fatalDamage;
+  delete state.attacking;
 }
 
 /**
@@ -953,6 +942,7 @@ function performAttack(
   if (context) {
     const { attacker, defender } = context;
     attacker.attackedTurn = state.turnNumber;
+    state.attacking = { instanceId: attacker.instanceId, cardId: attacker.card.id };
     // An attack whose question was never asked (a copied one) takes the answer the bot would give.
     if (effect?.picks && context.picks === undefined) {
       context.picks = effect.picks(context)?.bot ?? [];
@@ -1438,15 +1428,14 @@ export function attackUnavailableReason(
   const blocked = attackBlock(state, active) ?? attackLockReason(state, player, active);
   if (blocked) return blocked;
   if (state.turnFlags.attacked) return 'Already attacked this turn';
-  const attack = declaredAttack(state, active, attackIndex, benchSource)?.attack;
-  if (!attack) return 'No such attack';
+  const declared = declaredAttack(state, active, attackIndex, benchSource);
+  if (!declared) return 'No such attack';
+  const { attack } = declared;
   const named = namedAttackBlock(state, active, attack.name);
   if (named) return named;
   const own = ATTACK_EFFECTS[
-    attackKey(
-      declaredAttack(state, active, attackIndex, benchSource)?.tool ?? active.card.name,
-      attack,
-    )
+    // (Memory Helix: the effect is keyed by the Pokemon it is borrowed from.)
+    attackKey(declared.tool ?? declared.source.card.name, attack)
   ]?.unavailable?.(state, player);
   if (own) return own;
   if (!canPayCost(energyOn(state, active), attackCostOf(state, active, attack))) {
