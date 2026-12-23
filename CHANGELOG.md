@@ -21,6 +21,8 @@ What's new in each version of the game. Newest changes are at the top.
   Energy in hand, where it adds damage, instead of doubling up on Abra, Kadabra and Alakazam.
 - **Hydrapple Meganium against Rocket's Honchkrow.** The bot attacks with Hydrapple ex and with Meganium, which gives up only 1
   Prize, ahead of Teal Mask Ogerpon ex, and no longer hides behind the Pokémon it needs to evolve into them.
+- **Celebi searches for whole combos.** With Traverse Time the bot takes the cards that finish an evolution line on its next turn,
+  counting what it holds, in Hydrapple Meganium and Mega Venusaur.
 - **The bot thinks ahead.** Before it promotes a Pokémon, attaches its Energy, attacks or ends its turn, the bot now plays out
   your likely reply and changes its mind when another move clearly holds up better. It can take up to about 3 seconds over a
   move.

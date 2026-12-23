@@ -1,4 +1,4 @@
-import type { Condition, DeckStrategy, Preference } from './types';
+import type { Condition, DeckStrategy } from './types';
 
 const HYDRAPPLE = 'Hydrapple ex';
 const MEGANIUM = 'Meganium';
@@ -206,24 +206,6 @@ const doublesFirst: DeckStrategy = {
 
 const noDipplin: Condition = { count: 'Dipplin', in: 'play', max: 0 };
 
-/** A piece of Meganium's line is in hand and none of Hydrapple ex's in hand or play: Celebi's 3 cards complete Meganium. */
-const meganiumNearer: Condition = {
-  all: [
-    { count: ['Chikorita', 'Bayleef', MEGANIUM], in: 'hand' },
-    noMeganium,
-    noHydrapple,
-    { count: ['Applin', 'Dipplin', HYDRAPPLE], in: 'hand', max: 0 },
-    { count: ['Applin', 'Dipplin'], in: 'play', max: 0 },
-  ],
-};
-const forMeganium = (card: string, when: Condition = meganiumNearer): Preference => ({
-  card,
-  from: ['Traverse Time'],
-  first: true,
-  upTo: 1,
-  when,
-});
-
 /**
  * Against Rocket's Honchkrow (the owner, 2026-12-23): its Pokemon have 130 HP or less, so nothing needs Meganium's
  * doubling to Knock Out. Hydrapple ex attacks rather than Ogerpon ex: the same 2 Prizes behind 330 HP (Rocket Feathers
@@ -250,13 +232,7 @@ const versusHonchkrow: DeckStrategy = {
     ...doublesFirst.priorities,
     promote: [{ card: 'Celebi', when: noHydrapple }],
     search: [
-      // (The log of 2026-12-23, turn 2: Bayleef in hand, and Meganium out on turn 4 with these three.)
-      forMeganium('Chikorita', {
-        all: [meganiumNearer, { count: 'Bayleef', in: 'play', max: 0 }],
-      }),
-      forMeganium(MEGANIUM),
-      forMeganium(FOREST, { all: [meganiumNearer, noForest] }),
-      forMeganium('Bayleef', { all: [meganiumNearer, { count: 'Bayleef', in: 'play', max: 0 }] }),
+      // (Celebi finishes whichever line it can first, see comboSearch.ts: these are for when it can't.)
       // Forest before the piece the next turns can still draw: with it the whole line comes down in one turn.
       {
         card: 'Applin',

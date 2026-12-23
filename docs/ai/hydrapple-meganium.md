@@ -110,6 +110,17 @@ in the plan, 100 paired games each on seeds 21000 and 23000, look-ahead off.
 | With 3: Meganium a main attacker beside Hydrapple ex | 57 → 54 (-3.0 ± 4.1) | 56 → 50 (-6.0 ± 4.2) | no |
 | The same, with Meganium's line first on the board and in searches | 57 → 51 (-6.0 ± 4.7) | 56 → 56 (0.0 ± 4.9) | no |
 
+## Celebi finishes a combo (owner, 2026-12-23)
+
+"For all decks that use Celebi, it should try to search to finish a combo of cards instead of one card at a time." `comboPicks`
+(`src/ai/comboSearch.ts`, Traverse Time in every deck with a plan) works out what each evolution on the plan's board still misses to be in
+play next turn, with the hand and Forest of Vitality counted, and takes a whole set the 3 picks can finish, in the board's order. Picks
+left over, and searches that can't finish a line, go by the plan's search list as before. It replaces row 3 above.
+
+In the 220 games below it finishes a line in 67 of 71 searches, and takes other cards than before in 22. Look-ahead off,
+seed 25000: Mega Lucario 50 → 49 (-1.0 ± 1.7, 100 paired games), Mega
+Excadrill 52 → 51 (-1.0 ± 1.0, 100). Rocket's Honchkrow, against row 4 above: 54 → 56 on seed 21000, none changed on seed 23000. Mega Venusaur against Mega Lucario: 20 games, none changed. No clear change; kept as the owner's rule.
+
 ## Still open
 
 - Alakazam Dudunsparce, Dragapult and Mega Lopunny. The losses are mostly Active Ogerpon ex Knocked Out one a turn before the

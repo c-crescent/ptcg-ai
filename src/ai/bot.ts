@@ -124,6 +124,7 @@ import {
   offType,
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
+import { comboPicks } from './comboSearch';
 import { exp } from './exp';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { itemLockLooms } from './knowledge';
@@ -783,6 +784,37 @@ export function chooseSearchAction(
       player: me,
       picks: [],
     } as Action);
+  }
+  // Celebi finishes a line; the picks left over are chosen as if those cards were in hand already.
+  const combo = forLines ? comboPicks(state, me) : null;
+  if (combo) {
+    const side = state.players[me];
+    const left = side.deck.map((_, index) => index).filter((index) => !combo.includes(index));
+    const rest =
+      combo.length < max
+        ? chooseSearchAction(
+            {
+              ...state,
+              pendingSearch: { ...search, max: max - combo.length },
+              players: {
+                ...state.players,
+                [me]: {
+                  ...side,
+                  deck: left.map((index) => side.deck[index]),
+                  hand: [...side.hand, ...combo.map((index) => side.deck[index])],
+                },
+              },
+            },
+            me,
+            false,
+          )
+        : null;
+    const more = rest?.type === 'ResolveSearch' ? rest.picks.map((pick) => left[pick]) : [];
+    return because<Action>(`search ${search.source}: finishes a line (comboPicks)`, {
+      type: 'ResolveSearch',
+      player: me,
+      picks: [...combo, ...more],
+    });
   }
   const toPorygon = porygonPick(state, me, search.source);
   if (toPorygon !== null) return { type: 'ResolveSearch', player: me, picks: [toPorygon] };
