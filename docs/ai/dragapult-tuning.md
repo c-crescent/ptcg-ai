@@ -250,7 +250,8 @@ times, and 28 times on Genesect ex, retreated 16 times.
 | Night Stretcher doesn't take Fezandipiti ex with the opponent at 2 Prizes (it isn't benched then) | not priced: 1 game in 200 changed | no |
 
 `dgNoStallGust` (no Boss's Orders for Energy denial) priced at -4.6 ± 2.2 vs Excadrill on 40 games and `dgNoSniperGust` at
--0.4 ± 0.3: the stall gust earns its card, though the digest flags it as a gust with no Prize.
+-0.4 ± 0.3: the stall gust earns its card, though the digest flags it as a gust with no Prize. Both switches were removed
+on 2026-12-23 and the gusts stay.
 
 Paired, 300 games, seed 43000 (before → after):
 

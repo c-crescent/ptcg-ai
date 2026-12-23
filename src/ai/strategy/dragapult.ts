@@ -1,4 +1,3 @@
-import { exp } from '../exp';
 import type { Condition, DeckStrategy } from './types';
 
 /**
@@ -80,20 +79,11 @@ export const dragapult: DeckStrategy = {
   // The guide's Boss's Orders "also used as an Energy denial card": only while Phantom Dive is out of reach, setup
   // included (the user, 2026-12-07; the earlier set-up-board-only version measured -0.6 against Mega Lucario).
   // (Against Mega Excadrill, 300 games: 57 stall gusts, 26 of them on Mega Excadrill ex itself, which attacked next
-  // turn 24 times; Genesect ex 28, retreated 16 times. Measured by the switches below.)
-  gustToStall: {
-    not: {
-      // No Boss's Orders for Energy denial at all (stall gusts, the off-sniper one too)
-      exp: () => exp('dgNoStallGust'),
-    },
-  },
-  // The user: Boss's Orders up a big non-sniper (Mega Excadrill ex) while Fezandipiti ex snipes from the Active
-  gustOffSniper: {
-    not: {
-      // No Boss's Orders on a big non-sniper behind Fezandipiti ex (the plain stall gust stays)
-      exp: () => exp('dgNoSniperGust'),
-    },
-  },
+  // turn 24 times; Genesect ex 28, retreated 16 times. Without any stall gust: -4.6 ± 2.2, priced on 40 games.)
+  gustToStall: true,
+  // The user: Boss's Orders up a big non-sniper (Mega Excadrill ex) while Fezandipiti ex snipes from the Active.
+  // (Without it: -0.4 ± 0.3, priced on 40 games.)
+  gustOffSniper: true,
   // The user: retreat into Budew and get Itchy Pollen off very early, but not for more than 1 Energy.
   // The user: evolve into Dragapult ex only to Phantom Dive that turn; Recon Directive keeps the Energy that
   // brings Phantom Dive first, and Dragapult ex only if it can attack (else a Supporter); Crispin takes the

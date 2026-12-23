@@ -195,7 +195,7 @@ search card was in hand. Start: 44.0% vs Mega Lucario, 33.7% vs Mega Excadrill (
 | Secret Box takes the Air Balloon when the Active is no Lead and one is Benched. Lucario game 12 turn 3 | 0.0 (1 play) / no play | yes: correct on the board |
 | The hand's only Energy does go to the Bench when the Active survives, can't attack and can't pay its retreat (next turn's Energy pays that): an exception to `holdBenchEnergy` | 0.0 (2 plays) / +0.6 ±1.0 | yes |
 | Groove takes Lillie's with 4 or fewer cards in hand, no Energy and nothing to attack with | -0.3 ±0.3 / +0.9 ±1.0 | no: flat |
-| Lillie's played with the Knock Out covered, unless Gladion's is in hand (against the owner's rule) | +0.6 ±0.6 / +0.3 ±1.2 | switch `festivalLilliesOnKo`, for the owner |
+| Lillie's played with the Knock Out covered, unless Gladion's is in hand (against the owner's rule) | +0.6 ±0.6 / +0.3 ±1.2 | no: within the error, the owner's rule stays (switch `festivalLilliesOnKo`, removed 2026-12-23) |
 
 - Result, all kept fixes together (300 paired games each): Mega Lucario 44.0% -> 47.0% (+3.0 ±1.8, 19 won, 10 lost), Mega
   Excadrill 33.7% -> 35.7% (+2.0 ±1.9, 19 won, 13 lost). Neither is clear on its own. The look-ahead was off.
@@ -212,7 +212,7 @@ misplay over all 600. Audits on the 40-game batches (Lucario / Excadrill, 8 to 3
 | Groove's wait for Gladion's gives way to a better Knock Out (`yieldsToLine`), and ends when nothing else is left to play (`releasedTutor`). Dead cards kept Gladion's from being the last card and the Grooves went unused: Excadrill game 140 turn 5 (three), Lucario game 140 turn 7 (three, 2 Prizes there), and game 98 turn 11 waited until Lillie's was the turn's Supporter. The Secret Box chain still holds it | 0.0 (1 play) / +0.6 ±0.4 (4 plays) | yes |
 | Night Stretcher takes the last Dipplin for a Benched Applin, not a Grass Energy, when none is left in the deck and the Energy is covered. Excadrill games 140 turn 13 and 160 turn 11: an Applin with Energy and no Dipplin to evolve into, with a Knock Out that wins in reach | no play / +0.9 ±0.9 (1 play) | yes |
 | A drawing attack that takes the deck's last card gives way to a Benched attacker that doesn't draw (`drawsOut`, every deck). Lucario games 114 turn 13 and 254 turn 11: Rapid Draw decked itself with charged Dipplin Benched. 5 deck-outs in 600 games, 2 of them this | no play | yes: correct on the board |
-| Rellor is benched with 2 or fewer on the Bench (against the owner's rule). Excadrill game 296 held it from turn 3 to 13 | +0.2 ±0.2 (1 play) / +0.3 ±0.2 (3 plays) | switch `festivalRellorShortBench`, for the owner |
+| Rellor is benched with 2 or fewer on the Bench (against the owner's rule). Excadrill game 296 held it from turn 3 to 13 | +0.2 ±0.2 (1 play) / +0.3 ±0.2 (3 plays) | no: 4 plays in 80 games, the owner's rule stays (switch `festivalRellorShortBench`, removed 2026-12-23) |
 | Tried: the Knock Out search feeds Ultra Ball a Basic that could be benched | puzzle not changed | no: did nothing |
 
 - Not verified at 300 games. The three kept fixes together flipped none of the 80 games of the small batches
