@@ -274,6 +274,19 @@ describe('Protection', () => {
     expect(attack(state, 'Spiky Hopper').players.bot.active!.damageCounters).toBe(16);
   });
 
+  it("A Tool doesn't reduce these attacks either, and a Berry isn't used up", () => {
+    // Custom Vest against a Mega Evolution Pokémon ex, Babiri Berry against a [M] Pokémon: 60 less from other attacks.
+    for (const [name, move, tool, counters] of [
+      ['Mega Lopunny ex', 'Spiky Hopper', 'Custom Vest', 16],
+      ['Jirachi ex', 'Swift', 'Babiri Berry', 15],
+    ] as const) {
+      const wearer = mon('Iron Thorns ex', undefined, { tools: [id(tool)] });
+      const hit = attack(board({ active: ready(name, move) }, { active: wearer }), move);
+      expect(hit.players.bot.active!.damageCounters, tool).toBe(counters);
+      expect(hit.players.bot.active!.tools).toEqual([id(tool)]);
+    }
+  });
+
   it('Mentally Calm leaves Crobat ex its cards', () => {
     const state = board(
       { active: ready("Team Rocket's Crobat ex", "Assassin's Return"), bench: [duskull()] },
@@ -390,6 +403,18 @@ describe('Stadiums and Tools', () => {
     expect(bench.player.bench[0].damageCounters).toBe(0);
     expect(bench.bot.bench[0].damageCounters).toBe(0);
     expect(moved('active').bot.active!.damageCounters).toBe(5);
+  });
+
+  it('Battle Cage lets the counters of an Energy card reach a Benched attacker', () => {
+    const spiky = mon('Mega Audino ex', undefined, { energyCards: [id('Spiky Energy')] });
+    const hit = board(
+      { active: ready('Flygon ex', 'Reversing Storm'), bench: [mon('Bouffalant')] },
+      { active: spiky },
+      'Battle Cage',
+    );
+    const mine = settle(attack(hit, 'Reversing Storm')).players.player;
+    expect(mine.bench[0].card.name).toBe('Flygon ex');
+    expect(mine.bench[0].damageCounters).toBe(2);
   });
 
   it("Your own attack on your Bench: Full Metal Lab and Survival Brace don't help", () => {

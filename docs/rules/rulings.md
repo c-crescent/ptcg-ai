@@ -601,8 +601,8 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
 - **"Isn't affected by any effects on your opponent's Active Pokémon"** (Sonic Edge, Shred, Superb Scissors, ...): the
   existing `ignoreDefenderEffects`, as for Destructive Drill. Lasting effects on the Defending Pokémon (damage reduction,
   "takes more damage", prevention from `preventAll` / `preventDamageFrom`) are skipped; Weakness and Resistance still
-  apply unless the card says so (Demolish, Swift, Nebula Beam), and Tools still reduce damage (Abilities no longer do, 2026-12-23, see
-  "Card interactions").
+  apply unless the card says so (Demolish, Swift, Nebula Beam), and Abilities and Tools no longer reduce the damage
+  (2026-12-23, see "Card interactions").
   **Abilities that prevent the damage are skipped too** (owner decision, 2026-12-23: Crustle's Mysterious Rock Inn, Sylveon,
   Cornerstone Mask Ogerpon ex, Milotic ex, ...). Before, they still stopped these attacks. The owner: "Shred effects
   like Lopunny's 2nd attack is specifically made to ignore abilities like Crustle's." Also players on
@@ -850,6 +850,8 @@ Tests: `src/engine/interactions.test.ts`.
   Hacking) leave the Pokémon they were on and are lost, as for Adrena-Brain. Source: TPCi Rules Team, 2025-11-13, on
   Adrena-Brain, [compendium](https://compendium.pokegym.net/ruling/2257/); applying it to attacks is an owner decision
   (it replaces the one of 2026-12-04).
+- **Battle Cage and other counters:** those from a Tool, an Energy card or an Item (Spiky Energy, Deluxe Bomb, Punk Helmet,
+  Team Rocket's Venture Bomb) land on the Bench: the card names only attacks and Abilities. Owner decision, 2026-12-23.
 - **An attack's damage to its own player's Bench** is reduced only by cards that don't say "from your opponent's Pokémon":
   Exoskeleton, Diamond Coat and lasting effects. Full Metal Lab, Granite Cave, Protective Armor, Tundra Wall, Curly Wall,
   Stone Palace, Berries, Sacred Charm, Custom Vest, Thick Scale and Survival Brace don't help. Owner decision (it replaces
@@ -859,8 +861,12 @@ Tests: `src/engine/interactions.test.ts`.
 - **Initialization (Iron Thorns ex)** stops while Midnight Fluttering switches it off. Owner decision; no official ruling found.
 - **Boom Boom Groove (Thwackey)** needs a Festival Lead that works, not just a printed one. Owner decision.
 - **"Isn't affected by any effects on your opponent's Active Pokémon"** also ignores Abilities that reduce the damage
-  (Diamond Coat, Exoskeleton, Tundra Wall, Curly Wall, Stone Palace, Protective Armor). Owner decision. Stadiums still count, and
-  so do Tools.
+  (Diamond Coat, Exoskeleton, Tundra Wall, Curly Wall, Stone Palace, Protective Armor). Owner decision. Tools that
+  reduce it (Berries, Sacred Charm, Custom Vest, Thick Scale) are ignored too, and a Berry isn't used up. Source: TPCi Rules Team,
+  2022-09-29, on Shred into the Tool Big Parasol, [compendium](https://compendium.pokegym.net/category/3-attacks/shred/),
+  which the owner chose to follow. (Big Parasol prevents effects of attacks and doesn't reduce damage; the ruling names no
+  Tool that does. It says a Tool's effect on the Defending Pokémon is ignored.) Stadiums still count. Survival Brace still works: it changes the Knock Out, not the
+  damage (our reading; the ruling doesn't cover it).
 - **Energy counts:** "Psychic" (Alakazam, Beheeyem, Rabsca) and Magnetic Burst count the Energy provided, like Batch L.
 - **Energy of every type** (Prism Energy on a Basic Pokémon, Legacy, Neo Upper on a Stage 2) counts for Adrena-Power, Metal
   Bridge and Scale Up.

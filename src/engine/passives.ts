@@ -775,7 +775,8 @@ export function attackEffectsPreventedReason(
  * attack's effect, or an Ability), or null when they can. Counters are not damage, so Weakness, Resistance
  * and damage prevention do not apply, but effect prevention does when an attack places them.
  *
- *  - Battle Cage: no counters on Benched Pokemon (either side's) from the opponent's Pokemon.
+ *  - Battle Cage: no counters on Benched Pokemon (either side's) from attacks and Abilities of the opponent's Pokemon.
+ *    Those of a Tool, an Energy card or an Item still land (card text; owner decision, 2026-12-23).
  */
 export function countersPreventedReason(
   state: GameState,
@@ -785,11 +786,12 @@ export function countersPreventedReason(
   target: PokemonInPlay,
   /** The attacking Pokemon when an attack places them (an Ability passes null). */
   attacker: PokemonInPlay | null,
-  /** False for a Tool's or an Energy card's counters, which no Ability placed. */
+  /** False for the counters of a Tool, an Energy card or an Item, which no Ability placed. */
   byAbility = attacker === null,
 ): string | null {
   if (sourceOwner === targetOwner) return null;
-  if (slot !== 'active' && stadiumName(state) === 'Battle Cage') return 'Battle Cage';
+  const byPokemon = byAbility || attacker !== null;
+  if (byPokemon && slot !== 'active' && stadiumName(state) === 'Battle Cage') return 'Battle Cage';
   // Luminous Wing, Hide 'n' Sneak: the effects of the opponent's Pokémon's Abilities on it are prevented.
   if (byAbility) return abilityShield(state, target);
   if (attacker)

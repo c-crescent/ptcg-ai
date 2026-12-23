@@ -109,8 +109,11 @@ export function attackDamageDetail(
     // "Takes 30 less damage from attacks (after applying Weakness and Resistance)": a lasting effect.
     if (!attack.ignoreDefenderEffects) dmg -= damageReduction(state, defender);
     dmg -= armorReduction(state, attacker, defender, false, attack.ignoreDefenderEffects);
-    berries = dmg > 0 ? berryNames(state, attacker, defender) : [];
-    dmg -= toolReduction(state, attacker, defender);
+    // Berries, Sacred Charm, ...: a Tool's effect on the Defending Pokémon too (official ruling on Shred: rulings.md).
+    if (!attack.ignoreDefenderEffects) {
+      berries = dmg > 0 ? berryNames(state, attacker, defender) : [];
+      dmg -= toolReduction(state, attacker, defender);
+    }
   }
 
   return { damage: Math.max(0, dmg), berries };
@@ -122,8 +125,8 @@ export function attackDamageDetail(
  * `attackDamageDetail`). With `reduce` (a Benched Pokémon, either player's) every other reduction that applies to the
  * target counts: lasting effects, Protective Armor, Full Metal Lab, Granite Cave, Berries, Sacred Charm, Custom Vest,
  * Thick Scale. With `ownSide` (an attack hurting its own player's Bench) only those whose text doesn't say "from your
- * opponent's Pokémon" do (owner decision, 2026-12-23): lasting effects, Exoskeleton and Diamond Coat. Growl and Intimidating Jaw on the attacker count anywhere. Without
- * it (an Active Pokémon hurting itself) only those two do.
+ * opponent's Pokémon" do (owner decision, 2026-12-23): lasting effects, Exoskeleton and Diamond Coat. Growl and
+ * Intimidating Jaw on the attacker count anywhere. Without `reduce` (an Active Pokémon hurting itself) only those two do.
  */
 export function chosenHitDamage(
   state: GameState,
