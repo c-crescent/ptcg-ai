@@ -1518,7 +1518,7 @@ export function canEvolve(
  * Tools are attached with AttachTool instead.
  */
 /** Genesect's ACE Nullifier stops the opponent playing, attaching or using ACE SPEC cards from their hand. */
-function isAceSpecBlocked(state: GameState, player: PlayerId, cardId: string): boolean {
+export function isAceSpecBlocked(state: GameState, player: PlayerId, cardId: string): boolean {
   const card = CARD_DB[cardId];
   return Boolean(card) && hasTag(card, 'ACE SPEC') && aceSpecLocked(state, player);
 }

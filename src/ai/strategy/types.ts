@@ -473,6 +473,11 @@ export interface DeckStrategy {
    * front of them (see `pivot.ts`).
    */
   movedUpAttackers?: CardName[];
+  /**
+   * A deck that wins by not being broken through (Crustle): its turns are played by `wallStep` (wall.ts). `wall` stands in
+   * front, or `tank` while the opponent still has one of `tankAgainst`.
+   */
+  wall?: { wall: CardName; tank: CardName; tankAgainst: CardName[] };
   /** Who does the attacking. */
   attackers?: { main: CardName[]; secondary?: CardName[] };
   /**

@@ -70,6 +70,7 @@ import {
 } from './handAttack';
 import { oneShotNext, savedByHealing, threatNextTurn, threatTo } from './threat';
 import { refrainDump } from './refrain';
+import { isWallDeck, wallChoice, wallHeld, wallPromotion, wallSearch, wallStep } from './wall';
 import { remainingHp } from '../engine/damage';
 import {
   abilitiesActive,
@@ -698,6 +699,8 @@ export function chooseSearchAction(
       picks: firstPicks(state, search),
     });
   }
+  const walled = isWallDeck(state, me) ? wallSearch(state, me) : null;
+  if (walled) return walled;
   const stacking = stackSearch(state, me, search, searchChoices(state, search));
   if (stacking) return because(`search ${search.source}: stack a Seek target`, stacking);
   const fed = crispinStep(state, me);
@@ -975,6 +978,8 @@ const spareEnergy = (state: GameState, me: PlayerId): string[] =>
 export function chooseAttachAction(state: GameState, me: PlayerId): Action | null {
   const held = state.pendingAttach;
   if (!held || held.player !== me) return null;
+  const walled = isWallDeck(state, me) ? wallHeld(state, me) : null;
+  if (walled) return walled;
   const fed = crispinStep(state, me);
   if (fed) return fed;
   let index = held.cards.findIndex((_, i) => heldAttachable(held, i));
@@ -1295,6 +1300,8 @@ function plannedTarget(state: GameState, me: PlayerId): number | null {
 export function chooseChoiceAction(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
   if (!choice || choice.player !== me) return null;
+  const walled = isWallDeck(state, me) ? wallChoice(state, me, choice) : null;
+  if (walled) return { type: 'ResolveChoice', player: me, picks: walled };
   const stacking = stackChoice(state, me, choice);
   if (stacking) return stacking;
   const switching =
@@ -1780,6 +1787,12 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
   if (state.phase !== 'promotion' || !state.pendingPromotions.includes(me)) return null;
   const bench = state.players[me].bench;
   if (bench.length === 0) return null;
+  if (isWallDeck(state, me))
+    return because('wall: promote', {
+      type: 'Promote',
+      player: me,
+      benchIndex: wallPromotion(state, me),
+    } as Action);
   // In the middle of its own turn, an Elgyem that came up to Slight Shift the opponent's attacker dry.
   const elgyem = state.turn === me ? disarmer(state, me) : null;
   if (elgyem !== null)
@@ -3172,6 +3185,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     // Only the players with a pending choice can act; anyone else just waits (a rejected no-op).
     return choosePromotion(state, me) ?? { type: 'EndTurn', player: me };
   }
+  if (isWallDeck(state, me)) return wallStep(state, me);
   // A copy target on top of the deck: Seek Inspiration before anything draws or shuffles it away (see seek.ts).
   const stacked = seekStacked(state, me);
   if (stacked) return because('Seek copy target stacked on top (seekStacked)', stacked);

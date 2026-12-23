@@ -1,5 +1,6 @@
 import { alakazam } from './alakazam';
 import { basicBox } from './basicBox';
+import { crustle } from './crustle';
 import { dragapult } from './dragapult';
 import { ethansTyphlosion } from './ethansTyphlosion';
 import { festivalLead } from './festivalLead';
@@ -28,6 +29,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   alakazam,
   basicBox,
   garchomp,
+  crustle,
   dragapult,
   festivalLead,
   ethansTyphlosion,

@@ -102,6 +102,12 @@
       "profile": "standard",
       "instructions": [],
       "params": {}
+    },
+    {
+      "deckName": "Crustle",
+      "profile": "standard",
+      "instructions": [],
+      "params": {}
     }
   ]
 }

@@ -207,6 +207,9 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     Switch: ['switch'],
     'Precious Trolley': ['search'],
     'Jumbo Ice Cream': ['heal'],
+    'Tasty Rice Ball': ['heal'],
+    Eri: ['disruption'],
+    "Xerosic's Machinations": ['disruption'],
     "Wally's Compassion": ['heal'],
     // Played only by Mega Venusaur's plan, to save a Venusaur (see solar.ts).
     'Scoop Up Cyclone': ['heal'],
