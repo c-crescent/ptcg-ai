@@ -207,7 +207,7 @@ function emptyPlayer(id: PlayerId): PlayerState {
   };
 }
 
-function freshTurnFlags(): TurnFlags {
+export function freshTurnFlags(): TurnFlags {
   return {
     energyAttached: false,
     attacked: false,

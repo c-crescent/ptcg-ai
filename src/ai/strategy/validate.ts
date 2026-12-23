@@ -123,7 +123,7 @@ export function deckProblems(strategy: DeckStrategy, deckCards: Iterable<string>
   card(scope, strategy.liabilities, 'liabilities');
   card(scope, strategy.swapWhenDamaged, 'swapWhenDamaged');
   card(scope, strategy.opening, 'opening');
-  card(scope, strategy.searcher && Object.values(strategy.searcher), 'searcher');
+  card(scope, strategy.searcher && [strategy.searcher.card, strategy.searcher.until], 'searcher');
   condition(scope, strategy.openingWhen, 'openingWhen');
   strategy.energyBenchmarks?.forEach((entry, i) => {
     card(scope, entry.pokemon, `energyBenchmarks[${i}]`);

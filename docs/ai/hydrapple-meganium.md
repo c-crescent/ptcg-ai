@@ -1,8 +1,8 @@
 # Hydrapple Meganium
 
 Planned and tuned by Claude at the owner's request (2026-12-23): the owner gave the list and asked for the strategy to be worked
-out. The plan is `src/ai/strategy/hydrappleMeganium.ts`. Self-play for it was limited to batches of 40 games, so every number here
-is rough (about ±8 points for one win rate). Look-ahead off throughout.
+out. The plan is `src/ai/strategy/hydrappleMeganium.ts`. The first round was limited to batches of 40 games, so
+its numbers are rough (about ±8 points for one win rate). Look-ahead off throughout.
 
 ## The idea
 
@@ -40,6 +40,54 @@ Going first or second makes no clear difference: 47% first, 50% second (320 game
 | Meganium before the second Ogerpon ex on the board | -2.5 ± 1.8 (4 opponents, 160 games), and Meganium no sooner | no |
 | Celebi fetched early (2nd on the board for 2 turns) | 80 games each: Dragapult 14 won, 3 lost; Mega Lopunny 12, 7; Mega Excadrill 8, 7; Mega Lucario 4, 12 | yes, not against Mega Lucario |
 | Ripening Charge on the Active, not spread to the Bench | +0.6 ± 1.7 (4 opponents, 160 games): no difference | no |
+
+## Second round: 100-game batches (2026-12-23)
+
+Screened on seed 5000 against Alakazam Dudunsparce, Dragapult, Mega Lopunny, Mega Lucario and Mega Excadrill, then confirmed on fresh
+seeds. The screening seed misled: eight changes that took it from 39.4% to 44.4% there gave 0.0 ± 1.6 on the 500 games of seed 7000.
+Judge a change of this deck on fresh seeds only, over 2000 paired games or more.
+
+Kept, as one set: 46.2% → 48.3% over 2000 paired games of seeds 7000, 9000, 11000 and 13000 (+2.1 ± 0.9; without seed 7000, which had a
+say in picking the set, +2.7 ± 1.0). Against the 10 other decks 63.8% → 65.3% (+1.5 ± 1.1, 1000 paired games of seed 15000). No single
+change is shown to help by itself.
+
+- `weighsReply`: of Knock Outs for the same Prizes, the one whose attacker gives up fewer to the reply, and who is promoted by the same rule.
+- `grassEngine`: Night Stretcher for the Grass Teal Dance and Ripening Charge can still attach, in a Knock Out line; Teal Dance doesn't
+  take the Grass that pays the retreat into a big hit, and goes on the Bench first once the Active is about to fall. With more
+  Ogerpon ex than Grass, a line tries each one dancing first (added after the set, +0.1 ± 0.2 over 1500 games).
+- `searcher.afterFreePlays`: Celebi steps up only after the free Abilities and searches.
+- `searchesWhenStranded`: a lone Active with no Basic in hand always plays Ultra Ball, for the board's first Basic.
+- A second Chikorita on the board while no Meganium is out.
+
+| Opponent (400 games) | Before | After | Opponent (100 games) | Before | After |
+|---|---|---|---|---|---|
+| Mega Excadrill | 52.8 | 56.8 | Mega Garchomp Z | 94 | 92 |
+| Dragapult | 49.8 | 49.2 | Cynthia's Garchomp | 80 | 86 |
+| Mega Lucario | 46.8 | 47.0 | N Zoroark | 66 | 70 |
+| Alakazam Dudunsparce | 41.0 | 46.8 | Slowking | 69 | 67 |
+| Mega Lopunny | 40.8 | 41.8 | Mega Venusaur | 63 | 67 |
+| | | | Basic Box | 69 | 65 |
+| | | | Mega Rayquaza | 67 | 65 |
+| | | | Rocket's Honchkrow | 51 | 50 |
+| | | | Festival Lead | 44 | 47 |
+| | | | Ethan's Typhlosion | 35 | 44 |
+
+| Not kept (500 games of seed 5000 each) | Result |
+|---|---|
+| Ogerpon ex behind a 1-Prize Pokemon when it would fall with no Knock Out | -0.8 ± 0.6, and -1.8 ± 0.9 when it could still hit |
+| Meganium as a second attacker | -2.0 ± 1.3 |
+| Energy to Hydrapple ex first (`buildMainFirst`) | -1.2 ± 1.0 |
+| Meganium's line first, or right after Celebi, for 2 turns | 0.0 ± 0.9; +0.6 ± 1.0 |
+| Hydrapple ex's line first for 2 turns | +0.4 ± 1.4; against Alakazam 9 won, 2 lost, then 9, 8 on 200 fresh games |
+| Ogerpon ex, or a 1-Prize Basic, Active first | 0.0 ± 0.6; 0.0 ± 1.1 |
+| No early Celebi; Celebi staying back when the Active hits for 120 | -0.4 ± 1.3; -0.4 ± 0.5 |
+| Celebi fed before Teal Dance; Ripening Charge where the turn's hit is hardest | -0.2 ± 1.0; -0.6 ± 0.7 |
+| Judge and Iris's Fighting Spirit kept without Lillie's in hand | +0.2 ± 0.7 |
+| Fezandipiti ex benched with any hand (`flipWithAnyHand`) | +0.4 ± 1.0 |
+| `drawAmongLiabilities`; `promoteUnreadyMain` | +0.8 ± 0.4; +0.4 ± 0.3; both together -0.4 on seed 7000 |
+| Unfair Stamp at once, stalling with Boss's Orders, Cruel Arrow for a Knock Out | no change in play or 0.0 |
+
+A deck's own `keep` entry for Lillie's Determination replaces the general one (kept while setting up): losing that cost 2.2 points here.
 
 A switch for going second can't be measured in self-play: `tune-par.mjs` has each side go first in half the games whatever the plan
 says. Compare a run's win rates going first and second instead.

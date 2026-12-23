@@ -124,6 +124,7 @@ import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { itemLockLooms } from './knowledge';
 import { afterReply } from './lookahead';
+import { linePromotion } from './linePromotion';
 import { inRollout } from './rollout';
 import { keepSeekLine } from './seekLine';
 import { holds, matches } from './conditions';
@@ -372,6 +373,16 @@ function searchScore(
     accelerationScore(state, me, plan, cardId, source) ??
     (toHand ? drawScore(state, me, plan, cardId, source) : null);
   if (keyed !== null) return keyed;
+  if (
+    toHand &&
+    plan.searchesWhenStranded &&
+    state.turnNumber <= 2 &&
+    isBasicPokemon(card) &&
+    stranded(state, me)
+  ) {
+    const want = boardWant(boardSlots(plan, state, me), card, copy);
+    if (want !== null) return want - 450;
+  }
   const held = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
   // Not wanted at all (`upTo: 0`): last, so it is taken only when the search must take something.
   const refused = plan.priorities?.search?.some(
@@ -1754,6 +1765,13 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
       player: me,
       benchIndex: charged,
     } as Action);
+  const lined = planFor(state, me)?.weighsReply ? linePromotion(state, me) : null;
+  if (lined !== null)
+    return because('promote for the best Knock Out line (linePromotion)', {
+      type: 'Promote',
+      player: me,
+      benchIndex: lined,
+    } as Action);
   const ogerpon = planFor(state, me)?.searcher ? ogerponPromotion(state, me) : null;
   if (ogerpon !== null)
     return because('promote Ogerpon (ogerponPromotion)', {
@@ -2084,6 +2102,7 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
   const card = CARD_DB[id];
   if (!plan || !card.subtypes?.includes('Item') || !purposesOf(id).includes('search')) return false;
   if (inRollout()) return false;
+  if (plan.searchesWhenStranded && stranded(state, me)) return false;
   const known = lateSearches.get(state)?.get(id);
   if (known !== undefined) return known;
   const worked = (() => {
@@ -2255,6 +2274,7 @@ function findsNothing(
   if (!plan?.searchOnlyToUse || !['Cyrano', 'Ultra Ball'].includes(CARD_DB[cardId].name)) {
     return false;
   }
+  if (plan.searchesWhenStranded && stranded(state, me)) return false;
   // Finding nothing is the point of an Ultra Ball that empties the hand for the deck's last card (Gladion's).
   if (plan.lastCard && lastCardTakesPrizes(state, me, plan.lastCard)) return false;
   let after = applyAction(state, { type: 'UseTrainer', player: me, cardId });
@@ -2485,6 +2505,16 @@ function pieceToBench(state: GameState, me: PlayerId): string | undefined {
   return id && boardWant(boardSlots(plan!, state, me), CARD_DB[id]) !== null ? id : undefined;
 }
 
+/** The Active has the Energy to attack and won't survive the opponent's next turn: more Energy on it is lost. */
+const spentActive = (state: GameState, me: PlayerId): boolean => {
+  const { active } = state.players[me];
+  return (
+    !!active &&
+    hasEnergyToAttack(state, active) &&
+    threatNextTurn(state, me, active) >= remainingHp(active, state)
+  );
+};
+
 /**
  * The next Ability worth using, in the order of a turn: ones that search the deck (and any that do neither)
  * before ones that draw from it, so a draw sees the thinned deck; and a draw waits while a card that searches
@@ -2515,6 +2545,7 @@ function nextAbility(
           ),
       ));
   const targets: ('active' | number)[] = ['active', ...player.bench.map((_, index) => index)];
+  if (plan?.grassEngine && spentActive(state, me)) targets.push(targets.shift()!);
   for (const target of targets) {
     if (onlyActive && target !== 'active') continue;
     const pokemon = target === 'active' ? player.active : player.bench[target];
@@ -3085,6 +3116,13 @@ export function payRetreat(state: GameState, action: Action & { type: 'Retreat' 
   return { ...action, discardEnergy: chosen };
 }
 
+/** A free play that may turn the turn into a Knock Out: an Ability, or a search Item that costs nothing. */
+const freeFirst = (state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean =>
+  nextAbility(state, me, plan, { gated: false }) !== null ||
+  trainerOrder(state, me, plan, false).some(
+    (id) => CARD_DB[id].subtypes?.includes('Item') && !(CARD_DB[id].name in DISCARD_COST),
+  );
+
 function pickAction(state: GameState, me: PlayerId): Action {
   if (state.pendingSearch || state.pendingChoice || state.pendingAttach || state.pendingConfirm) {
     return (
@@ -3117,7 +3155,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const solar = solarStep(state, me);
   if (solar) return because('Solar Transfer to the attacker (solarStep)', solar);
   const celebi = celebiStep(state, me);
-  if (celebi) return because('Celebi step (celebiStep)', celebi);
+  if (celebi && !(plan?.searcher?.afterFreePlays && freeFirst(state, me, plan)))
+    return because('Celebi step (celebiStep)', celebi);
 
   const finish = porygonFinish(state, me);
   if (finish) return because('Porygon finish (porygonFinish)', finish);
@@ -3204,7 +3243,18 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const from =
       draw?.type === 'UseAbility' &&
       (draw.target === 'active' ? player.active : player.bench[draw.target]);
-    if (draw && from && abilityKind(from.card.abilities![draw.abilityIndex]) === 'draw')
+    // (Not a Teal Dance with the Grass that pays the hit's retreat: Mega Excadrill game 60, turn 7 of seed 5000, passed
+    // with a Chikorita in front of two charged Ogerpon ex.)
+    const breaks = (move: Action) => {
+      const next = applyAction(state, move);
+      return !bestLine(next, me) && !hitLine(next, me);
+    };
+    if (
+      draw &&
+      from &&
+      abilityKind(from.card.abilities![draw.abilityIndex]) === 'draw' &&
+      !(plan?.grassEngine && breaks(draw))
+    )
       return because('draw Ability before the big hit', draw);
     return because('big hit (hitLine)', beforeLeaving(state, me, hit[0]));
   }

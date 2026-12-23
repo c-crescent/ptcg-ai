@@ -186,4 +186,45 @@ describe('the Hydrapple Meganium plan', () => {
     );
     expect(play(state).state.players.player.active).toBeNull();
   });
+
+  it('plays Night Stretcher for the Grass Ripening Charge still attaches, for the Knock Out', () => {
+    // Syrup Storm does 150 with 2 Grass in play, and Fezandipiti ex's 210 with a third.
+    const state = game(
+      mon('Hydrapple ex', 1),
+      [mon('Meganium'), mon(OGERPON, 1)],
+      ['Night Stretcher'],
+      { theirs: mon('Fezandipiti ex'), deck: ['Judge'] },
+    );
+    state.players.bot.discard = [GRASS];
+    state.turnFlags = { ...state.turnFlags, energyAttached: true };
+    expect(play(state).state.players.player.active).toBeNull();
+  });
+
+  it('keeps the Grass that pays the retreat into a big hit from Teal Dance', () => {
+    const theirs = makeMon(CARD_DB[named(LUCARIO)], {
+      energyCards: Array(2).fill(named('Fighting Energy')),
+    });
+    const state = game(
+      mon('Chikorita'),
+      [mon(OGERPON), mon(OGERPON, 2)],
+      ['Grass Energy', 'Grass Energy'],
+      { theirs, deck: ['Judge'] },
+    );
+    const { moves } = play(state);
+    expect(moves.some((m) => m.type === 'Retreat')).toBe(true);
+    expect(moves.at(-1)?.type).toBe('Attack');
+  });
+
+  it('promotes the attacker that survives the reply, of two that Knock Out', () => {
+    let state = game(mon(OGERPON), [mon(OGERPON, 3), mon('Hydrapple ex', 2), mon('Meganium')], [], {
+      theirs: mon('Solrock'),
+    });
+    // Mega Brave's 270 takes Ogerpon ex, not Hydrapple ex.
+    state = withBench(state, 'player', [
+      makeMon(CARD_DB[named(LUCARIO)], { energyCards: Array(2).fill(named('Fighting Energy')) }),
+    ]);
+    state.players.bot.active = null;
+    state = { ...state, turn: 'player', phase: 'promotion', pendingPromotions: ['bot'] };
+    expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Promote', benchIndex: 1 });
+  });
 });

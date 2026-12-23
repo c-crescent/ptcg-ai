@@ -630,7 +630,28 @@ export interface DeckStrategy {
    * The Pokemon that comes up from the Bench to search (Celebi's Traverse Time) while no `until` is in play and there is
    * no Knock Out to take (`celebiStep` in solar.ts).
    */
-  searcher?: { card: CardName; until: CardName };
+  searcher?: {
+    card: CardName;
+    until: CardName;
+    /** It comes up only once no Ability or free search Item is left that may turn the turn into a Knock Out. */
+    afterFreePlays?: boolean;
+  };
+  /**
+   * Of Knock Outs that take the same Prizes, the one whose attacker gives up the fewest to the opponent's next turn; the
+   * same for who is promoted, by the Knock Out line each would have next turn (`linePromotion`).
+   */
+  weighsReply?: boolean;
+  /**
+   * A deck that puts several Grass Energy down a turn (Teal Dance, Ripening Charge): Knock Out lines play Night Stretcher
+   * for the Grass those can still attach, Teal Dance leaves the Grass a big hit needs, and it goes on the Bench first
+   * once the Active can attack and is about to be Knocked Out.
+   */
+  grassEngine?: boolean;
+  /**
+   * With a lone Active and no Basic in hand, a search Item is played even when what it finds can't be used at once, and
+   * on the first two turns it takes the board's first Basic (not Meowth ex, which waits for a Supporter turn).
+   */
+  searchesWhenStranded?: boolean;
   /** Energy Switch outside a Knock Out line only powers these, and takes nothing off them. */
   switchOnto?: CardName[];
   /**

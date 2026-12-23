@@ -23,10 +23,12 @@ import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
 import { purposesOf, usableAttacks, withAttachment } from './situation';
 import { switchEpoch } from './exp';
 import { holds, matches } from './conditions';
+import { remainingHp } from '../engine/damage';
 import { threatCards } from './knowledge';
+import { threatNextTurn } from './threat';
 import { inRollout } from './rollout';
 import { firstPicks, searchChoices } from '../engine/search';
-import { hasTag, isBasicEnergy, isBasicPokemon } from '../engine/helpers';
+import { hasTag, isBasicEnergy, isBasicEnergyOfType, isBasicPokemon } from '../engine/helpers';
 
 /**
  * The best Knock Out the bot can get this turn, looked for before anything else is spent: evolving,
@@ -52,6 +54,8 @@ export interface Line {
   source: GustSource | null;
   /** How easy the target is by the prize map (see `targetEase`): of lines taking the same, the lower. */
   ease: number;
+  /** The Prizes the attacker gives up if the opponent's next turn Knocks it Out (0 when it survives). */
+  gives: number;
   /** The attacker is Confused: half the time the attack fails. */
   shaky?: boolean;
   /** A gust onto the opponent's one main attacker line (see `denies` in `search`). */
@@ -295,10 +299,30 @@ function ripened<T extends Position>(position: T, me: PlayerId): T[] {
  * of the position. (Basic Box vs Mega Excadrill game 28, turn 7: the 5th Energy for Bellowing Thunder, and the game.)
  */
 function danced<T extends Position>(position: T, me: PlayerId): T[] {
-  if (!planFor(position.state, me)?.energyForKnockOut) return [position];
+  const plan = planFor(position.state, me);
+  if (!plan?.energyForKnockOut) return [position];
+  const order = spots(position.state, me);
+  const dancers = order.filter((target) => {
+    const { active, bench } = position.state.players[me];
+    const pokemon = target === 'active' ? active : bench[target];
+    const index = pokemon?.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
+    return index >= 0 && abilityUnavailableReason(position.state, me, target, index) === null;
+  });
+  const grass = position.state.players[me].hand.filter((id) => isBasicEnergyOfType(id, 'Grass'));
+  // (With more of them than Grass, who dances first decides who can attack: each one is tried.)
+  if (plan.grassEngine && dancers.length > grass.length) {
+    return dancers.map((first) =>
+      dancedIn(position, me, [first, ...order.filter((target) => target !== first)]),
+    );
+  }
+  return [dancedIn(position, me, order)];
+}
+
+/** The position after every Teal Dance the Grass in hand allows, in this order. */
+function dancedIn<T extends Position>(position: T, me: PlayerId, order: Target[]): T {
   let { state } = position;
   const steps = [...position.steps];
-  for (const target of spots(state, me)) {
+  for (const target of order) {
     const side = state.players[me];
     const pokemon = target === 'active' ? side.active : side.bench[target];
     const index = pokemon?.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
@@ -315,7 +339,7 @@ function danced<T extends Position>(position: T, me: PlayerId): T[] {
     steps.push(use);
   }
   // (Never worth leaving out: it is free, and the attachment has had its pick of the Grass.)
-  return [{ ...position, state, steps }];
+  return { ...position, state, steps };
 }
 
 /**
@@ -390,12 +414,62 @@ export function switchStep(state: GameState, me: PlayerId): Action | null {
   return steps[at + (choice.handler === 'energySwitchSource' ? 1 : 2)] ?? null;
 }
 
+/** How many Teal Dances and Ripening Charges can still put a Grass Energy from the hand into play this turn. */
+function grassWays(state: GameState, me: PlayerId): number {
+  const side = state.players[me];
+  const grass = side.discard.find((id) => isBasicEnergyOfType(id, 'Grass'));
+  if (!grass) return 0;
+  // (They ask for a Grass in hand.)
+  const fed = {
+    ...state,
+    players: { ...state.players, [me]: { ...side, hand: [...side.hand, grass] } },
+  };
+  return spots(state, me).filter((target) => {
+    const pokemon = target === 'active' ? side.active : side.bench[target];
+    const index = pokemon?.card.abilities?.findIndex((a) => GRASS_ABILITIES.has(a.name)) ?? -1;
+    return index >= 0 && abilityUnavailableReason(fed, me, target, index) === null;
+  }).length;
+}
+const GRASS_ABILITIES = new Set(['Teal Dance', 'Ripening Charge']);
+
+/**
+ * This position, and the ones after one Night Stretcher or more takes a Grass Energy back, while there are more ways to
+ * put Grass into play this turn than Grass in hand (Mega Lopunny game 39, turn 12: 2 of them made Syrup Storm's 330 for
+ * the last Prizes).
+ */
+function stretchedGrass<T extends Position>(position: T, me: PlayerId): T[] {
+  const found = [position];
+  for (let at = position; ; at = found[found.length - 1]) {
+    const { state } = at;
+    const { hand } = state.players[me];
+    const card = find(hand, 'Night Stretcher');
+    const ways = grassWays(state, me) + Number(!state.turnFlags.energyAttached);
+    const grass = hand.filter((id) => isBasicEnergyOfType(id, 'Grass')).length;
+    if (!card || ways <= grass || !canPlayTrainer(state, me, card)) return found;
+    const play: Action = { type: 'UseTrainer', player: me, cardId: card };
+    const asked = after(state, play);
+    if (!asked) return found;
+    const options = asked.pendingChoice?.options ?? [];
+    const k = options.findIndex(
+      (option) => option.kind === 'discard' && isBasicEnergyOfType(option.cardId, 'Grass'),
+    );
+    const pick: Action = { type: 'ResolveChoice', player: me, picks: [k] };
+    // (The only card it can take is taken without asking.)
+    const next = asked.pendingChoice ? (k < 0 ? null : after(asked, pick)) : asked;
+    if (!next || next.pendingChoice) return found;
+    const steps = [...at.steps, play, ...(asked.pendingChoice ? [pick] : [])];
+    found.push({ ...at, state: next, steps, cost: at.cost + 1.5 });
+  }
+}
+
 /** For a `recover` deck: this position, and each Basic Energy Night Stretcher takes back for the attachment. */
 function stretched<T extends Position>(position: T, me: PlayerId): T[] {
   const { state } = position;
   const card = find(state.players[me].hand, 'Night Stretcher');
-  if (!planFor(state, me)?.recover || state.turnFlags.energyAttached) return [position];
-  if (!card || !canPlayTrainer(state, me, card)) return [position];
+  const plan = planFor(state, me);
+  if (!plan?.recover || !card || !canPlayTrainer(state, me, card)) return [position];
+  if (plan.grassEngine && grassWays(state, me) > 0) return stretchedGrass(position, me);
+  if (state.turnFlags.energyAttached) return [position];
   const play: Action = { type: 'UseTrainer', player: me, cardId: card };
   const asked = after(state, play);
   const found = [position];
@@ -1586,7 +1660,7 @@ function outcomes(state: GameState, me: PlayerId, slots: Target[], sources: Gust
 /** What a line is worth, a Confused attacker's at half. */
 const odds = (line: Line, value: number) => (line.shaky ? value / 2 : value);
 
-const better = (a: Line, b: Line | null) => {
+const better = (a: Line, b: Line | null, weighsReply = false) => {
   if (!b) return true;
   const wins = odds(a, Number(a.wins)) - odds(b, Number(b.wins));
   if (wins !== 0) return wins > 0;
@@ -1594,9 +1668,26 @@ const better = (a: Line, b: Line | null) => {
   if (prizes !== 0) return prizes > 0;
   // (Sure before a coin flip.)
   if (!a.shaky !== !b.shaky) return !a.shaky;
+  if (weighsReply && !a.wins && a.gives !== b.gives) return a.gives < b.gives;
   // (A win is a win: the cheaper one. Otherwise the target the prize map likes.)
   return a.wins || a.ease === b.ease ? a.cost < b.cost : a.ease < b.ease;
 };
+
+/** The Prizes our Active gives up to the opponent's next turn, once the Pokemon in `slot` is Knocked Out. */
+function givesUp(state: GameState, me: PlayerId, slot: Target): number {
+  const active = state.players[me].active;
+  if (!active) return 0;
+  const them = other(me);
+  const side = state.players[them];
+  const left =
+    slot === 'active'
+      ? { ...side, active: null }
+      : { ...side, bench: side.bench.filter((_, i) => i !== slot) };
+  const reply = { ...state, players: { ...state.players, [them]: left } };
+  return threatNextTurn(reply, me, active) >= remainingHp(active, state)
+    ? (active.card.prizeValue ?? 1)
+    : 0;
+}
 
 const COSTS: Record<GustSource, number> = { heave: 0.5, boss: 1, meowth: 2.5 };
 
@@ -1745,6 +1836,9 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
         get ease() {
           return ease(found.gusted);
         },
+        get gives() {
+          return givesUp(found.state, me, 'active');
+        },
       });
     }
     if (usableAttacks(position.state, me).length === 0) continue;
@@ -1828,12 +1922,15 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
             get ease() {
               return ease(slot);
             },
+            get gives() {
+              return givesUp(at.state, me, slot);
+            },
             shaky: at.state.players[me].active?.status.includes('Confused'),
           };
           if (source) gusting.push(line);
           else {
             plain = Math.max(plain, prizes);
-            if (better(line, found)) found = line;
+            if (better(line, found, plan?.weighsReply)) found = line;
           }
         }
       }
@@ -1841,7 +1938,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
   }
   // Giovanni is for a Knock Out that takes more than there is without him.
   for (const line of switching) {
-    if ((line.wins || line.prizes > plain) && better(line, found)) found = line;
+    if ((line.wins || line.prizes > plain) && better(line, found, plan?.weighsReply)) found = line;
   }
   // A gust is worth it to win, or for 2 or more Prizes and more than without; Meowth ex is not risked late
   // for less than the game. For the same Prizes as without, it is worth it to go round an Active the Prize
@@ -1878,7 +1975,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     const worth = line.wins || (line.prizes >= 2 && line.prizes > plain) || sameButEasier || denies;
     if (!worth || (line.source === 'meowth' && late && !line.wins)) continue;
     // (A denial replaces the line on the Active for the same Prizes, whatever the Prize map says.)
-    if (better(line, found) || (denies && !!found && found.gust === null && !found.wins)) {
+    if (better(line, found, plan?.weighsReply) || (denies && !!found && found.gust === null && !found.wins)) {
       // (Set in place: a spread would read the lazy `ease`.)
       if (denies) line.denies = true;
       found = line;
