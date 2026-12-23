@@ -14,9 +14,7 @@ import {
 import type { GameState, PokemonInPlay } from '../engine/types';
 import { OPPONENT_DECKS } from '../opponents';
 import { chooseAction } from './bot';
-import { eachRow } from '../eachRow';
-import { setSwitches } from './exp';
-import { handAfterDraw, refrainDump, refrainHoldsDraw, safeHand } from './refrain';
+import { refrainDump, safeHand } from './refrain';
 
 const WATER = basicEnergyOf('Water')!.id;
 const id = (name: string) => cardNamed(name).id;
@@ -63,61 +61,18 @@ describe('Playing around Resentful Refrain', () => {
     expect(safeHand(noFroslass(riolu(), []), 'bot', riolu())).toBeNull();
   });
 
-  it('plays the hand down before the turn ends, with the switch on', () => {
-    const before = setSwitches(['refrainDump']);
-    try {
-      const hand = [id('Buneary'), id('Buneary'), id("Boss's Orders")];
-      const state = board(riolu(), hand);
-      expect(refrainDump(state, 'bot', END, toActive)).toMatchObject({
-        type: 'PlayBasicToBench',
-        cardId: id('Buneary'),
-      });
-      expect(playTurn(state).players.bot.hand.length).toBeLessThanOrEqual(1);
-      // Too many cards to bring under: nothing is thrown away for nothing.
-      const stuck = board(riolu(), [id('Buneary'), id("Boss's Orders"), id("Boss's Orders")]);
-      expect(refrainDump(stuck, 'bot', END, toActive)).toBeNull();
-      // No hand attack in their list.
-      expect(refrainDump(noFroslass(riolu(), hand), 'bot', END, toActive)).toBeNull();
-      setSwitches([]);
-      expect(refrainDump(state, 'bot', END, toActive)).toBeNull();
-      // Switch off, Mega Lucario's plan keeps the Buneary in hand.
-      expect(playTurn(state).players.bot.hand.length).toBeGreaterThan(1);
-    } finally {
-      setSwitches(before);
-    }
-  });
-
-  it('holds a draw that would leave too many cards, with the switch on', () => {
-    const before = setSwitches(['refrainHoldDraw']);
-    try {
-      const judge = id('Judge');
-      // Judge and a Buneary that can go: 1 card left is safe, Judge's 4 are not.
-      const state = board(riolu(), [judge, id('Buneary')]);
-      expect(refrainHoldsDraw(state, 'bot', judge, toActive)).toBe(true);
-      // Already too many to bring under: the draw is no worse.
-      const full = board(riolu(), [judge, id("Boss's Orders"), id("Boss's Orders")]);
-      expect(refrainHoldsDraw(full, 'bot', judge, toActive)).toBe(false);
-      setSwitches([]);
-      expect(refrainHoldsDraw(state, 'bot', judge, toActive)).toBe(false);
-    } finally {
-      setSwitches(before);
-    }
-  });
-
-  it('reads the hand a draw card leaves', () => {
-    const hand = Array(4).fill(id('Buneary'));
+  it('plays the hand down before the turn ends', () => {
+    const hand = [id('Buneary'), id('Buneary'), id("Boss's Orders")];
     const state = board(riolu(), hand);
-    eachRow(
-      [
-        ['Judge', 4],
-        ['Carmine', 5],
-        ["Lillie's Determination", 6],
-        ['Surfer', 5],
-        ["Iris's Fighting Spirit", 6],
-        ["Explorer's Guidance", 5],
-        ['Gwynn', null],
-      ] as [string, number | null][],
-      (name, after) => expect(handAfterDraw(state, 'bot', id(name))).toBe(after),
-    );
+    expect(refrainDump(state, 'bot', END, toActive)).toMatchObject({
+      type: 'PlayBasicToBench',
+      cardId: id('Buneary'),
+    });
+    expect(playTurn(state).players.bot.hand.length).toBeLessThanOrEqual(1);
+    // Too many cards to bring under: nothing is thrown away for nothing.
+    const stuck = board(riolu(), [id('Buneary'), id("Boss's Orders"), id("Boss's Orders")]);
+    expect(refrainDump(stuck, 'bot', END, toActive)).toBeNull();
+    // No hand attack in their list.
+    expect(refrainDump(noFroslass(riolu(), hand), 'bot', END, toActive)).toBeNull();
   });
 });

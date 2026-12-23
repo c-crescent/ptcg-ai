@@ -1919,8 +1919,8 @@ function chooseRoute(state: GameState, me: PlayerId, gusting: boolean): RouteCho
   const generic = !hasCustomPlan(state.deckNames?.[me] ?? '');
   // With routeTurns: every deck, the ones with their own plan too (else only the generic-plan ones)
   if (!generic && !exp('routeTurnsAll')) return null;
-  // With routeTurns: also with no Knock Out line (a gust for a 1-Prize Knock Out, or damage on the route's target)
-  if (!line && !exp('routeTurnsIdle')) return null;
+  // (With no Knock Out line too, `routeTurnsIdle`, it added nothing over 1200 paired games: removed 2026-12-23.)
+  if (!line) return null;
   const boards = [state, ...withAttachment(state, me)];
   const outcome = (slot: 'active' | number) =>
     boards
