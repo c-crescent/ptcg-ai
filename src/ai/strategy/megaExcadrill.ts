@@ -180,6 +180,8 @@ const excadrillPlan: DeckStrategy = {
   chargers: ['Metang'],
   // An unready Mega Excadrill ex is promoted when the hand's Energy plus Metal Maker should let it attack next turn.
   promoteUnreadyMain: true,
+  // So is a Drilbur with Mega Excadrill ex in hand: a Beldum or Metang sent up instead has to be paid out of the way.
+  promoteEvolving: true,
   energyBenchmarks: [
     {
       pokemon: 'Mega Excadrill ex',

@@ -397,6 +397,36 @@ describe('the Mega Excadrill plan', () => {
     });
   });
 
+  describe('promotion with Mega Excadrill ex in hand', () => {
+    const EXCADRILL = named('Mega Excadrill ex');
+    /** Who goes up on the opponent's turn, by name. */
+    const promoted = (bench: PokemonInPlay[], hand: string[]) => {
+      const state = game(mon('Drilbur'), bench, hand, { turn: 3 });
+      state.players.bot.active = null;
+      const action = choosePromotion(
+        { ...state, turn: 'player', phase: 'promotion', pendingPromotions: ['bot'] },
+        'bot',
+      );
+      return action?.type === 'Promote' ? bench[action.benchIndex].card.name : null;
+    };
+
+    it('sends up the Drilbur that evolves and attacks next turn, not a Metang or Beldum', () => {
+      expect(promoted([mon('Metang'), mon('Drilbur', 3), mon('Beldum')], [EXCADRILL])).toBe(
+        'Drilbur',
+      );
+      expect(promoted([mon('Metang', 1), mon('Drilbur', 1)], [EXCADRILL, ENERGY])).toBe('Drilbur');
+    });
+
+    it('keeps the Drilbur back when it could not attack, or the Excadrill is not in hand', () => {
+      expect(promoted([mon('Beldum'), mon('Drilbur')], [EXCADRILL])).toBe('Beldum');
+      expect(promoted([mon('Beldum'), mon('Drilbur', 3)], [ENERGY])).toBe('Beldum');
+    });
+
+    it('does not send up a 2-Prize Pokemon to spare a Drilbur that could not attack', () => {
+      expect(promoted([mon('Genesect ex'), mon('Drilbur')], [EXCADRILL])).toBe('Drilbur');
+    });
+  });
+
   describe('the starting Active', () => {
     const active = (hand: string[]) => {
       let state = createInitialState(7, {

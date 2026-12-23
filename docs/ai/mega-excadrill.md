@@ -40,3 +40,19 @@ Priced with `scripts/audit.mjs` on 20 games per opponent, 16 playouts a change, 
 |---|---|---|---|
 | Protect Charge against any deck, not only those that attack twice | no play changed | no play changed | yes, owner: Genesect ex rarely has the Energy, but uses it when it does (a Drilbur back from the Prizes) |
 | ... and Genesect ex a secondary attacker, so it is sent Energy | −1.4 ±1.7 | −2.3 ±3.4 | no: the Energy came off the Metang line (−2.5 ±1.1 and −2.0 ±1.5 a time) |
+
+## Who is promoted with Mega Excadrill ex in hand (tester's report, 2026-12-23)
+
+The bot promoted Beldum or Metang next to a Drilbur that evolved into Mega Excadrill ex on its next turn, then paid the
+retreat with Metal Maker's Energy. The promotion score saw the Drilbur as it stood, not what it became. In 20 games vs Mega
+Lucario (seeds 1000 on, no look-ahead) 6 promotions were followed by such a retreat (5 of Beldum or Metang, 1 of
+Fezandipiti ex). Priced with `scripts/audit.mjs`, 48
+playouts a change; no 300-game batch.
+
+| Change | Changed plays | Per game | Kept |
+|---|---|---|---|
+| A Drilbur the hand evolves counts as Mega Excadrill ex when it should be able to attack (`promoteEvolving`) | 5, +4.2 ±1.7 each | +1.0 ±0.6 | yes |
+| ... and a Beldum with a Metang in hand counts as a charger | 1 more, -10.4 ±8 | +0.5 ±0.8 | no, too little to tell |
+
+Two of the 6 stay: in one the Excadrill was drawn after the promotion, the other needs the second row. The rule is behind the
+switch `promoteEvolving` for the other decks, not measured there.

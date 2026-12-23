@@ -18,6 +18,8 @@ What's new in each version of the game. Newest changes are at the top.
 - **The bot thinks ahead.** Before it promotes a Pokémon, attaches its Energy, attacks or ends its turn, the bot now plays out
   your likely reply and changes its mind when another move clearly holds up better. It can take up to about 3 seconds over a
   move.
+- **Mega Excadrill.** After a Knock Out, the bot sends up the Drilbur that evolves and attacks on its next turn, instead of a
+  Beldum or Metang that it then has to pay Energy to retreat.
 - **Alakazam Dudunsparce.** The bot picks its next Active Pokémon better: one that can attack right away, a charged Lillie's
   Clefairy ex against Mega Lucario ex, or Dudunsparce to draw when no Alakazam is in hand.
 - **Basic Box.** The bot counts Teal Dance and a fuller Bench toward its Knock Outs, takes the Energy its attackers need with

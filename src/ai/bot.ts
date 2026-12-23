@@ -121,6 +121,7 @@ import {
   offType,
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
+import { exp } from './exp';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { itemLockLooms } from './knowledge';
 import { afterReply } from './lookahead';
@@ -1539,6 +1540,7 @@ function nextAttacks(state: GameState, me: PlayerId, plan: DeckStrategy, index: 
       .map((id) => energyFrom(state, pokemon, id)),
   ];
   // shortcut: a Beldum that could evolve first isn't counted, nor is how much Energy is left to find.
+  // (Counting it: one play in 20 games, -10 ±8, docs/ai/mega-excadrill.md.)
   const charges = deck.some((id) => CARD_DB[id].supertype === 'Energy')
     ? bench.filter((p, i) => i !== index && plan.chargers?.includes(p.card.name)).length
     : 0;
@@ -1550,11 +1552,40 @@ function nextAttacks(state: GameState, me: PlayerId, plan: DeckStrategy, index: 
 }
 
 /**
+ * The state as it can be on the bot's next turn, for a promotion between turns: with this Benched Pokemon evolved into
+ * a main attacker the hand holds, when that one should be able to attack. A Drilbur with Mega Excadrill ex in hand
+ * attacks next turn from the Active Spot; a Metang promoted instead has to be paid out of it, with 2 Energy from Metal
+ * Maker (tester's report, 2026-12-23; docs/ai/mega-excadrill.md).
+ * shortcut: an evolution that a search would still have to find (Metallic Signal) isn't counted.
+ */
+function evolvedNextTurn(state: GameState, me: PlayerId, plan: DeckStrategy, index: number) {
+  const side = state.players[me];
+  const pokemon = side.bench[index];
+  const into =
+    state.turn !== me &&
+    side.hand.find(
+      (id) =>
+        CARD_DB[id].evolvesFrom === pokemon.card.name && attackerRank(plan, CARD_DB[id].name) === 0,
+    );
+  if (!into) return state;
+  // Every deck promotes a Pokemon that evolves into a main attacker next turn as that attacker, not just Mega Excadrill
+  if (!plan.promoteEvolving && !exp('promoteEvolving')) return state;
+  const bench = side.bench.slice();
+  bench[index] = { ...pokemon, card: CARD_DB[into] };
+  const hand = side.hand.slice();
+  hand.splice(hand.indexOf(into), 1);
+  const evolved = { ...state, players: { ...state.players, [me]: { ...side, bench, hand } } };
+  return nextAttacks(evolved, me, plan, index).length > 0 ? evolved : state;
+}
+
+/**
  * Pick the Benched Pokemon to promote: one that can attack, then more Energy and HP. With a plan, of those
  * that take the most Prizes the one that gives up the fewest if it falls: the dear main attacker is held back
  * while a cheaper one does the same job.
  */
-function promotionScore(state: GameState, me: PlayerId, index: number): number {
+function promotionScore(now: GameState, me: PlayerId, index: number): number {
+  const plan = planFor(now, me);
+  const state = plan ? evolvedNextTurn(now, me, plan, index) : now;
   const pokemon = state.players[me].bench[index];
   const energy = energyOn(state, pokemon);
   const bestAttack = (pokemon.card.attacks ?? []).reduce(
@@ -1569,7 +1600,6 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
     energy.length * 15 +
     remainingHp(pokemon, state) / 10 -
     (pokemon.card.prizeValue ?? 1) * 5;
-  const plan = planFor(state, me);
   if (!plan) return score;
   // With so few Prizes left to the opponent that any Knock Out wins them the game, there is nothing to save:
   // whoever can hit hardest next turn goes up (damage that counts on a charger at half).
@@ -1610,11 +1640,12 @@ function promotionScore(state: GameState, me: PlayerId, index: number): number {
   const rank = attackerRank(plan, pokemon.card.name);
   const ready = rank !== null && hasEnergyToAttack(state, pokemon);
   // "Either the main attacker or someone with free retreat", then a ready secondary one.
-  // A main attacker that should get there next turn counts as nearly ready (`promoteUnreadyMain`).
+  // A main attacker that should get there next turn counts as nearly ready (`promoteUnreadyMain`),
+  // and so does one that evolves into it (`evolvedNextTurn`).
   const charged =
     !ready &&
     rank === 0 &&
-    !!plan.promoteUnreadyMain &&
+    (!!plan.promoteUnreadyMain || state !== now) &&
     nextAttacks(state, me, plan, index).length > 0;
   const bonus =
     ready && rank === 0
