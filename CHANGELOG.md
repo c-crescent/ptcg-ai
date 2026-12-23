@@ -4,6 +4,13 @@ What's new in each version of the game. Newest changes are at the top.
 
 ## [Unreleased]
 
+### New
+
+- **Tournament.** Take your deck into an 8-player knockout bracket against bot decks that have a game plan of their own.
+  Matches are a single game or best of 3, and the other matches are played alongside yours. In a best of 3, the loser of the
+  last game chooses who goes first in the next.
+- **Ethan's Typhlosion has its own plan.** The bot now plays this deck with a game plan of its own.
+
 ### Improved
 
 - **The bot thinks ahead.** Before it promotes a Pokémon, attaches its Energy, attacks or ends its turn, the bot now plays out
@@ -14,15 +21,241 @@ What's new in each version of the game. Newest changes are at the top.
 - **Basic Box.** The bot counts Teal Dance and a fuller Bench toward its Knock Outs, takes the Energy its attackers need with
   Crispin, and powers up a big attack instead of settling for Sob or Burst Roar.
 - **Dragapult.** The bot plays Rosa's Encouragement or Crispin before it retreats, so it no longer misses a Phantom Dive it
-  could have used that turn.
+  could have used that turn. It also cuts down a big Alakazam hand with Unfair Stamp or Judge, and wastes less Energy.
 - **Ethan's Typhlosion.** The bot finds its Energy sooner, draws with Fezandipiti ex after each Knock Out, and no longer benches
   it when it would hand you your last 2 Prizes while something safer can fill the Bench.
 - **Rocket's Honchkrow.** The bot goes and gets a Honchkrow with Team Rocket's Petrel and Poké Pad when it can attack that same
   turn, draws with Ariana before it switches with Giovanni, and no longer throws away the Supporters its attack needs.
 - **Slowking.** The bot finds more of the turns where it can put a Pokémon on top of its deck and copy its attack for Prizes,
   and no longer throws those cards away first. A Confused Slowking steps out and back in before it attacks when it can.
+- **N Zoroark.** The bot finds the card a Knock Out is missing more often: N's Zekrom with Ultra Ball, or Janine's Secret Art,
+  Meowth ex and N's PP Up when they complete the attack. Trade no longer discards cards a Knock Out needs, the Bench is set up
+  earlier with room for N's Zekrom, and a paid retreat waits until the bot has drawn. It also plays Judge when 4 new cards
+  would do more for its board than the hand it holds.
+- **Festival Lead.** The bot uses Boom Boom Groove more often, by finding Thwackey with Poké Pad and by no longer waiting for a
+  Gladion's Final Battle it can't play. It also gets its last Dipplin back for a waiting Applin.
+- **Mega Excadrill.** When every Drilbur or Mega Excadrill ex is in the Prize cards, the bot attacks with Genesect ex, Metagross
+  and Fezandipiti ex until it gets one back. Genesect ex also attacks whenever it has the Energy.
+- **Cynthia's Garchomp.** The bot finds Energy for a Garchomp ex that has none, spreads Energy over its Gible and Gabite, and
+  gets a second Pokémon into play sooner when it has only one.
+- **Mega Venusaur.** Solar Transfer counts the Grass Energy still to come this turn, and no longer piles Energy on a Venusaur
+  that could be Knocked Out in one hit.
+- **Mega Garchomp Z.** The deck list was updated.
 - **Last stand.** With one Pokémon left that is about to be Knocked Out, the bot uses Boss's Orders to buy a turn instead of
   passing.
+- **Searches show you the deck.** Sinister Surge and Janine's Secret Art now let you pick the Energy yourself. Deduction Kit
+  shows its 3 cards before you decide what to do with them, and Trembling Wings shows the card it looks at.
+- **Importing a deck** now names the lines no card was found for, and lets you import the rest. A deck that can't be played,
+  because it doesn't have 60 cards or has no Basic Pokémon, can't start a game.
+
+### Fixed
+
+- **Adrena-Brain** moves its damage counters to only 1 of your opponent's Pokémon, as the card says.
+- **Damage counters are not damage from an attack.** A Pokémon Knocked Out by counters an attack places, such as Powerful
+  Hand's, no longer sets off cards that need a Knock Out "by damage from an attack", such as Fainting Spell or Heavy Baton.
+- **Knock Outs during Pokémon Checkup** count as happening between turns, so they no longer turn on cards such as Flip the
+  Script or Unfair Stamp. Benched Pokémon Knocked Out there now leave play before the next player draws.
+- **Searching is always allowed** while your deck has cards, even when it holds nothing to find. Before, Janine's Secret Art and
+  Grand Tree gave away what was left in your deck.
+- Taking nothing for one Pokémon with Evo-Powder no longer skips its other searches.
+- The game no longer hangs on the Energy Switch prompt after a Pokémon has changed places, or when the bot tries a move the
+  rules don't allow.
+- Saving a deck no longer drops decks saved in another tab, and the game tells you when a deck couldn't be saved.
+- A card image that failed to load is no longer remembered as broken.
+
+<!-- Versions 0.3.1 to 0.5.14 were written afterwards from the commit history. Each number and date comes from the commit that
+changed the version in package.json. Guessed boundaries: work committed between two version changes is listed under the later one.
+This affects 0.3.1, 0.4.0, 0.4.3, 0.5.0, 0.5.2, 0.5.5, 0.5.7, 0.5.9, 0.5.12 and 0.5.13. Work after 0.5.14 is under Unreleased. -->
+
+## [0.5.14] - 2026-12-11
+
+### New
+
+- **Mega Garchomp Z.** A new opponent deck, built around Mega Garchomp Z ex and other cards from a Japanese set that isn't out
+  in English yet. The bot plays it without a game plan of its own.
+
+## [0.5.13] - 2026-12-11
+
+### Improved
+
+- **Dragapult.** The bot gets to Phantom Dive more often with Crispin, counts its Bench damage when choosing targets, stops
+  paying Fire or Psychic Energy to retreat without need, and puts Energy on the Pokémon closest to becoming Dragapult ex.
+- **Festival Lead.** The bot finds the Basic Pokémon and evolutions it is missing sooner.
+
+## [0.5.12] - 2026-12-11
+
+### Improved
+
+- **Festival Lead.** The bot plays its hand out before Gladion's Final Battle, and picks what Boom Boom Groove fetches
+  by the Knock Out it leads to.
+- **Coin tosses** are about a second shorter.
+
+### Fixed
+
+- The game no longer gets stuck, with its prompts missing, after an animation fails.
+
+## [0.5.11] - 2026-12-09
+
+### Improved
+
+- **Festival Lead.** The bot sets up two Applin lines, gets Energy onto its Benched Applin, and holds Lana's Aid until it can
+  take back 3 cards.
+
+## [0.5.10] - 2026-12-09
+
+### New
+
+- **Festival Lead.** A new opponent deck, played by the bot with a game plan of its own.
+
+## [0.5.9] - 2026-12-09
+
+### Improved
+
+- **Slowking.** The bot draws more with Mega Kangaskhan ex, puts Pokémon on top of its deck for Seek Inspiration to copy and
+  remembers them, and keeps the cards that attack needs.
+
+### Fixed
+
+- **Call for Family** now works for Toxel and eight other Pokémon, and **Psychic** for Alakazam, Beheeyem and Rabsca.
+- Importing a deck now finds Scarlet & Violet promo cards listed as PR-SV or PRSV.
+
+## [0.5.8] - 2026-12-09
+
+### Improved
+
+- **Grand Tree.** The bot chooses better what to evolve with it.
+- **Mega Lopunny.** The bot benches Fan Rotom on turn 1 to use Fan Call.
+
+### Fixed
+
+- The game no longer freezes when Grand Tree brings out a Pokémon whose Ability only works when it evolves from the hand.
+
+## [0.5.7] - 2026-12-09
+
+### New
+
+- **Slowking has its own plan.** The bot now plays this deck with a game plan of its own.
+
+### Improved
+
+- **All bot decks.** Energy that would be wasted on an Active Pokémon about to be Knocked Out goes to a Benched attacker.
+
+## [0.5.6] - 2026-12-09
+
+### Improved
+
+- **Mega Lopunny.** The bot moves a damaged Mega Evolution Pokémon out of danger, heals with Wally's Compassion without undoing
+  an attack, and never discards Hero's Cape.
+
+## [0.5.5] - 2026-12-09
+
+### Improved
+
+- **N Zoroark.** The bot counts Binding Mochi, Adrena-Brain and Pecharunt ex's Subjugating Chains when it looks for a Knock Out.
+
+## [0.5.4] - 2026-12-08
+
+### New
+
+- **Mega Lopunny has its own plan.** The bot moves Mega Lopunny ex up from the Bench each turn for a stronger Gale Thrust.
+
+## [0.5.3] - 2026-12-08
+
+### Improved
+
+- **All bot decks.** Every deck now shares the basics: when to bench Fezandipiti ex, what to discard after setting up, when to
+  play Night Stretcher, Judge and Special Red Card, and not wasting Energy or searches.
+
+## [0.5.2] - 2026-12-08
+
+### Improved
+
+- **All bot decks.** Before shuffling its hand away, the bot searches for a Pokémon it can play right now.
+- **Mega Venusaur.** The bot no longer moves Energy back and forth with Solar Transfer.
+
+### Fixed
+
+- A coin toss no longer shows its result before the coin lands.
+
+## [0.5.1] - 2026-12-08
+
+### New
+
+- **Mega Venusaur.** A new opponent deck, played by the bot with a game plan of its own.
+
+### Changed
+
+- **Hydrapple** is no longer one of the opponent decks.
+
+## [0.5.0] - 2026-12-08
+
+### New
+
+- **Cynthia's Garchomp.** A new opponent deck, played by the bot with a game plan of its own.
+
+### Improved
+
+- **Mega Lucario.** The bot uses Aura Jab only when the Energy it moves is needed, and holds on to the cards its attackers need.
+- **Dragapult.** The bot stalls with Budew and Munkidori instead of giving up Pokémon it still needs.
+- **Basic Box.** Against Mega Rayquaza, the bot builds up Raging Bolt ex to take Knock Outs.
+- **Faster bot.** The bot works out its moves in less time.
+
+## [0.4.3] - 2026-12-08
+
+### Changed
+
+- **New bot deck lists.** Most opponent decks have updated lists, and the bot's plans follow them. The short taglines under the
+  deck names are gone.
+
+### Improved
+
+- **Dragapult.** The bot protects its Bench better and draws before it evolves.
+
+## [0.4.2] - 2026-12-07
+
+### Improved
+
+- **Stadiums** are used by clicking their text, like a Pokémon's Ability.
+- **The mouse wheel** scrolls the card search and, in the upright layout, your hand.
+- **Drawing a new hand** now animates every card, including ones you had before.
+
+## [0.4.1] - 2026-12-07
+
+### New
+
+- **Basic Box has its own plan.** The bot picks its attackers and Energy to suit the deck it is facing.
+
+## [0.4.0] - 2026-12-07
+
+### New
+
+- **Mega Rayquaza has its own plan.** The bot sets up Talonflame ex, then powers up Mega Rayquaza ex. The deck list was updated
+  too.
+
+### Improved
+
+- **N Zoroark.** The bot finds Knock Outs that use Subjugating Chains to bring up a Benched attacker.
+- **All bot decks.** The bot uses Boss's Orders to Knock Out your only main attacker when it can.
+- **Opponent list.** Decks with the "Custom AI" badge now come first.
+
+## [0.3.2] - 2026-12-07
+
+### Improved
+
+- **Phones held upright.** When a card asks you to choose an attached Energy or Tool, the choices are shown full size, and you can
+  tap the cards attached to a Pokémon.
+
+## [0.3.1] - 2026-12-07
+
+### Improved
+
+- **Rocket's Honchkrow.** The bot keeps its Bench filled, finishes Knock Outs with Porygon2, stops drawing before its deck runs
+  out, and times Brave Bangle and its Supporters better.
+- **Dragapult.** An Active Pokémon with nothing to do makes way for Budew.
+
+### Fixed
+
+- **Dynamotor** (Eelektrik) attaches only Basic Lightning Energy, as the card says.
 
 ## [0.3.0] - 2026-12-07
 
