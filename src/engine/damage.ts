@@ -66,11 +66,11 @@ export function attackDamageDetail(
   if (abilityWorking(state, attacker, 'Azure Seas') && !attack.ignoreDefenderEffects) {
     attack = { ...attack, ignoreDefenderEffects: true };
   }
-  // Abilities that prevent the damage (Crustle, Mighty Shell, ...): not effects, so Azure Seas doesn't ignore them.
-  if (abilityDamagePrevention(state, defender, attacker)) return none;
-  // Acerola's Mischief: nothing an opposing Pokemon ex's attack does to this Pokemon.
   if (!attack.ignoreDefenderEffects) {
+    // Abilities that prevent the damage (Crustle, Mighty Shell, ...) are effects on the Defending Pokémon too (owner
+    // decision, 2026-12-23), then Acerola's Mischief: nothing an opposing Pokemon ex's attack does to this Pokemon.
     if (
+      abilityDamagePrevention(state, defender, attacker) ||
       exAttackPrevention(state, defender, attacker) ||
       allAttackPrevention(state, defender) ||
       lastingDamagePrevention(state, defender, attacker)

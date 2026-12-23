@@ -601,6 +601,12 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   existing `ignoreDefenderEffects`, as for Destructive Drill. Lasting effects on the Defending Pokémon (damage reduction,
   "takes more damage", prevention from `preventAll` / `preventDamageFrom`) are skipped; Weakness and Resistance still
   apply unless the card says so (Demolish, Swift, Nebula Beam), and Abilities and Tools still reduce damage.
+  **Abilities that prevent the damage are skipped too** (owner decision, 2026-12-23: Crustle's Mysterious Rock Inn, Sylveon,
+  Cornerstone Mask Ogerpon ex, Milotic ex, ...). Before, they still stopped these attacks. The owner: "Shred effects
+  like Lopunny's 2nd attack is specifically made to ignore abilities like Crustle's." Also players on
+  [PokéBeach](https://www.pokebeach.com/forums/threads/rules-regarding-shred-attacks.154521/) and the
+  [official forum](https://community.pokemon.com/en-us/discussion/12406/can-walking-wakes-ability-be-used-against-cornerstone-mask-ogerpon-ex-112-167-scarlet-violet);
+  no official ruling names these Abilities. Not changed: the coin-flip Abilities (Smooth Coat) and Twin Shotels.
 - **Twin Shotels**: the same flag for both targets. On a Benched target it skips the lasting reductions; damage
   prevention that applies to Benched Pokémon (Tera rule, Abilities, Stadiums) is still checked. Simplification: Tools
   that reduce damage are also skipped for the Benched target.
@@ -783,7 +789,7 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   damage estimates don't count the flip.
 - **Insomnia (Hoothoot):** no Asleep, from any source; the other conditions are unaffected.
 - **Azure Seas (Walking Wake ex):** its attacks ignore effects on the Defending Pokémon like "ignores the Defending
-  Pokémon's effects" attacks do (lasting effects), but not Abilities that prevent or reduce damage.
+  Pokémon's effects" attacks do: lasting effects, and Abilities that prevent the damage (see Batch Q), but not ones that reduce it.
 
 ## Batch W: passive modifier Abilities
 

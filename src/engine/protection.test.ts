@@ -119,6 +119,31 @@ describe('Abilities that prevent damage', () => {
     expect(hit(fight(bastion()))).toBe(3);
   });
 
+  it('do not stop attacks that ignore effects on the Active Pokémon', () => {
+    const wall = () => mon('Crustle', 'Mysterious Rock Inn');
+    for (const [name, attack, counters] of [
+      ['Mega Lopunny ex', 'Spiky Hopper', 16],
+      ['Mega Lopunny ex', 'Gale Thrust', 0],
+      ['Dudunsparce ex', 'Destructive Drill', 15],
+    ] as [string, string, number][]) {
+      const card = CARD_LIST.find(
+        (c) => c.name === name && c.attacks?.some((a) => a.name === attack),
+      )!;
+      const attackIndex = card.attacks!.findIndex((a) => a.name === attack);
+      const state = fight(wall());
+      state.players.player.active = makeMon(card, {
+        energyCards: [energy('Fire'), energy('Fire'), energy('Fire')],
+      });
+      // (150 HP: a Knock Out leaves no Active to read, so the wall gets HP to spare.)
+      state.players.bot.active!.card = { ...state.players.bot.active!.card, hp: 300 };
+      expect(
+        applyAction(state, { type: 'Attack', player: 'player', attackIndex }).players.bot.active!
+          .damageCounters,
+        attack,
+      ).toBe(counters);
+    }
+  });
+
   it('Smooth Coat and Adrena-Pheromone flip a coin', () => {
     const cinccino = () => mon('Cinccino ex', 'Smooth Coat');
     const heads = fight(cinccino());
