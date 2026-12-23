@@ -19,8 +19,8 @@ What's new in each version of the game. Newest changes are at the top.
 
 - **Alakazam Dudunsparce attaches Energy more sensibly.** The bot puts Enriching Energy on its Dunsparce line and keeps spare
   Energy in hand, where it adds damage, instead of doubling up on Abra, Kadabra and Alakazam.
-- **Hydrapple Meganium against Rocket's Honchkrow.** The bot builds Hydrapple ex first, attacks with Meganium to give up only 1
-  Prize, and no longer hides Teal Mask Ogerpon ex behind the Applin or Dipplin it needs.
+- **Hydrapple Meganium against Rocket's Honchkrow.** The bot attacks with Hydrapple ex and with Meganium, which gives up only 1
+  Prize, ahead of Teal Mask Ogerpon ex, and no longer hides behind the Pokémon it needs to evolve into them.
 - **The bot thinks ahead.** Before it promotes a Pokémon, attaches its Energy, attacks or ends its turn, the bot now plays out
   your likely reply and changes its mind when another move clearly holds up better. It can take up to about 3 seconds over a
   move.

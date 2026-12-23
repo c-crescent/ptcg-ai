@@ -95,14 +95,21 @@ describe('the Hydrapple Meganium plan', () => {
       deckLists: { player: deckOf("Rocket's Honchkrow"), bot: deckOf(DECK) },
     });
 
-    it('searches for the Hydrapple ex line first, with Bayleef in hand too', () => {
-      let state = facing(game(mon('Celebi', 1), [mon(OGERPON)], ['Bayleef', 'Grass Energy']));
+    const found = (hand: string[]) => {
+      let state = facing(game(mon('Celebi', 1), [mon(OGERPON)], hand));
       state = applyAction(state, { type: 'Attack', player: 'bot', attackIndex: 0 });
       for (let i = 0; i < 4 && (state.pendingSearch || state.pendingChoice); i += 1) {
         state = applyAction(state, chooseAction(state, 'bot'));
       }
-      expect(names(state.players.bot.hand)).toEqual(
+      return names(state.players.bot.hand);
+    };
+
+    it('searches for the Hydrapple ex line, or for Meganium when that completes it', () => {
+      expect(found(['Grass Energy'])).toEqual(
         expect.arrayContaining(['Applin', 'Dipplin', 'Forest of Vitality']),
+      );
+      expect(found(['Bayleef', 'Grass Energy'])).toEqual(
+        expect.arrayContaining(['Chikorita', 'Meganium', 'Forest of Vitality']),
       );
     });
 
@@ -114,10 +121,11 @@ describe('the Hydrapple Meganium plan', () => {
       expect(chooseAction(state, 'bot')).toMatchObject({ type: 'Promote', benchIndex: 1 });
     });
 
-    it('keeps the Hydrapple ex line off the Active Spot', () => {
-      const state = facing(game(mon(OGERPON, 1), [mon('Dipplin')], ['Bayleef']));
-      const { moves } = play(state);
-      expect(moves.some((move) => move.type === 'Retreat')).toBe(false);
+    it('keeps the first Hydrapple ex and Meganium lines off the Active Spot', () => {
+      for (const start of ['Dipplin', 'Chikorita']) {
+        const { moves } = play(facing(game(mon(OGERPON, 1), [mon(start)], ['Hydrapple ex'])));
+        expect(moves.some((move) => move.type === 'Retreat')).toBe(false);
+      }
     });
   });
 

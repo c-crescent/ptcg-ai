@@ -97,15 +97,18 @@ Ethan's Typhlosion -2.5 ± 5.6, Basic Box against Mega Lucario 0, Slowking again
 
 ## Against Rocket's Honchkrow (owner, 2026-12-23)
 
-From a game the owner won on turn 11. Honchkrow's deck has 130 HP at most, so nothing needs Meganium's doubling: Hydrapple ex comes first
-(330 HP), and Meganium is an attacker that gives up 1 Prize, not an enabler. `versusHonchkrow` in the plan, seeds 21000 and 23000,
-100 paired games each, look-ahead off.
+From a game the owner won on turn 11. Honchkrow's deck has 130 HP at most, so nothing needs Meganium's doubling. Hydrapple ex attacks
+rather than Ogerpon ex (the same 2 Prizes, 330 HP), and Meganium is an attacker that gives up 1 Prize, not an enabler. `versusHonchkrow`
+in the plan, 100 paired games each on seeds 21000 and 23000, look-ahead off.
 
-| Change | Result | Kept |
-|---|---|---|
-| Hydrapple ex first on the board and in every search (Traverse Time: Applin, Dipplin, Forest), Meganium a second attacker | 47 → 48 (+1.0 ± 4.4) | yes |
-| With it: Ogerpon ex doesn't hide behind the first Applin or Dipplin (`keepsFirstLine`), and Rocket Feathers counts as a Knock Out on up to 300 HP when weighing who gives up fewer Prizes (`feathersReach`; also outside this plan for a `weighsReply` deck, which is only this one) | 47 → 57 (+10.0 ± 5.2); fresh seeds 50 → 56 (+6.0 ± 5.5) | yes |
-| Traverse Time finishes Meganium's line instead with Bayleef in hand | never came up in 100 games. From the owner's turn 2, 100 playouts: 61% against 51% for Hydrapple ex's line and 49% as played (±6 to 7) | no: the owner wants Hydrapple ex first |
+| Change | Seed 21000 | Seed 23000 | Kept |
+|---|---|---|---|
+| 1. Hydrapple ex first on the board and in every search (Traverse Time: Applin, Dipplin, Forest), Meganium a secondary attacker ahead of Ogerpon ex | 47 → 48 (+1.0 ± 4.4) | not played alone | yes |
+| 2. With 1: Ogerpon ex doesn't hide behind the first Applin or Dipplin (`keepsFirstLine`), and Rocket Feathers counts as a Knock Out on up to 300 HP when weighing who gives up fewer Prizes (`feathersReach`; any `weighsReply` deck, only this one) | 47 → 57 (+10.0 ± 5.2) | 50 → 56 (+6.0 ± 5.5) | yes |
+| 3. With 2: Traverse Time completes Meganium when a piece of it is in hand and none of Hydrapple ex's (from the owner's turn 2, 100 playouts of the plan of 1: 61% against 51% for Hydrapple ex's line, ±6 to 7) | 57 → 56 (-1.0 ± 1.7) | no game changed | yes |
+| 4. With 3: no hiding behind the first Chikorita or Bayleef either | 57 → 54 (-3.0 ± 3.0, 3 and 4 against 2) | 56 → 61 (+5.0 ± 2.6) | yes |
+| With 3: Meganium a main attacker beside Hydrapple ex | 57 → 54 (-3.0 ± 4.1) | 56 → 50 (-6.0 ± 4.2) | no |
+| The same, with Meganium's line first on the board and in searches | 57 → 51 (-6.0 ± 4.7) | 56 → 56 (0.0 ± 4.9) | no |
 
 ## Still open
 

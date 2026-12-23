@@ -2870,7 +2870,7 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
     .filter(
       ({ pokemon, index }) =>
         prizeValue(state, pokemon) === 1 &&
-        !(plan.keepsFirstLine && startsMainLine(state, me, plan, pokemon)) &&
+        !(plan.keepsFirstLine && startsFirstLine(state, me, plan, pokemon)) &&
         retreatUnavailableReason(state, me, index) === null,
     )
     .sort(
@@ -2881,18 +2881,16 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
   return front ? { type: 'Retreat', player: me, benchIndex: front.index } : null;
 }
 
-/** On the way to a main attacker while none is in play (Applin or Dipplin before the first Hydrapple ex). */
-const startsMainLine = (
+/** On the way to an attacker that isn't in play yet (Chikorita before the first Meganium). */
+const startsFirstLine = (
   state: GameState,
   me: PlayerId,
   plan: DeckStrategy,
   pokemon: PokemonInPlay,
 ) => {
   const { active, bench } = state.players[me];
-  return (
-    growsInto(plan, pokemon.card.name)?.rank === 0 &&
-    ![active, ...bench].some((p) => p && attackerRank(plan, p.card.name) === 0)
-  );
+  const goal = growsInto(plan, pokemon.card.name)?.name;
+  return !!goal && ![active, ...bench].some((p) => p?.card.name === goal);
 };
 
 /** The Bench slot of the `shield` fodder, when the Active is one it should go up for. */
