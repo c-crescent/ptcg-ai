@@ -185,4 +185,42 @@ describe('Mega Sharpedo', () => {
     expect(against('Drakloak')).toBeNull();
     expect(against('Dreepy')).toBe(1);
   });
+
+  it('never moves the last damage counter off Sharpedo, or off a Carvanha about to become one', () => {
+    for (const hurt of [mon(SHARPEDO, 2, 1), mon(SHARPEDO, 2, 2)]) {
+      const start = game(hurt, [mon('Munkidori', 1), mon('Tatsugiri')], [], {
+        theirs: mon('Mega Lucario ex'),
+        foe: 'Mega Lucario',
+      });
+      const { state } = play(start);
+      expect(state.players.bot.active?.damageCounters).toBeGreaterThan(0);
+    }
+    const early = game(mon('Tatsugiri'), [mon('Carvanha', 1, 1), mon('Munkidori', 1)], []);
+    expect(play(early).state.players.bot.bench[0].damageCounters).toBe(1);
+  });
+
+  it('plays Unfair Stamp into a big hand, not into one of 3', () => {
+    const plays = (theirHand: number) => {
+      const start = game(
+        mon(SHARPEDO, 2, 2),
+        [mon('Tatsugiri')],
+        [
+          'Unfair Stamp',
+          'Fezandipiti ex',
+          SHARPEDO,
+          SHARPEDO,
+          "Boss's Orders",
+          'Toxtricity',
+          'Toxtricity',
+        ],
+      );
+      start.players.player.hand = Array.from({ length: theirHand }, () => named('Dreepy'));
+      start.knockedOutTurn = { ...start.knockedOutTurn, bot: start.turnNumber - 1 };
+      return play(start).moves.flatMap((move) =>
+        move.type === 'UseTrainer' ? [CARD_DB[move.cardId].name] : [],
+      );
+    };
+    expect(plays(8)).toContain('Unfair Stamp');
+    expect(plays(3)).not.toContain('Unfair Stamp');
+  });
 });

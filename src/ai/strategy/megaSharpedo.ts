@@ -150,6 +150,12 @@ const loop: DeckStrategy = {
       },
     },
     { card: 'Unfair Stamp', use: 'prefer' },
+    {
+      card: 'Unfair Stamp',
+      use: 'only',
+      when: { any: [{ newHandBetter: true }, { handSize: { min: 4 }, of: 'opponent' }] },
+      note: 'It gives them 2 cards',
+    },
     // The loop's missing piece is worth any 2 cards: the way back up for a charged Sharpedo, or the evolution.
     { card: 'Ultra Ball', use: 'prefer', when: { any: [pushMissing, evolutionMissing] } },
   ],

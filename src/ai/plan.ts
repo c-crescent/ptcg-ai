@@ -303,13 +303,16 @@ export function shortfall(energy: ProvidedEnergy[], cost: EnergyType[]): number 
 const NEEDS_PARTNER = /If you don't have (.+?) on your Bench, this attack does nothing/;
 
 /**
- * How many damage counters Adrena-Brain may take off one of our Pokemon: all but one from an attacker whose attack does
- * more while it has any (Mega Sharpedo ex's Hungry Jaws, 150).
+ * How many damage counters Adrena-Brain may take off one of our Pokemon: all but one from the finder loop's attacker and
+ * what evolves into it, whose attack does 150 more while it has any (Mega Sharpedo ex's Hungry Jaws).
  */
 export function movableCounters(plan: DeckStrategy | null, pokemon: PokemonInPlay): number {
+  const attacker = plan?.finderLoop?.attacker;
+  // (A Carvanha keeps its counters when it evolves.)
   const needsOne =
-    plan?.finderLoop?.attacker === pokemon.card.name &&
-    pokemon.card.attacks?.some((attack) => /has any damage counters on it/.test(attack.text ?? ''));
+    !!attacker &&
+    (pokemon.card.name === attacker ||
+      preEvolutions(attacker).includes(pokemon.card.name));
   return Math.max(0, Math.min(3, pokemon.damageCounters - (needsOne ? 1 : 0)));
 }
 

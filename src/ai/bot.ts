@@ -104,6 +104,7 @@ import type {
   ProvidedEnergy,
 } from '../engine/types';
 import {
+  movableCounters,
   attackerEnergy,
   lastingFirst,
   attackerRank,
@@ -2644,7 +2645,10 @@ function nextAbility(
         !(
           plan?.finderLoop &&
           ((ability.name === 'Sinister Surge' && surgeTarget(state, me) === null) ||
-            (gated && ability.name === 'Adrena-Brain' && pushComing(state, me)))
+            (ability.name === 'Adrena-Brain' &&
+              ((gated && pushComing(state, me)) ||
+                // (The first counter has to move: with only Hungry Jaws' last one to take, it did 120 instead of 270.)
+                ![player.active, ...player.bench].some((p) => p && movableCounters(plan, p) > 0))))
         ) &&
         !(basicsComing && /search your deck for[^.]*Evolution/i.test(ability.effect)) &&
         (!onlyActive || worksOnlyActive(ability)) &&
