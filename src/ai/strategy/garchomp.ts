@@ -25,6 +25,13 @@ export const garchomp: DeckStrategy = {
   // Corkscrew Dive takes one Energy: a second on a Gible or Gabite waits until every line has its first (gc-luc-0 game
   // 5, turn 4: the Active Gabite took it and fell to Mega Brave, and no Garchomp ex attacked until turn 12).
   spreadEnergy: true,
+  // Nor does the turn's Energy go on an Active Garchomp ex that already attacks and falls next turn.
+  spareEnergyBenched: true,
+  // A Garchomp ex goes up with its Energy still in hand: a Roserade was sent up instead, which can neither attack nor
+  // retreat for free (Hydrapple Meganium game 0, turn 10: at 1 Prize to 5, the turn passed and the game was lost).
+  promoteUnreadyMain: true,
+  // Of equal Knock Outs, and of who goes up for one, the attacker that gives up the fewest Prizes to the reply.
+  weighsReply: true,
   // The user: 0 retreat, so a damaged Garchomp steps back for a fresh one with Energy.
   swapWhenDamaged: [GARCHOMP],
   // The user: Neo Upper Energy only for a Garchomp that needs both Energy this turn; a basic Fighting when either does.

@@ -432,6 +432,26 @@ export const lastingFirst = (ids: string[]): string[] =>
   );
 
 /**
+ * `spareEnergyBenched`: an Active attacker that can already attack and falls next turn leaves the turn's Energy to a
+ * Benched one, unless it brings a Knock Out (a second Energy on Garchomp ex fell with it).
+ */
+function spareForBench<T extends { cardId: string; target: 'active' | number }>(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  options: T[],
+  knockOut: (cardId: string) => boolean,
+): T[] {
+  const active = state.players[me].active;
+  if (!plan.spareEnergyBenched || !active || !hasEnergyToAttack(state, active)) return options;
+  if (attackerRank(plan, active.card.name) === null) return options;
+  const benched = options.filter((o) => o.target !== 'active');
+  if (benched.length === 0 || benched.length === options.length) return options;
+  if (options.some((o) => o.target === 'active' && knockOut(o.cardId))) return options;
+  return threatTo(state, me, active) >= remainingHp(active, state) ? benched : options;
+}
+
+/**
  * The Energy to attach this turn and where: toward an attacker's attacks. First one that lets the Active
  * attacker attack, then main attackers before secondary ones, evolved before not, the Active first, and the
  * one closest to ready. With `buildMainFirst`, arming a secondary attacker only goes first if it gets a
@@ -453,7 +473,7 @@ export function attackerEnergy(
     ...(player.active ? [{ pokemon: player.active, target: 'active' as const }] : []),
     ...player.bench.map((pokemon, target) => ({ pokemon, target })),
   ];
-  const options = spots.flatMap(({ pokemon, target }) => {
+  const found = spots.flatMap(({ pokemon, target }) => {
     const goal = energyGoal(state, plan, pokemon);
     if (!goal || isExposed(state, me, plan, pokemon)) return [];
     const now = energyOn(state, pokemon);
@@ -540,6 +560,7 @@ export function attackerEnergy(
       return [{ cardId, target, order }];
     });
   });
+  const options = spareForBench(state, me, plan, found, knockOut);
   options.sort((a, b) => {
     const differs = a.order.findIndex((value, i) => value !== b.order[i]);
     return differs < 0 ? 0 : a.order[differs] - b.order[differs];

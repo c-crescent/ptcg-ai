@@ -50,3 +50,33 @@ turned to wins, 2 to losses). Both fixes are shared bot code (`bot.ts` `searchSc
 
 Seen once, not fixed: Judge shuffled away a Rare Candy and Garchomp ex with the Gible for them just benched (game 0,
 turn 9). Most other losses: Talon Hunt on Gible and Gabite, and turns with no Energy to attach.
+
+## Game-by-game fixes vs its five worst matchups (2026-12-24)
+
+Hydrapple Meganium, Mega Venusaur, Dhelmise, Festival Lead and Starmie Froslass (Crustle left out). 40 games each (seed
+1000), the lost ones read. Each idea was a switch, priced with `audit.mjs` on those 200 games (points of win rate, pooled).
+
+| Idea | Changed plays | Audit | Kept |
+|---|---|---|---|
+| `weighsReply`: of equal Knock Outs, and of who is promoted for one, the attacker that gives up the fewest Prizes to the reply | 97 | +2.8 ± 1.0 | yes |
+| `promoteUnreadyMain`: a Garchomp ex is promoted with its Energy still in hand (a Roserade went up, which can't attack or retreat for free: Hydrapple game 0, turn 10, lost from 1 Prize to 5) | 19 | +0.7 ± 0.5 | yes |
+| `spareEnergyBenched`: no second Energy on an Active Garchomp ex that falls next turn, unless it brings a Knock Out; a Benched one gets it | 8 | +0.3 ± 0.2 | yes |
+| Petrel takes Fighting Gong before Poffin for an Active Gible or Gabite with no Energy and two Pokemon Benched | 12 | -0.1 ± 0.2 | no |
+| `promoteEvolving` | 11 | 0.0 ± 0.1 | no |
+| An Active Gabite doesn't evolve into a Garchomp ex that falls next turn with no Knock Out to take | 151 | -0.3 ± 0.2 | no: Corkscrew Dive's damage and draw are worth the 2 Prizes |
+| No retreat into a Garchomp ex that falls next turn with no Knock Out to take | 12 | 0.0 ± 0.0 | no |
+
+The three kept, together, 300 paired games each (seeds 1000-1299, no look-ahead):
+
+| Opponent | Before | After | Difference |
+|---|---|---|---|
+| Dhelmise | 38.3 | 43.7 | +5.3 ± 2.0 |
+| Mega Venusaur | 14.7 | 17.0 | +2.3 ± 1.1 |
+| Starmie Froslass | 40.0 | 42.0 | +2.0 ± 1.2 |
+| Festival Lead | 36.3 | 37.3 | +1.0 ± 1.0 |
+| Hydrapple Meganium | 19.0 | 20.0 | +1.0 ± 1.0 |
+| All | 29.7 | 32.0 | +2.3 ± 0.6 |
+
+On the 260 seeds not used to choose the fixes: +2.4 ± 0.7. `spareEnergyBenched` is on for this deck only; the other
+`spreadEnergy` decks weren't measured. Against the two Grass decks most losses are Weakness: a Garchomp ex that attacks
+without a Knock Out nearly always falls to the next Myriad Leaf Shower.

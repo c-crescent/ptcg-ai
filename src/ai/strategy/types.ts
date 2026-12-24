@@ -764,6 +764,11 @@ export interface DeckStrategy {
    * the second one on an Active Gabite was lost with it). No `keyAttack` decks.
    */
   spreadEnergy?: boolean;
+  /**
+   * The turn's Energy goes to a Benched attacker instead of an Active one that can already attack and falls next turn,
+   * unless it brings a Knock Out (`spareForBench` in plan.ts).
+   */
+  spareEnergyBenched?: boolean;
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */
   roles?: Record<string, CardName[]>;
   lines?: Line[];

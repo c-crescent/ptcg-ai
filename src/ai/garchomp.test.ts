@@ -12,7 +12,9 @@ import {
   withHand,
 } from '../engine/testUtils';
 import type { GameState, PokemonInPlay } from '../engine/types';
-import { chooseAction } from './bot';
+import { chooseAction, choosePromotion } from './bot';
+import { attackerEnergy } from './plan';
+import { strategyFor } from './strategy/decks';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
 const mon = (name: string) => makeMon(CARD_DB[named(name)], { turnPlayed: 0 });
@@ -290,5 +292,37 @@ describe("Cynthia's Garchomp: Knock Outs", () => {
     const { actions } = playTurn(state);
     expect(actions.some((a) => a.type === 'Retreat')).toBe(false);
     expect(actions.at(-1)?.type).toBe('Attack');
+  });
+});
+
+describe("Cynthia's Garchomp: who takes the Knock Out", () => {
+  it('sends up a Garchomp ex with its Energy in hand, not a Roserade (Hydrapple Meganium game 0, turn 10)', () => {
+    const promoting = (hand: string[]) => {
+      const state = game("Cynthia's Gible", ["Cynthia's Roserade", "Cynthia's Garchomp ex"], hand);
+      state.players.bot.active = null;
+      state.phase = 'promotion';
+      state.turn = 'player';
+      state.pendingPromotions = ['bot'];
+      const action = choosePromotion(state, 'bot');
+      return action?.type === 'Promote' ? action.benchIndex : null;
+    };
+    expect(promoting(['Fighting Energy'])).toBe(1);
+    expect(promoting([])).toBe(0);
+  });
+
+  it('puts the Energy on the Bench when the Active Garchomp ex attacks already and falls next turn', () => {
+    const target = (damage: number) => {
+      const state = game("Cynthia's Garchomp ex", ["Cynthia's Garchomp ex"], ['Fighting Energy']);
+      const { active } = state.players.bot;
+      active!.energyCards = [named('Fighting Energy')];
+      active!.damageCounters = damage;
+      const lucario = mon('Mega Lucario ex');
+      lucario.energyCards = [named('Fighting Energy'), named('Fighting Energy')];
+      state.players.player.active = lucario;
+      const plan = strategyFor("Cynthia's Garchomp")!;
+      return attackerEnergy(state, 'bot', plan)?.target;
+    };
+    expect(target(30)).toBe(0);
+    expect(target(0)).toBe('active');
   });
 });
