@@ -584,6 +584,27 @@ describe('Dragapult: Risky Ruins (the user: its counters on Munkidori are fuel f
   });
 });
 
+describe('Dragapult: Phantom Dive over a gust and Jet Headbutt (the user, 2026-12-25)', () => {
+  it('plays Crispin, and Boss\'s Orders only for the last Prize', () => {
+    const supporter = (prizes: number) => {
+      const hand = [named('Crispin'), named("Boss's Orders")];
+      let state = game(mon('Dragapult ex', [FIRE]), [mon('Drakloak')], hand, []);
+      state = withActive(state, 'player', mon('Mega Lucario ex'));
+      state = withBench(state, 'player', [mon('Riolu'), mon('Lunatone')]);
+      state.players.player.bench[0].damageCounters = 2;
+      state.players.bot.prizes = state.players.bot.prizes.slice(0, prizes);
+      for (let i = 0; i < 20 && state.turn === 'bot'; i += 1) {
+        const action = chooseAction(state, 'bot');
+        if (action.type === 'UseTrainer') return CARD_DB[action.cardId].name;
+        state = applyAction(state, action);
+      }
+      return null;
+    };
+    expect(supporter(6)).toBe('Crispin');
+    expect(supporter(1)).toBe("Boss's Orders");
+  });
+});
+
 describe('Adrena-Brain (all of its counters go to 1 Pokemon)', () => {
   it('goes for the 2 Prizes that 3 counters take, not a 1-Prize Pokemon that falls to 1', () => {
     const munkidori = mon('Munkidori', [DARKNESS]);

@@ -315,10 +315,16 @@ other kinds are gone.
 | A search played for nothing ahead of an Item lock (N Zoroark 52001 and 52003 turn 2) | `searchForLater` | `dragapult-no-empty-poffin` | yes |
 | Munkidori used Mind Bend with a Benched Dragapult ex ready to Phantom Dive (Mega Excadrill 52001, turns 6 and 8) | tried: a switch letting the ready secondary attacker retreat into it (`wantedSwap`) | changed none of 40 games (Mega Excadrill, Mega Lucario), so removed | no |
 
+The owner, 2026-12-25: Phantom Dive is always better than Boss's Orders and Jet Headbutt, unless the gust takes the last Prize.
+
+| Misplay (seed, turn) | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Boss's Orders and Jet Headbutt with Crispin in hand for Phantom Dive (N Zoroark 52002, turns 5 and 7): "their one attacker line comes first" (`denies` in `koPlan.ts`) overruled it | `keyAttackOverGust` in `keyAttack.ts`: no Boss's Orders short of the last Prize while Crispin brings Phantom Dive | `dragapult-dive-over-gust-evolved`, `dragapult-dive-over-gust-zorua`, `dragapult.test.ts` | yes |
+| Lillie's Determination and Jet Headbutt with Crispin in hand (same game, turn 9): Crispin didn't count without a Drakloak in play | `drawerLeft`: nothing evolves, so no Drakloak is given up | `dragapult-dive-over-lillies` | yes |
+| Adrena-Brain's counters placed before Crispin, so not with Phantom Dive's 6 in mind | Crispin first (`bot.ts`): N's Zorua (70 HP) falls too, 2 Prizes on each of the three turns, not 1 | the same three puzzles | yes |
+
 Seen and not fixed:
 
-- Boss's Orders and Jet Headbutt over Crispin and Phantom Dive (N Zoroark 52002, turns 5, 7, 9): the Knock Out planner doesn't add
-  Adrena-Brain on the Bench to Phantom Dive's counters.
 - A Knock Out line evolves into Dudunsparce ex despite `neverEvolveInto` (Mega Lucario and Mega Excadrill 52003, turn 6).
 - Crispin, then Night Stretcher for the missing piece isn't found as one line (Mega Excadrill 52002, turn 9).
 - Risky Ruins before its own Basics were benched (mirror 52002, turn 2; measured neutral before, F5 above).

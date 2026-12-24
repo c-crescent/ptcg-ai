@@ -1378,7 +1378,7 @@ function bigSetup(
 }
 
 /** An Ability that moves damage counters from its owner's Pokemon onto the other side's (Munkidori's Adrena-Brain). */
-const COUNTER_MOVER = /move .*damage counters from 1 of your Pok.mon to 1 of your opponent's/;
+export const COUNTER_MOVER = /move .*damage counters from 1 of your Pok.mon to 1 of your opponent's/;
 
 /** The opponent's deck can move damage counters back onto the bot's Pokemon. */
 const movesCountersBack = (state: GameState, me: PlayerId): boolean =>

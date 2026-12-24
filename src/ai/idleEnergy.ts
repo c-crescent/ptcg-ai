@@ -130,6 +130,8 @@ export function idleEnergy(
   if (!pokemon || !plain) return false;
   // (A hand-attack deck has its own rule, with a spare against a deck that discards Energy: `idleOnLine`.)
   if (planFor(state, me)?.handAttack) return false;
+  // (Mew ex uses the attacks of the Benched Pokemon: Water for a borrowed Jetting Blow.)
+  if (pokemon.card.abilities?.some((ability) => ability.name === 'Memory Helix')) return false;
   const own = ownOf(state, me);
   const provided = energyFrom(state, pokemon, cardId);
   if (own.mover || own.side.some((text) => asksFor(text, provided))) return false;

@@ -844,9 +844,11 @@ export const festivalLead: DeckStrategy = {
     { card: 'Growing Grass Energy', to: [DIPPLIN, 'Applin'], upTo: 1, strict: true },
     // (Onto a Benched Applin, not an Active Goldeen: Energy on an Active that is Knocked Out is lost.)
     { card: { kind: 'Energy' }, to: [DIPPLIN, 'Applin'], upTo: 1 },
-    { card: { kind: 'Energy' }, to: [DIPPLIN, 'Applin'], upTo: 2 },
     // Growing Grass Energy is kept for Dipplin: on Goldeen (which retreats or is Knocked Out) it is wasted.
-    { card: 'Grass Energy', to: ['Seaking', 'Goldeen'], upTo: 2 },
+    // (Pierce asks for 2, Rapid Draw for 1. A second one on a Dipplin, an Applin or a Seaking does nothing: it stays in
+    // hand for the next attacker. Games 0 and 14 of the checks on every deck, 2026-12-24.)
+    { card: 'Grass Energy', to: 'Goldeen', upTo: 2 },
+    { card: 'Grass Energy', to: 'Seaking', upTo: 1 },
   ],
   uses: [
     {

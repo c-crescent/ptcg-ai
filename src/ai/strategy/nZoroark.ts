@@ -377,6 +377,8 @@ export const nZoroark: DeckStrategy = {
   // The user: go first.
   goFirst: true,
   opening: ['Buddy-Buddy Poffin', 'Ultra Ball', 'Poké Pad'],
+  // Stepping back for a healthy copy measured -0.3 ± 0.6 (docs/ai/n-zoroark.md), and pays 2 Energy.
+  swapWhenDamaged: [],
   board: [
     { card: "N's Zoroark ex", note: 'the first attacker and Trade' },
     { card: "N's Zoroark ex", note: 'the second' },

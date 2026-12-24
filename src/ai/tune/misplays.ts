@@ -11,7 +11,8 @@ import { estimateAttackDamage } from '../../engine/effects';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, greedyAction } from '../bot';
 import { idleEnergy } from '../idleEnergy';
-import { purposesOf } from '../situation';
+import { planFor } from '../plan';
+import { purposesOf, usableAttacks } from '../situation';
 import { threatNextTurn } from '../threat';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
 import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
@@ -132,23 +133,38 @@ function attackOptions(state: GameState, me: PlayerId) {
   return out;
 }
 
-/** Whether this Benched Pokemon could attack (with that attack) if it were the Active. */
-function attacksFromFront(
+/** The board with this Benched Pokemon as the Active, and the Active in its place. */
+function inFront(state: GameState, me: PlayerId, pokemon: PokemonInPlay): GameState {
+  const side = state.players[me];
+  const bench = side.bench.map((p) => (p === pokemon ? side.active! : p));
+  return { ...state, players: { ...state.players, [me]: { ...side, active: pokemon, bench } } };
+}
+
+/** The damage this Benched Pokemon would do as the Active with each attack it could use (of that number only). */
+function hitsFromFront(
   state: GameState,
   me: PlayerId,
   pokemon: PokemonInPlay,
   attackIndex?: number,
-): boolean {
-  const side = state.players[me];
-  if (!side.active) return false;
-  const bench = side.bench.map((p) => (p === pokemon ? side.active! : p));
-  const board = { ...state, players: { ...state.players, [me]: { ...side, active: pokemon, bench } } };
-  return (pokemon.card.attacks ?? []).some(
-    (_, index) =>
-      (attackIndex === undefined || attackIndex === index) &&
-      applyAction(board, { type: 'Attack', player: me, attackIndex: index }) !== board,
+): { damage: number; text: string }[] {
+  if (!state.players[me].active) return [];
+  const board = inFront(state, me, pokemon);
+  return (pokemon.card.attacks ?? []).flatMap((attack, index) =>
+    (attackIndex === undefined || attackIndex === index) &&
+    applyAction(board, { type: 'Attack', player: me, attackIndex: index }) !== board
+      ? [
+          {
+            damage: estimateAttackDamage(board, me, { attack, source: pokemon }, 'active'),
+            text: attack.text ?? '',
+          },
+        ]
+      : [],
   );
 }
+
+/** An attack worth staying for: not one for 10 or nothing, unless it uses another attack (Seek Inspiration). */
+const worthwhile = (hit: { damage: number; text: string }): boolean =>
+  hit.damage >= 30 || /use it as this attack/i.test(hit.text);
 
 function energyCouldGo(state: GameState, me: PlayerId): string | null {
   const side = state.players[me];
@@ -254,7 +270,15 @@ export function scanGame(
   // Damage counters an Ability put on their Active this turn, before the attack: on whom, how many, the first move.
   let moved: { id: string; counters: number; move: number } | null = null;
   // The attack of this turn, while a copy on the Bench could have made it (see `wornAttacker`): judged by the reply.
-  let worn: (Omit<Flag, 'kind' | 'detail'> & { id: string; name: string; hp: number }) | null = null;
+  let worn: (Omit<Flag, 'kind' | 'detail'> & { id: string; name: string; fresh: string[] }) | null = null;
+  // Energy put where it does nothing this turn: flagged once the turn has passed without winning the game, and Ignition
+  // Energy only when the Pokemon didn't attack with it (evolved or brought up first).
+  let idles: { flag: Flag; id?: string; ignition: boolean }[] = [];
+  const settleIdles = (won: PlayerId | null) => {
+    for (const { flag: found, id, ignition } of idles)
+      if (won !== found.player && !(ignition && id === attacker)) flags.push(found);
+    idles = [];
+  };
   // (Judged once the turn has passed: an attack that asks something, like Night Joker, takes its Prize after.)
   let attacker: string | null = null;
   const settleMover = () => {
@@ -286,6 +310,7 @@ export function scanGame(
       benchedNow = [];
       broughtUp = null;
       settleMover();
+      settleIdles(null);
       energised = null;
       attacker = null;
       settleGust();
@@ -361,8 +386,16 @@ export function scanGame(
           name: left.card.name,
           danger: threatNextTurn(state, p, left) >= remainingHp(left, state),
         };
-      if (action.type === 'EndTurn' && state.turnFlags.retreated && state.turnNumber > 1 && !attacks.length) {
-        const armed = state.players[p].bench.find((x) => attacksFromFront(state, p, x));
+      if (
+        action.type === 'EndTurn' &&
+        state.turnFlags.retreated &&
+        state.turnNumber > 1 &&
+        !attacks.length &&
+        !planFor(state, p)?.wall
+      ) {
+        const armed = state.players[p].bench.find((x) =>
+          hitsFromFront(state, p, x).some(worthwhile),
+        );
         if (armed) flag('retreatSpent', m, p, `${armed.card.name} was ready on the Bench`);
       }
       if (action.type === 'Attack' && action.benchSource === undefined) {
@@ -375,15 +408,22 @@ export function scanGame(
           const elsewhere = state.players[opponentOf(p)].bench.length > 0;
           if (
             elsewhere &&
+            !played?.won &&
             damage >= remainingHp(foe, state) + moved.counters * 10 &&
             !movesCounters(state, opponentOf(p))
           )
             flag('wastedCounters', moved.move, p, `${moved.counters} on ${foe.card.name}`);
         }
+        // (The same Knock Out, or as much damage.)
+        const does =
+          active && attack
+            ? estimateAttackDamage(state, p, { attack, source: active }, 'active')
+            : 0;
+        const enough = Math.min(does, foe ? remainingHp(foe, state) : 0);
         const fresh: PokemonInPlay[] = bench.filter(
           (x) =>
             x.card.name === active?.card.name &&
-            attacksFromFront(state, p, x, action.attackIndex),
+            hitsFromFront(state, p, x, action.attackIndex).some((hit) => hit.damage >= enough),
         );
         const leaves = bench.some((_, i) => retreatUnavailableReason(state, p, i) === null);
         if (active && fresh.length > 0 && leaves && (active.card.prizeValue ?? 1) >= 2 && !played?.won)
@@ -394,7 +434,7 @@ export function scanGame(
             player: p,
             id: active.instanceId,
             name: active.card.name,
-            hp: Math.max(...fresh.map((x) => remainingHp(x, state))),
+            fresh: fresh.map((x) => x.instanceId),
           };
       }
       if (!state.turnFlags.energyAttached) {
@@ -417,7 +457,21 @@ export function scanGame(
       action.type === 'AttachEnergy' &&
       idleEnergy(state, p, action.target, action.cardId)
     )
-      flag('idleEnergy', m, p, actionText(state, action));
+      idles.push({
+        flag: {
+          kind: 'idleEnergy',
+          move: m,
+          turnStart,
+          turn: state.turnNumber,
+          player: p,
+          detail: actionText(state, action),
+        },
+        id: (action.target === 'active'
+          ? state.players[p].active
+          : state.players[p].bench[action.target]
+        )?.instanceId,
+        ignition: CARD_DB[action.cardId].name === 'Ignition Energy',
+      });
     if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('gust'))
       gust ??= {
         at: { player: p, move: m, turnStart, turn: state.turnNumber },
@@ -440,7 +494,15 @@ export function scanGame(
       const attack = source?.card.attacks?.[action.attackIndex];
       if (target?.instanceId === reply.id && source && attack) {
         const damage = estimateAttackDamage(state, p, { attack, source }, 'active');
-        if (damage >= remainingHp(target, state) && damage < reply.hp) {
+        // (Every attack they could pay for, on the board as it is now: after their Stadium and their Energy.)
+        const spared = state.players[reply.player].bench.find((x) => {
+          if (!reply.fresh.includes(x.instanceId)) return false;
+          const board = inFront(state, reply.player, x);
+          return usableAttacks(board, p).every(
+            (entry) => estimateAttackDamage(board, p, entry, 'active') < remainingHp(x, board),
+          );
+        });
+        if (damage >= remainingHp(target, state) && spared) {
           const { move, turnStart: start, turn, player, name } = reply;
           flags.push({
             kind: 'wornAttacker',
@@ -448,7 +510,7 @@ export function scanGame(
             turnStart: start,
             turn,
             player,
-            detail: `${name} fell to ${damage}, the fresh one had ${reply.hp} HP`,
+            detail: `${name} fell to ${damage}, the fresh one had ${remainingHp(spared, state)} HP`,
           });
         }
       }
@@ -503,7 +565,17 @@ export function scanGame(
         if (!added || !idleEnergy(before, p, index === 0 ? 'active' : index - 1, added)) return;
         // (From the discard pile it is free: Mega Lucario ex's Aura Jab puts up to 3 wherever there is room.)
         if (state.players[p].discard.length >= before.players[p].discard.length)
-          flag('idleEnergy', m, p, `${CARD_DB[added].name} -> ${was.card.name}, by a card`);
+          idles.push({
+            flag: {
+              kind: 'idleEnergy',
+              move: m,
+              turnStart,
+              turn: before.turnNumber,
+              player: p,
+              detail: `${CARD_DB[added].name} -> ${was.card.name}, by a card`,
+            },
+            ignition: false,
+          });
       });
       const front = before.players[opponentOf(p)].active;
       const then = state.players[opponentOf(p)].active;
@@ -567,6 +639,7 @@ export function scanGame(
     }
   }
   settleGust();
+  settleIdles(state.phase === 'game-over' ? state.winner : null);
   if (state.phase !== 'game-over') settleIdle();
 
   if (state.phase === 'game-over' && state.winner) {

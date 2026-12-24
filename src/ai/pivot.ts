@@ -78,6 +78,9 @@ function movedUp(state: GameState, me: PlayerId, benchIndex: number): GameState 
   const side = view.players[me];
   const [up] = side.bench.splice(benchIndex, 1);
   up.movedActiveTurn = view.turnNumber;
+  // (The promotion after Run Away Draw is no main phase, in which alone attacks count as usable: a Fan Rotom with no
+  // Energy came up over the ready Lopunny. Mega Lopunny game 6 of the checks on every deck.)
+  view.phase = 'main';
   side.active = up;
   return view;
 }
@@ -103,6 +106,30 @@ function bestMovedUp(
 
 const escapeIndex = (pokemon: PokemonInPlay): number =>
   pokemon.card.abilities?.findIndex((ability) => ESCAPES.includes(ability.name)) ?? -1;
+
+/**
+ * The turn's Energy for a moved-up attacker that came up without the Energy to attack: `pivotStep` counted on it, and the
+ * plan's attach rule put it on the Bench (Mega Lopunny game 13 of the checks on every deck: a bare Mega Lopunny ex in
+ * front and no attack).
+ */
+export function pivotEnergy(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  const { active, hand } = state.players[me];
+  if (!active || !plan.movedUpAttackers?.includes(active.card.name)) return null;
+  if (active.movedActiveTurn !== state.turnNumber || state.turnFlags.energyAttached) return null;
+  if (usableAttacks(state, me).length > 0) return null;
+  let best: { action: Action; outcome: Outcome } | null = null;
+  for (const cardId of new Set(hand)) {
+    if (CARD_DB[cardId].supertype !== 'Energy' || !canAttachEnergy(state, me, cardId, 'active')) continue;
+    const action: Action = { type: 'AttachEnergy', player: me, cardId, target: 'active' };
+    const view = applyAction(state, action);
+    for (const entry of usableAttacks(view, me)) {
+      const outcome = attackOutcome(view, me, entry);
+      if (outcome.damage > 0 && (!best || compareOutcomes(outcome, best.outcome) > 0))
+        best = { action, outcome };
+    }
+  }
+  return (best as { action: Action } | null)?.action ?? null;
+}
 
 /** This turn's pivot: free first (an escaping Ability, a 0-cost retreat), then a paid retreat. */
 export function pivotStep(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {

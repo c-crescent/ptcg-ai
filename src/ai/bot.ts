@@ -148,6 +148,7 @@ import {
   keyPromotionScore,
   keyTargetOrder,
   accelerateBeforeDraw,
+  keyAttackOverGust,
   keyShort,
   attachAfterDraw,
   keyReady,
@@ -169,6 +170,7 @@ import {
   janineFinds,
 } from './koPlan';
 import {
+  COUNTER_MOVER,
   canSpare,
   forWally,
   mayEvolve,
@@ -198,7 +200,7 @@ import {
   solarPromotion,
   solarStep,
 } from './solar';
-import { pivotPromotion, pivotStep } from './pivot';
+import { pivotEnergy, pivotPromotion, pivotStep } from './pivot';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import {
   glassFirst,
@@ -2998,6 +3000,16 @@ function attacksOnceUp(state: GameState, me: PlayerId, benchIndex: number): bool
   return up !== state && usableAttacks(up, me).length > 0;
 }
 
+/** The same, for an attack that does real damage. */
+function hitsOnceUp(state: GameState, me: PlayerId, benchIndex: number): boolean {
+  const retreat: Action = { type: 'Retreat', player: me, benchIndex };
+  const up = applyAction(state, payRetreat(state, retreat));
+  return up !== state && hitsFor(up, me) >= REAL_HIT;
+}
+
+/** An attack that is worth coming up for: more than a Basic's 10 to 40. */
+const REAL_HIT = 50;
+
 /** A retreat the plan calls for (see `wantedSwap`). `late`: as the turn's last move. */
 function planRetreat(state: GameState, me: PlayerId, late = false): Action | null {
   const plan = planFor(state, me);
@@ -3031,7 +3043,18 @@ function planRetreat(state: GameState, me: PlayerId, late = false): Action | nul
   // Nor does any deck with a key attack swap in a Pokemon that won't attack before the rest of the turn is played: the
   // turn may still bring the key attacker its Energy, and it needs the retreat (Dragapult vs Alakazam seed 52002, turn
   // 9: Budew went into Munkidori, then Night Stretcher made a Dragapult ex that could have dived for the last Prizes).
-  if (!late && plan.keyAttack && !attacksOnceUp(state, me, benchIndex)) return null;
+  // (Nor a deck with a `drawer`, but into the drawer itself: Latias ex left for an empty Slowpoke before Ultra Ball found
+  // Mega Kangaskhan ex, and Run Errand had no retreat left. Slowking game 17 of the checks on every deck.)
+  const intoDrawer = state.players[me].bench[benchIndex].card.name === plan.drawer;
+  if (
+    !late &&
+    (plan.keyAttack || (plan.drawer && !intoDrawer)) &&
+    !attacksOnceUp(state, me, benchIndex)
+  )
+    return null;
+  // The drawer comes up after the Supporter that would shuffle its 2 cards away (Slowking game 2, turn 3: Lillie's then
+  // brought the Slowking for a stacked Seek, and the retreat was spent).
+  if (!late && plan.drawer && intoDrawer && shuffleFirst(state, me)) return null;
   // Not ahead of the Supporter that brings the key attack this turn (Crispin): with its Energy on, the swap is
   // into the key attacker (game dpz-base 50, turn 5: Budew went into Munkidori, then Crispin gave the Benched
   // Dragapult ex its Fire and Psychic, and nothing could come up to Phantom Dive).
@@ -3168,22 +3191,30 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
     .sort(
       (a, b) =>
         escapes(b.pokemon) - escapes(a.pokemon) ||
+        // (One that then attacks for real, not a bare one: Solrock had its Energy, and Makuhita came up to pass.)
+        Number(hitsOnceUp(state, me, b.index)) - Number(hitsOnceUp(state, me, a.index)) ||
         sacrifice(state, me, plan, b.pokemon) - sacrifice(state, me, plan, a.pokemon),
     );
   return front ? { type: 'Retreat', player: me, benchIndex: front.index } : null;
 }
 
 /**
- * A key attacker they Knock Out next turn makes way for a fresh one on the Bench that attacks as well this turn and
+ * An attacker they Knock Out next turn makes way for a fresh one on the Bench that attacks as well this turn and
  * survives: the attack is the same, and the damaged one's Prizes are off the front (Dragapult misplay review,
- * 2026-12-24: three lost games, two with the opponent on their last Prize). Only a key attacker worth 2 Prizes or more,
- * with a retreat of 1 at most: N's Zoroark ex and Mega Kangaskhan ex stepping back measured no better.
+ * 2026-12-24: three lost games, two with the opponent on their last Prize; then Mega Excadrill, Hydrapple Meganium,
+ * Cynthia's Garchomp and Mega Lucario in the checks on every deck). Only one worth 2 Prizes or more, and a retreat of 2
+ * or more is paid only for a 3-Prize one or when its Knock Out ends the game (that Energy would fall with it anyway).
+ * A plan opts out with an empty `swapWhenDamaged`: N's Zoroark ex, where stepping back measured no better.
  */
 function freshCopy(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   const side = state.players[me];
   const { active } = side;
-  if (!active || active.card.name !== plan.keyAttack?.pokemon) return null;
-  if (prizeValue(state, active) < 2 || retreatCostOf(state, me, active).cost > 1) return null;
+  if (!active || attackerRank(plan, active.card.name) === null || plan.wall) return null;
+  if (plan.swapWhenDamaged?.length === 0) return null;
+  const worth = prizeValue(state, active);
+  if (worth < 2) return null;
+  const ends = worth >= state.players[other(me)].prizes.length;
+  if (retreatCostOf(state, me, active).cost > 1 && worth < 3 && !ends) return null;
   const best = (at: GameState) =>
     usableAttacks(at, me)
       .map((entry) => ({
@@ -3201,14 +3232,24 @@ function freshCopy(state: GameState, me: PlayerId, plan: DeckStrategy): Action |
     : state;
   const survives = (pokemon: PokemonInPlay) =>
     threatNextTurn(reply, me, pokemon) < remainingHp(pokemon, state);
-  if (survives(active)) return null;
+  // (With the game at stake, the estimate gets room for a boost from their hand: Premium Power Pro made Aura Jab 160, and
+  // an Ogerpon ex with 140 HP left fell for the last 2 Prizes. Hydrapple Meganium game 15 of the checks on every deck.)
+  const room = ends ? 30 : 0;
+  if (threatNextTurn(reply, me, active) + room < remainingHp(active, state)) return null;
   for (const [benchIndex, pokemon] of side.bench.entries()) {
-    if (pokemon.card.name !== active.card.name || !survives(pokemon)) continue;
+    if (pokemon.card.name !== active.card.name) continue;
+    // (When the Knock Out of either ends the game, the one with more HP left stands.)
+    const sturdier = ends && remainingHp(pokemon, state) > remainingHp(active, state);
+    if (!survives(pokemon) && !sturdier) continue;
     if (retreatUnavailableReason(state, me, benchIndex) !== null) continue;
     const retreat: Action = { type: 'Retreat', player: me, benchIndex };
     const up = applyAction(state, payRetreat(state, retreat));
     const then = up === state ? undefined : best(up);
-    if (then && compareOutcomes(then.outcome, now.outcome) >= 0) return retreat;
+    if (!then) continue;
+    // (The same Prizes are enough: more damage on a Pokemon Knocked Out either way is nothing.)
+    const prizes = then.outcome.prizes - now.outcome.prizes;
+    if (prizes > 0 || (prizes === 0 && (now.outcome.prizes > 0 || then.outcome.damage >= now.outcome.damage)))
+      return retreat;
   }
   return null;
 }
@@ -3770,6 +3811,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
   }
   if (pivot)
     return because('pivot to a harder hitter (pivotStep)', beforeLeaving(state, me, pivot));
+  const pivotAttach = plan ? pivotEnergy(state, me, plan) : null;
+  if (pivotAttach) return because('the Energy the pivot counted on (pivotEnergy)', pivotAttach);
 
   // Use any Ability that is available (they are free: using one does not end the turn). A draw waits for
   // the searches still to play; the one before the attack leaves that out.
@@ -3784,6 +3827,24 @@ function pickAction(state: GameState, me: PlayerId): Action {
       player: me,
       cardId: piece,
     } as Action);
+  // Crispin goes before Adrena-Brain when it brings Phantom Dive: the counters are placed knowing its 6 on the Bench (N's
+  // Zorua fell to 6 + 1 for a second Prize, N Zoroark seed 52002, turns 5, 7 and 9).
+  if (plan && ability?.type === 'UseAbility' && keyAttackOverGust(state, me, plan)) {
+    const user = ability.target === 'active' ? active : player.bench[ability.target as number];
+    const accelerator = player.hand.find(
+      (id) =>
+        plan.keyAttack?.accelerators?.includes(CARD_DB[id].name) &&
+        supporterAttacks(state, me, plan, id) &&
+        maySpend(state, me, plan, id),
+    );
+    const moves = user?.card.abilities?.[ability.abilityIndex];
+    if (moves && COUNTER_MOVER.test(moves.effect) && accelerator)
+      return because('the key attack before its counters are placed (keyAttackOverGust)', {
+        type: 'UseTrainer',
+        player: me,
+        cardId: accelerator,
+      } as Action);
+  }
   if (ability) return because('Ability (nextAbility)', ability);
 
   // The Stadium's effect, when there is one the bot can use (Community Center after a Supporter).

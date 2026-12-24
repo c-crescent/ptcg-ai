@@ -18,6 +18,7 @@ import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { cloneState } from '../engine/clone';
 import { attackOutcome, compareOutcomes } from './outcome';
 import { idleEnergy } from './idleEnergy';
+import { keyAttackOverGust } from './keyAttack';
 import { attackerRank, isLateGame, lastingFirst, movableCounters, offType, planFor, preEvolutions, reservations, rulesFor } from './plan';
 import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
@@ -2176,8 +2177,9 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     const side = state.players[other(me)];
     return line1.includes((slot === 'active' ? side.active : side.bench[slot])?.card.name ?? '');
   };
+  const dives = !!plan && keyAttackOverGust(state, me, plan);
   for (const line of gusting) {
-    if (line.source === 'boss' && bossRuled && !line.wins) continue;
+    if (line.source === 'boss' && (bossRuled || dives) && !line.wins) continue;
     // The user: with one main attacker line, Knocking it Out comes first, for no fewer Prizes than the Active gives.
     const denies =
       line.source === 'boss' &&
@@ -2255,6 +2257,7 @@ function chooseRoute(state: GameState, me: PlayerId, gusting: boolean): RouteCho
   const opponent = state.players[other(me)];
   if (!opponent.active || opponent.bench.length === 0) return null;
   const line = bestLine(state, me);
+  const plan = planFor(state, me);
   // (Only with a Knock Out line: choosing without one too added nothing over 1200 paired games. Nor past a denial: the user's rule, which the count of attacks doesn't see.)
   if (!line || line.wins || line.denies) return null;
   const bossId = find(state.players[me].hand, BOSS);
@@ -2263,7 +2266,8 @@ function chooseRoute(state: GameState, me: PlayerId, gusting: boolean): RouteCho
     (!!bossId &&
       !state.turnFlags.supporterPlayed &&
       canPlayTrainer(state, me, bossId) &&
-      !bossRuledOut(state, me, bossId));
+      !bossRuledOut(state, me, bossId) &&
+      !(plan && keyAttackOverGust(state, me, plan)));
   // (Nothing to choose: the Active is hit either way.)
   if (!canGust && line.gust === null) return null;
   // (Measured in 5200 paired games of Mega Lucario and Mega Excadrill against both: +0.4 ± 0.1. Other decks weren't.)

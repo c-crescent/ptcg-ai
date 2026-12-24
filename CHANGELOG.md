@@ -46,6 +46,10 @@ What's new in each version of the game. Newest changes are at the top.
   Out your Active anyway, sends up a fresh Dragapult ex when the damaged one would be Knocked Out, and keeps Budew in front until
   the rest of its turn is played. It no longer pays for Ultra Ball with the Lillie's Determination it is about to play, or puts
   Crispin's Energy where it does nothing.
+- **Dragapult attacks with Phantom Dive when it can.** With Crispin in hand, the bot no longer plays Boss's Orders for a small Jet
+  Headbutt instead, unless that wins the game. It places Munkidori's counters after Crispin, so they can add a Knock Out.
+- **Damaged attackers step back.** With a fresh copy ready on the Bench, more decks send it up to make the same attack, mostly Mega
+  Excadrill and Hydrapple Meganium. Mega Lopunny no longer brings up a Pokémon that can't attack.
 - **Dragapult wastes less.** The bot no longer puts Munkidori's damage counters on Pokémon they can't land on (Hide 'n' Sneak, or the
   Bench under Battle Cage), and plays more of its hand down before Mega Froslass ex can punish it.
 - **Alakazam Dudunsparce against its hardest matchups.** The bot no longer attacks with Powerful Hand into a Pokémon it does nothing

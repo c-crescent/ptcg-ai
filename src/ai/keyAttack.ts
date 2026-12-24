@@ -115,6 +115,35 @@ export function accelerationAttacks(state: GameState, me: PlayerId, plan: DeckSt
 }
 
 /**
+ * The user (2026-12-25): Phantom Dive is always better than Boss's Orders and Jet Headbutt, unless the gust takes the last
+ * Prize. So while Crispin in hand brings the key attack to the Active this turn, no Boss's Orders takes its place as the
+ * turn's Supporter (N Zoroark seed 52002, turns 5 and 7). Also when the Active has to evolve, the last Drakloak too.
+ */
+export function keyAttackOverGust(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const key = plan.keyAttack;
+  const found = key?.accelerators ? keyAttacker(state, me, plan) : null;
+  if (!key || !found || state.turnFlags.supporterPlayed) return false;
+  const player = state.players[me];
+  if (!player.hand.some((id) => key.accelerators!.includes(CARD_DB[id].name) && canPlayTrainer(state, me, id)))
+    return false;
+  // (With the Energy there already, or in hand, the gust and the key attack go together.)
+  if (keyAttackThisTurn(state, me, plan, found.pokemon)) return false;
+  // Crispin attaches one and puts one of another type in the hand, for the turn's attachment.
+  const energy = [...new Set(player.deck.filter((id) => isBasicEnergy(id)))];
+  const byHand = state.turnFlags.energyAttached
+    ? []
+    : player.hand.filter((id) => CARD_DB[id].supertype === 'Energy');
+  const dives = (extra: string[]) => keyShort(state, me, plan, extra, found.pokemon) === 0;
+  return energy.some(
+    (one) =>
+      dives([one]) ||
+      byHand.some((id) => dives([one, id])) ||
+      (!state.turnFlags.energyAttached &&
+        energy.some((two) => CARD_DB[two].name !== CARD_DB[one].name && dives([one, two]))),
+  );
+}
+
+/**
  * Whether this Supporter in hand is what brings the key attack this turn: Crispin for the Active, Rosa's
  * Encouragement for the Active or a Benched key attacker that can come up.
  */
@@ -220,7 +249,10 @@ export function keyRecovery(state: GameState, me: PlayerId, plan: DeckStrategy):
   return null;
 }
 
-/** At least one of the plan's drawing Pokemon (`keepOne`) is left in play after evolving the one at `slot`. */
+/**
+ * At least one of the plan's drawing Pokemon (`keepOne`) is left in play after evolving the one at `slot`; with nothing to
+ * evolve (null) none is given up.
+ */
 function drawerLeft(
   state: GameState,
   me: PlayerId,
@@ -228,7 +260,7 @@ function drawerLeft(
   slot: 'active' | number | null,
 ): boolean {
   const keep = plan.keyAttack?.keepOne;
-  if (!keep) return true;
+  if (!keep || slot === null) return true;
   const side = state.players[me];
   const spots: ['active' | number, PokemonInPlay | null][] = [
     ['active', side.active],

@@ -1,4 +1,4 @@
-import { keyAttacker, keyAttackThisTurn, supporterAttacks } from './keyAttack';
+import { keyAttacker, keyAttackOverGust, keyAttackThisTurn, supporterAttacks } from './keyAttack';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 import { searchBreadth, stacksDeck } from './canFetch';
@@ -439,6 +439,13 @@ export function trainerPriority(
     switch (purpose) {
       case 'gust': {
         if (state.turnFlags.supporterPlayed) return [];
+        if (
+          plan &&
+          CARD_DB[cardId].name === "Boss's Orders" &&
+          keyAttackOverGust(state, me, plan) &&
+          !gustTarget(state, me)?.wins
+        )
+          return [];
         // Multi-turn prize mapping (see `routeChoice`): no gust when hitting the Active is the faster way to win, and
         // a Boss's Orders when gusting is.
         const routed = routeChoice(state, me);

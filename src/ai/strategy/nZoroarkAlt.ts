@@ -35,6 +35,8 @@ export const nZoroarkAlt: DeckStrategy = {
   deck: 'N Zoroark',
   plan: 'Two Zoroark ex take turns with a copied Rampaging Thunder while one Zekrom waits on the Bench.',
   goFirst: true,
+  // Stepping back for a healthy copy measured -0.3 ± 0.6 (docs/ai/n-zoroark.md), and pays 2 Energy.
+  swapWhenDamaged: [],
   board: [
     { card: ZOROARK },
     { card: ZEKROM, when: inPlay(ZOROARK) },

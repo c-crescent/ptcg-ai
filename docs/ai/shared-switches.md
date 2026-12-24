@@ -50,3 +50,19 @@ so a retreat doesn't take the one Adrena-Brain needs). Kept on purpose: what a
 plan's own `attach` and `manualAttach` rules ask for (Festival Lead, Basic Box, Mega Rayquaza), Crustle's wall (`wall.ts`) and
 the Alakazam line's spare against a deck that discards Energy (`idleOnLine`). The win rate wasn't measured. The digest
 counts these as `idleEnergy` (`misplays.ts`).
+
+## What the misplay checks found on every deck (2026-12-24)
+
+380 games (20 a deck against Mega Lucario, seed 1000, commit 91ba988), 60 flags read, 19 real. The fixes below are clear mistakes: the
+win rate was not measured. The same 8 decks played again: 14 flags of these kinds before, with the checks narrowed, 1 after (a false
+alarm, Mega Lucario game 14).
+
+| Misplay (deck, game, turn) | Fix | Puzzle | Kept |
+|---|---|---|---|
+| A damaged attacker stayed in front with a fresh copy that takes the same Prizes: Mega Excadrill 3, 4 and 10, Hydrapple Meganium 15, Cynthia's Garchomp 10, Mega Lucario 11 | `freshCopy` for every plan's attackers, not only a key attacker. A retreat of 2 or more only for a 3-Prize one, or when its Knock Out ends the game. N's Zoroark ex opts out (`swapWhenDamaged: []`, measured -0.3 ± 0.6) | `excadrill-fresh-copy-attacks`, `hydrapple-fresh-ogerpon-attacks` | yes |
+| After Run Away Draw no Pokemon seemed able to attack, and one with no Energy came up (Mega Lopunny 6, turn 11) | `movedUp` in `pivot.ts` reads the board as the main phase | `lopunny-returns-after-run-away-draw` | yes |
+| A Pokemon pivoted up for an attack, and the Energy it needed went on the Bench (Mega Lopunny 13, turn 8) | `pivotEnergy` in `pivot.ts` | `lopunny-pivot-energy` | yes |
+| The free retreat went into an empty Slowpoke before Ultra Ball found Mega Kangaskhan ex (Slowking 17, turn 2) | `planRetreat`: decks with a `drawer` wait too | `slowking-latias-keeps-retreat` | yes |
+| Run Errand's 2 cards shuffled away by the Lillie's Determination played next (Slowking 2, turn 3) | `planRetreat`: into the drawer after that Supporter | `slowking-lillies-before-errand` | yes |
+| Hid behind a bare Makuhita with a ready Solrock on the Bench (Mega Lucario 16, turn 7) | `hideDamaged` prefers a 1-Prize Pokemon that then attacks for 50 or more | `lucario-hides-behind-solrock` | yes |
+| A second Grass on an Applin or a Seaking that needs one (Festival Lead 0, turn 5; 14, turn 9) | the plan's `attach` rules stop at what the attack costs | `festival-no-second-grass-on-seaking` | yes |

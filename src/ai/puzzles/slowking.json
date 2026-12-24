@@ -1998,5 +1998,99 @@
     {"type":"AttachEnergy","player":"bot","cardId":"SVE-7","target":0},
     {"type":"EndTurn","player":"bot"}
   ]
+},
+{
+  "id": "slowking-latias-keeps-retreat",
+  "note": "Latias ex keeps the free retreat for Mega Kangaskhan ex's Run Errand, with Ultra Ball in hand",
+  "deck": "Slowking",
+  "seed": 1017,
+  "decks": {
+    "player": "Slowking",
+    "bot": "Mega Lucario"
+  },
+  "scope": "move",
+  "avoid": {
+    "type": "Retreat",
+    "to": "Slowpoke"
+  },
+  "added": "2026-12-24",
+  "source": "b-Slowking game 17 move 26",
+  "moves": [
+    {"type":"ChooseFirst","player":"player","first":"bot"},
+    {"type":"SetActive","player":"player","cardId":"SSP-76"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"MEG-74"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"DrawMulliganBonus","player":"bot","count":2},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[3]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-75"},
+    {"type":"UseAbility","player":"bot","target":"active","abilityIndex":0},
+    {"type":"AttachTool","player":"bot","cardId":"BLK-79","target":0},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-75"},
+    {"type":"AttachTool","player":"bot","cardId":"BLK-79","target":1},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[25]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-76"},
+    {"type":"UseTrainer","player":"bot","cardId":"TWM-163"},
+    {"type":"ResolveChoice","player":"bot","picks":[2,3,4]},
+    {"type":"ResolveSearch","player":"bot","picks":[7,10,0,3]},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[8]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-76"},
+    {"type":"AttachEnergy","player":"bot","cardId":"SVE-6","target":2},
+    {"type":"EndTurn","player":"bot"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"SCR-57"}
+  ]
+},
+{
+  "id": "slowking-lillies-before-errand",
+  "note": "Lillie's Determination first: it would shuffle Run Errand's 2 cards away",
+  "deck": "Slowking",
+  "seed": 1002,
+  "decks": {
+    "player": "Mega Lucario",
+    "bot": "Slowking"
+  },
+  "scope": "move",
+  "avoid": {
+    "type": "Retreat",
+    "to": "Mega Kangaskhan ex"
+  },
+  "added": "2026-12-24",
+  "source": "b-Slowking game 2 move 30",
+  "moves": [
+    {"type":"ChooseFirst","player":"player","first":"bot"},
+    {"type":"SetActive","player":"player","cardId":"MEG-76"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"MEG-104"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"DrawMulliganBonus","player":"bot","count":2},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"UseAbility","player":"bot","target":"active","abilityIndex":0},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"SCR-57"},
+    {"type":"AttachEnergy","player":"bot","cardId":"SVE-5","target":0},
+    {"type":"UseTrainer","player":"bot","cardId":"SVI-196"},
+    {"type":"ResolveChoice","player":"bot","picks":[7,0]},
+    {"type":"ResolveSearch","player":"bot","picks":[9]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"SSP-76"},
+    {"type":"Retreat","player":"bot","benchIndex":1},
+    {"type":"EndTurn","player":"bot"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-75"},
+    {"type":"UseTrainer","player":"player","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"player","picks":[12]},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-74"},
+    {"type":"AttachEnergy","player":"player","cardId":"SVE-6","target":"active"},
+    {"type":"UseTrainer","player":"player","cardId":"SVI-196"},
+    {"type":"ResolveChoice","player":"player","picks":[0,1]},
+    {"type":"ResolveSearch","player":"player","picks":[13]},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-76"},
+    {"type":"UseTrainer","player":"player","cardId":"MEG-119"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-72"},
+    {"type":"Attack","player":"player","attackIndex":0},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"SCR-57"},
+    {"type":"AttachEnergy","player":"bot","cardId":"TWM-166","target":0}
+  ]
 }
 ]
