@@ -85,6 +85,8 @@ What's new in each version of the game. Newest changes are at the top.
   such as damaging a Pokémon worth 3 Prizes instead of Knocking Out one worth 1.
 - **Mega decks attack sooner.** The bot evolves into a Mega Evolution, or finds one with Ultra Ball or Hilda, when that lets it
   attack this turn, even without a Knock Out.
+- **Crustle.** The bot evolves an Active Dwebble with Ascension sooner, and no longer benches a Mega Kangaskhan ex, or anything at
+  your last Prize, where it would only be a target for Boss's Orders.
 - **Against Mega Froslass ex.** The bot plays cards from its hand before its turn ends, when that keeps its Active Pokémon from
   being Knocked Out by Resentful Refrain.
 - **Last stand.** With one Pokémon left that is about to be Knocked Out, the bot uses Boss's Orders to buy a turn instead of

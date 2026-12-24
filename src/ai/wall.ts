@@ -158,13 +158,31 @@ class Board {
     return !this.standing || mine >= this.theirs.deck.length + 4;
   }
 
+  /** The wall in front is worth their last Prizes: anything behind it could only be brought up by Boss's Orders. */
+  get lastStand(): boolean {
+    const { active } = this.side;
+    return (
+      !this.tankFirst &&
+      active?.card.name === this.wall &&
+      this.theirPrizes <= prizeValue(this.state, active)
+    );
+  }
+
+  /** The wall or its Basic is the Active. */
+  get lineFront(): boolean {
+    const { active } = this.side;
+    return !!active && [this.wall, this.base].includes(active.card.name);
+  }
+
   /** Places of the wall's line still to fill. */
   get lineShort(): number {
+    if (this.lastStand) return 0;
     return Math.max(0, (this.tankFirst ? 1 : 2) - this.inPlay(this.wall, this.base));
   }
 
   /** No Basic in reach for a board that needs one: nothing comes before finding it. */
   get stranded(): boolean {
+    if (this.lastStand) return false;
     return (
       (this.side.bench.length === 0 || this.inPlay(this.wall, this.base) === 0) &&
       !this.side.hand.some((id) => [this.base, POFFIN].includes(nameOf(id)))
@@ -179,7 +197,8 @@ class Board {
     const tanks = this.mine.filter(({ pokemon }) => pokemon.card.name === this.tank).length;
     if (this.tankFirst) return tanks === 0 && this.theirPrizes > 3;
     const wallReady = this.mine.some(({ pokemon }) => pokemon.card.name === this.wall);
-    return tanks === 0 && this.theirPrizes > 3 && !wallReady;
+    // (Behind a Dwebble in front it is only 3 Prizes for Boss's Orders; one that would stand alone gets it in `wallStep`.)
+    return tanks === 0 && this.theirPrizes > 3 && !wallReady && !this.lineFront;
   }
 }
 
@@ -273,6 +292,14 @@ export function wallAttach(
   if (energy.length === 0) return null;
   const onLine = (p: PokemonInPlay) => [board.wall, board.base].includes(p.card.name);
   const mistFirst = effectAttackers(board);
+  // Ascension makes an Active Dwebble a Crustle this turn, before a Pokemon ex can Knock it Out.
+  const mayAscend =
+    !spots &&
+    !board.tankFirst &&
+    state.turnNumber > 1 &&
+    side.active?.card.name === board.base &&
+    energyOn(state, side.active).length === 0 &&
+    board.count(board.wall, side.deck) > 0;
   const options = board.mine.flatMap(({ pokemon, spot }) => {
     if (spots && !spots.includes(spot)) return [];
     const line = onLine(pokemon);
@@ -297,7 +324,8 @@ export function wallAttach(
       if (spot === 'active' && board.holds(pokemon) && !holdsWith(board, pokemon, cardId))
         score -= 500;
       // It falls next turn all the same and can't attack: the Energy would fall with it.
-      if (spot === 'active' && !board.holds(pokemon) && after > 0 && side.bench.length > 0)
+      if (spot === 'active' && mayAscend) score += 1000;
+      else if (spot === 'active' && !board.holds(pokemon) && after > 0 && side.bench.length > 0)
         score -= 400;
       if (name === GRASS) {
         const has = pokemon.energyCards.some((id) => nameOf(id) === GRASS);
@@ -675,7 +703,7 @@ export function wallStep(state: GameState, me: PlayerId): Action {
       abilityIndex: errand,
     } as Action);
 
-  for (const cardId of new Set(side.hand)) {
+  for (const cardId of board.lastStand ? [] : new Set(side.hand)) {
     if (!isBasicPokemon(CARD_DB[cardId]) || !canPlayBasicToBench(state, me, cardId)) continue;
     const name = nameOf(cardId);
     const wanted =
@@ -750,20 +778,6 @@ export function wallStep(state: GameState, me: PlayerId): Action {
       cardId: best.id,
     } as Action);
 
-  // Never alone in front: anything goes down rather than lose to one Knock Out.
-  if (side.bench.length === 0)
-    for (const name of [AZURILL, board.tank]) {
-      // (One brought up by Boss's Orders would be their last Prizes.)
-      if (name === board.tank && board.theirPrizes <= 3 && active && board.holds(active)) continue;
-      const cardId = board.held(name);
-      if (cardId && canPlayBasicToBench(state, me, cardId))
-        return because('wall: bench, not to stand alone', {
-          type: 'PlayBasicToBench',
-          player: me,
-          cardId,
-        } as Action);
-    }
-
   // The attack that takes the most; else a turn that would end anyway fetches a Basic with Lumiose City.
   const [attack] = usableAttacks(state, me)
     .map((entry) => ({ ...entry, outcome: attackOutcome(state, me, entry) }))
@@ -772,6 +786,36 @@ export function wallStep(state: GameState, me: PlayerId): Action {
     attack &&
     (active!.card.name !== AZURILL || side.bench.length > 0) &&
     (active!.card.name !== board.base || board.count(board.wall, side.deck) > 0);
+  const lumiose =
+    stadiumEffectName(state) === LUMIOSE && stadiumEffectUnavailableReason(state, me) === null;
+
+  // Never alone in front: anything goes down rather than lose to one Knock Out.
+  if (side.bench.length === 0 && !board.lastStand)
+    for (const name of [AZURILL, board.tank]) {
+      const holds = !!active && board.holds(active);
+      // (One brought up by Boss's Orders would be their last Prizes.)
+      if (name === board.tank && board.theirPrizes <= 3 && holds) continue;
+      const cardId = board.held(name);
+      if (!cardId || !canPlayBasicToBench(state, me, cardId)) continue;
+      // No Mega Kangaskhan ex behind a Crustle that holds next turn, however many Prizes they need
+      if (name === board.tank && !board.tankFirst && active?.card.name === board.wall && holds)
+        continue;
+      // Lumiose City fetches a Dwebble instead.
+      if (
+        name === board.tank &&
+        !board.tankFirst &&
+        lumiose &&
+        !useful &&
+        board.count(board.base, side.deck) > 0
+      )
+        break;
+      return because('wall: bench, not to stand alone', {
+        type: 'PlayBasicToBench',
+        player: me,
+        cardId,
+      } as Action);
+    }
+
   if (useful)
     return because('wall: attack', {
       type: 'Attack',
@@ -779,10 +823,13 @@ export function wallStep(state: GameState, me: PlayerId): Action {
       attackIndex: attack.index,
       benchSource: attack.benchSource,
     } as Action);
+  // (With no Dwebble left it would put a Mega Kangaskhan ex behind the Crustle: only for one that is alone.)
   if (
-    stadiumEffectName(state) === LUMIOSE &&
-    stadiumEffectUnavailableReason(state, me) === null &&
-    (board.lineShort > 0 || side.bench.length === 0)
+    lumiose &&
+    !board.lastStand &&
+    (side.bench.length === 0 ||
+      (board.lineShort > 0 &&
+        (board.count(board.base, side.deck) > 0 || !board.lineFront || board.tankFirst)))
   )
     return because('wall: Lumiose City, the turn is over anyway', {
       type: 'UseStadium',
@@ -809,6 +856,13 @@ export function wallSearch(state: GameState, me: PlayerId): Action | null {
       if (name === board.base)
         return 80 - 20 * (board.inPlay(board.base, board.wall) + picked(name) + board.count(name));
       if (name === board.tank) return board.mayBenchTank && !board.held(name) ? 45 : 2;
+      if (
+        name === AZURILL &&
+        search.source === LUMIOSE &&
+        side.bench.length === 0 &&
+        !board.tankFirst
+      )
+        return 3; // before a Mega Kangaskhan ex, when no Dwebble is left
       return search.destination === 'bench' ? 0 : 1;
     }
     if (card.supertype === 'Energy') {

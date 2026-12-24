@@ -11,7 +11,11 @@ The plan is `src/ai/strategy/crustle.ts`; its turns are decided in `src/ai/wall.
 - **In front:** Crustle, whose Ability stops all damage from Pokémon ex. Mega Kangaskhan ex instead while the opponent still has
   Alakazam, Ethan's Typhlosion, Thwackey (Festival Lead), Team Rocket's Honchkrow or Mega Garchomp Z ex (`tankAgainst`).
 - **Prizes:** no second Mega Kangaskhan ex is put into play, and none at all once the opponent needs 3 Prizes or fewer, unless the
-  Active would otherwise stand alone and fall.
+  Active would otherwise stand alone and fall. None goes down behind the Dwebble line in front either, unless it would stand alone
+  and fall; Lumiose City fetches a Dwebble first.
+- **The turn's Energy** goes on an Active Dwebble that Ascension turns into Crustle this turn.
+- **Their last Prize:** with Crustle in front nothing more goes to the Bench. Its Knock Out ends the game anyway, and anything
+  behind it is an easier target for Boss's Orders.
 - **Healing** waits until it decides whether the Active survives the next hit, or until all of it is used.
 - **Boss's Orders** takes a Knock Out, first of all on what can damage Crustle; else it traps something that can't attack or retreat.
 - **Deck race:** once the wall stands, optional draws stop unless the deck is at least 4 cards bigger than the opponent's.
@@ -60,6 +64,37 @@ difference).
 | Three of the line in every game | Festival Lead 45 → 31, Mega Lucario 44 → 41, Mega Lopunny 30 → 26, Typhlosion 23 → 28 | no |
 | Dwebble Active going first too, not Mega Kangaskhan ex | within 1 point on five decks, Slowking 60 → 55 | no |
 | A Prize given up in front weighs more | within 2 points on six decks | no |
+
+## Game-by-game fixes (2026-12-24, vs Mega Lucario and Mega Excadrill)
+
+Read from 40 games per opponent (seed 100000, on f5bcdd4), then priced and measured on 5d6dfa7. In about half of the 20 losses to Mega Lucario, Boss's Orders or
+Hariyama's Heave-Ho Catcher brought up a Mega Kangaskhan ex, or the last Basic, that didn't have to be on the Bench.
+
+The five kept ideas together, 300 paired games each, Crustle's side only, seed 110000, no look-ahead (live games use it, so the
+gain there can be smaller):
+
+| Opponent | Before | After | Difference |
+|---|---|---|---|
+| Mega Lucario | 48.0 | 56.7 | +8.7 ± 2.1 (33 games won that were lost, 7 the other way) |
+| Mega Excadrill | 75.7 | 85.7 | +10.0 ± 1.9 (33 and 3) |
+
+Each alone, by the audit of the 80 small-batch games (Mega Lucario, Mega Excadrill):
+
+| Idea | Result | Kept |
+|---|---|---|
+| The turn's Energy on an Active Dwebble for Ascension; it went on a Benched one when the Active would fall next turn | +2.2 ± 0.9, +1.4 ± 0.9 | yes |
+| No Mega Kangaskhan ex behind a Dwebble in front, unless it would stand alone | +1.6 ± 1.0, +1.4 ± 0.7 | yes |
+| Nothing benched behind Crustle at the opponent's last Prize | +5.1 ± 4.7, +5.2 ± 5.2 | yes |
+| Lumiose City before a Mega Kangaskhan ex goes down "not to stand alone" | about +45 a play, 4 plays | yes |
+| Lumiose City never fetches Mega Kangaskhan ex to a Bench that has someone | lost 12 to 44 a play with Mega Kangaskhan ex in front | only with the Dwebble line in front |
+| No Mega Kangaskhan ex behind a lone Crustle that holds next turn, whatever Prizes they need | +0.0 ± 0.2, +0.5 ± 0.5 | yes: only a target there |
+| With no Basic in reach, Lillie's or Petrel before a 1-Prize Boss's Orders | -1.0 ± 0.7, -0.2 ± 0.2 | no |
+| Their Watchtower replaced before the turn's draws | no play, -0.2 ± 0.2 | no: nothing gained |
+| Azurill benched before Lillie's shuffles it away | 0.0, 0.0 (5 plays) | no: nothing gained |
+| Petrel takes Hilda or Lillie's when the Active is short of Energy | +0.1 ± 0.1, -0.1 ± 0.1 (5 plays) | no: nothing gained |
+
+Puzzles: `src/ai/puzzles/crustle.json`. The rules also apply against the other decks Crustle walls against; those win rates weren't
+measured again, so the table above predates them.
 
 ## Known weak spots
 
