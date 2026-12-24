@@ -1,4 +1,5 @@
 import type { Condition, DeckStrategy } from './types';
+import { exp } from '../exp';
 
 const CYNDAQUIL = "Ethan's Cyndaquil";
 const QUILAVA = "Ethan's Quilava";
@@ -139,6 +140,16 @@ export const ethansTyphlosion: DeckStrategy = {
       { card: 'Rare Candy' },
       { card: 'Brave Bangle', when: exAttackers },
       { card: 'Gravity Mountain', when: stage2Ex },
+      {
+        card: { kind: 'Stadium' },
+        when: {
+          all: [
+            { count: 'Festival Grounds', in: 'remaining', of: 'opponent' },
+            // Our Stadiums aren't discarded against a deck that needs Festival Grounds in play
+            { exp: () => exp('tyKeepStadium') },
+          ],
+        },
+      },
     ],
     search: [
       // The two Typhlosion lines come first: Cyndaquil while fewer than 2 lines are in play.
@@ -161,6 +172,22 @@ export const ethansTyphlosion: DeckStrategy = {
           all: [
             { energyAttached: false },
             { not: { energyOn: [CYNDAQUIL, QUILAVA, TYPHLOSION] } },
+          ],
+        },
+      },
+      // Rare Candy in hand: one Typhlosion for a Cyndaquil beside the first line, a turn earlier than by Quilava.
+      {
+        card: TYPHLOSION,
+        first: true,
+        once: true,
+        when: {
+          all: [
+            { count: 'Rare Candy', in: 'hand' },
+            { not: { count: TYPHLOSION, in: 'hand' } },
+            { count: CYNDAQUIL, in: 'play' },
+            { count: [CYNDAQUIL, QUILAVA, TYPHLOSION], in: 'play', min: 2 },
+            // With Rare Candy in hand a search takes a Typhlosion for the second Cyndaquil before a second Quilava
+            { exp: () => exp('tyCandySearch') },
           ],
         },
       },

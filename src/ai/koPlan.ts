@@ -21,13 +21,14 @@ import { attackerRank, isLateGame, lastingFirst, movableCounters, planFor, preEv
 import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
 import { purposesOf, usableAttacks, withAttachment } from './situation';
-import { switchEpoch } from './exp';
+import { exp, switchEpoch } from './exp';
 import { holds, matches } from './conditions';
 import { remainingHp } from '../engine/damage';
 import { drawEnergyRank, drawsAttached } from './handAttack';
 import { threatCards } from './knowledge';
 import { feathersReach, threatNextTurn, threatTo } from './threat';
 import { inRollout } from './rollout';
+import { adventureOpen, kieranSwitches, keepsAdventure, recoversForLine } from './buddyLines';
 import { firstPicks, searchChoices } from '../engine/search';
 import { hasTag, isBasicEnergy, isBasicEnergyOfType, isBasicPokemon } from '../engine/helpers';
 
@@ -489,7 +490,8 @@ function stretched<T extends Position>(position: T, me: PlayerId): T[] {
   const { state } = position;
   const card = find(state.players[me].hand, 'Night Stretcher');
   const plan = planFor(state, me);
-  if (!plan?.recover || !card || !canPlayTrainer(state, me, card)) return [position];
+  if (!card || !plan || !canPlayTrainer(state, me, card)) return [position];
+  if (!plan.recover && !recoversForLine(plan)) return [position];
   if (plan.grassEngine && grassWays(state, me) > 0) return stretchedGrass(position, me);
   if (state.turnFlags.energyAttached) return [position];
   const play: Action = { type: 'UseTrainer', player: me, cardId: card };
@@ -519,7 +521,9 @@ function stretchedEvolutions(
   heaved: boolean,
 ): (Position & { heave: boolean })[] {
   const card = find(state.players[me].hand, 'Night Stretcher');
-  if (!card || !planFor(state, me)?.recover || !canPlayTrainer(state, me, card)) return [];
+  if (!card || !canPlayTrainer(state, me, card)) return [];
+  const plan = planFor(state, me);
+  if (!plan?.recover && !recoversForLine(plan)) return [];
   const play: Action = { type: 'UseTrainer', player: me, cardId: card };
   const asked = after(state, play);
   const found: (Position & { heave: boolean })[] = [];
@@ -604,10 +608,77 @@ export function patchStep(state: GameState, me: PlayerId): Action | null {
   return last > at ? steps[last] : null;
 }
 
+/**
+ * Lana's Aid played for the evolution that attacks this turn and the Fire Energy it lacks (up to 3 cards back), once no
+ * Ethan's Adventure can bring them. (Dhelmise game 17, turn 12, one Prize left: Lillie's Determination was played with a
+ * Quilava Active, its Fire Energy attached and Typhlosion in the discard pile.)
+ */
+function aided(state: GameState, me: PlayerId, heaved: boolean): (Position & { heave: boolean })[] {
+  const card = find(state.players[me].hand, "Lana's Aid");
+  if (!card || !canPlayTrainer(state, me, card) || adventureOpen(state, me)) return [];
+  if (!recoversForLine(planFor(state, me))) return [];
+  const play: Action = { type: 'UseTrainer', player: me, cardId: card };
+  const asked = after(state, play);
+  const options = asked?.pendingChoice?.options ?? [];
+  if (!asked || options.length === 0) return [];
+  const at = (name: string) =>
+    options.findIndex((o) => o.kind === 'discard' && CARD_DB[o.cardId].name === name);
+  const main = attackersOf(state, me).map(at).filter((k) => k >= 0);
+  const energy = options.findIndex((o) => o.kind === 'discard' && isBasicEnergy(o.cardId));
+  // (The third card: the start of the next line.)
+  const rest = attackersOf(state, me).flatMap(preEvolutions).map(at).filter((k) => k >= 0).reverse();
+  const picks = [...new Set([...main, ...(energy >= 0 ? [energy] : []), ...rest])].slice(0, 3);
+  if (picks.length === 0) return [];
+  const pick: Action = { type: 'ResolveChoice', player: me, picks };
+  const back = after(asked, pick);
+  if (!back || back.pendingChoice || back.pendingSearch) return [];
+  const found: (Position & { heave: boolean })[] = [
+    { state: back, steps: [play, pick], cost: 2, heave: heaved },
+  ];
+  for (const cardId of distinct(back.players[me].hand, () => true)) {
+    for (const target of spots(back, me)) {
+      if (!canEvolve(back, me, cardId, target)) continue;
+      const evolve: Action = { type: 'Evolve', player: me, cardId, target };
+      const next = after(back, evolve);
+      if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) continue;
+      found.push({ state: next, steps: [play, pick, evolve], cost: 2.1, heave: heaved });
+    }
+  }
+  return found;
+}
+
+const attackersOf = (state: GameState, me: PlayerId): string[] =>
+  planFor(state, me)?.attackers?.main ?? [];
+
+/** The answers of Lana's Aid and Kieran's switch, when a Knock Out line plays them (as `crispinStep` does). */
+export function supporterStep(state: GameState, me: PlayerId): Action | null {
+  const choice = state.pendingChoice;
+  const source = choice?.source;
+  if (!choice || (source !== "Lana's Aid" && source !== 'Kieran')) return null;
+  const plan = planFor(state, me);
+  if (plan?.deck !== "Ethan's Typhlosion") return null;
+  const card = CARD_LIST.find((c) => c.name === source)!.id;
+  const side = state.players[me];
+  const before: GameState = {
+    ...state,
+    pendingChoice: null,
+    playZone: null,
+    turnFlags: { ...state.turnFlags, supporterPlayed: false },
+    players: { ...state.players, [me]: { ...side, hand: [...side.hand, card] } },
+  };
+  const steps = turnLine(before, me)?.steps ?? [];
+  const at = steps.findIndex((s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === source);
+  if (at < 0) return null;
+  const step = steps[at + (choice.handler === 'switchOwn' ? 2 : 1)];
+  return step?.type === 'ResolveChoice' ? step : null;
+}
+
 /** Night Stretcher's pick, when a Knock Out line plays it (as `crispinStep` does). */
 export function stretchStep(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
-  if (choice?.source !== 'Night Stretcher' || !planFor(state, me)?.recover) return null;
+  if (choice?.source !== 'Night Stretcher') return null;
+  const plan = planFor(state, me);
+  if (!plan?.recover && !recoversForLine(plan)) return null;
   const card = CARD_LIST.find((c) => c.name === 'Night Stretcher')!.id;
   const side = state.players[me];
   const before: GameState = {
@@ -646,6 +717,7 @@ function positions(
     }
   }
   evolved.push(...stretchedEvolutions(state, me, heaved));
+  evolved.push(...aided(state, me, heaved));
   // A Basic from the hand benched to come up and attack (`benchForKnockOut`): only for 2 or more Prizes.
   const plan = planFor(state, me);
   const benching = plan?.benchForKnockOut;
@@ -834,6 +906,20 @@ function positions(
         ? after(at, { type: 'UseTrainer', player: me, cardId: switcher })
         : undefined,
     );
+    const kieran = find(hand, 'Kieran');
+    const askedKieran = once(() => {
+      if (!kieran || !canPlayTrainer(at, me, kieran) || !kieranSwitches(at, me, planFor(at, me)))
+        return null;
+      const play: Action = { type: 'UseTrainer', player: me, cardId: kieran };
+      const modes = after(at, play);
+      const k =
+        modes?.pendingChoice?.options.findIndex((o) => o.kind === 'mode' && /^Switch/.test(o.label)) ??
+        -1;
+      if (!modes || k < 0) return null;
+      const mode: Action = { type: 'ResolveChoice', player: me, picks: [k] };
+      const next = after(modes, mode);
+      return next && { state: next, steps: [play, mode] };
+    });
     const plainRetreats = new Map<number, GameState | null>();
     const plainRetreat = (benchIndex: number) => {
       if (!plainRetreats.has(benchIndex))
@@ -877,6 +963,14 @@ function positions(
             ? after(asked, { type: 'ResolveChoice', player: me, picks: [option] })
             : null;
         if (gone) add(gone, [play], 1);
+      }
+      const swap = askedKieran();
+      if (swap) {
+        const asks = swap.state.pendingChoice;
+        const option = asks?.options.findIndex((o) => o.kind === 'pokemon' && o.slot === benchIndex);
+        const pick: Action = { type: 'ResolveChoice', player: me, picks: [option ?? 0] };
+        const gone = !asks ? swap.state : option! >= 0 ? after(swap.state, pick) : null;
+        if (gone && !gone.pendingChoice) add(gone, [...swap.steps, ...(asks ? [pick] : [])], 1.5);
       }
     });
     // A Stadium that frees the retreat (N's Castle) played first, then the retreat.
@@ -1811,7 +1905,11 @@ const HIT = { least: 150, more: 100 };
  */
 export function hitLine(state: GameState, me: PlayerId): Action[] | null {
   const plan = planFor(state, me);
-  const hits = plan?.hitLine || !!plan?.handAttack;
+  const hits =
+    plan?.hitLine ||
+    !!plan?.handAttack ||
+    // With no Knock Out, Energy and a retreat go to the biggest hit (`hitLine`) for Ethan's Typhlosion
+    (plan?.deck === "Ethan's Typhlosion" && exp('tyHitLine'));
   if (!hits || state.phase !== 'main' || state.turn !== me || state.turnNumber === 1)
     return null;
   if (bestLine(state, me)) return null;
@@ -2068,7 +2166,8 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
       line.gust !== null &&
       line.prizes >= plain &&
       onLine(line.gust) &&
-      !onLine('active');
+      !onLine('active') &&
+      (line.prizes > plain || !keepsAdventure(state, me, plan));
     const sameButEasier =
       // (Never past their one attacker line: the user.)
       !onLine('active') &&

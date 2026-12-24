@@ -295,6 +295,8 @@ export interface Preference {
   energized?: boolean;
   /** For a search: before even the one card the turn is waiting on (see `neededCard`). */
   first?: boolean;
+  /** With `first`: only the first copy a search takes (`upTo` caps the card whether `when` holds or not). */
+  once?: boolean;
   /** For a search: only in searches by these cards or Abilities (their names), not in every one. */
   from?: CardName[];
   note?: string;

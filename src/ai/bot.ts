@@ -130,6 +130,7 @@ import {
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { comboPicks } from './comboSearch';
 import { exp } from './exp';
+import { blastPromotion } from './buddyLines';
 import { spendsAttacker, strikeAfterDraw, strikeFind, strikeStep } from './strike';
 import { readyBeforeDraw } from './readyBeforeDraw';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
@@ -157,6 +158,7 @@ import {
   crispinStep,
   switchStep,
   stretchStep,
+  supporterStep,
   patchStep,
   hitLine,
   knockOutNow,
@@ -420,7 +422,7 @@ function searchScore(
       matches(plan, entry.card, cardId) &&
       holds(state, me, plan, entry.when),
   );
-  if (first >= 0 && !held) return first - 400;
+  if (first >= 0 && !held && !(copy > 0 && plan.priorities!.search![first].once)) return first - 400;
   // A search by an Ability (Genesect ex's) follows `evolutionSearch` to the letter: ahead of the card the turn is
   // waiting on, and whether or not there is anything to evolve yet.
   const byAbility = ABILITY_NAMES.has(source);
@@ -1428,6 +1430,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   const switching =
     switchStep(state, me) ??
     stretchStep(state, me) ??
+    supporterStep(state, me) ??
     patchStep(state, me) ??
     solarChoice(state, me);
   if (switching) return switching;
@@ -1761,6 +1764,8 @@ function promotionScore(now: GameState, me: PlayerId, index: number): number {
     remainingHp(pokemon, state) / 10 -
     (pokemon.card.prizeValue ?? 1) * 5;
   if (!plan) return score;
+  const blast = blastPromotion(state, me, plan, index);
+  if (blast !== null) return blast + score;
   // With so few Prizes left to the opponent that any Knock Out wins them the game, there is nothing to save:
   // whoever can hit hardest next turn goes up (damage that counts on a charger at half).
   const left = state.players[other(me)].prizes.length;
@@ -1969,7 +1974,14 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
       player: me,
       benchIndex: charged,
     } as Action);
-  const lined = planFor(state, me)?.weighsReply ? linePromotion(state, me) : null;
+  const lined =
+    planFor(state, me)?.weighsReply ||
+    (planFor(state, me)?.deck === "Ethan's Typhlosion" &&
+      state.turn !== me &&
+      // Promotes for the best Knock Out line next turn (`weighsReply`) for Ethan's Typhlosion
+      exp('tyWeighsReply'))
+      ? linePromotion(state, me)
+      : null;
   if (lined !== null)
     return because('promote for the best Knock Out line (linePromotion)', {
       type: 'Promote',
