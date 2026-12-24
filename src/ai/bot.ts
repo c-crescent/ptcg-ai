@@ -1403,6 +1403,15 @@ function plannedTarget(state: GameState, me: PlayerId): number | null {
 }
 
 /** A Supporter that shuffles the hand away to draw (Lillie's Determination). */
+/** The first of the plan's spare Stadiums (`burnBeforeShuffle`) in hand that can be played now. */
+const stadiumToBurn = (state: GameState, me: PlayerId, plan: DeckStrategy | null) => {
+  for (const { card, when } of plan?.burnBeforeShuffle ?? []) {
+    const id = state.players[me].hand.find((held) => CARD_DB[held].name === card);
+    if (id && canPlayTrainer(state, me, id) && holds(state, me, plan!, when)) return id;
+  }
+  return undefined;
+};
+
 const shufflesHand = (id: string): boolean =>
   !!CARD_DB[id].subtypes?.includes('Supporter') && purposesOf(id).includes('shuffleDraw');
 
@@ -3989,6 +3998,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
       type: 'UseTrainer',
       player: me,
       cardId: burn,
+    } as Action);
+  // (The user, game log of 2026-12-24, turn 8: a Stadium for the turn's Stadium play before Lillie's Determination.)
+  const spareStadium =
+    trainer && shufflesHand(trainer) ? stadiumToBurn(state, me, plan) : undefined;
+  if (spareStadium)
+    return because('a spare Stadium before the hand is shuffled away (burnBeforeShuffle)', {
+      type: 'UseTrainer',
+      player: me,
+      cardId: spareStadium,
     } as Action);
   if (trainer) {
     note(() => `Trainers in order: ${spendable.map((id) => CARD_DB[id].name).join(' > ')}`);

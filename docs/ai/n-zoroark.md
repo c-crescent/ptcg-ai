@@ -569,6 +569,7 @@ is wasted on N's Zekrom. Fixed as misplays, by puzzle and test; win rate not mea
 | N's PP Up waits while no Benched N's attacker (or its Zorua) is short of Energy | `bot.ts` `ppUpHelps` | `zoro-pp-up-not-on-zekrom` |
 | The first two Zoroark ex are kept through discards while a Zorua can still come | `strategy/nZoroark.ts` `firstTwoZoroark` | `zoro-box-keeps-second-zoroark` |
 | The turn's Energy isn't put on an idle Active ahead of Secret Box or Ultra Ball with another Energy left in hand (every deck) | `bot.ts` `idleActive` | `zoro-energy-waits-for-zorua` |
+| The user: a spare Stadium is played before a Supporter that shuffles the hand (Gravity Mountain unless they have a Stage 2, N's Castle, then Watchtower once no Meowth ex can come); not over N's Castle with a Zoroark ex in play, nor over their harmless one | `burnBeforeShuffle`, `bot.ts` `stadiumToBurn` | `zoro-stadium-before-lillies` |
 
-Read, left open: turn 8, Lillie's Determination shuffled away the only Zoroark ex in hand with a Zorua just benched for it, and
-none was there on turn 10. A rule like it lost 0.6 ± 0.3 points for Dragapult (`keep-drak`).
+Turn 8, Lillie's Determination with a Zoroark ex in hand for the Zorua just benched: the user says the hand is otherwise dead
+and right to shuffle away, so no rule holds it.

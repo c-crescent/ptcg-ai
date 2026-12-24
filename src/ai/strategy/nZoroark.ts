@@ -54,6 +54,42 @@ const keepTheirs = ["Team Rocket's Watchtower", 'Gravity Mountain', "N's Castle"
   note: "the user: replace the opponent's Stadium only if it is harmful",
 }));
 
+/**
+ * A Stadium in play worth more than thinning the hand: the opponent's when it does nothing to this deck, and N's Castle
+ * with a Zoroark ex in play (the free retreat resets the Thunder lock).
+ */
+const stadiumStays: Condition = {
+  any: [
+    harmlessTheirs,
+    { all: [{ stadium: "N's Castle" }, { count: "N's Zoroark ex", in: 'play' }] },
+  ],
+};
+/** The user: a Stadium is played before Lillie's Determination shuffles it back into the deck. */
+export const spareStadiums: DeckStrategy['burnBeforeShuffle'] = [
+  // (Kept for the Knock Out on a Stage 2 that it can make: see `comboWanted`.)
+  {
+    card: 'Gravity Mountain',
+    when: {
+      all: [
+        { not: stadiumStays },
+        { not: { count: { kind: 'Stage 2 Pokemon' }, in: 'remaining', of: 'opponent' } },
+      ],
+    },
+  },
+  { card: "N's Castle", when: { not: stadiumStays } },
+  // Last: it switches off Meowth ex too, while one can still fetch a Supporter.
+  {
+    card: "Team Rocket's Watchtower",
+    when: {
+      all: [
+        { not: stadiumStays },
+        { not: { count: 'Meowth ex', in: 'hand' } },
+        { not: { count: 'Meowth ex', in: 'deck' } },
+      ],
+    },
+  },
+];
+
 /** More Zorua in play than Zoroark ex in hand to evolve them: the turn-2 goal is 3 Zoroark ex. */
 const zoruaWaiting: Condition = {
   any: [1, 2, 3].map((k) => ({
@@ -346,6 +382,7 @@ export const nZoroark: DeckStrategy = {
   shield: { guard: ["N's Zekrom", "N's Zoroark ex"], fodder: "N's Zorua" },
   // The user: two Zoroark ex are crucial in every matchup; a third Zorua may go, Meowth ex goes before the first two.
   keepsLines: 2,
+  burnBeforeShuffle: spareStadiums,
 
   // Zekrom is the copy source on the Bench: never powered by hand. Night Joker needs 2.
   energyBenchmarks: [{ pokemon: "N's Zoroark ex", total: 2 }],

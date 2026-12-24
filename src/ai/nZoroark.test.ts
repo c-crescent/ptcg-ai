@@ -532,6 +532,37 @@ describe("the user: two Zoroark ex are crucial, so Meowth ex falls before one of
   });
 });
 
+describe("the user: a spare Stadium is played before Lillie's Determination shuffles it back", () => {
+  const plays = (hand: string[], inPlay: string | null, zoroark = false, foe = "Rocket's Honchkrow") => {
+    let state = structuredClone(advanceTo(mainState('bot'), 5));
+    while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+    state.deckNames = { bot: 'N Zoroark', player: foe };
+    state = withActive(state, 'bot', mon("N's Zekrom"));
+    state = withBench(state, 'bot', [mon("N's Zorua"), ...(zoroark ? [mon("N's Zoroark ex")] : [])]);
+    state = withHand(state, 'bot', [...hand, "Lillie's Determination"].map((n) => named(n).id));
+    state = withActive(state, 'player', target(300));
+    if (inPlay) {
+      state.stadium = named(inPlay).id;
+      state.stadiumOwner = 'bot';
+    }
+    const names: string[] = [];
+    for (let i = 0; i < 6 && state.turn === 'bot'; i += 1) {
+      const action = chooseAction(state, 'bot');
+      if (action.type === 'UseTrainer') names.push(CARD_DB[action.cardId].name);
+      if (names.includes("Lillie's Determination")) break;
+      state = applyAction(state, action);
+    }
+    return names;
+  };
+
+  it('one of them, and not over an N\'s Castle a Zoroark ex uses', () => {
+    const both = ['Gravity Mountain', "Team Rocket's Watchtower"];
+    expect(plays(both, null)).toEqual(['Gravity Mountain', "Lillie's Determination"]);
+    expect(plays(both, "N's Castle")).toEqual(['Gravity Mountain', "Lillie's Determination"]);
+    expect(plays(both, "N's Castle", true)).toEqual(["Lillie's Determination"]);
+  });
+});
+
 describe('one-hit Knock Outs on Dragapult ex (320): Thunder 250 + 40 + 30', () => {
   const setup = (hand: string[], bench: ReturnType<typeof mon>[], mochi = false) => {
     let state = structuredClone(advanceTo(mainState('bot'), 5));

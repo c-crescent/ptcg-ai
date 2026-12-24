@@ -721,6 +721,11 @@ export interface DeckStrategy {
    * below that and `when` holds: each one played leaves the draw a card more to take.
    */
   burnBeforeDraw?: { attack: string; drawsTo: number; cards: CardName[]; when?: Condition };
+  /**
+   * Spare Stadiums, the first to go first, played just before a Supporter that shuffles the hand away: one dead card
+   * less to draw again. The rest of the plan's rules for the card don't apply then.
+   */
+  burnBeforeShuffle?: { card: CardName; when?: Condition }[];
   /** The Knock Out search plays Crispin and Golden Flame: more Energy on the board (Storm Emerald counts it). */
   energyForKnockOut?: boolean;
   /** Evolution cards never played onto a Pokemon (a 2-Prize evolution where a 1-Prize one does the job). */
