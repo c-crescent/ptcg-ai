@@ -26,3 +26,8 @@ export function usePortrait(): boolean {
 export function useNarrow(): boolean {
   return useMediaQuery(NARROW_QUERY);
 }
+
+/** A phone held sideways: the wide board layout, with little height to spare. */
+export function useShort(): boolean {
+  return useMediaQuery('(orientation: landscape) and (max-height: 500px)');
+}

@@ -13,6 +13,7 @@ import {
   type DragEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { ReplayActions, ReplayBar, REPLAY_BAR_HEIGHT } from './ReplayBar';
@@ -63,7 +64,7 @@ import {
 } from '../engine/abilities';
 import { heldAttachable, paysChoiceCost } from '../engine/choice';
 import { energyFrom } from '../engine/passives';
-import { usePortrait } from '../ui/usePortrait';
+import { usePortrait, useShort } from '../ui/usePortrait';
 import type {
   ChoiceOption,
   PendingAttach,
@@ -2176,11 +2177,6 @@ function ConfirmBar() {
 }
 
 /**
- * The prompt for a card effect that asks you to click cards on the board, in your hand or in a
- * discard pile: what to pick, how many are chosen, and Done for "up to N" effects. Picks that fill
- * the effect resolve it on their own, so there is nothing to confirm in that case.
- */
-/**
  * Upright phones: the strips beside a Pokemon are too thin to tap, so the attached Energy and Tools a card effect
  * asks about are also listed in the bar, full size, under the name of the Pokemon holding them.
  */
@@ -2269,9 +2265,47 @@ function BarOptions() {
   );
 }
 
-function ChoiceBar() {
+/**
+ * Phones: whether a choice's prompt goes in the empty column right of the two Actives. A bar across the board would
+ * cover the cards to tap with its Done button. Only a choice made inside the bar itself keeps the full-width bar.
+ */
+const promptFitsBeside = (choice: PendingChoice) =>
+  choice.options.every(({ kind }) => ['pokemon', 'hand', 'stadium', 'discard'].includes(kind));
+
+/**
+ * The width of the empty column right of the wider of the two Actives (their attached cards widen them), or
+ * undefined until it is measured. Never less than a prompt needs to stay readable.
+ */
+function useRoomBesideActives(
+  sectionRef: RefObject<HTMLDivElement | null>,
+  enabled: boolean,
+): number | undefined {
+  const [room, setRoom] = useState<number>();
+  useLayoutEffect(() => {
+    const section = sectionRef.current;
+    if (!section || !enabled) return;
+    const spots = [...section.querySelectorAll('[data-active-spot]')];
+    const measure = () => {
+      const edge = Math.max(...spots.map((spot) => spot.getBoundingClientRect().right));
+      setRoom(Math.max(104, section.getBoundingClientRect().right - edge - 8));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const element of [section, ...spots]) observer.observe(element);
+    return () => observer.disconnect();
+  }, [sectionRef, enabled]);
+  return room;
+}
+
+/**
+ * The prompt for a card effect that asks you to click cards on the board, in your hand or in a
+ * discard pile: what to pick, how many are chosen, and Done for "up to N" effects. Picks that fill
+ * the effect resolve it on their own, so there is nothing to confirm in that case.
+ */
+function ChoiceBar({ beside = false }: { beside?: boolean }) {
   const { choice, picks, done, cancel } = useContext(ChoiceContext);
   const portrait = usePortrait();
+  const stacked = portrait || beside;
   if (!choice) return <Presence>{null}</Presence>;
   // With an Energy cost the only button is Skip: picking enough resolves it.
   const showDone = choice.energyCost
@@ -2285,21 +2319,25 @@ function ChoiceBar() {
     <Presence>
       <div
         role="status"
-        className={`pointer-events-none flex w-full rounded-xl border border-amber-400/60 bg-surface/90 px-4 py-2 shadow-2xl ${
-          portrait ? 'flex-col items-stretch gap-2' : 'items-center gap-3'
+        className={`pointer-events-none flex w-full rounded-xl border border-amber-400/60 py-2 shadow-2xl ${beside ? 'bg-surface px-2' : 'bg-surface/90 px-4'} ${
+          stacked ? 'flex-col items-stretch gap-2' : 'items-center gap-3'
         }`}
       >
         <div className="min-w-0">
           <div className="ui-eyebrow text-amber-300">{choice.source}</div>
-          <div className="text-xs leading-snug text-slate-200">{choice.prompt}</div>
+          <div className={`${beside ? 'text-[11px]' : 'text-xs'} leading-snug text-slate-200`}>{choice.prompt}</div>
         </div>
         {choice.max > 1 && !choice.energyCost && (
           <span className="shrink-0 text-xs text-slate-400">{count}</span>
         )}
         <BarOptions />
         <BarAttached />
-        {/* Upright phones: the buttons share a full-width row at the bottom of the bar. */}
-        <div className={portrait ? 'flex gap-2 [&>button]:flex-1' : 'contents'}>
+        {/* Phones: the buttons share a full-width row at the bottom of the bar. */}
+        <div
+          className={stacked ? 'flex gap-2 empty:hidden [&>button]:flex-1' : 'contents'}
+          // Held sideways, End Turn is right behind the buttons: they stop short of it, so a second tap can't hit it.
+          style={beside && !portrait ? { marginRight: 'var(--side)' } : undefined}
+        >
           {cancel && (
             <button type="button" onClick={cancel} className={`pointer-events-auto ${BUTTON}`}>
               Cancel
@@ -3231,6 +3269,12 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
   // Same horizontal inset as the bench rows: side column + the row gap (0.75rem).
   const portrait = usePortrait();
   const inset = portrait ? '0px' : 'calc(var(--side) + 0.75rem)';
+  // Kept while the answered prompt fades out, so it doesn't jump to the other place.
+  const lastBeside = useRef(false);
+  if (choice) lastBeside.current = promptFitsBeside(choice);
+  const phone = useShort() || portrait;
+  const beside = phone && lastBeside.current;
+  const room = useRoomBesideActives(sectionRef, phone);
   return (
     <div
       ref={sectionRef}
@@ -3290,12 +3334,22 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
       >
         {peeking ? null : (
           <>
-            <ChoiceBar />
+            {!beside && <ChoiceBar />}
             <AttachBar />
             <ConfirmBar />
           </>
         )}
       </div>
+      {/* It may cover End Turn, which can't be used during a choice, but its buttons are kept clear of it (upright they
+          are below it), so a second tap on Done doesn't end the turn. */}
+      {beside && !peeking ? (
+        <div
+          className="pointer-events-none absolute bottom-1 right-0 z-[100]"
+          style={{ width: room }}
+        >
+          <ChoiceBar beside />
+        </div>
+      ) : null}
 
       <CardPreview inset={inset} />
       <PlayZone />
