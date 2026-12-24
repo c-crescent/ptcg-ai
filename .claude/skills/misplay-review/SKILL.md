@@ -65,9 +65,9 @@ judgement, list it for the owner instead, or put it behind a switch (`exp-switch
    The example is N's PP Up on Zekrom. The fix of 2026-12-03 only changed the target, and its test had a Zoroark ex next to the
    Zekrom. With only Zekrom on the Bench the bot still played the card, and the test stayed green until a game log showed it on
    2026-12-24. That fix then guarded only the playing: with a Knock Out already ready, a shortcut picked Zekrom before the target rule ran.
-4. **After the fix, count again** on the review's games with `card-uses.mjs`. The bad line must be gone, not only the one position.
-5. Fix the rule in shared code when the mistake isn't about one deck. The puzzle and a hand-built test must fail before the fix
+4. Fix the rule in shared code when the mistake isn't about one deck. The puzzle and a hand-built test must fail before the fix
    and pass after it.
+5. **After the fix, count again** on the review's games with `card-uses.mjs`. The bad line must be gone, not only the one position.
 6. Keep it even when the win rate wouldn't move. No 300-game batch is needed. Say "win rate not measured" in the notes.
 
 ## 4. Make it an automatic check
