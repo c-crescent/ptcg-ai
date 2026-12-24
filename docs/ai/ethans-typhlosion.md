@@ -1,7 +1,7 @@
 # Ethan's Typhlosion bot
 
 Status: the plan is `src/ai/strategy/ethansTyphlosion.ts` (see "What was built"). Tuned against Cynthia's Garchomp
-(2026-12-15), Mega Lucario and Mega Excadrill (2026-12-22).
+(2026-12-15), Mega Lucario and Mega Excadrill (2026-12-22), and its five worst matchups (2026-12-24).
 
 ## How the deck plays (the owner, 2026-12-15)
 
@@ -181,3 +181,38 @@ Not checked: the shared fixes against other decks' matchups (only the tests and 
 
 What is left against Mega Lucario: most of its losses are never ahead (93 of 206) or have no attack before turn 4 (40). Solrock's
 70 takes a Cyndaquil, Dreepy or Pichu a turn from turn 2, and a Mega Lucario ex (340 HP) takes two Buddy Blasts.
+
+## The five worst matchups (2026-12-24)
+
+Dhelmise, Starmie Froslass, Mega Lucario, Dragapult and Festival Lead (Crustle left out). Read 40 games of each (seeds 1000+),
+nine ideas behind switches, each priced on the same 40 games with 16 playouts a changed play, then the five kept ones together on
+300 paired games an opponent, look-ahead off:
+
+| opponent | before | after | paired difference |
+|---|---|---|---|
+| Dhelmise | 22.7% | 24.7% | +2.0 ± 1.2 |
+| Starmie Froslass | 19.0% | 21.3% | +2.3 ± 1.2 |
+| Mega Lucario | 30.0% | 34.0% | +4.0 ± 1.3 |
+| Dragapult | 28.7% | 31.7% | +3.0 ± 1.4 |
+| Festival Lead | 42.3% | 43.0% | +0.7 ± 1.8 |
+| all | | | +2.4 ± 0.6 (+1.8 ± 0.7 on the seeds the pricing didn't use) |
+
+The main leak: 153 of the 703 promotions sent up a Dreepy, Drakloak, Victini, Shaymin, Pichu or Fezandipiti ex and the next turn
+had no real attack, often with a Typhlosion that could have made one. Between turns the promotion score asks whether a Pokemon can
+attack "this turn", which reads the opponent's Energy attachment as ours, so a Quilava or Typhlosion that needed its Fire Energy from
+the hand counted as unable to. Dragapult's plan uses the same check (`keyAttackThisTurn`): not changed, not measured.
+
+"Raw" is the difference in win rate over the 200 games, "audit" the same from the playouts. The code is in `buddyLines.ts` and
+`koPlan.ts`, for this deck only.
+
+| Idea | Raw | Audit | Kept |
+|---|---|---|---|
+| The Benched line that can Buddy Blast next turn, from what is in hand or can be searched, is promoted (`blastPromotion`). Puzzles `ty-promote-quilava`, `ty-promote-not-victini` | +3.5 ± 1.5 | +3.1 ± 0.9 | yes |
+| Who is promoted between turns, by the Knock Out line each would have (`promotesForLine`, half of `weighsReply`) | +2.5 ± 1.1 | +1.7 ± 0.7 | yes |
+| Night Stretcher and Lana's Aid take back the Typhlosion or Fire Energy that makes a Knock Out this turn. Puzzle `ty-lanas-aid-for-the-win` (Dhelmise game 17, a missed win) | +1.0 ± 0.7 | +1.1 ± 0.7 | yes |
+| Kieran's switch brings a ready Typhlosion past an Active that can't pay its retreat, for a Knock Out. Puzzle `ty-kieran-past-drakloak` | +0.5 ± 0.5 | +0.1 ± 0.2 | yes: the right play, few cases |
+| Our Stadiums aren't discarded against a deck with Festival Grounds. Puzzle `ty-keep-watchtower` | +0.5 ± 0.5 | 0.0 ± 0.2 | yes: the right play, measures flat |
+| A bare Typhlosion that still has to draw its Fire Energy promoted over a wall | -1.0 ± 1.0 | +0.8 ± 0.5 | no: no clear gain |
+| No Boss's Orders onto their one attacker line for the Prizes the Active gives while an Adventure can be played | +0.5 ± 0.9 | +0.3 ± 0.3 | no: too little to go against the owner's rule (`denies` in `koPlan.ts`) |
+| `hitLine`: with no Knock Out, Energy and a retreat go to the biggest hit | 0.0 ± 1.2 | -0.6 ± 0.4 | no |
+| With Rare Candy in hand a search takes a Typhlosion for the second Cyndaquil before a second Quilava | 0.0 ± 0.0 | +0.1 ± 0.1 | no: no result changed in 200 games |

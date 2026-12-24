@@ -66,6 +66,8 @@ export const ethansTyphlosion: DeckStrategy = {
   plan: 'Two Typhlosion and a Quilava engine; an Ethan’s Adventure into the discard pile every turn for Buddy Blast.',
   // The owner: second, Pichu Active, the Cyndaquils on the Bench.
   goFirst: false,
+  // Between turns the Pokemon whose Knock Out line gives up the fewest Prizes goes up.
+  promotesForLine: true,
   // The owner: 2 Typhlosion > 1st Dreepy > 3rd line (kept a Quilava) > 2nd Dreepy. Victini against ex attackers,
   // Shaymin against Bench snipers, ahead of the 3rd line.
   board: [
@@ -139,6 +141,8 @@ export const ethansTyphlosion: DeckStrategy = {
       { card: 'Rare Candy' },
       { card: 'Brave Bangle', when: exAttackers },
       { card: 'Gravity Mountain', when: stage2Ex },
+      // (Ours go over Festival Grounds, which gives their attackers a second attack.)
+      { card: { kind: 'Stadium' }, when: { count: 'Festival Grounds', in: 'remaining', of: 'opponent' } },
     ],
     search: [
       // The two Typhlosion lines come first: Cyndaquil while fewer than 2 lines are in play.

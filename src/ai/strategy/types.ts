@@ -671,6 +671,8 @@ export interface DeckStrategy {
    * same for who is promoted, by the Knock Out line each would have next turn (`linePromotion`).
    */
   weighsReply?: boolean;
+  /** Only the second half of `weighsReply`, between turns: who is promoted after a Knock Out. */
+  promotesForLine?: boolean;
   /** An Active in danger doesn't hide behind the start of an attacker's first line (`hideDamaged`). */
   keepsFirstLine?: boolean;
   /**

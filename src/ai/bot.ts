@@ -129,6 +129,7 @@ import {
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { comboPicks } from './comboSearch';
+import { blastPromotion } from './buddyLines';
 import { exp } from './exp';
 import { spendsAttacker, strikeAfterDraw, strikeFind, strikeStep } from './strike';
 import { readyBeforeDraw } from './readyBeforeDraw';
@@ -157,6 +158,7 @@ import {
   crispinStep,
   switchStep,
   stretchStep,
+  supporterStep,
   patchStep,
   hitLine,
   knockOutNow,
@@ -1428,6 +1430,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   const switching =
     switchStep(state, me) ??
     stretchStep(state, me) ??
+    supporterStep(state, me) ??
     patchStep(state, me) ??
     solarChoice(state, me);
   if (switching) return switching;
@@ -1761,6 +1764,8 @@ function promotionScore(now: GameState, me: PlayerId, index: number): number {
     remainingHp(pokemon, state) / 10 -
     (pokemon.card.prizeValue ?? 1) * 5;
   if (!plan) return score;
+  const blast = blastPromotion(state, me, plan, index);
+  if (blast !== null) return blast + score;
   // With so few Prizes left to the opponent that any Knock Out wins them the game, there is nothing to save:
   // whoever can hit hardest next turn goes up (damage that counts on a charger at half).
   const left = state.players[other(me)].prizes.length;
@@ -1969,7 +1974,9 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
       player: me,
       benchIndex: charged,
     } as Action);
-  const lined = planFor(state, me)?.weighsReply ? linePromotion(state, me) : null;
+  const own = planFor(state, me);
+  const lined =
+    own?.weighsReply || (own?.promotesForLine && state.turn !== me) ? linePromotion(state, me) : null;
   if (lined !== null)
     return because('promote for the best Knock Out line (linePromotion)', {
       type: 'Promote',
