@@ -47,6 +47,12 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   nZoroark,
   rocketHonchkrow,
   slowking,
+  // The bot's plan waits for the owner's review: the general strategy until then.
+  {
+    deck: 'Starmie Froslass',
+    board: [],
+    attackers: { main: [], secondary: [] },
+  },
 ];
 
 export const strategyFor = (deck: string): DeckStrategy | undefined =>
