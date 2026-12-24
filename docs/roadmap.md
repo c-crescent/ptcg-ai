@@ -12,7 +12,8 @@ work is tracked in `docs/ai/`. Drop an item when it ships (the changelog keeps i
    each player has their own time, which runs only while they have a decision to make, and running out loses. It is tighter than
    a real event's, since nobody has to shuffle (owner, 2026-12-24). Deck lists are open both ways, as at real major events
    (owner, 2026-12-24): the bot already knows the player's, and the player gets a button to see the opponent's. Opponents are not
-   drawn by their share of real events (owner, 2026-12-24).
+   drawn by their share of real events (owner, 2026-12-24). Default event: 32 players, 5 Swiss rounds, top 8 cut. **On hold:**
+   not to be built until the owner has added more bots (owner, 2026-12-24).
 
 1 and 2 share the saved recording of a game, so 1 comes first.
 
