@@ -44,7 +44,7 @@ What's new in each version of the game. Newest changes are at the top.
 
 - **Alakazam Dudunsparce against its hardest matchups.** The bot no longer attacks with Powerful Hand into a Pokémon it does nothing
   to (Mist Energy, Repelling Veil, Hide 'n' Sneak). It uses Boss's Orders or Lillie's Clefairy ex instead, and sends up an Alakazam
-  that is ready to attack ahead of a Kadabra.
+  that is ready to attack ahead of a Kadabra. Against another Alakazam deck it protects its own Alakazam with Mist Energy.
 - **The bots stop piling Energy where it does nothing.** A second Fire Energy no longer goes on a Dragapult ex that needs a
   Psychic: the bot keeps it for a Pokémon that can use it. Mega Garchomp Z also feeds its Gible line now, not whatever Pokémon
   is Active.

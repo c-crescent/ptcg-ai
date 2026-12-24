@@ -25,6 +25,7 @@ import {
   knockOutCount,
   mayCandy,
   maySpend,
+  mirrorMist,
   shelter,
   stepAside,
 } from './handAttack';
@@ -1054,6 +1055,34 @@ describe('Dudunsparce ex and Mist Energy (Alakazam Dudunsparce)', () => {
     const state = game(mon('Alakazam', 1), [mon('Abra')], [named('Mist Energy')], 300);
     state.players.player.bench = [makeMon(CARD_DB[named('Dragapult ex')])];
     expect(mistGuard(state, 'bot', alakazam)).toMatchObject({ type: 'AttachEnergy', target: 0 });
+  });
+
+  it('puts Mist Energy on an Alakazam that has its [P] in the mirror, and only there', () => {
+    const MIST = named('Mist Energy');
+    const mirror = (active: PokemonInPlay, bench: PokemonInPlay[] = [], theirs = 'Alakazam') => {
+      const state = game(active, bench, [MIST], 990);
+      state.players.player.bench = [makeMon(CARD_DB[named(theirs)])];
+      return state;
+    };
+    const onto = (target: 'active' | number) => ({ type: 'AttachEnergy', cardId: MIST, target });
+    const charged = mirror(mon('Alakazam', 1));
+    expect(mirrorMist(charged, 'bot', alakazam)).toMatchObject(onto('active'));
+    expect(chooseAction(charged, 'bot')).toMatchObject(onto('active'));
+    // On the Bench too, when nothing else needs the attachment
+    const benched = mirror(mon('Dunsparce'), [mon('Alakazam', 1)]);
+    expect(mirrorMist(benched, 'bot', alakazam, true)).toMatchObject(onto(0));
+    // Not without its [P], not a second one, not against another deck
+    expect(mirrorMist(mirror(mon('Alakazam')), 'bot', alakazam)).toBeNull();
+    const misted = mirror(mon('Alakazam', 1));
+    misted.players.bot.active!.energyCards.push(MIST);
+    expect(mirrorMist(misted, 'bot', alakazam)).toBeNull();
+    const other = mirror(mon('Alakazam', 1), [], 'Dragapult ex');
+    expect(mirrorMist(other, 'bot', alakazam)).toBeNull();
+    // Not when the hand would fall short of the Knock Out
+    const tight = mirror(mon('Alakazam', 1));
+    tight.players.bot.hand = [MIST, ...Array(4).fill(BALL)];
+    tight.players.player.active = dummy(100);
+    expect(mirrorMist(tight, 'bot', alakazam)).toBeNull();
   });
 });
 

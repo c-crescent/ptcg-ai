@@ -208,6 +208,36 @@ function pays(state: GameState, plan: DeckStrategy, pokemon: PokemonInPlay, ener
   return !!cost && canPayCost(energyOn(state, { ...pokemon, energyCards }), cost);
 }
 
+/**
+ * The mirror (user's rule): Mist Energy onto a hand attacker whose attack is paid, because it stops the counters of the
+ * opponent's hand attack. The Active, or with `bench` a Benched one. Only while the hand can spare the card.
+ */
+export function mirrorMist(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  bench = false,
+): Action | null {
+  if (!plan?.handAttack || state.turnFlags.energyAttached) return null;
+  const { pokemon: attacker } = plan.handAttack;
+  const side = state.players[me];
+  const isMist = (id: string) => CARD_DB[id].name === 'Mist Energy';
+  const cardId = side.hand.find(isMist);
+  if (!cardId || !maySpend(state, me, plan, cardId)) return null;
+  if (!holds(state, me, plan, { count: attacker, in: 'remaining', of: 'opponent' })) return null;
+  const spots: ('active' | number)[] = bench ? side.bench.map((_, index) => index) : ['active'];
+  const target = spots.find((spot) => {
+    const pokemon = spot === 'active' ? side.active : side.bench[spot];
+    return (
+      pokemon?.card.name === attacker &&
+      !pokemon.energyCards.some(isMist) &&
+      pays(state, plan, pokemon, pokemon.energyCards) &&
+      canAttachEnergy(state, me, cardId, spot)
+    );
+  });
+  return target === undefined ? null : { type: 'AttachEnergy', player: me, cardId, target };
+}
+
 /** Text that discards the other side's Energy (Crushing Hammer, an attack or Ability that does the same). */
 const REMOVES_ENERGY =
   /discard (?!pile)[^.]*Energy(?: cards?)? (?:attached to|from) (?:all of |1 of )?your opponent's/i;

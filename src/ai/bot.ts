@@ -65,6 +65,7 @@ import {
   idleOnLine,
   mayCandy,
   maySpend,
+  mirrorMist,
   shelter,
   stepAside,
 } from './handAttack';
@@ -3715,6 +3716,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     // Mist Energy onto a Benched Pokemon Phantom Dive could Knock Out, unless the Active needs this Energy to attack.
     const guard = active && hasEnergyToAttack(state, active) ? mistGuard(state, me, plan) : null;
     if (guard) return tagged('Mist Energy guard (mistGuard)', guard);
+    const mirror = mirrorMist(state, me, plan);
+    if (mirror) return tagged('Mist Energy in the mirror (mirrorMist)', mirror);
     let found = attachmentFor(state);
     // Ignition Energy is gone at the end of the turn: only for the attack made now. Another Energy may still go on.
     if (
@@ -3727,6 +3730,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
         ...state,
         players: { ...state.players, [me]: { ...player, hand } },
       });
+    }
+    // A Benched one takes it when no other Energy has a use.
+    if (!found) {
+      const benched = mirrorMist(state, me, plan, true);
+      if (benched) return tagged('Mist Energy in the mirror (mirrorMist)', benched);
     }
     if (!found || found.type !== 'AttachEnergy' || !active) return found;
     const needed = found.target === 'active' && !hasEnergyToAttack(state, active);

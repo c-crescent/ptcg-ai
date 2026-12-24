@@ -43,10 +43,10 @@ for: don't change those without asking.
   (`digAttachment`): at the end of a setup turn with no [P] in hand for the line, or when its draw reaches a Knock Out.
 - **The Abra line gets one Energy that pays for Powerful Hand, and no spare** (2026-12-23, a tester's report). A spare stays in hand as
   20 damage, unless the opponent can still discard Energy (`energyRemovalLooms`).
-- **Mist** goes on a Benched Pokémon that Phantom Dive could Knock Out (`mistGuard`), and on Clefairy ex when Powerful Hand is blocked.
-  It doesn't stop Munkidori's Adrena-Brain, an Ability. It gives [C], so it never pays for Powerful Hand. The user's rule for the
-  mirror (Mist on an Alakazam that has its [P], against Powerful Hand) is **not in the plan now**: the card left the deck on
-  2026-12-04 and came back without it.
+- **Mist** against Alakazam decks goes on an Alakazam that has its [P], the Active first (user's rule, `mirrorMist`): it stops their
+  Powerful Hand. Only while the hand can spare the card. Elsewhere it goes on a Benched Pokémon that Phantom Dive could Knock Out
+  (`mistGuard`), and on Clefairy ex when Powerful Hand is blocked.
+  It doesn't stop Munkidori's Adrena-Brain, an Ability. It gives [C], so it never pays for Powerful Hand.
 - **Wondrous Patch** only for a Benched Alakazam without [P] or a Benched Clefairy ex with fewer than 2 Energy (user's rule).
 - **Night Stretcher** only for basic Psychic Energy or an Alakazam piece (user's rule): the Energy when an Alakazam has no [P] and none
   is in hand, else the next piece of the line.
