@@ -78,6 +78,9 @@ What's new in each version of the game. Newest changes are at the top.
 - **Basic Box.** The bot plays its hand down before Mega Froslass ex can attack for it, finds Meowth ex with Ultra Ball to get
   Crispin for Mega Kangaskhan ex, and no longer takes an attacker's Energy away with Energy Switch. No bot hides a damaged
   Pokémon that could still land a big hit.
+- **N Zoroark keeps its two Zoroark ex lines.** Meowth ex is left to be Knocked Out before one of the first two N's Zorua, Secret Box
+  keeps the second Zoroark ex, and the turn's Energy waits for the Zorua it finds. N's PP Up is no longer spent on N's Zekrom. A spare
+  Stadium is played before Lillie's Determination shuffles the hand away.
 - **N Zoroark.** The bot finds the card a Knock Out is missing more often: N's Zekrom with Ultra Ball, or Janine's Secret Art,
   Meowth ex and N's PP Up when they complete the attack. Trade no longer discards cards a Knock Out needs, the Bench is set up
   earlier with room for N's Zekrom, and a paid retreat waits until the bot has drawn. It also plays Judge when 4 new cards

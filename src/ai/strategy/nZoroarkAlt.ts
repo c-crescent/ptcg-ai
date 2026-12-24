@@ -1,3 +1,4 @@
+import { spareStadiums } from './nZoroark';
 import type { Condition, DeckStrategy } from './types';
 
 const ZORUA = "N's Zorua";
@@ -99,6 +100,9 @@ export const nZoroarkAlt: DeckStrategy = {
       { card: 'Cyrano', when: inPlay(ZOROARK, 3) },
     ],
   },
+  // The user: two Zoroark ex are crucial in every matchup (see nZoroark.ts).
+  keepsLines: 2,
+  burnBeforeShuffle: spareStadiums,
   attach: [
     {
       card: DARKNESS,

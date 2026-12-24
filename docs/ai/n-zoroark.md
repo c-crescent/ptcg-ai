@@ -557,3 +557,19 @@ Read, not a misplay: a Thunder-locked Zoroark ex paying 2 Energy to hide behind 
 (`hideDamaged`). It would fall with that Energy and give up 2 Prizes. What is missing in those turns is a second Zoroark
 ex with 2 Energy. Still open: turn-2 Night Joker is mostly decided by the opening hand; in the 40 games against
 Mega Lucario it won none going second.
+
+### The user's game log of 2026-12-24 (Rocket's Honchkrow, lost)
+
+The user: two Zoroark ex are crucial in every matchup; a third Zorua may go, Meowth ex goes before the first two. N's PP Up
+is wasted on N's Zekrom. Fixed as misplays, by puzzle and test; win rate not measured.
+
+| Change | Where | Puzzle |
+|---|---|---|
+| No hiding or promoting behind one of the first two lines, unless the Pokémon saved is worth the opponent's last Prizes (`keepsLines`; promoted all the same with its Zoroark ex in hand) | `plan.ts` `neededLine`, `bot.ts`, `moves.ts` | `zoro-meowth-before-zorua` |
+| N's PP Up waits while no Benched N's attacker (or its Zorua) is short of Energy | `bot.ts` `ppUpHelps` | `zoro-pp-up-not-on-zekrom` |
+| The first two Zoroark ex are kept through discards while a Zorua can still come | `strategy/nZoroark.ts` `firstTwoZoroark` | `zoro-box-keeps-second-zoroark` |
+| The turn's Energy isn't put on an idle Active ahead of Secret Box or Ultra Ball with another Energy left in hand (every deck) | `bot.ts` `idleActive` | `zoro-energy-waits-for-zorua` |
+| The user: a spare Stadium is played before a Supporter that shuffles the hand (Gravity Mountain unless they have a Stage 2, N's Castle, then Watchtower once no Meowth ex can come); not over N's Castle with a Zoroark ex in play, nor over their harmless one | `burnBeforeShuffle`, `bot.ts` `stadiumToBurn` | `zoro-stadium-before-lillies` |
+
+Turn 8, Lillie's Determination with a Zoroark ex in hand for the Zorua just benched: the user says the hand is otherwise dead
+and right to shuffle away, so no rule holds it.
