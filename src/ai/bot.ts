@@ -113,6 +113,7 @@ import {
   boardWant,
   energyGoal,
   growsInto,
+  neededLine,
   preEvolutions,
   hasEnergyToAttack,
   isLateGame,
@@ -1402,6 +1403,15 @@ function plannedTarget(state: GameState, me: PlayerId): number | null {
 }
 
 /** A Supporter that shuffles the hand away to draw (Lillie's Determination). */
+/** The first of the plan's spare Stadiums (`burnBeforeShuffle`) in hand that can be played now. */
+const stadiumToBurn = (state: GameState, me: PlayerId, plan: DeckStrategy | null) => {
+  for (const { card, when } of plan?.burnBeforeShuffle ?? []) {
+    const id = state.players[me].hand.find((held) => CARD_DB[held].name === card);
+    if (id && canPlayTrainer(state, me, id) && holds(state, me, plan!, when)) return id;
+  }
+  return undefined;
+};
+
 const shufflesHand = (id: string): boolean =>
   !!CARD_DB[id].subtypes?.includes('Supporter') && purposesOf(id).includes('shuffleDraw');
 
@@ -1650,7 +1660,18 @@ function sacrifice(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: 
   const slot = (plan.board ?? []).findIndex((piece) => piece.card === name);
   const importance = slot >= 0 ? slot : (plan.board ?? []).length;
   const main = attackerRank(plan, name) === 0;
-  return copies * 1000 + importance * 10 - (main ? 500000 : 0) - prizeValue(state, pokemon) * 1500;
+  // One of the last lines the deck needs goes after a Pokemon it can do without (Meowth ex, a liability at 1000000),
+  // unless its evolution is in hand: it comes up to evolve.
+  const needed =
+    !hand.some((id) => CARD_DB[id].evolvesFrom === name) &&
+    state.players[me].bench.some((other) => neededLine(state, me, plan, pokemon, other));
+  return (
+    copies * 1000 +
+    importance * 10 -
+    (main ? 500000 : 0) -
+    (needed ? 2000000 : 0) -
+    prizeValue(state, pokemon) * 1500
+  );
 }
 
 /**
@@ -2575,6 +2596,17 @@ function playsFirst(state: GameState, me: PlayerId, plan: DeckStrategy | null, i
 }
 
 /**
+ * A Benched N's Pokemon that attacks, or evolves into one that does, is short of Energy for N's PP Up. With only an N's
+ * Zekrom there, which Night Joker copies and which never attacks, the card waits in hand (the user, game log of
+ * 2026-12-24: three were spent on it). A Knock Out line still plays it for what it needs (koPlan.ts).
+ */
+const ppUpHelps = (state: GameState, me: PlayerId, plan: DeckStrategy): boolean =>
+  state.players[me].bench.some(
+    (pokemon) =>
+      pokemon.card.name.startsWith("N's ") && (energyGoal(state, plan, pokemon)?.short ?? 0) > 0,
+  );
+
+/**
  * The Trainers in hand the bot may play now: only ones the rules currently allow (Supporter/Stadium limits,
  * first-turn Supporter ban). Items and Supporters whose effect isn't implemented yet would just be thrown
  * away. (Switch and Energy Switch need a plan the bot doesn't have yet, so it keeps them.)
@@ -2604,6 +2636,7 @@ function playableTrainers(
       return !!plan && energySwitchMove(state, me, plan) !== null;
     }
     if (CARD_DB[id].name === "Janine's Secret Art" && !janineFinds(state, me)) return false;
+    if (CARD_DB[id].name === "N's PP Up" && plan && !ppUpHelps(state, me, plan)) return false;
     if (CARD_DB[id].name === 'Kieran' && !kieranHelps(state, me, plan)) return false;
     // Healing the Active takes its Energy back too: with a Knock Out set up, only a Benched Mega is healed.
     const { active } = state.players[me];
@@ -3061,6 +3094,9 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
     threatTo(state, me, active) >= remainingHp(active, state);
   const oneShot = prizes >= 2 && usableAttacks(state, me).length === 0 && oneShotNext(state, me);
   if (!doomed && !oneShot) return null;
+  // A big hit is worth more than the turn hiding costs (basic-box: 200 in hand, given up to pass behind Passimian).
+  if (doomed && usableAttacks(state, me).some((e) => attackOutcome(state, me, e).damage >= 150))
+    return null;
   const escapes = (p: PokemonInPlay) =>
     Number(!!p.card.abilities?.some((a) => a.name === 'Run Away Draw' || a.name === 'Teleporter'));
   const [front] = bench
@@ -3069,6 +3105,8 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
       ({ pokemon, index }) =>
         prizeValue(state, pokemon) === 1 &&
         !(plan.keepsFirstLine && startsFirstLine(state, me, plan, pokemon)) &&
+        // (The user: Meowth ex falls before one of the only two N's Zorua; game log of 2026-12-24, turn 4.)
+        !neededLine(state, me, plan, pokemon, active) &&
         retreatUnavailableReason(state, me, index) === null,
     )
     .sort(
@@ -3095,7 +3133,10 @@ const startsFirstLine = (
 function fodderSlot(state: GameState, me: PlayerId, plan: DeckStrategy): number | null {
   const { active, bench } = state.players[me];
   if (!active || !plan.shield?.guard.includes(active.card.name)) return null;
-  const index = bench.findIndex((pokemon) => pokemon.card.name === plan.shield!.fodder);
+  const index = bench.findIndex(
+    (pokemon) =>
+      pokemon.card.name === plan.shield!.fodder && !neededLine(state, me, plan, pokemon, active),
+  );
   return index >= 0 ? index : null;
 }
 
@@ -3162,6 +3203,19 @@ function stepOut(state: GameState, me: PlayerId, action: Action): Action | null 
   return payRetreat(state, { type: 'Retreat', player: me, benchIndex: index });
 }
 
+/** The bot's own questions of a card just played, answered as it would (null when it doesn't come to rest). */
+function settle(state: GameState, me: PlayerId): GameState | null {
+  let at = state;
+  for (let i = 0; i < 12; i++) {
+    if (!at.pendingChoice && !at.pendingSearch && !at.pendingConfirm && !at.pendingAttach)
+      return at;
+    const next = applyAction(at, pickAction(at, me));
+    if (next === at) return null;
+    at = next;
+  }
+  return null;
+}
+
 export function greedyAction(state: GameState, me: PlayerId): Action {
   const refill = porygonRecover(state, me) ?? refillPick(state, me);
   if (refill) return because('refill the Bench (porygonRecover / refillPick)', refill);
@@ -3192,7 +3246,13 @@ export function greedyAction(state: GameState, me: PlayerId): Action {
     const filling = next.winner === me ? null : refillBench(state, me);
     if (filling)
       return because('instead: an empty Bench loses to one Knock Out (refillBench)', filling);
-    const down = refrainDump(state, me, action, (id) => attachTarget(state, me, id));
+    const down = refrainDump(
+      state,
+      me,
+      action,
+      (id) => attachTarget(state, me, id),
+      (at) => settle(at, me),
+    );
     if (down)
       return because('instead: play the hand down under their hand attack (refrainDump)', down);
   }
@@ -3893,7 +3953,23 @@ function pickAction(state: GameState, me: PlayerId): Action {
     !!plan &&
     !(next && purposesOf(next).includes('shuffleDraw')) &&
     ![active, ...player.bench].some((p) => p && attackerRank(plan, p.card.name) !== null);
-  const early = waits ? null : soon;
+  // Nor onto an Active that is no attacker and still can't attack, ahead of a search that costs discards, with a second
+  // Energy in hand: Secret Box's Poffin brought two N's Zorua after the Energy had gone on Meowth ex (game log of
+  // 2026-12-24, turn 4). What is left of the hand is attached later in the turn.
+  const idleActive =
+    !!soon &&
+    soon.type === 'AttachEnergy' &&
+    attachRule === 'to the Active' &&
+    !!plan &&
+    !!next &&
+    !!active &&
+    CARD_DB[next].name in DISCARD_COST &&
+    growsInto(plan, active.card.name) === null &&
+    !strongerAttack(state, me, soon.cardId) &&
+    player.hand.filter((id) => CARD_DB[id].supertype === 'Energy').length -
+      costOf(state, me, next).filter((id) => CARD_DB[id].supertype === 'Energy').length >
+      0;
+  const early = waits || idleActive ? null : soon;
   if (early) return because(`attach early (${attachRule || 'Enriching dig'})`, early);
 
   if (benchBasic)
@@ -3944,6 +4020,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
       type: 'UseTrainer',
       player: me,
       cardId: burn,
+    } as Action);
+  // (The user, game log of 2026-12-24, turn 8: a Stadium for the turn's Stadium play before Lillie's Determination.)
+  const spareStadium =
+    trainer && shufflesHand(trainer) ? stadiumToBurn(state, me, plan) : undefined;
+  if (spareStadium)
+    return because('a spare Stadium before the hand is shuffled away (burnBeforeShuffle)', {
+      type: 'UseTrainer',
+      player: me,
+      cardId: spareStadium,
     } as Action);
   if (trainer) {
     note(() => `Trainers in order: ${spendable.map((id) => CARD_DB[id].name).join(' > ')}`);
@@ -4218,9 +4303,32 @@ function spareAttachment(
   return null;
 }
 
+/** Whether the Active's best attack this turn takes fewer Prizes or does less without this Energy of its. */
+function weakensActive(state: GameState, me: PlayerId, index: number): boolean {
+  const side = state.players[me];
+  const best = (at: GameState) =>
+    usableAttacks(at, me)
+      .map((entry) => attackOutcome(at, me, entry))
+      .sort((a, b) => b.prizes - a.prizes || b.damage - a.damage)[0] ?? { prizes: 0, damage: 0 };
+  const now = best(state);
+  const active = side.active!;
+  const left = best({
+    ...state,
+    players: {
+      ...state.players,
+      [me]: {
+        ...side,
+        active: { ...active, energyCards: active.energyCards.filter((_, i) => i !== index) },
+      },
+    },
+  });
+  return left.prizes < now.prizes || left.damage < now.damage;
+}
+
 /**
  * The Energy for Energy Switch to move: toward an attacker that the Switches in hand (and the turn's attachment, if
- * still to come) can bring its attack, never off an attacker that has its own. The Active first, then by rank.
+ * still to come) can bring its attack, never off an attacker that has its own, nor off an Active whose attack this turn
+ * would do less. The Active first, then by rank.
  */
 export function energySwitchMove(state: GameState, me: PlayerId, plan: DeckStrategy, held = 0) {
   const { active, bench, hand } = state.players[me];
@@ -4270,7 +4378,9 @@ export function energySwitchMove(state: GameState, me: PlayerId, plan: DeckStrat
       // (Nor off an Active that Knocks Out with it now: a Kangaskhan ex lost its attack on a gusted Meowth ex.)
       if (from.slot === 'active' && knockOutNow({ ...state, pendingChoice: null }, me)) continue;
       const index = from.pokemon.energyCards.findIndex(
-        (id) => short(to.pokemon, [...now, ...energyFrom(state, to.pokemon, id)]) < missing,
+        (id, k) =>
+          short(to.pokemon, [...now, ...energyFrom(state, to.pokemon, id)]) < missing &&
+          !(from.slot === 'active' && weakensActive({ ...state, pendingChoice: null }, me, k)),
       );
       if (index >= 0) return { from: from.slot, index, to: to.slot };
     }

@@ -627,9 +627,10 @@ export interface DeckStrategy {
   hitLine?: boolean;
   /**
    * Against a hand attack (Resentful Refrain) the hand is played down with more than free moves: Golden Flame, Blowtorch,
-   * Ultra Ball, Judge (see `refrainDump`).
+   * Ultra Ball, Judge (see `refrainDump`). `'anyCard'`: with any card that can go, when they bring it down far enough
+   * and cost the attack nothing (`dumpLine`).
    */
-  playsHandDown?: boolean;
+  playsHandDown?: boolean | 'anyCard';
   /** The Knock Out search also plays Energy Switch. */
   switchForKnockOut?: boolean;
   /**
@@ -672,6 +673,11 @@ export interface DeckStrategy {
   weighsReply?: boolean;
   /** An Active in danger doesn't hide behind the start of an attacker's first line (`hideDamaged`). */
   keepsFirstLine?: boolean;
+  /**
+   * The lines of a main attacker the deck can't do without (2: two N's Zoroark ex): with no more than this many in
+   * play, one still to evolve isn't given up in place of another Pokemon, even one worth more Prizes (`neededLine`).
+   */
+  keepsLines?: number;
   /**
    * A deck that puts several Grass Energy down a turn (Teal Dance, Ripening Charge): Knock Out lines play Night Stretcher
    * for the Grass those can still attach, Teal Dance leaves the Grass a big hit needs, and it goes on the Bench first
@@ -718,6 +724,11 @@ export interface DeckStrategy {
    * below that and `when` holds: each one played leaves the draw a card more to take.
    */
   burnBeforeDraw?: { attack: string; drawsTo: number; cards: CardName[]; when?: Condition };
+  /**
+   * Spare Stadiums, the first to go first, played just before a Supporter that shuffles the hand away: one dead card
+   * less to draw again. The rest of the plan's rules for the card don't apply then.
+   */
+  burnBeforeShuffle?: { card: CardName; when?: Condition }[];
   /** The Knock Out search plays Crispin and Golden Flame: more Energy on the board (Storm Emerald counts it). */
   energyForKnockOut?: boolean;
   /** Evolution cards never played onto a Pokemon (a 2-Prize evolution where a 1-Prize one does the job). */

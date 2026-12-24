@@ -3,7 +3,7 @@ import { attackCostOf, effectiveHp, energyFrom, energyOn, ownerOf } from '../eng
 import { remainingHp } from '../engine/damage';
 import { attackBlock } from '../engine/lasting';
 import { handAbilityName } from '../engine/abilities';
-import { canEvolve, canPayCost } from '../engine/actions';
+import { canEvolve, canPayCost, other } from '../engine/actions';
 import type {
   CardDef,
   EnergyType,
@@ -12,7 +12,7 @@ import type {
   PokemonInPlay,
   ProvidedEnergy,
 } from '../engine/types';
-import { isExposed } from './prizeMap';
+import { isExposed, prizeValue } from './prizeMap';
 import { strategyFor } from './strategy/decks';
 import { holds, matches } from './conditions';
 import { keyAttacker, keyEvolutionAllowed, keyShort, winsWith, keyEnergy } from './keyAttack';
@@ -163,6 +163,28 @@ export function growsInto(plan: DeckStrategy, name: string): { name: string; ran
     (attacker) => attacker === name || preEvolutions(attacker).includes(name),
   );
   return found ? { name: found, rank: attackerRank(plan, found)! } : null;
+}
+
+/**
+ * One of the last lines of its main attacker the deck needs (`keepsLines`), still to evolve: an N's Zorua with no more
+ * than 2 Zorua and Zoroark ex in play. It isn't given up to save `front`, unless that is of the same line itself or
+ * its Knock Out is the last Prizes the opponent needs.
+ */
+export function neededLine(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+  front: PokemonInPlay,
+): boolean {
+  const goal = growsInto(plan, pokemon.card.name);
+  if (!plan.keepsLines || goal?.rank !== 0 || goal.name === pokemon.card.name) return false;
+  const ofLine = (p: PokemonInPlay | null) =>
+    !!p && growsInto(plan, p.card.name)?.name === goal.name;
+  if (ofLine(front) || prizeValue(state, front) >= state.players[other(me)].prizes.length)
+    return false;
+  const { active, bench } = state.players[me];
+  return [active, ...bench].filter(ofLine).length <= plan.keepsLines;
 }
 
 /**

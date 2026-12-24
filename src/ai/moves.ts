@@ -59,6 +59,7 @@ import {
   boardWant,
   energyGoal,
   growsInto,
+  neededLine,
   hasEnergyToAttack,
   isDamaged,
   isLiability,
@@ -248,6 +249,7 @@ export function wantedSwap(
       // An exposed liability doesn't hand the Knock Out to one that falls as well for as many Prizes: Budew stayed
       // in front of an Energy-less Dreepy, which was Knocked Out instead, with no Itchy Pollen that turn.
       if (exposed && !trapped) {
+        if (neededLine(state, me, plan, pokemon, active)) return false;
         const survives = threatTo(state, me, pokemon) < remainingHp(pokemon, state);
         return survives || prizeValue(state, pokemon) < prizeValue(state, active);
       }

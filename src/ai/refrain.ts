@@ -1,11 +1,18 @@
 import { CARD_DB } from '../cards/data';
-import { applyAction, canAttachEnergy, canEvolve, other, type Action } from '../engine/actions';
+import {
+  applyAction,
+  canAttachEnergy,
+  canAttachTool,
+  canEvolve,
+  other,
+  type Action,
+} from '../engine/actions';
 import { remainingHp } from '../engine/damage';
 import { hasRuleBox, isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { threatCards } from './knowledge';
 import { mayEvolve } from './moves';
-import { planFor } from './plan';
+import { hasEnergyToAttack, planFor } from './plan';
 import { threatNextTurn } from './threat';
 
 /**
@@ -16,9 +23,9 @@ import { threatNextTurn } from './threat';
  * played down to it (`refrainDump`), when the cards that can go are enough. Against Mega Lopunny (300 paired games each):
  * Mega Lucario +1.3 ± 0.7, Mega Excadrill +1.3 ± 0.7, Dragapult -0.3 ± 0.3. (Also holding back a draw that would leave
  * too many cards lost: 0.0, 0.0 and -1.7 ± 1.0.)
- * shortcut: only the Active is protected (a gust onto a low-HP Benched Pokemon isn't), and only Pokemon and basic
- * Energy are played down (no Items or Tools); the hand the opponent can make the bot draw (Iono-like cards) isn't
- * counted. Upgrade if Benched Pokemon are lost to a gust and Refrain.
+ * For a deck with `playsHandDown: 'anyCard'` Stadiums, Tools, Items, Pokemon ex and then Judge go too (`dumpLine`).
+ * shortcut: only the Active is protected (a gust onto a low-HP Benched Pokemon isn't); the hand the opponent can make
+ * the bot draw (Iono-like cards) isn't counted. Upgrade if Benched Pokemon are lost to a gust and Refrain.
  */
 
 const HAND_SCALED = /for each card in your opponent's hand/i;
@@ -168,6 +175,7 @@ export function refrainDump(
   me: PlayerId,
   action: Action,
   energyTarget: (cardId: string) => 'active' | number,
+  settle: (state: GameState) => GameState | null = (at) => at,
 ): Action | null {
   if (action.type !== 'Attack' && action.type !== 'EndTurn') return null;
   if (state.phase !== 'main' || state.turn !== me || state.pendingAttach) return null;
@@ -187,7 +195,9 @@ export function refrainDump(
     return prizesLeft(applyAction(applyAction(state, move), action), me) <= prizesLeft(next, me);
   });
   if (moves.length >= excess) return moves[0];
-  if (!planFor(state, me)?.playsHandDown) return null;
+  const playsDown = planFor(state, me)?.playsHandDown;
+  if (!playsDown) return null;
+  if (playsDown === 'anyCard') return dumpLine(state, me, action, energyTarget, settle, safe);
   const more = costlyMoves(state, me);
   // (Judge alone leaves 4; the others add up.)
   const judge = more.find(({ move }) => move.type === 'UseTrainer' && CARD_DB[move.cardId].name === 'Judge');
@@ -195,4 +205,76 @@ export function refrainDump(
   if (moves.length + rest.reduce((sum, way) => sum + way.cards, 0) >= excess)
     return moves[0] ?? rest[0].move;
   return judge && judge.cards >= excess ? judge.move : null;
+}
+
+const RESHUFFLES = ['Unfair Stamp', 'Judge'];
+
+/** How many of the bot's Pokemon have the Energy to attack. */
+const readyCount = (state: GameState, me: PlayerId): number =>
+  [state.players[me].active, ...state.players[me].bench].filter(
+    (pokemon) => pokemon && hasEnergyToAttack(state, pokemon),
+  ).length;
+
+/** The other cards that can go, once `dumpMoves` has nothing left, cheapest first. */
+function moreDumps(state: GameState, me: PlayerId): Action[] {
+  const { hand, bench } = state.players[me];
+  const ids = [...new Set(hand)];
+  const has = (id: string, subtype: string) => !!CARD_DB[id].subtypes?.includes(subtype);
+  const trainer = (cardId: string): Action => ({ type: 'UseTrainer', player: me, cardId });
+  const spots: ('active' | number)[] = ['active', ...bench.map((_, index) => index)];
+  return [
+    ...ids.filter((id) => has(id, 'Stadium')).map(trainer),
+    ...ids
+      .filter((id) => has(id, 'Tool'))
+      .flatMap((cardId) =>
+        spots
+          .filter((target) => canAttachTool(state, me, cardId, target))
+          .map((target): Action => ({ type: 'AttachTool', player: me, cardId, target })),
+      ),
+    ...ids.filter((id) => has(id, 'Item') && !RESHUFFLES.includes(CARD_DB[id].name)).map(trainer),
+    ...ids
+      .filter((id) => isBasicPokemon(CARD_DB[id]) && hasRuleBox(CARD_DB[id]))
+      .sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))
+      .map((cardId): Action => ({ type: 'PlayBasicToBench', player: me, cardId })),
+    ...ids.filter((id) => RESHUFFLES.includes(CARD_DB[id].name)).map(trainer),
+  ];
+}
+
+/** The first of the moves that bring the hand down to `safe` before `action`, or null when they can't. */
+function dumpLine(
+  state: GameState,
+  me: PlayerId,
+  action: Action,
+  energyTarget: (cardId: string) => 'active' | number,
+  settle: (state: GameState) => GameState | null,
+  safe: number,
+): Action | null {
+  const then = (at: GameState) => (action.type === 'Attack' ? applyAction(at, action) : at);
+  const goal = then(state);
+  const left = (at: GameState) => at.players[other(me)].active;
+  const hurt = (at: GameState) => left(at)?.damageCounters ?? 0;
+  const keeps = (at: GameState) => {
+    if (action.type !== 'Attack') return readyCount(at, me) >= readyCount(state, me);
+    const next = then(at);
+    if (next === at || prizesLeft(next, me) > prizesLeft(goal, me)) return false;
+    return prizesLeft(next, me) < prizesLeft(goal, me) || hurt(next) >= hurt(goal);
+  };
+  let at = state;
+  let first: Action | null = null;
+  for (let step = 0; step < MOST; step++) {
+    if (then(at).players[me].hand.length <= safe) return first;
+    let found: GameState | null = null;
+    for (const move of [...dumpMoves(at, me, energyTarget), ...moreDumps(at, me)]) {
+      const played = applyAction(at, move);
+      const next = played === at ? null : settle(played);
+      if (!next || next.players[me].hand.length >= at.players[me].hand.length || !keeps(next))
+        continue;
+      found = next;
+      first ??= move;
+      break;
+    }
+    if (!found) return null;
+    at = found;
+  }
+  return null;
 }

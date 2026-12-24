@@ -16,6 +16,7 @@ import { planFor } from './plan';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
 const id = (name: string) => named(name).id;
+const KANG = 'Mega Kangaskhan ex';
 const TEAL = 'Teal Mask Ogerpon ex';
 const mon = (name: string, energy: string[] = []) => makeMon(named(name), { energyCards: energy });
 
@@ -396,6 +397,22 @@ describe('Basic Box bot', () => {
     const after = turn(state);
     expect(after.players.bot.active!.card.name).toBe("Lillie's Clefairy ex");
     expect(after.players.player.active!.damageCounters).toBeGreaterThanOrEqual(15);
+  });
+
+  it('attacks with the fresh Kangaskhan, not the one about to fall', () => {
+    const grass = id('Grass Energy');
+    let state = board(['Grass Energy']);
+    const hurt = { ...mon(KANG, [grass, grass, grass]), damageCounters: 25 };
+    state = withActive(state, 'bot', mon('Chien-Pao'));
+    state = withBench(state, 'bot', [mon('Latias ex'), hurt, mon(KANG, [grass, grass])]);
+    state = withActive(
+      state,
+      'player',
+      mon('Mega Lopunny ex', [id('Water Energy'), id('Water Energy'), id('Water Energy')]),
+    );
+    const after = turn(state);
+    expect(after.players.bot.active!.damageCounters).toBe(0);
+    expect(after.players.player.active!.damageCounters).toBeGreaterThanOrEqual(20);
   });
 
   it('attaches the other Energy from Crispin and keeps the Grass for Teal Dance', () => {
