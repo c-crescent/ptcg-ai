@@ -14,6 +14,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { bundleEntry } from './bundle.mjs';
+import { requirePlans } from './planned-decks.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -57,6 +58,7 @@ if (!existsSync(traceFile) || !existsSync(gamesFile)) {
   process.exit(1);
 }
 const [head, ...traces] = lines(traceFile);
+await requirePlans(head.deck, head.opp);
 const lost = new Set(
   lines(gamesFile)
     .filter((r) => r.won === false)

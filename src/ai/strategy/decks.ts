@@ -61,11 +61,28 @@ export const strategyFor = (deck: string): DeckStrategy | undefined =>
     ? nZoroarkAlt
     : DECK_STRATEGIES.find((strategy) => strategy.deck === deck);
 
-/** True when the deck has its own plan, not one of the empty placeholders above that play the general strategy. */
+/**
+ * True when the deck has its own plan, not one of the empty placeholders above that play the general strategy.
+ * (Not through strategyFor: that reads a switch, and self-play counts the switches read.)
+ */
 export const hasCustomPlan = (deck: string): boolean => {
-  const strategy = strategyFor(deck);
+  const strategy = DECK_STRATEGIES.find((s) => s.deck === deck);
   return (
     strategy !== undefined &&
     ((strategy.board?.length ?? 0) > 0 || (strategy.attackers?.main.length ?? 0) > 0)
   );
 };
+
+/**
+ * Owner rule: never test with a deck that has no custom AI, on either side. Everything that plays test games calls
+ * this first (the self-play functions in src/ai/tune/, and the scripts before they start). There is no way to turn
+ * it off: a deck is allowed once it has a plan in DECK_STRATEGIES.
+ */
+export function requireCustomPlans(...decks: string[]): void {
+  const without = [...new Set(decks)].filter((deck) => !hasCustomPlan(deck));
+  if (without.length > 0)
+    throw new Error(
+      `no custom AI (own bot plan in src/ai/strategy/decks.ts) for: ${without.join(', ')}. ` +
+        'Never test with such a deck, as the deck being tested or as an opponent (see CLAUDE.md).',
+    );
+}

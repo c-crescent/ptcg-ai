@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import { describe, it } from '../../testGroup';
 import { AT_LOAD, exp, forgetLoadReads, setSwitches } from '../exp';
-import { strategyFor } from '../strategy/decks';
+import { DECK_STRATEGIES, hasCustomPlan, strategyFor } from '../strategy/decks';
 import { divergesAt, playTraced } from './record';
 
 /** A switch of the test's own: on, the Lopunny deck's rule for Run Away Draw is off. (Not a literal, so the GUI skips it.) */
@@ -45,5 +45,20 @@ describe('self-play skips and replays what a switch cannot change', () => {
     const base = playWith([], 1);
     expect(divergesAt(base.trace, ['noSuchSwitch'])).toBe(Infinity);
     expect(playWith(['noSuchSwitch'], 1).rec).toEqual(base.rec);
+  });
+});
+
+describe('self-play refuses a deck without custom AI (owner rule)', () => {
+  it('on either side, and names the deck', () => {
+    const plan = { deck: 'No Plan', board: [], attackers: { main: [], secondary: [] } };
+    DECK_STRATEGIES.push(plan); // an empty placeholder, as in decks.ts
+    try {
+      expect(hasCustomPlan('No Plan')).toBe(false);
+      expect(() => playTraced('No Plan', 'Mega Lucario', 0, 1000)).toThrow(/no custom AI.*No Plan/);
+      expect(() => playTraced('Mega Lucario', 'No Plan', 0, 1000)).toThrow(/no custom AI.*No Plan/);
+    } finally {
+      DECK_STRATEGIES.pop();
+    }
+    expect(() => playTraced('Mega Lucario', 'Not A Deck', 0, 1000)).toThrow(/no custom AI.*Not A Deck/);
   });
 });

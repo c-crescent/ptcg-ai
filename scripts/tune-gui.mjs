@@ -5,7 +5,7 @@
 //      node scripts/tune-gui.mjs          then open http://localhost:5179
 //
 //  The options are read from the code each time the page loads:
-//    - decks from src/opponents/decks/*.txt (decks without their own bot plan are marked)
+//    - decks from src/opponents/decks/*.txt (decks without their own bot plan can't be picked)
 //    - switches from every exp('name') in src/ (see src/ai/exp.ts), with the file and line they are in
 //  A run logs to .tune/auto.log. Closing the page does not stop it (open the page again to see how it is going),
 //  but stopping this server does:
@@ -26,6 +26,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, relative } from 'node:path';
+import { deckPlans } from './planned-decks.mjs';
 
 const PORT = Number(process.env.PORT ?? 5179);
 const LOG = '.tune/auto.log';
@@ -44,20 +45,14 @@ function sourceFiles(dir) {
   });
 }
 
-/** The decks, and whether each has its own bot plan (an inline empty placeholder in decks.ts means it doesn't). */
-function readDecks() {
-  const registry = readFileSync('src/ai/strategy/decks.ts', 'utf8');
+/** The decks, and whether each has its own bot plan. */
+async function readDecks() {
+  const { hasCustomPlan } = await deckPlans();
   return readdirSync('src/opponents/decks')
     .filter((name) => name.endsWith('.txt'))
     .map((name) => name.slice(0, -4))
     .sort()
-    .map((name) => {
-      const quoted = name.includes("'") ? `"${name}"` : `'${name}'`;
-      const placeholder = new RegExp(
-        `deck: ${quoted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')},\\s*board: \\[\\]`,
-      );
-      return { name, custom: !placeholder.test(registry) };
-    });
+    .map((name) => ({ name, custom: hasCustomPlan(name) }));
 }
 
 /** Every experiment switch: its name, where it is, the line around it, and the deck of the file it is in. */
@@ -145,8 +140,9 @@ function runningPid() {
 }
 
 /** Checks what the page sent and turns it into auto-tune settings, or throws with the reason. */
-function validate(body) {
-  const decks = readDecks().map((d) => d.name);
+async function validate(body) {
+  // (Only decks with their own bot plan: auto-tune refuses the others.)
+  const decks = (await readDecks()).filter((d) => d.custom).map((d) => d.name);
   const switchList = /^[A-Za-z0-9_]+(,[A-Za-z0-9_]+)*$/;
   const number = (value, min, max, what) => {
     const n = Number(value);
@@ -154,7 +150,7 @@ function validate(body) {
       throw new Error(`${what} must be between ${min} and ${max}`);
     return n;
   };
-  if (!decks.includes(body.deck)) throw new Error('Pick a deck');
+  if (!decks.includes(body.deck)) throw new Error('Pick a deck that has its own bot plan');
   const opponents = (body.opponents ?? []).filter((o) => decks.includes(o));
   if (opponents.length === 0) throw new Error('Pick at least one opponent');
   const variants = [
@@ -329,7 +325,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/') return send(res, 200, PAGE, 'text/html; charset=utf-8');
     if (url.pathname === '/api/options')
       return send(res, 200, {
-        decks: readDecks(),
+        decks: await readDecks(),
         switches: readSwitches(),
         defaults: readDefaults(),
       });
@@ -343,7 +339,7 @@ const server = createServer(async (req, res) => {
       return send(res, 200, { name, text: readFileSync(join('.tune', name), 'utf8') });
     }
     if (url.pathname === '/api/start' && req.method === 'POST') {
-      start(validate(await readBody(req)));
+      start(await validate(await readBody(req)));
       return send(res, 200, { ok: true });
     }
     if (url.pathname === '/api/stop' && req.method === 'POST') {
@@ -551,8 +547,8 @@ const MODES = { off:'Off', try:'Try', on:'Always on' };
 function renderOpponents(selected) {
   const deck = $('deck').value;
   $('opponents').innerHTML = options.decks.filter((d) => d.name !== deck).map((d) =>
-    '<label class="' + (d.custom ? '' : 'muted') + '" title="' + (d.custom ? '' : 'No bot plan of its own') + '"><input type="checkbox" value="' + esc(d.name) + '"' +
-    (selected.includes(d.name) ? ' checked' : '') + '> ' + esc(d.name) + '</label>').join('');
+    '<label class="' + (d.custom ? '' : 'muted') + '" title="' + (d.custom ? '' : 'No bot plan of its own, so it is never tested') + '"><input type="checkbox" value="' + esc(d.name) + '"' +
+    (!d.custom ? ' disabled' : selected.includes(d.name) ? ' checked' : '') + '> ' + esc(d.name) + '</label>').join('');
 }
 const planOpponents = () => options.decks.filter((x) => x.custom && x.name !== $('deck').value).map((x) => x.name);
 
@@ -609,8 +605,8 @@ async function init() {
   if (s) mode = Object.fromEntries(Object.entries(s.mode || {}).filter(([k]) => known.has(k)));
   else { d.variants.forEach((v) => known.has(v) && (mode[v] = 'try')); d.alwaysOn.forEach((v) => (mode[v] = 'on')); }
 
-  $('deck').innerHTML = options.decks.map((x) => '<option' + (x.custom ? '' : ' class="muted"') + '>' + esc(x.name) + '</option>').join('');
-  $('deck').value = s?.deck ?? d.deck;
+  $('deck').innerHTML = options.decks.map((x) => '<option' + (x.custom ? '' : ' class="muted" disabled') + '>' + esc(x.name) + '</option>').join('');
+  $('deck').value = options.decks.some((x) => x.custom && x.name === s?.deck) ? s.deck : d.deck;
   $('games').value = s?.games ?? d.games;
   $('confidence').value = s?.confidence ?? d.confidence;
   $('threads').value = s?.threads ?? d.threads;

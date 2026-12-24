@@ -18,7 +18,7 @@ const SETTINGS = {
   // The deck whose bot you are tuning.
   deck: 'Alakazam Dudunsparce',
 
-  // The decks it plays against. Only decks with their own bot plan give meaningful results.
+  // The decks it plays against. Only decks with their own bot plan: the run refuses any other.
   opponents: ['Mega Excadrill', 'Mega Lucario', 'Dragapult', 'N Zoroark'],
 
   // The switches to try. Each entry is one variant; put several switches in one entry to try them together,
@@ -54,6 +54,9 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { commonSeeds, loadRun, paired } from './paired.mjs';
+import { requirePlans } from './planned-decks.mjs';
+
+await requirePlans(SETTINGS.deck, ...SETTINGS.opponents);
 
 // Emergency brake: started by the GUI, stop when the GUI server is gone (even if it was killed with no chance to
 // clean up). Kills this run's whole process group: this script, tune-par and its game workers.

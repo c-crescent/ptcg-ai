@@ -10,6 +10,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { commonSeeds, loadRun, paired, verdict } from './paired.mjs';
+import { requirePlans } from './planned-decks.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -25,6 +26,7 @@ const ref = opt('base', 'HEAD');
 const label = opt('label', `cand-${Date.now()}`);
 const screenOnly = args.includes('--screen-only');
 const SEED = 1000;
+await requirePlans(deck, target, ...opps);
 
 const root = resolve('.');
 const commit = execFileSync('git', ['rev-parse', '--short', ref], { encoding: 'utf8' }).trim();

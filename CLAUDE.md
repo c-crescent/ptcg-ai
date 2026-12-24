@@ -50,6 +50,12 @@ Pokémon TCG game in the browser, with a rules engine and bot opponents.
 - New effects need tests next to them (`effects.test.ts` and similar), built with the helpers in `engine/testUtils.ts`.
 - Keep the test count low. Test files import `describe` and `it` from `src/testGroup.ts`, which runs all the `it`s of a `describe` as one test (a failure names the check). For a table of cards use `eachRow(rows, body)` from `src/eachRow.ts` inside one `it`, not `it.each`. A `describe` that needs `beforeEach`/`afterEach` keeps vitest's own `describe`/`it`. Whole bot-vs-bot games are the slow part: add a game only when a new case needs it.
 
+## Never test with a deck that has no custom AI
+
+Owner rule, repeated many times: never play test games with a deck that has no custom AI (its own bot plan), neither as the deck being tested nor as an opponent. It covers every batch of bot games: tuning, matchup checks, standings, round robins, smoke checks of a switch. "All decks" means all decks with a plan. Leave the others out before you start, and don't list them in results.
+
+`hasCustomPlan` in `src/ai/strategy/decks.ts` says which decks have one (on 2026-12-24 all but Mega Garchomp Z). `tune-par.mjs`, `auto-tune.mjs`, `screen.mjs`, `audit.mjs`, `oracle.mjs`, the tune GUI and the self-play code itself (`playTraced`) refuse a deck without one. Don't work around the refusal, and call `requirePlans` (`scripts/planned-decks.mjs`) or `requireCustomPlans` first in any new script that plays bot games. The legality tests in `npm test` are the one exception: they play every deck to check that the engine accepts the bot's moves, not to measure anything.
+
 ## Experiment switches (for the tune GUI)
 
 **The owner runs the tuning; agents manage the switches.** The owner runs self-play with `npm run tune-gui`, which lists every `exp('name')` call in `src/` as a switch they can try. Agents don't start tuning runs (`tune-gui`, `auto-tune.mjs`, `screen.mjs`, or `tune-par.mjs` / `compare-par.mjs` beyond the 20-game smoke check in the `exp-switches` skill) unless the owner asks for one in that conversation. They use a lot of CPU and the owner reads the results in the GUI.

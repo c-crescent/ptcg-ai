@@ -26,6 +26,6 @@ A win rate gap against real play means the bot is misplaying. Big batches only s
 - Pricing an idea stays within the small batch: replay the same 20–40 games, same seeds, with the idea behind a temporary switch (`PAR_SIDE=subject`), then `scripts/audit.mjs` on that run. An idea that changes too few plays there to tell is judged on the board. If more games are needed, ask first, with the number of games and the minutes.
 - Opponents: the ones the owner named, and only those. When the owner names none, the baseline AIs, Mega Lucario and Mega Excadrill (same rule as CLAUDE.md). Batches are 300 games, never 1000 unless named.
 - A misplay you can see in a game gets fixed directly. Use exp switches (the `exp-switches` skill) only for choices whose value is unclear.
-- Test only decks with their own bot plan.
+- Never test with a deck that has no custom AI (its own bot plan), on either side (owner rule, see CLAUDE.md). The scripts refuse it; leave it out instead of working around that.
 
 Worked example: `n-zoroark.md`, "Game-by-game fixes vs Dragapult": 50.0% → 54.3% from three misplays found in 40 games.

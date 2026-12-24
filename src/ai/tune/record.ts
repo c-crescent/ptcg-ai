@@ -6,6 +6,7 @@ import type { GameState, PlayerId } from '../../engine/types';
 import { OPPONENT_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, chooseSetupAction } from '../bot';
 import { AT_LOAD, beginReads, endReads, muteSwitches, readingMove } from '../exp';
+import { requireCustomPlans } from '../strategy/decks';
 import { keepWhy, takeWhy } from '../why';
 import { env } from './env';
 
@@ -98,6 +99,7 @@ export function playTraced(
   baseSeed: number,
   replay?: { trace: Trace; liveFrom: number },
 ): { rec: Record_; trace: Trace } {
+  requireCustomPlans(subject, opponent);
   const first = index % 2 === 0;
   const seat: PlayerId = (index >> 1) % 2 === 0 ? 'player' : 'bot';
   const other: PlayerId = seat === 'player' ? 'bot' : 'player';

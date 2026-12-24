@@ -2,6 +2,7 @@
 // that each take the next game as they finish one.
 //   node scripts/tune-par.mjs [n=1000] [seed=1000] [jobs=4] [label]
 // Env passes through (EXP=... for experiment switches, PAR_DECK / PAR_OPP for the decks).
+// Both decks must have a bot plan of their own (planned-decks.mjs); otherwise it refuses to play.
 // Writes every game to .tune/<label>.jsonl, its moves, switch reads and why the bot made each move (src/ai/why.ts;
 // WHY=0 leaves the reasons out) to .tune/<label>.trace.jsonl, and prints a summary. scripts/tune-digest.mjs reads them.
 // PAR_SIDE=subject: the switches are on for the PAR_DECK side only (scripts/audit.mjs needs it; a mirror match then
@@ -25,6 +26,7 @@ import {
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
+import { requirePlans } from './planned-decks.mjs';
 
 const [n = 1000, seed = 1000, jobs = 4, label = `run-${Date.now()}`] = process.argv.slice(2);
 const N = Number(n);
@@ -32,6 +34,7 @@ const N = Number(n);
 const J = Math.min(10, Math.max(1, Number(jobs)));
 const subject = process.env.PAR_DECK ?? 'Dragapult';
 const opponent = process.env.PAR_OPP ?? 'Mega Lucario';
+await requirePlans(subject, opponent);
 
 /** The newest modification time under these paths (the sources the build is made from). */
 function newest(paths) {

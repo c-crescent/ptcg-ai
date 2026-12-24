@@ -1,7 +1,7 @@
 import { applyAction, createInitialState } from '../../engine/actions';
 import type { GameState, PlayerId } from '../../engine/types';
 import { OPPONENT_DECKS } from '../../opponents';
-import { DECK_STRATEGIES } from '../strategy/decks';
+import { hasCustomPlan } from '../strategy/decks';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
 import { features } from '../evalModel';
 
@@ -19,8 +19,7 @@ const PLANNED = [
   'N Zoroark',
 ];
 export const MATCHUPS = PLANNED.flatMap((a) => PLANNED.map((b) => [a, b] as const)).filter(
-  ([a, b]) =>
-    DECK_STRATEGIES.some((d) => d.deck === a) && DECK_STRATEGIES.some((d) => d.deck === b),
+  ([a, b]) => hasCustomPlan(a) && hasCustomPlan(b),
 );
 
 export interface Sample {

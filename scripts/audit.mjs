@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 import { bundleEntry } from './bundle.mjs';
+import { requirePlans } from './planned-decks.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -33,6 +34,7 @@ const runs = labels.map((label) => {
     console.error(`${label}: played without PAR_SIDE=subject, so the total is only a rough guide`);
   return { label, head, traces };
 });
+await requirePlans(...runs.flatMap(({ head }) => [head.deck, head.opp]));
 
 async function audit({ label, head, traces }) {
   const todo = traces.map(({ i, moves }) => ({ index: i, moves }));
