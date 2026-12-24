@@ -14,7 +14,7 @@ import {
 import type { GameState, PokemonInPlay } from '../engine/types';
 import { OPPONENT_DECKS } from '../opponents';
 import { chooseAction } from './bot';
-import { refrainDump, safeHand } from './refrain';
+import { refrainDump, roomInHand, safeHand } from './refrain';
 
 const WATER = basicEnergyOf('Water')!.id;
 const id = (name: string) => cardNamed(name).id;
@@ -74,5 +74,26 @@ describe('Playing around Resentful Refrain', () => {
     expect(refrainDump(stuck, 'bot', END, toActive)).toBeNull();
     // No hand attack in their list.
     expect(refrainDump(noFroslass(riolu(), hand), 'bot', END, toActive)).toBeNull();
+  });
+
+  it("plays Mega Rayquaza's hand down with Judge, and searches no more than is safe", () => {
+    const boss = id("Boss's Orders");
+    const kangaskhan = () => makeMon(cardNamed('Mega Kangaskhan ex'));
+    const rayquaza = (hand: string[]): GameState => ({
+      ...board(kangaskhan(), hand),
+      deckNames: { bot: 'Mega Rayquaza' },
+    });
+    // 300 HP: five cards are 250, six are 300.
+    expect(safeHand(rayquaza([]), 'bot', kangaskhan())).toBe(5);
+    const full = [id('Judge'), ...Array<string>(8).fill(boss)];
+    expect(refrainDump(rayquaza(full), 'bot', END, toActive)).toMatchObject({
+      cardId: id('Judge'),
+    });
+    // Not for a deck without `playsHandDown`.
+    expect(refrainDump(board(kangaskhan(), full), 'bot', END, toActive)).toBeNull();
+    // Talon Hunt's search: one more card fits, or it no longer matters.
+    expect(roomInHand(rayquaza(Array<string>(4).fill(boss)), 'bot')).toBe(1);
+    expect(roomInHand(rayquaza(full), 'bot')).toBeNull();
+    expect(roomInHand(noFroslass(kangaskhan(), [boss]), 'bot')).toBeNull();
   });
 });

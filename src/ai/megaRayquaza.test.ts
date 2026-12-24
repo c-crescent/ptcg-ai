@@ -213,4 +213,16 @@ describe('Mega Rayquaza bot', () => {
     expect(moves).toContain('attached Fire Energy to');
     expect(moves).not.toContain('attached 1 Fire Energy'); // Golden Flame
   });
+
+  it('benches Latias ex so that a charged Talonflame ex comes up for the Knock Out', () => {
+    let state = withActive(board([id('Latias ex')]), 'bot', mon('Fezandipiti ex'));
+    state = withBench(state, 'bot', [
+      mon('Talonflame ex', [FIRE, FIRE]),
+      mon('Mega Kangaskhan ex'),
+    ]);
+    state = withActive(state, 'player', mon('Meowth ex'));
+    const { log } = turn(state);
+    expect(log).toContain('retreated to Talonflame ex');
+    expect(log).toContain('Talon Hunt');
+  });
 });

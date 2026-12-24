@@ -623,6 +623,11 @@ export interface DeckStrategy {
    * Active as it stands does little (see `hitLine` in koPlan.ts). For an `energyForKnockOut` deck.
    */
   hitLine?: boolean;
+  /**
+   * Against a hand attack (Resentful Refrain) the hand is played down with more than free moves: Golden Flame, Blowtorch,
+   * Ultra Ball, Judge (see `refrainDump`).
+   */
+  playsHandDown?: boolean;
   /** The Knock Out search also plays Energy Switch. */
   switchForKnockOut?: boolean;
   /**

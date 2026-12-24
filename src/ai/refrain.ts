@@ -118,6 +118,44 @@ export function dumpMoves(
   return moves;
 }
 
+/**
+ * For a `playsHandDown` deck, more ways to a smaller hand, each with the cards it takes out: Golden Flame's Fire, Blowtorch
+ * and Ultra Ball with what they discard, then Judge, which leaves 4. None of them touches the attack.
+ */
+function costlyMoves(state: GameState, me: PlayerId): { move: Action; cards: number }[] {
+  const { hand, active, bench, deck } = state.players[me];
+  const found: { move: Action; cards: number }[] = [];
+  const add = (move: Action, cards: number) => {
+    if (cards > 0 && applyAction(state, move) !== state) found.push({ move, cards });
+  };
+  const fires = hand.filter((id) => CARD_DB[id].name === 'Fire Energy').length;
+  [active, ...bench].forEach((pokemon, at) => {
+    const abilityIndex = pokemon?.card.abilities?.findIndex((a) => a.name === 'Golden Flame') ?? -1;
+    if (abilityIndex < 0 || !state.turnFlags.energyAttached) return;
+    const target = at === 0 ? 'active' : at - 1;
+    add({ type: 'UseAbility', player: me, target, abilityIndex }, Math.min(2, fires));
+  });
+  const play = (name: string, cards: number) => {
+    const cardId = hand.find((id) => CARD_DB[id].name === name);
+    if (cardId) add({ type: 'UseTrainer', player: me, cardId }, cards);
+  };
+  play('Blowtorch', 2);
+  play('Ultra Ball', deck.length > 0 ? 2 : 0);
+  play('Judge', hand.length - 1 - 4);
+  return found;
+}
+
+/**
+ * How many cards an attack's search (Talon Hunt) may take without the Active falling to their hand attack for them, or
+ * null when it doesn't matter.
+ */
+export function roomInHand(state: GameState, me: PlayerId): number | null {
+  const { active, hand } = state.players[me];
+  if (!active || !handPunished(state, me)) return null;
+  const safe = safeHand({ ...state, pendingSearch: null, playZone: null }, me, active);
+  return safe === null || hand.length > safe ? null : safe - hand.length;
+}
+
 const prizesLeft = (state: GameState, me: PlayerId) => state.players[other(me)].prizes.length;
 
 /**
@@ -148,6 +186,13 @@ export function refrainDump(
     if (move.type === 'Evolve' && move.target === 'active') return false;
     return prizesLeft(applyAction(applyAction(state, move), action), me) <= prizesLeft(next, me);
   });
-  if (moves.length < excess) return null;
-  return moves[0];
+  if (moves.length >= excess) return moves[0];
+  if (!planFor(state, me)?.playsHandDown) return null;
+  const more = costlyMoves(state, me);
+  // (Judge alone leaves 4; the others add up.)
+  const judge = more.find(({ move }) => move.type === 'UseTrainer' && CARD_DB[move.cardId].name === 'Judge');
+  const rest = more.filter((way) => way !== judge);
+  if (moves.length + rest.reduce((sum, way) => sum + way.cards, 0) >= excess)
+    return moves[0] ?? rest[0].move;
+  return judge && judge.cards >= excess ? judge.move : null;
 }

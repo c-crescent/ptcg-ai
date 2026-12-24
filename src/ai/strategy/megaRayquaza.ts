@@ -58,6 +58,8 @@ const ultraBallUseful: Condition = {
         { supporterPlayed: false },
         { count: { kind: 'Supporter' }, in: 'hand', max: 0 },
         missing('Meowth ex'),
+        // (Last-Ditch Catch is off under Team Rocket's Watchtower.)
+        { not: { stadium: "Team Rocket's Watchtower" } },
       ],
     },
   ],
@@ -110,6 +112,15 @@ export const megaRayquaza: DeckStrategy = {
   ],
   energySwitch: true,
   energyForKnockOut: true,
+  hitLine: true,
+  switchForKnockOut: true,
+  playsHandDown: true,
+  // Latias ex benched for its free retreat, so a charged attacker behind a stuck Active comes up.
+  benchForKnockOut: {
+    cards: ['Latias ex'],
+    when: { count: 'Latias ex', in: 'play', max: 0 },
+    minPrizes: 1,
+  },
   drawer: 'Mega Kangaskhan ex',
   uses: [
     {
@@ -203,6 +214,8 @@ export const megaRayquaza: DeckStrategy = {
       { card: 'Talonflame ex', upTo: 0, when: { count: 'Talonflame ex', in: 'bench' } },
       // The user: the missing Pokemon (Rayquaza), not Meowth ex.
       { card: 'Meowth ex', from: ['Talon Hunt'], upTo: 0 },
+      // (No Last-Ditch Catch under Team Rocket's Watchtower.)
+      { card: 'Meowth ex', upTo: 0, when: { stadium: "Team Rocket's Watchtower" } },
     ],
     keep: [{ card: 'Mega Rayquaza ex' }, { card: 'Fire Energy' }],
     discard: [

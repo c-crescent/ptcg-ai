@@ -94,6 +94,42 @@ Tried, with the 40-game results (Lucario / Excadrill, won→lost and lost→won)
 | A free retreater (Talonflame ex) may be promoted without Energy                                                                                                                                                 | no result changed; audit before 5d6dfa7: 0.0 ± 0.4 / -0.6 ± 0.4  | no                |
 | Ultra Ball gives up any card when no Mega is in play or in hand                                                                                                                                                 | no game changed                                                  | no                |
 
+## Game-by-game tuning vs its five worst matchups (2026-12-24)
+
+Base 26d2597, self-play without the reply look-ahead, so the gain can be smaller live. 40 games per opponent read, then one
+paired 300-game batch with all the kept changes together (seeds 1000+). The usual loss was a turn without an attack: the
+retreat was spent, or the Energy placed, before the attacker was ready.
+
+| Opponent           | Before | After | Paired difference            | won→lost / lost→won |
+| ------------------ | ------ | ----- | ---------------------------- | ------------------- |
+| Mega Sharpedo      | 28.3   | 33.3  | +5.0 ± 2.1 (better)          | 13 / 28             |
+| Starmie Froslass   | 35.7   | 45.3  | +9.7 ± 2.9 (better)          | 24 / 53             |
+| Hydrapple Meganium | 40.7   | 46.0  | +5.3 ± 2.0 (better)          | 10 / 26             |
+| Mega Lopunny       | 30.0   | 39.3  | +9.3 ± 2.7 (better)          | 19 / 47             |
+| N Zoroark          | 42.0   | 42.7  | +0.7 ± 2.4 (no clear change) | 24 / 26             |
+
+N Zoroark's own tuning (f4728d4) came after this batch and isn't in it. Other decks touched by the shared code, 40 paired
+games each: Basic Box 0.0 ± 3.6 vs Mega Lucario (1/1) and 0.0 vs Mega Excadrill (0/0); Slowking 0.0 (0/0) and +2.5 ± 2.5 (0/1).
+
+Tried, with the 40-game results (Sharpedo sh, Starmie sf, Hydrapple hy, Lopunny lo, N Zoroark nz; won→lost/lost→won):
+
+| Idea | Result | Kept |
+| --- | --- | --- |
+| `hitLine`: with no Knock Out, Energy and a retreat are planned into the biggest hit | sh +2.5 (0/1), sf +7.5 ± 5.5 (1/4), hy -5.0 ± 3.5 (2/0), lo -5.0 ± 6.1 (4/2), nz +2.5 (1/2) | yes, with the next row |
+| `switchForKnockOut`: Energy Switch counts in those lines. Priced on top of `hitLine` | sh +5.0 ± 3.5 (0/2), sf +2.5 ± 7.6 (4/5), hy -2.5 ± 4.4 (2/1), lo +12.5 ± 8.2 (3/8) | yes |
+| Those two, plus the next four rows, together | sh +7.5 ± 4.2 (0/3), sf +7.5 ± 7.5 (3/6), hy +2.5 ± 2.5 (0/1), lo +12.5 ± 8.9 (4/9), nz +10.0 ± 6.0 (1/5) | yes |
+| Kangaskhan steps aside for a Pokemon that can't attack only as the turn's last move (`planRetreat`, shared: decks with a `drawer`) | in the row above; puzzle `ray-nz-run-errand-then-talonflame` | yes |
+| ... and stays Active when its own attack does 150 or more | in the row above; puzzle `ray-sharpedo-charged-kangaskhan-stays` | yes |
+| Energy Switch never takes Energy off an Active that Knocks Out with it (shared: decks with `energySwitch`) | alone, no result changed; puzzle `ray-starmie-energy-switch-keeps-the-knock-out` | yes: a bug |
+| No Meowth ex searched under Team Rocket's Watchtower, which switches off Last-Ditch Catch | in the row above; puzzle `ray-sharpedo-no-meowth-under-watchtower` | yes: a bug |
+| With no attacker in play, the spare Energy waits for the search that can bring one (Cyrano). Shared: decks with `manualAttach.spare` | sh 0 (0/0), sf +5.0 ± 3.5 (0/2), hy +2.5 ± 2.5 (0/1), lo 0.0 ± 3.6 (1/1), nz 0 | yes; puzzle `ray-lopunny-energy-waits-for-cyrano` |
+| ... and for a hand shuffle too | sf +2.5 ± 6.7 (3/4), hy 0.0 ± 3.6 (1/1), lo -5.0 ± 5.0 (3/1) | no: the shuffle takes the Energy |
+| Under Resentful Refrain, Golden Flame, Blowtorch, Ultra Ball and Judge play the hand down, and Talon Hunt takes fewer cards (`playsHandDown`) | sf +5.0 ± 6.1 (2/4), lo 0.0 ± 3.6 (1/1), others no change | yes: 78 of 89 Refrains read were Knock Outs |
+| Latias ex benched for a Knock Out that needs the free retreat (`benchForKnockOut`, 1 Prize is enough) | 11 of 200 games changed, no result | yes: the right play |
+| ... and for a big hit without a Knock Out | no result changed (measured with the row above) | no |
+| No Boss's Orders past an Active that threatens a Knock Out, for the same Prizes (shared `chooseRoute`) | no game changed | no |
+| Ethan's Ho-Oh ex as main attacker against Fire-weak Hydrapple Meganium (Shining Feathers does 320) | hy -10.0 ± 7.8 (7/3) | no: its 4 Fire come too late |
+
 ## Not built
 
 - Tranquility only heals the Active: it doesn't retreat into a hurt Benched Pokémon first.

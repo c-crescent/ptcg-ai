@@ -70,7 +70,7 @@ import {
 } from './handAttack';
 import { oneShotNext, savedByHealing, threatNextTurn, threatTo } from './threat';
 import { idleEnergy, plainAttachment } from './idleEnergy';
-import { refrainDump } from './refrain';
+import { refrainDump, roomInHand } from './refrain';
 import { isSneakDeck, sneakChoice, sneakPromotion, sneakSearch, sneakStep } from './sneak';
 import { isWallDeck, wallChoice, wallHeld, wallPromotion, wallSearch, wallStep } from './wall';
 import { remainingHp } from '../engine/damage';
@@ -1032,8 +1032,15 @@ export function chooseSearchAction(
         .join(', ')}` +
       (skipped.length ? ` | passed: ${skipped.join('; ')}` : ''),
   );
+  // An attack's own search (Talon Hunt) leaves the hand small enough for the Active to live through their hand attack.
+  const room =
+    plan?.playsHandDown && toHand && min === 0 && ATTACK_SEARCHES.has(search.source) ? roomInHand(state, me) : null;
+  if (room !== null && room < picks.length) picks.length = room;
   return { type: 'ResolveSearch', player: me, picks };
 }
+
+/** Attacks whose search ends the turn. */
+const ATTACK_SEARCHES = new Set(['Talon Hunt']);
 
 /** Energy in hand that the turn's manual attachment can still add, while an effect (Crispin) attaches another. */
 const spareEnergy = (state: GameState, me: PlayerId): string[] =>
@@ -2893,8 +2900,21 @@ function drawsOut(state: GameState, me: PlayerId): Action | null {
   return found ? found.action : null;
 }
 
-/** A retreat the plan calls for (see `wantedSwap`). */
-function planRetreat(state: GameState, me: PlayerId): Action | null {
+/** An attack of the `drawer` worth staying Active for. */
+const DRAWER_HIT = 150;
+
+/** The most damage an attack of the Active does as things stand. */
+const hitsFor = (state: GameState, me: PlayerId): number =>
+  Math.max(0, ...usableAttacks(state, me).map((entry) => attackOutcome(state, me, entry).damage));
+
+/** Whether this Benched Pokemon can attack once a retreat brings it up. */
+function attacksOnceUp(state: GameState, me: PlayerId, benchIndex: number): boolean {
+  const up = applyAction(state, { type: 'Retreat', player: me, benchIndex });
+  return up !== state && usableAttacks(up, me).length > 0;
+}
+
+/** A retreat the plan calls for (see `wantedSwap`). `late`: as the turn's last move. */
+function planRetreat(state: GameState, me: PlayerId, late = false): Action | null {
   const plan = planFor(state, me);
   if (!plan) return null;
   // Not on the first turn of the game, except to lead with the early Pokemon (Budew), even before it can attack.
@@ -2917,6 +2937,12 @@ function planRetreat(state: GameState, me: PlayerId): Action | null {
   }
   const benchIndex = wantedSwap(state, me, plan);
   if (benchIndex === null) return null;
+  const idleSwapIn =
+    active!.card.name === plan.drawer && !attacksOnceUp(state, me, benchIndex);
+  // The drawer steps aside for a Pokemon with no attack only as the turn's last move, so that an attacker readied later
+  // (Crispin, Energy Switch, a Talonflame ex found) still has the retreat, and not at all while it hits hard itself.
+  // (Mega Rayquaza vs N Zoroark game 5, turn 10; vs Mega Sharpedo game 0, turn 7.)
+  if (idleSwapIn && (!late || hitsFor(state, me) >= DRAWER_HIT)) return null;
   // Not ahead of the Supporter that brings the key attack this turn (Crispin): with its Energy on, the swap is
   // into the key attacker (game dpz-base 50, turn 5: Budew went into Munkidori, then Crispin gave the Benched
   // Dragapult ex its Fire and Psychic, and nothing could come up to Phantom Dive).
@@ -3854,10 +3880,20 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const ready = readyBeforeDraw(state, me, plan);
     if (ready) return because('ready an attacker before the draw (readyBeforeDraw)', ready);
   }
-  const early =
+  const soon =
     attachNow && !benchBasic
       ? attachment('turn')
       : digAttachment(state, me, plan, benchBasic ? 'basic' : 'turn');
+  // With no attacker in play, the plan's spare Energy waits for the search that can bring one (Cyrano finds Talonflame ex).
+  // It goes on before a hand shuffle all the same: the shuffle would take it.
+  const waits =
+    !!soon &&
+    attachRule === 'plan manualAttach' &&
+    !set &&
+    !!plan &&
+    !(next && purposesOf(next).includes('shuffleDraw')) &&
+    ![active, ...player.bench].some((p) => p && attackerRank(plan, p.card.name) !== null);
+  const early = waits ? null : soon;
   if (early) return because(`attach early (${attachRule || 'Enriching dig'})`, early);
 
   if (benchBasic)
@@ -3943,6 +3979,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // (Hiding first: it goes behind a 1-Prize Pokemon, where the drawer might step aside for a 2-Prize one.)
   const hide = plan ? hideDamaged(state, me, plan) : null;
   if (hide) return because('hide the Active behind a 1-Prize one (hideDamaged)', beforeLeaving(state, me, hide));
+
+  const leaving = set || holding || over === true ? null : planRetreat(state, me, true);
+  if (leaving) return because('retreat last (planRetreat)', beforeLeaving(state, me, leaving));
 
   const out = plan ? drawerLeaves(state, me, plan) : null;
   if (out) return because('drawer leaves (drawerLeaves)', out);
@@ -4228,6 +4267,8 @@ export function energySwitchMove(state: GameState, me: PlayerId, plan: DeckStrat
       if (attackerRank(plan, from.pokemon.card.name) !== null) {
         if (hasEnergyToAttack(state, from.pokemon)) continue;
       }
+      // (Nor off an Active that Knocks Out with it now: a Kangaskhan ex lost its attack on a gusted Meowth ex.)
+      if (from.slot === 'active' && knockOutNow({ ...state, pendingChoice: null }, me)) continue;
       const index = from.pokemon.energyCards.findIndex(
         (id) => short(to.pokemon, [...now, ...energyFrom(state, to.pokemon, id)]) < missing,
       );
