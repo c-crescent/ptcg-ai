@@ -9,7 +9,8 @@ work is tracked in `docs/ai/`. Drop an item when it ships (the changelog keeps i
 2. **Match history and win rates.** Finished games are only kept when their log is exported by hand. Keep them all, with the
    record by deck, by matchup and by going first or second, and every game ready to replay.
 3. **A tournament closer to a real one.** Swiss rounds with a top cut, a round clock with three extra turns, ties, a concede
-   button, and opponents drawn by how often each deck is really played.
+   button, and opponents drawn by how often each deck is really played. Deck lists are open both ways, as at real major events
+   (owner, 2026-12-24): the bot already knows the player's, and the player gets a button to see the opponent's.
 
 1 and 2 share the saved recording of a game, so 1 comes first.
 
