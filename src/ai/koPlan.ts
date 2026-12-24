@@ -1655,21 +1655,25 @@ function adrenaOnActive(state: GameState, me: PlayerId, use: Action): GameState 
   const asked = after(state, use);
   if (!asked?.pendingChoice) return null;
   const side = asked.players[me];
-  const sources = asked.pendingChoice.options;
   const plan = planFor(state, me);
-  const pokemonOf = (o: (typeof sources)[number]) =>
-    o.kind === 'pokemon' ? (o.slot === 'active' ? side.active : side.bench[o.slot]) : null;
-  // (By what it can move, then the most damaged.)
-  const damage = (o: (typeof sources)[number]) => {
-    const pokemon = pokemonOf(o);
-    return pokemon ? movableCounters(plan, pokemon) * 100 + pokemon.damageCounters : -1;
-  };
+  const { handler, options, data } = asked.pendingChoice;
+  const at = (slot: 'active' | number) => (slot === 'active' ? side.active : side.bench[slot]);
   let next: GameState | null = asked;
-  const source = sources.reduce((best, o, i) => (damage(o) > damage(sources[best]) ? i : best), 0);
-  const from = pokemonOf(sources[source]);
+  // (With one damaged Pokemon the source is not asked for.)
+  let from = handler === 'adrenaTarget' ? at(data?.slot as 'active' | number) : null;
+  if (handler === 'adrenaSource') {
+    // By what it can move, then the most damaged.
+    const damage = (o: (typeof options)[number]) => {
+      const pokemon = o.kind === 'pokemon' ? at(o.slot) : null;
+      return pokemon ? movableCounters(plan, pokemon) * 100 + pokemon.damageCounters : -1;
+    };
+    const source = options.reduce((best, o, i) => (damage(o) > damage(options[best]) ? i : best), 0);
+    const option = options[source];
+    from = option?.kind === 'pokemon' ? at(option.slot) : null;
+    next = after(next, { type: 'ResolveChoice', player: me, picks: [source] });
+  }
   const most = from ? movableCounters(plan, from) : 0;
   if (most === 0) return null;
-  next = after(next, { type: 'ResolveChoice', player: me, picks: [source] });
   for (let moved = 0; next?.pendingChoice && moved < most; moved += 1) {
     const onActive = next.pendingChoice.options.findIndex(
       (o) => o.kind === 'pokemon' && o.owner === other(me) && o.slot === 'active',

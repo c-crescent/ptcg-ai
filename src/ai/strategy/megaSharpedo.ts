@@ -1,4 +1,3 @@
-import { exp } from '../exp';
 import type { Condition, DeckStrategy } from './types';
 
 const SHARPEDO = 'Mega Sharpedo ex';
@@ -76,13 +75,11 @@ const loop: DeckStrategy = {
   finderLoop: { attacker: SHARPEDO, finder: TATSUGIRI },
   board: [
     { card: SHARPEDO },
-    ...(exp('sxShark2') ? [{ card: SHARPEDO }] : []),
     { card: TOXTRICITY },
     { card: TATSUGIRI, note: 'the owner: extremely important, used every turn' },
     { card: PECHARUNT, note: 'the owner: pushes Sharpedo back up and Poisons it' },
-    ...(exp('sxShark2') ? [] : [{ card: SHARPEDO }]),
-    ...(exp('sxNoMunki') ? [] : [{ card: MUNKIDORI }]),
-    ...(exp('sxTats2') ? [{ card: TATSUGIRI }] : []),
+    { card: SHARPEDO },
+    { card: MUNKIDORI },
   ],
   attackers: { main: [SHARPEDO], secondary: [PECHARUNT] },
   liabilities: [FEZANDIPITI],
@@ -92,8 +89,8 @@ const loop: DeckStrategy = {
   energyBenchmarks: [{ pokemon: SHARPEDO, total: 2 }],
   benchOnly: [
     { card: PECHARUNT, when: missing(PECHARUNT) },
-    { card: MUNKIDORI, when: exp('sxNoMunki') ? { turn: { min: 99 } } : missing(MUNKIDORI) },
-    { card: TATSUGIRI, when: exp('sxTats2') ? undefined : missing(TATSUGIRI) },
+    { card: MUNKIDORI, when: missing(MUNKIDORI) },
+    { card: TATSUGIRI, when: missing(TATSUGIRI) },
     { card: FEZANDIPITI, needed: true, when: { knockedOutLastTurn: true } },
   ],
   attach: [
@@ -113,7 +110,7 @@ const loop: DeckStrategy = {
     },
     { card: DARK, to: CARVANHA, upTo: 2, reserves: false },
     { card: DARK, to: MUNKIDORI, upTo: 1, reserves: false },
-    ...(exp('sxPechNoE') ? [] : [{ card: DARK, to: PECHARUNT, upTo: 2, reserves: false }]),
+    { card: DARK, to: PECHARUNT, upTo: 2, reserves: false },
   ],
   uses: [
     {
@@ -170,7 +167,6 @@ const loop: DeckStrategy = {
   priorities: {
     setupActive: [
       { card: TATSUGIRI },
-      ...(exp('sxPechFront') ? [{ card: PECHARUNT }] : []),
       { card: MUNKIDORI },
       { card: 'Toxel' },
       { card: PECHARUNT },
@@ -255,14 +251,7 @@ const loop: DeckStrategy = {
       { card: TATSUGIRI, when: missing(TATSUGIRI) },
       { card: PECHARUNT, when: missing(PECHARUNT) },
       { card: TOXTRICITY, when: { count: 'Toxel', in: 'play' } },
-      ...(exp('sxNoKeepE')
-        ? []
-        : [
-            {
-              card: DARK,
-              when: exp('sxKeepOne') ? { count: DARK, in: 'hand' as const, max: 1 } : undefined,
-            },
-          ]),
+      { card: DARK },
       { card: LILLIES, when: { settingUp: true } },
       {
         card: 'Judge',

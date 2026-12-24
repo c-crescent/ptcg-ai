@@ -177,4 +177,12 @@ describe('Mega Sharpedo', () => {
     expect(state.players.bot.active?.card.name).toBe(SHARPEDO);
     expect(state.players.bot.active?.damageCounters).toBe(2);
   });
+
+  it('puts no counters on a Carvanha that Phantom Dive would then Knock Out', () => {
+    const board = [mon('Toxtricity'), mon('Carvanha')];
+    const against = (theirs: string) =>
+      surgeTarget(game(mon('Tatsugiri'), board, [], { theirs: mon(theirs) }), 'bot');
+    expect(against('Drakloak')).toBeNull();
+    expect(against('Dreepy')).toBe(1);
+  });
 });

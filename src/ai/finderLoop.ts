@@ -8,12 +8,13 @@ import {
   type Action,
 } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
+import { inPlay, other } from '../engine/helpers';
 import { abilitiesActive, energyOn, heldTargetFits, retreatCostOf } from '../engine/passives';
 import { searchChoices } from '../engine/search';
 import type { GameState, PendingAttach, PlayerId, PokemonInPlay } from '../engine/types';
-import { exp } from './exp';
 import { bestLine } from './koPlan';
 import { energyGoal, hasEnergyToAttack, planFor } from './plan';
+import { benchCounterDamage } from './matchup';
 import { newHandBetter } from './deadHand';
 import { settingUp } from './situation';
 import type { DeckStrategy } from './strategy/types';
@@ -171,13 +172,20 @@ export function surgeTarget(
   const plan = planFor(state, me);
   if (!plan?.finderLoop) return null;
   const attacker = plan.finderLoop.attacker;
+  const theirs = inPlay(state, other(me));
+  const spread = Math.max(
+    benchCounterDamage(state, me),
+    theirs.some((p) => p.card.name === 'Drakloak') ? 60 : 0,
+  );
   const options = state.players[me].bench.flatMap((pokemon, slot) => {
     if (held ? !heldTargetFits(held, pokemon) : pokemon.card.type !== 'Darkness') return [];
     const goal = energyGoal(state, plan, pokemon);
     const left = remainingHp(pokemon, state);
     if (left <= SURGE_DAMAGE) return [];
     const threat = threatTo(state, me, pokemon);
-    const exposes = threat < left && threat >= left - SURGE_DAMAGE;
+    const after = left - SURGE_DAMAGE;
+    // (Phantom Dive's 6 counters Knock Out a Carvanha with 2 on it, and leave a fresh one with 10 HP.)
+    const exposes = (threat < left && threat >= after) || (spread < left && spread >= after);
     let takes = 0;
     if (held) {
       const next = applyAction(state, { type: 'ResolveAttach', player: me, card: 0, target: slot });
@@ -187,7 +195,7 @@ export function surgeTarget(
     const primes =
       pokemon.card.name === attacker && pokemon.damageCounters === 0 && pushComing(state, me);
     const wants = (!!goal && goal.short > 0 && goal.rank === 0) || primes;
-    if (takes === 0 && (!wants || (exposes && !held && !exp('sxSurgeAll')))) return [];
+    if (takes === 0 && (!wants || (exposes && !held))) return [];
     return [
       {
         slot,

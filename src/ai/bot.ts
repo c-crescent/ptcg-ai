@@ -3695,9 +3695,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     active?.card.name === 'Elgyem' && !!plan && holds(state, me, plan, { disarms: true });
   // (Not away from an Active Slowking whose stacked Seek beats the line: game 171 of slk-luc-d retreated it into
   // Kangaskhan for Run Errand, and nothing attacked.)
-  // (Mega Sharpedo ex comes up once the hand is played: what it draws may still charge or evolve on the Bench.)
-  const later = exp('sxChainsLate') && pushComing(state, me) && spendable.length > 0;
-  const retreat = set || holding || later || over === true ? null : planRetreat(state, me);
+  const retreat = set || holding || over === true ? null : planRetreat(state, me);
   if (retreat) return because('retreat (planRetreat)', beforeLeaving(state, me, retreat));
   const stuck = set ? null : unstick(state, me);
   if (stuck) return because('unstick the Active (unstick)', stuck);
