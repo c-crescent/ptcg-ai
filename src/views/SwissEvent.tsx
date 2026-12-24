@@ -1,5 +1,5 @@
 import {
-  bestOfIn, currentRound, displayName, isSwissRound, playerMatch, roundName, standing, swissStandings,
+  bestOfIn, currentRound, deckBeside, displayName, isSwissRound, playerMatch, roundName, standing, swissStandings,
   type Match, type Tournament,
 } from '../tournament/bracket';
 
@@ -31,6 +31,19 @@ export function roundProgress(t: Tournament): string {
   return `${done} of ${t.rounds[round].length} matches finished`;
 }
 
+/** An entrant's gamer tag with the deck in grey: after it, or under it (always with `stacked`, else on phones). */
+export function PlayerName({ t, id, stacked = false }: { t: Tournament; id: number; stacked?: boolean }) {
+  const deck = deckBeside(t, id);
+  return (
+    <>
+      {displayName(t, id)}
+      {deck && (
+        <span className={`block truncate text-xs font-normal text-slate-500 ${stacked ? '' : 'sm:ml-2 sm:inline'}`}>{deck}</span>
+      )}
+    </>
+  );
+}
+
 const HEADING = 'mb-2 text-xs font-bold uppercase tracking-[0.2em] text-slate-400';
 
 /** Games won, seen from side `id`; a match lost on time or by leaving can end below the games needed. */
@@ -55,7 +68,7 @@ export function MyMatches({ t }: { t: Tournament }) {
           return (
             <li key={round} className={`flex items-center gap-3 rounded px-2 py-1 text-sm ${next?.round === round ? 'bg-amber-400/10' : ''}`}>
               <span className="w-28 shrink-0 text-slate-400">{roundName(t, round)}</span>
-              <span className="min-w-0 flex-1 truncate font-semibold text-slate-100">{displayName(t, match.a === me ? match.b : match.a)}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold text-slate-100"><PlayerName t={t} id={match.a === me ? match.b : match.a} /></span>
               {match.wins && bestOfIn(t, round) > 1 && <span className="tabular-nums text-slate-400">{score(match, me)}</span>}
               <span className={`w-10 shrink-0 text-right text-xs font-bold ${open ? 'text-slate-500' : won ? 'text-emerald-300' : 'text-red-300'}`}>
                 {open ? (next ? 'Next' : '') : won ? 'Win' : 'Loss'}
@@ -78,7 +91,7 @@ export function Pairings({ t }: { t: Tournament }) {
         match.winner === id ? 'font-bold text-amber-200' : match.winner === null ? 'text-slate-200' : 'text-slate-500'
       } ${id === me ? 'underline decoration-sky-400' : ''} ${id === match.b ? 'text-right' : ''}`}
     >
-      {displayName(t, id)}
+      <PlayerName t={t} id={id} stacked />
     </span>
   );
   return (
@@ -116,7 +129,7 @@ export function Standings({ t }: { t: Tournament }) {
         <thead>
           <tr className="text-left text-xs text-slate-500">
             <th className="w-8 font-normal">#</th>
-            <th className="font-normal">Deck</th>
+            <th className="font-normal">Player</th>
             <th className="w-12 text-right font-normal">Record</th>
             <th className="hidden w-14 text-right font-normal sm:table-cell">Points</th>
             <th className="w-16 text-right font-normal" title="Opponents' win percentage: the first tiebreaker">
@@ -137,7 +150,7 @@ export function Standings({ t }: { t: Tournament }) {
             >
               <td className="py-1 text-slate-500">{i + 1}</td>
               <td className="max-w-0 truncate py-1">
-                {displayName(t, row.id)}
+                <PlayerName t={t} id={row.id} />
                 {row.id === me && <span className="ml-2 rounded bg-sky-400/20 px-1.5 text-[9px] font-black uppercase tracking-wider text-sky-300">You</span>}
               </td>
               <td className="text-right">{row.wins}–{row.losses}</td>

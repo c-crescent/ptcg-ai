@@ -2,12 +2,16 @@ import { applyAction, createInitialState } from '../engine/actions';
 import { mulberry32Step, shuffle } from '../engine/rng';
 import { actingPlayer, chooseAction, runBotSetup } from '../ai/bot';
 import type { GameState, PlayerId } from '../engine/types';
+import { GAMER_TAGS } from './tags';
 import { pairRound, seedCut, standings, type StandingRow } from './swiss';
 
 /** One of the players in the event. The human is the one with `isPlayer`. */
 export interface Entrant {
   id: number;
+  /** The deck's name, by which the bot finds its game plan. */
   name: string;
+  /** A bot player's gamer tag (absent in an event from before there were tags). */
+  tag?: string;
   cards: string[];
   isPlayer: boolean;
 }
@@ -65,6 +69,12 @@ export interface PoolDeck {
   cards: string[];
 }
 
+/** The players in their seats, each bot with a gamer tag of its own. */
+function enter(seats: (PoolDeck & { isPlayer: boolean })[], rng: { rngState: number }): Entrant[] {
+  const tags = shuffle([...GAMER_TAGS], rng);
+  return seats.map(({ name, cards, isPlayer }, id) => ({ id, name, ...(isPlayer ? {} : { tag: tags[id] }), cards, isPlayer }));
+}
+
 /**
  * A new bracket: the player's deck plus 7 distinct decks from `pool` (the decks with their own AI), in
  * random seats. A pool deck with the player's deck's name is left out.
@@ -80,7 +90,7 @@ export function createTournament(player: PoolDeck, pool: PoolDeck[], seed: numbe
     [{ ...player, isPlayer: true }, ...others.map((deck) => ({ ...deck, isPlayer: false }))],
     rng,
   );
-  const entrants = seats.map((entry, id) => ({ id, name: entry.name, cards: entry.cards, isPlayer: entry.isPlayer }));
+  const entrants = enter(seats, rng);
   const quarter: Match[] = [0, 1, 2, 3].map((i) => ({ a: i * 2, b: i * 2 + 1, winner: null }));
   return { bestOf, seed: seed >>> 0, entrants, rounds: [quarter, [], []] };
 }
@@ -105,7 +115,7 @@ export function createSwiss(
     [{ ...player, isPlayer: true }, ...others.slice(0, players - 1).map((deck) => ({ ...deck, isPlayer: false }))],
     rng,
   );
-  const entrants = seats.map((entry, id) => ({ id, name: entry.name, cards: entry.cards, isPlayer: entry.isPlayer }));
+  const entrants = enter(seats, rng);
   // (The seats are random, so round 1 pairs neighbours.)
   const first: Match[] = Array.from({ length: players / 2 }, (_, i) => ({ a: i * 2, b: i * 2 + 1, winner: null }));
   const later: Match[][] = Array.from({ length: event.rounds - 1 + (event.cut ? Math.log2(event.cut) : 0) }, () => []);
@@ -126,13 +136,17 @@ const isComplete = (round: Match[]): boolean => round.length > 0 && round.every(
 export const roundName = (t: Tournament, round: number): string =>
   isSwissRound(t, round) ? `Swiss round ${round + 1}` : ROUND_NAMES[round - t.rounds.length + ROUND_NAMES.length];
 
-/** The entrant's deck name, numbered when several of the bots play that deck. */
+/** What the entrant goes by: a bot's gamer tag. Without tags, the deck's name, numbered when several bots play it. */
 export function displayName(t: Tournament, id: number): string {
   const entrant = t.entrants[id];
+  if (entrant.tag) return entrant.tag;
   if (entrant.isPlayer) return entrant.name;
   const same = t.entrants.filter((e) => !e.isPlayer && e.name === entrant.name);
   return same.length > 1 ? `${entrant.name} ${same.indexOf(entrant) + 1}` : entrant.name;
 }
+
+/** The deck to show beside `displayName`: null when that already is the deck. */
+export const deckBeside = (t: Tournament, id: number): string | null => (t.entrants[id].tag ? t.entrants[id].name : null);
 
 /** The Swiss standings, best first: over the matches played so far. */
 export const swissStandings = (t: Tournament): StandingRow[] =>

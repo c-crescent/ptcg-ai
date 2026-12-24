@@ -8,6 +8,7 @@ import {
   recordGame, recordOwed, recordResult, roundName, standing, swissStandings, type BestOf, type Match, type Tournament,
 } from './bracket';
 import { useMatchClock } from './clock';
+import { GAMER_TAGS } from './tags';
 import { pairRound, seedCut, standings } from './swiss';
 import { useTournamentStore } from './tournamentStore';
 
@@ -66,8 +67,15 @@ describe('a Swiss event', () => {
     }
     expect(Math.min(...counts)).toBeGreaterThanOrEqual(1);
     expect(Math.max(...counts)).toBe(2);
-    expect(new Set(t.entrants.filter((e) => !e.isPlayer).map((e) => displayName(t, e.id))).size).toBe(31);
     expect(displayName(t, me(t))).toBe(mine.name);
+    // The names are gamer tags; an event from before there were tags numbers its repeated decks.
+    expect(new Set(GAMER_TAGS).size).toBe(60);
+    const tagless = { ...t, entrants: t.entrants.map((e) => ({ ...e, tag: undefined })) };
+    for (const [event, names] of [[t, GAMER_TAGS], [tagless, pool.flatMap((d) => [d.name, `${d.name} 1`, `${d.name} 2`])]] as const) {
+      const shown = event.entrants.filter((e) => !e.isPlayer).map((e) => displayName(event, e.id));
+      expect(new Set(shown).size).toBe(31);
+      expect(shown.every((name) => names.includes(name))).toBe(true);
+    }
     expect(swiss(32, 3)).toEqual(t);
   });
 

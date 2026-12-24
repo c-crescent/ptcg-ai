@@ -4,13 +4,13 @@ import { deckProblem } from '../cards/deckRules';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import {
-  MATCH_CLOCK, SWISS_EVENTS, bestOfIn, champion, currentRound, displayName, isSwissRound, playerMatch, roundName, standing,
+  MATCH_CLOCK, SWISS_EVENTS, bestOfIn, champion, currentRound, deckBeside, displayName, isSwissRound, playerMatch, roundName, standing,
   type BestOf, type Match, type Tournament,
 } from '../tournament/bracket';
 import { isNextGame, useTournamentStore } from '../tournament/tournamentStore';
 import { DeckListModal } from '../ui/DeckListModal';
 import { UnfinishedGame } from '../ui/UnfinishedGame';
-import { MyMatches, Pairings, Standings, roundProgress, swissEnding, swissLine } from './SwissEvent';
+import { MyMatches, Pairings, PlayerName, Standings, roundProgress, swissEnding, swissLine } from './SwissEvent';
 
 /** The opponents in every tournament: only decks with a game plan of their own (owner, 2026-12-24). */
 const POOL = OPPONENT_DECKS.filter((deck) => hasCustomPlan(deck.name)).map((deck) => ({
@@ -124,7 +124,7 @@ function MatchTile({ t, round, index, simulating, mine }: { t: Tournament; round
             won ? 'font-bold text-amber-200' : lost ? 'text-slate-600 line-through' : 'font-semibold text-slate-100'
           }`}
         >
-          {displayName(t, id)}
+          <PlayerName t={t} id={id} stacked />
         </span>
         {e.isPlayer && (
           <span className="rounded bg-sky-400/20 px-1.5 text-[9px] font-black uppercase tracking-wider text-sky-300">You</span>
@@ -195,7 +195,7 @@ function Bracket({ t, simulating }: { t: Tournament; simulating: boolean }) {
                     <div key={i} className="relative">
                       <div className="absolute inset-x-0 bottom-full mb-4 flex flex-col items-center gap-1 text-amber-300">
                         <Trophy className="h-14 w-14 drop-shadow-[0_0_14px_rgba(251,191,36,0.6)]" />
-                        {champ && <div className="text-sm font-black uppercase tracking-widest">{displayName(t, champ.id)}</div>}
+                        {champ && <div className="text-center text-sm font-black"><PlayerName t={t} id={champ.id} stacked /></div>}
                       </div>
                       {tile}
                     </div>
@@ -238,6 +238,8 @@ export function TournamentView() {
   const opponent = t && next ? t.entrants[next.match.a === me!.id ? next.match.b : next.match.a] : null;
   const played = next?.match.wins ? next.match.wins[0] + next.match.wins[1] : 0;
   const winner = t ? champion(t) : null;
+  /** "TopdeckTofu (Dragapult)" */
+  const named = (id: number) => (t ? [displayName(t, id), deckBeside(t, id) && `(${deckBeside(t, id)})`].filter(Boolean).join(' ') : '');
   const button = 'rounded-lg bg-gradient-to-b from-amber-300 to-amber-500 px-6 py-2.5 text-sm font-black uppercase tracking-widest text-slate-950 shadow-[0_0_22px_rgba(251,191,36,0.35)] transition hover:from-amber-200 hover:to-amber-400 disabled:opacity-40 disabled:shadow-none';
 
   return (
@@ -348,9 +350,9 @@ export function TournamentView() {
                 {status === 'champion'
                   ? 'You won the tournament!'
                   : status === 'eliminated'
-                    ? `${t.swiss ? swissEnding(t) : 'Eliminated.'} ${winner ? `${displayName(t, winner.id)} won.` : 'Finishing the event…'}`
+                    ? `${t.swiss ? swissEnding(t) : 'Eliminated.'} ${winner ? `${named(winner.id)} won.` : 'Finishing the event…'}`
                     : next && opponent
-                      ? `${roundName(t, next.round)}: vs ${displayName(t, opponent.id)}`
+                      ? `${roundName(t, next.round)}: vs ${named(opponent.id)}`
                       : 'Waiting for the other matches…'}
               </div>
               {t.swiss && (
@@ -406,7 +408,7 @@ export function TournamentView() {
             </div>
           )}
           {listOpen && opponent && (
-            <DeckListModal name={displayName(t, opponent.id)} cards={opponent.cards} onClose={() => setListOpen(false)} />
+            <DeckListModal name={named(opponent.id)} cards={opponent.cards} onClose={() => setListOpen(false)} />
           )}
         </>
       )}
