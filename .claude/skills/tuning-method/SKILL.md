@@ -20,6 +20,39 @@ A win rate gap against real play means the bot is misplaying. Big batches only s
 6. **Write down every idea tried, kept or not,** as a table row in the deck's file in `docs/ai/`: what it did, the numbers with their error, and a `Kept` column that starts with "yes" or "no", with the reason when it was dropped (`tried.mjs` reads the verdict there). Check that a search for it finds the row. An idea dropped at the pricing step counts too. A lasting rejection of a shared rule also gets a comment at the code.
 7. **Prune the record.** Keep the notes short without losing a rejection: a deleted one gets tried again. `node scripts/tried.mjs --prune` lists the rejected rows older than 14 days that were too close to call. Merge those that say the same and cut each to the idea, the number and "no". Delete a rejection only when its rule or card no longer exists. Delete what is really out of date: win-rate tables replaced by `tournament-standings.md`, descriptions of code that is gone, "still open" items that were done. Keep clear losses, owner rules and rulings as they are.
 
+## On cloud machines: one lead, four runners
+
+The standard way to tune a deck in a cloud session (owner, 2026-12-24). **Not on the owner's own computer:** a run there stays
+in one session, with the scripts' existing limit on threads (`--jobs`, never more than 10), and starts no runners.
+
+The lead does the loop above: reads the games, writes the fixes, decides, and is the only one that changes code. The runners only
+play games. What they take over is pricing the ideas (step 3) and the 300-game batch (step 4), at the skill's number of games.
+
+1. **Alone:** play the 40-game starting batches (five matchups take about a minute), read the lost games, put each idea behind
+   its own temporary switch, and check that every switch changes some games. Commit and push them to a temporary branch,
+   for the runners only: it is never merged.
+2. **Get the runners.** In a project, ask the Claude of the project chat (the coordinator) to start four threads: a thread can't
+   start them itself. Send the exact commit, the commands and the folder. Without a coordinator to ask, play the slices one after another.
+3. **Price.** `scripts/slice-runner.mjs` cuts the batch into 5 slices. Every slice plays a share of every opponent, never one
+   opponent per runner: some matchups take 3 times as long. The lead plays slice 1, the runners 2 to 5. Runner N gets only this:
+
+   > Run these in the ptcg-ai repo, in the background, and change nothing. Don't read the code, analyse results, commit or push.
+   > `git fetch origin <branch> && git checkout --detach <commit> && npm ci`
+   > `node scripts/slice-runner.mjs price N "<deck>" "<opponent>,<opponent>" <switch>,<switch> /mnt/project-files/<deck>-parallel`
+   > Report only the last line, or the error. Stay available for a second command.
+
+   Don't change `src/` or `scripts/` where a slice is running: the next game would be played by the changed code.
+4. **Decide** once all five files are there: `node scripts/slice-runner.mjs merge price <folder>`.
+5. **Verify** with the same runners and commit: the same command with `verify` and the kept switches (all on together, 300 games
+   an opponent), then `merge verify <folder>`. Report its line for the seeds the pricing didn't use too.
+6. **Alone:** make the kept fixes plain code on `main`, check that it plays the same games as the switches did, write the notes.
+
+**When runners aren't worth it:** for the starting batches, for one or two matchups or ideas, or when one machine would need
+less than about 10 minutes for the games. More than four aren't either: reading and thinking don't split, and each thread uses the
+owner's Claude usage. Measured on Cynthia's Garchomp (five matchups, seven ideas): 22 minutes in all, against an estimated
+45 to 50 on one machine. Pricing took 8 minutes instead of about 24, the 300-game batch 3 instead of 11; eight runners would
+have saved about 4 more.
+
 ## Scope
 
 - A tuning request from the owner covers the small batch (step 1) and one 300-game verify per opponent (step 4), nothing else: not a look-ahead run (step 5), nor extra batches or other seeds. Run only the deck and matchup named.
