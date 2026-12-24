@@ -3,7 +3,7 @@ import { knockOutPrizes, other } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
 import '../engine/cards/registry';
 import { ATTACK_EFFECTS, estimateAttackDamage, gustedView, rankTargets } from '../engine/effects';
-import { canAttackTwice, hasRuleBox } from '../engine/passives';
+import { canAttackTwice, hasRuleBox, shroudDamage } from '../engine/passives';
 import type { Attack, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 
 /**
@@ -108,6 +108,11 @@ function directOutcome(state: GameState, me: PlayerId, cardName: string, attack:
     damage += Math.min(amount, left);
     const byDamage = !(counting && pokemon === opponent.active);
     if (amount > 0 && amount >= left) prizes += knockOutPrizes(state, pokemon, byDamage);
+    // Freezing Shroud finishes it at the Checkup after the attack (not one it would have finished by itself).
+    else if (amount > 0) {
+      const drain = shroudDamage(state, pokemon);
+      if (left > drain && amount + drain >= left) prizes += knockOutPrizes(state, pokemon, false);
+    }
   }
   const counters = BENCH_COUNTERS[`${cardName}|${attack.name}`];
   if (counters) {

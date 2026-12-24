@@ -16,6 +16,7 @@ import { nZoroark } from './nZoroark';
 import { nZoroarkAlt } from './nZoroarkAlt';
 import { rocketHonchkrow } from './rocketHonchkrow';
 import { slowking } from './slowking';
+import { starmieFroslass } from './starmieFroslass';
 import type { DeckStrategy } from './types';
 
 /**
@@ -47,12 +48,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   nZoroark,
   rocketHonchkrow,
   slowking,
-  // The bot's plan waits for the owner's review: the general strategy until then.
-  {
-    deck: 'Starmie Froslass',
-    board: [],
-    attackers: { main: [], secondary: [] },
-  },
+  starmieFroslass,
 ];
 
 export const strategyFor = (deck: string): DeckStrategy | undefined =>

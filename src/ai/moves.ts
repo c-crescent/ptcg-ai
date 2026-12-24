@@ -21,8 +21,16 @@ import { tutors } from './tutorLine';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { attackBlock } from '../engine/lasting';
-import { applyAction, other } from '../engine/actions';
-import { attackCostOf, benchLimitOf, energyFrom, energyOn, isTera, retreatCostOf } from '../engine/passives';
+import { applyAction, knockOutPrizes, other } from '../engine/actions';
+import {
+  attackCostOf,
+  benchLimitOf,
+  energyFrom,
+  energyOn,
+  isTera,
+  retreatCostOf,
+  shroudDamage,
+} from '../engine/passives';
 import { benchCounterDamage, benchSnipers, disarmIndex } from './matchup';
 import { canFetch } from './canFetch';
 import { threatCards } from './knowledge';
@@ -38,7 +46,7 @@ import {
 } from './keyAttack';
 import { attackOutcome } from './outcome';
 import { keptForStack, switchUnstick } from './seek';
-import { estimateAttackDamage } from '../engine/effects';
+import { ATTACK_EFFECTS, estimateAttackDamage } from '../engine/effects';
 import {
   attackerEnergy,
   attackerRank,
@@ -1332,6 +1340,63 @@ function counterPick(state: GameState, me: PlayerId, choice: PendingChoice): num
 }
 
 /**
+ * With an attack ready that also hits a Pokemon of our choice (Jetting Blow's 50 to the Bench), the target that makes
+ * for the most Prizes from these counters, that attack and a Freezing Shroud at the Checkup together: each target is
+ * tried on the board. Null when no target adds a Prize.
+ */
+function counterForSnipe(
+  state: GameState,
+  me: PlayerId,
+  choice: PendingChoice,
+  left: number,
+): number | null {
+  if (state.turnFlags.attacked) return null;
+  const attacks = usableAttacks(state, me);
+  if (
+    !attacks.some(
+      ({ attack, source }) => ATTACK_EFFECTS[`${source.card.name}|${attack.name}`]?.chosen,
+    )
+  )
+    return null;
+  const foe = other(me);
+  const most = (board: GameState) =>
+    Math.max(0, ...attacks.map((entry) => attackOutcome(board, me, entry).prizes));
+  const without = most(state);
+  const scored = choice.options.flatMap((option, index) => {
+    if (option.kind !== 'pokemon') return [];
+    const side = state.players[foe];
+    const pokemon = option.slot === 'active' ? side.active : side.bench[option.slot];
+    if (!pokemon) return [];
+    const hp = remainingHp(pokemon, state);
+    const drain = shroudDamage(state, pokemon);
+    if (hp <= drain) return [];
+    const fallsNow = hp <= 10 * left;
+    const hit = { ...pokemon, damageCounters: pokemon.damageCounters + left };
+    const board: GameState = {
+      ...state,
+      players: {
+        ...state.players,
+        [foe]:
+          option.slot === 'active'
+            ? { ...side, active: hit }
+            : {
+                ...side,
+                // (One the counters Knock Out is gone before the attack.)
+                bench: side.bench.flatMap((p, i) =>
+                  i !== option.slot ? [p] : fallsNow ? [] : [hit],
+                ),
+              },
+      },
+    };
+    const prizes =
+      (option.slot !== 'active' && fallsNow ? knockOutPrizes(state, pokemon, false) : 0) +
+      most(board);
+    return prizes > without ? [{ index, prizes, need: hp }] : [];
+  });
+  return scored.sort((a, b) => b.prizes - a.prizes || a.need - b.need)[0]?.index ?? null;
+}
+
+/**
  * Adrena-Brain's counters, which all go to 1 Pokemon: the one that makes for the most Prizes (the Active counting
  * the attack still to come this turn, the Bench the spread still to come), otherwise where the next spread
  * finishes it.
@@ -1345,6 +1410,8 @@ function adrenaPick(
   const left = Number(choice.data?.left ?? 0);
   if (left <= 0) return null;
   if (choice.options.length === 1) return [0]; // the Pokemon the first counter went to
+  const withSnipe = counterForSnipe(state, me, choice, left);
+  if (withSnipe !== null) return [withSnipe];
   // The key attack's spread still to come this turn (Phantom Dive's 6) is planned together with these counters,
   // so Munkidori's 3 and the spread's 6 Knock Out an 80-HP Riolu between them.
   const active = state.players[me].active;
