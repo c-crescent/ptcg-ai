@@ -19,6 +19,14 @@ The plan is `src/ai/strategy/dhelmise.ts`; its turns are decided in `src/ai/snea
 - **Pokémon ex** go down only for the attack they make possible: Lillie's Clefairy ex against Dragons, Dudunsparce ex against
   boards of Pokémon ex, Bloodmoon Ursaluna ex late, Latias ex for a stuck Active.
 
+## Not built from the plan
+
+- Against Mega Lopunny, keeping the hand at 2 cards or fewer (Mega Froslass ex does 50 for each card). The deck lives on drawing.
+- Against Alakazam, a rule for Banette and Sinistcha in front. Against Mega Excadrill, an earlier stop to optional draws: they stop
+  at 7 cards left in every matchup.
+- Latias ex goes down ahead of time only for a stuck Shuppet or Bloodmoon Ursaluna ex, as the owner said. For a stuck Dhelmise it
+  comes only when it makes an attack possible that same turn.
+
 ## Win rates, fresh seeds (seed 60000, 100 games each, look-ahead off)
 
 About ±3 to ±5 points each. Average 65% over 1700 games: 68% going first, 61% going second (about ±2.3 on the difference). The bot
