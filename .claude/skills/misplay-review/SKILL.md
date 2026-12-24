@@ -46,8 +46,9 @@ win-rate gain: that is the `tuning-method` skill, and it comes after a review.
 | Ability | Used when it helps, left out when it doesn't? Before or after the draw it should follow? |
 | End of turn, attack | What was left in hand or on the board that would have helped? |
 
-- The rest of the 24 games: go through one kind of move at a time (`grep -n` for "attached", "played", a card's name) and compare
-  each with the list of step 1. Rare misplays show up here.
+- Then all 24 games at once: `node scripts/card-uses.mjs <label> <label> <label>` lists everything each card was used on, with the
+  game and move of up to three examples. Compare every line with the list of step 1 and open the odd ones: a target the
+  card isn't for, an Energy "used later: 0", a use with "no change seen", a key card discarded. Rare misplays show up here, not in 6 games.
 - Write a line for each suspect: game, move number, what it did, what a good player does, the `why:` rule. Then check it on the
   board, in the card text and in the rulings. Drop it when there is a good reason, and keep the reason: it saves the next reader.
 
@@ -62,10 +63,12 @@ judgement, list it for the owner instead, or put it behind a switch (`exp-switch
    or discard it*. Test the case where the bad target is the **only** one, and find every other place that plays the card
    (`grep` its name in `src/ai/`: the Trainer list, `koPlan.ts`, the look-ahead).
    The example is N's PP Up on Zekrom. The fix of 2026-12-03 only changed the target, and its test had a Zoroark ex next to the
-   Zekrom. With only Zekrom on the Bench the bot still played the card, and the test stayed green until a game log showed it on 2026-12-24.
-4. Fix the rule in shared code when the mistake isn't about one deck. The puzzle and a hand-built test must fail before the fix
+   Zekrom. With only Zekrom on the Bench the bot still played the card, and the test stayed green until a game log showed it on
+   2026-12-24. That fix then guarded only the playing: with a Knock Out already ready, a shortcut picked Zekrom before the target rule ran.
+4. **After the fix, count again** on the review's games with `card-uses.mjs`. The bad line must be gone, not only the one position.
+5. Fix the rule in shared code when the mistake isn't about one deck. The puzzle and a hand-built test must fail before the fix
    and pass after it.
-5. Keep it even when the win rate wouldn't move. No 300-game batch is needed. Say "win rate not measured" in the notes.
+6. Keep it even when the win rate wouldn't move. No 300-game batch is needed. Say "win rate not measured" in the notes.
 
 ## 4. Make it an automatic check
 
