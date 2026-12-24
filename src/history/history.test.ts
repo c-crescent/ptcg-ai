@@ -76,13 +76,16 @@ describe('match history', () => {
     expect(history().games.map((g) => g.id)).toContain(saved.id);
   }, 60_000);
 
-  it('keeps a game another one replaces as unfinished, with its tournament match, and drops one still in setup', async () => {
+  it('keeps a game given up as unfinished, with its tournament match, and drops one still in setup', async () => {
     useTournamentStore.getState().start(mine, OPPONENT_DECKS.slice(0, 9), 3);
     useTournamentStore.getState().playNext();
     game().setShowBotHand(true);
     await play(() => game().state.phase !== 'setup' && !game().busy);
     game().startBattle(mine.cards, theirs.cards, theirs.name, mine.name);
     game().startBattle(mine.cards, theirs.cards, theirs.name, mine.name);
+    await settled();
+    expect(history().games).toEqual([]); // the tournament game can still be resumed
+    game().discardGame('match');
     await settled();
     expect(history().games).toHaveLength(1);
     expect(history().games[0]).toMatchObject({

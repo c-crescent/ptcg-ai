@@ -11,6 +11,18 @@ import { actingPlayer, runBotPromotions, runBotSearch, runBotSetup } from '../ai
 import { CARD_DB } from '../cards/data';
 import type { GameState, PlayerId } from '../engine/types';
 import { viewFrom, type ReplayTimeline } from '../ui/replaySession';
+import {
+  clearSavedGame,
+  positionOf,
+  readSavedGame,
+  rebuildGame,
+  slotOf,
+  slotOfKey,
+  tellAbandoned,
+  writeSavedGame,
+  type GameSlot,
+  type SavedGame,
+} from './savedGame';
 
 export type View = 'play' | 'decks' | 'board' | 'history' | 'tournament';
 
@@ -24,6 +36,27 @@ export interface SavedDeck {
   id: string;
   name: string;
   cards: string[];
+}
+
+/** The tournament game a battle is: its result counts only while the bracket still waits for that very game. */
+export interface MatchRef {
+  /** The tournament's seed. */
+  tournament: number;
+  round: number;
+  index: number;
+  /** Games of the match played before this one. */
+  game: number;
+  bestOf: number;
+}
+
+export interface BattleDecks {
+  player: string[];
+  bot: string[];
+  botName?: string;
+  playerName?: string;
+  /** The player's own deck's name: only the match history uses it (the log, replay and bot get `playerName`). */
+  savedDeckName?: string;
+  match?: MatchRef;
 }
 
 interface DeckSnapshot {
@@ -78,14 +111,13 @@ interface GameStore {
   decksNotSaved: boolean;
   dismissDecksNotSaved: () => void;
   /** The decks of the current battle, kept so a tiebreaker game can use the same ones. */
-  battleDecks: {
-    player: string[];
-    bot: string[];
-    botName?: string;
-    playerName?: string;
-    /** The player's own deck's name: only the match history uses it (the log, replay and bot get `playerName`). */
-    savedDeckName?: string;
-  } | null;
+  battleDecks: BattleDecks | null;
+  /** The games not finished yet, as stored after their last action: the player can resume or discard them. */
+  unfinished: Record<GameSlot, SavedGame | null>;
+  /** Puts an unfinished game back on the board where it was left. False when it can't be rebuilt. */
+  resumeGame: (slot: GameSlot) => boolean;
+  /** Gives an unfinished game up for good. */
+  discardGame: (slot: GameSlot) => void;
   currentDeckId: string | null;
   setView: (view: View) => void;
   setDeckName: (name: string) => void;
@@ -100,7 +132,8 @@ interface GameStore {
   /** `playerName` is set when the player borrows a bot deck, so the log and replay name it. */
   /** `savedDeckName`: the name of the player's own deck, for the match history. */
   /** `firstChooser`: who chooses who goes first in place of the coin flip (the loser of a match's previous game). */
-  startBattle: (playerCards: string[], botCards: string[], botName?: string, playerName?: string, firstChooser?: PlayerId, savedDeckName?: string) => void;
+  /** `match`: the tournament game this is. The unfinished game of the same kind, if any, is given up. */
+  startBattle: (playerCards: string[], botCards: string[], botName?: string, playerName?: string, firstChooser?: PlayerId, savedDeckName?: string, match?: MatchRef) => void;
   /** Both players won at once: play a new game where the first Prize taken wins (rulebook p.21). */
   startTiebreaker: () => void;
   /** Start a new game with the same two decks (from the board's menu). */
@@ -121,11 +154,12 @@ function newSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
-function newDeckId(): string {
+function newId(): string {
+  // (randomUUID only exists on https and localhost.)
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
-  return `deck-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 /** The decks in the browser's storage, or null when it can't be read. */
@@ -218,11 +252,21 @@ function settle(state: GameState): GameState {
  * (scripts/replay.mjs). Kept outside the store: it changes with every action and nothing renders it.
  */
 export interface Replay {
+  /** The game's own id: the match history keeps one record of it, also when it was resumed. */
+  id: string;
   seed: number;
   options: NewGameOptions;
   actions: Action[];
+  /** The bot's hand and Prizes were shown at some point. */
+  peeked?: boolean;
 }
-let replay: Replay = { seed: 0, options: {}, actions: [] };
+let replay: Replay = { id: '', seed: 0, options: {}, actions: [] };
+/** When the game on the board was started or resumed (see SavedGame.openedAt). */
+let openedAt = 0;
+/** ...later than the game in the slot, which this one takes the place of. */
+const openSlot = (slot: GameSlot): void => {
+  openedAt = Math.max(Date.now(), (readSavedGame(slot)?.openedAt ?? 0) + 1);
+};
 export const currentReplay = (): Replay => replay;
 
 function record(action: Action): void {
@@ -232,7 +276,7 @@ function record(action: Action): void {
 /** A new game, recorded from its start. */
 function newGame(options: NewGameOptions = {}): GameState {
   const seed = newSeed();
-  replay = { seed, options, actions: [] };
+  replay = { id: newId(), seed, options, actions: [] };
   return runBotSetup(createInitialState(seed, options), 'bot', record);
 }
 
@@ -367,6 +411,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     decksNotSaved: false,
     dismissDecksNotSaved: () => set({ decksNotSaved: false }),
     battleDecks: null,
+    unfinished: { battle: readSavedGame('battle'), match: readSavedGame('match') },
     currentDeckId: null,
 
     setView: (view) => {
@@ -415,7 +460,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({
         replaySession: { timeline, step: 0, side },
         replayPlaying: true,
-        // The game on the board is gone: the replay's result must not count as its result (a tournament match).
+        // The board no longer shows the game (it can be resumed): the replay's result must not count as its result.
         battleDecks: null,
         state: viewFrom(timeline.states[0], side),
         view: 'board',
@@ -486,9 +531,12 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
-    startBattle: (playerCards, botCards, botName, playerName, firstChooser, savedDeckName) => {
+    startBattle: (playerCards, botCards, botName, playerName, firstChooser, savedDeckName, match) => {
       gameGeneration += 1;
       resetAnimationQueue();
+      const slot: GameSlot = match ? 'match' : 'battle';
+      const given = get().unfinished[slot];
+      openSlot(slot);
       set({
         replaySession: null,
         logOpen: false,
@@ -498,10 +546,45 @@ export const useGameStore = create<GameStore>((set, get) => {
           deckNames: { player: playerName, bot: botName },
           ...(firstChooser ? { firstChooser } : {}),
         }),
-        battleDecks: { player: playerCards, bot: botCards, botName, playerName, savedDeckName },
+        battleDecks: { player: playerCards, bot: botCards, botName, playerName, savedDeckName, ...(match ? { match } : {}) },
         view: 'board',
         busy: false,
       });
+      if (given) tellAbandoned(given);
+    },
+
+    resumeGame: (slot) => {
+      const saved = get().unfinished[slot];
+      const state = saved && rebuildGame(saved);
+      if (!saved || !state) return false;
+      gameGeneration += 1;
+      resetAnimationQueue();
+      openSlot(slot);
+      replay = { ...saved.replay, actions: [...saved.replay.actions] };
+      set({
+        replaySession: null,
+        logOpen: false,
+        state: settle(state),
+        battleDecks: saved.decks,
+        view: 'board',
+        busy: false,
+      });
+      afterChange();
+      return true;
+    },
+
+    discardGame: (slot) => {
+      const saved = get().unfinished[slot];
+      if (!saved) return;
+      const { battleDecks, state } = get();
+      if (battleDecks && state.seed === saved.replay.seed) {
+        // It is still the game behind the menu: the bot stops playing it.
+        gameGeneration += 1;
+        set({ battleDecks: null, busy: false });
+      }
+      clearSavedGame(slot, saved.replay.seed);
+      set({ unfinished: { ...get().unfinished, [slot]: null } });
+      tellAbandoned(saved);
     },
 
     playAgain: () => {
@@ -615,7 +698,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const valid = cards.filter((id) => id in CARD_DB);
       if (valid.length === 0) return null;
       const saved: SavedDeck = {
-        id: newDeckId(),
+        id: newId(),
         name: name.trim() || 'Imported Deck',
         cards: valid,
       };
@@ -634,7 +717,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     saveDeck: () =>
       set((current) => {
-        const id = current.currentDeckId ?? newDeckId();
+        const id = current.currentDeckId ?? newId();
         const name = current.deckName.trim() || 'New Deck';
         const saved: SavedDeck = { id, name, cards: [...current.deck] };
         const result = changeSavedDecks(current.savedDecks, (decks) =>
@@ -707,3 +790,35 @@ export const useGameStore = create<GameStore>((set, get) => {
 
 applyAnimationsClass(useGameStore.getState().animations);
 setAnimationsEnabled(useGameStore.getState().animations);
+
+/** Keeps the game on the board in the browser's storage after every action, until it is over. */
+useGameStore.subscribe((store, previous) => {
+  const { state, battleDecks, showBotHand, unfinished } = store;
+  if (!battleDecks || replay.seed !== state.seed) return;
+  const over = state.phase === 'game-over';
+  const peeking = showBotHand && !replay.peeked && !over;
+  if (state === previous.state && battleDecks === previous.battleDecks && !peeking) return;
+  if (over && state.tie) return; // its tiebreaker starts at once and takes its place
+  if (peeking) replay.peeked = true;
+  const slot = slotOf(battleDecks);
+  let kept: SavedGame | null;
+  if (over) {
+    clearSavedGame(slot, replay.seed);
+    kept = readSavedGame(slot);
+  } else {
+    const turn = state.phase === 'setup' ? 0 : state.turnNumber;
+    kept = writeSavedGame({ openedAt, replay, decks: battleDecks, turn, position: positionOf(state) });
+  }
+  useGameStore.setState({ unfinished: { ...unfinished, [slot]: kept } });
+});
+
+// Another tab played on, finished or started a game: offer what is stored now.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    const slots = event.key === null ? (['battle', 'match'] as const) : [slotOfKey(event.key)];
+    for (const slot of slots) {
+      if (!slot) continue;
+      useGameStore.setState(({ unfinished }) => ({ unfinished: { ...unfinished, [slot]: readSavedGame(slot) } }));
+    }
+  });
+}

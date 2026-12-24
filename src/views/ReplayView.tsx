@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { buildTimeline, parseReplay, type ReplayTimeline } from '../ui/replaySession';
-import { watch } from '../history/watch';
+import { useGameStore } from '../store/gameStore';
 import type { PlayerId } from '../engine/types';
 
 const HEADING = 'text-[11px] font-bold uppercase tracking-[0.2em]';
@@ -100,7 +100,7 @@ export function ReplayView() {
             ))}
           </div>
           <div>
-            <button type="button" className="ui-btn-primary" onClick={() => watch(timeline, side)}>
+            <button type="button" className="ui-btn-primary" onClick={() => useGameStore.getState().startReplay(timeline, side)}>
               Start replay
             </button>
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useGameStore } from '../store/gameStore';
 import {
   historyFile,
   played,
@@ -12,7 +13,6 @@ import {
   type Tally,
 } from '../history/gameRecord';
 import { useHistoryStore } from '../history/historyStore';
-import { watch } from '../history/watch';
 import { ROUND_NAMES } from '../tournament/bracket';
 import { buildTimeline } from '../ui/replaySession';
 import { ReplayView } from './ReplayView';
@@ -240,7 +240,7 @@ function Games() {
       ) {
         return;
       }
-      watch(timeline);
+      useGameStore.getState().startReplay(timeline, 'player');
     } catch (error) {
       failed(error, 'This game could not be opened.');
     }

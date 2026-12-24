@@ -6,6 +6,9 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### New
 
+- **Resume a game.** Reload or close the page in the middle of a game and it is still there: the Play screen, or the Tournament
+  screen for a tournament game, offers to resume it at the same move, even on the bot's turn. Watching a replay or opening
+  another screen no longer costs you the game either.
 - **Match history.** Every game you play is kept in your browser, with your win rates by deck, by matchup and by going first or
   second. Watch any of them as a replay, or export them all to a file and import it on another device. It is on the History
   screen, which replaces Replay; exported logs still open there, under From a log.
