@@ -1,0 +1,90 @@
+# Starmie Froslass
+
+The list is Pablo Gutiérrez Ruiz's (110th at Regional Gdańsk, 2026-10-31, https://limitlesstcg.com/decks/list/31140), card for card.
+Planned by Claude, reviewed by the owner (2026-12-24):
+
+- Mega Starmie ex usually attacks early, and a Snorunt on the Bench is an important threat (Mega Froslass ex).
+- The bot goes first.
+- Legacy Energy goes onto whoever is attacking. It pays for the Megas' main attacks, and saving it is wrong.
+- Lucian can also force a large hand (6 cards on heads, 3 on tails) when the opponent plays theirs down to avoid Resentful Refrain.
+
+The plan is `src/ai/strategy/starmieFroslass.ts`, the test positions `src/ai/starmieFroslass.test.ts`.
+
+## What the shared bot learned for it
+
+- **Freezing Shroud** (`shroudDamage`): the 10 at the next Checkup counts when an attack's Knock Outs are counted (`outcome.ts`) and
+  when a chosen target is picked (`rankTargets`). A Pokémon the Shroud finishes by itself is picked last.
+- **Adrena-Brain with Jetting Blow** (`counterForSnipe` in `moves.ts`): the counters go where they, the attack's 50 and the Shroud
+  together take the most Prizes.
+- **Larry's Skill** is played, but only where a plan has a `uses` rule for it. It doesn't count as a Supporter to set up with, so
+  Meowth ex still comes down when it is the only one in hand.
+- **Crispin** (`crispinStep` in `koPlan.ts`): a Knock Out line that searched the deck before Crispin named deck places that had
+  shifted, and the move was rejected (seed 60031, against Alakazam Dudunsparce).
+
+## Win rates, fresh seeds (seed 60000, 100 games each, look-ahead off)
+
+About ±5 points each, ±1.2 on the average. Average 57.5%: 60.7% going first, 54.2% going second. No Mega attacked in 147 of the 1700
+games. All but the Alakazam Dudunsparce row were played before the Crispin fix.
+
+| Opponent | Win rate | First | Second |
+|---|---|---|---|
+| Mega Garchomp Z | 96 | 96 | 96 |
+| Festival Lead | 76 | 76 | 76 |
+| Crustle | 70 | 74 | 66 |
+| Ethan's Typhlosion | 67 | 76 | 58 |
+| Basic Box | 61 | 66 | 56 |
+| Mega Rayquaza | 60 | 66 | 54 |
+| N Zoroark | 58 | 54 | 62 |
+| Hydrapple Meganium | 57 | 62 | 52 |
+| Alakazam Dudunsparce | 55 | 62 | 48 |
+| Mega Lopunny | 53 | 58 | 48 |
+| Mega Lucario | 53 | 54 | 52 |
+| Slowking | 53 | 58 | 48 |
+| Rocket's Honchkrow | 52 | 54 | 50 |
+| Mega Venusaur | 44 | 44 | 44 |
+| Dragapult | 43 | 44 | 42 |
+| Cynthia's Garchomp | 42 | 56 | 28 |
+| Mega Excadrill | 37 | 32 | 42 |
+
+## What was tried
+
+The six decks of the first batches (Mega Lucario, Mega Excadrill, Dragapult, Hydrapple Meganium, N Zoroark, Basic Box; 40 games each,
+seed 1000): empty plan 24.6% on average, the reviewed plan 53.3%, with the Shroud and Adrena-Brain work 51.7% (no clear change).
+
+The rest is against the first four of those decks, paired with the version before it. An error of ±1 to ±3 means most of these prove
+little.
+
+| Idea | Result | Kept |
+|---|---|---|
+| Hold only the last Water or Legacy Energy from Ultra Ball's cost, not every Energy and Mega (seed 3000, 400 games) | +1.3 ± 0.7 | yes |
+| That, and Ultra Ball for Meowth ex, for Lillie's Determination, in a hand with no Supporter | +3.3 ± 1.1 | yes |
+| Mew ex benched when it borrows a Knock Out | +0.8 ± 0.4 | yes |
+| Larry's Skill from a hand of 5 or fewer that can't attack (seed 5000, 240 games) | +0.4 ± 0.4 | yes |
+| The same from a hand of 7 or fewer | 0.0 ± 0.6 | no |
+| Legacy Energy ahead of every other Energy, even as an attacker's third | -1.0 ± 0.5 | no: it goes on the attacker as any Energy does |
+| 3 Energy wanted on each Mega; gust to stall; `searchesWhenStranded` | 0.0, same games | no |
+| `hitLine`; `spreadEnergy`; `holdBenchEvolution` for Mega Froslass ex | 0.0 ± 0.7; +0.3 ± 0.6; -0.3 ± 0.7 | no |
+| Without `weighsReply`; without `promoteEvolving` | -0.8 ± 0.7; 0.0 ± 0.4 | no |
+| Ultra Ball preferred while no Mega is in play | 0.0 ± 0.8 | no |
+| A damaged Mega attacks instead of hiding behind a 1-Prize Pokémon | 0.0, same games | no |
+| No Froslass on the board; Froslass always | -2.9 ± 2.3; +0.8 ± 2.4 | no |
+| A second Snorunt before the second Munkidori | +2.9 ± 2.7 on seed 5000, -3.0 ± 2.1 on seed 7000 (400 games) | no |
+| That, with Froslass always | -1.5 ± 2.2 on seed 7000 | no |
+| One Munkidori | -2.1 ± 1.6 | no |
+| Budew in front on no turn; on 3 turns | 0.0 ± 1.0; 0.0, same games | no |
+| Snorunt or Staryu as the starting Active | -1.7 ± 1.4 | no |
+| Any number of Megas | 0.0, same games | no |
+
+## Where it differs from the reviewed plan
+
+- The board has a second Snorunt only as a Froslass, once the opponent has 2 Pokémon with an Ability in play. The plan had one
+  before the second Munkidori in every game; that measured no better.
+- Meowth ex fetches Lillie's Determination while setting up. Fetching Salvatore for an attack on the first turn going second isn't
+  built.
+- Wally's Compassion is played on a Mega with 150 damage or more, not by whether it then survives the next hit.
+
+## Left open
+
+- Mega Excadrill Knocks Out a Mega each turn from its first attack, and both Megas are fed to it one after the other.
+- Watchtower (Mega Excadrill, Ethan's Typhlosion, N Zoroark) switches Meowth ex off, so a hand with no Supporter stays stuck.
+- Dragapult takes the Benched Snorunt and Staryu before they evolve.

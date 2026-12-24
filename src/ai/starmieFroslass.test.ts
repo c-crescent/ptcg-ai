@@ -14,6 +14,7 @@ import {
 } from '../engine/testUtils';
 import type { GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction } from './bot';
+import { playTraced } from './tune/record';
 
 const DECK = 'Starmie Froslass';
 const STARMIE = 'Mega Starmie ex';
@@ -149,5 +150,10 @@ describe('the Starmie Froslass bot', () => {
       [mon('Mega Lucario ex')],
     );
     expect(played(play(armed).moves, "Larry's Skill")).toBe(false);
+  });
+
+  it("answers Crispin's search after its Knock Out line has searched the deck already", () => {
+    // (Turn 6 of this game took a Crispin and a Lucian for Energy: `playTraced` throws on a rejected move.)
+    expect(playTraced(DECK, 'Alakazam Dudunsparce', 31, 60000).rec.turns).toBeGreaterThan(6);
   });
 });
