@@ -65,8 +65,13 @@ function wait(gusts: number, pool: number, held: number): number | null {
  * with none left to draw, otherwise what drawing one takes (cards seen a turn against the gusts in the deck).
  */
 export function gustWait(state: GameState, me: PlayerId): number | null {
-  const { hand, deck } = state.players[me];
-  if (hand.some(isGuster)) return 0;
+  if (state.players[me].hand.some(isGuster)) return 0;
+  return nextGustWait(state, me);
+}
+
+/** The turns the bot expects to wait for a gust from the deck, whatever the hand holds. */
+function nextGustWait(state: GameState, me: PlayerId): number | null {
+  const { deck } = state.players[me];
   return wait(deck.filter(isGuster).length, deck.length, 0);
 }
 
@@ -208,17 +213,28 @@ export interface RouteMove {
 /** What a Prize not on the board yet costs, in attacks, when the board can't give all that is needed. */
 const UNSEEN_PRIZE = 1;
 
-/** The fewest attacks that take `needed` Prizes from these, a Prize the board can't give at `UNSEEN_PRIZE`. */
-function fewestAttacks(hits: { prizes: number; hits: number }[], needed: number): number {
+/**
+ * The fewest attacks that take `needed` Prizes from these, a Prize the board can't give at `UNSEEN_PRIZE`. Each gust in
+ * hand (`held`) brings up one Benched Pokemon; every one after that waits for the next gust (`wait`).
+ */
+function fewestAttacks(
+  hits: { prizes: number; hits: number; benched: boolean }[],
+  needed: number,
+  gusts: { held: number; wait: number },
+): number {
   if (needed <= 0) return 0;
   const usable = hits.filter((t) => Number.isFinite(t.hits)).slice(0, 12);
   let fewest = needed * UNSEEN_PRIZE;
   for (let mask = 1; mask < 1 << usable.length; mask += 1) {
     let prizes = 0;
     let attacks = 0;
+    let benched = 0;
     usable.forEach((t, i) => {
-      if (mask & (1 << i)) [prizes, attacks] = [prizes + t.prizes, attacks + t.hits];
+      if (!(mask & (1 << i))) return;
+      [prizes, attacks] = [prizes + t.prizes, attacks + t.hits];
+      if (t.benched) benched += 1;
     });
+    attacks += Math.max(0, benched - gusts.held) * gusts.wait;
     fewest = Math.min(fewest, attacks + Math.max(0, needed - prizes) * UNSEEN_PRIZE);
   }
   return fewest;
@@ -236,24 +252,21 @@ export function turnsToWin(state: GameState, me: PlayerId, move: RouteMove): num
   if (needed <= 0) return 1;
   const { targets } = prizeRoute(state, me);
   const side = state.players[me];
-  // After a gust from the hand, the next Benched target waits for another one.
-  let wait = gustWait(state, me);
-  if (move.gusts) {
-    const used = side.hand.findIndex(isGuster);
-    const hand = side.hand.filter((_, i) => i !== used);
-    wait = gustWait({ ...state, players: { ...state.players, [me]: { ...side, hand } } }, me);
-  }
+  // (One Boss's Orders in hand is one gust: read as one for every Benched target, it made holding it look faster than
+  // playing it, and Mega Sharpedo ex took a 1-Prize Metang with Boss's Orders in hand and Genesect ex in reach.)
+  const held = side.hand.filter(isGuster).length - (move.gusts ? 1 : 0);
+  const next = nextGustWait(state, me);
   // The Knocked Out Active's place is taken by the opponent's pick: every one left is read as Benched.
   const front: Slot | null =
     move.prizes > 0 ? (move.slot === 'active' ? null : 'active') : move.slot;
   const after = targets.flatMap((t) => {
     if (t.slot === move.slot && move.prizes > 0) return [];
+    const benched = t.slot !== front;
+    if (t.perHit <= 0 || (benched && held <= 0 && next === null)) return [];
     const hp = t.slot === move.slot ? t.hp - move.damage : t.hp;
-    const away = t.slot === front ? 0 : wait;
-    if (t.perHit <= 0 || away === null) return [];
-    return [{ prizes: t.prizes, hits: Math.ceil(hp / t.perHit) + away }];
+    return [{ prizes: t.prizes, hits: Math.ceil(hp / t.perHit), benched }];
   });
-  return 1 + fewestAttacks(after, needed);
+  return 1 + fewestAttacks(after, needed, { held: Math.max(0, held), wait: next ?? needed });
 }
 
 /** The attacks a route takes, or Infinity when it never gets there. */

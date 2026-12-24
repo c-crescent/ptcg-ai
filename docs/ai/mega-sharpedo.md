@@ -98,6 +98,20 @@ Misplays found by scanning the 1700 games of seed 70000 (paired against the firs
 The other Boss's Orders without a Prize are meant: a first hit on a Mega that falls next turn, or a stall for a lone Active. Unfair
 Stamp after Lillie's Determination is right too: Lillie's drew it, and their hand was usually 6 to 11 cards.
 
+Tuning session of 2026-12-24, 40 games each against Mega Lucario and Mega Excadrill read turn by turn (seed 100000, look-ahead off).
+Priced with `audit.mjs` on those 80 games. The five starred ideas were then run together, 300 paired games per opponent on seed 110000:
+Mega Lucario 39.3 to 37.3 (-2.0 ± 2.2), Mega Excadrill 36.3 to 37.0 (+0.7 ± 2.3), no clear change. The last column counts, in those 600
+games, the ones each idea was first to change. The two kept were not run on their own.
+
+| Idea | Audit, 80 games | Games first changed (lost to won, won to lost) | Kept |
+|---|---|---|---|
+| * One Boss's Orders in hand counts as one gust, not one for every Benched target (`prizeMap.ts` `turnsToWin`, every deck): it attacked a 1-Prize Active with Boss's Orders in hand and a 2-Prize Knock Out on the Bench | +0.2 ± 0.3 (Mega Excadrill only) | 12 (2, 1) | yes: a counting mistake |
+| * Judge to dig for the Energy an Active Mega Sharpedo ex is missing, with none in hand and no Knock Out | +0.8 ± 0.8 each opponent, 2 plays | 2 or fewer | yes: the correct play, too rare to measure |
+| * A second Carvanha may be fetched while the first is unevolved (`upTo: 1` blocks it even when its `when` is over) | +7.0 ± 1.9 | 261 (39, 42) | no: the audit's gain did not hold |
+| * Petrel takes no Supporter and no Unfair Stamp that can't be played this turn, and Poffin with no Carvanha | +1.0 ± 0.4 | 43 (1, 3) | no: nothing gained |
+| * Judge into a hand of 6 or more when ours is 6 or fewer and holds no Boss's Orders | +0.6 ± 0.6, 3 plays | 2 or fewer | no: hardly ever fires |
+| Attract Customers' 6 cards counted in the wait for the next Boss's Orders | no game changed | not run | no |
+
 ## Known weak spots
 
 - Mega Venusaur and Hydrapple Meganium: Grass attackers hit Mega Sharpedo ex's Weakness for a one-hit Knock Out, 3 Prizes at a time.

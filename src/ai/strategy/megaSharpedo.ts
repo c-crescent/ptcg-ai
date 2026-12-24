@@ -146,6 +146,16 @@ const loop: DeckStrategy = {
           deadStart,
           { all: [{ canKnockOut: 'any' }, { handSize: { min: 5 }, of: 'opponent' }] },
           { handAttackLoaded: true },
+          // To dig for the Energy an Active Sharpedo is missing.
+          {
+            all: [
+              { count: SHARPEDO, in: 'active' },
+              { energyAttached: false },
+              { count: DARK, in: 'hand', max: 0 },
+              { not: { energyOn: SHARPEDO, min: 2 } },
+              { not: { canKnockOut: 'any' } },
+            ],
+          },
         ],
       },
     },
