@@ -56,9 +56,13 @@ describe('a Swiss event', () => {
     }
   });
 
-  it('draws every deck once before one comes twice, and numbers the ones that do', () => {
+  it('has the bots bring every deck once before one comes twice, and numbers the ones that do', () => {
     const t = swiss(32, 3);
-    const counts = pool.map((deck) => t.entrants.filter((e) => e.name === deck.name).length);
+    // (The player's own deck too: some bot also brings it.)
+    const counts = pool.map((deck) => t.entrants.filter((e) => !e.isPlayer && e.name === deck.name).length);
+    for (const players of [8, 16]) {
+      expect(new Set(swiss(players, 3).entrants.map((e) => e.name)).size).toBe(players);
+    }
     expect(Math.min(...counts)).toBeGreaterThanOrEqual(1);
     expect(Math.max(...counts)).toBe(2);
     expect(new Set(t.entrants.filter((e) => !e.isPlayer).map((e) => displayName(t, e.id))).size).toBe(31);

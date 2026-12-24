@@ -86,8 +86,8 @@ export function createTournament(player: PoolDeck, pool: PoolDeck[], seed: numbe
 }
 
 /**
- * A new Swiss event. Every deck of `pool` is drawn once before any is drawn again; the player's deck counts as drawn. The
- * Swiss rounds are `bestOf`, the top cut is always best of 3.
+ * A new Swiss event, with as many different decks as fit: the bots bring every deck of `pool` once before any comes twice
+ * (owner, 2026-12-24), the one the player plays last. The Swiss rounds are `bestOf`, the top cut is always best of 3.
  */
 export function createSwiss(
   player: PoolDeck,
@@ -99,6 +99,7 @@ export function createSwiss(
   if (!event || pool.length === 0) throw new Error('no such tournament');
   const rng = { rngState: seed >>> 0 };
   const others = shuffle(pool.filter((deck) => deck.name !== player.name), rng);
+  others.push(...pool.filter((deck) => deck.name === player.name));
   while (others.length < players - 1) others.push(...shuffle([...pool], rng));
   const seats = shuffle(
     [{ ...player, isPlayer: true }, ...others.slice(0, players - 1).map((deck) => ({ ...deck, isPlayer: false }))],

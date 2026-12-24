@@ -8,7 +8,8 @@ What's new in each version of the game. Newest changes are at the top.
 
 - **Swiss tournaments.** Play an event like a real one: 32 players, 5 Swiss rounds, then a best-of-3 knockout of the top 8. There
   are 16 and 8 player events too. The Tournament screen shows the standings, the pairings and your matches, and the other matches
-  are played while you play yours. Two players can bring the same deck. You can drop out and still see who wins. The 8-deck
+  are played while you play yours. With 32 players every bot deck is in the field at least once; the smaller events have no
+  repeats. You can drop out and still see who wins. The 8-deck
   knockout is still there as the quick option.
 - **A match clock.** In a Swiss event you have 25 minutes for a best of 3, or 20 for a single game. As in Pokémon TCG Live, your
   time runs only while you have a decision to make, and at zero you lose the match. You can switch it off when you start.
