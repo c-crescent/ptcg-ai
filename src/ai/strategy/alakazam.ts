@@ -121,8 +121,8 @@ const theirStadium: Condition = {
 };
 
 /**
- * Alakazam Dudunsparce, from the bootstrap Q&A (see docs/ai/alakazam-dudunsparce.md, which also lists the rules the
- * schema cannot express yet: the hand-size KO model above all).
+ * Alakazam Dudunsparce, from the bootstrap Q&A (see docs/ai/alakazam-dudunsparce.md). The hand-size rules are in
+ * handAttack.ts.
  */
 /**
  * The deck sizes Run Away Draw needs: to set up, and for a Knock Out (see the Dudunsparce `uses` rule). Swept at
