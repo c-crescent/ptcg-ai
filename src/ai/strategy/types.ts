@@ -334,6 +334,8 @@ export interface UseRule {
    * (`tutorStep`), and when nothing else is left to play.
    */
   yieldsToLine?: boolean;
+  /** For `never` on a Pokemon's Ability: the Pokemon still evolves from the hand (otherwise the evolution is held too). */
+  abilityOnly?: boolean;
   /** What to aim it at (its target Pokemon, or the cards it takes), best first. */
   targets?: Preference[];
   note?: string;

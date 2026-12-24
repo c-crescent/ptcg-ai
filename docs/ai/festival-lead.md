@@ -12,7 +12,7 @@ From the bootstrap Q&A (2026-12-09). The deck list is `src/opponents/decks/Festi
 | 4 | Dipplin never retreats; it is replaced after a Knock Out. Goldeen, Seaking and Thwackey may retreat. | ✅ `noRetreat` (bot.ts `greedyAction`) |
 | 5 | Goldeen starts Active when it can; it carries the Air Balloon and is promoted after Dipplin falls. | ✅ setupActive, attach |
 | 6 | Going second, the Dragon Applin (TWM 126, Find a Friend) starts. | ✅ `{ attack: 'Find a Friend' }` selector |
-| 7 | Board: 3 Thwackey, 2 Festival Lead lines, Shaymin (Slowking, Mega Excadrill, other decks) or Rabsca (Dragapult, or Shaymin Prized). | ✅ board, benchOnly. Shaymin Prized (in the Prize cards) is read by elimination, as a player would: it is in no zone the bot can see (hand, play, deck, discard pile); the bot never looks at its Prize cards |
+| 7 | Board: 3 Thwackey, 2 Festival Lead lines, Shaymin (Slowking, Mega Excadrill, other decks) or Rabsca (Dragapult, or Shaymin Prized). Since 2026-12-24 Shaymin comes before all of it against decks whose attacks damage the Bench (`benchSnipers`: Slowking, Starmie Froslass). | ✅ board, benchOnly. Shaymin Prized (in the Prize cards) is read by elimination, as a player would: it is in no zone the bot can see (hand, play, deck, discard pile); the bot never looks at its Prize cards |
 | 8 | Fill the Bench only when this turn's Do the Wave needs it for a Knock Out. | ✅ `benchForKnockOut` with `minPrizes: 1` (koPlan.ts), Dipplin Active. The board plan still benches what it wants first |
 
 ## Festival Grounds
@@ -220,3 +220,48 @@ misplay over all 600. Audits on the 40-game batches (Lucario / Excadrill, 8 to 3
 - Seen, not built: Excadrill game 160 turn 5 (Genesect ex alone, a win with Festival Grounds, Bug Catching Set's 2 cards fed to
   Ultra Ball, then Gladion's) and game 140 turn 13 (13 cards emptied through Secret Box and both Ultra Balls, for a 340 HP
   Knock Out). Both need the wide search for emptying the hand, which measured -1.7 ±1.6 and 4.5x slower.
+
+## The five worst matchups, 2026-12-24
+Start: the deck standings of 2026-12-24 (`tournament-standings.md`). Lost games of 300-game runs were read turn by turn
+against Slowking, Starmie Froslass, Dragapult, Mega Excadrill and Dhelmise. The main cause: Shaymin sat at the bottom of the
+search order while Slowking's and Starmie Froslass's attacks took 667 and 419 Benched Pokémon in 300 games each.
+
+Verify, 300 paired games each (seeds 1000+), no look-ahead, main at 0e51222 against the same with every kept row below:
+
+| Opponent | Before | After | Diff | won→lost | lost→won |
+|---|---|---|---|---|---|
+| Slowking | 28.7% | 66.0% | +37.3 ±3.2 | 11 | 123 |
+| Starmie Froslass | 23.0% | 33.3% | +10.3 ±2.8 | 22 | 53 |
+| Dragapult | 27.3% | 34.0% | +6.7 ±2.4 | 17 | 37 |
+| Dhelmise | 28.7% | 34.3% | +5.7 ±2.6 | 22 | 39 |
+| Mega Excadrill | 38.3% | 36.7% | -1.7 ±2.5 | 31 | 26 |
+
+The Slowking bot's play has no answer to Shaymin (gusting it up first), so expect less against a person.
+
+Every idea. Audit: `audit.mjs` on 40 games per opponent, points of win rate (Starmie Froslass / Mega Excadrill / Dragapult /
+Slowking), 4 playouts: rough.
+
+| What it does | Measured | Kept |
+|---|---|---|
+| Shaymin first (board, Poké Pad, Groove, Ultra Ball, Night Stretcher) where the opponent's attacks hit the Bench (`shayminFirst`). Narrows the owner's rule that Poké Pad isn't spent on a Shaymin | 100 paired: Slowking +35.0 ±5.6, Starmie Froslass +7.0 ±4.3 | yes |
+| The same for Rellor and Rabsca against Dragapult | 100 paired: -1.0 ±4.8 | no: flat |
+| A working Spherical Shield counts (`benchCounterDamage`), and a Basic isn't held back when the Active or a Benched one gives the Prize anyway (`winsByCounters`): shared. Dragapult game 0 turns 17 and 19 | 0.0 / 0.0 / +7.2 ±2.8 / 0.0 (24 plays) | yes |
+| Lana's Aid takes as many useful cards as it may, not one (`recoverPicks`, shared: Ethan's Typhlosion). Starmie Froslass game 9 turn 6 | Starmie Froslass 0.0, Dhelmise +0.3 ±0.3 | yes |
+| Groove held for Gladion's no longer holds the evolution into Thwackey (`abilityOnly`). Starmie Froslass game 2 turn 3 | see below | yes |
+| Groove takes no Festival Grounds while it is in play. Dhelmise game 7 turn 12 | see below | yes |
+| Secret Box waits for a playable Poffin, Poké Pad or Bug Catching Set, which it discarded. Starmie Froslass game 190 turn 1 | see below | yes |
+| Air Balloon on a stuck Active also for a swap that switches Groove on (`freeingTool`, shared). Starmie Froslass game 1 turn 8 | see below | yes |
+| Poffin takes one Grookey for a Thwackey in hand. Mega Excadrill game 4 turn 3 | see below | yes |
+| Ultra Ball for a Lead not with a Dipplin in hand for an Applin in play, nor when it costs the Lillie's of a small hand. Starmie Froslass game 7 turn 2, Mega Excadrill game 7 turn 10 | see below | yes |
+| Poké Pad finds a second Applin, or a Lead when none is Benched or in hand. Mega Excadrill game 1 turn 12 held three | +2.2 ±1.4 / +1.3 ±1.3 / -1.9 ±1.1 / +0.3 ±2.2 | yes: about flat |
+| Groove takes a Goldeen in that last case | 0.0 / +0.6 ±0.6 / 0.0 / 0.0 | yes |
+| Groove takes Festival Grounds before the next Dipplin when Dipplin has its Energy. Mega Excadrill game 4 turn 9 | 0.0 / +0.6 ±0.6 / 0.0 / 0.0 | yes |
+| A settled Goldeen Active with an Energy: Poké Pad, Groove or Ultra Ball fetch the Seaking (Rapid Draw this turn), after the Dipplin of a settled Applin (ahead of it, it lost 12 to 19 points a play). Dragapult game 5 turn 6 | +1.3 ±1.5 / 0.0 ±0.9 / -0.9 ±1.0 / 0.0 | yes: flat |
+| Basic Energy pays the retreat of a stuck non-attacker when the hand covers it and a Benched attacker is ready (`stuckActiveEnergy`, shared). Dragapult game 114 turn 7 | 0.0 / 0.0 / +0.6 ±0.6 / +0.6 ±0.6 (2 plays) | yes |
+| Ultra Ball before Lillie's when nothing can be Knocked Out | -1.9 ±2.4 / -3.8 ±3.8 / -1.9 ±1.4 / +0.3 ±0.7 | no: loses |
+| Rellor benched behind a lone Active | not measured | no: the owner's rule stays, and it was flat on 2026-12-22 |
+
+- "See below": seven rows (Lana's Aid included) ran as one group against Starmie Froslass, 300 paired games: +1.7 ±2.0.
+- Puzzles: the `fl-` puzzles added 2026-12-24 hold seven of these positions.
+- Other decks and the shared changes: 100 paired games each, no difference in win rate (Alakazam Dudunsparce, N Zoroark and
+  Slowking against Dragapult, Basic Box against Mega Lucario, Ethan's Typhlosion and Mega Lucario against Mega Excadrill).

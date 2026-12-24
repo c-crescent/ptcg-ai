@@ -134,12 +134,23 @@ export const mayBench = (
  * a gust) they have all they need.
  */
 const winsByCounters = (state: GameState, me: PlayerId, card: CardDef): boolean => {
+  const reach = benchCounterDamage(state, me);
+  const worth = card.prizeValue ?? 1;
+  // (One on the Bench gives them that already, or the Active falls for the last Prize anyway: holding this one back saves
+  // nothing. Dragapult game 0 turn 19 kept a Goldeen in hand behind a Thwackey Active with an Air Balloon.)
+  if (
+    state.players[me].bench.some(
+      (p) => (p.card.prizeValue ?? 1) >= worth && remainingHp(p, state) <= reach,
+    ) ||
+    activeFalls(state, me)
+  )
+    return false;
   const ruins = !!state.stadium && CARD_DB[state.stadium].name === 'Risky Ruins' ? 20 : 0;
   return (
     state.players[me].bench.length > 0 &&
-    state.players[other(me)].prizes.length <= (card.prizeValue ?? 1) + 1 &&
+    state.players[other(me)].prizes.length <= worth + 1 &&
     !(!!state.stadium && CARD_DB[state.stadium].name === 'Battle Cage') &&
-    (card.hp ?? 0) - ruins <= benchCounterDamage(state, me)
+    (card.hp ?? 0) - ruins <= reach
   );
 };
 

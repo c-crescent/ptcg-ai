@@ -452,8 +452,10 @@ describe('Festival Lead bot', () => {
         const done = play(st, 6);
         return done.log.some((l) => l.includes('Poké Pad'));
       };
-      // An Applin Active and a Dipplin in hand, a Grookey with its Thwackey in hand: nothing to find, so it waits.
-      expect(padTurn(['Grookey'], ['Poké Pad', 'Dipplin', 'Thwackey'])).toBe(false);
+      // Two Applin and a Dipplin in hand, a Grookey with its Thwackey in hand: nothing to find, so it waits.
+      expect(padTurn(['Grookey', 'Applin'], ['Poké Pad', 'Dipplin', 'Dipplin', 'Thwackey'])).toBe(false);
+      // With a single Applin line it finds the second Applin.
+      expect(padTurn(['Grookey'], ['Poké Pad', 'Dipplin', 'Thwackey'])).toBe(true);
       // A Grookey waiting for a Thwackey (and a Dipplin in hand for the Applin): Poké Pad finds the Thwackey.
       expect(padTurn(['Grookey'], ['Poké Pad', 'Dipplin'])).toBe(true);
     });
@@ -480,6 +482,25 @@ describe('Festival Lead bot', () => {
       expect(found('Mega Lucario').filter((n) => n === 'Applin')).toHaveLength(3);
       expect(found('Mega Lucario')).not.toContain('Shaymin');
       expect(found('Slowking')).toContain('Shaymin');
+    });
+
+    it('the first Groove finds the Shaymin against a deck that hits the Bench every turn, and only there', () => {
+      const benched = (opponent: string) => {
+        let st = withActive(own(game(990, 990)), 'player', makeMon(cardNamed('Goldeen', 'Whirlpool')));
+        // Poké Pad takes the Thwackey first: the Goldeen switches its Groove on, a card more.
+        st = withBench(st, 'player', [makeMon(cardNamed('Grookey'))]);
+        st.deckNames = { player: 'Festival Lead', bot: opponent };
+        st.deckLists = {
+          ...st.deckLists!,
+          bot: OPPONENT_DECKS.find((d) => d.name === opponent)!.cards,
+        };
+        st = withHand(st, 'player', named('Poké Pad'));
+        st.players.player.deck = [cardNamed('Thwackey', 'Beat').id, ...named('Shaymin'), ...st.players.player.deck];
+        return play(st, 8).players.player.bench.map((p) => p.card.name);
+      };
+      expect(benched('Slowking')).toContain('Shaymin');
+      expect(benched('Starmie Froslass')).toContain('Shaymin');
+      expect(benched('Mega Lucario')).not.toContain('Shaymin');
     });
 
     it("plays Festival Grounds before Lillie's, Poffin before Bug Catching Set, and saves Lana's Aid for 3 cards", () => {

@@ -1,5 +1,5 @@
 import { canAttachEnergy, canPayCost, other, type Action } from '../engine/actions';
-import { attackCostOf, energyOn, isTera } from '../engine/passives';
+import { abilityWorking, attackCostOf, energyOn, isTera } from '../engine/passives';
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
 import { hasTag, stadiumName } from '../engine/helpers';
@@ -48,8 +48,17 @@ const BENCH_COUNTERS: Record<string, number> = { 'Dragapult ex': 6, Drakloak: 6,
 /** The damage the opponent's damage counters could put on the bot's Bench next turn (Phantom Dive's 60, say). */
 export function benchCounterDamage(state: GameState, me: PlayerId): number {
   const side = state.players[other(me)];
+  const own = state.players[me];
+  // Rabsca's Spherical Shield stops what attacks do to the Bench (Phantom Dive), not an Ability (Adrena-Brain).
+  const shielded = [own.active, ...own.bench].some(
+    (p) => !!p && abilityWorking(state, p, 'Spherical Shield'),
+  );
   const counters = [side.active, ...side.bench].reduce(
-    (sum, pokemon) => sum + (pokemon ? (BENCH_COUNTERS[pokemon.card.name] ?? 0) : 0),
+    (sum, pokemon) =>
+      sum +
+      (pokemon && !(shielded && pokemon.card.name in DIVE)
+        ? (BENCH_COUNTERS[pokemon.card.name] ?? 0)
+        : 0),
     0,
   );
   return counters * 10;

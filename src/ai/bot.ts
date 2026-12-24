@@ -1206,6 +1206,25 @@ function retreatEnergyWanted(state: GameState, me: PlayerId, plan: DeckStrategy 
 }
 
 /**
+ * The Basic Energy that starts paying the retreat of an Active that never attacks, while a Benched attacker is ready:
+ * the hand has all that is missing. (Dragapult game 114 of seed 1000: a gusted Thwackey sat Active for ten turns in
+ * front of two Dipplin with Energy, and the Grass went on those as their second.)
+ */
+function stuckActiveEnergy(state: GameState, me: PlayerId, plan: DeckStrategy): string | null {
+  const { active, bench, hand } = state.players[me];
+  if (!active || state.turnFlags.energyAttached) return null;
+  if (plan.noRetreat?.includes(active.card.name)) return null;
+  if (growsInto(plan, active.card.name) || hasEnergyToAttack(state, active)) return null;
+  const missing = retreatCostOf(state, me, active).cost - energyOn(state, active).length;
+  const basics = hand.filter((id) => isBasicEnergy(id));
+  if (missing <= 0 || basics.length < missing) return null;
+  const ready = bench.some(
+    (p) => growsInto(plan, p.card.name)?.name === p.card.name && hasEnergyToAttack(state, p),
+  );
+  return ready ? basics[0] : null;
+}
+
+/**
  * Where a held Energy (Metal Maker's, in any way you like) goes: toward an attacker, as the turn's own
  * attachment would, otherwise the Active.
  */
@@ -3628,6 +3647,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
         type: 'AttachEnergy',
         player: me,
         cardId: toRetreat,
+        target: 'active',
+      } as Action);
+    }
+    const toLeave = plan ? stuckActiveEnergy(state, me, plan) : null;
+    if (toLeave) {
+      return tagged('pays the way out for a ready attacker', {
+        type: 'AttachEnergy',
+        player: me,
+        cardId: toLeave,
         target: 'active',
       } as Action);
     }

@@ -607,7 +607,8 @@ function freeingTool(state: GameState, me: PlayerId, plan: DeckStrategy): Action
   if (!active || state.turnFlags.retreated || hasEnergyToAttack(state, active)) return null;
   const paid = energyOn(state, active).length;
   if (retreatCostOf(state, me, active).cost <= paid) return null;
-  if (!bench.some((p) => readySoon(state, me, plan, p))) return null;
+  if (!bench.some((p) => readySoon(state, me, plan, p)) && tutorSwap(state, me, plan) === null)
+    return null;
   const cardId = hand.find(
     (id) =>
       CARD_DB[id].supertype === 'Trainer' &&
@@ -770,7 +771,10 @@ export function mayEvolve(
   if (plan.neverEvolveInto?.includes(card.name)) return false;
   // A `never` use rule holds the evolution too (the Knock Out search still tries it).
   const barred = (rule: NonNullable<DeckStrategy['uses']>[number]) =>
-    rule.use === 'never' && matches(plan, rule.card, cardId) && holds(state, me, plan, rule.when);
+    rule.use === 'never' &&
+    !rule.abilityOnly &&
+    matches(plan, rule.card, cardId) &&
+    holds(state, me, plan, rule.when);
   if (plan.uses?.some(barred)) return false;
   if (
     target !== 'active' &&
@@ -1068,7 +1072,7 @@ export function planPicks(
   if (choice.handler === 'recoverToHand' && choice.source === 'Miracle Headset') {
     return headsetPicks(choice);
   }
-  if (choice.handler === 'discardToHand') return recoverPick(state, me, plan, choice);
+  if (choice.handler === 'discardToHand') return recoverPicks(state, me, plan, choice);
   if (choice.handler === 'adrenaTarget') return adrenaPick(state, me, plan, choice);
   if (choice.handler === 'adrenaSource') return adrenaSourcePick(state, me, plan, choice);
   if (
@@ -1496,6 +1500,48 @@ function adrenaSourcePick(
 }
 
 /**
+ * What to take back from the discard pile, as many as the card allows (Lana's Aid: 3; Energy Retrieval: 2). One at a
+ * time, each judged with the ones before it in hand, and past the first only one that has a use. (Starmie Froslass
+ * game 9 turn 6: Lana's Aid took an Applin and left the Goldeen and the Grass Energy.)
+ */
+function recoverPicks(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  choice: PendingChoice,
+): number[] | null {
+  const first = recoverPick(state, me, plan, choice);
+  if (!first || choice.max <= 1) return first;
+  const discard = state.players[me].discard;
+  const cardAt = (index: number) => {
+    const option = choice.options[index];
+    return option.kind === 'discard' ? discard[option.index] : null;
+  };
+  const picks = [...first];
+  while (picks.length < choice.max) {
+    const taken = picks.flatMap((index) => cardAt(index) ?? []);
+    const left = choice.options
+      .map((_, index) => index)
+      .filter((index) => !picks.includes(index) && cardAt(index) !== null);
+    const side = state.players[me];
+    const after: GameState = {
+      ...state,
+      players: { ...state.players, [me]: { ...side, hand: [...side.hand, ...taken] } },
+    };
+    const next = recoverPick(
+      after,
+      me,
+      plan,
+      { ...choice, options: left.map((index) => choice.options[index]) },
+      taken.map((id) => CARD_DB[id].name),
+    );
+    if (!next) break;
+    picks.push(left[next[0]]);
+  }
+  return picks;
+}
+
+/**
  * What to take back from the discard pile (Night Stretcher): the card that brings the key attack this turn
  * (`keyRecovery`), then a search preference that names this card in `from` (Fezandipiti ex after a Knock Out), then
  * a Pokemon that fills a place on the board this turn (`boardRecovery`). Otherwise: the Energy an attacker is
@@ -1507,6 +1553,7 @@ function recoverPick(
   me: PlayerId,
   plan: DeckStrategy,
   choice: PendingChoice,
+  taken?: string[],
 ): number[] | null {
   const player = state.players[me];
   const optionFor = (pick: (cardId: string) => boolean) =>
@@ -1549,6 +1596,19 @@ function recoverPick(
     const want = boardWant(slots, card);
     return [{ index, score: want === null ? 5 : 1 + want / 100 }];
   });
+  // (A further card of the same recovery: one with a use, and no second copy of a Pokemon.)
+  if (taken) {
+    const useful = scored.filter(({ index, score }) => {
+      const option = choice.options[index];
+      return (
+        score < 5 &&
+        option.kind === 'discard' &&
+        (CARD_DB[player.discard[option.index]].supertype === 'Energy' ||
+          !taken.includes(CARD_DB[player.discard[option.index]].name))
+      );
+    });
+    scored.splice(0, scored.length, ...useful);
+  }
   if (scored.length === 0) return null;
   scored.sort((a, b) => a.score - b.score);
   return [scored[0].index];

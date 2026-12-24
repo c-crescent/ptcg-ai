@@ -39,6 +39,23 @@ const shayminMatters: Condition = {
   any: [{ benchSnipers: true }, { count: 'Fezandipiti ex', in: 'remaining', of: 'opponent' }],
 };
 
+/**
+ * The opponent's attackers damage the Bench every turn (Starmie Froslass, Slowking): Shaymin comes first of all. (2026-12-24:
+ * 419 and 667 Benched Pokemon fell to their attacks in 300 games each. Shaymin first: 29% -> 64% against Slowking, 100 paired games.)
+ */
+const benchHit: Condition = {
+  all: [{ benchSnipers: true }, { not: rabscaWanted }],
+};
+/** That Shaymin is still to be found, with a place for it. */
+const shayminFirst: Condition = {
+  all: [
+    { count: 'Shaymin', in: 'play', max: 0 },
+    { count: 'Shaymin', in: 'hand', max: 0 },
+    { benchSpace: { min: 1 } },
+    benchHit,
+  ],
+};
+
 /** Festival Lead is lost to Legendary Pyroduct (Evolution Pokemon have no Abilities): worth replacing. */
 const harmfulStadium: Condition = {
   all: [{ stadiumOwner: 'opponent' }, { stadium: 'Legendary Pyroduct' }],
@@ -117,9 +134,124 @@ const routeWanted = (route: Route): Condition => ({
     },
   ],
 });
+/**
+ * A line with its evolution in hand and no Basic in play to take it (a Thwackey with no Grookey, a Dipplin with no
+ * Applin), or with nothing of it in play at all: Poké Pad finds the Basic (Mega Lucario game 60 turn 1 held Poké Pad with
+ * a Thwackey in hand and no Grookey; game 57 turn 4 held two with a lone Goldeen Benched).
+ */
+const grookeyLacking: Condition = {
+  all: [
+    { count: 'Grookey', in: 'play', max: 0 },
+    {
+      any: [
+        { count: 'Thwackey', in: 'hand' },
+        { count: 'Thwackey', in: 'play', max: 0 },
+      ],
+    },
+  ],
+};
+const applinLacking: Condition = {
+  all: [
+    { count: 'Applin', in: 'play', max: 0 },
+    {
+      any: [
+        { count: DIPPLIN, in: 'hand' },
+        { count: DIPPLIN, in: 'play', max: 0 },
+      ],
+    },
+  ],
+};
+
+/** A settled Grookey with no Thwackey in hand to evolve it. */
+const grookeyWaiting: Condition = {
+  all: [
+    { count: 'Grookey', in: 'settled' },
+    { count: 'Thwackey', in: 'hand', max: 0 },
+  ],
+};
+
+/** Fewer than 2 Applin and Dipplin in play, and none in hand: a second line, so the next attacker waits behind the first. */
+const secondLine: Condition = {
+  all: [
+    { count: ['Applin', DIPPLIN], in: 'play', max: 1 },
+    { count: 'Applin', in: 'hand', max: 0 },
+    { benchSpace: { min: 1 } },
+  ],
+};
+/** Nothing on the Bench could lead (or grow into a Lead) once the Active is Knocked Out, and none is in hand. */
+const leadBehind: Condition = {
+  all: [
+    { count: [...LEADS, 'Applin'], in: 'bench', max: 0 },
+    { count: ['Goldeen', 'Applin'], in: 'hand', max: 0 },
+    { benchSpace: { min: 1 } },
+  ],
+};
+/**
+ * A Goldeen Active since last turn, with an Energy and no attack: the Seaking found now uses Rapid Draw this turn (60 and 2
+ * cards, twice with Festival Grounds). Dragapult game 5 turn 6 ended with a Grass Energy and an Ultra Ball in hand.
+ */
+const seakingAttacks: Condition = {
+  all: [
+    { count: 'Goldeen', in: 'active' },
+    { count: 'Goldeen', in: 'settled' },
+    { any: [{ count: { kind: 'Energy' }, in: 'hand' }, { energyOn: 'Goldeen' }] },
+    { count: 'Seaking', in: 'hand', max: 0 },
+    { count: 'Seaking', in: 'deck' },
+    // (The Dipplin for a settled Applin comes first: taking the Seaking over it lost 12 to 19 points a play.)
+    {
+      not: {
+        all: [
+          { count: 'Applin', in: 'settled' },
+          { count: DIPPLIN, in: 'hand', max: 0 },
+        ],
+      },
+    },
+  ],
+};
+/** Ultra Ball for the Shaymin: only with no Poké Pad to find it for nothing. */
+const shayminBall: Condition = { all: [{ count: 'Poké Pad', in: 'hand', max: 0 }, shayminFirst] };
+/** Ultra Ball for it: only with no Poké Pad to find it for nothing. */
+const seakingBall: Condition = { all: [{ count: 'Poké Pad', in: 'hand', max: 0 }, seakingAttacks] };
+/** What Poké Pad is for: a Dipplin for a settled Applin, a Thwackey for a waiting Grookey, a first Lead, or a missing Basic. */
+const padFinds: Condition = {
+  any: [
+    {
+      all: [
+        { count: 'Applin', in: 'settled' },
+        { count: DIPPLIN, in: 'hand', max: 0 },
+      ],
+    },
+    grookeyWaiting,
+    { count: LEADS, in: 'play', max: 0 },
+    grookeyLacking,
+    applinLacking,
+    seakingAttacks,
+    shayminFirst,
+    secondLine,
+    leadBehind,
+  ],
+};
+/** Buddy-Buddy Poffin with room on the Bench: played before Secret Box or Ultra Ball could discard it. */
+const poffinFirst: Condition = {
+  all: [{ count: 'Buddy-Buddy Poffin', in: 'hand' }, { benchSpace: { min: 1 } }],
+};
 /** A poor start: the board has gaps and the hand can pay Secret Box's 3 discards, with Gladion's not needing it. */
 const poorStart: Condition = {
-  all: [{ settingUp: true }, { handSize: { min: 4 } }, { not: { lastCardTakesPrizes: GLADION } }],
+  all: [
+    { settingUp: true },
+    { handSize: { min: 4 } },
+    { not: { lastCardTakesPrizes: GLADION } },
+    // (Not over what can be played first: Starmie Froslass game 190 turn 1 discarded two Poffin and a Poké Pad for it.)
+    {
+      not: {
+        any: [
+          poffinFirst,
+          { all: [{ count: 'Poké Pad', in: 'hand' }, padFinds] },
+          { count: 'Bug Catching Set', in: 'hand' },
+        ],
+      },
+    },
+  ],
 };
 /** A Festival Lead is Active and a Grookey waits with no Thwackey anywhere: a Thwackey found now can Groove this turn. */
 const grooveLacking: Condition = {
@@ -190,32 +322,20 @@ const nextAttackerWanted: Condition = {
 const noLead: Condition = { count: [...LEADS], in: 'play', max: 0 };
 /** Ultra Ball for one, once the free searches are played (game 29 turn 2 discarded Poké Pad and Bug Catching Set for a Goldeen). */
 const ballForLead: Condition = {
-  all: [noLead, { count: ['Poké Pad', 'Buddy-Buddy Poffin', 'Bug Catching Set'], in: 'hand', max: 0 }],
-};
-
-/**
- * A line with its evolution in hand and no Basic in play to take it (a Thwackey with no Grookey, a Dipplin with no
- * Applin), or with nothing of it in play at all: Poké Pad finds the Basic (Mega Lucario game 60 turn 1 held Poké Pad with
- * a Thwackey in hand and no Grookey; game 57 turn 4 held two with a lone Goldeen Benched).
- */
-const grookeyLacking: Condition = {
   all: [
-    { count: 'Grookey', in: 'play', max: 0 },
-    { any: [{ count: 'Thwackey', in: 'hand' }, { count: 'Thwackey', in: 'play', max: 0 }] },
-  ],
-};
-const applinLacking: Condition = {
-  all: [
-    { count: 'Applin', in: 'play', max: 0 },
-    { any: [{ count: DIPPLIN, in: 'hand' }, { count: DIPPLIN, in: 'play', max: 0 }] },
-  ],
-};
-
-/** A settled Grookey with no Thwackey in hand to evolve it. */
-const grookeyWaiting: Condition = {
-  all: [
-    { count: 'Grookey', in: 'settled' },
-    { count: 'Thwackey', in: 'hand', max: 0 },
+    noLead,
+    // (Not with a Dipplin in hand for an Applin in play: it is the Lead next turn, and Ultra Ball discarded it.)
+    {
+      not: {
+        all: [
+          { count: 'Applin', in: 'play' },
+          { count: DIPPLIN, in: 'hand' },
+        ],
+      },
+    },
+    // (Nor with so few cards that it would discard the Lillie's to play: Mega Excadrill game 7 turn 10.)
+    { not: { all: [lilliesNext, { handSize: { max: 3 } }] } },
+    { count: ['Poké Pad', 'Buddy-Buddy Poffin', 'Bug Catching Set'], in: 'hand', max: 0 },
   ],
 };
 
@@ -236,6 +356,7 @@ export const festivalLead: DeckStrategy = {
   // The user: 3 Thwackey, 2 Festival Lead lines, and Shaymin (Slowking, Mega Excadrill) or Rabsca (Dragapult, or when
   // Shaymin is Prized). Against other decks whichever takes less room: Shaymin (a single Basic).
   board: [
+    { card: 'Shaymin', when: benchHit },
     // Two Applin lines: the second is the spare Do the Wave attacker once the first is Knocked Out.
     { card: DIPPLIN, count: 2 },
     { card: 'Thwackey', count: 3 },
@@ -245,7 +366,7 @@ export const festivalLead: DeckStrategy = {
     // The user: where Shaymin's Ability doesn't matter, a third Applin (another Dipplin line, a body for Do the Wave) comes first.
     { card: DIPPLIN, when: { not: shayminMatters } },
     { card: 'Rabsca', when: rabscaWanted },
-    { card: 'Shaymin', when: { not: rabscaWanted } },
+    { card: 'Shaymin', when: { all: [{ not: rabscaWanted }, { not: benchHit }] } },
   ],
   // The user: the Bench is filled beyond the board only when this turn's Do the Wave needs it for a Knock Out (any
   // Prize count: the deck aims at a one-hit Knock Out, and a Bench spot frees up easily).
@@ -261,6 +382,7 @@ export const festivalLead: DeckStrategy = {
   // The user: Night Stretcher recovers toward the board above (3 Thwackey for the Grookey in play, a Dipplin line, Goldeen)
   // before anything else, then Energy when the hand has none.
   recover: [
+    { card: 'Shaymin', when: shayminFirst },
     { card: 'Thwackey', copies: 3, when: { count: 'Grookey', in: 'settled' } },
     { card: 'Goldeen', when: { count: ['Goldeen', 'Seaking'], in: 'play', max: 0 } },
     { card: DIPPLIN, when: { count: 'Applin', in: 'settled' } },
@@ -445,11 +567,20 @@ export const festivalLead: DeckStrategy = {
         when: { all: [noLead, { count: 'Applin', in: 'settled' }] },
       },
       { card: DIPPLIN, from: ['Ultra Ball'], first: true, when: dipplinAttacks },
+      { card: 'Shaymin', from: ['Ultra Ball'], first: true, when: shayminBall },
+      { card: 'Seaking', from: ['Ultra Ball'], first: true, when: seakingBall },
       { card: 'Goldeen', from: ['Ultra Ball'], first: true, when: noLead },
       { card: 'Applin', from: ['Ultra Ball'], first: true, when: noLead },
       // With a Lead Active the Thwackey for a waiting Grookey comes first, ahead of the Dipplin: its Groove finds the
       // Dipplin this turn, one card more (Mega Lucario game 36 turn 3 took the Dipplin and had no Groove).
       { card: 'Thwackey', from: ['Poké Pad'], first: true, when: padGrooves },
+      { card: 'Shaymin', from: ['Poké Pad', 'Boom Boom Groove'], first: true, when: shayminFirst },
+      {
+        card: 'Seaking',
+        from: ['Poké Pad', 'Boom Boom Groove'],
+        first: true,
+        when: seakingAttacks,
+      },
       { card: DIPPLIN, from: ['Poké Pad'], when: { count: 'Applin', in: 'settled' } },
       // The Thwackey for a waiting Grookey: one Groove search saved for Energy or Grounds.
       { card: 'Thwackey', from: ['Poké Pad'], when: grookeyWaiting },
@@ -468,6 +599,26 @@ export const festivalLead: DeckStrategy = {
       },
       { card: 'Applin', from: ['Poké Pad'], when: applinLacking },
       { card: 'Grookey', from: ['Poké Pad'], when: grookeyLacking },
+      { card: 'Applin', from: ['Poké Pad'], when: secondLine },
+      {
+        card: ['Applin', 'Goldeen'],
+        from: ['Poké Pad'],
+        when: leadBehind,
+      },
+      // The Basic for a Thwackey in hand (Mega Excadrill game 4 turn 3: two Applin with two Thwackey in hand and no Grookey).
+      {
+        card: 'Grookey',
+        from: ['Buddy-Buddy Poffin'],
+        first: true,
+        upTo: 1,
+        when: {
+          all: [
+            { count: 'Thwackey', in: 'hand' },
+            { count: 'Grookey', in: 'play', max: 0 },
+            { count: ['Applin', DIPPLIN], in: 'play' },
+          ],
+        },
+      },
       { card: 'Thwackey', from: ['Boom Boom Groove'], first: true, when: grookeyWaiting },
       // The user: an empty hand in a poor start: Lillie's refills it (the Dipplin, Energy and Poffin come with the draw).
       {
@@ -514,6 +665,16 @@ export const festivalLead: DeckStrategy = {
         when: {
           all: [
             nextAttackerWanted,
+            // (The second attack this turn comes first: Mega Excadrill game 4 turn 9 took the Dipplin with no Stadium in play.)
+            {
+              not: {
+                all: [
+                  { energyOn: DIPPLIN },
+                  { not: { stadium: GROUNDS } },
+                  { count: GROUNDS, in: 'hand', max: 0 },
+                ],
+              },
+            },
             // (Poké Pad in hand finds that Dipplin: Groove takes what Poké Pad can't.)
             { count: 'Poké Pad', in: 'hand', max: 0 },
           ],
@@ -539,12 +700,24 @@ export const festivalLead: DeckStrategy = {
         from: ['Boom Boom Groove'],
         when: { all: [{ count: ['Applin', DIPPLIN], in: 'play', max: 1 }, { benchSpace: { min: 1 } }] },
       },
+      // A Lead to come up behind the last one (Mega Excadrill game 1 turn 12: Seaking fell and three Thwackey had none).
+      {
+        card: 'Goldeen',
+        from: ['Boom Boom Groove'],
+        when: leadBehind,
+      },
       {
         card: { kind: 'Basic Energy' },
         from: ['Boom Boom Groove'],
         when: { count: { kind: 'Energy' }, in: 'hand', max: 0 },
       },
-      { card: GROUNDS, from: ['Boom Boom Groove'], when: { count: GROUNDS, in: 'hand', max: 0 } },
+      {
+        card: GROUNDS,
+        from: ['Boom Boom Groove'],
+        when: {
+          all: [{ count: GROUNDS, in: 'hand', max: 0 }, { not: { stadium: GROUNDS } }],
+        },
+      },
       // The cheapest Knock Out line (festivalLines.ts) lacks only this card: Groove finds it, a turn ahead of `knocksOutWith`.
       // (Gladion's only when the dead cards in hand can still be trimmed: it must be the last card.)
       ...['Brave Bangle', GROUNDS, 'Kieran', 'Seaking', GLADION].map((card): Preference => ({
@@ -703,20 +876,7 @@ export const festivalLead: DeckStrategy = {
       card: 'Poké Pad',
       use: 'never',
       when: {
-        not: {
-          any: [
-            {
-              all: [
-                { count: 'Applin', in: 'settled' },
-                { count: DIPPLIN, in: 'hand', max: 0 },
-              ],
-            },
-            grookeyWaiting,
-            noLead,
-            grookeyLacking,
-            applinLacking,
-          ],
-        },
+        not: padFinds,
       },
       note: 'The user: Poké Pad is held for the Dipplin or Thwackey that needs it, not spent on a Shaymin',
     },
@@ -750,7 +910,15 @@ export const festivalLead: DeckStrategy = {
             ],
           },
           // The user: with no Festival Lead in play, Ultra Ball finds one instead.
-          ...(card === 'Ultra Ball' ? [ballForLead, grooveLacking, dipplinAttacks] : []),
+          ...(card === 'Ultra Ball'
+            ? [
+                ballForLead,
+                grooveLacking,
+                dipplinAttacks,
+                seakingBall,
+                shayminBall,
+              ]
+            : []),
           ...(card === 'Secret Box' ? [poorStart] : []),
           // The user: with the Knock Out covered and Gladion's held, the outlet burns the dead cards now.
           {
@@ -783,6 +951,18 @@ export const festivalLead: DeckStrategy = {
       use: 'prefer',
       when: dipplinAttacks,
       note: 'Ultra Ball finds the Dipplin that attacks this turn',
+    },
+    {
+      card: 'Ultra Ball',
+      use: 'prefer',
+      when: shayminBall,
+      note: 'Ultra Ball finds the Shaymin that shields the Bench',
+    },
+    {
+      card: 'Ultra Ball',
+      use: 'prefer',
+      when: seakingBall,
+      note: 'Ultra Ball finds the Seaking that attacks this turn',
     },
     // The user: a poor start (the board has gaps): Secret Box (discards 3) finds what it lacks, unless Gladion's needs the hand.
     {
@@ -821,6 +1001,7 @@ export const festivalLead: DeckStrategy = {
     {
       card: 'Thwackey',
       use: 'never',
+      abilityOnly: true,
       yieldsToLine: true,
       when: {
         all: [
@@ -844,6 +1025,7 @@ export const festivalLead: DeckStrategy = {
     {
       card: 'Thwackey',
       use: 'never',
+      abilityOnly: true,
       when: {
         any: ROUTES.filter((route) => route.fetch || route.chain).map((route): Condition => ({
           all: [
