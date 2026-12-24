@@ -15,6 +15,8 @@ What's new in each version of the game. Newest changes are at the top.
 - **Tournament.** Take your deck into an 8-player knockout bracket against bot decks that have a game plan of their own.
   Matches are a single game or best of 3, and the other matches are played alongside yours. In a best of 3, the loser of the
   last game chooses who goes first in the next.
+- **New opponent deck: Mega Sharpedo.** Mega Sharpedo ex steps back into Tatsugiri to find a Supporter, then Pecharunt ex brings it
+  up again, Poisoned, to hit for 270 or more. It has a game plan of its own, so it also joins the tournament.
 - **New opponent deck: Crustle.** A wall deck: Crustle takes no damage from Pokémon ex, and the bot heals it and holds on until
   you run out of attackers or cards. It has a game plan of its own, so it also joins the tournament.
 - **New opponent deck: Hydrapple Meganium.** Meganium doubles your opponent's Grass Energy, and Hydrapple ex and Teal Mask
