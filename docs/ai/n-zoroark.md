@@ -561,14 +561,14 @@ Meganium; seed 7000), 13 of them read move by move (7 wins). Fixed as misplays, 
 | Chains sent up the Zorua with Energy, not the empty one (Starmie game 5, turn 4) | `bot.ts` `fodderSlot`: the least Energy | none | yes |
 | Buddy-Buddy Poffin counted as finding N's Zekrom (found by the `thrownAway` check) | `canFetch.ts`: the HP limit (every deck) | `sequence.test.ts` | yes |
 | 2 Prizes left, a Drakloak Knocked Out by Shred, and Adrena-Brain's 30 went on it and not on the Benched Budew for the game (Dragapult game 6, turn 13) | `moves.ts` (Dragapult review, 91ba988): the counters go to the Bench when the attack Knocks Out the Active anyway | `zoro-adrena-wins-on-budew` | yes |
-| Secret Box for a 1-Prize Scratch, with Ultra Ball for Zekrom worth 2 Prizes (Hydrapple game 4, turn 5) | open: the Knock Out search doesn't fetch the Pokémon to copy | `zoro-ball-zekrom-over-box` (open) | open |
+| Secret Box for a 1-Prize Scratch, with Ultra Ball for Zekrom worth 2 Prizes (Hydrapple game 4, turn 5) | `koPlan.ts` `copierBenched`: the Knock Out search benches the Pokémon to copy, from the hand or with Poké Pad or Ultra Ball. Played on 120 times from this position: +0.86 ± 0.04 Prizes that turn, 96% won against 91% | `zoro-ball-zekrom-over-box` | yes |
 
 Looked at and left:
 
 | Suspect | Why | Kept |
 |---|---|---|
-| Ultra Ball held with two Zorua and no Zoroark ex (Mega Excadrill game 0, turn 5) | It would pay with a Boss's Orders, and Cyrano was in hand for next turn. Ultra Ball played more freely lost in three decks | no |
-| Janine's Secret Art given to Trade with two Pokémon short of Energy (Dragapult game 2, turn 5) | The user's rule plays it only for an attack or a Knock Out | no |
+| Ultra Ball held with two Zorua and no Zoroark ex (Mega Excadrill game 0, turn 5) | Holding it is right. Played on 96 to 120 times: the Zoroark ex now is 1.5 ± 0.1 Prizes worse two turns later (it comes up and falls for 2 Prizes in place of a Munkidori), and Cyrano and the same Ultra Ball set up the 2-Prize Knock Out next turn. The game was nearly lost either way (0 or 1 won) | no |
+| Janine's Secret Art given to Trade with two Pokémon short of Energy (Dragapult game 2, turn 5) | Keeping it, or playing it with no attack left in the turn, is no better: 64 games played on, 94% won as played, 91% kept, 94% played. The misplay of that turn was the Energy (Munkidori takes the Budew), fixed above | no |
 | N's PP Up given to Trade (Hydrapple game 4, turn 7) | Everything else in hand was kept too: Ultra Ball for Zekrom, Gravity Mountain against a Stage 2 deck | no |
 | Ultra Ball for a Munkidori or a spare Zoroark ex, paid with the last cards (Starmie game 1, turns 4 and 10) | The Knock Out was set and an Item lock was possible: cards nothing else would use | no |
 | A Zorua took the last space with Pecharunt ex drawn later in the turn (Alakazam game 0, turn 9) | Not known when it was benched. `crowdedOut` still flags it | no |

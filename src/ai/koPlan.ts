@@ -21,7 +21,7 @@ import { idleEnergy } from './idleEnergy';
 import { attackerRank, isLateGame, lastingFirst, movableCounters, offType, planFor, preEvolutions, reservations, rulesFor } from './plan';
 import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
-import { purposesOf, usableAttacks, withAttachment } from './situation';
+import { DISCARD_COST, purposesOf, usableAttacks, withAttachment } from './situation';
 import { switchEpoch } from './exp';
 import { holds, matches } from './conditions';
 import { remainingHp } from '../engine/damage';
@@ -776,6 +776,7 @@ function positions(
   }
 
   evolved.push(...chainsBenched(state, me, heaved));
+  evolved.push(...copierBenched(state, me, heaved));
   evolved.push(...fetchedBenchers(state, me, heaved));
   evolved.push(...boxed(state, me, heaved));
   evolved.push(...meowthed(state, me, heaved));
@@ -1099,10 +1100,70 @@ function chainsBenched(
 ): (Position & { heave: boolean })[] {
   const side = state.players[me];
   if ([side.active, ...side.bench].some((p) => p && hasChains(p.card.id))) return [];
+  return benchedBy(state, me, heaved, hasChains, ['Ultra Ball']);
+}
+
+/** An attack that copies one of the Pokemon Benched beside it: "Choose 1 of your Benched N's Pokémon's attacks". */
+const COPIES_BENCH = /Choose 1 of your Benched (.+?'s) Pok.mon's attacks/;
+
+/**
+ * Whose attacks a Pokemon in play copies from the Bench ("N's", for Night Joker), while it has the Energy (or one short,
+ * with an Energy in hand) and nothing there to copy that hits harder than a Zorua. Null when there is no such Pokemon.
+ */
+function copiesNothing(state: GameState, me: PlayerId): string | null {
+  const { active, bench, hand } = state.players[me];
+  const spare = hand.some((id) => CARD_DB[id].supertype === 'Energy') ? 1 : 0;
+  for (const pokemon of [active, ...bench]) {
+    for (const attack of pokemon?.card.attacks ?? []) {
+      const whose = attack.text?.match(COPIES_BENCH)?.[1];
+      if (!pokemon || !whose || pokemon.energyCards.length + spare < attack.cost.length) continue;
+      if (bench.some((p) => copySource(p.card.id, whose))) return null;
+      return whose;
+    }
+  }
+  return null;
+}
+
+/** A Basic Pokemon of theirs ("N's") with a big attack to copy: N's Zekrom. */
+const copySource = (cardId: string, whose: string): boolean => {
+  const card = CARD_DB[cardId];
+  return (
+    card.name.startsWith(`${whose} `) &&
+    !!card.subtypes?.includes('Basic') &&
+    (card.attacks ?? []).some((attack) => attack.damage >= 100)
+  );
+};
+
+/**
+ * The Pokemon an attack copies (N's Zekrom, for Night Joker), benched for a Knock Out worth 2 Prizes or more: from the
+ * hand, or found with Poké Pad or Ultra Ball. mr-hydrapple-meganium game 4, turn 5: a Secret Box line took 1 Prize with
+ * Scratch, and the Ultra Ball for Zekrom that took 2 was no line at all (puzzle zoro-ball-zekrom-over-box).
+ */
+function copierBenched(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+): (Position & { heave: boolean })[] {
+  const side = state.players[me];
+  if (side.bench.length >= side.benchLimit) return [];
+  const whose = copiesNothing(state, me);
+  if (!whose) return [];
+  return benchedBy(state, me, heaved, (id) => copySource(id, whose), ['Poké Pad', 'Ultra Ball']);
+}
+
+/** The positions with a wanted Basic Pokemon benched: from the hand, or found with the first of these Items held. */
+function benchedBy(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+  wanted: (cardId: string) => boolean,
+  items: string[],
+): (Position & { heave: boolean })[] {
+  const side = state.players[me];
   const found: (Position & { heave: boolean })[] = [];
   const bench = (at: GameState, steps: Action[], cost: number) => {
     const cardId = at.players[me].hand.find(
-      (id) => hasChains(id) && canPlayBasicToBench(at, me, id),
+      (id) => wanted(id) && canPlayBasicToBench(at, me, id),
     );
     if (!cardId) return;
     const action: Action = { type: 'PlayBasicToBench', player: me, cardId };
@@ -1110,12 +1171,14 @@ function chainsBenched(
     if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) return;
     found.push({ state: next, steps: [...steps, action], cost, heave: heaved, benched: true });
   };
-  if (side.hand.some(hasChains)) {
+  if (side.hand.some(wanted)) {
     bench(state, [], 1.5);
     return found;
   }
-  const ball = find(side.hand, 'Ultra Ball');
-  if (!ball || !canPlayTrainer(state, me, ball)) return found;
+  const ball = items
+    .map((name) => find(side.hand, name))
+    .find((id) => !!id && canPlayTrainer(state, me, id));
+  if (!ball) return found;
   const play: Action = { type: 'UseTrainer', player: me, cardId: ball };
   const asked = after(state, play);
   if (!asked) return found;
@@ -1136,12 +1199,12 @@ function chainsBenched(
   }
   const search = searching?.pendingSearch;
   if (!searching || !search) return found;
-  const pick = searchChoices(searching, search).find((c) => c.valid && hasChains(c.cardId));
+  const pick = searchChoices(searching, search).find((c) => c.valid && wanted(c.cardId));
   if (!pick) return found;
   const take: Action = { type: 'ResolveSearch', player: me, picks: [pick.index] };
   const fetched = after(searching, take);
   if (fetched && !fetched.pendingChoice && !fetched.pendingSearch) {
-    bench(fetched, [...steps, take], 2.5);
+    bench(fetched, [...steps, take], CARD_DB[ball].name in DISCARD_COST ? 2.5 : 1.5);
   }
   return found;
 }
@@ -1342,10 +1405,12 @@ export function fetchPicks(state: GameState, me: PlayerId): number[] | null {
   if (!search) return null;
   // (Subjugating Chains' Pecharunt ex, or a Basic the deck benches for Do the Wave: Poffin's find.)
   const benches = planFor(state, me)?.benchForKnockOut?.cards ?? [];
+  const whose = copiesNothing(state, me);
   const valid = searchChoices(state, search).filter(
     (c) =>
       c.valid &&
       (hasChains(c.cardId) ||
+        (whose !== null && copySource(c.cardId, whose)) ||
         benches.includes(CARD_DB[c.cardId].name) ||
         (search.source === 'Last-Ditch Catch' && lineSupporter(c.cardId))),
   );
