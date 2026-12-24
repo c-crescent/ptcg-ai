@@ -2395,6 +2395,36 @@ function evolutionOrder(state: GameState, me: PlayerId): string[] {
   return hand.slice().sort((a, b) => score(a) - score(b));
 }
 
+/**
+ * Whether this search, held in `after`, finds a card that takes more Prizes this turn than `before` could: Poké Pad for the
+ * N's Zekrom that Night Joker copies (N Zoroark against Mega Lucario game 19, turn 4), Ultra Ball for the Mega Lucario ex
+ * the Active Riolu evolves into (Alakazam Dudunsparce game 4, turn 10).
+ */
+function findsKnockOut(before: GameState, after: GameState, me: PlayerId, cardId: string): boolean {
+  const now = bestLine(before, me)?.prizes ?? 0;
+  const better = (at: GameState) => (bestLine(at, me)?.prizes ?? 0) > now;
+  if (better(after)) return true;
+  let asked = applyAction(after, { type: 'UseTrainer', player: me, cardId });
+  if (asked.pendingChoice) {
+    const cost = quiet(() => chooseChoiceAction(asked, me));
+    if (!cost) return false;
+    asked = applyAction(asked, cost);
+  }
+  const search = asked.pendingSearch;
+  if (!search || search.player !== me) return false;
+  const tried = new Set<string>();
+  return searchChoices(asked, search).some((choice) => {
+    const { name } = CARD_DB[choice.cardId];
+    if (!choice.valid || tried.has(name)) return false;
+    tried.add(name);
+    const taken = applyAction(asked, { type: 'ResolveSearch', player: me, picks: [choice.index] });
+    if (taken === asked || taken.pendingSearch || taken.pendingChoice) return false;
+    if (better(taken)) return true;
+    // (Benched first: Subjugating Chains then brings up the N's Zoroark ex that copies it.)
+    return better(applyAction(taken, { type: 'PlayBasicToBench', player: me, cardId: choice.cardId }));
+  });
+}
+
 const lateSearches = new WeakMap<GameState, Map<string, boolean>>();
 
 /**
@@ -2453,7 +2483,11 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
     return (
       !benched &&
       !evolved &&
-      !gained.some((found) => usableNow(after, me, plan, found) && !(paidSearch && searches(found)))
+      !gained.some(
+        (found) =>
+          usableNow(after, me, plan, found) &&
+          !(paidSearch && searches(found) && !findsKnockOut(state, after, me, found)),
+      )
     );
   })();
   lateSearches.set(state, (lateSearches.get(state) ?? new Map()).set(id, worked));

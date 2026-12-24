@@ -4530,5 +4530,58 @@
     {"type":"UseTrainer","player":"bot","cardId":"MEG-119"},
     {"type":"UseTrainer","player":"bot","cardId":"TWM-163"}
   ]
+},
+{
+  "id": "zoro-box-pad-brings-zekrom",
+  "note": "Secret Box, though paid with a search, finds the Poke Pad for N's Zekrom: Chains brings a Zoroark ex up and Night Joker Knocks Out",
+  "deck": "N Zoroark",
+  "seed": 1019,
+  "decks": {
+    "player": "Mega Lucario",
+    "bot": "N Zoroark"
+  },
+  "scope": "turn",
+  "expect": {
+    "type": "Attack",
+    "attack": "Night Joker"
+  },
+  "added": "2026-12-24",
+  "source": "za game 19 move 34",
+  "moves": [
+    {"type":"ChooseFirst","player":"player","first":"player"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"SFA-39"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"AttachEnergy","player":"player","cardId":"SVE-6","target":"active"},
+    {"type":"EndTurn","player":"player"},
+    {"type":"UseTrainer","player":"bot","cardId":"TEF-144"},
+    {"type":"ResolveSearch","player":"bot","picks":[3,13]},
+    {"type":"UseTrainer","player":"bot","cardId":"SVI-196"},
+    {"type":"ResolveChoice","player":"bot","picks":[0,4]},
+    {"type":"ResolveSearch","player":"bot","picks":[13]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"POR-62"},
+    {"type":"ResolveConfirm","player":"bot","yes":true},
+    {"type":"ResolveSearch","player":"bot","picks":[5]},
+    {"type":"UseTrainer","player":"bot","cardId":"SSP-170"},
+    {"type":"ResolveSearch","player":"bot","picks":[12,31]},
+    {"type":"AttachEnergy","player":"bot","cardId":"SVE-7","target":0},
+    {"type":"EndTurn","player":"bot"},
+    {"type":"AttachEnergy","player":"player","cardId":"SVE-6","target":"active"},
+    {"type":"UseTrainer","player":"player","cardId":"SVI-176"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"POR-62"},
+    {"type":"ResolveConfirm","player":"player","yes":true},
+    {"type":"ResolveSearch","player":"player","picks":[6]},
+    {"type":"Attack","player":"player","attackIndex":0},
+    {"type":"AttachEnergy","player":"bot","cardId":"SVE-7","target":0},
+    {"type":"UseTrainer","player":"bot","cardId":"SSP-177"},
+    {"type":"UseTrainer","player":"bot","cardId":"MEG-119"},
+    {"type":"Evolve","player":"bot","cardId":"JTG-98","target":0},
+    {"type":"Evolve","player":"bot","cardId":"JTG-98","target":1},
+    {"type":"UseAbility","player":"bot","target":0,"abilityIndex":0},
+    {"type":"ResolveChoice","player":"bot","picks":[1]},
+    {"type":"UseAbility","player":"bot","target":1,"abilityIndex":0},
+    {"type":"ResolveChoice","player":"bot","picks":[0]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"JTG-97"}
+  ]
 }
 ]
