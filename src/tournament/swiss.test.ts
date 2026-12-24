@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe as group, expect, it as test, vi } from 'vitest';
 import { describe, it } from '../testGroup';
 import { OPPONENT_DECKS } from '../opponents';
+import { hasCustomPlan } from '../ai/strategy/decks';
 import { currentReplay, useGameStore } from '../store/gameStore';
 import {
   MATCH_CLOCK, SWISS_EVENTS, bestOfIn, champion, createSwiss, currentRound, displayName, drop, isSwissRound, owedGame, playerMatch,
@@ -10,7 +11,7 @@ import { useMatchClock } from './clock';
 import { pairRound, seedCut, standings } from './swiss';
 import { useTournamentStore } from './tournamentStore';
 
-const pool = OPPONENT_DECKS.map((d) => ({ name: d.name, cards: d.cards }));
+const pool = OPPONENT_DECKS.filter((d) => hasCustomPlan(d.name)).map((d) => ({ name: d.name, cards: d.cards }));
 const [mine] = pool;
 const swiss = (players: number, seed: number, bestOf: BestOf = 3) => createSwiss(mine, pool, seed, { players, bestOf, clock: true });
 const me = (t: Tournament) => t.entrants.find((e) => e.isPlayer)!.id;

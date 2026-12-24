@@ -12,14 +12,11 @@ import { DeckListModal } from '../ui/DeckListModal';
 import { UnfinishedGame } from '../ui/UnfinishedGame';
 import { MyMatches, Pairings, Standings, roundProgress, swissEnding, swissLine } from './SwissEvent';
 
-/** The knockout's opponents: the decks with a game plan of their own. */
+/** The opponents in every tournament: only decks with a game plan of their own (owner, 2026-12-24). */
 const POOL = OPPONENT_DECKS.filter((deck) => hasCustomPlan(deck.name)).map((deck) => ({
   name: deck.name,
   cards: deck.cards,
 }));
-
-/** A Swiss event has every bot deck (owner, 2026-12-24). */
-const SWISS_POOL = OPPONENT_DECKS.map(({ name, cards }) => ({ name, cards }));
 
 /** The knockout's rounds with their number in the event; a round not reached yet has empty places. */
 const knockout = (t: Tournament): { round: number; slots: (Match | null)[] }[] =>
@@ -319,9 +316,9 @@ export function TournamentView() {
           <p className="text-xs text-slate-500">
             {event ? (
               <>
-                {event.players > SWISS_POOL.length
-                  ? 'Every bot deck is in the field at least once.'
-                  : 'The other players all bring different bot decks.'}
+                {event.players > POOL.length
+                  ? 'Every bot deck with its own AI is in the field at least once.'
+                  : 'The other players all bring different bot decks, each with its own AI.'}
                 {event.cut > 0 && ` The top ${event.cut} play a best-of-3 knockout${clock ? `, ${MATCH_CLOCK[3] / 60_000} minutes per match` : ''}.`}
                 {clock && ' Your clock runs only while you have a decision to make. At zero you lose the match.'}
               </>
@@ -332,7 +329,7 @@ export function TournamentView() {
           <button type="button" className={button} disabled={!chosen || problem !== null} onClick={() => {
               if (!chosen) return;
               const deck = { name: chosen.name, cards: chosen.cards };
-              if (event) startSwiss(deck, SWISS_POOL, { players: event.players, bestOf, clock });
+              if (event) startSwiss(deck, POOL, { players: event.players, bestOf, clock });
               else start(deck, POOL, bestOf);
             }}>
             Start tournament
