@@ -1,132 +1,18 @@
-# Card effects: status of the opponent decks
+# How card effects behave
 
-Effects live in `src/engine/effects.ts` (Trainers and attacks, keyed by card name / `card|attack`) and
-`src/engine/abilities.ts` (activated Abilities). Searches use the deck search framework
-(`src/engine/search.ts`, `src/views/DeckSearchPopup.tsx`). Tests: `src/engine/effects.test.ts`.
+How the engine and the board handle the effects that need more than one step. Where the code lives and how to add an effect:
+`docs/effects-cookbook.md`. Rulings: `docs/rules/rulings.md`.
 
-How to add an effect with what exists: `docs/effects-cookbook.md`.
+Every card in the pool has engine code (`src/engine/coverage.test.ts` fails when one doesn't), so there is no status list per
+deck here any more; the old one is in git history. One stand-in: Psyduck ASC 39 (Mega Lopunny) is not in the card data, and
+the MEP Psyduck (Damp) is played in its place.
 
-Legend: ✅ done · ⛔ blocked by a feature that isn't built (named below) · ❓ rule or intent unclear.
+## Missing features
 
-## Missing features that block cards
+Mechanisms a card needs that the engine doesn't have. None at the moment; add a row when a card needs one.
 
-| #   | Feature                                                                                                                                                                                                                                                                              | Blocks              |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| A   | **Choose-a-target / choose-a-card prompt** (a Pokémon in play, a hand card, an attached Energy). **Built** (`engine/choice.ts`): Ultra Ball, Boss's Orders, Switch, Energy Switch, Rare Candy, Golden Flame, Sonic Ripper, Cruel Arrow, Crispin, Metal Maker and Ruler's Roar use it | none left           |
-| B   | **Search with alternative limits** ("up to 2 Basic Pokémon or 1 Evolution Pokémon"). **Built**: `PendingSearch.modes`; Brock's Scouting uses it                                                                                                                                      | none left           |
-| C   | **Search of other zones.** The discard pile is built as a _choice_ (opens the pile, click cards; Energy Recycler uses it). Searching other zones (Lost Zone, Prizes) is not                                                                                                          | none in these decks |
-| D   | **On-play triggers and Abilities used from hand.** Built: `UseAbilityFromHand` (Excited Dive) and the yes / no prompt for on-play Abilities (`pendingConfirm`: Last-Ditch Catch, Ruler's Roar)                                                                                       | none left           |
-| E   | **Effects that last until a later turn** ("during your opponent's next turn ...", "can't attack next turn"). **Built** (`engine/lasting.ts`)                                                                                                                                         | none left           |
-| F   | **Passive modifiers** (HP, retreat cost, damage and effect prevention). **Built** (`engine/passives.ts`)                                                                                                                                                                             | none left           |
-| G   | **Pokémon Tool effects.** **Built** (`engine/tools.ts`): Hero's Cape, Air Balloon, Lillie's Pearl, Handheld Fan, Lucky Helmet; Jamming Tower switches them off                                                                                                                       | none left           |
-| H   | **Activated Stadium effects.** **Built** (`UseStadium`, `STADIUM_EFFECTS` in `abilities.ts`); Community Center uses it                                                                                                                                                               | none left           |
-| I   | **The opponent chooses (their new Active) in the middle of an attack.** **Built**: a choice can belong to either player (`PendingChoice.player`), and the turn passes only after it is answered                                                                                      | none left           |
-| J   | **Optional attack add-on (yes / no prompt).** **Built**: `AttackEffect.addon`; Metallic Hammer uses it                                                                                                                                                                               | none left           |
-
-## Mega Excadrill
-
-| Card                                                | Status                                                                            |
-| --------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Team Rocket's Petrel, Team Rocket's Transceiver     | ✅                                                                                |
-| Buddy-Buddy Poffin, Precious Trolley                | ✅                                                                                |
-| Jumbo Ice Cream                                     | ✅ (❓ playable only with an Active Pokémon holding 3+ Energy)                    |
-| Jamming Tower / Gravity Mountain / Community Center | Gravity Mountain ✅, Community Center ✅; Jamming Tower ✅                        |
-| Brock's Scouting                                    | ✅                                                                                |
-| Energy Recycler                                     | ✅                                                                                |
-| Rare Candy                                          | ✅                                                                                |
-| Beldum: Iron Tackle                                 | ✅                                                                                |
-| Metang: Metal Maker                                 | ✅                                                                                |
-| Metagross: Bounce Back / Metallic Hammer            | ✅ / ✅                                                                           |
-| Drilbur: Call for Family                            | ✅                                                                                |
-| Mega Excadrill ex: Undermine, Maximum Drilling      | ✅                                                                                |
-| Genesect ex: Metallic Signal                        | ✅ · Protect Charge ✅                                                            |
-| Piplup: Call for Support                            | ✅                                                                                |
-| Empoleon ex: Emperor's Stance                       | ✅ (nothing hits it with an effect yet; the check is in place) · Iron Feathers ✅ |
-| Shaymin: Flower Curtain                             | ✅                                                                                |
-| Fezandipiti ex: Flip the Script                     | ✅ (was already done) · Cruel Arrow ✅                                            |
-| Mega Skarmory ex: Sonic Ripper                      | ✅                                                                                |
-
-## Mega Rayquaza
-
-| Card                                                          | Status                             |
-| ------------------------------------------------------------- | ---------------------------------- |
-| Cyrano, Adventure Lantern                                     | ✅                                 |
-| Lillie's Determination, Judge, Unfair Stamp, Special Red Card | ✅                                 |
-| Legendary Pyroduct                                            | ✅                                 |
-| Boss's Orders, Switch, Energy Switch, Ultra Ball              | ✅                                 |
-| Crispin                                                       | ✅                                 |
-| Mega Kangaskhan ex: Run Errand                                | ✅ (already) · Rapid-Fire Combo ✅ |
-| Talonflame ex: Talon Hunt                                     | ✅ · Excited Dive ✅               |
-| Ethan's Ho-Oh ex: Shining Feathers                            | ✅ · Golden Flame ✅               |
-| Meowth ex: Tuck Tail                                          | ✅ · Last-Ditch Catch ✅           |
-| Latias ex: Skyliner                                           | ✅ · Eon Blade ✅                  |
-| Mega Rayquaza ex: Storm Emerald                               | ✅ · Ruler's Roar ✅               |
-
-## Alakazam Dudunsparce
-
-| Card                                                            | Status                                                                                                |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Boss's Orders, Rare Candy, Buddy-Buddy Poffin, Special Red Card | ✅ (already)                                                                                          |
-| Lillie's Pearl, Handheld Fan                                    | ✅ (Tool effects)                                                                                     |
-| Fezandipiti ex, Shaymin: Flower Curtain                         | ✅ (already)                                                                                          |
-| Poké Pad, Dawn, Hilda                                           | ✅ (new `noRuleBox` search filter; Dawn / Hilda are chained searches)                                 |
-| Night Stretcher, Sacred Ash, Wondrous Patch                     | ✅ (discard-pile choices)                                                                             |
-| Abra (MEG): Teleportation Attack, Dunsparce: Trading Places     | ✅ (switch own Active); Ram, Beam, Smash Kick, Land Crush, etc. are plain damage                      |
-| Kadabra / Alakazam: Psychic Draw                                | ✅ **K** evolve trigger (`trigger: 'evolve'` on-play Ability; also fires after Rare Candy)            |
-| Alakazam: Powerful Hand                                         | ✅ **L** `placeDamageCounters` (effect of the attack: Emperor's Stance stops it; no Weakness)         |
-| Battle Cage                                                     | ✅ **L** `countersPreventedReason` (no counters on Benched Pokémon from the opponent's effects)       |
-| Dudunsparce: Run Away Draw, Abra (TWM): Teleporter              | ✅ shuffle itself and its cards into the deck (the owner promotes if it was Active)                   |
-| Elgyem: Slight Shift                                            | ✅ two chained choices; effect prevention protects Pokémon                                            |
-| Lillie's Clefairy ex: Fairy Zone, Full Moon Rondo               | ✅ `weaknessOf` (passives.ts) · +20 per Benched Pokémon                                               |
-| Genesect: ACE Nullifier                                         | ✅ `aceSpecLocked`: blocks playing and attaching ACE SPEC cards                                       |
-| Nighttime Mine                                                  | ✅ `attackCostOf` (passives.ts), used by the attack check, the bot and the popup                      |
-| Telepathic Psychic, Enriching, Mist Energy                      | ✅ **M** `ENERGY_ATTACH_EFFECTS` (on attach from hand); Mist Energy in `attackEffectsPreventedReason` |
-
-New features: **K** evolve trigger (built), **L** damage counters (built), **M** Special Energy effects (all built).
-Every card in this deck is now implemented.
-
-## Mega Lopunny
-
-Scanned 2026-12-03 against the new list. Every other card was already built (shared with Alakazam Dudunsparce and others).
-
-| Card                                | Status                                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------------------- |
-| Mega Froslass ex: Resentful Refrain | ✅ 50× the cards in the opponent's hand (`damage`)                                          |
-| Mega Froslass ex: Absolute Snow     | ✅ 150, then Asleep (`inflictStatus`)                                                       |
-| Bubbly Water Energy                 | ✅ `conditionShield` (status.ts), shared with Festival Grounds; only on a [W] Pokémon       |
-| Psyduck ASC 39                      | ⚠️ not in the card data: the MEP Psyduck (Damp) stands in until the ASC printing is fetched |
-
-## Dragapult
-
-| Card                                                      | Status                                                                                                                                                                                                               |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dreepy, Drakloak (attack), Dragapult ex: Jet Headbutt     | ✅ plain damage                                                                                                                                                                                                      |
-| Drakloak: Recon Directive                                 | ✅ top-2 search, 1 to hand, the other to the bottom                                                                                                                                                                  |
-| Dragapult ex: Phantom Dive                                | ✅ 6 counters placed one at a time (`placeCounter`); Battle Cage and effect prevention respected                                                                                                                     |
-| Munkidori: Adrena-Brain, Mind Bend                        | ✅ pick your damaged Pokémon, then click opposing Pokémon: each click moves 10 (max 30, all to the Pokémon clicked first, Done stops early; Battle Cage stops it landing on the Bench but the damage is still healed) · Confuses the Defending Pokémon |
-| Budew: Itchy Pollen                                       | ✅ `itemLockTurn`: no Items next turn                                                                                                                                                                                |
-| Dunsparce (TEF): Dig                                      | ✅ new lasting effect `preventAll` (damage and effects)                                                                                                                                                              |
-| Dudunsparce ex: Tenacious Tail, Destructive Drill         | ✅ 60 per opposing ex · `ignoreDefenderEffects` (Weakness still applies)                                                                                                                                             |
-| Crushing Hammer, Rosa's Encouragement                     | ✅                                                                                                                                                                                                                   |
-| Risky Ruins                                               | ✅ `onPutOnBench` (passives.ts), called for every way a Pokémon reaches the Bench in the main phase                                                                                                                  |
-| Everything else (Crispin, Poké Pad, Night Stretcher, ...) | ✅ already built                                                                                                                                                                                                     |
-
-## Ethan's Typhlosion
-
-| Card                                                  | Status                                                                                                                        |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Ethan's Cyndaquil: Ember                              | ✅ 30, then its player picks an Energy on it to discard (`discardOwnEnergy`; asked only when there is a choice)               |
-| Ethan's Quilava: Bonded by the Journey                | ✅ deck search for 1 Ethan's Adventure (once per turn for each Quilava); Combustion is plain damage                           |
-| Ethan's Typhlosion: Buddy Blast, Steam Artillery      | ✅ 40 + 60 for each Ethan's Adventure in your discard pile · plain damage                                                     |
-| Ethan's Pichu: Zapping Draw                           | ✅ 30, draw a card                                                                                                            |
-| Victini: Victory Cheer                                | ✅ `damageBonus` (passives.ts): +10 to your Evolution [R] Pokémon's attacks on the opposing Active, from each working Victini |
-| Ethan's Adventure                                     | ✅ up to 3 of Ethan's Pokémon and Basic Fire Energy, any mix (`anyOf` filter)                                                 |
-| Redeemable Ticket                                     | ✅ Prize cards shuffled onto the bottom of the deck, as many taken from the top                                               |
-| Brave Bangle                                          | ✅ `damageBonus`: +30 against an Active Pokémon ex when its holder has no Rule Box; off under Jamming Tower                   |
-| Dreepy, Drakloak, Shaymin, Fezandipiti ex, all others | ✅ already built                                                                                                              |
-
-Rulings for Victory Cheer and Brave Bangle: see `docs/rules/rulings.md`. The generic bot attaches no Tools without a deck plan, so it keeps Brave Bangle in hand until this deck gets
-its own AI.
+| Feature | Blocks |
+| ------- | ------ |
 
 ## The play zone
 
@@ -169,7 +55,7 @@ when it is searched onto the Bench), the prompt bar asks "Use <Ability>?" with Y
 Supporter; "Take nothing" fails it, and only one Last-Ditch Ability can be used a turn. Ruler's Roar (Mega Rayquaza ex) yes
 shows the top 4 cards in the Metal Maker style bar: clicking a Basic Energy attaches it to that Mega Rayquaza ex at once
 (no target to choose), then the other cards are shuffled and put on the bottom of the deck, as the card says. Done takes
-nothing and does the same shuffle. The bot always says yes.
+nothing and does the same shuffle. The bot says yes unless the Ability would work against it.
 
 ## Brock's Scouting: alternative limits
 
@@ -266,21 +152,3 @@ only checked once nothing is pending any more (no choice, search, attach or yes 
 `settleKnockOuts` while one is, and an attack that is still asking questions resolves its Knock Outs in `continueAfter`. So
 the Active Pokémon (from the attack's damage) and every Benched Pokémon that fell are Knocked Out together and their Prize
 cards are taken at the same time.
-
-## Tatsugiri, N's Darumaka, N's Darmanitan, Transformation Tome
-
-Not in any opponent deck yet; engine only. Tests: `src/engine/tatsugiriTome.test.ts`.
-
-| Card                                     | Status                                                                                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Tatsugiri (TWM): Attract Customers, Surf | ✅ Active only, once per turn; top 6, take 1 Supporter, shuffle the rest                                                 |
-| N's Darumaka                             | ✅ (plain damage attacks)                                                                                                |
-| N's Darmanitan: Back Draft               | ✅ 30 × Basic Energy cards in the opponent's discard pile                                                                |
-| N's Darmanitan: Flamebody Cannon         | ✅ discards its Energy, 90 to a Benched Pokémon (no Weakness / Resistance)                                               |
-| Transformation Tome                      | ✅ second copy discarded as a cost; the bot never plays it (`BOT_HOLDS`). |
-
-## Bot behaviour
-
-- The bot no longer plays Items or Supporters that have no implemented effect (they were just thrown away). It also
-  keeps Switch and Energy Switch (no plan for them yet) and picks the weakest Pokémon for Boss's Orders and
-  target-choosing attacks.

@@ -9,7 +9,7 @@ import {
   trainerKind,
   type Action,
 } from './actions';
-import { chooseAction, runBotSetup, actingPlayer } from '../ai/bot';
+import { runBotSetup } from '../ai/bot';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { advanceTo } from './testUtils';
 import { TRAINER_EFFECTS } from './effects';
@@ -17,7 +17,6 @@ import { energyOn } from './passives';
 import { isLegendaryStadium } from './legendary';
 import type { CardDef, EnergyType, GameState, PlayerId } from './types';
 
-const other = (id: PlayerId): PlayerId => (id === 'player' ? 'bot' : 'player');
 const apply = (state: GameState, action: Action) => applyAction(state, action);
 
 // These tests are about the turn rules, so they use cards that have no effect of their own.
@@ -362,31 +361,6 @@ describe('once-per-turn flags', () => {
       stadiumPlayed: false,
       abilitiesUsed: [],
     });
-  });
-});
-
-describe('bot follows the turn rules', () => {
-  it('never picks an action the engine rejects over a full game', () => {
-    // (`games.test.ts` plays more; two seeds cover going first and second.)
-    for (const seed of [1, 2]) {
-      let state = createInitialState(seed);
-      const winner = state.setup!.coinWinner;
-      state = apply(state, {
-        type: 'ChooseFirst',
-        player: winner,
-        first: seed % 2 ? winner : other(winner),
-      });
-      state = runBotSetup(runBotSetup(state, 'player'), 'bot');
-      let steps = 0;
-      while (state.phase !== 'game-over' && steps < 3000) {
-        const action = chooseAction(state, actingPlayer(state));
-        const next = apply(state, action);
-        expect(next, `seed ${seed} step ${steps}: ${JSON.stringify(action)}`).not.toBe(state);
-        state = next;
-        steps += 1;
-      }
-      expect(state.phase).toBe('game-over');
-    }
   });
 });
 

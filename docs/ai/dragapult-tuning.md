@@ -1,7 +1,8 @@
 # Dragapult AI tuning
 
 Harness: 500-game sweeps, today `PAR_DECK=Dragapult PAR_OPP="Mega Lucario" node scripts/tune-par.mjs 500 1000 10 <label>` (Dragapult vs Mega Lucario and Mega Excadrill, 500 games each,
-half going first, seats alternating, fixed seeds). Not part of `npm test`.
+half going first, seats alternating, fixed seeds). Not part of `npm test`. The one-off analysis tests named below (`kos.test.ts`,
+`nodive.test.ts` and the like) are no longer in the repo.
 
 ## Results so far (win % vs Lucario / vs Excadrill, n=500 each, about ±4 points)
 
@@ -261,3 +262,15 @@ Paired, 300 games, seed 43000 (before → after):
 | vs Mega Excadrill | 50.7 → 51.0, +0.3 ± 0.3 (1 lost→won, 0 won→lost) | not run (stopped) |
 
 Puzzles: `dragapult-rosa-before-retreat`, `dragapult-crispin-before-retreat`, `dragapult-last-stand-gust`.
+
+## Misplays from a lost game vs Mega Garchomp Z, 2026-12-11 (seed 3177510966)
+
+The owner's game. Fixed then, not measured: Crispin into Phantom Dive over Boss's Orders on a Gible (`energyForKnockOut`), Buddy-Buddy
+Poffin kept from Ultra Ball while setting up, an Active Dreepy evolving as well as a Benched one (`tutorEvolution`), and
+Fezandipiti ex benched on their last Prize when the Active falls anyway (`activeFalls`). Still open when written:
+
+| Turn | Misplay | Why it matters |
+|---|---|---|
+| 6 | Two Boss's Orders in hand and never a gust on Gabite, with Mega Garchomp Z ex in the player's hand | Gabite is the only route to the deck's one attacker; target scoring doesn't count stopping an evolution line |
+| 6, 8, 10 | Knocked Out Gible, Gible and Tatsugiri | Dragon Avenger does 30 for each Dragon Pokemon in the player's own discard pile, so each of those feeds it (needs a switch: effect on win rate unclear) |
+| 12 | Buddy-Buddy Poffin played with nothing to find | Minor: a wasted card |

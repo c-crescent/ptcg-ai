@@ -1,7 +1,8 @@
 # Mega Lopunny: bot assumptions
 
 From the bootstrap Q&A (2026-12-08). The deck list is `src/opponents/decks/Mega Lopunny.txt`. The plan is
-`src/ai/strategy/megaLopunny.ts`. **Status**: ✅ in the plan, ⚠️ partly, ❌ needs new bot code. Not measured yet.
+`src/ai/strategy/megaLopunny.ts`. **Status**: ✅ in the plan, ⚠️ partly, ❌ needs new bot code.
+Measured vs Dragapult: see "Game-by-game fixes" below.
 
 ## Core loop
 | # | Assumption | Status |

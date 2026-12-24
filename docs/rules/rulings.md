@@ -6,6 +6,13 @@ the project owner's decisions, official rulings (the Pokégym compendium, TPCi R
 ruling was found. Each entry says which one it rests on. Add new rulings here, not in the other docs; never delete one
 without asking the owner.
 
+## Setup
+
+- A player's Prize cards are set aside when they confirm their Active and Bench, before the mulligan bonus draw, so bonus
+  cards come from below the Prizes. (Rulebook order, p.8 and p.18.)
+- When both players mulligan, the counts cancel and only the difference gives a bonus draw. The bonus draw may be declined.
+  (Decision made while implementing.)
+
 ## Searching, drawing and revealing
 
 - A search for a _specific_ kind of card may find nothing (minimum 0), even when matching cards exist. A search for

@@ -191,7 +191,7 @@ card is paid for. The card waits in the play zone until its searches / choices a
    `src/testGroup.ts`, card tables through `eachRow`. For several cards at once, group them by
    shape: a table of keys sharing one effect, then the odd ones (as `cards/energyDiscard.ts` does).
 3. If it adds UI (a prompt, a popup line), check it in the browser once; the generic bars and popups usually already cover it.
-4. If the card is in an opponent deck, update its row in `docs/card-effects.md`. Record rulings in `docs/rules/rulings.md`.
+4. Record rulings in `docs/rules/rulings.md`.
 
 ## Items played as Pokémon
 
