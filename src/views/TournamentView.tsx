@@ -4,7 +4,8 @@ import { deckProblem } from '../cards/deckRules';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import { ROUND_NAMES, champion, currentRound, playerMatch, standing, type BestOf, type Tournament } from '../tournament/bracket';
-import { useTournamentStore } from '../tournament/tournamentStore';
+import { isNextGame, useTournamentStore } from '../tournament/tournamentStore';
+import { UnfinishedGame } from '../ui/UnfinishedGame';
 
 const POOL = OPPONENT_DECKS.filter((deck) => hasCustomPlan(deck.name)).map((deck) => ({
   name: deck.name,
@@ -188,6 +189,8 @@ export function TournamentView() {
   const savedDecks = useGameStore((s) => s.savedDecks);
   const { tournament: t, simulating, start, playNext, resume, abandon } = useTournamentStore();
   useEffect(resume, [resume, t]);
+  // The next game was started and left: it is resumed (or discarded) before it can be played anew.
+  const started = useGameStore((s) => isNextGame(t, s.unfinished.match?.decks.match));
   const choices = useMemo(
     () => [
       ...[...savedDecks].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ key: `s:${d.id}`, name: d.name, cards: d.cards, group: 'My decks' })),
@@ -261,6 +264,7 @@ export function TournamentView() {
         </section>
       ) : (
         <>
+          <UnfinishedGame slot="match" />
           <section className="relative flex flex-wrap items-center gap-4 overflow-hidden rounded-xl border border-amber-400/30 bg-gradient-to-r from-amber-400/10 via-slate-900/60 to-slate-950/80 p-5 shadow-[0_0_40px_rgba(251,191,36,0.08)]">
             <div className="min-w-0 flex-1">
               <div className="text-sm text-slate-400">You play <b className="text-slate-100">{me?.name}</b></div>
@@ -272,7 +276,7 @@ export function TournamentView() {
                     : next ? `${ROUND_NAMES[next.round]}: vs ${t.entrants[next.match.a === me!.id ? next.match.b : next.match.a].name}` : 'Waiting…'}
               </div>
             </div>
-            {status === 'playing' && (
+            {status === 'playing' && !started && (
               <button type="button" className={button} disabled={!next || simulating} onClick={playNext}>
                 {simulating
                   ? 'Playing other matches…'

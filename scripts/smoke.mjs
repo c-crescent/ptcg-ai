@@ -2,7 +2,8 @@
 // opponent decks in headless Chromium, once normally and once with the bot worker's script blocked
 // (the bot must then carry on from the main thread). The player's side is driven through the dev hook
 // (window.__ptcg) with the bot's own choices, so clicking and dragging are not tested there. Last, one prompt is
-// answered with real clicks and animations on (Energy Switch).
+// answered with real clicks and animations on (Energy Switch), and the page is reloaded in the middle of a battle and of a
+// tournament game, which are then resumed.
 //
 // Run: npm run smoke        (first time on a machine: npx playwright install chromium)
 // Screenshots go to .smoke/
@@ -161,6 +162,76 @@ async function energySwitch(browser, url) {
   }
 }
 
+/**
+ * The page is reloaded in the middle of the bot's turn, during a battle and during a tournament game: Resume puts the
+ * same position back, and the bot plays on.
+ */
+async function resume(browser, url, { name, tournament }) {
+  const context = await browser.newContext({
+    viewport: { width: 1600, height: 900 },
+    serviceWorkers: 'block',
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(url);
+    await page.waitForFunction(() => window.__ptcg);
+    await page.evaluate(async (inTournament) => {
+      const { OPPONENT_DECKS } = await import('/src/opponents/index.ts');
+      const { chooseAction, chooseSetupAction, actingPlayer } = await import('/src/ai/bot.ts');
+      const { useTournamentStore } = await import('/src/tournament/tournamentStore.ts');
+      const { store } = window.__ptcg;
+      const [mine, theirs] = [OPPONENT_DECKS[2], OPPONENT_DECKS[3]];
+      if (inTournament) {
+        useTournamentStore.getState().start(mine, OPPONENT_DECKS.slice(0, 9));
+        useTournamentStore.getState().playNext();
+      } else store.getState().startBattle(mine.cards, theirs.cards, theirs.name, mine.name);
+      // Animations are on, so the bot pauses between its actions and the reload lands inside its turn.
+      const deadline = Date.now() + 60_000;
+      const botTurn = () => {
+        const { state } = store.getState();
+        return state.turnNumber > 1 && state.phase === 'main' && state.turn === 'bot';
+      };
+      while (!botTurn() && Date.now() < deadline) {
+        const { state, busy, dispatch } = store.getState();
+        if (state.phase === 'setup') dispatch(chooseSetupAction(state, 'player'));
+        else if (!busy && actingPlayer(state) === 'player') dispatch(chooseAction(state, 'player'));
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      if (!botTurn()) throw new Error("the bot's turn never came");
+      addEventListener('pagehide', () => {
+        sessionStorage.setItem('left', JSON.stringify(store.getState().state));
+      });
+    }, tournament);
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await page.waitForFunction(() => window.__ptcg);
+    await page.getByRole('button', { name: 'Resume' }).waitFor({ timeout: 5000 });
+    await page.screenshot({ path: path.join(OUT_DIR, `${name}-offer.png`) });
+    await page.getByRole('button', { name: 'Resume' }).click();
+    const same = await page.evaluate(
+      () => JSON.stringify(window.__ptcg.store.getState().state) === sessionStorage.getItem('left'),
+    );
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: path.join(OUT_DIR, `${name}-board.png`) });
+    if (!same) throw new Error('the resumed position is not the one left');
+    await page.waitForFunction(
+      () => {
+        const { state, busy } = window.__ptcg.store.getState();
+        return !busy && (state.phase === 'game-over' || state.turn === 'player' || state.phase !== 'main');
+      },
+      undefined,
+      { timeout: 60_000 },
+    );
+    console.log(`ok  ${name}: resumed on the bot's turn, which it finished`);
+    return true;
+  } catch (error) {
+    console.log(`FAIL  ${name}: ${error.message.split('\n')[0]}`);
+    return false;
+  } finally {
+    await context.close();
+  }
+}
+
 await mkdir(OUT_DIR, { recursive: true });
 const server = await createServer({ logLevel: 'error' });
 let browser;
@@ -172,6 +243,8 @@ try {
     await play(browser, url, { name: 'normal', blockWorker: false }),
     await play(browser, url, { name: 'blocked-worker', blockWorker: true }),
     await energySwitch(browser, url),
+    await resume(browser, url, { name: 'resume-battle', tournament: false }),
+    await resume(browser, url, { name: 'resume-tournament', tournament: true }),
   ];
   if (results.includes(false)) process.exitCode = 1;
 } finally {

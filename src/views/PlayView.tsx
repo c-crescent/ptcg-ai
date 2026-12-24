@@ -4,6 +4,7 @@ import { deckListText, readDeckList, unmatchedText } from '../cards/decklist';
 import { deckProblem } from '../cards/deckRules';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
+import { UnfinishedGame } from '../ui/UnfinishedGame';
 import { useNarrow } from '../ui/usePortrait';
 
 /** Which decks the left column offers the player: their saved ones, or the bot decks. */
@@ -202,6 +203,9 @@ export function PlayView() {
           <h1 className="text-lg font-bold text-slate-100">Pick your deck and an opponent</h1>
         </header>
       )}
+
+      <UnfinishedGame slot="match" />
+      <UnfinishedGame slot="battle" />
 
       <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         {/* Left: the player's deck, one of their own or a bot deck */}

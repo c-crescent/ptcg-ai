@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { version } from '../../package.json';
 import type { GameState } from '../engine/types';
-import { currentReplay, useGameStore, type Replay } from '../store/gameStore';
-import { useTournamentStore } from '../tournament/tournamentStore';
+import { currentReplay, useGameStore, type BattleDecks, type Replay } from '../store/gameStore';
+import { onAbandoned, rebuildGame } from '../store/savedGame';
 import type { ReplayData } from '../ui/replaySession';
 import { endReason, gameResult, listKey, type GameRecord, type GameSummary } from './gameRecord';
 import { deleteGame, loadGames, loadReplay, saveGames } from './historyDb';
@@ -86,30 +86,12 @@ export const useHistoryStore = create<HistoryStore>((set, get) => ({
   },
 }));
 
-type Battle = NonNullable<ReturnType<typeof useGameStore.getState>['battleDecks']>;
+/** The last game saved at its end: the board goes on showing it. */
+let savedId = '';
 
-/** The game on the board, followed until it ends or another takes its place. */
-interface LiveGame {
-  battle: Battle;
-  replay: Replay;
-  state: GameState;
-  peeked: boolean;
-  tournament?: GameSummary['tournament'];
-  saved: boolean;
-}
-let live: LiveGame | null = null;
-
-function newId(): string {
-  // (randomUUID only exists on https and localhost.)
-  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `game-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function recordOf(game: LiveGame): GameRecord {
-  const { state, battle, replay } = game;
+function recordOf(state: GameState, battle: BattleDecks, replay: Replay): GameRecord {
   return {
-    id: newId(),
+    id: replay.id,
     date: new Date().toISOString(),
     result: gameResult(state),
     reason: endReason(state, replay),
@@ -118,35 +100,28 @@ function recordOf(game: LiveGame): GameRecord {
     deck: { name: battle.playerName ?? battle.savedDeckName ?? 'Custom deck', list: listKey(battle.player) },
     opponent: { name: battle.botName ?? 'Unknown deck', list: listKey(battle.bot) },
     prizesLeft: { me: state.players.player.prizes.length, opponent: state.players.bot.prizes.length },
-    ...(game.tournament ? { tournament: game.tournament } : {}),
-    peeked: game.peeked,
+    ...(battle.match ? { tournament: { round: battle.match.round, bestOf: battle.match.bestOf } } : {}),
+    peeked: replay.peeked ?? false,
     tiebreaker: Boolean(state.tiebreaker),
     version,
     // (A copy: the store keeps adding to the recording of a game still being played.)
-    replay: { ...replay, actions: [...replay.actions] },
+    replay: { seed: replay.seed, options: replay.options, actions: [...replay.actions] },
   };
 }
 
-/** Saves each game played on the board when it ends, or as unfinished when another game or a replay replaces it. */
+/** Saves each game played on the board when it ends. */
 useGameStore.subscribe((store) => {
   const { state, battleDecks, replaySession } = store;
-  if (live && (live.replay.seed !== state.seed || live.battle !== battleDecks)) {
-    if (!live.saved && live.state.phase !== 'setup') void useHistoryStore.getState().add([recordOf(live)]);
-    live = null;
-  }
   const replay = currentReplay();
   if (!battleDecks || replaySession || replay.seed !== state.seed) return;
-  live ??= { battle: battleDecks, replay, state, peeked: false, saved: false };
-  live.state = state;
-  if (live.saved) return;
-  live.peeked ||= store.showBotHand;
-  // (Read while the match is on: the tournament closes it as soon as the game ends.)
-  const { active, tournament } = useTournamentStore.getState();
-  if (active && tournament && active.battle === battleDecks) {
-    live.tournament = { round: active.round, bestOf: tournament.bestOf ?? 1 };
-  }
-  if (state.phase === 'game-over') {
-    live.saved = true;
-    void useHistoryStore.getState().add([recordOf(live)]);
-  }
+  if (state.phase !== 'game-over' || savedId === replay.id) return;
+  savedId = replay.id;
+  void useHistoryStore.getState().add([recordOf(state, battleDecks, replay)]);
+});
+
+/** A game given up is kept as unfinished, unless it was still in its setup. */
+onAbandoned((saved) => {
+  const state = rebuildGame(saved);
+  if (!state || state.phase === 'setup') return;
+  void useHistoryStore.getState().add([recordOf(state, saved.decks, saved.replay)]);
 });
