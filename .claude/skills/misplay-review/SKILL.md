@@ -65,16 +65,19 @@ judgement, ask the owner early, in one question about the position (one line fro
    can pass or fail on the cards drawn.
 3. **Cover every decision that leads to it.** A card has up to four: *play it at all*, *what to pay for it*, *which target*, *keep
    or discard it*. Test the case where the bad target is the **only** one, and find every other place that plays the card
-   (`grep` its name in `src/ai/`: the Trainer list, `koPlan.ts`, the look-ahead).
+   (`grep` its name in `src/ai/`: the Trainer list, `koPlan.ts`, the look-ahead). The Knock Out planner doesn't ask the deck's plan.
+   After a fix to what a search takes, read on to the end of the turn: is the card then used?
    The example is N's PP Up on Zekrom. The fix of 2026-12-03 only changed the target, and its test had a Zoroark ex next to the
    Zekrom. With only Zekrom on the Bench the bot still played the card, and the test stayed green until a game log showed it on
    2026-12-24. That fix then guarded only the playing: with a Knock Out already ready, a shortcut picked Zekrom before the target rule ran.
-4. Fix the rule in shared code when the mistake isn't about one deck. Run the puzzle and the hand-built test on the
+4. Play the better turn out from its position before building it: does it really take more Prizes, or win, on other draws too?
+   (Two of the first 19 "real" misplays gained nothing when played out.)
+5. Fix the rule in shared code when the mistake isn't about one deck. Run the puzzle and the hand-built test on the
    old code too: they must fail there, or they prove nothing
    (the suite stops at the first puzzle that fails: run each with `puzzle.mjs run --id <id>`). How a retreat is paid needs a unit test: a puzzle can't express it.
-5. **After the fix, count again** on the review's games with `card-uses.mjs`. The bad line must be gone, not only the one position.
+6. **After the fix, count again** on the review's games with `card-uses.mjs`. The bad line must be gone, not only the one position.
    Read the new counts for lines that weren't there before: a fix can move the mistake to another target.
-6. Keep it even when the win rate wouldn't move. No 300-game batch is needed. Say "win rate not measured" in the notes.
+7. Keep it even when the win rate wouldn't move. No 300-game batch is needed. Say "win rate not measured" in the notes.
 
 ## 4. Make it an automatic check
 
@@ -117,7 +120,8 @@ the flags on the board is the long part. Not on the owner's own computer: there 
 5. When all the fixes are on `main`, the same threads play it again on that commit in a new folder and read the flags that weren't
    there before. Then, for the misplays a fix caused, which the checks can't know:
    `node scripts/deck-checks.mjs compare N <folder before> <folder after>` writes `changes-N.md`, the first turn each changed game
-   was played differently, by either side. Read all of them. (On 2026-12-24 this found two new misplays from our fixes, and no flag did.)
+   was played differently, by either side. Read all of them, and repeat after every later
+   fix until a round finds nothing new. (On 2026-12-24 two rounds each found new misplays from our own fixes, and no flag did.)
    Report the counts before and after with the same, narrowed checks; otherwise the narrowing looks like a fix.
 
 ## 5. Report and record
