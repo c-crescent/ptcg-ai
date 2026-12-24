@@ -80,6 +80,8 @@ What's new in each version of the game. Newest changes are at the top.
   gets a second Pokémon into play sooner when it has only one.
 - **Mega Venusaur.** Solar Transfer counts the Grass Energy still to come this turn, and no longer piles Energy on a Venusaur
   that could be Knocked Out in one hit.
+  The bot evolves its last Bulbasaur again instead of holding Ivysaur in hand, gives the Active Teal Mask Ogerpon ex the Grass
+  it is missing to attack, and brings Celebi up only when the Active Pokémon has no good attack.
 - **Mega Garchomp Z.** The deck list was updated.
 - **All bot decks.** When it can take a Knock Out, the bot now checks whether another target would win the game in fewer attacks,
   such as damaging a Pokémon worth 3 Prizes instead of Knocking Out one worth 1.

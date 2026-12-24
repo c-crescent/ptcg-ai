@@ -258,6 +258,7 @@ export function strikeFind(state: GameState, me: PlayerId, plan: DeckStrategy): 
  * An evolution that isn't an attacker (Froslass) onto a Basic a main attacker still grows from (Snorunt into Mega
  * Froslass ex), while no main attacker is in play: it waits when that Basic is the only one left, is Active, or has the
  * Energy. (Seed 1003 turn 4: Snorunt {Water} became Froslass, and the Mega Froslass ex drawn next had no Snorunt.)
+ * A Stage 1 on the main attacker's own line isn't spent: it is the way there (Ivysaur to Mega Venusaur ex).
  */
 export function spendsAttacker(
   state: GameState,
@@ -266,14 +267,16 @@ export function spendsAttacker(
   cardId: string,
   target: Slot,
 ): boolean {
-  if (plannedElsewhere(plan) || attackerRank(plan, CARD_DB[cardId].name) !== null) return false;
+  const { name } = CARD_DB[cardId];
+  if (plannedElsewhere(plan) || attackerRank(plan, name) !== null) return false;
   const { active, bench, hand, deck } = state.players[me];
   const all = [active, ...bench];
   const basic = target === 'active' ? active : bench[target];
   if (!basic || all.some((p) => p && isMain(plan, p.card))) return false;
-  const grows = [...hand, ...deck].some(
-    (id) => isMain(plan, CARD_DB[id]) && preEvolutions(CARD_DB[id].name).includes(basic.card.name),
-  );
+  const grows = [...hand, ...deck].some((id) => {
+    const line = isMain(plan, CARD_DB[id]) ? preEvolutions(CARD_DB[id].name) : [];
+    return line.includes(basic.card.name) && !line.includes(name);
+  });
   if (!grows) return false;
   return (
     target === 'active' ||

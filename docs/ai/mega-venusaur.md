@@ -58,3 +58,44 @@ the Knock Out on whichever attacker leaves the fewest Prizes exposed for the car
 that falls to any hand isn't safer than a Venusaur that needs 19), and weigh the chance that an Alakazam can attack
 next turn (an Alakazam in play with Energy or a retreat, or an Active Kadabra and the odds of an unseen Alakazam in
 their hand) instead of "in play or a Stage away" anywhere.
+
+## The five worst matchups, 2026-12-24
+
+Read 40 games against each of Dragapult, Starmie Froslass, Mega Lopunny, Mega Lucario and Ethan's Typhlosion (seed 1000).
+The main cause was a bug, not the plan: **the bot refused to evolve its last Bulbasaur into Ivysaur**. `spendsAttacker`
+(`strike.ts`, added in 5d6dfa7 so that Starmie Froslass keeps its last Snorunt for a Mega) counted any Stage 1 that isn't
+an attacker as a waste of the Basic, and Ivysaur is one. The deck's row in `tournament-standings.md` (19th, 32.5%) was
+played with that bug.
+
+Verify, 300 paired games each, no look-ahead, de4a4dc against the build with the kept rows below:
+
+| Opponent | Before | After | Diff | won→lost | lost→won |
+|---|---|---|---|---|---|
+| Dragapult | 17.7% | 50.0% | +32.3 ± 2.7 | 1 | 98 |
+| Starmie Froslass | 22.0% | 49.7% | +27.7 ± 3.0 | 11 | 94 |
+| Mega Lopunny | 13.0% | 33.3% | +20.3 ± 2.6 | 6 | 67 |
+| Mega Lucario | 24.0% | 44.0% | +20.0 ± 2.5 | 5 | 65 |
+| Ethan's Typhlosion | 18.0% | 30.3% | +12.3 ± 2.3 | 7 | 44 |
+
+Every idea, priced on the same 40 games per opponent (columns in the order above; "audit" is `scripts/audit.mjs` with 12
+playouts, 24 for Meowth ex, in points of win rate over the 200 games):
+
+| Change | Kept | 40-game win rates | Audit | Read from |
+|---|---|---|---|---|
+| Start | | 17.5 / 17.5 / 17.5 / 22.5 / 15 | | |
+| A Stage 1 on the main attacker's own line is never "spent" (`spendsAttacker`) | yes | 52.5 / 45 / 35 / 40 / 25 | | Dragapult games 2, 8 and 10; puzzle `venusaur-evolve-lone-bulbasaur` |
+| Celebi stays put when Venusaur can come down this turn from the hand (`finishesLine`) | yes | 52.5 / 45 / 37.5 / 40 / 25 | | Lopunny game 6 |
+| Celebi stays put when the Active already hits for 100 (`celebiStep`). Narrows the owner's rule of 2026-12-08 (no Knock Out: Celebi goes up) | yes | 52.5 / 50 / 42.5 / 40 / 25 | +0.8 ± 0.6 | Starmie Froslass game 0; puzzle `venusaur-celebi-stays-when-active-hits` |
+| Grass about to go to the Bench goes on the Active Ogerpon when that gives it its attack (`feedActive`), unless a Knock Out line wants it | yes | 50 / 50 / 42.5 / 45 / 22.5 (before the Knock Out exception) | +0.6 ± 0.4 | Lucario game 36; puzzle `venusaur-feed-the-active-ogerpon` |
+| The same, but ahead of Trainers and evolutions | no | 50 / 50 / 40 / 45 / 22.5 | +0.5 ± 0.5 | loses 5.6 points a play when it goes before a Trainer |
+| A Benched Ogerpon one or two Grass short is fed and brought up to attack | no | 52.5 / 47.5 / 32.5 / 40 / 25 | −0.3 ± 0.3 | goes ahead of Venusaur's evolution |
+| Ultra Ball waits while its cost would take the turn's draw or search Supporter | no | 50 / 45 / 37.5 / 42.5 / 25 | | the Ultra Ball then went unplayed in 3 games |
+| That Supporter is played before the Ultra Ball instead (Typhlosion game 1, turn 2: Dawn discarded for a Bulbasaur) | no | 50 / 45 / 35 / 40 / 25 | +0.5 ± 0.5 | 21 plays, no gain in games won; shared code |
+| Ultra Ball takes Meowth ex for Lillie's Determination with 3 cards or fewer in hand | no | 52.5 / 45 / 37.5 / 42.5 / 25 | 0.0 ± 0.1 | 9 searches changed |
+
+The Celebi and Ogerpon rules are for this deck only (`forVenusaur`): Hydrapple Meganium also plays Celebi, and it and Basic
+Box play Ogerpon, but neither was measured.
+
+Still open: Boss's Orders takes a fresh Ethan's Cyndaquil rather than a Quilava with Fire Energy about to evolve
+(Typhlosion games 10 and 32); Night Stretcher played for a Grass took an Ogerpon (Lopunny game 20, turn 7); Items stay in
+hand under Resentful Refrain (Lopunny game 21); about a quarter of the turns start with no Supporter in hand.

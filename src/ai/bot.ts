@@ -185,7 +185,14 @@ import {
 } from './moves';
 import { ripeningPick } from './ripening';
 import { finderPick, finderStep, pushComing, surgeTarget } from './finderLoop';
-import { celebiStep, ogerponPromotion, solarChoice, solarPromotion, solarStep } from './solar';
+import {
+  celebiStep,
+  feedActive,
+  ogerponPromotion,
+  solarChoice,
+  solarPromotion,
+  solarStep,
+} from './solar';
 import { pivotPromotion, pivotStep } from './pivot';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
 import {
@@ -3100,6 +3107,8 @@ export function greedyAction(state: GameState, me: PlayerId): Action {
       me,
     ),
   );
+  const fed = feedActive(state, me, action);
+  if (fed) return because('instead: the Grass that gives the Active its attack (feedActive)', fed);
   if (action.type === 'Attack' || action.type === 'EndTurn') {
     const back = stepOut(state, me, action);
     if (back)

@@ -1,6 +1,8 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import {
+  applyAction,
   canAttachTool,
+  canEvolve,
   canPlayTrainer,
   other,
   retreatUnavailableReason,
@@ -20,6 +22,7 @@ import { planFor } from './plan';
 import { attackOutcome } from './outcome';
 import { usableAttacks } from './situation';
 import { oneShotComing, threatTo } from './threat';
+import { activeHits, WORTH } from './strike';
 
 /**
  * Mega Venusaur ex's Solar Transfer, as the user described it (2026-12-08): the attacker of the turn gets just the
@@ -291,8 +294,7 @@ function grassComing(state: GameState, me: PlayerId): boolean {
   return (
     !state.turnFlags.energyAttached ||
     slots(state, me).some((slot) => {
-      const index =
-        at(state, me, slot)!.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
+      const index = at(state, me, slot)!.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
       return index >= 0 && abilityUnavailableReason(state, me, slot, index) === null;
     })
   );
@@ -425,6 +427,78 @@ export function solarChoice(state: GameState, me: PlayerId): Action | null {
   return pick(choice.options.findIndex((o) => o.kind === 'pokemon' && o.slot === move.to));
 }
 
+/** The deck plays for Mega Venusaur ex. */
+const forVenusaur = (state: GameState, me: PlayerId) =>
+  planFor(state, me)?.searcher?.until === 'Mega Venusaur ex';
+
+/** This evolution can be made this turn with the cards in hand (as it is, or its Stage 1 first under Forest of Vitality). */
+function finishesLine(state: GameState, me: PlayerId, name: string): boolean {
+  const { hand } = state.players[me];
+  const top = hand.find((id) => CARD_DB[id].name === name);
+  if (!top) return false;
+  const all = slots(state, me);
+  if (all.some((slot) => canEvolve(state, me, top, slot))) return true;
+  const middle = hand.find((id) => CARD_DB[id].name === CARD_DB[top].evolvesFrom);
+  const forest = hand.find((id) => CARD_DB[id].name === 'Forest of Vitality');
+  if (!middle) return false;
+  const view =
+    forest && canPlayTrainer(state, me, forest)
+      ? applyAction(state, { type: 'UseTrainer', player: me, cardId: forest })
+      : state;
+  return all.some((slot) => {
+    if (!canEvolve(view, me, middle, slot)) return false;
+    const grown = applyAction(view, { type: 'Evolve', player: me, cardId: middle, target: slot });
+    return canEvolve(grown, me, top, slot);
+  });
+}
+
+/**
+ * The bot's move would put a Grass on a Benched Pokemon (the turn's attachment, Teal Dance), or end the turn, while the
+ * Active Teal Mask Ogerpon ex has nothing that hits for `WORTH`: when the Grass in hand gives it Myriad Leaf Shower
+ * this turn (its own Teal Dance, the attachment), it goes there first. (Mega Lucario game 36, turn 7: a third Ogerpon
+ * danced with the Grass the Active was one short of, the attachment wasn't made, and the turn ended with no attack.)
+ * With Solar Transfer in play the Energy moves anyway (`solarStep`). Mega Venusaur's deck only: not measured for the
+ * other decks with Ogerpon.
+ */
+export function feedActive(state: GameState, me: PlayerId, action: Action): Action | null {
+  const away =
+    action.type === 'EndTurn' ||
+    (action.type === 'AttachEnergy' && isGrass(action.cardId) && action.target !== 'active') ||
+    (action.type === 'UseAbility' &&
+      action.target !== 'active' &&
+      tealDance(state, me, action.target) === action.abilityIndex);
+  const side = state.players[me];
+  if (
+    !away ||
+    state.phase !== 'main' ||
+    !forVenusaur(state, me) ||
+    side.active?.card.name !== OGERPON
+  )
+    return null;
+  if (state.turnNumber === 1 || transferer(state, me) || hitsFor(state, me)) return null;
+  const grass = side.hand.filter(isGrass);
+  const steps: Action[] = [];
+  const index = tealDance(state, me, 'active');
+  if (index >= 0)
+    steps.push({ type: 'UseAbility', player: me, target: 'active', abilityIndex: index });
+  if (!state.turnFlags.energyAttached && grass.length > 0)
+    steps.push({ type: 'AttachEnergy', player: me, cardId: grass[0], target: 'active' });
+  const short = 3 - grassOn(side.active);
+  if (short <= 0 || steps.length < short || grass.length < short) return null;
+  const fed = cloneState(state);
+  fed.players[me].active!.energyCards.push(...grass.slice(0, short));
+  // A Knock Out some other way comes first: the Grass on the Bench may be for it.
+  if (!hitsFor(fed, me) || bestLine(state, me)) return null;
+  return steps[0];
+}
+
+/** The Active hits for `WORTH`, or takes a Prize, with the Energy on it. */
+const hitsFor = (state: GameState, me: PlayerId) =>
+  usableAttacks(state, me).some((entry) => {
+    const { prizes, damage } = attackOutcome(state, me, entry);
+    return prizes > 0 || damage >= WORTH;
+  });
+
 /**
  * Before the plan's `searcher.until` (Mega Venusaur ex, Meganium) is in play, with no Knock Out to take this turn, a
  * Benched Celebi comes up to use Traverse Time (the user, 2026-12-08, for Mega Venusaur): the turn's Grass Energy goes
@@ -441,6 +515,10 @@ export function celebiStep(state: GameState, me: PlayerId): Action | null {
   const grass = grassOn(side.bench[index]) > 0 ? null : side.hand.find(isGrass);
   if (grass === undefined || (grass && state.turnFlags.energyAttached)) return null;
   if (bestLine(state, me)) return null;
+  // Venusaur can come down this turn, or the Active already hits for `WORTH`: Celebi stays put. Measured for Mega
+  // Venusaur only; the Hydrapple and Meganium decks search as before.
+  if (forVenusaur(state, me) && (finishesLine(state, me, searcher.until) || activeHits(state, me)))
+    return null;
   return grass
     ? { type: 'AttachEnergy', player: me, cardId: grass, target: index }
     : { type: 'Retreat', player: me, benchIndex: index };
