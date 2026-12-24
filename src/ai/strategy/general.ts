@@ -163,6 +163,8 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     'Tera Orb': ['search'],
     Lucian: ['shuffleDraw', 'disruption'],
     Hilda: ['search', 'energy'],
+    "Larry's Skill": ['search'],
+    Salvatore: ['search'],
     "Boss's Orders": ['gust'],
     'Buddy-Buddy Poffin': ['search'],
     'Poké Pad': ['search'],
