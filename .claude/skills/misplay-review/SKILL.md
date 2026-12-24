@@ -57,7 +57,7 @@ win-rate gain: that is the `tuning-method` skill, and it comes after a review.
 ## 3. Fix each clear misplay
 
 Clear means: the move gives nothing, or another legal move is at least as good in every way that matters. If it depends on
-judgement, list it for the owner instead, or put it behind a switch (`exp-switches` skill).
+judgement, ask the owner early, in one question about the position (one line from the owner settled a case a review had left open), and go on meanwhile, or put it behind a switch (`exp-switches` skill).
 
 1. `node scripts/tried.mjs <words>`: a rule rejected before is not built again unless something is different (CLAUDE.md).
 2. Save it as a puzzle, open: `node scripts/puzzle.mjs save --label <label> --game <i> --move <m> --id <id> --note "…" --avoid '<json>'`.
@@ -114,6 +114,9 @@ the flags on the board is the long part. Not on the owner's own computer: there 
 3. `node scripts/deck-checks.mjs merge <folder> --kinds <kind>,<kind>`: 20 games for every deck, nothing MISSING or FAILED, one commit.
 4. Pass each verdict on to the review that wrote the check. It narrows the check when it is too wide, and fixes the real
    misplays by step 3 of this skill. A misplay of another deck that needs its own rule goes in that deck's notes as open.
+5. When all the fixes are on `main`, the same threads play it again on that commit in a new folder. Read only the flags that
+   weren't there before: a shared fix can cause a new misplay in another deck. Report the counts before and after with the same,
+   narrowed checks; otherwise the narrowing looks like a fix.
 
 ## 5. Report and record
 
