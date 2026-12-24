@@ -1811,7 +1811,8 @@ const HIT = { least: 150, more: 100 };
  */
 export function hitLine(state: GameState, me: PlayerId): Action[] | null {
   const plan = planFor(state, me);
-  if (!plan?.hitLine || state.phase !== 'main' || state.turn !== me || state.turnNumber === 1)
+  const hits = plan?.hitLine || !!plan?.handAttack;
+  if (!hits || state.phase !== 'main' || state.turn !== me || state.turnNumber === 1)
     return null;
   if (bestLine(state, me)) return null;
   const clear = { ...state, pendingChoice: null, pendingConfirm: null, pendingSearch: null };

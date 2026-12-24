@@ -3539,7 +3539,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     return because('an attacker for this turn (strikeStep)', beforeLeaving(state, me, strike));
 
   // A hand attacker Candied on the Bench comes up for its Knock Out (see handAttack.ts).
-  const aside = stepAside(state, me, plan);
+  const aside = set ? null : stepAside(state, me, plan);
   if (aside) return because('hand attacker steps up (stepAside)', aside);
 
   // Abilities that work from the hand (they are free, like the ones in play).

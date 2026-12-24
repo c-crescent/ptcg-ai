@@ -15,6 +15,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { isDeadCard } from './fodder';
+import { candyFirst } from './handAttack';
 import { savedByHealing, threatNextTurn, threatTo } from './threat';
 import { knockOutNow, tradeLineCost } from './koPlan';
 import { tutors } from './tutorLine';
@@ -784,6 +785,7 @@ export function mayEvolve(
     )
   )
     return false;
+  if (candyFirst(state, me, plan, cardId, target)) return false;
   if (target === 'active' && holdActiveForSwap(state, me, plan, cardId)) return false;
   if (target === 'active' && strandedIfEvolved(state, me, plan, cardId)) return false;
   // The `drawer` is in play or in hand and the Active can retreat into it for free: the Active isn't evolved into a

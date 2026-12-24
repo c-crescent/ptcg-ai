@@ -10,7 +10,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
-import { energyOn } from '../engine/passives';
+import { attackEffectsPreventedReason, energyOn } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
@@ -26,6 +26,21 @@ import { attackerRank } from './plan';
  * stays at or above that count. Setting up has no floor (Psychic Draw refills the hand).
  */
 
+/**
+ * The opponent's Active is out of the hand attack's reach: its damage counters are an effect of an attack, which Mist
+ * Energy, Rocky Fighting Energy on a Fighting Pokemon, Repelling Veil or Hide 'n' Sneak prevent. No hand is big enough
+ * for it.
+ */
+export function handAttackBlocked(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+  const them = other(me);
+  const target = state.players[them].active;
+  return (
+    !!plan?.handAttack &&
+    !!target &&
+    attackEffectsPreventedReason(state, me, them, target) !== null
+  );
+}
+
 /** Cards in hand that Knock Out the opponent's Active by the hand attack, or null with no hand attack or target. */
 export function knockOutCount(
   state: GameState,
@@ -34,7 +49,7 @@ export function knockOutCount(
 ): number | null {
   const hand = plan?.handAttack;
   const target = state.players[other(me)].active;
-  if (!hand || !target) return null;
+  if (!hand || !target || handAttackBlocked(state, me, plan)) return null;
   // Damage counters are placed: Weakness, Resistance and damage reduction don't change them.
   const left = remainingHp(target, state);
   return Math.max(0, Math.ceil(left / hand.perCard));
@@ -42,8 +57,10 @@ export function knockOutCount(
 
 /** The hand is short of the KO count. */
 export function handShort(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+  if (handAttackBlocked(state, me, plan)) return true;
   const needed = knockOutCount(state, me, plan);
-  return needed !== null && state.players[me].hand.length < needed;
+  if (needed === null) return false;
+  return state.players[me].hand.length < needed;
 }
 
 /** A hand attacker is in play, so the hand is being kept for it. */
@@ -322,11 +339,20 @@ function line(plan: DeckStrategy) {
 }
 
 /** Energy the Pokemon is short of the attack, if this turn's attachment covers it (else null). */
-function shortOf(state: GameState, me: PlayerId, energy: number, cost: number): number | null {
-  const short = Math.max(0, cost - energy);
-  const energyInHand = state.players[me].hand.some((id) => CARD_DB[id].supertype === 'Energy');
-  if (short > 1 || (short === 1 && (state.turnFlags.energyAttached || !energyInHand))) return null;
-  return short;
+function shortOf(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+): number | null {
+  const { hand } = state.players[me];
+  if (pays(state, plan, pokemon, pokemon.energyCards)) return 0;
+  const paid = hand.some(
+    (id) =>
+      CARD_DB[id].supertype === 'Energy' &&
+      pays(state, plan, pokemon, [...pokemon.energyCards, id]),
+  );
+  return paid && !state.turnFlags.energyAttached ? 1 : null;
 }
 
 /**
@@ -343,10 +369,11 @@ export function candyTarget(
   plan: DeckStrategy | null,
 ): 'active' | number | null {
   if (!plan?.handAttack) return null;
-  const { stage2, stage1, cost } = line(plan);
+  const { stage2, stage1 } = line(plan);
   const side = state.players[me];
   const target = state.players[other(me)].active;
   if (!stage2 || !stage1 || !target || !side.active) return null;
+  if (handAttackBlocked(state, me, plan)) return null;
   const left = remainingHp(target, state);
   const activeAttack = Math.max(0, ...(stage1.attacks ?? []).map((a) => a.damage));
   const weak = target.card.weakness !== undefined && target.card.weakness === stage1.type ? 2 : 1;
@@ -359,11 +386,11 @@ export function candyTarget(
   const needed = Math.ceil(left / plan.handAttack.perCard);
   const fits = (pokemon: PokemonInPlay | null) =>
     !!pokemon && pokemon.card.name === stage1.evolvesFrom && pokemon.turnPlayed < state.turnNumber;
-  const reaches = (energy: number, extra: number) => {
-    const short = shortOf(state, me, energy, cost);
+  const reaches = (pokemon: PokemonInPlay, extra: number) => {
+    const short = shortOf(state, me, plan, pokemon);
     return short !== null && side.hand.length - 2 + draws + extra - short >= needed;
   };
-  if (fits(side.active) && reaches(side.active!.energyCards.length, 0)) return 'active';
+  if (fits(side.active) && reaches(side.active!, 0)) return 'active';
   // A Benched Basic, with the most Energy first.
   const benched = side.bench
     .map((pokemon, index) => ({ pokemon, index }))
@@ -371,7 +398,7 @@ export function candyTarget(
     .sort((a, b) => b.pokemon.energyCards.length - a.pokemon.energyCards.length);
   for (const { pokemon, index } of benched) {
     const away = escape(state, me, index);
-    if (away && reaches(pokemon.energyCards.length, away.draws)) return index;
+    if (away && reaches(pokemon, away.draws)) return index;
   }
   return null;
 }
@@ -379,10 +406,21 @@ export function candyTarget(
 export const mayCandy = (state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean =>
   !plan?.handAttack || candyTarget(state, me, plan) !== null;
 
-/**
- * A hand attacker set up on the Bench (Candied there) comes up when its hand Knocks Out: the Active steps aside
- * (see `escape`), then the promotion brings it up.
- */
+/** A Basic about to take Rare Candy for a Knock Out doesn't evolve into the Stage 1 first. */
+export const candyFirst = (
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+  target: 'active' | number,
+): boolean =>
+  !!plan.handAttack &&
+  CARD_DB[cardId].name === line(plan).stage1?.name &&
+  ['Rare Candy', plan.handAttack.pokemon].every((name) =>
+    state.players[me].hand.some((id) => CARD_DB[id].name === name),
+  ) &&
+  candyTarget(state, me, plan) === target;
+
 /**
  * Elgyem + Nighttime Mine against a Tera attacker the main attackers can't Knock Out: a Benched Elgyem that can
  * Slight Shift the Active's Energy away comes up (the free escape first, see `escape`). Asked after the Knock Out
@@ -400,6 +438,10 @@ export function disarmStep(
   return index === null ? null : (escape(state, me, index)?.action ?? null);
 }
 
+/**
+ * A hand attacker set up on the Bench (Candied there) comes up when its hand Knocks Out: the Active steps aside
+ * (see `escape`), then the promotion brings it up.
+ */
 export function stepAside(
   state: GameState,
   me: PlayerId,
@@ -409,12 +451,12 @@ export function stepAside(
   const side = state.players[me];
   const target = state.players[other(me)].active;
   if (!side.active || !target || side.active.card.name === plan.handAttack.pokemon) return null;
-  const { cost } = line(plan);
+  if (handAttackBlocked(state, me, plan)) return null;
   const needed = Math.ceil(remainingHp(target, state) / plan.handAttack.perCard);
   for (const [index, pokemon] of side.bench.entries()) {
     if (pokemon.card.name !== plan.handAttack.pokemon) continue;
     const away = escape(state, me, index);
-    const short = shortOf(state, me, pokemon.energyCards.length, cost);
+    const short = shortOf(state, me, plan, pokemon);
     if (away && short !== null && side.hand.length + away.draws - short >= needed)
       return away.action;
   }
@@ -524,6 +566,12 @@ export function handPromotion(
   const ready = bench.some(
     (p) => p.card.name === stage2.name && (isCharged(p) || energy.some((id) => feeds(p, [id]))),
   );
+  // Between turns too, the attacker that is ready goes up before the Stage 1 that would have to evolve first.
+  if (ready && state.turn !== me && !handAttackBlocked(state, me, plan)) {
+    if (pokemon.card.name !== stage2.name) return null;
+    if (isCharged(pokemon)) return 1.9e9;
+    return energy.some((id) => feeds(pokemon, [id])) ? 1.89e9 : null;
+  }
   if (ready || inHand) return null;
   const facing = state.players[other(me)].active;
   if (

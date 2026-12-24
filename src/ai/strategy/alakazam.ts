@@ -354,8 +354,8 @@ export const alakazam: DeckStrategy = {
     {
       card: "Boss's Orders",
       use: 'only',
-      when: { settingUp: false },
-      note: 'Only once the board is set up',
+      when: { any: [{ settingUp: false }, { handAttackBlocked: true }] },
+      note: 'Only once the board is set up, or past an Active that Powerful Hand does nothing to',
     },
     {
       card: ['Kadabra', 'Alakazam', 'Fezandipiti ex'],
@@ -478,6 +478,7 @@ export const alakazam: DeckStrategy = {
             any: [
               weakToClefairy,
               { all: [{ count: 'Alakazam', in: 'play' }, { handShortOfKnockOut: true }] },
+              { handAttackBlocked: true },
               // With Lillie's Pearl to attach, it is worth only 1 Prize. (The hand floor keeps both the Clefairy and the
               // Pearl in hand when playing them would cost a Powerful Hand Knock Out: see handAttack.ts.)
               { count: "Lillie's Pearl", in: 'hand' },
@@ -494,6 +495,16 @@ export const alakazam: DeckStrategy = {
     },
   ],
   attach: [
+    // Past Powerful Hand's reach Clefairy ex is the attacker
+    ...['Mist Energy', 'Enriching Energy', 'Psychic Energy', 'Telepathic Psychic Energy'].map(
+      (card) => ({
+        card,
+        to: "Lillie's Clefairy ex",
+        upTo: 2,
+        reserves: false,
+        when: { handAttackBlocked: true },
+      }),
+    ),
     // Onto Abra while it still finds Abra (otherwise it is plain Psychic Energy, for whoever needs it).
     // One without Energy first, of the whole line, before a second Energy on an Abra.
     ...[
@@ -546,6 +557,12 @@ export const alakazam: DeckStrategy = {
   ],
   attacks: [
     { pokemon: 'Dudunsparce', attack: 'Land Crush', use: 'never', note: 'A draw engine only' },
+    {
+      pokemon: 'Dunsparce',
+      attack: 'Trading Places',
+      use: 'never',
+      note: 'It brings up someone worth more to the opponent for no damage',
+    },
     {
       pokemon: 'Kadabra',
       attack: 'Super Psy Bolt',

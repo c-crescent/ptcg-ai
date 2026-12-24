@@ -227,6 +227,8 @@ export type Condition =
   | { opponentKnocksOut: CardName }
   /** The hand is short of the cards the deck's `handAttack` needs to Knock Out the opponent's Active. */
   | { handShortOfKnockOut: boolean }
+  /** The opponent's Active prevents the effects of attacks (Mist Energy, Repelling Veil): the `handAttack` does nothing to it. */
+  | { handAttackBlocked: boolean }
   /** The opponent has a Pokemon whose attack damages Benched Pokemon without a Rule Box (see `matchup.ts`). */
   | { benchSnipers: boolean }
   /** Torrential Pump would Knock Out their Active and a Benched Pokemon (see `box.ts`). */

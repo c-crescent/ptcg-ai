@@ -19,7 +19,7 @@ import { bestLine } from './koPlan';
 import { bestKoLine } from './strategy/festivalLines';
 import { listKnown, threatCards, unseenCards } from './knowledge';
 import { meowthFindsSalvatore, salvatoreAttackers } from './firstMega';
-import { handShort } from './handAttack';
+import { handAttackBlocked, handShort } from './handAttack';
 import { newHandBetter } from './deadHand';
 import {
   benchCountersComing,
@@ -111,6 +111,7 @@ export const SUPPORTED = [
   'knocksOutWith',
   'disarms',
   'handShortOfKnockOut',
+  'handAttackBlocked',
   'abilityReady',
   'healWouldSave',
   'threatened',
@@ -343,6 +344,8 @@ export function holds(
     return within(state.players[side].prizes.length, when.prizesLeft);
   }
   if ('handShortOfKnockOut' in when) return handShort(state, me, plan) === when.handShortOfKnockOut;
+  if ('handAttackBlocked' in when)
+    return handAttackBlocked(state, me, plan) === when.handAttackBlocked;
   if ('attackTakes' in when) {
     // The Prizes the Active's best attack takes now, with the Energy already attached (nothing from the hand).
     const prizes = Math.max(

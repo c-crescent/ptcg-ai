@@ -229,4 +229,50 @@ Out: Elgyem, Handheld Fan, 3 Nighttime Mine, Mist Energy, 1 Psychic Energy, the 
 - Once enough Abra are out, basic Psychic Energy is attached before Telepathic, so basics reach the discard pile for Wondrous Patch.
 - Special Red Card only into a hand of 6 or more (was 4).
 - Unchanged by decision: Abra target stays 3, Clefairy ex stays the backup attacker, Hilda keeps its priority.
-- Boss's Orders is played only once the board is set up (`settingUp: false`).
+- Boss's Orders is played only once the board is set up (`settingUp: false`), or, since 2026-12-24, past an Active that Powerful Hand does nothing to (below).
+
+## The five worst matchups (2026-12-24)
+
+Start: the deck standings of 2026-12-24 (`tournament-standings.md`; Crustle left out on the owner's word). 40 games per
+opponent were read, the misplays fixed, then one paired 300-game batch played with all the kept changes together (seeds
+30000+, main at a1743d0 against the same with the changes, no look-ahead, so the gain can be smaller live):
+
+| Opponent | Before | After | Paired difference | won→lost / lost→won |
+|---|---|---|---|---|
+| Dhelmise | 29.7 | 43.3 | +13.7 ± 3.0 | 24 / 65 |
+| Mega Lopunny | 23.7 | 36.3 | +12.7 ± 2.8 | 18 / 56 |
+| Rocket's Honchkrow | 27.7 | 37.0 | +9.3 ± 3.3 | 35 / 63 |
+| Mega Sharpedo | 29.3 | 38.0 | +8.7 ± 2.2 | 10 / 36 |
+| Cynthia's Garchomp | 35.7 | 44.0 | +8.3 ± 2.6 | 18 / 43 |
+
+**The main cause: Powerful Hand into a Pokémon it does nothing to.** Its damage counters are an effect of an attack, which
+Mist Energy (Mega Lopunny), Rocky Fighting Energy (Cynthia's Garchomp), Repelling Veil (Rocket's Honchkrow: its Basic Team
+Rocket's Pokémon) and Hide 'n' Sneak (Dhelmise) prevent. The bot counted a hand big enough and attacked for 0, turn after
+turn. The new condition `handAttackBlocked` tells the plan.
+
+Every idea. "Won / lost": the same 200 games (40 per opponent, seeds 50000+) with only that change, games it won / lost.
+"Audit": points of win rate over the same games, each changed play played on 6 to 8 times.
+
+| What it does | Won / lost | Audit | Kept |
+|---|---|---|---|
+| In front of a blocked Active (`handAttackBlocked`): no Knock Out count, no Rare Candy or step aside for one, Boss's Orders even while setting up (**narrows the "only once set up" rule**), Clefairy ex benched and charged up to 2 Energy | 22 / 5 | not run | yes |
+| `hitLine`: with no Knock Out, Energy and a retreat are planned into the biggest hit | 5 / 2 | not run | yes |
+| Rare Candy and the step aside need an Energy that pays [P], not any Energy | 2 / 0 | not run | yes |
+| The Active doesn't step aside for a Benched Alakazam when it already takes the Knock Out. Dhelmise game 0 turn 13 | 4 / 2 | Dhelmise +7.9 ± 3.9, Sharpedo and Lopunny 0.0 (the other two not finished) | yes |
+| Dunsparce never uses Trading Places: no damage, and it brings up a Pokémon worth more. Sharpedo game 7 | 7 / 5 | +2.9 ± 1.1 | yes |
+| Between turns, an Alakazam that is charged, or whose [P] is in hand, is promoted before a Kadabra. Honchkrow game 12 turn 11 | 3 / 2 | +1.1 ± 0.9 | yes |
+| An Abra about to take Rare Candy for a Knock Out doesn't evolve into Kadabra first. Honchkrow game 12 turn 17 | 2 / 3 | +1.1 ± 0.6 | yes |
+| Rare Candy for the first Alakazam without a Knock Out, with no Kadabra in play or in hand | 3 / 2 | not run | no: about flat, and the owner's rule holds the Candy for a Knock Out |
+| No search (Dawn, Hilda, Poké Pad, Poffin) with 10 cards or fewer in the deck and the Knock Out in hand | 10 / 7, then 3 / 4 on top of the kept rows | not run | no: flat |
+| The Benched Alakazam's Energy counts in the hand needed for the Knock Out | 2 / 3 | not run | no: flat |
+| Kadabra stays Active rather than paying a retreat to a pivot | 12 / 10 | not run | no: flat over 81 games changed |
+| A Basic goes down at once when the Bench is empty (Clefairy ex, Fezandipiti ex) | 4 / 4 | +0.6 ± 0.5 | no: it went ahead of Buddy-Buddy Poffin |
+| ... only as the turn's last move | 1 / 1 | +0.1 ± 0.2 | no: flat |
+| Kadabra's Super Psy Bolt rather than ending the turn | 0 / 1 | 0.0 ± 0.1 | no: 21 plays, no gain |
+| Clefairy ex benched as a host for Telepathic Psychic Energy | 0 / 0 | not run | no: 5 games changed |
+| Run Away Draw for a Benched attacker that is ready | 0 / 0 | not run | no: 5 games changed |
+| Sacred Ash with 8 cards or fewer in the deck | 0 / 0 | not run | no: 4 games changed |
+
+- Other decks: every change is behind `handAttack`, which only this deck has. 40 games each of Mega Lucario against Mega
+  Excadrill, Mega Sharpedo against Rocket's Honchkrow and N Zoroark against Dhelmise came out identical.
+- Puzzles: `alk-blocked-gust`, `alk-no-step-aside-from-knock-out`, `alk-no-trading-places`, `alk-promote-ready-alakazam`.

@@ -18,12 +18,15 @@ import { chooseAction, choosePromotion, payRetreat, powerFirst } from './bot';
 import { mayBench } from './needs';
 import { holds } from './conditions';
 import {
+  candyFirst,
   candyTarget,
   energyRemovalLooms,
+  handAttackBlocked,
   knockOutCount,
   mayCandy,
   maySpend,
   shelter,
+  stepAside,
 } from './handAttack';
 import { lineMove } from './koPlan';
 import { alakazam } from './strategy/alakazam';
@@ -1089,9 +1092,57 @@ describe('who is promoted (Alakazam Dudunsparce)', () => {
     expect(promoted(false, [mon('Kadabra'), mon(CLEFAIRY)], [], theirMega)).toBe('Kadabra');
   });
 
+  it('between turns, an Alakazam that is charged or has its Energy in hand before a Kadabra', () => {
+    expect(promoted(false, [mon('Kadabra'), mon('Alakazam', 1)], [])).toBe('Alakazam');
+    expect(promoted(false, [mon('Kadabra'), mon('Alakazam')], [PSYCHIC])).toBe('Alakazam');
+  });
+
   it('Dudunsparce to dig for an Alakazam, unless one is in hand', () => {
     const bench = [mon('Kadabra'), byId('TEF-129')];
     expect(promoted(false, bench, [])).toBe('Dudunsparce');
     expect(promoted(false, bench, [named('Alakazam')])).toBe('Kadabra');
+  });
+});
+
+describe('an Active that Powerful Hand does nothing to (Alakazam Dudunsparce)', () => {
+  const hand = () => [CANDY, ALAKAZAM, ...Array(6).fill(PSYCHIC)];
+  const blocked = (state: GameState): GameState => {
+    state.players.player.active!.energyCards = [named('Mist Energy')];
+    return state;
+  };
+
+  it('has no Knock Out count, and the hand is short of one', () => {
+    const open = game(mon('Alakazam', 1), [], hand(), 60);
+    expect(handAttackBlocked(open, 'bot', alakazam)).toBe(false);
+    const state = blocked(game(mon('Alakazam', 1), [], hand(), 60));
+    expect(handAttackBlocked(state, 'bot', alakazam)).toBe(true);
+    expect(knockOutCount(state, 'bot', alakazam)).toBe(null);
+    expect(holds(state, 'bot', alakazam, { handShortOfKnockOut: true })).toBe(true);
+  });
+
+  it('is no reason for a Rare Candy, nor for the Active to step aside', () => {
+    expect(mayCandy(blocked(game(mon('Abra', 1), [], hand(), 60)), 'bot', alakazam)).toBe(false);
+    const bench = () => [mon('Alakazam', 1)];
+    expect(stepAside(game(byId('TEF-129'), bench(), hand(), 60), 'bot', alakazam)).not.toBeNull();
+    expect(stepAside(blocked(game(byId('TEF-129'), bench(), hand(), 60)), 'bot', alakazam)).toBeNull();
+  });
+});
+
+describe('Rare Candy for a Knock Out (Alakazam Dudunsparce)', () => {
+  const hand = (energy: string) => [CANDY, ALAKAZAM, KADABRA, ...Array(5).fill(energy)];
+
+  it('keeps the Abra it goes on from evolving into Kadabra', () => {
+    const state = game(mon('Abra', 1), [], hand(BALL), 140);
+    expect(candyFirst(state, 'bot', alakazam, KADABRA, 'active')).toBe(true);
+    expect(mayEvolve(state, 'bot', alakazam, KADABRA, 'active')).toBe(false);
+    const far = game(mon('Abra', 1), [], hand(BALL), 340);
+    expect(candyFirst(far, 'bot', alakazam, KADABRA, 'active')).toBe(false);
+  });
+
+  it('needs an Energy that pays for Powerful Hand, not just any', () => {
+    expect(mayCandy(game(mon('Abra'), [], hand(PSYCHIC), 100), 'bot', alakazam)).toBe(true);
+    expect(
+      mayCandy(game(mon('Abra'), [], hand(named('Enriching Energy')), 100), 'bot', alakazam),
+    ).toBe(false);
   });
 });
