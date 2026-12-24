@@ -130,10 +130,10 @@ import {
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { comboPicks } from './comboSearch';
 import { exp } from './exp';
+import { itemLockLooms, threatCards } from './knowledge';
 import { spendsAttacker, strikeAfterDraw, strikeFind, strikeStep } from './strike';
 import { readyBeforeDraw } from './readyBeforeDraw';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
-import { itemLockLooms } from './knowledge';
 import { afterReply } from './lookahead';
 import { linePromotion } from './linePromotion';
 import { inRollout } from './rollout';
@@ -151,6 +151,7 @@ import {
   attachAfterDraw,
   keyReady,
   supporterAttacks,
+  supporterDives,
 } from './keyAttack';
 import {
   bestLine,
@@ -2034,6 +2035,23 @@ export function heldBack(state: GameState, me: PlayerId, plan: DeckStrategy, car
 }
 
 /**
+ * A Pokemon their 3-target attack (Kyurem's Trifrost, 110 each) Knocks Out on the Bench, that isn't of the main
+ * attacker's line, with 2 such Pokemon in play already.
+ */
+function threeAtOnce(state: GameState, me: PlayerId, plan: DeckStrategy, card: CardDef): boolean {
+  if (growsInto(plan, card.name)?.rank === 0) return false;
+  const most = Math.max(
+    0,
+    ...threatCards(state, me).flatMap((c) =>
+      (c.attacks ?? []).map((a) => Number(a.text?.match(/(\d+) damage to 3 of your opponent's/)?.[1] ?? 0)),
+    ),
+  );
+  if (most === 0 || (card.hp ?? 0) > most) return false;
+  const { active, bench } = state.players[me];
+  return [active, ...bench].filter((p) => p && remainingHp(p, state) <= most).length >= 2;
+}
+
+/**
  * Chien-Pao waits for a Stadium worth discarding, Iron Leaves ex for its Knock Out (`vernierPlay` benches it), and
  * the last space of a wide Bench is Chien-Pao's.
  */
@@ -2127,6 +2145,8 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       !isDeadCard(state, me, plan, CARD_DB[id]) &&
       !noMoreOf(state, me, plan, CARD_DB[id].name) &&
       !heldBack(state, me, plan, CARD_DB[id]) &&
+      // Against an attack that hits 3 Pokemon at once (Trifrost), no more small Pokemon than the lines need.
+      !(player.bench.length > 0 && threeAtOnce(state, me, plan, CARD_DB[id]) && exp('thinBench')) &&
       !crowdsMurkrow(state, me, id) &&
       !spent(id) &&
       !boxHolds(state, me, plan, CARD_DB[id].name) &&
@@ -3890,9 +3910,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
     (id) => maySpend(state, me, plan, id) && !heldForStack(state, me, id),
   );
   const next = spendable[0];
+  const dives =
+    !!plan &&
+    !set &&
+    spendable.some((id) => supporterDives(state, me, plan, id)) &&
+    // The Supporter that readies the Active's Phantom Dive this turn goes before the attachment, not a retreat's Energy.
+    exp('diveFirst');
   const attachNow =
     set ||
-    (swap !== null && retreatUnavailableReason(state, me, swap) !== null) ||
+    (!dives && swap !== null && retreatUnavailableReason(state, me, swap) !== null) ||
     (!!next &&
       purposesOf(next).includes('shuffleDraw') &&
       !(plan && attachAfterDraw(state, me, plan))) ||

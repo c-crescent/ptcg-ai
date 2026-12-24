@@ -1,3 +1,4 @@
+import { exp } from '../exp';
 import type { Condition, DeckStrategy } from './types';
 
 /**
@@ -399,4 +400,21 @@ export const dragapult: DeckStrategy = {
       },
     },
   ],
+};
+
+/** Against Dhelmise: Fezandipiti ex survives Vengeful Anchor and Cruel Arrow Knocks Dhelmise Out (weak to Darkness). */
+const againstDhelmise: DeckStrategy = {
+  ...dragapult,
+  attackers: { main: ['Dragapult ex'], secondary: ['Munkidori', 'Fezandipiti ex'] },
+  benchOnly: [{ card: 'Fezandipiti ex', needed: true, when: { settingUp: false } }],
+};
+dragapult.later = {
+  when: {
+    all: [
+      { count: 'Dhelmise', in: 'remaining', of: 'opponent' },
+      // Dragapult against Dhelmise: Fezandipiti ex attacks too (Cruel Arrow for Weakness).
+      { exp: () => exp('dpFezAttacks') },
+    ],
+  },
+  plan: againstDhelmise,
 };

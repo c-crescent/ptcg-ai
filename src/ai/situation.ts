@@ -1,4 +1,5 @@
-import { keyAttacker, keyAttackThisTurn, supporterAttacks } from './keyAttack';
+import { exp } from './exp';
+import { keyAttacker, keyAttackThisTurn, supporterAttacks, supporterDives } from './keyAttack';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 import { searchBreadth, stacksDeck } from './canFetch';
@@ -275,8 +276,16 @@ function energyDenialGust(state: GameState, me: PlayerId): number | null {
         !attacksSoon(pokemon),
     )
     .sort((a, b) => b.cost - a.cost)[0];
+  // No stall gust past an Active that Subjugating Chains (Pecharunt ex) brings straight back up for free.
+  if (found && chainsBack(side) && exp('stallPastChains')) return null;
   return found && allowed(plan.gustToStall) ? found.benchSlot : null;
 }
+
+/** Their Active, sent to the Bench, comes back for free by Subjugating Chains (a Darkness Pokemon but Pecharunt ex). */
+const chainsBack = ({ active, bench }: GameState['players'][PlayerId]): boolean =>
+  active?.card.type === 'Darkness' &&
+  active.card.name !== 'Pecharunt ex' &&
+  bench.some((p) => p.card.abilities?.some((a) => a.name === 'Subjugating Chains'));
 
 /** The most Prizes an attack the Active can use now takes. */
 const prizesNow = (state: GameState, me: PlayerId): number =>
@@ -429,6 +438,8 @@ export function trainerPriority(
   }
   // 'prefer': ahead of the usual order (after a gust and a saving heal), while its condition holds. A deck's
   // own 'prefer' comes before a general 'fallback' for the same card.
+  // The Supporter that brings the key attack this turn (Crispin) goes ahead of every other one.
+  if (plan && supporterDives(state, me, plan, cardId) && exp('diveFirst')) return 0.85;
   if (rules.some((rule) => rule.use === 'prefer' && holds(state, me, all, rule.when))) return 0.9;
   if (rules.some((rule) => rule.use === 'fallback' && holds(state, me, all, rule.when))) return 8;
   // A heal that saves an attacker comes before anything else.

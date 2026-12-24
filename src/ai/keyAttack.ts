@@ -1,3 +1,4 @@
+import { exp } from './exp';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import {
   applyAction,
@@ -103,7 +104,11 @@ export function accelerationAttacks(state: GameState, me: PlayerId, plan: DeckSt
   if (found) {
     const short = keyShort(state, me, plan, [], found.pokemon) ?? 99;
     if (short === 0 || keyAttackThisTurn(state, me, plan, found.pokemon)) return false;
-    if (short <= most) return drawerLeft(state, me, plan, found.evolve ? 'active' : null);
+    if (short <= most) {
+      if (drawerLeft(state, me, plan, found.evolve ? 'active' : null)) return true;
+      // Crispin readies an Active Dragapult ex with no Drakloak in play too: nothing evolves, so no draw is lost.
+      return !found.evolve && exp('diveFirst');
+    }
   }
   // A Benched one too, when the Active can retreat into it as things stand (paid with what is on it): Munkidori with
   // Darkness in front of a bare Dragapult ex played Lillie's instead of Crispin and a Phantom Dive (dpl-base 16).
@@ -152,6 +157,21 @@ export function supporterAttacks(
     });
     return paysRetreat && reaches(pokemon);
   });
+}
+
+/** `supporterAttacks` for the Active key attacker, with the Energy it lacks still in the deck or the hand for Crispin. */
+export function supporterDives(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+): boolean {
+  const key = plan.keyAttack;
+  const { active, deck, hand } = state.players[me];
+  if (!key || !active || active.card.name !== key.pokemon) return false;
+  if (keyAttackThisTurn(state, me, plan, active) || !supporterAttacks(state, me, plan, cardId)) return false;
+  if (!key.accelerators?.includes(CARD_DB[cardId].name)) return true;
+  return keyShort(state, me, plan, [...deck, ...hand].filter(isBasicEnergy), active) === 0;
 }
 
 /**

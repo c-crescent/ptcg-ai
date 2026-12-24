@@ -2,8 +2,9 @@ import { CARD_DB } from '../cards/data';
 import { knockOutPrizes, other } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
-import { attackCostOf, energyOn } from '../engine/passives';
+import { attackCostOf, energyOn, retreatCostOf } from '../engine/passives';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { exp } from './exp';
 import { unseenCards } from './knowledge';
 import { isLateGame, isLiability, shortfall } from './plan';
 import { GENERAL_STRATEGY } from './strategy/general';
@@ -258,7 +259,13 @@ export function turnsToWin(state: GameState, me: PlayerId, move: RouteMove): num
   const next = nextGustWait(state, me);
   // The Knocked Out Active's place is taken by the opponent's pick: every one left is read as Benched.
   const front: Slot | null =
-    move.prizes > 0 ? (move.slot === 'active' ? null : 'active') : move.slot;
+    move.prizes > 0
+      ? move.slot === 'active'
+        ? null
+        : 'active'
+      : leavesFree(state, me, move)
+        ? null
+        : move.slot;
   const after = targets.flatMap((t) => {
     if (t.slot === move.slot && move.prizes > 0) return [];
     const benched = t.slot !== front;
@@ -267,6 +274,15 @@ export function turnsToWin(state: GameState, me: PlayerId, move: RouteMove): num
     return [{ prizes: t.prizes, hits: Math.ceil(hp / t.perHit), benched }];
   });
   return 1 + fewestAttacks(after, needed, { held: Math.max(0, held), wait: next ?? needed });
+}
+
+/** Whether a gust brings up a Pokemon that goes back to the Bench for free (Latias ex's Skyliner). */
+function leavesFree(state: GameState, me: PlayerId, move: RouteMove): boolean {
+  const them = state.players[other(me)];
+  const pokemon = move.slot === 'active' ? them.active : them.bench[move.slot];
+  if (!move.gusts || !pokemon || retreatCostOf(state, other(me), pokemon).cost > 0) return false;
+  // A gust for damage counts on no second hit in front when the Pokemon retreats for free (Latias ex, Air Balloon).
+  return exp('routeFreeRetreat');
 }
 
 /** The attacks a route takes, or Infinity when it never gets there. */

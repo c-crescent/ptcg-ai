@@ -27,6 +27,7 @@ import { applyAction, knockOutPrizes, other } from '../engine/actions';
 import {
   attackCostOf,
   benchLimitOf,
+  countersPreventedReason,
   energyFrom,
   energyOn,
   isTera,
@@ -35,6 +36,7 @@ import {
 } from '../engine/passives';
 import { benchCounterDamage, benchSnipers, disarmIndex } from './matchup';
 import { canFetch } from './canFetch';
+import { exp } from './exp';
 import { threatCards } from './knowledge';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { holds, matches } from './conditions';
@@ -1256,6 +1258,17 @@ function attackStillToCome(state: GameState, me: PlayerId): number {
   );
 }
 
+/** Whether Adrena-Brain's counters would not land on this Pokemon. */
+const prevented = (
+  state: GameState,
+  me: PlayerId,
+  choice: PendingChoice,
+  slot: 'active' | number,
+  pokemon: PokemonInPlay,
+): boolean =>
+  choice.handler === 'adrenaTarget' &&
+  countersPreventedReason(state, me, other(me), slot, pokemon, null) !== null;
+
 function counterTargets(
   state: GameState,
   me: PlayerId,
@@ -1271,6 +1284,8 @@ function counterTargets(
     // One with enough damage to be Knocked Out already (the counters land one at a time, the Knock Outs come
     // after) takes no more: a counter there is wasted.
     if (remainingHp(pokemon, state) <= 0) return [];
+    // Adrena-Brain's counters go where they land, not on a Pokemon they are prevented on (Hide 'n' Sneak, Battle Cage).
+    if (prevented(state, me, choice, option.slot, pokemon) && exp('counterLands')) return [];
     const hp = remainingHp(pokemon, state) - (option.slot === 'active' ? activeHelp : 0);
     const need = Math.max(1, Math.ceil(hp / 10));
     return [

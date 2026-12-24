@@ -11,6 +11,7 @@ import { remainingHp } from '../engine/damage';
 import { hasRuleBox, isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { threatCards } from './knowledge';
+import { exp } from './exp';
 import { mayEvolve } from './moves';
 import { hasEnergyToAttack, planFor } from './plan';
 import { threatNextTurn } from './threat';
@@ -195,7 +196,8 @@ export function refrainDump(
     return prizesLeft(applyAction(applyAction(state, move), action), me) <= prizesLeft(next, me);
   });
   if (moves.length >= excess) return moves[0];
-  const playsDown = planFor(state, me)?.playsHandDown;
+  // Dragapult plays Items, Stadiums, Pokemon ex and Judge too to get under Resentful Refrain (`playsHandDown`).
+  const playsDown = planFor(state, me)?.playsHandDown ?? (exp('dpHandDown') ? 'anyCard' : false);
   if (!playsDown) return null;
   if (playsDown === 'anyCard') return dumpLine(state, me, action, energyTarget, settle, safe);
   const more = costlyMoves(state, me);
