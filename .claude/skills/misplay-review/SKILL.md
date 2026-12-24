@@ -59,15 +59,18 @@ judgement, list it for the owner instead, or put it behind a switch (`exp-switch
 
 1. `node scripts/tried.mjs <words>`: a rule rejected before is not built again unless something is different (CLAUDE.md).
 2. Save it as a puzzle, open: `node scripts/puzzle.mjs save --label <label> --game <i> --move <m> --id <id> --note "…" --avoid '<json>'`.
+   Read the hand and board again before writing the note. For a whole turn, ask for the wrong move to be avoided; expecting an attack
+   can pass or fail on the cards drawn.
 3. **Cover every decision that leads to it.** A card has up to four: *play it at all*, *what to pay for it*, *which target*, *keep
    or discard it*. Test the case where the bad target is the **only** one, and find every other place that plays the card
    (`grep` its name in `src/ai/`: the Trainer list, `koPlan.ts`, the look-ahead).
    The example is N's PP Up on Zekrom. The fix of 2026-12-03 only changed the target, and its test had a Zoroark ex next to the
    Zekrom. With only Zekrom on the Bench the bot still played the card, and the test stayed green until a game log showed it on
    2026-12-24. That fix then guarded only the playing: with a Knock Out already ready, a shortcut picked Zekrom before the target rule ran.
-4. Fix the rule in shared code when the mistake isn't about one deck. The puzzle and a hand-built test must fail before the fix
-   and pass after it.
+4. Fix the rule in shared code when the mistake isn't about one deck. Run the puzzle and the hand-built test on the
+   old code too: they must fail there, or they prove nothing.
 5. **After the fix, count again** on the review's games with `card-uses.mjs`. The bad line must be gone, not only the one position.
+   Read the new counts for lines that weren't there before: a fix can move the mistake to another target.
 6. Keep it even when the win rate wouldn't move. No 300-game batch is needed. Say "win rate not measured" in the notes.
 
 ## 4. Make it an automatic check
@@ -75,6 +78,7 @@ judgement, list it for the owner instead, or put it behind a switch (`exp-switch
 - If the moves alone can show the mistake, add a kind to `KINDS` in `src/ai/tune/misplays.ts`. Write it for the general case ("an
   Energy card put on a Pokémon that has no use for it"), not for one card. It must flag the game it came from, and it is
   judged on the board, not by the bot rule that was just fixed: a check that calls the same function can't see that function's gaps.
+- Run it on the review's own games from before the fix too: it finds turns the reading missed.
 - Then run it on all the decks with a plan, split over threads (next section).
 - If it can't be told from the moves, the puzzle is the check. Say so in the notes.
 
