@@ -3285,6 +3285,49 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
 }
 
 /**
+ * Their Knock Out of the Active next turn is their last Prizes, and it has no attack this turn: it retreats into a Pokemon
+ * that survives, or whose Knock Out doesn't end the game, one that attacks first, then the one with the most HP to spare.
+ * The turn's Energy pays when the retreat can't be paid yet: `attaching` returns that attachment. (Dragapult mirror
+ * seeds 6000, 6004, 6009, 6034 and 6039: Munkidori or Meowth ex passed in front of a Dragapult ex on its last Prize, with a
+ * healthy Fezandipiti ex on the Bench.)
+ */
+function lastStand(state: GameState, me: PlayerId, plan: DeckStrategy, attaching: boolean): Action | null {
+  const { active, bench, hand } = state.players[me];
+  const theirs = state.players[other(me)].prizes.length;
+  if (!active || plan.wall || state.turnNumber === 1 || usableAttacks(state, me).length > 0) return null;
+  const loses = (pokemon: PokemonInPlay) =>
+    prizeValue(state, pokemon) >= theirs && threatTo(state, me, pokemon) >= remainingHp(pokemon, state);
+  if (!loses(active)) return null;
+  const spare = (pokemon: PokemonInPlay) =>
+    remainingHp(pokemon, state) - threatTo(state, me, pokemon);
+  const into = (at: GameState): Action | null => {
+    const [front] = bench
+      .map((pokemon, index) => ({ pokemon, index }))
+      .filter((b) => !loses(b.pokemon) && retreatUnavailableReason(at, me, b.index) === null)
+      .sort(
+        (a, b) =>
+          Number(hitsOnceUp(at, me, b.index)) - Number(hitsOnceUp(at, me, a.index)) ||
+          spare(b.pokemon) - spare(a.pokemon),
+      );
+    return front ? { type: 'Retreat', player: me, benchIndex: front.index } : null;
+  };
+  const now = into(state);
+  if (!attaching || now || state.turnFlags.energyAttached) return attaching ? null : now;
+  // (Not the key attack's own Energy with another in hand.)
+  const energy = hand
+    .filter((id) => CARD_DB[id].supertype === 'Energy' && canAttachEnergy(state, me, id, 'active'))
+    .sort((a, b) => Number(keyEnergy(plan, a)) - Number(keyEnergy(plan, b)));
+  for (const cardId of energy) {
+    const attach: Action = { type: 'AttachEnergy', player: me, cardId, target: 'active' };
+    const paid = applyAction(state, attach);
+    // (An attack it pays for is the usual rules' business.)
+    if (!paid.pendingSearch && usableAttacks(paid, me).every((e) => attackOutcome(paid, me, e).prizes === 0) && into(paid))
+      return attach;
+  }
+  return null;
+}
+
+/**
  * An attacker they Knock Out next turn makes way for a fresh one on the Bench that attacks as well this turn and
  * survives: the attack is the same, and the damaged one's Prizes are off the front (Dragapult misplay review,
  * 2026-12-24: three lost games, two with the opponent on their last Prize; then Mega Excadrill, Hydrapple Meganium,
@@ -3965,6 +4008,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     return action;
   };
   const chosenAttachment = (more: 'turn' | 'none'): Action | null => {
+    const stand = plan ? lastStand(state, me, plan, true) : null;
+    if (stand) return tagged('pays the retreat that saves the game (lastStand)', stand);
     // Digging for a Powerful Hand Knock Out: Enriching Energy draws 4.
     const dig = digAttachment(state, me, plan, more);
     if (dig) return tagged('Enriching Energy dig (digAttachment)', dig);
@@ -4341,6 +4386,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   const out = plan ? drawerLeaves(state, me, plan) : null;
   if (out) return because('drawer leaves (drawerLeaves)', out);
+
+  // (After the rules above, which know their decks: only where the bot would pass.)
+  const stand = plan ? lastStand(state, me, plan, false) : null;
+  if (stand)
+    return because('out of a Knock Out that loses the game (lastStand)', beforeLeaving(state, me, stand));
 
   const fodder = plan && usableAttacks(state, me).length === 0 ? fodderSlot(state, me, plan) : null;
   const shielding = fodder === null ? null : chainsAction(state, me, fodder);

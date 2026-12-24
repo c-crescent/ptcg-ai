@@ -339,8 +339,13 @@ Seen and not fixed:
 
 - Risky Ruins before its own Basics were benched (mirror 52002, turn 2; measured neutral before, F5 above).
 - Judge shuffled away the Dragapult ex next turn needed (Alakazam 52001, turn 4).
-- In the mirror turn above, the Fire could have paid the damaged Active's retreat into a healthier Dragapult ex, with the opponent on
-  their last Prize. Not worked on.
+
+Retracted: in that mirror turn the Fire on the Benched Dragapult ex was no mistake. The opponent had 4 Prizes left, not 1, and that
+Fire won the game two turns later. Looking for the real thing in 240 games (six matchups, seed 6000) found it:
+
+| Misplay (seed, turn) | Fix | Puzzle | Kept |
+|---|---|---|---|
+| Passed with an Active that falls for the opponent's last Prizes, and a Pokemon that survives one paid retreat away (mirror 6000, 6004, 6009, 6034 and 6039, N Zoroark 6030). All six still lost with the fix, five of them on the next turn by another Knock Out; 6009 lasted two turns more | `lastStand` in `bot.ts`, every deck: retreat into it, the turn's Energy pays if need be. After every other retreat rule, so only where the bot would pass | `dragapult-last-stand-retreats`, `dragapult-last-stand-energy-pays` | yes |
 
 Suspected and dropped: gusts that take no Prize (the owner's stall rule), a dead card burnt before a shuffle (harmless), a second
 Darkness by hand on an Active Munkidori (kept on purpose, `shared-switches.md`).
