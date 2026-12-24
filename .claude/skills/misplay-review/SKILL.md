@@ -75,9 +75,30 @@ judgement, list it for the owner instead, or put it behind a switch (`exp-switch
 - If the moves alone can show the mistake, add a kind to `KINDS` in `src/ai/tune/misplays.ts`. Write it for the general case ("an
   Energy card put on a Pokémon that has no use for it"), not for one card. It must flag the game it came from, and it is
   judged on the board, not by the bot rule that was just fixed: a check that calls the same function can't see that function's gaps.
-- Run it on all the decks with a plan: 20 games each against Mega Lucario, then `node scripts/tune-digest.mjs <label>` for the counts
-  per 100 games. Open a few flags of every deck that has any. Real ones are misplays of that deck; false ones mean the check is too wide.
+- Then run it on all the decks with a plan, split over threads (next section).
 - If it can't be told from the moves, the puzzle is the check. Say so in the notes.
+
+### Checking every deck: always split
+
+Owner, 2026-12-24: "running the checks on every deck should be split". One lead and three runner threads, each with a quarter of
+the decks: it plays them **and reads their flags**. The games are cheap (all 19 decks: about 3 minutes on one machine); judging
+the flags on the board is the long part. Not on the owner's own computer: there one session runs `1/1`.
+
+1. Push the fixes and checks to `main` first. Reviews going on at the same time share one run, on the commit that has them all.
+2. Ask the coordinator for three threads, with the commit, the names of the **new** checks and the folder. The lead takes share 1,
+   and runner N (2 to 4) gets only this:
+
+   > In the ptcg-ai repo, change no code, and don't commit or push.
+   > `git fetch origin main && git checkout --detach <commit> && npm ci`
+   > `node scripts/deck-checks.mjs run N/4 /mnt/project-files/deck-checks/<commit> --kinds <kind>,<kind>`
+   > Then read every flag in `flags-N.md` there and decide on the board: real misplay, false alarm, or unsure. The deck's plan is in
+   > `src/ai/strategy/`, its notes and owner rules in `docs/ai/`. With more than 10 flags of one kind for one deck, read 10
+   > spread over the games. Write `verdicts-N.md` in that folder: deck, game, move, verdict, one sentence why, and how many
+   > flags you didn't read. Report the command's last line, the verdict counts by check and deck, and any error.
+
+3. `node scripts/deck-checks.mjs merge <folder> --kinds <kind>,<kind>`: 20 games for every deck, nothing MISSING or FAILED, one commit.
+4. Pass each verdict on to the review that wrote the check. It narrows the check when it is too wide, and fixes the real
+   misplays by step 3 of this skill. A misplay of another deck that needs its own rule goes in that deck's notes as open.
 
 ## 5. Report and record
 
