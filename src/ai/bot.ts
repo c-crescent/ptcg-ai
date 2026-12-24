@@ -2353,6 +2353,10 @@ function kieranHelps(state: GameState, me: PlayerId, plan: DeckStrategy | null):
   return !knocksOut(state) && knocksOut(boosted);
 }
 
+/** Larry's Skill throws the hand away: played only where the deck's plan says when. */
+const plansLarry = (plan: DeckStrategy | null, name: string): boolean =>
+  name === "Larry's Skill" && !!plan?.uses?.some((rule) => rule.card === name);
+
 /** Whether this search (tried out on a copy) takes nothing that would go into play (`searchOnlyToUse`). */
 function findsNothing(
   state: GameState,
@@ -2533,7 +2537,7 @@ function playableTrainers(
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
       (CARD_DB[id].name in TRAINER_EFFECTS &&
-        !BOT_HOLDS.has(CARD_DB[id].name) &&
+        (!BOT_HOLDS.has(CARD_DB[id].name) || plansLarry(plan, CARD_DB[id].name)) &&
         // A plan with its own rule for the card says when, instead of the general one.
         (plan?.uses?.some((rule) => rule.card === CARD_DB[id].name) ||
           (BOT_PLAY_RULES[CARD_DB[id].name]?.(

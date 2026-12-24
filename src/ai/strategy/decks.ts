@@ -17,6 +17,7 @@ import { nZoroark } from './nZoroark';
 import { nZoroarkAlt } from './nZoroarkAlt';
 import { rocketHonchkrow } from './rocketHonchkrow';
 import { slowking } from './slowking';
+import { starmieFroslass } from './starmieFroslass';
 import type { DeckStrategy } from './types';
 
 /**
@@ -49,6 +50,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   nZoroark,
   rocketHonchkrow,
   slowking,
+  starmieFroslass,
 ];
 
 export const strategyFor = (deck: string): DeckStrategy | undefined =>
