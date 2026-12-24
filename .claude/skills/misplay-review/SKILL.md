@@ -1,0 +1,101 @@
+---
+name: misplay-review
+description: Reads a deck's full self-play games move by move for obvious misplays (wasted Energy, Items, Supporters, wrong targets), fixes them whatever the win rate says, and turns each one into a check that runs on every deck. Use when asked to review a deck for misplays or silly moves, before tuning a deck, and when a tester or the owner reports a misplay.
+---
+
+# Misplay review
+
+Origin (owner, 2026-12-24): "How can I trust in your tuning capabilities when testers still had to report extremely obvious
+issues like over attachment of energy or using N's PP up on Zekrom?" Tuning reads lost games and the turns its counters flag,
+and judges ideas by win rate. A silly move that doesn't lose the game passes through all three. This review looks for those.
+
+The question at every move is **"would a player watching this ask why?"**, not "did it cost the game?". Nothing here claims a
+win-rate gain: that is the `tuning-method` skill, and it comes after a review.
+
+## 1. Before reading
+
+- Pull `main`. Read [log.md](log.md) (what reviews missed before: look for those kinds first), the deck's file in `docs/ai/` and
+  its plan in `src/ai/strategy/`. Owner rules there are not misplays.
+- For each card in the deck, write one line: what it is for, on which target, and when it should stay in hand. Do this from the
+  card text, before seeing how the bot uses it. Games are compared with this list.
+
+## 2. Play and read
+
+- 8 games against each of 3 opponents that play differently, on a seed no earlier run used (the notes name them), e.g.:
+
+  ```
+  PAR_DECK="N Zoroark" PAR_OPP="Mega Lucario" node scripts/tune-par.mjs 8 7000 4 review-zoro-lucario
+  DUMP=review-zoro-lucario DUMP_GAMES=0,1,2,3,4,5,6,7 npx vitest run src/ai/tune/dumpgames.test.ts
+  ```
+
+  About 15 seconds an opponent; each game is a file of about 400 lines, `.tune/review-zoro-lucario-<game>.txt`, with every move
+  and its `why:`. A request for a review covers these games. Only decks with a bot plan, on both sides (CLAUDE.md).
+- Read **at least 6 whole games, 2 an opponent, wins and losses, going first and second**. Whole means every move of the deck's
+  turns from the first to the last. Don't start from the digest or its flags: they only know mistakes already described.
+- At each move, ask:
+
+| Move | Ask |
+|---|---|
+| Energy | Which attack, Ability or retreat does it pay for? Is that Pokémon ever going to use it? Was it already paid? Did another need it more? |
+| Item, Tool | What changed on the board or in hand? Was the only legal target a useless one? Could it have waited? |
+| Supporter | Why this one, now? What did it throw away or shuffle in? Was there something to play first? |
+| Search | Was the card taken used, or discarded or shuffled away soon after? What was missing instead? |
+| Discard as a cost | Was a better card to lose in hand? |
+| Gust, damage, counters | Why this target? Does it lead to a Knock Out? Was it already falling? |
+| Retreat, switch, promotion | What did it gain? What does the opponent do to the new Active? |
+| Ability | Used when it helps, left out when it doesn't? Before or after the draw it should follow? |
+| End of turn, attack | What was left in hand or on the board that would have helped? |
+
+- The rest of the 24 games: go through one kind of move at a time (`grep -n` for "attached", "played", a card's name) and compare
+  each with the list of step 1. Rare misplays show up here.
+- Write a line for each suspect: game, move number, what it did, what a good player does, the `why:` rule. Then check it on the
+  board, in the card text and in the rulings. Drop it when there is a good reason, and keep the reason: it saves the next reader.
+
+## 3. Fix each clear misplay
+
+Clear means: the move gives nothing, or another legal move is at least as good in every way that matters. If it depends on
+judgement, list it for the owner instead, or put it behind a switch (`exp-switches` skill).
+
+1. `node scripts/tried.mjs <words>`: a rule rejected before is not built again unless something is different (CLAUDE.md).
+2. Save it as a puzzle, open: `node scripts/puzzle.mjs save --label <label> --game <i> --move <m> --id <id> --note "…" --avoid '<json>'`.
+3. **Cover every decision that leads to it.** A card has up to four: *play it at all*, *what to pay for it*, *which target*, *keep
+   or discard it*. Test the case where the bad target is the **only** one, and find every other place that plays the card
+   (`grep` its name in `src/ai/`: the Trainer list, `koPlan.ts`, the look-ahead).
+   The example is N's PP Up on Zekrom. The fix of 2026-12-03 only changed the target, and its test had a Zoroark ex next to the
+   Zekrom. With only Zekrom on the Bench the bot still played the card, and the test stayed green until a game log showed it on 2026-12-24.
+4. Fix the rule in shared code when the mistake isn't about one deck. The puzzle and a hand-built test must fail before the fix
+   and pass after it.
+5. Keep it even when the win rate wouldn't move. No 300-game batch is needed. Say "win rate not measured" in the notes.
+
+## 4. Make it an automatic check
+
+- If the moves alone can show the mistake, add a kind to `KINDS` in `src/ai/tune/misplays.ts`. Write it for the general case ("an
+  Energy card put on a Pokémon that has no use for it"), not for one card. It must flag the game it came from, and it is
+  judged on the board, not by the bot rule that was just fixed: a check that calls the same function can't see that function's gaps.
+- Run it on all the decks with a plan: 20 games each against Mega Lucario, then `node scripts/tune-digest.mjs <label>` for the counts
+  per 100 games. Open a few flags of every deck that has any. Real ones are misplays of that deck; false ones mean the check is too wide.
+- If it can't be told from the moves, the puzzle is the check. Say so in the notes.
+
+## 5. Report and record
+
+- **To the owner:** the list of misplays in plain words (what the bot did, what it does now), how often each was seen, what was
+  left open, and what was read (games, opponents). Don't say the deck is clean. Say what wasn't looked at.
+- **In the deck's file** in `docs/ai/`: a table with `Misplay | Fix | Puzzle or check | Kept`, plus suspects dropped with their reason.
+- **In [log.md](log.md):** one row for the review, and one for anything learned.
+- Run `npm run check`, then commit to `main`.
+
+## When a tester reports a misplay
+
+Every report is something a review or a check failed to see, so it gets two fixes: the bot and this method.
+
+1. Replay it: `node scripts/replay.mjs <log> <turn> [--deck "<deck>"]`. Live games use the look-ahead and human opponents; self-play has neither.
+2. Fix it by steps 3 and 4, with the check run on all decks.
+3. Add a row to "Missed" in [log.md](log.md): who found it, whether that deck had been reviewed, **why the review and the checks
+   didn't see it**, and what was changed here so the next one does. "Read more carefully" is not a change: add a question to the table
+   in step 2, a check, or a step.
+
+## Improving this skill
+
+- Change a step when the log shows it missed something, and name the log row in the commit. Drop a question or step that has
+  found nothing in several reviews. Keep this file short; history goes in the log.
+- When reviews run side by side, one thread edits this folder and the others send it what they learned.

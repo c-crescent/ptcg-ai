@@ -94,6 +94,7 @@ Agents do the rest: adding switches, keeping their comments accurate, reading re
 - `docs/card-effects.md`: how effects with several steps behave (prompts, lasting effects, triggers), and the features still missing (none now).
 - `docs/ai/<deck>.md`: each deck's plan, what was tried and what was kept. Their win rates are from the day they were measured; current ones are only in `docs/ai/tournament-standings.md`.
 - `docs/ai/shared-switches.md`: what was settled across decks, with the ideas that keep coming back.
+- Obvious misplays (reviewing a deck, or a tester's report): use the `misplay-review` skill (`.claude/skills/misplay-review/SKILL.md`), before tuning.
 - Tuning a bot: use the `tuning-method` skill (`.claude/skills/tuning-method/SKILL.md`): read small batches game by game, fix the misplays, then verify with a 300-game paired batch.
 - `docs/ai/bot-improvement-ideas.md`: open ideas for finding misplays and measuring changes faster, and how the oracle and the learned eval were built.
 - `docs/rules/rulings.md`: every ruling beyond the rulebook (owner decisions, compendium rulings), with sources. Add new rulings there.
