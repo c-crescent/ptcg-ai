@@ -92,6 +92,9 @@ export const dragapult: DeckStrategy = {
   // The Knock Out search plays Crispin too: Phantom Dive's bench counters take the Prize the Boss's Orders + Jet Headbutt
   // line took (game 3177510966 turn 8), and the 200 goes on top.
   energyForKnockOut: true,
+  // Against Resentful Refrain, Items, Stadiums, Pokemon ex and Judge go too to bring the hand down (four of the lost
+  // games read against Mega Froslass ex ended a turn on 6 to 9 cards).
+  playsHandDown: 'anyCard',
   keyAttack: {
     pokemon: 'Dragapult ex',
     attack: 'Phantom Dive',

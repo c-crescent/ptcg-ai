@@ -600,9 +600,10 @@ export function patchStep(state: GameState, me: PlayerId): Action | null {
     (s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === 'Wondrous Patch',
   );
   if (at < 0) return null;
-  // The Energy is the first pick when it is asked; the Pokemon is the last of the picks (the only one when the
-  // Energy was taken without asking).
-  if (choice.handler === 'wondrousPatchEnergy') return steps[at + 1] ?? null;
+  // The Energy is always the first, as `patchedLines` picks it. (A line that uses up an Energy before the Patch has no
+  // pick for the Energy, and its Pokemon's pick was an answer the engine rejects: Slowking vs Dragapult seed 1011,
+  // turn 9.) The Pokemon is the last of the picks.
+  if (choice.handler === 'wondrousPatchEnergy') return { type: 'ResolveChoice', player: me, picks: [0] };
   let last = at;
   while (last - at < 2 && steps[last + 1]?.type === 'ResolveChoice') last += 1;
   return last > at ? steps[last] : null;

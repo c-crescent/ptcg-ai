@@ -263,6 +263,37 @@ Paired, 300 games, seed 43000 (before → after):
 
 Puzzles: `dragapult-rosa-before-retreat`, `dragapult-crispin-before-retreat`, `dragapult-last-stand-gust`.
 
+## Game-by-game round, 2026-12-24 (its five worst matchups)
+
+Dhelmise, Slowking, Starmie Froslass, Mega Lopunny and N Zoroark (Crustle left out at the owner's request). 40 games of each (seed
+1000), the lost ones read, each idea behind its own switch and priced with `scripts/audit.mjs` on the same games, then the three best
+together over 300 paired games of each. All without the look-ahead. "Priced" is points of win rate over the five matchups.
+
+| Change | Priced | Kept |
+|---|---|---|
+| Adrena-Brain's counters aren't put where they are prevented: Hide 'n' Sneak (Poltchageist), the Bench under Battle Cage (`moves.ts` `counterTargets`, every deck with Munkidori) | +0.2 ± 0.1 (30 plays) | yes |
+| The hand is played down against Resentful Refrain with Items, Stadiums, Pokemon ex and Judge too (`playsHandDown: 'anyCard'`) | +0.5 ± 0.3 (11 plays: Mega Lopunny +0.9 ± 0.7, Starmie Froslass +1.7 ± 1.3) | yes |
+| Against Trifrost (110 to 3 Pokemon) no more Budew, Dunsparce or Munkidori benched once 2 Pokemon it Knocks Out are in play | Slowking +9.1 ± 4.3 on 40 games, but -0.3 ± 2.7 over 300 | no: the gain was luck of the first 40 games |
+| A gust for damage counts on no second hit in front when the Pokemon retreats for free (Latias ex's Skyliner; `prizeMap.ts` `turnsToWin`) | -0.1 ± 0.2 (Slowking -0.6 ± 1.2) | no |
+| `routeChoice` takes the Knock Out line's Prizes now when the attacker falls next turn | -0.3 ± 0.3 | no |
+| No stall gust past a Darkness Active that Subjugating Chains (Pecharunt ex) brings straight back | N Zoroark -0.5 ± 0.5 (4 plays) | no |
+| Crispin before the Energy that pays a retreat, also with no Drakloak in play, when it readies the Active Dragapult ex (N Zoroark game 1, turn 10) | -0.1 ± 0.1 (5 plays) | no |
+| Fezandipiti ex as a secondary attacker against Dhelmise (Weakness, survives Vengeful Anchor) | Dhelmise +0.2 ± 0.5 (23 plays) | no: the second time (-0.3 vs Mega Lucario) |
+
+300 paired games of each (seed 1000, before → after). The Trifrost rule was on too, but it acts against Slowking only; without it
+nothing changes there, so the Slowking row is that rejected rule alone:
+
+| vs | before → after | |
+|---|---|---|
+| Dhelmise | 25.0 → 26.0 | +1.0 ± 0.9 |
+| Starmie Froslass | 48.7 → 48.3 | -0.3 ± 0.3 |
+| Mega Lopunny | 56.0 → 56.7 | +0.7 ± 1.2 |
+| N Zoroark | 46.0 → 46.0 | 0.0 ± 0.0 |
+| Slowking (Trifrost rule, dropped) | 47.7 → 47.3 | -0.3 ± 2.7 |
+
+Also fixed: the Slowking bot could answer Wondrous Patch's Energy question with a pick the engine rejects (`koPlan.ts` `patchStep`,
+seed 1011, turn 9, reached with the Trifrost rule on).
+
 ## Misplays from a lost game vs Mega Garchomp Z, 2026-12-11 (seed 3177510966)
 
 The owner's game. Fixed then, not measured: Crispin into Phantom Dive over Boss's Orders on a Gible (`energyForKnockOut`), Buddy-Buddy

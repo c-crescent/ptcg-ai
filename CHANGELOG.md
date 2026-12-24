@@ -42,6 +42,8 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Improved
 
+- **Dragapult wastes less.** The bot no longer puts Munkidori's damage counters on Pokémon they can't land on (Hide 'n' Sneak, or the
+  Bench under Battle Cage), and plays more of its hand down before Mega Froslass ex can punish it.
 - **Alakazam Dudunsparce against its hardest matchups.** The bot no longer attacks with Powerful Hand into a Pokémon it does nothing
   to (Mist Energy, Repelling Veil, Hide 'n' Sneak). It uses Boss's Orders or Lillie's Clefairy ex instead, and sends up an Alakazam
   that is ready to attack ahead of a Kadabra. Against another Alakazam deck it protects its own Alakazam with Mist Energy.

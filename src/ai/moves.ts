@@ -27,6 +27,7 @@ import { applyAction, knockOutPrizes, other } from '../engine/actions';
 import {
   attackCostOf,
   benchLimitOf,
+  countersPreventedReason,
   energyFrom,
   energyOn,
   isTera,
@@ -1271,6 +1272,13 @@ function counterTargets(
     // One with enough damage to be Knocked Out already (the counters land one at a time, the Knock Outs come
     // after) takes no more: a counter there is wasted.
     if (remainingHp(pokemon, state) <= 0) return [];
+    // Adrena-Brain's counters go where they land, not on a Pokemon they are prevented on (Hide 'n' Sneak, Battle Cage):
+    // Dragapult vs Dhelmise seed 1004 put them on a Poltchageist three turns running.
+    if (
+      choice.handler === 'adrenaTarget' &&
+      countersPreventedReason(state, me, other(me), option.slot, pokemon, null) !== null
+    )
+      return [];
     const hp = remainingHp(pokemon, state) - (option.slot === 'active' ? activeHelp : 0);
     const need = Math.max(1, Math.ceil(hp / 10));
     return [

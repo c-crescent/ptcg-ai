@@ -600,6 +600,24 @@ describe('Adrena-Brain (all of its counters go to 1 Pokemon)', () => {
     expect(state.players.player.bench.map((p) => p.card.name)).toEqual(['Solrock', 'Lunatone']);
     expect(state.players.bot.prizes).toHaveLength(4);
   });
+
+  it("puts them where they land, not on a Pokemon with Hide 'n' Sneak or on the Bench under Battle Cage", () => {
+    const muncher = mon('Munkidori', [DARKNESS]);
+    muncher.damageCounters = 3;
+    const lands = (state: GameState) => {
+      let at = applyAction(state, { type: 'UseAbility', player: 'bot', target: 'active', abilityIndex: 0 });
+      while (at.pendingChoice) at = applyAction(at, chooseAction(at, 'bot'));
+      const { active, bench } = at.players.player;
+      return [active, ...bench].filter((p) => p!.damageCounters === 3).map((p) => p!.card.name);
+    };
+    const hidden = withBench(game(muncher, [mon('Dreepy')], [], []), 'player', [mon('Poltchageist'), mon('Solrock')]);
+    expect(lands(hidden)).toHaveLength(1);
+    expect(lands(hidden)).not.toContain('Poltchageist');
+    const caged = game(muncher, [mon('Dreepy')], [], []);
+    caged.stadium = named('Battle Cage');
+    caged.stadiumOwner = 'player';
+    expect(lands(caged)).toEqual(['Riolu']);
+  });
 });
 
 describe('Dragapult: Darkness Energy (the user: not on the Dragapult line)', () => {
