@@ -36,6 +36,8 @@ win-rate gain: that is the `tuning-method` skill, and it comes after a review.
 
 | Move | Ask |
 |---|---|
+| Whole turn | Could the deck's key attack, or a win, have been reached this turn? In what order? |
+| Attack | Does the opponent's reply Knock this Pokémon Out? Would a fresh copy on the Bench make the same attack and survive? |
 | Energy | Which attack, Ability or retreat does it pay for? Is that Pokémon ever going to use it? Was it already paid? Did another need it more? |
 | Item, Tool | What changed on the board or in hand? Was the only legal target a useless one? Could it have waited? |
 | Supporter | Why this one, now? What did it throw away or shuffle in? Was there something to play first? |
@@ -68,7 +70,8 @@ judgement, list it for the owner instead, or put it behind a switch (`exp-switch
    Zekrom. With only Zekrom on the Bench the bot still played the card, and the test stayed green until a game log showed it on
    2026-12-24. That fix then guarded only the playing: with a Knock Out already ready, a shortcut picked Zekrom before the target rule ran.
 4. Fix the rule in shared code when the mistake isn't about one deck. Run the puzzle and the hand-built test on the
-   old code too: they must fail there, or they prove nothing.
+   old code too: they must fail there, or they prove nothing
+   (the suite stops at the first puzzle that fails: run each with `puzzle.mjs run --id <id>`). How a retreat is paid needs a unit test: a puzzle can't express it.
 5. **After the fix, count again** on the review's games with `card-uses.mjs`. The bad line must be gone, not only the one position.
    Read the new counts for lines that weren't there before: a fix can move the mistake to another target.
 6. Keep it even when the win rate wouldn't move. No 300-game batch is needed. Say "win rate not measured" in the notes.
@@ -80,6 +83,14 @@ judgement, list it for the owner instead, or put it behind a switch (`exp-switch
   judged on the board, not by the bot rule that was just fixed: a check that calls the same function can't see that function's gaps.
 - Run it on the review's own games from before the fix too: it finds turns the reading missed.
 - Then run it on all the decks with a plan, split over threads (next section).
+- Before the split run, think through what made the first checks wrong 36 times out of 60 (2026-12-24):
+  - The turn won the game: nothing else in it matters.
+  - The card was free or wanted: a Secret Box slot with nothing else to take, a deck that wants cards in its discard pile, Energy
+    from the discard pile, a hand about to be shuffled away.
+  - The Pokémon was used in a way the check didn't know: it evolved and attacked later that turn, borrowed another's attack, or
+    switched an Ability on. Judge at the end of the turn, not at the move.
+  - The reply was read too narrowly: count every attack the opponent could pay for, on the board after their Stadium.
+  - The alternative wasn't worth it: an attack for 10, or one with no effect, isn't an attack missed.
 - If it can't be told from the moves, the puzzle is the check. Say so in the notes.
 
 ### Checking every deck: always split
