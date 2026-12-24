@@ -657,6 +657,83 @@ function aided(state: GameState, me: PlayerId, heaved: boolean): (Position & { h
   return found;
 }
 
+/** The Items that find the evolution that attacks, the one that costs no cards first. */
+const EVOLUTION_FINDERS = ['Poké Pad', 'Ultra Ball'];
+
+/** A main attacker that a Pokemon in play could evolve into this turn, with none in hand. */
+function attackerToFind(state: GameState, me: PlayerId): string | null {
+  const side = state.players[me];
+  const ready = spots(state, me).map((t) => (t === 'active' ? side.active! : side.bench[t]));
+  const name = attackersOf(state, me).find((attacker) => {
+    const from = CARD_LIST.find((c) => c.name === attacker)?.evolvesFrom;
+    return !!from && ready.some((p) => p.card.name === from && p.turnPlayed < state.turnNumber);
+  });
+  return name && !find(side.hand, name) ? name : null;
+}
+
+/**
+ * The attacker found in the deck and evolved at once, by Poké Pad or Ultra Ball; with every copy in the discard pile,
+ * Sacred Ash puts them back first. (Mega Lucario game 16, turn 13: a Quilava Active with its Energy, three Typhlosion in
+ * the discard pile, and Secret Box for Sacred Ash and Kieran won the game. See `boxed`.)
+ */
+function evolvedFromDeck(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+): (Position & { heave: boolean })[] {
+  const plan = planFor(state, me);
+  if (!plan || !recoversForLine(plan)) return [];
+  const attacker = attackerToFind(state, me);
+  if (!attacker) return [];
+  let start = state;
+  const steps: Action[] = [];
+  if (!find(state.players[me].deck, attacker)) {
+    const ash = find(state.players[me].hand, 'Sacred Ash');
+    if (!ash || !find(state.players[me].discard, attacker)) return [];
+    const play: Action = { type: 'UseTrainer', player: me, cardId: ash };
+    const asked = canPlayTrainer(state, me, ash) ? after(state, play) : null;
+    if (!asked?.pendingChoice) return [];
+    const picks = planPicks({ ...asked, pendingChoice: null }, me, rulesFor(plan), asked.pendingChoice);
+    const back: Action | null = picks && { type: 'ResolveChoice', player: me, picks };
+    const shuffled = back && after(asked, back);
+    if (!back || !shuffled || shuffled.pendingChoice) return [];
+    start = shuffled;
+    steps.push(play, back);
+  }
+  const lines: (Position & { heave: boolean })[] = [];
+  for (const name of EVOLUTION_FINDERS) {
+    const finder = find(start.players[me].hand, name);
+    if (!finder || !canPlayTrainer(start, me, finder)) continue;
+    const play: Action = { type: 'UseTrainer', player: me, cardId: finder };
+    const path = [...steps, play];
+    let at = after(start, play);
+    if (at?.pendingChoice) {
+      const picks = planPicks({ ...at, pendingChoice: null }, me, rulesFor(plan), at.pendingChoice);
+      if (!picks) continue;
+      const discard: Action = { type: 'ResolveChoice', player: me, picks };
+      at = after(at, discard);
+      path.push(discard);
+    }
+    if (!at?.pendingSearch) continue;
+    const pick = searchChoices(at, at.pendingSearch).find(
+      (c) => c.valid && CARD_DB[c.cardId].name === attacker,
+    );
+    if (!pick) continue;
+    const take: Action = { type: 'ResolveSearch', player: me, picks: [pick.index] };
+    const held = after(at, take);
+    if (!held || held.pendingChoice || held.pendingSearch) continue;
+    for (const target of spots(held, me)) {
+      if (!canEvolve(held, me, pick.cardId, target)) continue;
+      const evolve: Action = { type: 'Evolve', player: me, cardId: pick.cardId, target };
+      const next = after(held, evolve);
+      if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) continue;
+      const cost = 0.1 + (steps.length ? 1 : 0) + (name in DISCARD_COST ? 2.5 : 1);
+      lines.push({ state: next, steps: [...path, take, evolve], cost, heave: heaved });
+    }
+  }
+  return lines;
+}
+
 const attackersOf = (state: GameState, me: PlayerId): string[] =>
   planFor(state, me)?.attackers?.main ?? [];
 
@@ -681,6 +758,25 @@ export function supporterStep(state: GameState, me: PlayerId): Action | null {
   if (at < 0) return null;
   const step = steps[at + (choice.handler === 'switchOwn' ? 2 : 1)];
   return step?.type === 'ResolveChoice' ? step : null;
+}
+
+/** Secret Box's discards, when a Knock Out line plays it and needs a card in hand kept (as `supporterStep` does). */
+export function boxStep(state: GameState, me: PlayerId): Action | null {
+  if (state.pendingChoice?.handler !== 'secretBoxDiscard') return null;
+  if (!recoversForLine(planFor(state, me))) return null;
+  const card = CARD_LIST.find((c) => c.name === 'Secret Box')!.id;
+  const side = state.players[me];
+  const before: GameState = {
+    ...state,
+    pendingChoice: null,
+    playZone: null,
+    players: { ...state.players, [me]: { ...side, hand: [...side.hand, card] } },
+  };
+  const steps = turnLine(before, me)?.steps ?? [];
+  const at = steps.findIndex(
+    (s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === 'Secret Box',
+  );
+  return at < 0 ? null : steps[at + 1];
 }
 
 /** Night Stretcher's pick, when a Knock Out line plays it (as `crispinStep` does). */
@@ -728,6 +824,7 @@ function positions(
   }
   evolved.push(...stretchedEvolutions(state, me, heaved));
   evolved.push(...aided(state, me, heaved));
+  evolved.push(...evolvedFromDeck(state, me, heaved));
   // A Basic from the hand benched to come up and attack (`benchForKnockOut`): only for 2 or more Prizes.
   const plan = planFor(state, me);
   const benching = plan?.benchForKnockOut;
@@ -1327,6 +1424,24 @@ function meowthed(
 const DAMAGE_TOOLS = ['Brave Bangle', 'Binding Mochi'];
 
 /**
+ * The Items Secret Box can take to bring the attacker a Pokemon in play evolves into: Night Stretcher from the discard
+ * pile; Poké Pad from the deck; Sacred Ash with a finder in hand, when every copy is in the discard pile.
+ */
+function boxFinders(state: GameState, me: PlayerId): string[] {
+  if (!recoversForLine(planFor(state, me))) return [];
+  const attacker = attackerToFind(state, me);
+  if (!attacker) return [];
+  const { hand, deck, discard } = state.players[me];
+  const holds = EVOLUTION_FINDERS.some((name) => find(hand, name));
+  const inDeck = !!find(deck, attacker);
+  return [
+    ...(find(discard, attacker) ? ['Night Stretcher'] : []),
+    ...(inDeck && !find(hand, 'Poké Pad') ? ['Poké Pad'] : []),
+    ...(!inDeck && holds ? ['Sacred Ash'] : []),
+  ];
+}
+
+/**
  * What an open Secret Box search could take for a Knock Out, as sets of picks: each Stadium the deck has (one set
  * each, then one with none), with the plan's own Knock Out Supporter (else a boost one), a damage Tool and a boost
  * Item. Empty when the search is not Secret Box's or finds none of them.
@@ -1353,6 +1468,13 @@ export function boxPickSets(state: GameState, me: PlayerId): number[][] {
   });
   const base = [supporter, tool, item].filter((index): index is number => index !== undefined);
   const sets = [...stadiums.map((c) => [c.index, ...base]), base];
+  // The Item that brings the evolution that attacks (see `evolvedFromDeck`).
+  for (const name of boxFinders(state, me)) {
+    const finder = firstOf((id) => CARD_DB[id].name === name);
+    if (finder === undefined) continue;
+    const with_ = [supporter, tool, finder].filter((index): index is number => index !== undefined);
+    sets.push(...stadiums.map((c) => [c.index, ...with_]), with_);
+  }
   // N's PP Up for the Benched attacker's last Energy, with the boost Supporter or with Boss's Orders (zb-s0 game 14,
   // turn 7: a Thunder-locked Active, a Benched Zoroark ex one Energy short and a Mega Kangaskhan ex at 250 damage).
   const side = state.players[me];
@@ -1379,21 +1501,53 @@ function boxed(state: GameState, me: PlayerId, heaved: boolean): (Position & { h
   const play: Action = { type: 'UseTrainer', player: me, cardId: box };
   const asked = after(state, play);
   if (!asked?.pendingChoice) return [];
-  const picks = planPicks(
-    { ...asked, pendingChoice: null },
-    me,
-    rulesFor(planFor(state, me)),
-    asked.pendingChoice,
+  const plan = planFor(state, me);
+  const choice = asked.pendingChoice;
+  const pay = (kept?: string): number[] | null => {
+    // (Without the card it keeps among the options.)
+    const open = choice.options.flatMap((option, k) =>
+      kept && option.kind === 'hand' && CARD_DB[option.cardId].name === kept ? [] : [k],
+    );
+    if (open.length < choice.min) return null;
+    const options = open.map((k) => choice.options[k]);
+    const picks = planPicks({ ...asked, pendingChoice: null }, me, rulesFor(plan), { ...choice, options });
+    return picks && picks.map((k) => open[k]).sort((x, y) => x - y);
+  };
+  // The plan's discards; and, for the evolution that attacks, ones that keep the Item that finds it.
+  const keeps =
+    recoversForLine(plan) && attackerToFind(state, me)
+      ? EVOLUTION_FINDERS.find((name) => find(state.players[me].hand, name))
+      : undefined;
+  // (And every Supporter the plan plays for its damage, discarded: Boss's Orders or Kieran is then the turn's Supporter.
+  // Two Ethan's Adventure in hand, and only one went: Mega Lucario game 14, turn 9.)
+  const own = plan?.knockOutSupporters ?? [];
+  const spent = choice.options.flatMap((option, k) =>
+    option.kind === 'hand' && own.includes(CARD_DB[option.cardId].name) ? [k] : [],
   );
-  if (!picks) return [];
-  const discard: Action = { type: 'ResolveChoice', player: me, picks };
-  const at = after(asked, discard);
-  if (!at?.pendingSearch) return [];
-  return boxPickSets(at, me).flatMap((set) => {
-    const take: Action = { type: 'ResolveSearch', player: me, picks: set };
-    const next = after(at, take);
-    if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) return [];
-    return [{ state: next, steps: [play, discard, take], cost: 3, heave: heaved }];
+  const usual = pay();
+  const all =
+    spent.length > 1 && usual
+      ? [...new Set([...spent, ...usual])].slice(0, choice.min).sort((x, y) => x - y)
+      : null;
+  const ways = new Map([usual, all, ...(keeps ? [pay(keeps)] : [])].map((picks) => [String(picks), picks]));
+  return [...ways.values()].flatMap((picks) => {
+    if (!picks) return [];
+    const discard: Action = { type: 'ResolveChoice', player: me, picks };
+    const at = after(asked, discard);
+    if (!at?.pendingSearch) return [];
+    return boxPickSets(at, me).flatMap((set) => {
+      const take: Action = { type: 'ResolveSearch', player: me, picks: set };
+      const next = after(at, take);
+      if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) return [];
+      const steps = [play, discard, take];
+      const evolving = recoversForLine(plan)
+        ? [...stretchedEvolutions(next, me, heaved), ...evolvedFromDeck(next, me, heaved)]
+        : [];
+      return [
+        { state: next, steps, cost: 3, heave: heaved },
+        ...evolving.map((p) => ({ ...p, steps: [...steps, ...p.steps], cost: 3 + p.cost })),
+      ];
+    });
   });
 }
 
@@ -1408,12 +1562,14 @@ export function fetchPicks(state: GameState, me: PlayerId): number[] | null {
   // (Subjugating Chains' Pecharunt ex, or a Basic the deck benches for Do the Wave: Poffin's find.)
   const benches = planFor(state, me)?.benchForKnockOut?.cards ?? [];
   const whose = copiesNothing(state, me);
+  const evolves = recoversForLine(planFor(state, me)) ? attackerToFind(state, me) : null;
   const valid = searchChoices(state, search).filter(
     (c) =>
       c.valid &&
       (hasChains(c.cardId) ||
         (whose !== null && copySource(c.cardId, whose)) ||
         benches.includes(CARD_DB[c.cardId].name) ||
+        CARD_DB[c.cardId].name === evolves ||
         (search.source === 'Last-Ditch Catch' && lineSupporter(c.cardId))),
   );
   const boxSets = boxPickSets(state, me);

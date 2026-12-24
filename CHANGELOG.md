@@ -105,6 +105,8 @@ What's new in each version of the game. Newest changes are at the top.
   Meowth ex and N's PP Up when they complete the attack. Trade no longer discards cards a Knock Out needs, the Bench is set up
   earlier with room for N's Zekrom, and a paid retreat waits until the bot has drawn. It also plays Judge when 4 new cards
   would do more for its board than the hand it holds.
+- **Ethan's Typhlosion finds more winning turns.** It plays Secret Box and Sacred Ash to bring back a Typhlosion that attacks this turn,
+  and pays with both Ethan's Adventure when Kieran makes the Knock Out.
 - **Secret Box.** The bot no longer takes back an Item or Supporter it just discarded to pay for the card (Ultra Ball aside).
 - **N Zoroark makes fewer silly moves.** N's PP Up goes to a N's Zoroark ex that needs the Energy, not to N's Zekrom or one that
   is already powered. The bot takes the Knock Out that Munkidori is one Energy away from, keeps the cards that find what its

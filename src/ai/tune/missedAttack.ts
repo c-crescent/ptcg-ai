@@ -6,7 +6,7 @@ import { countersPreventedReason } from '../../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, greedyAction } from '../bot';
 import { canFetch } from '../canFetch';
-import { DISCARD_COST } from '../situation';
+import { DISCARD_COST, purposesOf } from '../situation';
 import { inPlayOf } from './gameReplay';
 
 /**
@@ -71,6 +71,8 @@ function attacksFrom(state: GameState, me: PlayerId): boolean {
     const action: Action = greedyAction(s, actingPlayer(s));
     const next = applyAction(s, action);
     if (next === s) return false;
+    // (What a new hand brings wasn't there to see: Lillie's Determination drew the Switch. Mega Lucario game 16, turn 9.)
+    if (action.type === 'UseTrainer' && purposesOf(action.cardId).includes('shuffleDraw')) return false;
     if (action.type === 'Attack' && action.player === me) {
       const hurt = (at: GameState) =>
         inPlayOf(at, opponentOf(me)).reduce((sum, p) => sum + p.damageCounters, 0);
