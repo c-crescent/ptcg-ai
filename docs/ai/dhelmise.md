@@ -11,6 +11,9 @@ The plan is `src/ai/strategy/dhelmise.ts`; its turns are decided in `src/ai/snea
 - **Fill the discard pile.** Dhelmise's Vengeful Anchor does 30, or 170 once 4 Hide 'n' Sneak Pokémon (the Shuppet and
   Poltchageist lines) lie in its own discard pile. Explorer's Guidance, Gwynn, Ultra Ball and Prism Tower put them there, and
   Night Stretcher never takes back one the attack counts on.
+- **The first four discards come first** (the owner, 2026-12-24, from a game where it benched Shuppet and ended on 3). Whenever
+  the cards in hand can bring the pile to four this turn (`wayToFour`), it plays them, and Poké Pad and Ultra Ball fetch what is
+  missing. Gwynn goes before Ultra Ball. Shuppet is benched only onto an empty Bench. The win rates below are from before this.
 - **Find the turn's best attack first** (`bestTurn`): a small search over what is known (a Pokémon benched, a search, the turn's
   Energy, a discard, Latias ex or Run Away Draw to leave the Active Spot), with unseen draws as blank cards. A draw or a discard
   goes ahead of it only if that attack is still there afterwards.

@@ -131,6 +131,41 @@ describe('the Dhelmise bot', () => {
     expect(state.players.player.active!.damageCounters).toBe(17);
   });
 
+  // The owner's rule (2026-12-24): the first four discards come first, and Shuppet is not benched early.
+  it('makes four discards in one turn when its cards allow it, and keeps Shuppet off the Bench', () => {
+    const four = play(
+      game(
+        mon('Dhelmise'),
+        [mon('Dhelmise')],
+        ['Prism Tower', 'Gwynn', 'Shuppet', 'Sinistcha', 'Poké Pad', 'Poké Pad', PSYCHIC],
+        [],
+        [mon(EXCADRILL)],
+      ),
+    );
+    expect(count(four.state)).toBeGreaterThanOrEqual(4);
+    expect(four.state.players.player.active!.damageCounters).toBe(17);
+    // The reported hand.
+    const early = play(
+      game(
+        mon('Dhelmise'),
+        [],
+        [
+          'Bloodmoon Ursaluna ex',
+          'Ultra Ball',
+          'Sinistcha',
+          'Prism Tower',
+          'Gwynn',
+          'Dhelmise',
+          'Shuppet',
+        ],
+        [],
+        [mon(EXCADRILL)],
+      ),
+    );
+    expect(inPlay(early.state, 'Shuppet')).toBe(0);
+    expect(count(early.state)).toBeGreaterThanOrEqual(2);
+  });
+
   // The owner's rule: a Pokemon stuck in front leaves for free with Latias ex, and the Energy stays for the attack.
   it('searches Latias ex with Telepathic when Bloodmoon Ursaluna ex or a Dhelmise is stuck in front', () => {
     for (const front of ['Bloodmoon Ursaluna ex', 'Shuppet', 'Dhelmise']) {

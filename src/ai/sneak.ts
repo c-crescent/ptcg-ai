@@ -760,18 +760,15 @@ function bestTurn(
 const LIMIT = 60;
 
 /** The Basics this board wants on the Bench now, best first. */
-function benchWant(board: Board, name: string): number {
-  const bare = board.side.bench.length === 0;
+function benchWant(board: Board, name: string, bare = board.side.bench.length === 0): number {
   switch (name) {
     case DHELMISE:
       return board.inPlay(DHELMISE) < 3 ? 90 - 15 * board.inPlay(DHELMISE) : 0;
     case DUNSPARCE:
       return board.inPlay(DUNSPARCE, DUDUNSPARCE) < 2 && board.room >= 2 ? 50 : bare ? 40 : 0;
     case SHUPPET:
-      if (bare) return 45;
-      return board.count < ANCHOR && board.inPlay(SHUPPET, BANETTE) === 0 && board.room >= 3
-        ? 35
-        : 0;
+      // (The owner: never early, unless there is no other play. It belongs in the discard pile.)
+      return bare ? 45 : 0;
     case POLTCHAGEIST: {
       if (bare) return 46;
       const ready = board.count >= ANCHOR && board.inPlay(POLTCHAGEIST, SINISTCHA) === 0;
@@ -848,6 +845,74 @@ function mostWanted(board: Board, ids: string[]): { name: string; value: number 
   return best ?? null;
 }
 
+/** What a turn can fill the discard pile with: counts of cards in hand, and what may still be used. */
+interface Filling {
+  /** Hide 'n' Sneak Pokemon still wanted in the discard pile. */
+  need: number;
+  /** Those in hand. */
+  fodder: number;
+  /** Other cards a discard may take. */
+  junk: number;
+  pads: number;
+  balls: number;
+  tower: boolean;
+  gwynn: boolean;
+}
+
+function filling(board: Board): Filling {
+  const { state, me, side } = board;
+  const plays = (name: string): number => {
+    const id = board.held(name);
+    return id && canPlayTrainer(state, me, id) ? board.inHand(name) : 0;
+  };
+  const gwynn = plays(GWYNN) > 0 && side.deck.length >= 10;
+  return {
+    need: ANCHOR - board.count,
+    fodder: side.hand.filter(sneaks).length,
+    junk: keeping(board, side.hand).filter(
+      ({ id, value }) =>
+        !sneaks(id) &&
+        ![PAD, ULTRA_BALL].includes(nameOf(id)) &&
+        !(gwynn && nameOf(id) === GWYNN) &&
+        value < 60,
+    ).length,
+    pads: plays(PAD),
+    balls: plays(ULTRA_BALL),
+    tower:
+      stadiumEffectName(state) === PRISM &&
+      stadiumEffectUnavailableReason(state, me) === null &&
+      side.deck.length > 6,
+    gwynn,
+  };
+}
+
+/**
+ * The first card of the shortest way to four Hide 'n' Sneak Pokemon in the discard pile this turn, from the cards in hand
+ * alone; '' when they are there, null when they can't be. Cards that draw come first among equals.
+ */
+function wayToFour(start: Filling): string | null {
+  if (start.need <= 0) return '';
+  let level: { at: Filling; first: string }[] = [{ at: start, first: '' }];
+  while (level.length > 0) {
+    const following: typeof level = [];
+    for (const { at, first } of level) {
+      const go = (name: string, change: Partial<Filling>) =>
+        following.push({ at: { ...at, ...change }, first: first || name });
+      const two = Math.min(2, at.fodder);
+      const paid = { need: at.need - two, fodder: at.fodder - two, junk: at.junk - (2 - two) };
+      if (at.gwynn && two > 0) go(GWYNN, { ...paid, junk: at.junk, gwynn: false });
+      if (at.tower && two > 0 && paid.junk >= 0) go(PRISM, { ...paid, tower: false });
+      if (at.balls > 0 && paid.junk >= 0)
+        go(ULTRA_BALL, { ...paid, fodder: paid.fodder + 1, balls: at.balls - 1 });
+      if (at.pads > 0) go(PAD, { fodder: at.fodder + 1, pads: at.pads - 1 });
+    }
+    const done = following.find(({ at }) => at.need <= 0);
+    if (done) return done.first;
+    level = following;
+  }
+  return null;
+}
+
 /** Moves that build the board or draw, in order; the first that leaves the turn's attack as good is made. */
 function* developments(board: Board): Generator<{ rule: string; action: Action }> {
   const { state, me, side } = board;
@@ -891,6 +956,12 @@ function* developments(board: Board): Generator<{ rule: string; action: Action }
   const fodder = side.hand.filter(sneaks).length;
   const short = board.count < ANCHOR;
 
+  // (The owner: the first four discards come first.)
+  const way = board.inPlay(DHELMISE) > 0 ? wayToFour(filling(board)) : null;
+  if (way === PRISM)
+    yield move('Prism Tower: toward four discards', { type: 'UseStadium', player: me });
+  else if (way) yield move(`${way}: toward four discards`, play(board.held(way)!));
+
   const pad = board.held(PAD);
   if (pad && canPlayTrainer(state, me, pad)) {
     const plain = side.deck.filter(
@@ -901,7 +972,9 @@ function* developments(board: Board): Generator<{ rule: string; action: Action }
     if (feeds || (want && want.value >= 40)) yield move('Poké Pad', play(pad));
   }
   const ball = board.held(ULTRA_BALL);
-  if (ball && canPlayTrainer(state, me, ball)) {
+  // (Gwynn draws 3 for each Pokemon she discards, so she takes them first and Ultra Ball pays with what comes.)
+  const gwynnFirst = best?.name === GWYNN && fodder > 0 && fodder < 4;
+  if (ball && canPlayTrainer(state, me, ball) && !gwynnFirst) {
     const want = mostWanted(
       board,
       side.deck.filter((id) => CARD_DB[id].supertype === 'Pokemon'),
@@ -924,7 +997,7 @@ function* developments(board: Board): Generator<{ rule: string; action: Action }
     stadiumEffectUnavailableReason(state, me) === null &&
     side.deck.length > 6;
   const toll = discardCost(board);
-  const limit = (short ? 34 : board.count < SPIN ? 26 : 18) + 0;
+  const limit = short ? 34 : board.count < SPIN ? 26 : 18;
   if (tolls && toll <= limit && !(best?.name === GWYNN && fodder < 4))
     yield move('Prism Tower: discard 2, draw 1', { type: 'UseStadium', player: me });
   if (!state.turnFlags.supporterPlayed && (!best || best.score < 50) && state.turnNumber > 1) {
@@ -1143,22 +1216,32 @@ export function sneakSearch(state: GameState, me: PlayerId): Action | null {
   const benching = search.destination === 'bench';
   const choices = searchChoices(state, search).filter((choice) => choice.valid);
   const threats = new Map<string, number>();
+  // One more Hide 'n' Sneak Pokemon in hand brings the four discards into reach this turn.
+  const now = filling(board);
+  const completes =
+    state.phase === 'main' &&
+    now.need > 0 &&
+    board.inPlay(DHELMISE) > 0 &&
+    wayToFour(now) === null &&
+    wayToFour({ ...now, fodder: now.fodder + 1 }) !== null;
   const worthOf = (cardId: string, picks: number[]): number => {
     const name = nameOf(cardId);
     const same = picks.filter((index) => nameOf(side.deck[index]) === name).length;
-    if (benching) return benchWant(board, name) - 45 * same;
+    if (benching) return benchWant(board, name, side.bench.length + picks.length === 0) - 45 * same;
     const energy = ENERGY.includes(name)
       ? picks.filter((index) => ENERGY.includes(nameOf(side.deck[index]))).length
       : same;
     const value = worth(board, name, board.inHand(name) + energy);
-    // Poké Pad for Gwynn: something to discard.
+    // Poké Pad or Ultra Ball for Gwynn: something to discard.
     const feeds =
       sneaks(cardId) &&
       board.count < ANCHOR &&
       side.hand.filter(sneaks).length < 2 &&
       !state.turnFlags.supporterPlayed &&
       !!board.held(GWYNN);
-    if (feeds && search.source === PAD) return value + 40;
+    if (completes && sneaks(cardId) && [PAD, ULTRA_BALL].includes(search.source))
+      return value + 150;
+    if (feeds && [PAD, ULTRA_BALL].includes(search.source)) return value + 40;
     // Explorer's Guidance discards what it doesn't take.
     if (search.source === EXPLORER && sneaks(cardId))
       return value - fillWorth(board, 1) - (board.count < ANCHOR ? 15 : 0);
