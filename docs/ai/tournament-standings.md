@@ -1,5 +1,7 @@
 # Bot deck standings
 
+**Due for a rerun: see "To do: rerun this baseline" below.**
+
 Played 2026-12-24 at commit `2d9bf13`: every one of the 171 matchups between the 19 decks with their own bot plan (no
 mirrors), 100 games each, 17,100 in all. Decks without their own plan are left out (`hasCustomPlan` in
 `src/ai/strategy/decks.ts`; at this commit only Mega Garchomp Z). Seeds 90000–90099 in every matchup, each deck going
@@ -11,6 +13,27 @@ To replay a matchup at that commit: `WHY=0 PAR_DECK="<deck>" PAR_OPP="<opponent>
 **Not comparable with the old standings.** Until 2026-12-24 this file held 100 single-elimination tournaments between 14
 decks (2026-12-22, commit `67d26a1`). Those win rates came from another field, with winners meeting winners, so a
 difference from them doesn't show that a deck got better or worse.
+
+## To do: rerun this baseline
+
+Noted 2026-12-24. Play it again once that day's tuning of the other decks is finished, not before: until then the bots keep
+changing. Use these numbers with care meanwhile:
+
+- **Mega Venusaur's row is too low, and every other deck's result against it is too high.** It was played with a bug from
+  `5d6dfa7` (the bot refused to evolve its last Bulbasaur into Ivysaur), fixed in `d2a3d58`. Over 300 paired games each, the
+  fix and two smaller changes took it from 17.7% to 50.0% against Dragapult, and up 12 to 28 points against Starmie
+  Froslass, Mega Lopunny, Mega Lucario and Ethan's Typhlosion (`mega-venusaur.md`).
+- **The bots have changed since `2d9bf13`**, so other rows are out of date too.
+
+How to rerun it:
+
+1. Take the latest `main` with the tuning merged, and stay on that one commit for the whole run.
+2. List the decks with their own bot plan (`hasCustomPlan` in `src/ai/strategy/decks.ts`). Decks without one stay out, on
+   both sides.
+3. Play every pair of those decks once, no mirrors, 100 games each, with no switches and no look-ahead (19 decks: 171
+   matchups, roughly 80 minutes on 4 threads):
+   `WHY=0 PAR_DECK="<deck>" PAR_OPP="<opponent>" node scripts/tune-par.mjs 100 90000 4 <label>`
+4. Replace the date, the commit and both tables below, and delete this section.
 
 ## Overall ranking
 
