@@ -98,7 +98,6 @@ import {
 import { distinctKey, firstPicks, picksFitModes, searchChoices, searchLimits } from '../engine/search';
 import type {
   EnergyType,
-  Attack,
   CardDef,
   GameState,
   PlayerId,
@@ -3540,21 +3539,25 @@ function pickAction(state: GameState, me: PlayerId): Action {
     // Mist Energy onto a Benched Pokemon Phantom Dive could Knock Out, unless the Active needs this Energy to attack.
     const guard = active && hasEnergyToAttack(state, active) ? mistGuard(state, me, plan) : null;
     if (guard) return tagged('Mist Energy guard (mistGuard)', guard);
-    const found = attachmentFor();
-    if (!found || found.type !== 'AttachEnergy' || !active) return found;
-    // Ignition Energy is gone at the end of the turn: only onto an Active Evolution Pokemon, to attack now.
+    let found = attachmentFor(state);
+    // Ignition Energy is gone at the end of the turn: only for the attack made now. Another Energy may still go on.
     if (
-      CARD_DB[found.cardId].name === 'Ignition Energy' &&
-      (found.target !== 'active' || !active.card.evolvesFrom || state.turnNumber === 1)
-    )
-      return null;
-    // Nor for an attack that would do nothing (Rocket Feathers with no Supporter to discard).
-    if (CARD_DB[found.cardId].name === 'Ignition Energy' && !hitsWith(state, me, found))
-      return null;
+      found?.type === 'AttachEnergy' &&
+      CARD_DB[found.cardId].name === IGNITION &&
+      !ignitionPays(state, me, plan, found)
+    ) {
+      const hand = player.hand.filter((id) => CARD_DB[id].name !== IGNITION);
+      found = attachmentFor({
+        ...state,
+        players: { ...state.players, [me]: { ...player, hand } },
+      });
+    }
+    if (!found || found.type !== 'AttachEnergy' || !active) return found;
     const needed = found.target === 'active' && !hasEnergyToAttack(state, active);
     return maySpend(state, me, plan, found.cardId, needed) ? found : null;
   };
-  const attachmentFor = (): Action | null => {
+  const attachmentFor = (state: GameState): Action | null => {
+    const player = state.players[me];
     if (!active || state.turnFlags.energyAttached) return null;
     // The turn's Energy pays the retreat when it is the last one needed, so a set-up attacker can come up.
     // (Not an Energy the key attack needs while another will do: Fire or Psychic is a Phantom Dive short.)
@@ -3875,43 +3878,47 @@ function tutorEvolution(state: GameState, me: PlayerId, plan: DeckStrategy): Act
   return null;
 }
 
+/**
+ * The Active's own attacks and any it can borrow (Memory Helix), best first: the one that takes the most Prizes, then
+ * one the plan prefers just now, then the most damage (the printed number settles a tie).
+ */
+function rankedAttacks(state: GameState, me: PlayerId, plan: DeckStrategy | null) {
+  return usableAttacks(state, me)
+    .map((entry) => {
+      const outcome = attackOutcome(state, me, entry);
+      const preferred = !!plan?.attacks?.some(
+        (rule) =>
+          rule.use === 'prefer' &&
+          (!rule.onKnockOut || outcome.prizes > 0) &&
+          rule.pokemon === entry.source.card.name &&
+          rule.attack === entry.attack.name &&
+          holds(state, me, plan, rule.when),
+      );
+      return { entry, outcome, preferred };
+    })
+    .sort(
+      (a, b) =>
+        b.outcome.prizes - a.outcome.prizes ||
+        Number(b.preferred) - Number(a.preferred) ||
+        compareOutcomes(b.outcome, a.outcome) ||
+        b.entry.attack.damage - a.entry.attack.damage,
+    );
+}
+
 /** The turn's attack (the best one), or the end of the turn: the last move of every turn. */
 function finalAttack(state: GameState, me: PlayerId, plan: DeckStrategy | null): Action {
   const player = state.players[me];
   const active = player.active;
   const opponentActive = state.players[other(me)].active;
   if (active && opponentActive && canAttack(state, me)) {
-    // Its own attacks and any it can borrow (Memory Helix): the one that takes the most Prizes, then one the
-    // plan prefers just now, then the most damage (the printed number settles a tie).
-    const prefers = (entry: {
-      source: PokemonInPlay;
-      attack: Attack;
-      outcome: { prizes: number };
-    }) =>
-      !!plan?.attacks?.some(
-        (rule) =>
-          rule.use === 'prefer' &&
-          (!rule.onKnockOut || entry.outcome.prizes > 0) &&
-          rule.pokemon === entry.source.card.name &&
-          rule.attack === entry.attack.name &&
-          holds(state, me, plan, rule.when),
-      );
-    const ranked = usableAttacks(state, me)
-      .map((entry) => ({ ...entry, outcome: attackOutcome(state, me, entry) }))
-      .sort(
-        (a, b) =>
-          b.outcome.prizes - a.outcome.prizes ||
-          Number(prefers(b)) - Number(prefers(a)) ||
-          compareOutcomes(b.outcome, a.outcome) ||
-          b.attack.damage - a.attack.damage,
-      );
-    const [best] = ranked;
+    const ranked = rankedAttacks(state, me, plan);
+    const best = ranked[0]?.entry;
     note(() =>
       ranked.length
         ? `attacks: ${ranked
             .map(
-              (entry) =>
-                `${entry.attack.name}${entry.benchSource !== undefined ? ' (Bench)' : ''} ${entry.outcome.prizes}P${prefers(entry) ? ' preferred' : ''}`,
+              ({ entry, outcome, preferred }) =>
+                `${entry.attack.name}${entry.benchSource !== undefined ? ' (Bench)' : ''} ${outcome.prizes}P${preferred ? ' preferred' : ''}`,
             )
             .join(' > ')}`
         : 'no usable attack',
@@ -4017,8 +4024,10 @@ function unwasted(
   // An Energy with nowhere to go: the least wanted first, onto an Active still short of its retreat.
   const least = ['Fighting Energy', 'Water Energy', 'Psychic Energy', 'Grass Energy'];
   const rank = (id: string) => (least.indexOf(CARD_DB[id].name) + 5) % 5;
+  // (Not Ignition Energy, discarded this turn: shuffled back, it can be drawn again. It went on a Munkidori or Yveltal
+  // before Lillie's in 5 of 40 Starmie Froslass games.)
   const cardId = hand
-    .filter((id) => CARD_DB[id].supertype === 'Energy')
+    .filter((id) => CARD_DB[id].supertype === 'Energy' && CARD_DB[id].name !== IGNITION)
     .sort((a, b) => rank(a) - rank(b))[0];
   if (found || !cardId) return found;
   const toRetreat =
@@ -4198,6 +4207,32 @@ function drawThenSwitch(state: GameState, me: PlayerId, plan: DeckStrategy): Act
 }
 
 /** Whether, after this attachment, the Active has an attack that does damage. */
+const IGNITION = 'Ignition Energy';
+
+/**
+ * Whether Ignition Energy, attached now, pays for this turn's attack: onto an Active Evolution Pokemon whose best attack
+ * then does something and couldn't be paid without it. (A Mega Starmie ex with a Water got it for Nebula Beam and then
+ * used Jetting Blow, which the Water pays: 4 of 13 attachments in 40 games.)
+ */
+function ignitionPays(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  attach: Action & { type: 'AttachEnergy' },
+): boolean {
+  const { active } = state.players[me];
+  if (attach.target !== 'active' || !active?.card.evolvesFrom || state.turnNumber === 1) return false;
+  // (An attack that would do nothing: Rocket Feathers with no Supporter to discard.)
+  if (!hitsWith(state, me, attach)) return false;
+  const best = rankedAttacks(applyAction(state, attach), me, plan)[0]?.entry;
+  return (
+    !!best &&
+    !usableAttacks(state, me).some(
+      (entry) => entry.index === best.index && entry.benchSource === best.benchSource,
+    )
+  );
+}
+
 function hitsWith(state: GameState, me: PlayerId, attach: Action): boolean {
   const next = applyAction(state, attach);
   return usableAttacks(next, me).some(

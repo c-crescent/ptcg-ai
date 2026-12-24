@@ -213,6 +213,27 @@ describe('the Starmie Froslass bot', () => {
     }
   });
 
+  it('attaches Ignition Energy only for the attack it pays', () => {
+    const IGNITION = 'Ignition Energy';
+    const attached = (start: GameState) =>
+      play(start)
+        .moves.filter((move) => move.type === 'AttachEnergy')
+        .map((move) => CARD_DB[move.cardId].name);
+    const theirs = [mon('Mega Lucario ex')];
+    // Nebula Beam, with no other Energy.
+    expect(attached(game([mon(STARMIE), mon('Staryu')], [IGNITION], theirs))).toEqual([IGNITION]);
+    // Not on a Basic about to have its hand shuffled away.
+    const basic = game([mon('Munkidori')], [LILLIES, IGNITION], theirs);
+    basic.players.bot.deck = basic.players.bot.deck.filter((id) => id === named('Yveltal'));
+    basic.players.bot.deck.push(...Array(20).fill(named("Boss's Orders")));
+    const first = play(basic).moves;
+    expect(first.findIndex((move) => 'cardId' in move && move.cardId === named(LILLIES))).toBe(0);
+    // Jetting Blow takes 2 Prizes and the Water pays it; with a Water in hand too, that one goes on instead.
+    const two = [mon('Applin'), mon('Applin')];
+    expect(attached(game([mon(STARMIE, [WATER]), mon('Staryu')], [IGNITION], two))).toEqual([]);
+    expect(attached(game([mon(STARMIE), mon('Staryu')], [IGNITION, WATER], two))).toEqual([WATER]);
+  });
+
   it("answers Crispin's search after its Knock Out line has searched the deck already", () => {
     // (Turn 6 of this game took a Crispin and a Lucian for Energy: `playTraced` throws on a rejected move.)
     expect(playTraced(DECK, 'Alakazam Dudunsparce', 31, 60000).rec.turns).toBeGreaterThan(6);

@@ -137,6 +137,9 @@ export function idleEnergy(
   const cost = leaves ? retreatCostOf(state, me, pokemon).cost : 0;
   const count = energyOn(state, pokemon).length;
   if (cost > count) return false;
+  // Ignition Energy is gone at the end of the turn, and gives a Basic only 1.
+  if (CARD_DB[cardId].name === 'Ignition Energy' && (target !== 'active' || !pokemon.card.evolvesFrom))
+    return true;
   if (broughtCloser(state, pokemon, own, cardId)) return false;
   return !formsOf(pokemon, own).some((form) =>
     textsOf(form.card).some((text) => {

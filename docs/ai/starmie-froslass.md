@@ -115,6 +115,15 @@ again, no look-ahead):
 - Left as it is: on turn 1, going first, the Water went on Snorunt for "a stronger attack now", though nothing can attack. On Staryu
   instead it won 72.5, no clear difference from readying it on turn 3.
 
+## Ignition Energy (2026-12-24)
+
+It pays all of Nebula Beam, and nothing of Resentful Refrain (Water). In 40 games (Mega Lucario, Mega Excadrill; seed 1000) 9 of its
+13 attachments did nothing before it was discarded: 5 on a Munkidori or Yveltal ahead of a hand shuffle, 4 on a Mega that then used
+an attack it could pay already. Fixed in shared code (`ignitionPays`, `unwasted` in `bot.ts`, `idleEnergy.ts`): only onto an Active
+Evolution whose best attack needs it; otherwise another Energy goes on, or it is shuffled back. The same games after: 8 attachments,
+1 wasted (a Knock Out line planned Nebula Beam, then Adrena-Brain made Jetting Blow better). In 20 Rocket's Honchkrow games every
+one that led to an attack was needed. The win rate wasn't measured. Knock Out lines and `readyBeforeDraw` may still pay a Basic's retreat with it.
+
 ## Left open
 
 - Mega Excadrill Knocks Out a Mega each turn from its first attack, and both Megas are fed to it one after the other.
