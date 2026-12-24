@@ -217,9 +217,13 @@ the hand counted as unable to. Dragapult's plan uses the same check (`keyAttackT
 | `hitLine`: with no Knock Out, Energy and a retreat go to the biggest hit | 0.0 ± 1.2 | -0.6 ± 0.4 | no |
 | With Rare Candy in hand a search takes a Typhlosion for the second Cyndaquil before a second Quilava | 0.0 ± 0.0 | +0.1 ± 0.1 | no: no result changed in 200 games |
 
-## Open from the misplay checks (2026-12-24)
+## Two missed wins with Secret Box (2026-12-25)
 
-- A missed win against Mega Lucario, seed 1000 game 16, turn 13 (move 149). Secret Box (discard 2 Ultra Ball and Lana's Aid; take Sacred
-  Ash and Kieran), Sacred Ash returns the Typhlosions, the kept Poké Pad takes one, evolve the Active Quilava, Brave Bangle, Kieran for
-  +30: Buddy Blast does 350 into 340. The bot now takes Sacred Ash, but still pays with the Poké Pad and takes Lillie's. The Knock Out
-  search would have to follow Sacred Ash and Poké Pad through Secret Box. Not built.
+Both against Mega Lucario, seed 1000, found by the misplay checks. Built in the Knock Out search (`koPlan.ts`), for this deck only.
+
+| Missed win | Fix | Puzzle | Kept |
+|---|---|---|---|
+| Game 16, turn 13: a Quilava Active with its Energy, three Typhlosion in the discard pile, none in the deck. Secret Box (keeping the Poké Pad) for Sacred Ash and Kieran, Sacred Ash, Poké Pad for a Typhlosion, evolve, Brave Bangle, Kieran: 350 into 340 | `evolvedFromDeck`: Poké Pad or Ultra Ball for the attacker a Pokémon in play evolves into, after Sacred Ash when every copy is in the discard pile. `boxFinders`: Secret Box takes Night Stretcher, Poké Pad or Sacred Ash for it. `boxed` and `boxStep` keep the finder out of the discards | `typhlosion-box-ash-wins` | yes |
+| Game 14, turn 9: two Ethan's Adventure in hand; one was played, and hit for 320 into 340 | `boxed` also tries paying with every Adventure, which leaves the Supporter for Kieran: 350 | `typhlosion-box-both-adventures-wins` | yes |
+
+Smoke check, 20 paired games each: Mega Lucario 30% to 35% (1 lost game won), Mega Excadrill 90% both. The win rate wasn't measured further.

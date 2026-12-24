@@ -160,6 +160,7 @@ import {
   switchStep,
   stretchStep,
   supporterStep,
+  boxStep,
   patchStep,
   hitLine,
   knockOutNow,
@@ -703,6 +704,7 @@ export function chooseSearchAction(
   state: GameState,
   me: PlayerId,
   forLines = true,
+  takeBack = false,
 ): Action | null {
   const search = state.pendingSearch;
   if (!search || search.player !== me) return null;
@@ -961,10 +963,24 @@ export function chooseSearchAction(
   // spent a pick on nothing (the checks on every deck, 2026-12-24: 5 of 380 games). Not a card the plan pays with on
   // purpose (Ethan's Adventure), nor a Stadium or Tool, often the deck's only one. Nor Ultra Ball: it finds any Pokemon,
   // and Fighting Gong in its place won 201 of 300 games played on to its 213 (Mega Lucario game 14, turn 1).
-  const paid = search.source === 'Secret Box' ? state.players[me].discard.slice(-3) : [];
+  const paid = !takeBack && search.source === 'Secret Box' ? state.players[me].discard.slice(-3) : [];
   const kindOf = (id: string) =>
     ['Item', 'Supporter'].find((kind) => CARD_DB[id].subtypes?.includes(kind));
   const sameCard = (id: string) => (other: string) => CARD_DB[other].name === CARD_DB[id].name;
+  // Nor one that makes a better Knock Out with the other picks: Boss's Orders was paid, and with the Air Balloon of the
+  // same search it was worth 2 Prizes (Dragapult against Mega Lucario game 16, turn 6).
+  const takesPrizes = (id: string) => {
+    const usual = quiet(() => chooseSearchAction(state, me, false, true));
+    if (usual?.type !== 'ResolveSearch') return false;
+    const lineWith = (picks: number[]) => {
+      const held = applyAction(state, { type: 'ResolveSearch', player: me, picks });
+      return held === state || held.pendingChoice || held.pendingSearch ? null : bestLine(held, me);
+    };
+    const line = lineWith(usual.picks);
+    if (!line) return false;
+    const without = lineWith(usual.picks.filter((i) => !sameCard(id)(state.players[me].deck[i])));
+    return !without || line.prizes > without.prizes || (line.wins && !without.wins);
+  };
   const takesBack = (id: string) =>
     paid.some(sameCard(id)) &&
     CARD_DB[id].name !== 'Ultra Ball' &&
@@ -972,7 +988,8 @@ export function chooseSearchAction(
     !plan?.priorities?.discard?.some((entry) => matches(plan, entry.card, id)) &&
     choices.some(
       (c) => c.valid && kindOf(c.cardId) === kindOf(id) && !paid.some(sameCard(c.cardId)),
-    );
+    ) &&
+    !takesPrizes(id);
   // Why each card in the order was passed over, for the move's note (see why.ts).
   const skipped: string[] = [];
   const skip = (cardId: string, reason: string) => {
@@ -1467,6 +1484,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     switchStep(state, me) ??
     stretchStep(state, me) ??
     supporterStep(state, me) ??
+    boxStep(state, me) ??
     patchStep(state, me) ??
     solarChoice(state, me);
   if (switching) return switching;
@@ -2403,7 +2421,21 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
     const evolved = names(after.players[me]) !== names(state.players[me]);
     // (Nor is a search that finds nothing at all worth playing ahead of the lock.)
     if (locked) return !benched && !evolved && gained.length === 0;
-    return !benched && !evolved && !gained.some((found) => usableNow(after, me, plan, found));
+    // (One search for another is no gain: Secret Box, the Supporter played, was paid with Fighting Gong and Ultra Ball for
+    // a Poké Pad. Rocket's Honchkrow against Mega Lucario game 18, turn 2.)
+    const searches = (cardId: string) =>
+      !!CARD_DB[cardId].subtypes?.includes('Item') && purposesOf(cardId).includes('search');
+    const left = after.players[me].hand.slice();
+    const paidSearch = before.some((held) => {
+      const index = left.indexOf(held);
+      if (index >= 0) left.splice(index, 1);
+      return index < 0 && searches(held);
+    });
+    return (
+      !benched &&
+      !evolved &&
+      !gained.some((found) => usableNow(after, me, plan, found) && !(paidSearch && searches(found)))
+    );
   })();
   lateSearches.set(state, (lateSearches.get(state) ?? new Map()).set(id, worked));
   return worked;
