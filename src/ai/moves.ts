@@ -1051,11 +1051,26 @@ export function planPicks(
     // (see `tradeLineCost`).
     const lineCost = choice.handler === 'tradeDiscard' ? tradeLineCost(state, me) : null;
     const lineWeight = (cardId: string) => Math.min(150, 40 * (lineCost?.get(cardId) ?? 0));
+    // The draw Supporter to be played this turn doesn't pay for the Ultra Ball played before it: Lillie's Determination
+    // was discarded for a Meowth ex to fetch another (Dragapult misplay review, 2026-12-24). Not one that deals the
+    // opponent a hand too (Judge), and not when the hand is emptied for the deck's last card (Gladion's).
+    const emptying = !!plan.lastCard && hand.some((id) => CARD_DB[id].name === plan.lastCard);
+    const drawsLater = (cardId: string) =>
+      choice.handler === 'ultraBallDiscard' &&
+      !emptying &&
+      !purposesOf(cardId).includes('disruption') &&
+      !state.turnFlags.supporterPlayed &&
+      state.turnNumber > 1 &&
+      !!CARD_DB[cardId].subtypes?.includes('Supporter') &&
+      purposesOf(cardId).includes('shuffleDraw') &&
+      hand.filter((id) => purposesOf(id).includes('shuffleDraw')).length === 1 &&
+      discardScore(without, me, plan, cardId) < 0;
     while (picks.length < choice.min && left.length > 0) {
       const scored = left.map((entry) =>
         entry.option.kind === 'hand'
           ? discardScore(without, me, plan, entry.option.cardId) -
             (keptForStack(without, me, entry.option.cardId) ? 1000 : 0) -
+            (drawsLater(entry.option.cardId) ? 500 : 0) -
             lineWeight(entry.option.cardId)
           : -Infinity,
       );
@@ -1365,6 +1380,12 @@ function bigSetup(
 /** An Ability that moves damage counters from its owner's Pokemon onto the other side's (Munkidori's Adrena-Brain). */
 const COUNTER_MOVER = /move .*damage counters from 1 of your Pok.mon to 1 of your opponent's/;
 
+/** The opponent's deck can move damage counters back onto the bot's Pokemon. */
+const movesCountersBack = (state: GameState, me: PlayerId): boolean =>
+  threatCards(state, me).some((card) =>
+    card.abilities?.some((ability) => COUNTER_MOVER.test(ability.effect)),
+  );
+
 /**
  * The user: against a deck with Munkidori, counters left on the opponent's Bench are fuel for its Adrena-Brain
  * to move back. So when the Active is Knocked Out this turn and the counters left can't Knock Out another Benched
@@ -1380,12 +1401,7 @@ function overloadPick(
   const side = state.players[other(me)];
   if (!side.active || remainingHp(side.active, state) > 0) return null;
   if (targets.some((target) => target.need <= left)) return null;
-  if (
-    !threatCards(state, me).some((card) =>
-      card.abilities?.some((ability) => COUNTER_MOVER.test(ability.effect)),
-    )
-  )
-    return null;
+  if (!movesCountersBack(state, me)) return null;
   const index = choice.options.findIndex((option) => {
     if (option.kind !== 'pokemon' || option.slot === 'active') return false;
     const pokemon = side.bench[option.slot];
@@ -1495,12 +1511,19 @@ function adrenaPick(
     keyAttackThisTurn(state, me, plan, active)
       ? plan.keyAttack.spread
       : 0;
-  const targets = counterTargets(state, me, choice, attackStillToCome(state, me), left);
-  // The Prizes with these counters on `target` and the spread placed best after them (on the Bench only).
   const onBench = (target: CounterTarget) => {
     const option = choice.options[target.index];
     return option.kind === 'pokemon' && option.slot !== 'active';
   };
+  const help = attackStillToCome(state, me);
+  const all = counterTargets(state, me, choice, help, left);
+  // The turn's attack Knocks Out their Active without these counters: there they are wasted, so they go to the Bench
+  // (Dragapult misplay review, 2026-12-24: the most frequent one, 10 of 24 games).
+  const front = state.players[other(me)].active;
+  const falls = !!front && help >= remainingHp(front, state);
+  const benched = falls ? all.filter((target) => onBench(target)) : all;
+  const targets = benched.length > 0 ? benched : all;
+  // The Prizes with these counters on `target` and the spread placed best after them (on the Bench only).
   const score = (target: CounterTarget) => {
     const rest = targets.filter((entry) => entry !== target && onBench(entry));
     const need = target.need - left;
@@ -1510,6 +1533,14 @@ function adrenaPick(
   const ranked = targets
     .map((target) => ({ target, score: score(target) }))
     .sort((a, b) => b.score - a.score || a.target.need - b.target.need);
+  // (Against a deck with Munkidori, counters left on the Bench are fuel for its Adrena-Brain: when they add no Knock Out
+  // there, they stay on the falling Active. The user's rule, see `overloadPick`.)
+  const onFalling = all.find((target) => !onBench(target));
+  if (targets !== all && onFalling && movesCountersBack(state, me)) {
+    const prizes = (value: number) => Math.ceil(value / 100);
+    if (prizes(ranked[0].score) <= prizes(bestKnockOuts(targets, spread).score))
+      return [onFalling.index];
+  }
   const index =
     ranked.length > 0 && ranked[0].score > 0
       ? ranked[0].target.index

@@ -361,7 +361,17 @@ export function accelerationScore(
   const key = plan.keyAttack;
   if (!key || !(key.accelerators ?? []).includes(source)) return null;
   if (CARD_DB[cardId].supertype !== 'Energy') return null;
-  const attacker = keyAttacker(state, me, plan)?.pokemon;
+  // (Without one Active, a Benched key attacker the Active can retreat into, as `accelerationAttacks` counts it: vs Mega
+  // Lucario seed 52000, turn 9, Crispin was played for the Fire a Benched Dragapult ex lacked and took Darkness.)
+  const attacker =
+    keyAttacker(state, me, plan)?.pokemon ??
+    state.players[me].bench.find(
+      (pokemon, slot) =>
+        pokemon.card.name === key.pokemon &&
+        (keyShort(state, me, plan, [], pokemon) ?? 0) > 0 &&
+        // (Read while the search is open, when nothing may retreat.)
+        retreatUnavailableReason({ ...state, pendingSearch: null, playZone: null }, me, slot) === null,
+    );
   if (attacker) {
     const now = keyShort(state, me, plan, [], attacker) ?? 0;
     if ((keyShort(state, me, plan, [cardId], attacker) ?? 0) < now) return 0;

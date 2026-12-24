@@ -376,6 +376,12 @@ describe('Dragapult: 30 games read vs Mega Lucario (2026-12-13)', () => {
     expect(paid).toMatchObject({ discardEnergy: [1] });
   });
 
+  it('Munkidori pays with a second Darkness before its Psychic (seed 52000)', () => {
+    const state = game(mon('Munkidori', [PSYCHIC, DARKNESS, DARKNESS]), [mon('Dreepy')], [], []);
+    const paid = payRetreat(state, { type: 'Retreat', player: 'bot', benchIndex: 0 });
+    expect(paid).toMatchObject({ discardEnergy: [2] });
+  });
+
   it('after a Supporter, Meowth ex waits for next turn unless the Active would be alone', () => {
     const MEOWTH = named('Meowth ex');
     const state = game(mon('Budew'), [mon('Dreepy')], [MEOWTH], []);
@@ -599,6 +605,24 @@ describe('Adrena-Brain (all of its counters go to 1 Pokemon)', () => {
     expect(state.players.bot.active!.damageCounters).toBe(0);
     expect(state.players.player.bench.map((p) => p.card.name)).toEqual(['Solrock', 'Lunatone']);
     expect(state.players.bot.prizes).toHaveLength(4);
+  });
+
+  it('leaves an Active the attack Knocks Out anyway, except against a deck that moves counters back', () => {
+    const target = (opponent: string) => {
+      const muncher = mon('Munkidori', [DARKNESS]);
+      const pult = mon('Dragapult ex', [FIRE, PSYCHIC]);
+      pult.damageCounters = 3;
+      let at = game(pult, [muncher], [], []);
+      at.deckNames = { bot: 'Dragapult', player: opponent };
+      at.deckLists = { player: deckOf(opponent), bot: deckOf('Dragapult') };
+      at = withBench(at, 'player', [mon('Mega Lucario ex')]);
+      at = applyAction(at, { type: 'UseAbility', player: 'bot', target: 0, abilityIndex: 0 });
+      while (at.pendingChoice) at = applyAction(at, chooseAction(at, 'bot'));
+      const { active, bench } = at.players.player;
+      return [active!, ...bench].find((p) => p.damageCounters === 3)?.card.name;
+    };
+    expect(target('Mega Lucario')).toBe('Mega Lucario ex');
+    expect(target('N Zoroark')).toBe('Riolu'); // (their Munkidori would use the counters)
   });
 
   it("puts them where they land, not on a Pokemon with Hide 'n' Sneak or on the Bench under Battle Cage", () => {

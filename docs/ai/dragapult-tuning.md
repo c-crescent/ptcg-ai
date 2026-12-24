@@ -294,6 +294,40 @@ nothing changes there, so the Slowking row is that rejected rule alone:
 Also fixed: the Slowking bot could answer Wondrous Patch's Energy question with a pick the engine rejects (`koPlan.ts` `patchStep`,
 seed 1011, turn 9, reached with the Trifrost rule on).
 
+## Misplay review, 2026-12-24
+
+24 games read move by move (4 each vs Mega Lucario, N Zoroark, Alakazam Dudunsparce, Mega Excadrill, the mirror and Festival Lead;
+seeds 52000 to 52003, commit c4fd4f0, no look-ahead). Every fix is a clear mistake, kept whatever the win rate says: the win rate was
+not measured. The same 24 games were played again on the fixed build: the two `wastedCounters` flags left are false alarms (the attack
+that Knocked Out came from cards drawn after the counters moved), the one `discardedThenSearched` isn't the Lillie's case, and the
+other kinds are gone.
+
+| Misplay (seed, turn) | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| A damaged Dragapult ex attacked and was Knocked Out with a fresh powered one on the Bench (Mega Lucario 52001 and 52003 turn 12, N Zoroark 52001 turn 10; all lost) | `freshCopy` in `bot.ts`, every deck whose key attacker retreats for 1 or less | `dragapult-fresh-copy-dives`, `wornAttacker` | yes |
+| Budew retreated into a Munkidori that couldn't attack, and the Dragapult ex readied later in the turn couldn't come up (N Zoroark 52000 turn 9, mirror 52002 turn 7, Alakazam 52002 turn 9) | `planRetreat`: a swap into a Pokemon that can't attack waits until the turn's last move, every deck with a key attack | `dragapult-budew-waits-for-dragapult`, `retreatSpent` | yes |
+| Adrena-Brain's counters on an Active the attack Knocks Out anyway (about 12 times in 24 games) | `adrenaPick`: to the Bench. Not against a deck with Munkidori, unless they add a Knock Out there (the owner's fuel rule) | `dragapult.test.ts`, `wastedCounters` | yes |
+| Crispin took Darkness, not the Fire the Benched Dragapult ex lacked (Mega Lucario 52000 turn 9) | `accelerationScore` counts a Benched key attacker the Active can retreat into | `dragapult-crispin-fire-for-benched` | yes |
+| Crispin's spare Energy where it does nothing: a second Fire on Dragapult ex (Festival Lead 52000 turn 9), a second Darkness on Munkidori (N Zoroark 52002 turn 11, Alakazam 52002 turn 7) | `koPlan.ts` `WASTE`: settles ties between Knock Out lines | `dragapult-crispin-no-second-fire`, `idleEnergy` (now also Energy a card brings from the deck) | yes |
+| Fire or Psychic for a Colorless cost with a spare Darkness in hand (Mega Lucario and Mega Excadrill 52003 turn 6) | the same tie-break, `misplaces` lets a spare Darkness go | `dragapult-darkness-pays-colorless` | yes |
+| A retreat paid with Psychic, two Darkness on Munkidori (Mega Excadrill 52000 turn 9) | `payRetreat` keeps only as many as the plan's rule asks for | `dragapult.test.ts` | yes |
+| Lillie's Determination discarded to Ultra Ball for a Meowth ex that fetched another (N Zoroark, Alakazam, Mega Excadrill and mirror 52001, turn 2) | `planPicks` `drawsLater`, `handLostAnyway` | `dragapult-lillies-not-for-ultra-ball`, `discardedThenSearched` | yes |
+| A search played for nothing ahead of an Item lock (N Zoroark 52001 and 52003 turn 2) | `searchForLater` | `dragapult-no-empty-poffin` | yes |
+| Munkidori used Mind Bend with a Benched Dragapult ex ready to Phantom Dive (Mega Excadrill 52001, turns 6 and 8) | tried: a switch letting the ready secondary attacker retreat into it (`wantedSwap`) | changed none of 40 games (Mega Excadrill, Mega Lucario), so removed | no |
+
+Seen and not fixed:
+
+- Boss's Orders and Jet Headbutt over Crispin and Phantom Dive (N Zoroark 52002, turns 5, 7, 9): the Knock Out planner doesn't add
+  Adrena-Brain on the Bench to Phantom Dive's counters.
+- A Knock Out line evolves into Dudunsparce ex despite `neverEvolveInto` (Mega Lucario and Mega Excadrill 52003, turn 6).
+- Crispin, then Night Stretcher for the missing piece isn't found as one line (Mega Excadrill 52002, turn 9).
+- Risky Ruins before its own Basics were benched (mirror 52002, turn 2; measured neutral before, F5 above).
+- Judge shuffled away the Dragapult ex next turn needed (Alakazam 52001, turn 4). Recon Directive took Munkidori over Ultra Ball
+  (N Zoroark 52000, turn 7). Lillie's Determination left unplayed (mirror 52002, turn 13), cause unknown.
+
+Suspected and dropped: gusts that take no Prize (the owner's stall rule), a dead card burnt before a shuffle (harmless), a second
+Darkness by hand on an Active Munkidori (kept on purpose, `shared-switches.md`).
+
 ## Misplays from a lost game vs Mega Garchomp Z, 2026-12-11 (seed 3177510966)
 
 The owner's game. Fixed then, not measured: Crispin into Phantom Dive over Boss's Orders on a Gible (`energyForKnockOut`), Buddy-Buddy

@@ -17,7 +17,8 @@ import { abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { cloneState } from '../engine/clone';
 import { attackOutcome, compareOutcomes } from './outcome';
-import { attackerRank, isLateGame, lastingFirst, movableCounters, planFor, preEvolutions, reservations, rulesFor } from './plan';
+import { idleEnergy } from './idleEnergy';
+import { attackerRank, isLateGame, lastingFirst, movableCounters, offType, planFor, preEvolutions, reservations, rulesFor } from './plan';
 import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
 import { purposesOf, usableAttacks, withAttachment } from './situation';
@@ -159,6 +160,9 @@ const filler = (position: Position, me: PlayerId, target: Target): boolean =>
   target !== 'active' &&
   position.state.players[me].bench[target].turnPlayed === position.state.turnNumber;
 
+/** What an Energy put where it is wasted adds to a line's cost: less than any card, enough to settle a tie. */
+const WASTE = 0.03;
+
 /** For an `energyForKnockOut` deck: this position, and each place Crispin's attached Energy can go (the other to hand). */
 function crispined<T extends Position>(position: T, me: PlayerId): T[] {
   const { state } = position;
@@ -200,7 +204,10 @@ function crispined<T extends Position>(position: T, me: PlayerId): T[] {
         const next = after(held, attach);
         if (!next || next.pendingAttach || next.pendingChoice || next.pendingSearch) continue;
         const steps = [...position.steps, play, pick, attach];
-        found.push({ ...position, state: next, steps, cost: position.cost + 1.2 });
+        // (Of lines that do the same, not the one with Crispin's Energy where it does nothing: a second Fire on a
+        // Dragapult ex, vs Festival Lead seed 52000, turn 9.)
+        const idle = idleEnergy(held, me, target, id) ? WASTE : 0;
+        found.push({ ...position, state: next, steps, cost: position.cost + 1.2 + idle });
       }
     });
   }
@@ -793,7 +800,10 @@ function positions(
             const steps = [...position.steps, action];
             // (One attached for its draw isn't there to move that Pokemon up.)
             const draws = !!planFor(state, me)?.handAttack && drawsAttached(cardId);
-            found.push({ ...position, state: next, steps, charged: draws ? undefined : target });
+            // (Nor the key attack's Fire or Psychic for a Colorless cost another Energy in hand pays.)
+            const holder = target === 'active' ? position.state.players[me].active! : position.state.players[me].bench[target];
+            const cost = position.cost + (plan && offType(position.state, plan, holder, cardId) ? WASTE : 0);
+            found.push({ ...position, state: next, steps, cost, charged: draws ? undefined : target });
           }
         }
       }
@@ -2018,7 +2028,18 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
       const { active, bench } = clear.players[me];
       const onto = step.target === 'active' ? active! : bench[step.target];
       const rules = reservations(plan).filter((rule) => matches(plan, rule.card!, step.cardId));
-      return rules.length > 0 && !rules.some((rule) => matches(plan, rule.to, onto.card.id));
+      if (rules.length === 0 || rules.some((rule) => matches(plan, rule.to, onto.card.id))) return false;
+      // (Off the key attacker's line, a spare one is better than the Fire or Psychic the key attack needs: Dudunsparce ex
+      // took Psychic with a Darkness in hand and one already on Munkidori, vs Mega Excadrill seed 52003, turn 6.)
+      const spare = rules.every((rule) =>
+        [active!, ...bench].some(
+          (p) =>
+            rule.upTo !== undefined &&
+            matches(plan, rule.to, p.card.id) &&
+            p.energyCards.filter((id) => matches(plan, rule.card!, id)).length >= rule.upTo,
+        ),
+      );
+      return !spare || guarded.includes(onto.card.name) || onto.card.name === plan.keyAttack!.pokemon;
     });
   let found: Line | null = null;
   let plain = 0; // the most without gusting

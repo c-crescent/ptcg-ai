@@ -2353,9 +2353,8 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
   if (known !== undefined) return known;
   const worked = (() => {
     // (Next turn's Item lock doesn't matter when this hand is shuffled away first: Ultra Ball would pay for nothing.)
-    if (itemLockLooms(state, me) && !(card.name in DISCARD_COST && shuffleFirst(state, me))) {
-      return false;
-    }
+    const locked =
+      itemLockLooms(state, me) && !(card.name in DISCARD_COST && shuffleFirst(state, me));
     let after = applyAction(state, { type: 'UseTrainer', player: me, cardId: id });
     if (after === state) return false;
     for (let guard = 0; guard < 8 && actingPlayer(after) === me; guard += 1) {
@@ -2380,6 +2379,8 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
     const names = (side: GameState['players'][PlayerId]) =>
       [side.active, ...side.bench].map((p) => p?.card.name).join();
     const evolved = names(after.players[me]) !== names(state.players[me]);
+    // (Nor is a search that finds nothing at all worth playing ahead of the lock.)
+    if (locked) return !benched && !evolved && gained.length === 0;
     return !benched && !evolved && !gained.some((found) => usableNow(after, me, plan, found));
   })();
   lateSearches.set(state, (lateSearches.get(state) ?? new Map()).set(id, worked));
@@ -2481,8 +2482,16 @@ function usableNow(state: GameState, me: PlayerId, plan: DeckStrategy, id: strin
  * A Basic the board wants is in the deck and a Supporter that shuffles the hand away is to be played: the hand is
  * lost anyway, so a search that finds the Basic may pay with any of it).
  */
-function handLostAnyway(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+function handLostAnyway(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  cardId: string,
+): boolean {
   return (
+    // (Ultra Ball must be payable without that Supporter, or nothing shuffles the hand away.)
+    (CARD_DB[cardId].name !== 'Ultra Ball' ||
+      state.players[me].hand.length - 2 >= DISCARD_COST['Ultra Ball']) &&
     missingPiece(state, me, plan) !== null &&
     // (This turn's Energy goes on first: the search must not pay with it.)
     (state.turnFlags.energyAttached ||
@@ -2701,7 +2710,7 @@ function playableTrainers(
     if (
       !emptiesHand &&
       !canSpare(state, me, rulesFor(plan), id) &&
-      !handLostAnyway(state, me, plan)
+      !handLostAnyway(state, me, plan, id)
     ) {
       return false;
     }
@@ -3019,6 +3028,10 @@ function planRetreat(state: GameState, me: PlayerId, late = false): Action | nul
   // (Crispin, Energy Switch, a Talonflame ex found) still has the retreat, and not at all while it hits hard itself.
   // (Mega Rayquaza vs N Zoroark game 5, turn 10; vs Mega Sharpedo game 0, turn 7.)
   if (idleSwapIn && (!late || hitsFor(state, me) >= DRAWER_HIT)) return null;
+  // Nor does any deck with a key attack swap in a Pokemon that won't attack before the rest of the turn is played: the
+  // turn may still bring the key attacker its Energy, and it needs the retreat (Dragapult vs Alakazam seed 52002, turn
+  // 9: Budew went into Munkidori, then Night Stretcher made a Dragapult ex that could have dived for the last Prizes).
+  if (!late && plan.keyAttack && !attacksOnceUp(state, me, benchIndex)) return null;
   // Not ahead of the Supporter that brings the key attack this turn (Crispin): with its Energy on, the swap is
   // into the key attacker (game dpz-base 50, turn 5: Budew went into Munkidori, then Crispin gave the Benched
   // Dragapult ex its Fire and Psychic, and nothing could come up to Phantom Dive).
@@ -3158,6 +3171,46 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
         sacrifice(state, me, plan, b.pokemon) - sacrifice(state, me, plan, a.pokemon),
     );
   return front ? { type: 'Retreat', player: me, benchIndex: front.index } : null;
+}
+
+/**
+ * A key attacker they Knock Out next turn makes way for a fresh one on the Bench that attacks as well this turn and
+ * survives: the attack is the same, and the damaged one's Prizes are off the front (Dragapult misplay review,
+ * 2026-12-24: three lost games, two with the opponent on their last Prize). Only a key attacker worth 2 Prizes or more,
+ * with a retreat of 1 at most: N's Zoroark ex and Mega Kangaskhan ex stepping back measured no better.
+ */
+function freshCopy(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  const side = state.players[me];
+  const { active } = side;
+  if (!active || active.card.name !== plan.keyAttack?.pokemon) return null;
+  if (prizeValue(state, active) < 2 || retreatCostOf(state, me, active).cost > 1) return null;
+  const best = (at: GameState) =>
+    usableAttacks(at, me)
+      .map((entry) => ({
+        outcome: attackOutcome(at, me, entry),
+        damage: estimateAttackDamage(at, me, entry, 'active'),
+      }))
+      .sort((a, b) => compareOutcomes(b.outcome, a.outcome))[0];
+  const now = best(state);
+  if (!now || now.outcome.prizes >= side.prizes.length) return null;
+  // What is left to hit back once this attack has Knocked Out their Active.
+  const foe = state.players[other(me)];
+  const falls = !!foe.active && now.damage >= remainingHp(foe.active, state);
+  const reply = falls
+    ? { ...state, players: { ...state.players, [other(me)]: { ...foe, active: null } } }
+    : state;
+  const survives = (pokemon: PokemonInPlay) =>
+    threatNextTurn(reply, me, pokemon) < remainingHp(pokemon, state);
+  if (survives(active)) return null;
+  for (const [benchIndex, pokemon] of side.bench.entries()) {
+    if (pokemon.card.name !== active.card.name || !survives(pokemon)) continue;
+    if (retreatUnavailableReason(state, me, benchIndex) !== null) continue;
+    const retreat: Action = { type: 'Retreat', player: me, benchIndex };
+    const up = applyAction(state, payRetreat(state, retreat));
+    const then = up === state ? undefined : best(up);
+    if (then && compareOutcomes(then.outcome, now.outcome) >= 0) return retreat;
+  }
+  return null;
 }
 
 /** On the way to an attacker that isn't in play yet (Chikorita before the first Meganium). */
@@ -3468,16 +3521,27 @@ export function payRetreat(state: GameState, action: Action & { type: 'Retreat' 
   if (cost <= 0) return action;
   // (An Energy the deck's key attack needs goes last: a Fire or Psychic paid is a Phantom Dive short.)
   const plan = planFor(state, action.player);
-  const rank = (cardId: string) => {
-    // One the plan keeps on this Pokemon (Darkness on Munkidori, for Adrena-Brain) goes after any other.
-    if (keptFor(plan, cardId, active.card.id)) return 6;
+  // One the plan keeps on this Pokemon (Darkness on Munkidori, for Adrena-Brain) goes after any other, but only as many
+  // as it asks for: a Psychic paid with two Darkness on it (Dragapult vs Mega Excadrill seed 52000, turn 9).
+  const keeps = new Set<number>();
+  for (const rule of reservations(plan)) {
+    if (!matches(plan!, rule.to, active.card.id)) continue;
+    active.energyCards
+      .map((id, index) => ({ id, index }))
+      .filter(({ id }) => matches(plan!, rule.card!, id))
+      .slice(0, rule.upTo ?? active.energyCards.length)
+      .forEach(({ index }) => keeps.add(index));
+  }
+  const rank = (index: number) => {
+    const cardId = active.energyCards[index];
+    if (keeps.has(index)) return 6;
     const key = isKeyEnergy(plan, cardId) ? 3 : 0;
     if (!isBasicEnergy(cardId)) return key + 2;
     return key + (isBasicEnergyOfType(cardId, 'Psychic') ? 0 : 1);
   };
   const order = active.energyCards
     .map((_, index) => index)
-    .sort((a, b) => rank(active.energyCards[a]) - rank(active.energyCards[b]) || a - b);
+    .sort((a, b) => rank(a) - rank(b) || a - b);
   const chosen: number[] = [];
   let total = 0;
   for (const index of order) {
@@ -4114,6 +4178,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   const dry = plan ? drawsOut(state, me) : null;
   if (dry) return because('attack without drawing the deck out (drawsOut)', beforeLeaving(state, me, dry));
+
+  const fresh = plan ? freshCopy(state, me, plan) : null;
+  if (fresh) return because('a fresh copy makes the same attack (freshCopy)', beforeLeaving(state, me, fresh));
 
   // (Hiding first: it goes behind a 1-Prize Pokemon, where the drawer might step aside for a 2-Prize one.)
   const hide = plan ? hideDamaged(state, me, plan) : null;
