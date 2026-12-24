@@ -68,6 +68,11 @@ const ENERGY = [TELEPATHIC, PSYCHIC, LEGACY];
 const ANCHOR = 4;
 const SPIN = 6;
 
+const EVOLVES_FROM: Record<string, string | undefined> = {
+  [BANETTE]: SHUPPET,
+  [SINISTCHA]: POLTCHAGEIST,
+};
+
 const nameOf = (id: string): string => CARD_DB[id].name;
 const sneaks = (id: string): boolean =>
   !!CARD_DB[id].abilities?.some((ability) => ability.name === "Hide 'n' Sneak");
@@ -141,7 +146,8 @@ class Board {
   get stuck(): boolean {
     const { active } = this.side;
     if (!active || this.inPlay(LATIAS) > 0 || !isBasicPokemon(active.card)) return false;
-    if (active.card.name === DHELMISE) return false;
+    // (The owner named Shuppet and Bloodmoon Ursaluna ex. A Dunsparce leaves by Run Away Draw.)
+    if (![SHUPPET, URSALUNA].includes(active.card.name)) return false;
     return retreatCostOf(this.state, this.me, active).cost > 0;
   }
 
@@ -153,8 +159,18 @@ class Board {
     ).length;
   }
 
+  /** Nothing in hand draws: the Dunsparce line is the way on. */
+  get dry(): boolean {
+    return this.inHand(GWYNN, EXPLORER, LILLIES, POKEGEAR) === 0;
+  }
+
   get mayDraw(): boolean {
     return this.side.deck.length > 7;
+  }
+
+  /** They win next turn unless something is drawn. */
+  get lost(): boolean {
+    return this.theirs.prizes.length === 1 && this.side.deck.length > 0;
   }
 }
 
@@ -180,7 +196,8 @@ function worth(board: Board, name: string, have: number): number {
   switch (name) {
     case DHELMISE: {
       const all = board.inPlay(DHELMISE) + have;
-      return [95, 70, 40, 15][all] ?? 5;
+      // (Without one there is nothing to attack with: worth any two cards.)
+      return [125, 70, 40, 15][all] ?? 5;
     }
     case TELEPATHIC:
     case PSYCHIC:
@@ -193,19 +210,24 @@ function worth(board: Board, name: string, have: number): number {
     case POLTCHAGEIST:
     case BANETTE:
     case SINISTCHA: {
-      const from = CARD_DB_BASE[name];
+      const from = EVOLVES_FROM[name];
       const line = from ? board.inPlay(from) > have : false;
       if (name === BANETTE && line && board.count < ANCHOR) return 48;
-      const spinning = board.count >= SPIN - 1 && board.inPlay(SINISTCHA) === 0;
+      const spinning = board.count >= SPIN - 2 && board.inPlay(SINISTCHA) === 0;
       if (name === SINISTCHA && line && spinning) return 30 + Math.min(50, spinWorth(board) / 3);
       if (name === POLTCHAGEIST && spinning && have === 0 && board.inPlay(name) === 0) return 28;
       if (side.bench.length === 0 && !from && have === 0) return 50;
       return board.count < ANCHOR ? 4 : board.count < SPIN ? 8 : 12;
     }
     case DUNSPARCE:
-      return board.inPlay(DUNSPARCE, DUDUNSPARCE, DUDUNSPARCE_EX) + have === 0 ? 42 : 9;
+      if (board.inPlay(DUNSPARCE, DUDUNSPARCE, DUDUNSPARCE_EX) + have > 0) return 9;
+      return 42 + (board.dry ? 20 : 0) + (board.inHand(DUDUNSPARCE) > 0 ? 10 : 0);
     case DUDUNSPARCE:
-      return board.inPlay(DUNSPARCE) > have ? 52 : have === 0 ? 22 : 7;
+      return board.inPlay(DUNSPARCE) > have
+        ? 52 + (side.hand.length <= 3 ? 20 : 0) + (board.dry ? 20 : 0)
+        : have === 0
+          ? 22
+          : 7;
     case DUDUNSPARCE_EX:
       if (have > 0 || board.inPlay(DUDUNSPARCE_EX) > 0) return 5;
       if (board.theirEx < 4) return 10;
@@ -239,11 +261,6 @@ function worth(board: Board, name: string, have: number): number {
   }
 }
 
-const CARD_DB_BASE: Record<string, string | undefined> = {
-  [BANETTE]: SHUPPET,
-  [SINISTCHA]: POLTCHAGEIST,
-};
-
 /** The cards of the hand with what each is worth keeping, a second copy judged after the first. */
 function keeping(board: Board, hand: string[]): { id: string; index: number; value: number }[] {
   const seen = new Map<string, number>();
@@ -254,7 +271,7 @@ function keeping(board: Board, hand: string[]): { id: string; index: number; val
     seen.set(key, have + 1);
     if (id === BLANK) return { id, index, value: 30 };
     // (`worth` counts the Energy in hand itself.)
-    const value = ENERGY.includes(name) ? [90, 55, 30][have] ?? 20 : worth(board, name, have);
+    const value = ENERGY.includes(name) ? ([90, 55, 30][have] ?? 20) : worth(board, name, have);
     return { id, index, value };
   });
 }
@@ -267,6 +284,14 @@ function discardCost(board: Board, played?: string): number {
     .map((entry) => entry.value)
     .sort((a, b) => a - b);
   return values.length < 2 ? Infinity : values[0] + values[1];
+}
+
+/** What putting this many more Hide 'n' Sneak Pokemon into the discard pile is worth. */
+function fillWorth(board: Board, added: number): number {
+  let value = 0;
+  for (let count = board.count + 1; count <= board.count + added; count += 1)
+    value += count < ANCHOR ? 14 : count === ANCHOR ? 35 : count <= SPIN ? 6 : 0;
+  return value;
 }
 
 /** The hand cards a discard gives up: the least worth keeping. */
@@ -303,9 +328,17 @@ function exposure(root: Root, state: GameState, pokemon: PokemonInPlay): number 
     threat = threatNextTurn(state, root.me, pokemon);
     root.threats.set(key, threat);
   }
-  if (threat < remainingHp(pokemon, state)) return 0;
   const left = state.players[other(root.me)].prizes.length;
-  return prizes >= left ? 500 : 22 * prizes;
+  const hp = remainingHp(pokemon, state);
+  // (They may find more than is on the board: a Pokemon ex in front is never quite safe.)
+  if (threat < hp) {
+    const share = 0.5 * (0.4 + (0.6 * threat) / hp);
+    return prizes > 1 ? (prizes >= left ? 100 : 22 * prizes) * share : 0;
+  }
+  if (prizes >= left) return 500;
+  const count = state.players[root.me].discard.filter(sneaks).length;
+  const filled = count < ANCHOR && sneaks(pokemon.card.id) ? 12 : 0;
+  return 22 * prizes + 12 * pokemon.energyCards.length - filled;
 }
 
 interface Root {
@@ -442,16 +475,18 @@ function attackNow(root: Root, state: GameState): Turn {
 /** What this Energy on this Pokemon gives up: Telepathic's search on a Pokemon it doesn't work for. */
 function energyCost(state: GameState, me: PlayerId, cardId: string, onto: PokemonInPlay): number {
   const name = nameOf(cardId);
+  // Seven Energy in the deck: one on a Pokemon that only scratches is one attack of Dhelmise's less.
+  const wasted = [DHELMISE, BANETTE, URSALUNA, DUDUNSPARCE_EX].includes(onto.card.name) ? 0 : 14;
   if (name === TELEPATHIC) {
     const side = state.players[me];
     const finds =
       onto.card.type === 'Psychic' &&
       side.bench.length < side.benchLimit &&
       side.deck.some((id) => nameOf(id) === DHELMISE);
-    return finds ? 0 : 5;
+    return finds ? 0 : 5 + wasted;
   }
-  if (name === LEGACY) return onto.card.name === DHELMISE ? 1 : 4;
-  return 2;
+  if (name === LEGACY) return onto.card.name === DHELMISE ? 1 : 4 + wasted;
+  return 2 + wasted;
 }
 
 const cheapest = (pokemon: PokemonInPlay, cost: number): number[] =>
@@ -504,16 +539,23 @@ const keyOf = (state: GameState, me: PlayerId): string => {
   ].join('|');
 };
 
+/** The position with blanks for the cards that weren't in this hand before. */
+function unseen(before: string[], state: GameState, me: PlayerId): GameState {
+  const next = cloneState(state);
+  const known = before.slice();
+  next.players[me].hand = next.players[me].hand.map((id) => {
+    const at = known.indexOf(id);
+    if (at < 0) return BLANK;
+    known.splice(at, 1);
+    return id;
+  });
+  return next;
+}
+
 /** What a move leads to once its own questions are answered; cards drawn by it are blanks. */
-function settle(
-  root: Root,
-  state: GameState,
-  action: Action,
-  find?: string[],
-): GameState | null {
+function settle(root: Root, state: GameState, action: Action, find?: string[]): GameState | null {
   const { me } = root;
   const handBefore = state.players[me].hand;
-  const deckBefore = state.players[me].deck;
   let next = applyAction(state, action);
   if (next === state) return null;
   for (let guard = 0; guard < 4 && (next.pendingChoice || next.pendingSearch); guard += 1) {
@@ -555,23 +597,15 @@ function settle(
     action.type === 'UseStadium' ||
     action.type === 'UseAbility' ||
     (action.type === 'UseTrainer' && nameOf(action.cardId) === GWYNN);
-  if (drew) {
-    next = cloneState(next);
-    const hand = next.players[me].hand;
-    const known = handBefore.slice();
-    next.players[me].hand = hand.map((id) => {
-      const at = known.indexOf(id);
-      if (at < 0) return BLANK;
-      known.splice(at, 1);
-      return id;
-    });
-    if (deckBefore.length === next.players[me].deck.length) return next;
-  }
+  if (drew) next = unseen(handBefore, next, me);
   return next;
 }
 
 /** Moves with a known result that can lead to a better attack this turn, with what each costs. */
-function enablers(root: Root, state: GameState): { next: GameState; steps: Action[]; cost: number }[] {
+function enablers(
+  root: Root,
+  state: GameState,
+): { next: GameState; steps: Action[]; cost: number }[] {
   const { me } = root;
   const board = new Board(state, me);
   const { side } = board;
@@ -592,10 +626,7 @@ function enablers(root: Root, state: GameState): { next: GameState; steps: Actio
     const name = nameOf(cardId);
     const card = CARD_DB[cardId];
     if (isBasicPokemon(card)) {
-      if (
-        (wanted.includes(name)) &&
-        canPlayBasicToBench(state, me, cardId)
-      )
+      if (wanted.includes(name) && canPlayBasicToBench(state, me, cardId))
         add({ type: 'PlayBasicToBench', player: me, cardId }, 1 + exposed(name));
       continue;
     }
@@ -605,10 +636,7 @@ function enablers(root: Root, state: GameState): { next: GameState; steps: Actio
         const key = `${pokemon.energyCards.length}|${spot === 'active'}`;
         if (done.has(key) || !canEvolve(state, me, cardId, spot)) continue;
         done.add(key);
-        add(
-          { type: 'Evolve', player: me, cardId, target: spot },
-          name === DUDUNSPARCE_EX ? 14 : 2,
-        );
+        add({ type: 'Evolve', player: me, cardId, target: spot }, name === DUDUNSPARCE_EX ? 14 : 2);
       }
       continue;
     }
@@ -623,8 +651,7 @@ function enablers(root: Root, state: GameState): { next: GameState; steps: Actio
         ...wanted.filter((n) => !board.held(n)),
         ...evolutions.filter((n) => !board.held(n)),
       ])
-        if (board.inDeck(target) > 0)
-          add({ type: 'UseTrainer', player: me, cardId }, 6, [target]);
+        if (board.inDeck(target) > 0) add({ type: 'UseTrainer', player: me, cardId }, 6, [target]);
     } else if (name === PAD && canPlayTrainer(state, me, cardId)) {
       for (const target of [DHELMISE, ...evolutions])
         if (target !== DUDUNSPARCE_EX && !board.held(target) && board.inDeck(target) > 0)
@@ -634,7 +661,7 @@ function enablers(root: Root, state: GameState): { next: GameState; steps: Actio
         DHELMISE,
         PSYCHIC,
         ...lineup,
-        ...[BANETTE, SINISTCHA].filter((n) => board.inPlay(CARD_DB_BASE[n]!) > 0),
+        ...[BANETTE, SINISTCHA].filter((n) => board.inPlay(EVOLVES_FROM[n]!) > 0),
       ])
         if (!board.held(target) && side.discard.some((id) => nameOf(id) === target))
           add({ type: 'UseTrainer', player: me, cardId }, 8, [target]);
@@ -657,6 +684,23 @@ function enablers(root: Root, state: GameState): { next: GameState; steps: Actio
       }
     }
   }
+  // Run Away Draw takes a stuck Dudunsparce out of the Active Spot.
+  if (
+    side.active?.card.name === DUDUNSPARCE &&
+    side.bench.length > 0 &&
+    side.deck.length >= 4 &&
+    abilityUnavailableReason(state, me, 'active', 0) === null
+  ) {
+    const ability: Action = { type: 'UseAbility', player: me, target: 'active', abilityIndex: 0 };
+    const left = applyAction(state, ability);
+    if (left !== state && left.phase === 'promotion')
+      side.bench.forEach((_, benchIndex) => {
+        const promote: Action = { type: 'Promote', player: me, benchIndex };
+        const next = applyAction(left, promote);
+        if (next !== left && next.phase === 'main')
+          found.push({ next: unseen(side.hand, next, me), steps: [ability, promote], cost: 0 });
+      });
+  }
   if (
     stadiumEffectName(state) === PRISM &&
     stadiumEffectUnavailableReason(state, me) === null &&
@@ -676,11 +720,18 @@ const withCard = (state: GameState, me: PlayerId, id: string): GameState => ({
 });
 
 /** The best attack the turn can come to, over what is known: a search over `enablers`, breadth first. */
-function bestTurn(state: GameState, me: PlayerId, limit: number, threats = new Map<string, number>()) {
+function bestTurn(
+  state: GameState,
+  me: PlayerId,
+  limit: number,
+  threats = new Map<string, number>(),
+) {
   const root: Root = { me, threats, nodes: 0, limit: inRollout() ? Math.ceil(limit / 3) : limit };
   let best = attackNow(root, state);
   const seen = new Set([keyOf(state, me)]);
-  let level: { state: GameState; steps: Action[]; cost: number }[] = [{ state, steps: [], cost: 0 }];
+  let level: { state: GameState; steps: Action[]; cost: number }[] = [
+    { state, steps: [], cost: 0 },
+  ];
   for (let depth = 0; depth < 5 && level.length > 0; depth += 1) {
     const reached: typeof level & { value?: number }[] = [];
     for (const node of level) {
@@ -731,7 +782,7 @@ function benchWant(board: Board, name: string): number {
     case LATIAS:
       return board.stuck && board.theirs.prizes.length > 2 ? 60 : 0;
     case URSALUNA:
-      return board.taken >= 3 && board.theirs.prizes.length > 2 ? 30 : bare ? 5 : 0;
+      return bare ? 5 : 0;
     default:
       return bare ? 1 : 0;
   }
@@ -739,10 +790,11 @@ function benchWant(board: Board, name: string): number {
 
 /** Which Supporter helps most when none is needed for the attack. */
 function supporterScore(board: Board, name: string): number {
-  const { side, state } = board;
+  const { side } = board;
   const hand = side.hand.length - 1;
   const short = board.count < ANCHOR;
-  if (!board.mayDraw && name !== BOSS) return 0;
+  // Lillie's Determination shuffles the hand back first, so it never runs the deck out.
+  if (name === LILLIES ? side.deck.length + hand < 11 : !board.mayDraw && !board.lost) return 0;
   switch (name) {
     case GWYNN: {
       const plain = keeping(board, side.hand).filter(
@@ -750,7 +802,7 @@ function supporterScore(board: Board, name: string): number {
       );
       const cheap = plain.filter(({ value }) => value < 60);
       const count = Math.min(2, cheap.length);
-      if (count === 0 || side.deck.length < 3 * count + 4) return 0;
+      if (count === 0 || side.deck.length < 3 * count + (board.lost ? 0 : 4)) return 0;
       const filled = Math.min(2, cheap.filter(({ id }) => sneaks(id)).length);
       return 30 * count + (short ? 18 : 6) * filled;
     }
@@ -759,13 +811,20 @@ function supporterScore(board: Board, name: string): number {
       return 44 + (short ? 22 : 0);
     case LILLIES: {
       const draws = side.prizes.length === 6 ? 8 : 6;
+      // (Supporters go one a turn, so a hand full of them is worth little.)
       const kept = keeping(board, side.hand)
         .filter(({ id }) => nameOf(id) !== LILLIES)
-        .reduce((sum, { value }) => sum + Math.max(0, value - 15), 0);
-      return 11 * draws - 0.45 * kept - (hand > draws ? 10 : 0);
+        .reduce(
+          (sum, { id, value }) =>
+            sum + (CARD_DB[id].subtypes?.includes('Supporter') ? 4 : Math.max(0, value - 20)),
+          0,
+        );
+      const alone = side.bench.length === 0 && !side.hand.some((id) => isBasicPokemon(CARD_DB[id]));
+      const score = 11 * draws - 0.4 * kept - (hand > draws ? 10 : 0);
+      return Math.max(score, side.deck.length + hand > 12 ? 18 : 0) + (alone ? 60 : 0);
     }
     default:
-      return state.turnNumber ? 0 : 0;
+      return 0;
   }
 }
 
@@ -801,11 +860,16 @@ function* developments(board: Board): Generator<{ rule: string; action: Action }
     for (const { spot } of board.mine)
       if (canEvolve(state, me, dud, spot))
         yield move('evolve to draw', { type: 'Evolve', player: me, cardId: dud, target: spot });
-  if (side.deck.length > 6)
+  if (side.deck.length > 6 || (board.lost && side.deck.length > 2))
     for (const { pokemon, spot } of board.mine) {
       if (pokemon.card.name !== DUDUNSPARCE || side.bench.length === 0) continue;
       if (abilityUnavailableReason(state, me, spot, 0) === null)
-        yield move('Run Away Draw', { type: 'UseAbility', player: me, target: spot, abilityIndex: 0 });
+        yield move('Run Away Draw', {
+          type: 'UseAbility',
+          player: me,
+          target: spot,
+          abilityIndex: 0,
+        });
     }
 
   const basics = [...new Set(side.hand)]
@@ -843,8 +907,10 @@ function* developments(board: Board): Generator<{ rule: string; action: Action }
       side.deck.filter((id) => CARD_DB[id].supertype === 'Pokemon'),
     );
     const cost = discardCost(board, ball);
-    const fills = short ? 14 * Math.min(2, fodder) : 0;
-    if (want && want.value + fills > cost + 40) yield move('Ultra Ball', play(ball));
+    const fills = fillWorth(board, Math.min(2, fodder));
+    // (With no Supporter to play, it is the way out of a bad hand.)
+    const spare = best && best.score >= 50 ? 40 : 15;
+    if (want && want.value + fills > cost + spare) yield move('Ultra Ball', play(ball));
   }
   const stretcher = board.held(STRETCHER);
   if (stretcher && canPlayTrainer(state, me, stretcher)) {
@@ -858,7 +924,7 @@ function* developments(board: Board): Generator<{ rule: string; action: Action }
     stadiumEffectUnavailableReason(state, me) === null &&
     side.deck.length > 6;
   const toll = discardCost(board);
-  const limit = short ? 34 : board.count < SPIN ? 26 : 18;
+  const limit = (short ? 34 : board.count < SPIN ? 26 : 18) + 0;
   if (tolls && toll <= limit && !(best?.name === GWYNN && fodder < 4))
     yield move('Prism Tower: discard 2, draw 1', { type: 'UseStadium', player: me });
   if (!state.turnFlags.supporterPlayed && (!best || best.score < 50) && state.turnNumber > 1) {
@@ -874,8 +940,6 @@ function* developments(board: Board): Generator<{ rule: string; action: Action }
   }
   if (best) yield move(best.name, play(best.id));
 
-  for (const { id } of basics)
-    yield move('bench', { type: 'PlayBasicToBench', player: me, cardId: id });
   for (const evolution of [BANETTE, SINISTCHA]) {
     const cardId = board.held(evolution);
     if (!cardId || (evolution === BANETTE ? board.count >= ANCHOR : board.count < SPIN)) continue;
@@ -885,6 +949,8 @@ function* developments(board: Board): Generator<{ rule: string; action: Action }
   }
   const attach = spareEnergy(board);
   if (attach) yield move('Energy for the next attacker', attach);
+  for (const { id } of basics)
+    yield move('bench', { type: 'PlayBasicToBench', player: me, cardId: id });
 }
 
 /** What Night Stretcher would take back: never a Hide 'n' Sneak Pokemon the attacks still count on. */
@@ -962,9 +1028,7 @@ function developed(root: Root, state: GameState, action: Action): GameState | nu
     if (name === ULTRA_BALL) {
       const board = new Board(state, me);
       const [target] = [
-        ...new Set(
-          board.side.deck.filter((id) => CARD_DB[id].supertype === 'Pokemon').map(nameOf),
-        ),
+        ...new Set(board.side.deck.filter((id) => CARD_DB[id].supertype === 'Pokemon').map(nameOf)),
       ].sort((a, b) => worth(board, b, board.inHand(b)) - worth(board, a, board.inHand(a)));
       return target ? settle(root, state, action, [target]) : null;
     }
@@ -991,14 +1055,17 @@ export function sneakStep(state: GameState, me: PlayerId): Action {
   const threats = new Map<string, number>();
   const board = new Board(state, me);
   const plan = bestTurn(state, me, LIMIT, threats);
-  note(() => `sneak: ${board.count} in the discard pile, best ${plan.value.toFixed(0)} (${plan.text})`);
+  note(
+    () => `sneak: ${board.count} in the discard pile, best ${plan.value.toFixed(0)} (${plan.text})`,
+  );
   const root: Root = { me, threats, nodes: 0, limit: 0 };
   if (plan.value < 5000)
     for (const { rule, action } of developments(board)) {
       if (action.type === 'UseAbility' && action.target === 'active') {
         // The Active leaves: whoever comes up must do at least as well.
-        const next = applyAction(state, action);
-        if (next === state) continue;
+        const left = applyAction(state, action);
+        if (left === state) continue;
+        const next = unseen(board.side.hand, left, me);
         const value = Math.max(
           ...next.players[me].bench.map((_, index) => promoted(next, me, index, threats, true)),
         );
@@ -1012,7 +1079,8 @@ export function sneakStep(state: GameState, me: PlayerId): Action {
       return because(`sneak: ${rule}`, action);
     }
   const [step] = plan.steps;
-  if (step) return because(`sneak: ${step.type === 'Attack' ? 'attack' : 'toward the attack'}`, step);
+  if (step)
+    return because(`sneak: ${step.type === 'Attack' ? 'attack' : 'toward the attack'}`, step);
   return because('sneak: end the turn', { type: 'EndTurn', player: me } as Action);
 }
 
@@ -1090,14 +1158,19 @@ export function sneakSearch(state: GameState, me: PlayerId): Action | null {
       side.hand.filter(sneaks).length < 2 &&
       !state.turnFlags.supporterPlayed &&
       !!board.held(GWYNN);
-    return feeds && search.source === PAD ? value + 40 : value;
+    if (feeds && search.source === PAD) return value + 40;
+    // Explorer's Guidance discards what it doesn't take.
+    if (search.source === EXPLORER && sneaks(cardId))
+      return value - fillWorth(board, 1) - (board.count < ANCHOR ? 15 : 0);
+    return value;
   };
   // Puppet Pull's search ends the turn: only what the card is worth later counts. The rest may make this turn's attack.
   const during = !search.then && state.phase === 'main' && search.source !== 'Puppet Pull';
   const reaches = (picks: number[]): number => {
     if (!during) return 0;
     const next = applyAction(state, { type: 'ResolveSearch', player: me, picks });
-    if (next === state || next.pendingSearch || next.pendingChoice || next.phase !== 'main') return 0;
+    if (next === state || next.pendingSearch || next.pendingChoice || next.phase !== 'main')
+      return 0;
     return bestTurn(next, me, 24, threats).value;
   };
   const byName = [...new Map(choices.map((c) => [nameOf(c.cardId), c])).values()]
@@ -1114,7 +1187,12 @@ export function sneakSearch(state: GameState, me: PlayerId): Action | null {
       if (choices.find((c) => c.index !== first.index && c.cardId === second.cardId) !== second)
         continue;
       const value = worthOf(second.cardId, [first.index]);
-      if (benching && value <= 0 && nameOf(second.cardId) !== LATIAS && !(nameOf(second.cardId) === CLEFAIRY && board.dragons))
+      if (
+        benching &&
+        value <= 0 &&
+        nameOf(second.cardId) !== LATIAS &&
+        !(nameOf(second.cardId) === CLEFAIRY && board.dragons)
+      )
         continue;
       sets.push({ picks: [first.index, second.index], value: first.value + value });
     }
@@ -1128,7 +1206,10 @@ export function sneakSearch(state: GameState, me: PlayerId): Action | null {
     () =>
       `search ${search.source}: ${ranked
         .slice(0, 4)
-        .map((set) => `${set.picks.map((i) => nameOf(side.deck[i])).join('+') || 'nothing'} ${set.total.toFixed(0)}`)
+        .map(
+          (set) =>
+            `${set.picks.map((i) => nameOf(side.deck[i])).join('+') || 'nothing'} ${set.total.toFixed(0)}`,
+        )
         .join(', ')}`,
   );
   return because(`sneak: search ${search.source}`, {
@@ -1139,7 +1220,11 @@ export function sneakSearch(state: GameState, me: PlayerId): Action | null {
 }
 
 /** The deck's answer to a choice, or null to leave it to the shared rules. */
-export function sneakChoice(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
+export function sneakChoice(
+  state: GameState,
+  me: PlayerId,
+  choice: PendingChoice,
+): number[] | null {
   if (['ultraBallDiscard', 'gwynnDiscard', 'prismTower'].includes(choice.handler))
     return givenUp(state, me, choice);
   if (choice.handler === 'bossOrders' || choice.source === STRETCHER) {
