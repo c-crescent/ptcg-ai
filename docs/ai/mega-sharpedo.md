@@ -18,30 +18,34 @@ The plan is `src/ai/strategy/megaSharpedo.ts`; the loop's moves are in `src/ai/f
 - **Munkidori** always leaves 1 counter on Sharpedo, or Hungry Jaws drops by 150.
 - **Crustle** takes no damage from Pokemon ex: Toxtricity with 3 Energy is the main attacker (`versusCrustle`).
 
-## Win rates, fresh seeds (seed 70000, 100 games each, look-ahead off)
+## Win rates, fresh seeds (look-ahead off)
 
-About ±4 to ±5 points each. Average 49.5%: 53.8% going first, 45.2% going second (850 games each, about ±2.4 on the difference).
-The bot chooses to go first.
+3600 games with the misplay fixes: seeds 80000 and 90000, 100 games each per opponent (Dhelmise and Starmie Froslass only 90000).
+About ±3.5 points for 200 games, ±5 for 100. Average 47.5%: 53.4% going first, 41.6% going second. The two batches
+differ a lot over the same 17 decks, 49.7% and 44.9%; the merge of main between them (`idleEnergy.ts`) is not why: -0.2 ± 0.4 on the
+same deals. The first version won 49.5% on seed 70000. The bot chooses to go first.
 
-| Opponent | Win rate | First | Second |
-|---|---|---|---|
-| Mega Garchomp Z | 90 | 96 | 84 |
-| N Zoroark | 74 | 74 | 74 |
-| Mega Rayquaza | 72 | 70 | 74 |
-| Alakazam Dudunsparce | 67 | 64 | 70 |
-| Basic Box | 61 | 68 | 54 |
-| Mega Lopunny | 60 | 72 | 48 |
-| Slowking | 58 | 66 | 50 |
-| Ethan's Typhlosion | 52 | 58 | 46 |
-| Rocket's Honchkrow | 51 | 60 | 42 |
-| Dragapult | 44 | 46 | 42 |
-| Festival Lead | 36 | 52 | 20 |
-| Crustle | 36 | 44 | 28 |
-| Mega Lucario | 35 | 36 | 34 |
-| Mega Excadrill | 34 | 38 | 30 |
-| Cynthia's Garchomp | 34 | 36 | 32 |
-| Hydrapple Meganium | 22 | 26 | 18 |
-| Mega Venusaur | 15 | 8 | 22 |
+| Opponent | Games | Win rate | First | Second |
+|---|---|---|---|---|
+| Mega Garchomp Z | 200 | 87 | 89 | 85 |
+| Mega Rayquaza | 200 | 72 | 76 | 67 |
+| N Zoroark | 200 | 65 | 70 | 60 |
+| Alakazam Dudunsparce | 200 | 65 | 68 | 61 |
+| Basic Box | 200 | 64 | 71 | 56 |
+| Slowking | 200 | 59 | 69 | 49 |
+| Dhelmise | 100 | 56 | 64 | 48 |
+| Mega Lopunny | 200 | 53 | 62 | 44 |
+| Ethan's Typhlosion | 200 | 53 | 67 | 38 |
+| Starmie Froslass | 100 | 45 | 46 | 44 |
+| Rocket's Honchkrow | 200 | 43 | 52 | 34 |
+| Mega Lucario | 200 | 42 | 49 | 35 |
+| Dragapult | 200 | 40 | 50 | 29 |
+| Cynthia's Garchomp | 200 | 36 | 38 | 34 |
+| Mega Excadrill | 200 | 33 | 36 | 29 |
+| Crustle | 200 | 32 | 35 | 28 |
+| Festival Lead | 200 | 30 | 37 | 22 |
+| Hydrapple Meganium | 200 | 21 | 24 | 18 |
+| Mega Venusaur | 200 | 14 | 13 | 14 |
 
 A placeholder plan (the shared rules with only a board and attackers, 40 games each) won 22.5% against Dragapult, 32.5 Mega Excadrill,
 20 Mega Lucario, 7.5 Crustle, 5 Hydrapple Meganium and 30 Rocket's Honchkrow.
@@ -81,12 +85,23 @@ Second round (seed 30000; with nothing switched on, 53.5%):
 | Munkidori's Energy before Sharpedo's second against 320 to 340 HP | +0.9 | no: within the error |
 | Watchtower down when 2 are in hand | +0.6 | no: within the error |
 
+Misplays found by scanning the 1700 games of seed 70000 (paired against the first version, 1700 games, the same deals):
+
+| Idea | Effect | Kept |
+|---|---|---|
+| Adrena-Brain never takes the last counter off Sharpedo or Carvanha: when Sharpedo was the only damaged Pokemon its counter went, and Hungry Jaws did 120, not 270, after a Boss's Orders | +0.7 ± 0.3; Boss's Orders without a Prize 21 to 11 | yes |
+| Unfair Stamp only into a hand of 4 or more, or when our own new hand is better | 0.0 ± 0.2; stamps into 3 or fewer 41 to 6 | yes |
+| Both, on new deals (seed 80000) | +0.1 ± 0.3 | yes: correct plays, no loss |
+| The turn's Energy pays the retreat of a stuck Active when a charged Sharpedo waits and Chains can't bring it up | -0.1 ± 0.2 | no |
+| The same, also half of Toxtricity's 2, and no evolving an Active Toxel first | -0.2 ± 0.2 | no |
+
+The other Boss's Orders without a Prize are meant: a first hit on a Mega that falls next turn, or a stall for a lone Active. Unfair
+Stamp after Lillie's Determination is right too: Lillie's drew it, and their hand was usually 6 to 11 cards.
+
 ## Known weak spots
 
 - Mega Venusaur and Hydrapple Meganium: Grass attackers hit Mega Sharpedo ex's Weakness for a one-hit Knock Out, 3 Prizes at a time.
 - Mega Excadrill and Mega Lucario have 340 HP, which takes Hungry Jaws, Binding Mochi and Munkidori together. Mega Excadrill also
   takes the benched Pecharunt ex and Fezandipiti ex with Boss's Orders.
-- Festival Lead: 52% going first, 20% going second.
-- Seen in lost games, not fixed: Boss's Orders spent with no Prize, and Unfair Stamp played after Lillie's Determination drew 8.
 - Only Crustle has rules of its own; the other matchups use the shared targeting.
 - Not measured with the reply look-ahead that live games use.
