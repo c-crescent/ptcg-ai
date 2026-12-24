@@ -30,6 +30,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   basicBox,
   garchomp,
   crustle,
+  { deck: 'Dhelmise', board: [], attackers: { main: [], secondary: [] } },
   dragapult,
   festivalLead,
   ethansTyphlosion,
