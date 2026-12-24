@@ -48,6 +48,7 @@ import { attackOutcome } from './outcome';
 import { keptForStack, switchUnstick } from './seek';
 import { ATTACK_EFFECTS, estimateAttackDamage } from '../engine/effects';
 import {
+  movableCounters,
   attackerEnergy,
   attackerRank,
   boardRecovery,
@@ -1066,7 +1067,7 @@ export function planPicks(
   }
   if (choice.handler === 'discardToHand') return recoverPick(state, me, plan, choice);
   if (choice.handler === 'adrenaTarget') return adrenaPick(state, me, plan, choice);
-  if (choice.handler === 'adrenaSource') return adrenaSourcePick(state, me, choice);
+  if (choice.handler === 'adrenaSource') return adrenaSourcePick(state, me, plan, choice);
   if (
     choice.handler === 'attachFromDiscard' &&
     (choice.source === 'Wondrous Patch' || choice.source === "N's PP Up")
@@ -1409,6 +1410,11 @@ function adrenaPick(
 ): number[] | null {
   const left = Number(choice.data?.left ?? 0);
   if (left <= 0) return null;
+  if (choice.min === 0) {
+    const from = choice.data?.slot as 'active' | number;
+    const source = from === 'active' ? state.players[me].active : state.players[me].bench[from];
+    if (source && movableCounters(plan, source) === 0) return []; // Done
+  }
   if (choice.options.length === 1) return [0]; // the Pokemon the first counter went to
   const withSnipe = counterForSnipe(state, me, choice, left);
   if (withSnipe !== null) return [withSnipe];
@@ -1448,13 +1454,18 @@ function adrenaPick(
  * Where Adrena-Brain takes its counters from: the Pokemon worth most to save (its Prizes, then an attacker),
  * then the most damaged.
  */
-function adrenaSourcePick(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
+function adrenaSourcePick(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  choice: PendingChoice,
+): number[] | null {
   const scored = choice.options.flatMap((option, index) => {
     if (option.kind !== 'pokemon') return [];
     const side = state.players[me];
     const pokemon = option.slot === 'active' ? side.active : side.bench[option.slot];
     if (!pokemon) return [];
-    const counters = Math.min(3, pokemon.damageCounters);
+    const counters = movableCounters(plan, pokemon);
     const left = remainingHp(pokemon, state);
     const falls = left <= 30 ? 1 : 0;
     // Saved: the opponent could Knock it Out next turn now, and not once these counters are moved off it.
@@ -1464,6 +1475,7 @@ function adrenaSourcePick(state: GameState, me: PlayerId, choice: PendingChoice)
       {
         index,
         key: [
+          Number(counters > 0),
           saved * (pokemon.card.prizeValue ?? 1),
           falls * (pokemon.card.prizeValue ?? 1),
           counters,

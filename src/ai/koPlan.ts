@@ -17,7 +17,7 @@ import { abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { cloneState } from '../engine/clone';
 import { attackOutcome, compareOutcomes } from './outcome';
-import { isLateGame, lastingFirst, planFor, preEvolutions, reservations, rulesFor } from './plan';
+import { attackerRank, isLateGame, lastingFirst, movableCounters, planFor, preEvolutions, reservations, rulesFor } from './plan';
 import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
 import { purposesOf, usableAttacks, withAttachment } from './situation';
@@ -733,6 +733,7 @@ function positions(
     .flatMap((p) => flamed(p, me))
     .flatMap((p) => ripened(p, me))
     .flatMap((p) => danced(p, me))
+    .flatMap((p) => surged(p, me))
     .flatMap((p) => switched(p, me))
     .flatMap((position) => {
       const janine = find(position.state.players[me].hand, "Janine's Secret Art");
@@ -921,8 +922,62 @@ function positions(
     // Thunder's lock, which ends when the Pokemon goes to the Bench.
     // (Chains needs no retreat first: Energy put on the Bench can come up by it alone.)
     const from = found.includes(position) ? found : [position, ...found];
-    return [...found, ...from.flatMap((reached) => chained(reached, me))];
+    // (A Pokemon that has just stepped back is charged by Sinister Surge on the Bench before Chains brings it up again.)
+    const left = at.players[me].active?.instanceId;
+    const charged = from.flatMap((reached) =>
+      reached.state.players[me].active?.instanceId === left ? [reached] : surged(reached, me, left),
+    );
+    return [...found, ...charged.flatMap((reached) => chained(reached, me))];
   });
+}
+
+/**
+ * This position, and each Benched attacker Toxtricity's Sinister Surge can charge from the deck (once with each
+ * Toxtricity, on the same one), to come up and attack. `only`: just that Pokemon.
+ */
+function surged<T extends Position>(position: T, me: PlayerId, only?: string): T[] {
+  const plan = planFor(position.state, me);
+  if (!plan?.finderLoop) return [position];
+  const found = [position];
+  position.state.players[me].bench.forEach((target, slot) => {
+    if (only !== undefined && target.instanceId !== only) return;
+    if (only === undefined && typeof position.charged === 'number' && position.charged !== slot) return;
+    if (attackerRank(plan, target.card.name) === null) return;
+    let { state } = position;
+    const steps = [...position.steps];
+    for (const from of spots(state, me)) {
+      const side = state.players[me];
+      const index =
+        (from === 'active' ? side.active : side.bench[from])?.card.abilities?.findIndex(
+          (a) => a.name === 'Sinister Surge',
+        ) ?? -1;
+      if (index < 0 || abilityUnavailableReason(state, me, from, index) !== null) continue;
+      const use: Action = { type: 'UseAbility', player: me, target: from, abilityIndex: index };
+      const asked = after(state, use);
+      if (!asked?.pendingSearch) continue;
+      const take: Action = {
+        type: 'ResolveSearch',
+        player: me,
+        picks: firstPicks(asked, asked.pendingSearch),
+      };
+      const holding = after(asked, take);
+      if (!holding?.pendingAttach) continue;
+      const attach: Action = { type: 'ResolveAttach', player: me, card: 0, target: slot };
+      const next = after(holding, attach);
+      if (!next || next.pendingAttach || next.pendingChoice || next.pendingSearch) continue;
+      if (next.phase !== 'main' || next.players[me].bench[slot]?.instanceId !== target.instanceId) break;
+      state = next;
+      steps.push(use, take, attach);
+      found.push({
+        ...position,
+        state,
+        steps: [...steps],
+        cost: position.cost + 0.05 * (steps.length - position.steps.length),
+        charged: only === undefined ? slot : position.charged,
+      });
+    }
+  });
+  return found;
 }
 
 const hasChains = (cardId: string) =>
@@ -1607,15 +1662,26 @@ function adrenaOnActive(state: GameState, me: PlayerId, use: Action): GameState 
   const asked = after(state, use);
   if (!asked?.pendingChoice) return null;
   const side = asked.players[me];
-  const sources = asked.pendingChoice.options;
-  const damage = (o: (typeof sources)[number]) =>
-    o.kind === 'pokemon'
-      ? ((o.slot === 'active' ? side.active : side.bench[o.slot])?.damageCounters ?? 0)
-      : -1;
+  const plan = planFor(state, me);
+  const { handler, options, data } = asked.pendingChoice;
+  const at = (slot: 'active' | number) => (slot === 'active' ? side.active : side.bench[slot]);
   let next: GameState | null = asked;
-  const source = sources.reduce((best, o, i) => (damage(o) > damage(sources[best]) ? i : best), 0);
-  next = after(next, { type: 'ResolveChoice', player: me, picks: [source] });
-  for (let moved = 0; next?.pendingChoice && moved < 3; moved += 1) {
+  // (With one damaged Pokemon the source is not asked for.)
+  let from = handler === 'adrenaTarget' ? at(data?.slot as 'active' | number) : null;
+  if (handler === 'adrenaSource') {
+    // By what it can move, then the most damaged.
+    const damage = (o: (typeof options)[number]) => {
+      const pokemon = o.kind === 'pokemon' ? at(o.slot) : null;
+      return pokemon ? movableCounters(plan, pokemon) * 100 + pokemon.damageCounters : -1;
+    };
+    const source = options.reduce((best, o, i) => (damage(o) > damage(options[best]) ? i : best), 0);
+    const option = options[source];
+    from = option?.kind === 'pokemon' ? at(option.slot) : null;
+    next = after(next, { type: 'ResolveChoice', player: me, picks: [source] });
+  }
+  const most = from ? movableCounters(plan, from) : 0;
+  if (most === 0) return null;
+  for (let moved = 0; next?.pendingChoice && moved < most; moved += 1) {
     const onActive = next.pendingChoice.options.findIndex(
       (o) => o.kind === 'pokemon' && o.owner === other(me) && o.slot === 'active',
     );

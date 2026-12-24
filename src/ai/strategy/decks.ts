@@ -11,6 +11,7 @@ import { megaExcadrill } from './megaExcadrill';
 import { megaLopunny } from './megaLopunny';
 import { megaLucario } from './megaLucario';
 import { megaRayquaza } from './megaRayquaza';
+import { megaSharpedo } from './megaSharpedo';
 import { megaVenusaur } from './megaVenusaur';
 import { exp } from '../exp';
 import { nZoroark } from './nZoroark';
@@ -46,6 +47,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   megaLopunny,
   megaLucario,
   megaRayquaza,
+  megaSharpedo,
   megaVenusaur,
   nZoroark,
   rocketHonchkrow,
