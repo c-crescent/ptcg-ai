@@ -43,6 +43,12 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   megaLopunny,
   megaLucario,
   megaRayquaza,
+  // The bot's plan waits for the owner's review: the general strategy until then.
+  {
+    deck: 'Mega Sharpedo',
+    board: [],
+    attackers: { main: [], secondary: [] },
+  },
   megaVenusaur,
   nZoroark,
   rocketHonchkrow,
