@@ -49,7 +49,7 @@ half going first, seats alternating, fixed seeds). Not part of `npm test`. The o
 | **Round 5: optimising for Mega Lucario** (1000 games, fresh seeds 50000+; Excadrill only checked) | | | |
 | Fresh-seed baseline | 45.8 | - | (47.2 on the tuning seeds: no overfitting beyond noise) |
 | H1: walls Active while no Dragapult ex can attack, no retreating into Drakloak or an unready Dragapult ex | 42.5 | - | no: the retreat restriction cost 3.3, the promotion walls alone were neutral (45.8) |
-| F1: an attachment that gives the Active a stronger attack (Phantom Dive over Jet Headbutt) before the Darkness-to-Munkidori rule; F2: never evolve into Dudunsparce ex (`neverEvolveInto`) | 47.1 | - | yes (+1.3) |
+| F1: an attachment that gives the Active a stronger attack (Phantom Dive over Jet Headbutt) before the Darkness-to-Munkidori rule; F2: never evolve into Dudunsparce ex (since 2026-12-25 only as a last resort, `evolveLastResort`) | 47.1 | - | yes (+1.3) |
 | H2: counters value a Pokemon that evolves into a bigger threat (Riolu) one Prize more; Munkidori's counters planned with the 6 Phantom Dive still to come (Riolu and Makuhita, 80 HP, fall to 3 + 6) | 48.3 | - | yes (+1.2; Riolu KOs per won game 0.96 to 1.16) |
 | F3: evolve the Drakloak closest to Phantom Dive; F4: retreat into a Dragapult ex that can Phantom Dive over one that can't | 48.4 | - | yes (neutral, fixes seen misplays) |
 | F5: Risky Ruins only after Dragapult's own Basics are benched | 48.4 | - | no (neutral; left out) |
@@ -323,13 +323,24 @@ The owner, 2026-12-25: Phantom Dive is always better than Boss's Orders and Jet 
 | Lillie's Determination and Jet Headbutt with Crispin in hand (same game, turn 9): Crispin didn't count without a Drakloak in play | `drawerLeft`: nothing evolves, so no Drakloak is given up | `dragapult-dive-over-lillies` | yes |
 | Adrena-Brain's counters placed before Crispin, so not with Phantom Dive's 6 in mind | Crispin first (`bot.ts`): N's Zorua (70 HP) falls too, 2 Prizes on each of the three turns, not 1 | the same three puzzles | yes |
 
+The owner's answers to the open list, 2026-12-25. Dudunsparce ex is for a 2-Prize Knock Out or when nothing better is available
+(the "never" was written when few decks had the ex for Tenacious Tail). Checked on 300 games played on the old and the new build
+(12 matchups, no look-ahead): 12 played differently, all Dragapult games, and the first changed turn of each was read. Win rate not
+measured.
+
+| Misplay (seed, turn) | Cause and fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Dudunsparce ex although the plan said never (Mega Lucario and Mega Excadrill 52003, turn 6) | The Knock Out search tries every evolution in hand and never read that plan rule; only the ordinary evolution step did. Now `evolveLastResort`, and `lineWithLastResort` in `koPlan.ts` asks it: a line with it needs 2 Prizes and more than any other line, or, for 1 Prize, no other line, the draws used, Phantom Dive out of reach, and not the game lost with it. `lastResortHit` in `bot.ts`: also for a hit of 120 when nothing else attacks (once in the 300 games) | `dragapult-dive-over-dudunsparce-ex`, `dragapult-draw-before-dudunsparce-ex`, `dragapult.test.ts` | yes |
+| Crispin, then not Night Stretcher for the Fire in the discard pile (Mega Excadrill 52002, turn 9) | `keyRecovery` counted a Benched Dragapult ex only with all its Energy on, not with the turn's attachment left. `keyReach` in `keyAttack.ts` does | `dragapult-crispin-then-stretcher` | yes |
+| Recon Directive took Munkidori over Ultra Ball (N Zoroark 52000, turn 7) | `drawScore`: Ultra Ball first when its Dragapult ex dives this turn. Then two more gaps: Ultra Ball took a Drakloak instead (Mega Lopunny 3016, turn 11), or waited for spare cards until Lillie's shuffled it away (Mega Excadrill 3013, turn 8) | `dragapult-recon-ultra-ball`, `dragapult-ball-dive-over-drakloak`, `dragapult-ball-before-lillies` | yes |
+| Lillie's Determination left unplayed (mirror 52002, turn 13) | An Energy on a Benched Dragapult ex made the board count as set up, and a set-up board doesn't shuffle away 5 cards or more, attack or not. It does now with no attack this turn and no evolution in hand for the board (`idleHand` in `situation.ts`, every deck) | `dragapult-lillies-dead-hand` | yes |
+
 Seen and not fixed:
 
-- A Knock Out line evolves into Dudunsparce ex despite `neverEvolveInto` (Mega Lucario and Mega Excadrill 52003, turn 6).
-- Crispin, then Night Stretcher for the missing piece isn't found as one line (Mega Excadrill 52002, turn 9).
 - Risky Ruins before its own Basics were benched (mirror 52002, turn 2; measured neutral before, F5 above).
-- Judge shuffled away the Dragapult ex next turn needed (Alakazam 52001, turn 4). Recon Directive took Munkidori over Ultra Ball
-  (N Zoroark 52000, turn 7). Lillie's Determination left unplayed (mirror 52002, turn 13), cause unknown.
+- Judge shuffled away the Dragapult ex next turn needed (Alakazam 52001, turn 4).
+- In the mirror turn above, the Fire could have paid the damaged Active's retreat into a healthier Dragapult ex, with the opponent on
+  their last Prize. Not worked on.
 
 Suspected and dropped: gusts that take no Prize (the owner's stall rule), a dead card burnt before a shuffle (harmless), a second
 Darkness by hand on an Active Munkidori (kept on purpose, `shared-switches.md`).

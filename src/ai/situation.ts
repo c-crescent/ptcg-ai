@@ -461,6 +461,9 @@ export function trainerPriority(
         const small = player.hand.length - (inHand ? 1 : 0) <= SMALL_HAND;
         if (building) return [1];
         if (small) return [3];
+        // (Unless the turn has no attack in it and the hand holds no evolution for the board: Dragapult mirror seed 52002,
+        // turn 13, passed with Lillie's Determination among seven cards that did nothing.)
+        if (inHand && !purposes.includes('disruption') && idleHand(state, me)) return [6];
         return inHand ? [] : [6];
       }
       case 'search':
@@ -479,6 +482,15 @@ export function trainerPriority(
     }
   });
   return ranked.length > 0 ? Math.min(...ranked) : null;
+}
+
+/** No attack this turn, and nothing in the hand that evolves a Pokemon in play. */
+function idleHand(state: GameState, me: PlayerId): boolean {
+  if (usableAttacks(state, me).length > 0) return false;
+  const { active, bench, hand } = state.players[me];
+  return !hand.some((id) =>
+    [active, ...bench].some((p) => !!p && p.card.name === CARD_DB[id].evolvesFrom),
+  );
 }
 
 /** Where a gust for Energy denial ranks among the turn's Trainers. */

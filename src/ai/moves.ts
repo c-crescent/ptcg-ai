@@ -812,7 +812,8 @@ export function mayEvolve(
 ): boolean {
   const card = CARD_DB[cardId];
   if (noMoreOf(state, me, plan, card.name)) return false;
-  if (plan.neverEvolveInto?.includes(card.name)) return false;
+  // (The Knock Out search plays these, on its own terms.)
+  if (plan.evolveLastResort?.includes(card.name)) return false;
   // A `never` use rule holds the evolution too (the Knock Out search still tries it).
   const barred = (rule: NonNullable<DeckStrategy['uses']>[number]) =>
     rule.use === 'never' &&

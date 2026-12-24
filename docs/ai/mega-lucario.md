@@ -24,7 +24,7 @@ first move that differs. The starred ideas were not run on their own, so these o
 | ... only with the Energy in hand | +0.2 ± 0.5 | not run | not run | no |
 | * A search takes Lillie's Determination over a Judge wanted only as a draw (today they tie and deck order decides, or Judge wins on a small hand) | +0.4 ± 0.2 | 18 (1 / 3) | 24 (5 / 4) | no: no gain seen |
 | * Secret Box fetches Boss's Orders for a Knock Out on the Bench (mirror seed 120023 turn 10 missed one with 1 Prize left) | +0.5 ± 0.5 | about 21 (1 / 3) | about 17 (1 / 0) | no: no gain seen |
-| * Lillie's Determination shuffles a big hand away when nothing can attack and no Energy is in hand (mirror seed 120035: 3 turns passed) | 0.0, 1 play | 1 or none | 1 or none | no: hardly ever fires |
+| * Lillie's Determination shuffles a big hand away when nothing can attack and no Energy is in hand (mirror seed 120035: 3 turns passed) | 0.0, 1 play | 1 or none | 1 or none | no: hardly ever fires. (Since 2026-12-25 every deck does it, Energy or not, when no card in hand evolves the board either: `idleHand`, from a Dragapult misplay) |
 | `promoteEvolving` (existing switch) | 0.0 ± 0.0, 5 plays | not run | not run | no |
 | Spare Basics in hand don't count as filling the Bench when a search looks for a board piece | -0.7 ± 0.8 | not run | not run | no |
 | Meowth ex stays off the Bench against Fighting attackers (Weakness, 2 Prizes) | mirror only: +1.8 ± 2.1 | no play changed | not run | open: too little to tell |

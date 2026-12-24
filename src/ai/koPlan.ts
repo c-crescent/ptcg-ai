@@ -18,7 +18,8 @@ import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { cloneState } from '../engine/clone';
 import { attackOutcome, compareOutcomes } from './outcome';
 import { idleEnergy } from './idleEnergy';
-import { keyAttackOverGust } from './keyAttack';
+import { keyAttackInReach, keyAttackOverGust } from './keyAttack';
+import type { DeckStrategy } from './strategy/types';
 import { attackerRank, isLateGame, lastingFirst, movableCounters, offType, planFor, preEvolutions, reservations, rulesFor } from './plan';
 import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
@@ -1967,7 +1968,7 @@ export function bestLine(
   const key = `${me}|${heaved}|${fetching}`;
   const known = remembered.get(state)?.get(key);
   if (known !== undefined) return known;
-  const line = sameLine(state, key, () => search(state, me, heaved, fetching));
+  const line = sameLine(state, key, () => lineWithLastResort(state, me, heaved, fetching));
   remembered.set(state, (remembered.get(state) ?? new Map()).set(key, line));
   return line;
 }
@@ -2062,7 +2063,55 @@ const positionKey = (state: GameState): string =>
     name === 'card' && value && CARD_DB[value.id] === value ? value.id : value,
   );
 
-function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boolean): Line | null {
+/** Whether this move evolves into a card the plan keeps for when nothing better is there (`evolveLastResort`). */
+const isLastResort = (plan: DeckStrategy | null, step: Action): boolean =>
+  step.type === 'Evolve' && !!plan?.evolveLastResort?.includes(CARD_DB[step.cardId].name);
+
+/**
+ * The best line, without the plan's `evolveLastResort` cards first (Dudunsparce ex). The owner: one of those is worth its 2
+ * Prizes for a Knock Out of 2 Prizes or more, or when nothing better is there. So its line has to take more than the line
+ * without it, and one that takes a single Prize also waits until the draws are used, the key attack is out of reach and
+ * losing it doesn't lose the game. (vs Mega Lucario seed 52003, turn 6: it took Crispin's Energy for a 1-Prize Knock Out,
+ * with a Dragapult ex in hand that the same Crispin readied for Phantom Dive. This search never asked the plan.)
+ */
+function lineWithLastResort(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+  fetching: boolean,
+): Line | null {
+  const plan = planFor(state, me);
+  const line = search(state, me, heaved, fetching);
+  if (!plan?.evolveLastResort || line?.wins) return line;
+  const { active, bench, hand } = state.players[me];
+  const playable = hand.some(
+    (id) =>
+      plan.evolveLastResort!.includes(CARD_DB[id].name) &&
+      spots(state, me).some((target) => canEvolve(state, me, id, target)),
+  );
+  if (!playable) return line;
+  const resort = search(state, me, heaved, fetching, true);
+  if (!resort || !resort.steps.some((step) => isLastResort(plan, step))) return line;
+  if (resort.wins) return resort;
+  if (resort.prizes >= 2) return resort.prizes > (line?.prizes ?? 0) ? resort : line;
+  if (line) return line;
+  const draws = [active, ...bench].some(
+    (p, i) =>
+      p?.card.name === plan.keyAttack?.keepOne &&
+      !!p?.card.abilities?.length &&
+      abilityUnavailableReason(state, me, i === 0 ? 'active' : i - 1, 0) === null,
+  );
+  if (draws || keyAttackInReach(state, me, plan)) return null;
+  return resort.gives >= state.players[other(me)].prizes.length ? null : resort;
+}
+
+function search(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+  fetching: boolean,
+  lastResort = false,
+): Line | null {
   if (state.phase !== 'main' || state.turn !== me || state.turnNumber === 1) return null;
   const clear = {
     ...state,
@@ -2111,7 +2160,10 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
   let plain = 0; // the most without gusting
   const gusting: Line[] = [];
   const switching: Line[] = []; // Team Rocket's Giovanni: our switch and the gust in one card
-  for (const position of withEmptiedHand(positions(clear, me, heaved), me)) {
+  const starts = positions(clear, me, heaved).filter(
+    (position) => lastResort || !position.steps.some((step) => isLastResort(plan, step)),
+  );
+  for (const position of withEmptiedHand(starts, me)) {
     for (const found of giovanniPlays(position.state, me)) {
       const [result] = outcomes(found.state, me, ['active'], []);
       if (!result || result.prizes === 0) continue;

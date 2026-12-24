@@ -73,9 +73,10 @@ export const dragapult: DeckStrategy = {
   attackers: { main: ['Dragapult ex'], secondary: ['Munkidori'] },
   benchOnly: [{ card: 'Fezandipiti ex', needed: true }],
   buildMainFirst: true,
-  // Learned against Mega Lucario: Dunsparce evolves into the single-Prize Dudunsparce (draw 3), never the 2-Prize
-  // Dudunsparce ex, which sat Active and gave up 2 Prizes.
-  neverEvolveInto: ['Dudunsparce ex'],
+  // Dunsparce evolves into the single-Prize Dudunsparce (draw 3). The user (2026-12-25): the 2-Prize Dudunsparce ex only
+  // for a Knock Out worth 2 Prizes or when nothing better is there. (Until then it was never played: against Mega Lucario
+  // it sat Active and gave up 2 Prizes, and few decks had the ex for Tenacious Tail.)
+  evolveLastResort: ['Dudunsparce ex'],
   // The guide's Boss's Orders "also used as an Energy denial card": only while Phantom Dive is out of reach, setup
   // included (the user, 2026-12-07; the earlier set-up-board-only version measured -0.6 against Mega Lucario).
   // (Against Mega Excadrill, 300 games: 57 stall gusts, 26 of them on Mega Excadrill ex itself, which attacked next

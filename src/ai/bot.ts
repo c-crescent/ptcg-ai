@@ -143,6 +143,7 @@ import { holds, matches } from './conditions';
 import {
   accelerationScore,
   drawScore,
+  keyAttackerFetched,
   keyAttackThisTurn,
   keyEnergy,
   keyPromotionScore,
@@ -942,6 +943,10 @@ export function chooseSearchAction(
   };
   if (basicFirst) toFront(choices.findIndex((c) => c.valid && isBasicPokemon(CARD_DB[c.cardId])));
   else if (toHand && !free && plan && max === 1) toFront(tutorToPlayNow(state, me, plan, choices));
+  // (The Dragapult ex for this turn's Phantom Dive before a Drakloak that draws one more: vs Mega Lopunny seed 3016,
+  // turn 11, passed with a Drakloak that had Fire and Psychic.)
+  if (toHand && max === 1 && plan?.keyAttack && keyAttackerFetched(state, me, plan))
+    toFront(choices.findIndex((c) => c.valid && CARD_DB[c.cardId].name === plan.keyAttack!.pokemon));
   // A search preference's `upTo`: no more of it once that many are in play, held (a search to hand) or picked.
   const capped = (cardId: string) =>
     !!plan?.priorities?.search?.some((entry) => {
@@ -2732,7 +2737,10 @@ function playableTrainers(
     if (
       !emptiesHand &&
       !canSpare(state, me, rulesFor(plan), id) &&
-      !handLostAnyway(state, me, plan, id)
+      !handLostAnyway(state, me, plan, id) &&
+      // (Phantom Dive this turn is worth any two cards: vs Mega Excadrill seed 3013, turn 8, the Ultra Ball waited and
+      // Lillie's Determination shuffled it away.)
+      !(CARD_DB[id].name === 'Ultra Ball' && plan?.keyAttack && keyAttackerFetched(state, me, plan))
     ) {
       return false;
     }
@@ -3024,7 +3032,17 @@ function attacksOnceUp(state: GameState, me: PlayerId, benchIndex: number): bool
 function hitsOnceUp(state: GameState, me: PlayerId, benchIndex: number): boolean {
   const retreat: Action = { type: 'Retreat', player: me, benchIndex };
   const up = applyAction(state, payRetreat(state, retreat));
-  return up !== state && hitsFor(up, me) >= REAL_HIT;
+  if (up === state) return false;
+  if (hitsFor(up, me) >= REAL_HIT) return true;
+  // (Or once evolved from the hand: Makuhita into Hariyama for 210, where Solrock came up for 70. Mega Lucario vs Crustle
+  // seed 1000, games 14 and 18.)
+  const plan = planFor(up, me);
+  return up.players[me].hand.some(
+    (cardId) =>
+      canEvolve(up, me, cardId, 'active') &&
+      (!plan || mayEvolve(up, me, plan, cardId, 'active')) &&
+      hitsFor(applyAction(up, { type: 'Evolve', player: me, cardId, target: 'active' }), me) >= REAL_HIT,
+  );
 }
 
 /** An attack that is worth coming up for: more than a Basic's 10 to 40. */
@@ -3074,7 +3092,10 @@ function planRetreat(state: GameState, me: PlayerId, late = false): Action | nul
     return null;
   // The drawer comes up after the Supporter that would shuffle its 2 cards away (Slowking game 2, turn 3: Lillie's then
   // brought the Slowking for a stacked Seek, and the retreat was spent).
-  if (!late && plan.drawer && intoDrawer && shuffleFirst(state, me)) return null;
+  // (Not with a Wondrous Patch in hand for the Active: it takes a Benched Pokemon, and the Supporter would shuffle it
+  // away. Slowking game 7, turn 10: it went on Latias ex with the only Slowpoke still Active.)
+  if (!late && plan.drawer && intoDrawer && shuffleFirst(state, me) && !patchForActive(state, me, plan))
+    return null;
   // Not ahead of the Supporter that brings the key attack this turn (Crispin): with its Energy on, the swap is
   // into the key attacker (game dpz-base 50, turn 5: Budew went into Munkidori, then Crispin gave the Benched
   // Dragapult ex its Fire and Psychic, and nothing could come up to Phantom Dive).
@@ -3092,6 +3113,19 @@ function planRetreat(state: GameState, me: PlayerId, late = false): Action | nul
   // that readied the Benched Zoroark ex for a Knock Out).
   if (paid && drawSupporterToCome(state, me, plan)) return null;
   return { type: 'Retreat', player: me, benchIndex };
+}
+
+/** Wondrous Patch can be played, and the Active is on the way to a main attacker that no Benched Pokemon is. */
+function patchForActive(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const { active, bench, hand } = state.players[me];
+  const grows = (name: string) => growsInto(plan, name)?.rank === 0;
+  return (
+    !!active &&
+    active.card.type === 'Psychic' &&
+    grows(active.card.name) &&
+    !bench.some((p) => grows(p.card.name)) &&
+    hand.some((id) => CARD_DB[id].name === 'Wondrous Patch' && canPlayTrainer(state, me, id))
+  );
 }
 
 /** A draw Supporter the bot will still play this turn (none played yet, and the plan lets it play this one). */
@@ -4249,6 +4283,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const last = attachment();
   if (last) return because(`attach (${attachRule})`, last);
 
+  const resort = plan ? lastResortHit(state, me, plan) : null;
+  if (resort) return because('last resort evolution, nothing else attacks (lastResortHit)', resort);
+
   const idle = plan ? idleSwap(state, me, plan) : null;
   if (idle !== null && retreatUnavailableReason(state, me, idle) === null) {
     return because(
@@ -4293,6 +4330,28 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   return finalAttack(state, me, plan);
 }
+
+/**
+ * The Active evolves into an `evolveLastResort` card (Dudunsparce ex) with the turn otherwise played and no real attack in
+ * it, when that one hits for real with the Energy already there. Not when losing it would lose the game. (The owner: when
+ * nothing better is available. For a Knock Out see `lineWithLastResort` in koPlan.ts.)
+ */
+function lastResortHit(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  if (!plan.evolveLastResort || hitsFor(state, me) >= REAL_HIT) return null;
+  const cardId = state.players[me].hand.find(
+    (id) => plan.evolveLastResort!.includes(CARD_DB[id].name) && canEvolve(state, me, id, 'active'),
+  );
+  if (!cardId) return null;
+  const evolve: Action = { type: 'Evolve', player: me, cardId, target: 'active' };
+  const next = applyAction(state, evolve);
+  const { active } = next.players[me];
+  if (!active || hitsFor(next, me) < LAST_RESORT_HIT) return null;
+  const falls = threatTo(next, me, active) >= remainingHp(active, next);
+  return falls && prizeValue(next, active) >= state.players[other(me)].prizes.length ? null : evolve;
+}
+
+/** What a last-resort evolution has to do to be worth its 2 Prizes without a Knock Out: Tenacious Tail into two ex. */
+const LAST_RESORT_HIT = 120;
 
 /** An evolution from the hand that adds a usable tutor Ability (see `tutors`), or null. */
 function tutorEvolution(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {

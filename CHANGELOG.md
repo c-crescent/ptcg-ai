@@ -50,6 +50,11 @@ What's new in each version of the game. Newest changes are at the top.
   Headbutt instead, unless that wins the game. It places Munkidori's counters after Crispin, so they can add a Knock Out.
 - **Damaged attackers step back.** With a fresh copy ready on the Bench, more decks send it up to make the same attack, mostly Mega
   Excadrill and Hydrapple Meganium. Mega Lopunny no longer brings up a Pokémon that can't attack.
+- **Dragapult finds more Phantom Dives.** Night Stretcher takes back the Energy that Crispin couldn't find, and an Ultra Ball that
+  brings the Dragapult ex for this turn's attack is taken and played first. Dudunsparce ex comes down only to take 2 Prizes or when
+  the bot has nothing better.
+- **No more passing with Lillie's Determination in hand.** A bot with no attack this turn and nothing useful to hold on to now draws a
+  new hand.
 - **Dragapult wastes less.** The bot no longer puts Munkidori's damage counters on Pokémon they can't land on (Hide 'n' Sneak, or the
   Bench under Battle Cage), and plays more of its hand down before Mega Froslass ex can punish it.
 - **Alakazam Dudunsparce against its hardest matchups.** The bot no longer attacks with Powerful Hand into a Pokémon it does nothing

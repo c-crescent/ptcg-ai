@@ -605,6 +605,30 @@ describe('Dragapult: Phantom Dive over a gust and Jet Headbutt (the user, 2026-1
   });
 });
 
+describe('Dragapult: Dudunsparce ex only as a last resort (the user, 2026-12-25)', () => {
+  it('evolves for a 2-Prize Knock Out or with nothing better, not over Phantom Dive or for a small hit', () => {
+    const evolves = (front: string, back: string[], bench: PokemonInPlay[]) => {
+      let state = game(mon('Dunsparce', [DARKNESS]), bench, [named('Dudunsparce ex')], []);
+      state = withActive(state, 'player', mon(front));
+      state = withBench(state, 'player', back.map((name) => mon(name)));
+      for (let i = 0; i < 20 && state.turn === 'bot'; i += 1) {
+        const action = chooseAction(state, 'bot');
+        if (action.type === 'Evolve') return true;
+        state = applyAction(state, action);
+      }
+      return false;
+    };
+    const dreepy = [mon('Dreepy')];
+    const ready = [mon('Dragapult ex', [FIRE, PSYCHIC])];
+    // Tenacious Tail: 60 for each opposing Pokemon ex.
+    expect(evolves('Meowth ex', ['Genesect ex', 'Fezandipiti ex'], dreepy), '2 Prizes').toBe(true);
+    expect(evolves('Solrock', ['Genesect ex', 'Fezandipiti ex'], dreepy), '1 Prize, nothing better').toBe(true);
+    expect(evolves('Mega Lucario ex', ['Genesect ex'], dreepy), '120 and no other attack').toBe(true);
+    expect(evolves('Solrock', ['Genesect ex', 'Fezandipiti ex'], ready), 'Phantom Dive').toBe(false);
+    expect(evolves('Mega Lucario ex', [], dreepy), 'a hit for 60').toBe(false);
+  });
+});
+
 describe('Adrena-Brain (all of its counters go to 1 Pokemon)', () => {
   it('goes for the 2 Prizes that 3 counters take, not a 1-Prize Pokemon that falls to 1', () => {
     const munkidori = mon('Munkidori', [DARKNESS]);

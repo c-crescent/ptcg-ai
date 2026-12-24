@@ -8,6 +8,7 @@ import { threatCards } from './knowledge';
 import { abilityNeeded, HITS_BENCH } from './needs';
 import { canFetch, missingPiece, neededCard } from './sequence';
 import { DISCARD_COST, purposesOf, settingUp } from './situation';
+import { hasTag, other } from '../engine/helpers';
 import type { DeckStrategy } from './strategy/types';
 
 /**
@@ -53,9 +54,15 @@ export function isDeadCard(
   card: CardDef,
 ): boolean {
   if (state.phase === 'setup') return false;
-  // A Pokemon the plan never evolves into (Dudunsparce ex for Dragapult) is never played: Ultra Ball kept it and gave
-  // up a spare Munkidori and Budew instead (Dragapult vs Mega Lucario, puzzle dragapult-discard-dudunsparce-ex).
-  if (card.supertype === 'Pokemon' && plan?.neverEvolveInto?.includes(card.name)) return true;
+  // A Pokemon the plan evolves into only as a last resort (Dudunsparce ex for Dragapult): Ultra Ball kept it and gave up a
+  // spare Munkidori and Budew instead (Dragapult vs Mega Lucario, puzzle dragapult-discard-dudunsparce-ex). Not once the
+  // opponent has the 3 Pokemon ex that make its Tenacious Tail (60 for each) a 2-Prize Knock Out, with someone to evolve.
+  if (card.supertype === 'Pokemon' && plan?.evolveLastResort?.includes(card.name)) {
+    const mine = [state.players[me].active, ...state.players[me].bench];
+    const foe = state.players[other(me)];
+    const exes = [foe.active, ...foe.bench].filter((p) => p && hasTag(p.card, 'ex')).length;
+    return exes < 3 || !mine.some((p) => p?.card.name === card.evolvesFrom);
+  }
   if (card.supertype === 'Pokemon') return DEAD_POKEMON[card.name]?.(state, me, plan) ?? false;
   if (card.supertype === 'Trainer' && isItem(card) && purposesOf(card.id).includes('search')) {
     if (settingUp(state, me)) return false;

@@ -204,47 +204,82 @@ export function accelerateBeforeDraw(
 }
 
 /**
+ * Whether the key attack can be used this turn with the hand as it is: by the Active, or by a Benched key attacker (or one
+ * that evolves into it), when the Active can retreat for what is attached to it or for the turn's Energy.
+ */
+function keyReach(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const card = keyCard(plan);
+  const { active, bench, hand } = state.players[me];
+  if (!card || !active) return false;
+  const found = keyAttacker(state, me, plan);
+  if (found && keyAttackThisTurn(state, me, plan, found.pokemon)) return true;
+  if (state.turnFlags.retreated) return false;
+  const unpaid = retreatCostOf(state, me, active).cost - energyOn(state, active).length;
+  const pays =
+    unpaid === 1 &&
+    !state.turnFlags.energyAttached &&
+    hand.some((id) => CARD_DB[id].supertype === 'Energy');
+  if (unpaid > 0 && !pays) return false;
+  // (The turn's Energy goes on the attacker only when the retreat doesn't take it.)
+  const ready = (pokemon: PokemonInPlay) =>
+    unpaid > 0
+      ? keyShort(state, me, plan, [], pokemon) === 0
+      : keyAttackThisTurn(state, me, plan, pokemon);
+  const evolveId = hand.find((id) => CARD_DB[id].name === card.name);
+  return bench.some((pokemon, index) =>
+    pokemon.card.name === card.name
+      ? ready(pokemon)
+      : !!evolveId &&
+        pokemon.card.name === card.evolvesFrom &&
+        canEvolve(state, me, evolveId, index) &&
+        ready({ ...pokemon, card: CARD_DB[evolveId] }),
+  );
+}
+
+/** The key attack can be used this turn, the acceleration Supporter in hand included. */
+export function keyAttackInReach(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  if (!plan.keyAttack) return false;
+  return (
+    keyReach(state, me, plan) ||
+    state.players[me].hand.some((id) => supporterAttacks(state, me, plan, id))
+  );
+}
+
+/** The state with this card added to the hand. */
+const withCard = (state: GameState, me: PlayerId, id: string): GameState => {
+  const side = state.players[me];
+  return { ...state, players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } } };
+};
+
+/**
+ * The key attacker itself, taken from the deck now, brings the key attack this turn, which is out of reach without it. Read
+ * as if the search were over: nothing may evolve or retreat while it is open.
+ */
+export function keyAttackerFetched(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  const copy = state.players[me].deck.find((id) => CARD_DB[id].name === plan.keyAttack?.pokemon);
+  if (!copy) return false;
+  const open = { ...state, pendingSearch: null, playZone: null };
+  return !keyReach(open, me, plan) && keyReach(withCard(open, me, copy), me, plan);
+}
+
+/**
  * The card in the discard pile that, taken back to the hand (Night Stretcher), brings the key attack this turn
  * when it is out of reach without it: an Energy for the turn's attachment, or the key attacker itself to evolve
- * the Active into (a Dragapult ex just Knocked Out, onto a Drakloak that has the Energy). Also onto a Benched
- * one that has all its Energy, when the Active retreats for what it has attached. Null when there is none.
+ * into (a Dragapult ex just Knocked Out, onto a Drakloak that has the Energy). See `keyReach` for who attacks. (vs Mega
+ * Excadrill seed 52002, turn 9: Crispin had put Psychic on a Benched Dragapult ex, the Fire was in the discard pile, Budew
+ * retreats for free, and Night Stretcher stayed in hand.) Null when there is none.
  */
 export function keyRecovery(state: GameState, me: PlayerId, plan: DeckStrategy): string | null {
   const card = keyCard(plan);
-  if (!card) return null;
-  const side = state.players[me];
-  const reach = (at: GameState) => {
-    const found = keyAttacker(at, me, plan);
-    if (found && keyAttackThisTurn(at, me, plan, found.pokemon)) return true;
-    // A Benched one, ready as it is, behind an Active that can pay its retreat already.
-    const active = at.players[me].active;
-    if (!active || at.turnFlags.retreated) return false;
-    if (retreatCostOf(at, me, active).cost > energyOn(at, active).length) return false;
-    const evolveId = at.players[me].hand.find((id) => CARD_DB[id].name === card.name);
-    return at.players[me].bench.some((pokemon, index) => {
-      if (pokemon.card.name === card.name) return keyShort(at, me, plan, [], pokemon) === 0;
-      if (
-        !evolveId ||
-        pokemon.card.name !== card.evolvesFrom ||
-        !canEvolve(at, me, evolveId, index)
-      )
-        return false;
-      return keyShort(at, me, plan, [], { ...pokemon, card: CARD_DB[evolveId] }) === 0;
-    });
-  };
-  if (reach(state)) return null;
+  if (!card || keyReach(state, me, plan)) return null;
   const tried = new Set<string>();
-  for (const id of side.discard) {
+  for (const id of state.players[me].discard) {
     const found = CARD_DB[id];
     if (tried.has(found.name)) continue;
     tried.add(found.name);
     const basicEnergy = found.supertype === 'Energy' && !!found.subtypes?.includes('Basic');
     if (!basicEnergy && found.name !== card.name) continue;
-    const taken = {
-      ...state,
-      players: { ...state.players, [me]: { ...side, hand: [...side.hand, id] } },
-    };
-    if (reach(taken)) return id;
+    if (keyReach(withCard(state, me, id), me, plan)) return id;
   }
   return null;
 }
@@ -445,6 +480,9 @@ export function drawScore(
     }
   }
   const side = state.players[me];
+  // Ultra Ball, when the key attacker it finds makes the key attack this turn (vs N Zoroark seed 52000, turn 7: a Benched
+  // Drakloak had Fire and Psychic, and Recon Directive took a Munkidori over the Ultra Ball).
+  if (card.name === 'Ultra Ball' && side.hand.length >= 2 && keyAttackerFetched(state, me, plan)) return -440;
   const supporterWanted =
     !state.turnFlags.supporterPlayed &&
     !side.hand.some((id) => CARD_DB[id].subtypes?.includes('Supporter'));

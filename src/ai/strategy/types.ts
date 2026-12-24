@@ -733,8 +733,11 @@ export interface DeckStrategy {
   burnBeforeShuffle?: { card: CardName; when?: Condition }[];
   /** The Knock Out search plays Crispin and Golden Flame: more Energy on the board (Storm Emerald counts it). */
   energyForKnockOut?: boolean;
-  /** Evolution cards never played onto a Pokemon (a 2-Prize evolution where a 1-Prize one does the job). */
-  neverEvolveInto?: CardName[];
+  /**
+   * Evolution cards played only for a Knock Out worth 2 Prizes or more, or when nothing better is there (a 2-Prize
+   * evolution where a 1-Prize one does the job): see `lineWithLastResort` in koPlan.ts. Otherwise they stay in hand.
+   */
+  evolveLastResort?: CardName[];
   /**
    * Evolution cards kept in hand rather than played onto a Benched Pokemon while `when` holds (an unevolved
    * Kadabra and the Alakazam in hand rebuild the hand after a Judge).

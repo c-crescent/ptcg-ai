@@ -67,6 +67,17 @@ alarm, Mega Lucario game 14).
 | Hid behind a bare Makuhita with a ready Solrock on the Bench (Mega Lucario 16, turn 7) | `hideDamaged` prefers a 1-Prize Pokemon that then attacks for 50 or more | `lucario-hides-behind-solrock` | yes |
 | A second Grass on an Applin or a Seaking that needs one (Festival Lead 0, turn 5; 14, turn 9) | the plan's `attach` rules stop at what the attack costs | `festival-no-second-grass-on-seaking` | yes |
 
+Two of these fixes made a new misplay, found by comparing the same games before and after:
+
+| Misplay (deck, game, turn) | Fix | Puzzle | Kept |
+|---|---|---|---|
+| Hid behind Solrock (70), not Makuhita with Hariyama in hand (210) (Mega Lucario against Crustle, 14 and 18) | `hitsOnceUp` counts an evolution in hand | `lucario-hide-behind-hariyama` | yes |
+| The retreat into Mega Kangaskhan ex waited for Lillie's Determination, so Wondrous Patch went on Latias ex with the only Slowpoke Active (Slowking 7, turn 10) | `planRetreat` doesn't wait with a Wondrous Patch in hand for the Active (`patchForActive`) | `slk-retreat-before-patch` | yes |
+
+Left as they are, a judgement each: a threatened Latias ex retreats into an empty Slowpoke and not into Mega Kangaskhan ex for 2 cards
+(Slowking 0 and 17, turn 2: the 2-Prize Pokemon hides behind a 1-Prize one, on purpose), and a ready Slowking comes up for a blind
+Seek Inspiration over those 2 cards (Slowking 2, turn 3; `slowking.md` found the cards worth more in the two turns it read).
+
 ## Secret Box doesn't take back what it was paid with (2026-12-24)
 
 From the misplay checks on every deck (20 games each against Mega Lucario, seed 1000). Fixed as a misplay; win rate not measured.
