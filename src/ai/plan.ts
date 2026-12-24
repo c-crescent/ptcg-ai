@@ -303,6 +303,17 @@ export function shortfall(energy: ProvidedEnergy[], cost: EnergyType[]): number 
 const NEEDS_PARTNER = /If you don't have (.+?) on your Bench, this attack does nothing/;
 
 /** Whether this Pokemon of `me` has the Energy, and any Benched partner, for one of its attacks. */
+/**
+ * How many damage counters Adrena-Brain may take off one of our Pokemon: all but one from an attacker whose attack does
+ * more while it has any (Mega Sharpedo ex's Hungry Jaws, 150).
+ */
+export function movableCounters(plan: DeckStrategy | null, pokemon: PokemonInPlay): number {
+  const needsOne =
+    plan?.finderLoop?.attacker === pokemon.card.name &&
+    pokemon.card.attacks?.some((attack) => /has any damage counters on it/.test(attack.text ?? ''));
+  return Math.max(0, Math.min(3, pokemon.damageCounters - (needsOne ? 1 : 0)));
+}
+
 export function hasEnergyToAttack(state: GameState, pokemon: PokemonInPlay): boolean {
   const owner = ownerOf(state, pokemon);
   return (pokemon.card.attacks ?? []).some((attack) => {

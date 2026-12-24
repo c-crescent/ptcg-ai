@@ -10,6 +10,7 @@ import { megaExcadrill } from './megaExcadrill';
 import { megaLopunny } from './megaLopunny';
 import { megaLucario } from './megaLucario';
 import { megaRayquaza } from './megaRayquaza';
+import { megaSharpedo } from './megaSharpedo';
 import { megaVenusaur } from './megaVenusaur';
 import { exp } from '../exp';
 import { nZoroark } from './nZoroark';
@@ -43,12 +44,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   megaLopunny,
   megaLucario,
   megaRayquaza,
-  // The bot's plan waits for the owner's review: the general strategy until then.
-  {
-    deck: 'Mega Sharpedo',
-    board: [],
-    attackers: { main: [], secondary: [] },
-  },
+  megaSharpedo,
   megaVenusaur,
   nZoroark,
   rocketHonchkrow,

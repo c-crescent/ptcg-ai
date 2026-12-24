@@ -180,6 +180,7 @@ import {
   stuckIfEvolved,
 } from './moves';
 import { ripeningPick } from './ripening';
+import { finderPick, finderStep, pushComing, surgeTarget } from './finderLoop';
 import { celebiStep, ogerponPromotion, solarChoice, solarPromotion, solarStep } from './solar';
 import { pivotPromotion, pivotStep } from './pivot';
 import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
@@ -706,6 +707,13 @@ export function chooseSearchAction(
   if (stacking) return because(`search ${search.source}: stack a Seek target`, stacking);
   const fed = crispinStep(state, me);
   if (fed) return because(`search ${search.source}: Crispin`, fed);
+  const customer = finderPick(state, me);
+  if (customer)
+    return because(`search ${search.source}: the Supporter of the turn`, {
+      type: 'ResolveSearch',
+      player: me,
+      picks: customer,
+    } as Action);
   // The Pokemon a Knock Out line fetched it for (Pecharunt ex for Subjugating Chains, see koPlan.ts)
   const forLine = forLines ? fetchPicks(state, me) : null;
   // (Secret Box takes one of each kind: the kinds the line leaves free are filled as the search otherwise would.)
@@ -1014,6 +1022,8 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
   if (walled) return walled;
   const fed = crispinStep(state, me);
   if (fed) return fed;
+  const surged = held.source === 'Sinister Surge' ? surgeTarget(state, me, held) : null;
+  if (surged !== null) return { type: 'ResolveAttach', player: me, card: 0, target: surged };
   let index = held.cards.findIndex((_, i) => heldAttachable(held, i));
   // Of several held Energy (Crispin's), the one the attackers want most.
   const plan = planFor(state, me);
@@ -2631,6 +2641,11 @@ function nextAbility(
       const ability = pokemon!.card.abilities![index];
       if (
         !BOT_HOLDS_ABILITIES.has(ability.name) &&
+        !(
+          plan?.finderLoop &&
+          ((ability.name === 'Sinister Surge' && surgeTarget(state, me) === null) ||
+            (gated && ability.name === 'Adrena-Brain' && pushComing(state, me)))
+        ) &&
         !(basicsComing && /search your deck for[^.]*Evolution/i.test(ability.effect)) &&
         (!onlyActive || worksOnlyActive(ability)) &&
         mayUseAbility(state, me, rulesFor(plan), pokemon!) &&
@@ -2889,6 +2904,12 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
   const { active, bench } = state.players[me];
   if (!active || knockOutNow(state, me)) return null;
   const prizes = prizeValue(state, active);
+  // (Mega Sharpedo ex is damaged on purpose, and nothing hides when any Knock Out ends the game.)
+  if (
+    plan.finderLoop &&
+    state.players[other(me)].prizes.length <= 1
+  )
+    return null;
   const doomed =
     !!active.damageCounters &&
     prizes >= 3 &&
@@ -2939,6 +2960,14 @@ function chainsAction(state: GameState, me: PlayerId, benchIndex: number): Actio
   const target = bench[benchIndex];
   if (!target || target.card.type !== 'Darkness' || target.card.name === 'Pecharunt ex')
     return null;
+  const front = state.players[me].active;
+  const own = front?.card.abilities?.findIndex((a) => a.name === 'Subjugating Chains') ?? -1;
+  if (
+    planFor(state, me)?.finderLoop &&
+    own >= 0 &&
+    abilityUnavailableReason(state, me, 'active', own) === null
+  )
+    return { type: 'UseAbility', player: me, target: 'active', abilityIndex: own };
   for (let slot = 0; slot < bench.length; slot += 1) {
     if (slot === benchIndex) continue;
     const index =
@@ -3251,6 +3280,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (celebi && !(plan?.searcher?.afterFreePlays && freeFirst(state, me, plan)))
     return because('Celebi step (celebiStep)', celebi);
 
+  const finder = finderStep(state, me, plan);
+  if (finder) return finder;
+
   const finish = porygonFinish(state, me);
   if (finish) return because('Porygon finish (porygonFinish)', finish);
 
@@ -3488,7 +3520,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const toRetreat = lastingFirst(player.hand)
       .filter((id) => CARD_DB[id].supertype === 'Energy')
       .sort((a, b) => Number(isKeyEnergy(plan, a)) - Number(isKeyEnergy(plan, b)))[0];
-    if (toRetreat && retreatEnergyWanted(state, me, plan) === 1) {
+    // (Nor when Subjugating Chains brings it up for free.)
+    if (toRetreat && !pushComing(state, me) && retreatEnergyWanted(state, me, plan) === 1) {
       return tagged('last Energy for the retreat', {
         type: 'AttachEnergy',
         player: me,
@@ -3662,7 +3695,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
     active?.card.name === 'Elgyem' && !!plan && holds(state, me, plan, { disarms: true });
   // (Not away from an Active Slowking whose stacked Seek beats the line: game 171 of slk-luc-d retreated it into
   // Kangaskhan for Run Errand, and nothing attacked.)
-  const retreat = set || holding || over === true ? null : planRetreat(state, me);
+  // (Mega Sharpedo ex comes up once the hand is played: what it draws may still charge or evolve on the Bench.)
+  const later = exp('sxChainsLate') && pushComing(state, me) && spendable.length > 0;
+  const retreat = set || holding || later || over === true ? null : planRetreat(state, me);
   if (retreat) return because('retreat (planRetreat)', beforeLeaving(state, me, retreat));
   const stuck = set ? null : unstick(state, me);
   if (stuck) return because('unstick the Active (unstick)', stuck);

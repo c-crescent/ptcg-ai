@@ -478,6 +478,11 @@ export interface DeckStrategy {
    * front, or `tank` while the opponent still has one of `tankAgainst`.
    */
   wall?: { wall: CardName; tank: CardName; tankAgainst: CardName[] };
+  /**
+   * Each turn the evolved `attacker` retreats for free into the `finder` (Tatsugiri's Attract Customers finds the
+   * Supporter), and Subjugating Chains brings an attacker back up (`finderLoop.ts`).
+   */
+  finderLoop?: { attacker: CardName; finder: CardName };
   /** Who does the attacking. */
   attackers?: { main: CardName[]; secondary?: CardName[] };
   /**
