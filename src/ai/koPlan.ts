@@ -14,7 +14,7 @@ import {
 } from '../engine/actions';
 import { abilityUnavailableReason } from '../engine/abilities';
 import { abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
-import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { cloneState } from '../engine/clone';
 import { attackOutcome, compareOutcomes } from './outcome';
 import { idleEnergy } from './idleEnergy';
@@ -763,7 +763,8 @@ export function supporterStep(state: GameState, me: PlayerId): Action | null {
 /** Secret Box's discards, when a Knock Out line plays it and needs a card in hand kept (as `supporterStep` does). */
 export function boxStep(state: GameState, me: PlayerId): Action | null {
   if (state.pendingChoice?.handler !== 'secretBoxDiscard') return null;
-  if (!recoversForLine(planFor(state, me))) return null;
+  const plan = planFor(state, me);
+  if (!recoversForLine(plan) && !plan?.lastCard) return null;
   const card = CARD_LIST.find((c) => c.name === 'Secret Box')!.id;
   const side = state.players[me];
   const before: GameState = {
@@ -1442,6 +1443,14 @@ function boxFinders(state: GameState, me: PlayerId): string[] {
 }
 
 /**
+ * The deck's last card when Secret Box may be paid with the whole hand for it: with 3 Pokemon
+ * on the Bench. (A lone Applin on
+ * turn 2 gave up its Lillie's Determination, Dipplin and Bug Catching Set for 1 Prize, and lost.)
+ */
+const paysForLastCard = (state: GameState, me: PlayerId): string | null =>
+  (!state.turnFlags.supporterPlayed && state.players[me].bench.length >= 3 && planFor(state, me)?.lastCard) || null;
+
+/**
  * What an open Secret Box search could take for a Knock Out, as sets of picks: each Stadium the deck has (one set
  * each, then one with none), with the plan's own Knock Out Supporter (else a boost one), a damage Tool and a boost
  * Item. Empty when the search is not Secret Box's or finds none of them.
@@ -1487,7 +1496,37 @@ export function boxPickSets(state: GameState, me: PlayerId): number[][] {
       sets.push([with_, tool, ppUp].filter((index): index is number => index !== undefined));
     }
   }
+  // The deck's last card (Gladion's Final Battle) and a damage Tool alone: anything else would stay in the hand with it.
+  const last = paysForLastCard(state, me);
+  if (last) {
+    const held = find(side.hand, last) ? undefined : firstOf((id) => CARD_DB[id].name === last);
+    sets.push([held, tool].filter((index): index is number => index !== undefined));
+  }
   return sets.filter((set) => set.length > 0);
+}
+
+/**
+ * Secret Box's discards for a deck that plays its last card alone (Gladion's Final Battle): the cards the rest of the turn
+ * can't play out, a Supporter first, and never the turn's Energy (see `withEmptiedHand`). Null for any other deck.
+ */
+function deadPay(state: GameState, me: PlayerId, choice: PendingChoice): number[] | null {
+  const last = paysForLastCard(state, me);
+  if (!last) return null;
+  const inPlay = state.stadium ? CARD_DB[state.stadium].name : null;
+  const rank = (id: string): number => {
+    const card = CARD_DB[id];
+    if (card.name === last) return 9;
+    if (card.subtypes?.includes('Supporter') || card.name === inPlay) return 0;
+    if (card.supertype === 'Energy') return state.turnFlags.energyAttached ? 0 : 5;
+    if (card.evolvesFrom) return 1;
+    return card.name === 'Bug Catching Set' ? 2 : 3;
+  };
+  const cards = choice.options.flatMap((option, k) =>
+    option.kind === 'hand' ? [{ k, rank: rank(option.cardId) }] : [],
+  );
+  const picks = cards.sort((a, b) => a.rank - b.rank || a.k - b.k).slice(0, choice.min);
+  if (picks.length < choice.min || picks.some((pick) => pick.rank === 9)) return null;
+  return picks.map((pick) => pick.k).sort((a, b) => a - b);
 }
 
 /**
@@ -1529,7 +1568,7 @@ function boxed(state: GameState, me: PlayerId, heaved: boolean): (Position & { h
     spent.length > 1 && usual
       ? [...new Set([...spent, ...usual])].slice(0, choice.min).sort((x, y) => x - y)
       : null;
-  const ways = new Map([usual, all, ...(keeps ? [pay(keeps)] : [])].map((picks) => [String(picks), picks]));
+  const ways = new Map([usual, all, ...(keeps ? [pay(keeps)] : []), deadPay(asked, me, choice)].map((picks) => [String(picks), picks]));
   return [...ways.values()].flatMap((picks) => {
     if (!picks) return [];
     const discard: Action = { type: 'ResolveChoice', player: me, picks };
@@ -1869,6 +1908,9 @@ function withEmptiedHand<T extends Position>(list: T[], me: PlayerId): T[] {
         // Poke Pad for a Basic to bench (it is benched on the next pass): the hand gives up a card, the Bench gains one.
         // With the Bench full it finds nothing, one card fewer in hand.
         if (card.name === 'Poké Pad' && canPlayTrainer(state, me, cardId)) {
+          // (After Buddy-Buddy Poffin, which can't be played onto a full Bench: Mega Lucario game 9, turn 12.)
+          const poffin = find(hand, 'Buddy-Buddy Poffin');
+          if (poffin && canPlayTrainer(state, me, poffin)) return false;
           return playWithPicks(cardId, null, benchPick);
         }
         // A look at the top of the deck (Bug Catching Set) takes nothing: what is there isn't known, and the hand is

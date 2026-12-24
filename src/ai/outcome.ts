@@ -120,6 +120,16 @@ function directOutcome(state: GameState, me: PlayerId, cardName: string, attack:
     prizes += spread.prizes;
     damage += spread.damage;
   }
+  // Knocked Out by the first of two attacks, the second hits whoever comes up: the Prizes it takes from every one of them
+  // (Festival Lead against Mega Lucario game 9, turn 12: Gladion's Final Battle made it 4 Prizes, not 3).
+  if (first >= remainingHp(opponent.active, state) && opponent.bench.length > 0 && canAttackTwice(state, attacker)) {
+    prizes += Math.min(
+      ...opponent.bench.map((pokemon, slot) => {
+        const next = estimateAttackDamage(gustedView(state, me, slot), me, entry, 'active', { addon: 'free' });
+        return next >= remainingHp(pokemon, state) ? knockOutPrizes(state, pokemon, true) : 0;
+      }),
+    );
+  }
   return { prizes, damage };
 }
 
