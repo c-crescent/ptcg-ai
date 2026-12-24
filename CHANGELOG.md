@@ -105,6 +105,8 @@ What's new in each version of the game. Newest changes are at the top.
   Meowth ex and N's PP Up when they complete the attack. Trade no longer discards cards a Knock Out needs, the Bench is set up
   earlier with room for N's Zekrom, and a paid retreat waits until the bot has drawn. It also plays Judge when 4 new cards
   would do more for its board than the hand it holds.
+- **Festival Lead uses its second attack better.** The bot goes for a one-hit Knock Out when the second attack then takes another Prize,
+  and pays for Secret Box with its dead cards to play Gladion's Final Battle.
 - **Ethan's Typhlosion finds more winning turns.** It plays Secret Box and Sacred Ash to bring back a Typhlosion that attacks this turn,
   and pays with both Ethan's Adventure when Kieran makes the Knock Out.
 - **Secret Box.** The bot no longer takes back an Item or Supporter it just discarded to pay for the card (Ultra Ball aside).

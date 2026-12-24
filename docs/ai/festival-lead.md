@@ -266,12 +266,15 @@ Slowking), 4 playouts: rough.
 - Other decks and the shared changes: 100 paired games each, no difference in win rate (Alakazam Dudunsparce, N Zoroark and
   Slowking against Dragapult, Basic Box against Mega Lucario, Ethan's Typhlosion and Mega Lucario against Mega Excadrill).
 
-## Open from the misplay checks (2026-12-24)
+## The second attack after a Knock Out, and Secret Box for Gladion's (2026-12-25)
 
-Both against Mega Lucario, seed 1000. Not built: they need a rule for this deck's last card.
+From the misplay checks, both against Mega Lucario, seed 1000. Each turn was played on from its position before anything was built.
 
-- Game 7, move 110: Secret Box paid with the only Grass Energy before the turn's attachment, kept a dead Lillie's Determination, and
-  took Festival Grounds (already in play) and a second Gladion's. Paying with both Grounds and Lillie's, taking only Brave Bangle and
-  attaching the Grass leaves Gladion's as the last card: 190 on 140 HP left, a Knock Out with one attack in place of two.
-- Game 9, move 101: Secret Box fetched Gladion's along with dead cards, so it was not the last card. It no longer takes back the
-  Poké Pad it was paid with, but Lillie's Determination still stays in hand.
+| Turn | Played on | Fix | Kept |
+|---|---|---|---|
+| Game 9, turn 12: Secret Box kept Lillie's Determination, so Gladion's was not the last card | Paying with Lillie's and both Bug Catching Set, for Gladion's and Brave Bangle: 4 Prizes against 3, every time (85 games; none won either way, the opponent had 1 Prize left) | `outcome.ts` counts the Prize the second attack takes from whichever Pokémon comes up, when the first one Knocks Out. `koPlan.ts` `deadPay` pays with what the turn can't play out, and takes Gladion's, a Tool, and only what can still be played out before it. Poffin goes before Poké Pad fills the Bench. Puzzle `festival-box-pays-for-gladion` | yes |
+| The same with fewer than 3 Pokémon on the Bench | A lone Applin on turn 2 gave up its hand for 1 Prize and lost, twice | `paysForLastCard`. Puzzle `festival-no-box-all-in-turn-2` | no |
+| Game 7, turn 12: Secret Box paid with the only Grass Energy, not Lillie's | 3 Prizes either way, every time (115 games) | none | no: nothing gained |
+
+Smoke check, 20 paired games each: Mega Lucario 50% to 60%, Mega Excadrill 20% both, Dragapult 30% to 35% (4 lost games won, 1 won game lost). The
+win rate wasn't measured further.

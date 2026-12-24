@@ -747,8 +747,22 @@ export function chooseSearchAction(
       );
     const rest = chooseSearchAction(state, me, false);
     const used = new Set(forLine.map(kind));
-    const more =
+    const free =
       rest?.type === 'ResolveSearch' ? rest.picks.filter((i) => !used.has(kind(i))) : [];
+    // (Beside the deck's last card, Gladion's Final Battle, only what the line plays out before it: Poffin, not a second
+    // Festival Grounds.)
+    const last = planFor(state, me)?.lastCard;
+    const prizes = (picks: number[]) => {
+      const held = applyAction(state, { type: 'ResolveSearch', player: me, picks });
+      return held === state ? 0 : (bestLine(held, me)?.prizes ?? 0);
+    };
+    const more = last
+      ? free.reduce<number[]>(
+          (kept, i) =>
+            prizes([...forLine, ...kept, i]) >= prizes([...forLine, ...kept]) ? [...kept, i] : kept,
+          [],
+        )
+      : free;
     const picks = [...forLine, ...more];
     const all: Action = { type: 'ResolveSearch', player: me, picks };
     if (more.length > 0 && applyAction(state, all) !== state)
