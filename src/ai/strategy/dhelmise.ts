@@ -17,7 +17,8 @@ const energyHeld: Condition = {
 export const dhelmise: DeckStrategy = {
   deck: 'Dhelmise',
   plan: "Four Hide 'n' Sneak Pokemon into the discard pile fast, then Dhelmise hits for 170 with one Energy every turn, a 1-Prize attacker for bigger Pokemon.",
-  goFirst: false,
+  // (The owner, 2026-12-24, after 1700 games: 68% going first, 61% going second.)
+  goFirst: true,
   sneak: true,
   board: [{ card: DHELMISE }, { card: DHELMISE, count: 2 }, { card: 'Dudunsparce' }],
   attackers: {

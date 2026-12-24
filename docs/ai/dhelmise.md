@@ -30,7 +30,7 @@ The plan is `src/ai/strategy/dhelmise.ts`; its turns are decided in `src/ai/snea
 ## Win rates, fresh seeds (seed 60000, 100 games each, look-ahead off)
 
 About ±3 to ±5 points each. Average 65% over 1700 games: 68% going first, 61% going second (about ±2.3 on the difference). The bot
-chooses to go second, as planned with the owner.
+chooses to go first (the owner's decision after these games; the plan had it going second).
 
 | Opponent | Win rate | First | Second |
 |---|---|---|---|
