@@ -26,7 +26,7 @@ import { holds, matches } from './conditions';
 import { remainingHp } from '../engine/damage';
 import { drawEnergyRank, drawsAttached } from './handAttack';
 import { threatCards } from './knowledge';
-import { feathersReach, threatNextTurn } from './threat';
+import { feathersReach, threatNextTurn, threatTo } from './threat';
 import { inRollout } from './rollout';
 import { firstPicks, searchChoices } from '../engine/search';
 import { hasTag, isBasicEnergy, isBasicEnergyOfType, isBasicPokemon } from '../engine/helpers';
@@ -1824,15 +1824,29 @@ export function hitLine(state: GameState, me: PlayerId): Action[] | null {
   const before = state.players[me].active;
   const loses = (pokemon: PokemonInPlay | null) =>
     !!pokemon && (pokemon.card.prizeValue ?? 1) >= theirs;
-  let found: { steps: Action[]; damage: number; cost: number } | null = null;
+  // The Prizes given up if this one, left Active, falls next turn.
+  const risk = (from: GameState, pokemon: PokemonInPlay | null) =>
+    pokemon && threatTo(from, me, pokemon) >= remainingHp(pokemon, from)
+      ? (pokemon.card.prizeValue ?? 1)
+      : 0;
+  const stays = risk(at, before);
+  let found: { steps: Action[]; damage: number; cost: number; risk: number } | null = null;
   for (const position of positions(at, me, false)) {
     if (position.benched || position.steps.length === 0) continue;
     const front = position.state.players[me].active;
     if (front?.instanceId !== before?.instanceId && loses(front) && !loses(before)) continue;
     const does = damage(position.state);
-    if (does < least) continue;
-    if (!found || does > found.damage || (does === found.damage && position.cost < found.cost))
-      found = { steps: position.steps, damage: does, cost: position.cost };
+    if (does < HIT.least) continue;
+    const lost = risk(position.state, front);
+    // A hurt Active that falls next turn makes way for a fresh one that hits nearly as hard.
+    if (does < least && !(stays > lost && before?.damageCounters && does >= now * 0.75)) continue;
+    if (
+      !found ||
+      does > found.damage ||
+      (does === found.damage &&
+        (lost < found.risk || (lost === found.risk && position.cost < found.cost)))
+    )
+      found = { steps: position.steps, damage: does, cost: position.cost, risk: lost };
   }
   return found && found.steps;
 }

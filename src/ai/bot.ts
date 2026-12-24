@@ -3061,6 +3061,9 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
     threatTo(state, me, active) >= remainingHp(active, state);
   const oneShot = prizes >= 2 && usableAttacks(state, me).length === 0 && oneShotNext(state, me);
   if (!doomed && !oneShot) return null;
+  // A big hit is worth more than the turn hiding costs (basic-box: 200 in hand, given up to pass behind Passimian).
+  if (doomed && usableAttacks(state, me).some((e) => attackOutcome(state, me, e).damage >= 150))
+    return null;
   const escapes = (p: PokemonInPlay) =>
     Number(!!p.card.abilities?.some((a) => a.name === 'Run Away Draw' || a.name === 'Teleporter'));
   const [front] = bench
@@ -3162,6 +3165,19 @@ function stepOut(state: GameState, me: PlayerId, action: Action): Action | null 
   return payRetreat(state, { type: 'Retreat', player: me, benchIndex: index });
 }
 
+/** The bot's own questions of a card just played, answered as it would (null when it doesn't come to rest). */
+function settle(state: GameState, me: PlayerId): GameState | null {
+  let at = state;
+  for (let i = 0; i < 12; i++) {
+    if (!at.pendingChoice && !at.pendingSearch && !at.pendingConfirm && !at.pendingAttach)
+      return at;
+    const next = applyAction(at, pickAction(at, me));
+    if (next === at) return null;
+    at = next;
+  }
+  return null;
+}
+
 export function greedyAction(state: GameState, me: PlayerId): Action {
   const refill = porygonRecover(state, me) ?? refillPick(state, me);
   if (refill) return because('refill the Bench (porygonRecover / refillPick)', refill);
@@ -3192,7 +3208,13 @@ export function greedyAction(state: GameState, me: PlayerId): Action {
     const filling = next.winner === me ? null : refillBench(state, me);
     if (filling)
       return because('instead: an empty Bench loses to one Knock Out (refillBench)', filling);
-    const down = refrainDump(state, me, action, (id) => attachTarget(state, me, id));
+    const down = refrainDump(
+      state,
+      me,
+      action,
+      (id) => attachTarget(state, me, id),
+      (at) => settle(at, me),
+    );
     if (down)
       return because('instead: play the hand down under their hand attack (refrainDump)', down);
   }
@@ -4218,9 +4240,32 @@ function spareAttachment(
   return null;
 }
 
+/** Whether the Active's best attack this turn takes fewer Prizes or does less without this Energy of its. */
+function weakensActive(state: GameState, me: PlayerId, index: number): boolean {
+  const side = state.players[me];
+  const best = (at: GameState) =>
+    usableAttacks(at, me)
+      .map((entry) => attackOutcome(at, me, entry))
+      .sort((a, b) => b.prizes - a.prizes || b.damage - a.damage)[0] ?? { prizes: 0, damage: 0 };
+  const now = best(state);
+  const active = side.active!;
+  const left = best({
+    ...state,
+    players: {
+      ...state.players,
+      [me]: {
+        ...side,
+        active: { ...active, energyCards: active.energyCards.filter((_, i) => i !== index) },
+      },
+    },
+  });
+  return left.prizes < now.prizes || left.damage < now.damage;
+}
+
 /**
  * The Energy for Energy Switch to move: toward an attacker that the Switches in hand (and the turn's attachment, if
- * still to come) can bring its attack, never off an attacker that has its own. The Active first, then by rank.
+ * still to come) can bring its attack, never off an attacker that has its own, nor off an Active whose attack this turn
+ * would do less. The Active first, then by rank.
  */
 export function energySwitchMove(state: GameState, me: PlayerId, plan: DeckStrategy, held = 0) {
   const { active, bench, hand } = state.players[me];
@@ -4270,7 +4315,9 @@ export function energySwitchMove(state: GameState, me: PlayerId, plan: DeckStrat
       // (Nor off an Active that Knocks Out with it now: a Kangaskhan ex lost its attack on a gusted Meowth ex.)
       if (from.slot === 'active' && knockOutNow({ ...state, pendingChoice: null }, me)) continue;
       const index = from.pokemon.energyCards.findIndex(
-        (id) => short(to.pokemon, [...now, ...energyFrom(state, to.pokemon, id)]) < missing,
+        (id, k) =>
+          short(to.pokemon, [...now, ...energyFrom(state, to.pokemon, id)]) < missing &&
+          !(from.slot === 'active' && weakensActive({ ...state, pendingChoice: null }, me, k)),
       );
       if (index >= 0) return { from: from.slot, index, to: to.slot };
     }

@@ -625,9 +625,10 @@ export interface DeckStrategy {
   hitLine?: boolean;
   /**
    * Against a hand attack (Resentful Refrain) the hand is played down with more than free moves: Golden Flame, Blowtorch,
-   * Ultra Ball, Judge (see `refrainDump`).
+   * Ultra Ball, Judge (see `refrainDump`). `'anyCard'`: with any card that can go, when they bring it down far enough
+   * and cost the attack nothing (`dumpLine`).
    */
-  playsHandDown?: boolean;
+  playsHandDown?: boolean | 'anyCard';
   /** The Knock Out search also plays Energy Switch. */
   switchForKnockOut?: boolean;
   /**

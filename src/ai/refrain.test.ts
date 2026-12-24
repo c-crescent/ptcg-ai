@@ -76,6 +76,22 @@ describe('Playing around Resentful Refrain', () => {
     expect(refrainDump(noFroslass(riolu(), hand), 'bot', END, toActive)).toBeNull();
   });
 
+  it("plays Basic Box's hand down with any card that can go", () => {
+    const hand = [id('Night Stretcher'), id('Area Zero Underdepths'), id('Latias ex')];
+    const plain = board(riolu(), hand);
+    expect(refrainDump(plain, 'bot', END, toActive)).toBeNull();
+    const box = (cards: string[]): GameState => ({
+      ...board(riolu(), cards),
+      deckNames: { bot: 'Basic Box' },
+    });
+    expect(refrainDump(box(hand), 'bot', END, toActive)).toMatchObject({
+      cardId: id('Area Zero Underdepths'),
+    });
+    // Too many cards that can't go.
+    const boss = Array<string>(3).fill(id("Boss's Orders"));
+    expect(refrainDump(box([...hand, ...boss]), 'bot', END, toActive)).toBeNull();
+  });
+
   it("plays Mega Rayquaza's hand down with Judge, and searches no more than is safe", () => {
     const boss = id("Boss's Orders");
     const kangaskhan = () => makeMon(cardNamed('Mega Kangaskhan ex'));

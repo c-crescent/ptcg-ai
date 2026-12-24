@@ -115,6 +115,22 @@ const talonLeads: Condition = {
   ],
 };
 const pump: Condition = { pumpDoubleKnockOut: true };
+/** A Kangaskhan is in play, and none has the Energy to attack. */
+const kangShort: Condition = {
+  all: [{ count: KANG, in: 'play' }, { not: { energyOn: KANG, min: 3 } }],
+};
+/** Meowth ex, benched now, would fetch the Crispin the Kangaskhan needs. */
+const catchCrispin: Condition = {
+  all: [
+    kangShort,
+    { supporterPlayed: false },
+    { openingTurn: false },
+    { benchHasRoom: true },
+    { count: 'Crispin', in: 'hand', max: 0 },
+    { count: 'Meowth ex', in: 'hand', max: 0 },
+    { count: 'Crispin', in: 'deck' },
+  ],
+};
 
 const opening: DeckStrategy = {
   deck: 'Basic Box',
@@ -218,6 +234,8 @@ const opening: DeckStrategy = {
     upTo: 3,
     fill: [TEAL, 'Latias ex', 'Passimian', WELLSPRING, KANG],
   },
+  // Mega Froslass ex's Resentful Refrain took Kangaskhan at full HP with 6 or more cards in hand.
+  playsHandDown: 'anyCard',
   drawAmongLiabilities: true,
   energySwitch: true,
   energyForKnockOut: true,
@@ -283,6 +301,8 @@ const opening: DeckStrategy = {
         when: { count: { kind: 'Pokemon' }, in: 'play', max: 3 },
       },
       { card: 'Crispin', from: ['Last-Ditch Catch'], first: true },
+      // Ultra Ball takes Meowth ex (for Crispin) while a Kangaskhan in play lacks Energy and no Crispin is held
+      { card: 'Meowth ex', from: ['Ultra Ball'], first: true, when: catchCrispin },
       // The user: Cyrano takes the board's Pokemon, not Meowth ex.
       { card: 'Meowth ex', from: ['Cyrano'], upTo: 0 },
       { card: WELLSPRING, upTo: 1, when: pump },
