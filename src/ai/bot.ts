@@ -70,6 +70,7 @@ import {
 } from './handAttack';
 import { oneShotNext, savedByHealing, threatNextTurn, threatTo } from './threat';
 import { refrainDump } from './refrain';
+import { isSneakDeck, sneakChoice, sneakPromotion, sneakSearch, sneakStep } from './sneak';
 import { isWallDeck, wallChoice, wallHeld, wallPromotion, wallSearch, wallStep } from './wall';
 import { remainingHp } from '../engine/damage';
 import {
@@ -702,6 +703,8 @@ export function chooseSearchAction(
   }
   const walled = isWallDeck(state, me) ? wallSearch(state, me) : null;
   if (walled) return walled;
+  const sneaked = isSneakDeck(state, me) ? sneakSearch(state, me) : null;
+  if (sneaked) return sneaked;
   const stacking = stackSearch(state, me, search, searchChoices(state, search));
   if (stacking) return because(`search ${search.source}: stack a Seek target`, stacking);
   const fed = crispinStep(state, me);
@@ -1334,6 +1337,8 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   if (!choice || choice.player !== me) return null;
   const walled = isWallDeck(state, me) ? wallChoice(state, me, choice) : null;
   if (walled) return { type: 'ResolveChoice', player: me, picks: walled };
+  const sneaked = isSneakDeck(state, me) ? sneakChoice(state, me, choice) : null;
+  if (sneaked) return { type: 'ResolveChoice', player: me, picks: sneaked };
   const stacking = stackChoice(state, me, choice);
   if (stacking) return stacking;
   const switching =
@@ -1824,6 +1829,12 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
       type: 'Promote',
       player: me,
       benchIndex: wallPromotion(state, me),
+    } as Action);
+  if (isSneakDeck(state, me))
+    return because('sneak: promote', {
+      type: 'Promote',
+      player: me,
+      benchIndex: sneakPromotion(state, me),
     } as Action);
   // In the middle of its own turn, an Elgyem that came up to Slight Shift the opponent's attacker dry.
   const elgyem = state.turn === me ? disarmer(state, me) : null;
@@ -3232,6 +3243,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     return choosePromotion(state, me) ?? { type: 'EndTurn', player: me };
   }
   if (isWallDeck(state, me)) return wallStep(state, me);
+  if (isSneakDeck(state, me)) return sneakStep(state, me);
   // A copy target on top of the deck: Seek Inspiration before anything draws or shuffles it away (see seek.ts).
   const stacked = seekStacked(state, me);
   if (stacked) return because('Seek copy target stacked on top (seekStacked)', stacked);
