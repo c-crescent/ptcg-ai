@@ -175,6 +175,7 @@ import {
   mayUseAbility,
   planPicks,
   energyByRule,
+  moverEnergy,
   earlyLead,
   drawerSlot,
   idleSwap,
@@ -1337,24 +1338,23 @@ function janinePicks(
     ...indices.map((a) => [a]),
     ...indices.flatMap((a) => indices.filter((b) => b > a).map((b) => [a, b])),
   ];
-  let best: number[] | null = null;
-  let most = 0;
-  for (const picks of sets) {
+  const prizesWith = (picks: number[]) => {
     const asked = applyAction(state, resolve(picks));
-    if (!asked.pendingSearch) continue;
+    if (!asked.pendingSearch) return 0;
     const next = applyAction(asked, {
       type: 'ResolveSearch',
       player: me,
       picks: firstPicks(asked, asked.pendingSearch),
     });
-    if (next === asked || next.pendingChoice || next.pendingSearch) continue;
-    const prizes = bestLine(next, me)?.prizes ?? 0;
-    if (prizes > most) {
-      most = prizes;
-      best = picks;
-    }
+    if (next === asked || next.pendingChoice || next.pendingSearch) return 0;
+    return bestLine(next, me)?.prizes ?? 0;
+  };
+  let best: number[] | null = null;
+  let most = 0;
+  for (const picks of sets) {
+    const prizes = prizesWith(picks);
+    if (prizes > most) [best, most] = [picks, prizes];
   }
-  if (best) return resolve(best);
   const plan = planFor(state, me);
   const wants = choice.options
     .map((option, index) => {
@@ -1369,7 +1369,21 @@ function janinePicks(
     })
     .filter((entry): entry is { index: number; rank: 0 | 1; short: number } => entry !== null)
     .sort((a, b) => a.rank - b.rank || b.short - a.short);
-  return resolve(wants.slice(0, 2).map((entry) => entry.index));
+  const wanted = wants.map((entry) => entry.index);
+  if (!best) return resolve(wanted.slice(0, 2));
+  // One Energy made the Knock Out: the second is free for a Benched Pokemon that wants it (mr-mega-excadrill game 1,
+  // turn 6: it was left in the deck), unless the Knock Out is lost by it.
+  if (best.length === 1) {
+    const second = wanted.find((index) => {
+      const option = choice.options[index];
+      return !best!.includes(index) && option.kind === 'pokemon' && option.slot !== 'active';
+    });
+    if (second !== undefined) {
+      const both = [...best, second].sort((a, b) => a - b);
+      if (prizesWith(both) >= most) return resolve(both);
+    }
+  }
+  return resolve(best);
 }
 
 /**
@@ -1504,12 +1518,19 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   }
   if (choice.handler === 'janineSecretArt') return janinePicks(state, me, choice);
   if (choice.handler === 'attachFromDiscard' && choice.source === "N's PP Up") {
-    // Onto whoever then has a Knock Out (see koPlan.ts); otherwise the plan's own pick, below.
-    const knocksOut = choice.options.findIndex((_, index) => {
+    // The plan's own pick (below), unless another one gives a better Knock Out (see koPlan.ts). (Taking the first one
+    // that left a Knock Out put it on N's Zekrom, or on a Zoroark ex with its 2 Energy, whenever the Active already had
+    // the Knock Out: misplay review, 2026-12-24.)
+    const plan = planFor(state, me);
+    const worth = choice.options.map((_, index) => {
       const next = applyAction(state, { type: 'ResolveChoice', player: me, picks: [index] });
-      return next !== state && !next.pendingChoice && !!bestLine(next, me);
+      const line = next !== state && !next.pendingChoice ? bestLine(next, me) : null;
+      return line ? line.prizes + (line.wins ? 10 : 0) : 0;
     });
-    if (knocksOut >= 0) return { type: 'ResolveChoice', player: me, picks: [knocksOut] };
+    const most = Math.max(...worth);
+    const own = plan ? planPicks(state, me, plan, choice)?.[0] : undefined;
+    if (most > 0 && (own === undefined || worth[own] < most))
+      return { type: 'ResolveChoice', player: me, picks: [worth.indexOf(most)] };
   }
   if (TIE_BROKEN.includes(choice.source) && ['trifrost', 'attackTarget'].includes(choice.handler)) {
     return { type: 'ResolveChoice', player: me, picks: copyTargetPicks(state, me, choice) };
@@ -1524,15 +1545,20 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     return { type: 'ResolveChoice', player: me, picks: [index] };
   }
   if (choice.handler === 'subjugatingChains') {
-    // Whoever comes in for the best Knock Out this turn (see `chained` in koPlan.ts), else the first.
+    // Whoever comes in for the best Knock Out this turn (see `chained` in koPlan.ts), the fewest cards for it (the line that
+    // used Chains; on a tie the first came in, an empty Zoroark ex that then had to retreat: mr-dragapult game 2, turn
+    // 9), else the first.
     let pick = 0;
     let most = -1;
+    let cheapest = Infinity;
     choice.options.forEach((_, index) => {
       const next = applyAction(state, { type: 'ResolveChoice', player: me, picks: [index] });
       if (next === state || next.pendingChoice) return;
       const line = bestLine(next, me);
       const prizes = line ? line.prizes + (line.wins ? 10 : 0) : 0;
-      if (prizes > most) [pick, most] = [index, prizes];
+      const cost = line?.cost ?? Infinity;
+      if (prizes > most || (prizes === most && cost < cheapest))
+        [pick, most, cheapest] = [index, prizes, cost];
     });
     // No Knock Out either way: the Pokemon the plan wants Active (see `planRetreat`).
     const plan = planFor(state, me);
@@ -1660,7 +1686,16 @@ function prizesAsActive(state: GameState, me: PlayerId, index: number): number {
 function sacrifice(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: PokemonInPlay) {
   const { deck, hand } = state.players[me];
   const name = pokemon.card.name;
-  const copies = [...deck, ...hand].filter((id) => CARD_DB[id].name === name).length;
+  // The only copy source on the Bench (N's Zekrom): the attacker that comes up next turn needs it there, so a copy left in
+  // the deck doesn't make it the one to lose. (With a free retreat it comes back.)
+  const onlySource =
+    !!plan.shield?.guard.includes(name) &&
+    attackerRank(plan, name) === null &&
+    !retreatsFree(state, me, pokemon) &&
+    state.players[me].bench.filter((p) => p.card.name === name).length === 1;
+  const copies = onlySource
+    ? 0
+    : [...deck, ...hand].filter((id) => CARD_DB[id].name === name).length;
   const slot = (plan.board ?? []).findIndex((piece) => piece.card === name);
   const importance = slot >= 0 ? slot : (plan.board ?? []).length;
   const main = attackerRank(plan, name) === 0;
@@ -3141,11 +3176,13 @@ const startsFirstLine = (
 function fodderSlot(state: GameState, me: PlayerId, plan: DeckStrategy): number | null {
   const { active, bench } = state.players[me];
   if (!active || !plan.shield?.guard.includes(active.card.name)) return null;
-  const index = bench.findIndex(
-    (pokemon) =>
-      pokemon.card.name === plan.shield!.fodder && !neededLine(state, me, plan, pokemon, active),
+  const fodder = bench.flatMap((pokemon, index) =>
+    pokemon.card.name === plan.shield!.fodder && !neededLine(state, me, plan, pokemon, active)
+      ? [{ index, energy: pokemon.energyCards.length }]
+      : [],
   );
-  return index >= 0 ? index : null;
+  // (The one with the least Energy to lose.)
+  return fodder.sort((a, b) => a.energy - b.energy || a.index - b.index)[0]?.index ?? null;
 }
 
 /** Subjugating Chains from a Benched Pecharunt ex, when it can bring that Benched Pokemon in. */
@@ -3806,6 +3843,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
         ...toAttacker,
       } as Action);
     }
+    const mover = plan ? moverEnergy(state, me, plan) : null;
+    if (mover) return tagged('turns on an Ability that Knocks Out (moverEnergy)', mover);
     const byRule = plan ? energyByRule(state, me, plan) : null;
     if (byRule) return tagged(RULED, byRule);
     if (toAttacker)

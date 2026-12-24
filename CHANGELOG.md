@@ -92,6 +92,9 @@ What's new in each version of the game. Newest changes are at the top.
   Meowth ex and N's PP Up when they complete the attack. Trade no longer discards cards a Knock Out needs, the Bench is set up
   earlier with room for N's Zekrom, and a paid retreat waits until the bot has drawn. It also plays Judge when 4 new cards
   would do more for its board than the hand it holds.
+- **N Zoroark makes fewer silly moves.** N's PP Up goes to a N's Zoroark ex that needs the Energy, not to N's Zekrom or one that
+  is already powered. The bot takes the Knock Out that Munkidori is one Energy away from, keeps the cards that find what its
+  attack copies, and brings up a healthy attacker instead of a nearly beaten one.
 - **N Zoroark against its hardest matchups.** The bot keeps the last Bench space for N's Zekrom, sends up a N's Zoroark ex that
   is one Energy short, and finishes charging every N's Zoroark ex before Pecharunt ex. No bot plays a card that draws its last
   cards and loses it the game.

@@ -146,6 +146,8 @@ describe('what a search can find', () => {
     expect(canFetch(id('Dawn'), boss)).toBe(false); // Pokémon only
     expect(canFetch(id('Poké Pad'), id('Riolu'))).toBe(true);
     expect(canFetch(id('Poké Pad'), id('Mega Lucario ex'))).toBe(false); // a Rule Box Pokémon
+    expect(canFetch(id('Buddy-Buddy Poffin'), id("N's Zorua"))).toBe(true);
+    expect(canFetch(id('Buddy-Buddy Poffin'), id("N's Zekrom"))).toBe(false); // 70 HP or less
     expect(canFetch(id('Hilda'), id('Mega Lucario ex'))).toBe(true); // an Evolution Pokémon
   });
 });

@@ -661,6 +661,45 @@ export function energyByRule(state: GameState, me: PlayerId, plan: DeckStrategy)
   return null;
 }
 
+/**
+ * An Energy from hand that turns on an Ability moving damage counters (Munkidori's Adrena-Brain), when those counters
+ * Knock Out a Pokemon this turn: a Benched one, or the Active when no attack Knocks it Out. A Prize for one Energy (and,
+ * against a Budew, the end of the Item lock): mr-dragapult game 2, turns 5 and 7 (2026-12-24).
+ */
+export function moverEnergy(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  const { hand, active, bench } = state.players[me];
+  const own = [active, ...bench].flatMap((p) => (p ? [p] : []));
+  const reach = Math.max(0, ...own.map((p) => movableCounters(plan, p))) * 10;
+  if (reach === 0) return null;
+  const them = other(me);
+  const side = state.players[them];
+  const falls = (pokemon: PokemonInPlay | null, slot: 'active' | number) =>
+    !!pokemon &&
+    remainingHp(pokemon, state) <= reach &&
+    countersPreventedReason(state, me, them, slot, pokemon, null) === null;
+  if (
+    !side.bench.some((pokemon, slot) => falls(pokemon, slot)) &&
+    !(falls(side.active, 'active') && !holds(state, me, plan, { canKnockOut: 'active' }))
+  )
+    return null;
+  for (const [index, pokemon] of [active, ...bench].entries()) {
+    const ability =
+      pokemon?.card.abilities?.findIndex((entry) => COUNTER_MOVER.test(entry.effect)) ?? -1;
+    if (ability < 0) continue;
+    const target = index === 0 ? 'active' : index - 1;
+    if (abilityUnavailableReason(state, me, target, ability) === null) return null;
+    for (const cardId of new Set(hand)) {
+      if (CARD_DB[cardId].supertype !== 'Energy') continue;
+      if (!canAttachEnergy(state, me, cardId, target)) continue;
+      const action: Action = { type: 'AttachEnergy', player: me, cardId, target };
+      const next = applyAction(state, action);
+      if (next !== state && abilityUnavailableReason(next, me, target, ability) === null)
+        return action;
+    }
+  }
+  return null;
+}
+
 /** A hand this small has no plan for the next turn. */
 const SMALL_HAND = 3;
 
@@ -1093,17 +1132,25 @@ export function planPicks(
         const rank = attackerRank(plan, pokemon.card.name);
         const goal = energyGoal(state, plan, pokemon);
         const blocked = Number(attackBlock(state, pokemon) !== null);
-        return rank !== null && goal?.short ? { index, rank, blocked } : null;
+        // (N's PP Up: the one it readies first.)
+        const short = choice.source === "N's PP Up" ? (goal?.short ?? 0) : 0;
+        return rank !== null && goal?.short ? { index, rank, blocked, short } : null;
       })
-      .filter((entry): entry is { index: number; rank: 0 | 1; blocked: number } => entry !== null)
-      .sort((a, b) => a.blocked - b.blocked || a.rank - b.rank);
+      .filter(
+        (entry): entry is { index: number; rank: 0 | 1; blocked: number; short: number } =>
+          entry !== null,
+      )
+      .sort((a, b) => a.blocked - b.blocked || a.rank - b.rank || a.short - b.short);
     if (ready.length > 0) return [ready[0].index];
     // Otherwise to one on the way to an attacker (Zorua), not to a Pokemon that never attacks (N's Zekrom, the copy
     // source of Night Joker).
     // (N's PP Up only: Wondrous Patch keeps its own order.)
+    // (One short of Energy: a Zorua, not the Zoroark ex beside it with its 2.)
     const onTheWay = choice.options.findIndex((option) => {
       if (option.kind !== 'pokemon' || typeof option.slot !== 'number') return false;
-      const name = state.players[me].bench[option.slot].card.name;
+      const pokemon = state.players[me].bench[option.slot];
+      if (choice.source === "N's PP Up" && !energyGoal(state, plan, pokemon)?.short) return false;
+      const name = pokemon.card.name;
       return [...(plan.attackers?.main ?? []), ...(plan.attackers?.secondary ?? [])].some(
         (attacker) => attacker === name || preEvolutions(attacker).includes(name),
       );

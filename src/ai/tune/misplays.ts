@@ -8,6 +8,7 @@ import { idleEnergy } from '../idleEnergy';
 import { purposesOf } from '../situation';
 import { threatNextTurn } from '../threat';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
+import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
 import { createInitialState } from '../../engine/actions';
 
 /**
@@ -31,6 +32,24 @@ export const KINDS = {
   },
   gustNoPrize: { weight: 2, about: "played a gust (Boss's Orders...) and took no Prize that turn" },
   searchedThenDiscarded: { weight: 2, about: 'discarded a card it searched for the same turn' },
+  missedMover: {
+    weight: 3,
+    about:
+      "an Ability that moves damage counters (Adrena-Brain) could Knock Out a Pokemon, ready or one Energy from the hand away, and it didn't",
+  },
+  thrownAway: {
+    weight: 3,
+    about: 'no attack this turn, and a card paid as a cost would have brought the Pokemon for one',
+  },
+  crowdedOut: {
+    weight: 3,
+    about:
+      'no attack this turn: something benched this turn took the space of a Pokemon in hand that would have given one',
+  },
+  upThenRetreated: {
+    weight: 2,
+    about: 'brought a Pokemon up with a card or an Ability, then retreated it the same turn',
+  },
   passWithAttack: { weight: 1, about: 'ended the turn with an attack available' },
   idleEnergy: {
     weight: 1,
@@ -155,12 +174,41 @@ export function scanGame(
     }
     idle = null;
   };
+  // The cards paid as a cost this turn, the Pokemon benched, and the one an effect brought up.
+  let paid: string[] = [];
+  let benchedNow: string[] = [];
+  let broughtUp: string | null = null;
+  // The Knock Out by moved counters seen this turn: the first move it was there at.
+  let energised: string | null = null; // the Pokemon the turn's Energy went on
+  let mover: {
+    move: number;
+    turn: number;
+    id: string;
+    player: PlayerId;
+    turnStart: number;
+    energy: boolean;
+    prizes: number;
+    detail: string;
+  } | null = null;
   // A gust played this turn: flagged when the turn passes with no Prize taken.
   let gust: { at: Omit<Flag, 'kind' | 'detail'>; card: string; prizes: number } | null = null;
   const settleGust = () => {
     if (gust && prizesTaken(state, gust.at.player) === gust.prizes)
       flags.push({ kind: 'gustNoPrize', detail: gust.card, ...gust.at });
     gust = null;
+  };
+  // (Judged once the turn has passed: an attack that asks something, like Night Joker, takes its Prize after.)
+  let attacker: string | null = null;
+  const settleMover = () => {
+    if (mover) {
+      const { energy, prizes, id, player, ...at } = mover;
+      const still = inPlayOf(state, opponentOf(player)).find((x) => x.instanceId === id);
+      // (With the turn's Energy on the Pokemon that then took a Prize, there was no Prize to gain by it.)
+      const traded = energy && prizesTaken(state, player) > prizes && energised === attacker;
+      if (still && !traded && state.phase !== 'game-over')
+        flags.push({ kind: 'missedMover', player, ...at });
+    }
+    mover = null;
   };
   const watch = (p: PlayerId) => !who || who === p;
   const flag = (kind: MisplayKind, move: number, player: PlayerId, detail: string) =>
@@ -174,6 +222,12 @@ export function scanGame(
       turnStart = m;
       searched = [];
       paidRetreat = null;
+      paid = [];
+      benchedNow = [];
+      broughtUp = null;
+      settleMover();
+      energised = null;
+      attacker = null;
       settleGust();
       if (idle && state.turn === idle.player) settleIdle();
     }
@@ -187,7 +241,35 @@ export function scanGame(
       !state.pendingAttach &&
       !state.pendingConfirm;
 
+    // (Asked where the Energy of the turn goes, and at the end of it.)
+    if (mine && !mover && (ending || action.type === 'AttachEnergy')) {
+      const seen = moverKnockOut(state, p);
+      if (seen)
+        mover = {
+          move: m,
+          turn: state.turnNumber,
+          player: p,
+          turnStart,
+          energy: seen.energy,
+          prizes: prizesTaken(state, p),
+          id: seen.falls.instanceId,
+          detail: `${seen.mover.card.name}${seen.energy ? ' with one Energy' : ''} Knocks Out ${seen.falls.card.name}`,
+        };
+    }
     if (ending) {
+      attacker = action.type === 'Attack' ? (state.players[p].active?.instanceId ?? null) : null;
+      if (action.type === 'EndTurn' && state.turnNumber > 1) {
+        const lost = thrownAway(state, p, paid);
+        if (lost) flag('thrownAway', m, p, `${lost.card}, which brings ${lost.brings}`);
+        const crowd = crowdedOut(state, p, benchedNow);
+        if (crowd)
+          flag(
+            'crowdedOut',
+            m,
+            p,
+            `${crowd.took.join(', ')} benched, ${crowd.from.join(', ')} held`,
+          );
+      }
       const attacks = attackOptions(state, p);
       const played = playOut(state, p, action);
       const best = attacks.reduce<(typeof attacks)[number] | null>(
@@ -269,6 +351,11 @@ export function scanGame(
       }
     }
 
+    if (mine && action.type === 'AttachEnergy') {
+      const side = state.players[p];
+      const onto = action.target === 'active' ? side.active : side.bench[action.target];
+      energised = onto?.instanceId ?? null;
+    }
     const before = state;
     const next = applyAction(state, action);
     if (next === state)
@@ -277,6 +364,19 @@ export function scanGame(
       );
     state = next;
 
+    if (mine && action.type === 'PlayBasicToBench')
+      for (const now of state.players[p].bench)
+        if (!before.players[p].bench.some((x) => x.instanceId === now.instanceId))
+          benchedNow.push(now.instanceId);
+    if (mine) {
+      const was = before.players[p].active?.instanceId;
+      const now = state.players[p].active;
+      if (action.type === 'Retreat') {
+        if (broughtUp && broughtUp === was)
+          flag('upThenRetreated', m, p, before.players[p].active!.card.name);
+        broughtUp = null;
+      } else if (now && was && now.instanceId !== was) broughtUp = now.instanceId;
+    }
     if (mine && action.type === 'Retreat') {
       const was = before.players[p].active?.energyCards.length ?? 0;
       const moved: PokemonInPlay | undefined = state.players[p].bench.find(
@@ -286,6 +386,7 @@ export function scanGame(
     }
     if (mine && action.type === 'ResolveChoice') {
       for (const card of handToDiscard(before, state, p)) {
+        paid.push(card);
         const at = searched.indexOf(card);
         if (at < 0) continue;
         searched.splice(at, 1);

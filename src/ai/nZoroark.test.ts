@@ -482,7 +482,122 @@ describe("N's Zoroark plan", () => {
   });
 });
 
-describe("the user: two Zoroark ex are crucial, so Meowth ex falls before one of the first two Zorua", () => {
+/** Misplay review of 48 games (2026-12-24, docs/ai/n-zoroark.md). */
+describe('misplay review: what an effect goes on, and who comes up', () => {
+  const PP_UP = named("N's PP Up").id;
+  /** Resolves the bot's choices until none is left. */
+  const settle = (state: GameState) => {
+    let s = state;
+    for (let i = 0; i < 20 && (s.pendingChoice || s.pendingSearch); i += 1)
+      s = applyAction(s, chooseAction(s, 'bot'));
+    return s;
+  };
+  const energy = (state: GameState) => state.players.bot.bench.map((p) => p.energyCards.length);
+
+  it("N's PP Up: with the Knock Out set, a Zoroark ex short of Energy, not Zekrom or a full one", () => {
+    const after = (bench: PokemonInPlay[]) => {
+      let state = withBench(locked([PP_UP]), 'bot', bench);
+      state = withActive(state, 'bot', mon("N's Zoroark ex", 2));
+      state.players.bot.discard = [DARK];
+      state = withActive(state, 'player', target(200));
+      expect(bestLine(state, 'bot')).not.toBeNull();
+      return energy(
+        settle(applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: PP_UP })),
+      );
+    };
+    const zekrom = mon("N's Zekrom");
+    expect(after([zekrom, mon("N's Zoroark ex")])).toEqual([0, 1]);
+    expect(after([zekrom, mon("N's Zoroark ex", 2), mon("N's Zoroark ex")])).toEqual([0, 2, 1]);
+    expect(after([zekrom, mon("N's Zoroark ex"), mon("N's Zoroark ex", 1)])).toEqual([0, 0, 2]);
+    expect(after([zekrom, mon("N's Zoroark ex", 2), mon("N's Zorua")])).toEqual([0, 2, 1]);
+  });
+
+  it('an Energy turns Adrena-Brain on for a Prize, before a Benched Zoroark ex', () => {
+    const attach = (theirs: PokemonInPlay) => {
+      let state = withActive(locked([DARK]), 'bot', {
+        ...mon("N's Zoroark ex"),
+        damageCounters: 4,
+      });
+      state = withBench(state, 'bot', [mon("N's Zoroark ex"), mon('Munkidori')]);
+      state.players.bot.deck = Array(20).fill(DARK);
+      state = withActive(state, 'player', target(300));
+      state = withBench(state, 'player', [theirs]);
+      for (let i = 0; i < 10; i += 1) {
+        const action = chooseAction(state, 'bot');
+        if (action.type === 'AttachEnergy')
+          return action.target === 'active'
+            ? 'active'
+            : state.players.bot.bench[action.target].card.name;
+        if (action.type === 'EndTurn') return null;
+        state = applyAction(state, action);
+      }
+      return null;
+    };
+    expect(attach(mon('Budew'))).toBe('Munkidori');
+    expect(attach(target(40))).not.toBe('Munkidori');
+  });
+
+  it("the only N's Zekrom isn't sent up to fall while a Munkidori can", () => {
+    const promoted = (bench: PokemonInPlay[]) => {
+      const state = withBench(locked(), 'bot', bench);
+      state.deckNames = { bot: 'N Zoroark', player: 'Mega Lucario' };
+      state.players.bot.deck = [...state.players.bot.deck, named("N's Zekrom").id];
+      state.players.bot.active = null;
+      state.phase = 'promotion';
+      state.pendingPromotions = ['bot'];
+      state.turn = 'player';
+      const action = chooseAction(state, 'bot');
+      return action.type === 'Promote' && state.players.bot.bench[action.benchIndex].card.name;
+    };
+    expect(promoted([mon("N's Zekrom"), mon('Munkidori'), mon("N's Zoroark ex")])).toBe(
+      'Munkidori',
+    );
+    expect(promoted([mon("N's Zekrom"), mon('Pecharunt ex'), mon("N's Zoroark ex")])).toBe(
+      "N's Zekrom",
+    );
+  });
+
+  it('Subjugating Chains brings in the one whose Knock Out costs least, not the first', () => {
+    // (With N's Castle the empty one could retreat for the ready one: the same Knock Out, a detour.)
+    const state = { ...locked([DARK]), stadium: named("N's Castle").id };
+    state.players.bot.bench = [
+      mon("N's Zoroark ex"),
+      mon("N's Zoroark ex", 2),
+      mon("N's Zekrom"),
+      mon('Pecharunt ex'),
+    ];
+    const chains = applyAction(state, {
+      type: 'UseAbility',
+      player: 'bot',
+      target: 3,
+      abilityIndex: 0,
+    });
+    expect(chains.pendingChoice?.handler).toBe('subjugatingChains');
+    const next = applyAction(chains, chooseAction(chains, 'bot'));
+    expect(next.players.bot.active?.energyCards).toHaveLength(2);
+  });
+
+  it("Janine's Secret Art gives its second Energy too when one makes the Knock Out", () => {
+    let state = locked([named("Janine's Secret Art").id]);
+    state = withBench(state, 'bot', [
+      mon("N's Zoroark ex", 1),
+      mon("N's Zoroark ex"),
+      mon("N's Zekrom"),
+      mon('Pecharunt ex'),
+    ]);
+    state.players.bot.deck = [DARK, DARK, DARK, ...state.players.bot.deck];
+    const after = settle(
+      applyAction(state, {
+        type: 'UseTrainer',
+        player: 'bot',
+        cardId: named("Janine's Secret Art").id,
+      }),
+    );
+    expect(energy(after)).toEqual([2, 1, 0, 0]);
+  });
+});
+
+describe('the user: two Zoroark ex are crucial, so Meowth ex falls before one of the first two Zorua', () => {
   /** Meowth ex Active with the Energy to retreat, against a Honchkrow that Knocks Out anything next turn. */
   const setup = (bench: PokemonInPlay[], theirPrizes = 5, hand: string[] = []) => {
     let state = structuredClone(advanceTo(mainState('bot'), 5));

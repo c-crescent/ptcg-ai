@@ -262,6 +262,73 @@ const lastSpaceForZekrom: Condition = {
   ],
 };
 
+/** A Zorua with the Energy for Night Joker (or one short with an Energy in hand), and a Zoroark ex to evolve it into. */
+const zoruaCharged: Condition = {
+  all: [
+    {
+      any: [
+        { energyOn: "N's Zorua", min: 2 },
+        {
+          all: [
+            { energyOn: "N's Zorua", min: 1 },
+            { count: { kind: 'Basic Energy' }, in: 'hand' },
+          ],
+        },
+      ],
+    },
+    {
+      any: [
+        { count: "N's Zoroark ex", in: 'hand' },
+        { count: "N's Zoroark ex", in: 'deck' },
+      ],
+    },
+  ],
+};
+
+/**
+ * The Active can't attack, a Zorua evolves this turn, and Pecharunt ex (Chains brings the Zoroark ex in) is in hand, with
+ * just enough Bench spaces for it and any N's Zekrom still to come down: nothing else takes one. mr-hydrapple-meganium
+ * game 0, turn 5, and mr-mega-excadrill game 0, turn 7: a third Zorua and Fezandipiti ex filled the Bench, and a 2-Prize
+ * Knock Out went.
+ */
+const spacesForAttack: Condition = {
+  all: [
+    { canAttack: false },
+    { count: ["N's Zorua", "N's Zoroark ex"], in: 'play' },
+    {
+      any: [
+        { count: "N's Zoroark ex", in: 'play' },
+        { count: "N's Zoroark ex", in: 'hand' },
+        {
+          all: [
+            { count: ['Cyrano', 'Ultra Ball'], in: 'hand' },
+            { count: "N's Zoroark ex", in: 'deck' },
+          ],
+        },
+      ],
+    },
+    { count: 'Pecharunt ex', in: 'hand' },
+    { count: 'Pecharunt ex', in: 'play', max: 0 },
+    {
+      any: [
+        {
+          all: [
+            { count: "N's Zekrom", in: 'play' },
+            { count: {}, in: 'bench', min: 4 },
+          ],
+        },
+        {
+          all: [
+            { count: "N's Zekrom", in: 'play', max: 0 },
+            { count: "N's Zekrom", in: 'hand' },
+            { count: {}, in: 'bench', min: 3 },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 /** The user: Budew is only benched early. Self-play: never benched at all (only a starting Active), so this never holds. */
 const budewEarly: Condition = { not: { turn: { min: 0 } } };
 
@@ -314,7 +381,7 @@ export const nZoroark: DeckStrategy = {
     { card: "N's Zoroark ex", note: 'the first attacker and Trade' },
     { card: "N's Zoroark ex", note: 'the second' },
     ...copiersAndPecharunt,
-    { card: 'Fezandipiti ex', when: fezDig },
+    { card: 'Fezandipiti ex', when: { all: [fezDig, { not: spacesForAttack }] } },
     { card: 'Budew', when: budewEarly, note: 'the user: Budew if possible' },
     // Benched under Risky Ruins: its 20 damage moves onto their Pokemon for free.
     {
@@ -365,11 +432,15 @@ export const nZoroark: DeckStrategy = {
   earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
   benchOnly: [
     { card: "N's Zekrom", when: zekromWanted },
-    { card: 'Fezandipiti ex', needed: true, when: fezDig },
+    {
+      card: 'Fezandipiti ex',
+      needed: true,
+      when: { all: [fezDig, { not: spacesForAttack }] },
+    },
     {
       card: 'Munkidori',
       when: {
-        all: [{ not: fezDig }, { not: lastSpaceForZekrom }],
+        all: [{ not: fezDig }, { not: lastSpaceForZekrom }, { not: spacesForAttack }],
       },
     },
     { card: 'Budew', when: budewEarly },
@@ -377,7 +448,10 @@ export const nZoroark: DeckStrategy = {
       card: 'Pecharunt ex',
       when: { any: [{ late: true }, pecharuntWanted] },
     },
-    { card: "N's Zorua", when: { not: lastSpaceForZekrom } },
+    {
+      card: "N's Zorua",
+      when: { all: [{ not: lastSpaceForZekrom }, { not: spacesForAttack }] },
+    },
   ],
   shield: { guard: ["N's Zekrom", "N's Zoroark ex"], fodder: "N's Zorua" },
   // The user: two Zoroark ex are crucial in every matchup; a third Zorua may go, Meowth ex goes before the first two.
@@ -581,7 +655,12 @@ export const nZoroark: DeckStrategy = {
     // The user: Boss's Orders for the 2-Prize Pokemon.
     target: [{ card: { ex: true } }],
     search: [
-      { card: 'Fezandipiti ex', first: true, when: fezDig },
+      // (Not with a Zorua that has its Energy: its Zoroark ex attacks this turn, mr-mega-lucario game 3, turn 10.)
+      {
+        card: 'Fezandipiti ex',
+        first: true,
+        when: { all: [fezDig, { not: zoruaCharged }] },
+      },
       // N's Zekrom stuck Active with a Zoroark ex ready: Pecharunt ex is searched first (Chains brings it in)
       {
         card: 'Pecharunt ex',
@@ -591,6 +670,28 @@ export const nZoroark: DeckStrategy = {
             { count: "N's Zekrom", in: 'active' },
             zoroarkReady,
             { not: { count: 'Pecharunt ex', in: 'play' } },
+          ],
+        },
+      },
+      // Cyrano's three: with a Zorua that has its Energy, one is the Pecharunt ex that brings its Zoroark ex in this turn.
+      {
+        card: 'Pecharunt ex',
+        first: true,
+        from: ['Cyrano'],
+        upTo: 1,
+        when: {
+          all: [
+            zoruaCharged,
+            { canAttack: false },
+            { benchHasRoom: true },
+            { count: 'Pecharunt ex', in: 'play', max: 0 },
+            { count: 'Pecharunt ex', in: 'hand', max: 0 },
+            {
+              any: [
+                { count: "N's Zekrom", in: 'play' },
+                { count: "N's Zekrom", in: 'hand' },
+              ],
+            },
           ],
         },
       },
@@ -758,6 +859,19 @@ export const nZoroark: DeckStrategy = {
           ],
         },
       },
+      // The same for the Poké Pad that finds it, and the Night Stretcher that takes it back (mr-mega-lucario game 0, turns
+      // 7 and 9: both thrown away, and a ready Zoroark ex had nothing to copy).
+      ...(['Poké Pad', 'Night Stretcher'] as const).map((card) => ({
+        card,
+        when: {
+          all: [
+            zekromWanted,
+            { count: "N's Zekrom", in: 'play' as const, max: 0 },
+            { count: "N's Zekrom", in: 'hand' as const, max: 0 },
+            { count: "N's Zekrom", in: card === 'Poké Pad' ? 'deck' : 'discard', min: 1 },
+          ],
+        } as Condition,
+      })),
       // No Zoroark ex has its 2 Energy: Janine's Secret Art gives one, or two of them one each (zb-s0 game 37, turn 6;
       // zry-s0 game 15, turn 4: Trade threw it away).
       {
@@ -784,6 +898,28 @@ export const nZoroark: DeckStrategy = {
       // The user's setup Supporter: Cyrano takes a Zoroark ex for every Zorua (zd-s0 game 36, turn 1: Ultra Ball
       // discarded it for one Zoroark ex).
       { card: 'Cyrano', when: cyranoWaiting },
+      // Playable for free before the Knock Out, into a hand it shrinks (mr-hydrapple-meganium game 0, turn 7).
+      {
+        card: 'Special Red Card',
+        when: {
+          all: [
+            { prizesLeft: { max: 3 }, of: 'opponent' },
+            { handSize: { min: 4 }, of: 'opponent' },
+            { canKnockOut: 'any' },
+          ],
+        },
+      },
+      // An Energy for a Benched Zoroark ex that lacks one (mr-hydrapple-meganium game 4, turn 7).
+      {
+        card: "N's PP Up",
+        when: {
+          all: [
+            { count: 'Darkness Energy', in: 'discard' },
+            { count: "N's Zoroark ex", in: 'bench' },
+            { energyOn: "N's Zoroark ex", min: 0, max: 1 },
+          ],
+        },
+      },
     ],
     // The user's Trade order: Darkness Energy (mind the N's PP Ups left), extra Stadiums, spent Poffins and Balls.
     discard: [

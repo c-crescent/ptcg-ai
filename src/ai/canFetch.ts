@@ -20,6 +20,9 @@ export function canFetch(finderId: string, targetId: string): boolean {
   }
   if (target.supertype === 'Pokemon') {
     if (/doesn't have a Rule Box/.test(sentence) && hasRuleBox(target)) return false;
+    // ("Basic Pokémon with 70 HP or less": Buddy-Buddy Poffin doesn't find N's Zekrom.)
+    const most = sentence.match(/with (\d+) HP or less/)?.[1];
+    if (most && (target.hp ?? 0) > Number(most)) return false;
     const stage = target.subtypes?.includes('Basic') ? /Basic Pok/ : /Evolution|Stage [12]/;
     return stage.test(sentence) || /\b(a|up to \d) Pokémon\b/.test(sentence);
   }

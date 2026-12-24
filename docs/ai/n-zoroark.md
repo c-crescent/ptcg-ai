@@ -539,3 +539,36 @@ is wasted on N's Zekrom. Fixed as misplays, by puzzle and test; win rate not mea
 
 Turn 8, Lillie's Determination with a Zoroark ex in hand for the Zorua just benched: the user says the hand is otherwise dead
 and right to shuffle away, so no rule holds it.
+
+### Misplay review (2026-12-24)
+
+48 games on c4fd4f0 (8 each vs Dragapult, Mega Lucario, Mega Excadrill, Alakazam Dudunsparce, Starmie Froslass, Hydrapple
+Meganium; seed 7000), 13 of them read move by move (7 wins). Fixed as misplays, win rate not measured. Replaying the same
+48 games: N's PP Up went on N's Zekrom 11 times before and never after.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| N's PP Up on N's Zekrom, or a third Energy on a full Zoroark ex, whenever the Active already had its Knock Out: the first option that left a Knock Out was taken (Dragapult game 2, turns 9 and 19; Alakazam game 0, turn 17; Hydrapple game 4, turn 9) | `bot.ts` `attachFromDiscard`: the plan's pick unless another gives a better Knock Out; `moves.ts`: one short of Energy, the one it readies first | `zoro-pp-up-zoroark-before-zekrom`, `nZoroark.test.ts` | yes |
+| An Energy on Munkidori would have Knocked Out a Budew by Adrena-Brain (Dragapult game 0, turn 9; game 2, turns 5, 7, 13 and 15; game 6, turn 13; Starmie game 7, turns 10 and 12) | `moves.ts` `moverEnergy` (every deck) | `zoro-munkidori-knocks-out-budew`, `-benched-budew`; `missedMover` | yes |
+| Trade threw away the Poké Pad or Night Stretcher that brings N's Zekrom for a ready Zoroark ex (Mega Lucario game 0, turns 7 and 9) | `strategy/nZoroark.ts` `keep` | `zoro-trade-keeps-poke-pad`, `-stretcher`; `thrownAway` | yes |
+| Trade threw away a usable N's PP Up (Mega Excadrill game 0, turn 9) | `strategy/nZoroark.ts` `keep` | `zoro-trade-keeps-pp-up-3` | yes |
+| Trade threw away a Special Red Card that could be played before the Knock Out (Hydrapple game 0, turn 7) | `strategy/nZoroark.ts` `keep` | `zoro-red-card-played` | yes |
+| The only N's Zekrom promoted to fall, over an empty Munkidori: nothing to copy next turn (Alakazam game 0, turn 8; Mega Lucario game 3, turn 9; Starmie game 5, turn 7; Hydrapple game 0, turn 4) | `bot.ts` `sacrifice` | `zoro-promote-keeps-zekrom`, `-2` | yes |
+| A third Zorua or Fezandipiti ex took the space of the Pecharunt ex or Zekrom in hand that the attack needed (Hydrapple game 0, turn 5; Mega Excadrill game 0, turn 7) | `strategy/nZoroark.ts` `spacesForAttack` | `zoro-last-space-for-pecharunt`, `zoro-room-for-the-attack`; `crowdedOut` | yes |
+| Cyrano took a Fezandipiti ex that was never benched, not the Pecharunt ex that brings the charged Zoroark ex in (Mega Lucario game 3, turn 10; game 0, turn 7) | `strategy/nZoroark.ts` `zoruaCharged` | `zoro-cyrano-takes-pecharunt` | yes |
+| Subjugating Chains brought in an empty Zoroark ex, which retreated for the one at 20 HP left: 2 Prizes to a Budew (Dragapult game 2, turn 9) | `bot.ts`: on equal Prizes, the Knock Out that costs fewer cards (every deck with Chains) | `zoro-fresh-attacker`; `upThenRetreated` | yes |
+| Janine's Secret Art gave 1 of its 2 Energy (Mega Excadrill game 1, turn 6) | `bot.ts` `janinePicks` | `nZoroark.test.ts` | yes |
+| Chains sent up the Zorua with Energy, not the empty one (Starmie game 5, turn 4) | `bot.ts` `fodderSlot`: the least Energy | none | yes |
+| Buddy-Buddy Poffin counted as finding N's Zekrom (found by the `thrownAway` check) | `canFetch.ts`: the HP limit (every deck) | `sequence.test.ts` | yes |
+| 2 Prizes left, a Drakloak Knocked Out by Shred, and Adrena-Brain's 30 went on it and not on the Benched Budew for the game (Dragapult game 6, turn 13) | open | `zoro-adrena-wins-on-budew` (open) | open |
+| Secret Box for a 1-Prize Scratch, with Ultra Ball for Zekrom worth 2 Prizes (Hydrapple game 4, turn 5) | open: the Knock Out search doesn't fetch the Pokémon to copy | `zoro-ball-zekrom-over-box` (open) | open |
+
+Looked at and left:
+
+| Suspect | Why | Kept |
+|---|---|---|
+| Ultra Ball held with two Zorua and no Zoroark ex (Mega Excadrill game 0, turn 5) | It would pay with a Boss's Orders, and Cyrano was in hand for next turn. Ultra Ball played more freely lost in three decks | no |
+| Janine's Secret Art given to Trade with two Pokémon short of Energy (Dragapult game 2, turn 5) | The user's rule plays it only for an attack or a Knock Out | no |
+| N's PP Up given to Trade (Hydrapple game 4, turn 7) | Everything else in hand was kept too: Ultra Ball for Zekrom, Gravity Mountain against a Stage 2 deck | no |
+| Ultra Ball for a Munkidori or a spare Zoroark ex, paid with the last cards (Starmie game 1, turns 4 and 10) | The Knock Out was set and an Item lock was possible: cards nothing else would use | no |
+| A Zorua took the last space with Pecharunt ex drawn later in the turn (Alakazam game 0, turn 9) | Not known when it was benched. `crowdedOut` still flags it | no |
