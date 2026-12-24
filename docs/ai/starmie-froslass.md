@@ -124,6 +124,33 @@ Evolution whose best attack needs it; otherwise another Energy goes on, or it is
 1 wasted (a Knock Out line planned Nebula Beam, then Adrena-Brain made Jetting Blow better). In 20 Rocket's Honchkrow games every
 one that led to an attack was needed. The win rate wasn't measured. Knock Out lines and `readyBeforeDraw` may still pay a Basic's retreat with it.
 
+## Attacks the bot missed (2026-12-24, vs Mega Lucario and Mega Excadrill)
+
+Read from 40 games per opponent (seed 1000). In 5 of the 55 lost games no attack came before turn 4, often with one in hand: the
+Knock Out search only sees turns that take a Prize, and the board's Snorunt kept Mega Froslass ex in hand otherwise. The fixes are
+in shared code (`src/ai/strike.ts`), for plans whose main attackers are Megas, not for ones with turns of their own (`keyAttack`,
+`handAttack`, `movedUpAttackers`, `finderLoop`).
+
+300 paired games each, this deck's side only, seed 1000, no look-ahead (live games use it, so the gain there can be smaller):
+
+| Opponent | Before | After | Difference |
+|---|---|---|---|
+| Mega Lucario | 45.7 | 52.7 | +7.0 ± 2.3 (35 games won that were lost, 14 the other way) |
+| Mega Excadrill | 33.0 | 41.7 | +8.7 ± 1.9 (30 and 4) |
+
+Each alone, by the audit of the 80 small-batch games:
+
+| Idea | Result | Kept |
+|---|---|---|
+| A Mega that can attack this turn does, when the Active can't do 100: the Energy, the evolution (Ultra Ball fetches it) and the retreat (`strikeStep`) | +3.4 ± 1.6 | yes |
+| The same with Hilda for the Mega and its Energy | 1 more win against each, no loss (with the rest on) | yes |
+| The last Snorunt, an Active one or one with Energy isn't made a Froslass while no Mega is in play (`spendsAttacker`) | +2.1 ± 1.4 | yes |
+| The turn's Energy waits for Lillie's Determination when what she may draw gives the attack (`strikeAfterDraw`) | +0.4 ± 0.3 (3 plays) | yes |
+| No retreat into Budew when the Active hits for 100 itself | -0.1 ± 0.1 (1 play) | yes: a Boss's Orders was wasted |
+| The first also for main attackers that aren't Megas | broke tests of N Zoroark and Rocket's Honchkrow | no |
+
+Puzzles: the seven `starmie-…` ones added that day. The other Mega decks play by the same rule now; their win rates weren't measured.
+
 ## Left open
 
 - Mega Excadrill Knocks Out a Mega each turn from its first attack, and both Megas are fed to it one after the other.

@@ -18,6 +18,7 @@ import { isDeadCard } from './fodder';
 import { savedByHealing, threatNextTurn, threatTo } from './threat';
 import { knockOutNow, tradeLineCost } from './koPlan';
 import { tutors } from './tutorLine';
+import { activeHits } from './strike';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { attackBlock } from '../engine/lasting';
@@ -177,7 +178,9 @@ export function wantedSwap(
   const { active, bench } = state.players[me];
   if (!active) return null;
   const lead = earlyLead(state, me, plan, active);
-  if (lead !== null) return lead;
+  // (Not on a turn the Active hits hard itself: a Boss's Orders was played for Mew ex's borrowed Jetting Blow, then Mew
+  // ex retreated into Budew. Starmie Froslass vs Mega Lucario seed 1007 turn 4.)
+  if (lead !== null && !activeHits(state, me)) return lead;
   const stepBack = shouldStepBack(state, me, plan, active);
   // (An Active that can't attack this turn, like a Zoroark ex after Rampaging Thunder, isn't ready.)
   if (ready(state, plan, active) && !stepBack && attackBlock(state, active) === null) return null;

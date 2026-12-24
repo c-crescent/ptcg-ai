@@ -128,6 +128,7 @@ import {
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { comboPicks } from './comboSearch';
 import { exp } from './exp';
+import { spendsAttacker, strikeAfterDraw, strikeFind, strikeStep } from './strike';
 import { readyBeforeDraw } from './readyBeforeDraw';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { itemLockLooms } from './knowledge';
@@ -759,6 +760,23 @@ export function chooseSearchAction(
       player: me,
       picks: [],
     } as Action);
+  }
+  // The attacker that attacks this turn (see strike.ts); what else the search may take, as it otherwise would.
+  const planned = forLines ? planFor(state, me) : null;
+  const strikes = planned ? strikeFind(state, me, planned) : null;
+  if (strikes) {
+    const { deck } = state.players[me];
+    const usual = chooseSearchAction(state, me, false);
+    const kind = (id: string) => CARD_DB[id].supertype;
+    const picks = [
+      ...strikes.map((id) => deck.indexOf(id)),
+      ...(usual?.type === 'ResolveSearch' && max > strikes.length
+        ? usual.picks.filter((i) => !strikes.some((id) => kind(id) === kind(deck[i])))
+        : []),
+    ];
+    const take: Action = { type: 'ResolveSearch', player: me, picks };
+    if (applyAction(state, take) !== state)
+      return because(`search ${search.source}: attacks this turn (strikeFind)`, take);
   }
   // Taking nothing keeps a Knock Out line that ends with the deck's last card (Bug Catching Set played out for Gladion's:
   // Mega Lucario game 11 turn 10 took 2 cards and lost the Knock Out).
@@ -3425,6 +3443,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
   }
   const set = knockOutNow(state, me); // set up for one: don't move or heal it away
 
+  // No Knock Out, but a main attacker can hit this turn while the Active can't (see strike.ts).
+  const strike = plan && !set && over !== true ? strikeStep(state, me, plan) : null;
+  if (strike)
+    return because('an attacker for this turn (strikeStep)', beforeLeaving(state, me, strike));
+
   // A hand attacker Candied on the Bench comes up for its Knock Out (see handAttack.ts).
   const aside = stepAside(state, me, plan);
   if (aside) return because('hand attacker steps up (stepAside)', aside);
@@ -3464,6 +3487,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
       if (
         canEvolve(state, me, cardId, target) &&
         (!plan || mayEvolve(state, me, plan, cardId, target)) &&
+        // (The last Snorunt for a Mega Froslass ex isn't spent on a Froslass, see strike.ts.)
+        !(plan && spendsAttacker(state, me, plan, cardId, target)) &&
         maySpend(state, me, plan, cardId)
       ) {
         const evolve: Action = { type: 'Evolve', player: me, cardId, target };
@@ -3528,6 +3553,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // The hand is hoarded for a hand attack (see handAttack.ts), except for the Energy the Active can't attack without.
   // Which branch chose the attachment, for the move's note (see why.ts): set by the branch, read where it is made.
   let attachRule = '';
+  const RULED = 'plan attach rule (energyByRule)';
   const tagged = (rule: string, action: Action | null): Action | null => {
     attachRule = rule;
     return action;
@@ -3607,7 +3633,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
       } as Action);
     }
     const byRule = plan ? energyByRule(state, me, plan) : null;
-    if (byRule) return tagged('plan attach rule (energyByRule)', byRule);
+    if (byRule) return tagged(RULED, byRule);
     if (toAttacker)
       return tagged('to an attacker (attackerEnergy)', {
         type: 'AttachEnergy',
@@ -3721,6 +3747,16 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const dance = danceInstead(state, me, made);
     if (dance) return dance;
     if (plan?.holdBenchEnergy && heldOffBench(state, me, made, shuffling)) return null;
+    // The turn's Energy waits for a draw that may bring the one an attacker needs now (see strike.ts).
+    if (
+      made &&
+      plan &&
+      shuffling &&
+      more === 'turn' &&
+      attachRule !== RULED &&
+      strikeAfterDraw(state, me, plan)
+    )
+      return null;
     // Not onto an Active Slowking whose stacked Seek discards it anyway (Boomerang instead, or the Bench).
     const seeking = seekAttach(state, me, made);
     return seeking === undefined ? made : seeking;

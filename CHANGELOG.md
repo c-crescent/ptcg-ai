@@ -83,6 +83,8 @@ What's new in each version of the game. Newest changes are at the top.
 - **Mega Garchomp Z.** The deck list was updated.
 - **All bot decks.** When it can take a Knock Out, the bot now checks whether another target would win the game in fewer attacks,
   such as damaging a Pokémon worth 3 Prizes instead of Knocking Out one worth 1.
+- **Mega decks attack sooner.** The bot evolves into a Mega Evolution, or finds one with Ultra Ball or Hilda, when that lets it
+  attack this turn, even without a Knock Out.
 - **Against Mega Froslass ex.** The bot plays cards from its hand before its turn ends, when that keeps its Active Pokémon from
   being Knocked Out by Resentful Refrain.
 - **Last stand.** With one Pokémon left that is about to be Knocked Out, the bot uses Boss's Orders to buy a turn instead of
