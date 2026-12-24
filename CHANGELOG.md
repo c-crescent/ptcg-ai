@@ -18,6 +18,9 @@ What's new in each version of the game. Newest changes are at the top.
 - **New opponent deck: Starmie Froslass.** Mega Starmie ex attacks early for one Energy and also hits the Bench, while Snorunt
   threatens to become Mega Froslass ex, which hits harder the more cards you hold. It has a game plan of its own, so it also
   joins the tournament.
+- **New opponent deck: Dhelmise.** The bot fills its own discard pile with Hide 'n' Sneak Pokémon, then hits for 170 every turn
+  with Dhelmise, which needs only one Energy and gives up only 1 Prize. It has a game plan of its own, so it also joins the
+  tournament.
 - **New opponent deck: Crustle.** A wall deck: Crustle takes no damage from Pokémon ex, and the bot heals it and holds on until
   you run out of attackers or cards. It has a game plan of its own, so it also joins the tournament.
 - **New opponent deck: Hydrapple Meganium.** Meganium doubles your opponent's Grass Energy, and Hydrapple ex and Teal Mask

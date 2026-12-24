@@ -482,6 +482,8 @@ export interface DeckStrategy {
    * front, or `tank` while the opponent still has one of `tankAgainst`.
    */
   wall?: { wall: CardName; tank: CardName; tankAgainst: CardName[] };
+  /** A deck whose attacks count the Hide 'n' Sneak Pokemon in its discard pile (Dhelmise): `sneakStep` plays its turns. */
+  sneak?: boolean;
   /** Who does the attacking. */
   attackers?: { main: CardName[]; secondary?: CardName[] };
   /**

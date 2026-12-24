@@ -17,5 +17,5 @@ work is tracked in `docs/ai/`. Drop an item when it ships (the changelog keeps i
 - A full Standard legality check: imported decks with more than 4 copies of a card can start a game, and the four Japanese cards
   that aren't out in English yet (set `M7`) aren't marked.
 - Practice tools: take back a move, play on from a turn of a replay, set up a position, test opening hands.
-- Opponent decks for Dragapult Blaziken, Dhelmise and Talonflame Dusknoir.
+- Opponent decks for Dragapult Blaziken and Talonflame Dusknoir.
 - Card search by text, type, stage and set.
