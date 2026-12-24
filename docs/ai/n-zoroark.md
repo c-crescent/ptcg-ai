@@ -560,7 +560,7 @@ Meganium; seed 7000), 13 of them read move by move (7 wins). Fixed as misplays, 
 | Janine's Secret Art gave 1 of its 2 Energy (Mega Excadrill game 1, turn 6) | `bot.ts` `janinePicks` | `nZoroark.test.ts` | yes |
 | Chains sent up the Zorua with Energy, not the empty one (Starmie game 5, turn 4) | `bot.ts` `fodderSlot`: the least Energy | none | yes |
 | Buddy-Buddy Poffin counted as finding N's Zekrom (found by the `thrownAway` check) | `canFetch.ts`: the HP limit (every deck) | `sequence.test.ts` | yes |
-| 2 Prizes left, a Drakloak Knocked Out by Shred, and Adrena-Brain's 30 went on it and not on the Benched Budew for the game (Dragapult game 6, turn 13) | open | `zoro-adrena-wins-on-budew` (open) | open |
+| 2 Prizes left, a Drakloak Knocked Out by Shred, and Adrena-Brain's 30 went on it and not on the Benched Budew for the game (Dragapult game 6, turn 13) | `moves.ts` (Dragapult review, 91ba988): the counters go to the Bench when the attack Knocks Out the Active anyway | `zoro-adrena-wins-on-budew` | yes |
 | Secret Box for a 1-Prize Scratch, with Ultra Ball for Zekrom worth 2 Prizes (Hydrapple game 4, turn 5) | open: the Knock Out search doesn't fetch the Pokémon to copy | `zoro-ball-zekrom-over-box` (open) | open |
 
 Looked at and left:
