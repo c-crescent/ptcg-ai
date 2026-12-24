@@ -27,7 +27,7 @@ function DecksIcon() {
   );
 }
 
-function ReplayIcon() {
+function HistoryIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden>
       <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
@@ -67,7 +67,7 @@ const ITEMS: { id: View; label: string; hint: string; icon: ReactNode }[] = [
   { id: 'play', label: 'Play', hint: 'Battle the AI', icon: <PlayIcon /> },
   { id: 'tournament', label: 'Tournament', hint: '8-deck bracket', icon: <TrophyIcon /> },
   { id: 'decks', label: 'Decks', hint: 'Build & edit', icon: <DecksIcon /> },
-  { id: 'replay', label: 'Replay', hint: 'Watch a game log', icon: <ReplayIcon /> },
+  { id: 'history', label: 'History', hint: 'Games & replays', icon: <HistoryIcon /> },
 ];
 
 /**

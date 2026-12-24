@@ -4,7 +4,7 @@ import { MainMenu } from './ui/MainMenu';
 import { usePortrait } from './ui/usePortrait';
 import { PlayView } from './views/PlayView';
 import { BoardView } from './views/BoardView';
-import { ReplayView } from './views/ReplayView';
+import { HistoryView } from './views/HistoryView';
 import { DeckView } from './views/DeckView';
 import { TournamentView } from './views/TournamentView';
 
@@ -46,8 +46,8 @@ export default function App() {
             <DeckView />
           ) : view === 'tournament' ? (
             <TournamentView />
-          ) : view === 'replay' ? (
-            <ReplayView />
+          ) : view === 'history' ? (
+            <HistoryView />
           ) : (
             <BoardView key={`${gameSeed}-${turnedOff.current}`} />
           )}
