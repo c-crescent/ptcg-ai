@@ -1,6 +1,7 @@
 import { alakazam } from './alakazam';
 import { basicBox } from './basicBox';
 import { crustle } from './crustle';
+import { dhelmise } from './dhelmise';
 import { dragapult } from './dragapult';
 import { ethansTyphlosion } from './ethansTyphlosion';
 import { festivalLead } from './festivalLead';
@@ -17,6 +18,7 @@ import { nZoroark } from './nZoroark';
 import { nZoroarkAlt } from './nZoroarkAlt';
 import { rocketHonchkrow } from './rocketHonchkrow';
 import { slowking } from './slowking';
+import { starmieFroslass } from './starmieFroslass';
 import type { DeckStrategy } from './types';
 
 /**
@@ -31,6 +33,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   basicBox,
   garchomp,
   crustle,
+  dhelmise,
   dragapult,
   festivalLead,
   ethansTyphlosion,
@@ -49,6 +52,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   nZoroark,
   rocketHonchkrow,
   slowking,
+  starmieFroslass,
 ];
 
 export const strategyFor = (deck: string): DeckStrategy | undefined =>

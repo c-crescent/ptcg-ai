@@ -29,6 +29,7 @@ import {
   sailShielded,
   playLockReason,
   abilityShield,
+  shroudDamage,
 } from './passives';
 import {
   discardOptions,
@@ -2829,11 +2830,14 @@ export interface TargetHit {
   pokemon: PokemonInPlay;
   damage: number;
   knockOut: boolean;
+  /** A Freezing Shroud Knocks it Out at the coming Checkup without this damage. */
+  falls: boolean;
 }
 
 /**
  * The opponent's Pokemon in the order the bot picks them for this much chosen damage: those it Knocks Out
- * (most Prizes first), then the ones with the least HP left.
+ * (most Prizes first), then the ones with the least HP left. A Freezing Shroud at the coming Checkup counts: what it
+ * finishes after the damage is a Knock Out, and one it would finish by itself needs none.
  */
 export function rankTargets(
   state: GameState,
@@ -2866,11 +2870,15 @@ export function rankTargets(
                 state,
               )
             : chosenHitDamage(state, attacker, pokemon, base, true).damage;
-      const knockOut = damage > 0 && damage >= remainingHp(pokemon, state);
-      return [{ slot, pokemon, damage, knockOut }];
+      const drain = shroudDamage(state, pokemon);
+      const left = remainingHp(pokemon, state);
+      const falls = drain > 0 && left > 0 && left <= drain;
+      const knockOut = damage > 0 && !falls && damage + drain >= left;
+      return [{ slot, pokemon, damage, knockOut, falls }];
     })
     .sort(
       (a, b) =>
+        Number(a.falls) - Number(b.falls) ||
         Number(b.knockOut) - Number(a.knockOut) ||
         (a.knockOut ? (b.pokemon.card.prizeValue ?? 1) - (a.pokemon.card.prizeValue ?? 1) : 0) ||
         Number(a.damage === 0) - Number(b.damage === 0) ||

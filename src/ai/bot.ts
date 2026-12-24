@@ -69,7 +69,9 @@ import {
   stepAside,
 } from './handAttack';
 import { oneShotNext, savedByHealing, threatNextTurn, threatTo } from './threat';
+import { idleEnergy, plainAttachment } from './idleEnergy';
 import { refrainDump } from './refrain';
+import { isSneakDeck, sneakChoice, sneakPromotion, sneakSearch, sneakStep } from './sneak';
 import { isWallDeck, wallChoice, wallHeld, wallPromotion, wallSearch, wallStep } from './wall';
 import { remainingHp } from '../engine/damage';
 import {
@@ -704,6 +706,8 @@ export function chooseSearchAction(
   }
   const walled = isWallDeck(state, me) ? wallSearch(state, me) : null;
   if (walled) return walled;
+  const sneaked = isSneakDeck(state, me) ? sneakSearch(state, me) : null;
+  if (sneaked) return sneaked;
   const stacking = stackSearch(state, me, search, searchChoices(state, search));
   if (stacking) return because(`search ${search.source}: stack a Seek target`, stacking);
   const fed = crispinStep(state, me);
@@ -1182,20 +1186,26 @@ function retreatEnergyWanted(state: GameState, me: PlayerId, plan: DeckStrategy 
  */
 function attachTarget(state: GameState, me: PlayerId, cardId: string): 'active' | number {
   const plan = planFor(state, me);
-  if (!plan) return 'active';
   const side = state.players[me];
-  if (retreatEnergyWanted(state, me, plan) > 0) return 'active';
+  if (plan && retreatEnergyWanted(state, me, plan) > 0) return 'active';
   const probe: GameState = {
     ...state,
     pendingAttach: null,
     turnFlags: { ...state.turnFlags, energyAttached: false },
     players: { ...state.players, [me]: { ...side, hand: [cardId] } },
   };
+  // Nobody it brings closer to an attack: where it does something at all, rather than a second Fire on the Active.
+  const useful = (): 'active' | number => {
+    if (!idleEnergy(probe, me, 'active', cardId)) return 'active';
+    const slot = side.bench.findIndex((_, index) => !idleEnergy(probe, me, index, cardId));
+    return slot >= 0 ? slot : 'active';
+  };
+  if (!plan) return plainAttachment(probe, me, [cardId])?.target ?? useful();
   const wanted = attackerEnergy(probe, me, plan, undefined, spareEnergy(state, me));
   if (wanted) return wanted.target;
   // One no attack asks for (Darkness) goes where the plan's `attach` rules want it.
   const ruled = energyByRule(probe, me, plan);
-  return ruled?.type === 'AttachEnergy' ? ruled.target : 'active';
+  return ruled?.type === 'AttachEnergy' ? ruled.target : useful();
 }
 
 /**
@@ -1345,6 +1355,8 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   if (!choice || choice.player !== me) return null;
   const walled = isWallDeck(state, me) ? wallChoice(state, me, choice) : null;
   if (walled) return { type: 'ResolveChoice', player: me, picks: walled };
+  const sneaked = isSneakDeck(state, me) ? sneakChoice(state, me, choice) : null;
+  if (sneaked) return { type: 'ResolveChoice', player: me, picks: sneaked };
   const stacking = stackChoice(state, me, choice);
   if (stacking) return stacking;
   const switching =
@@ -1835,6 +1847,12 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
       type: 'Promote',
       player: me,
       benchIndex: wallPromotion(state, me),
+    } as Action);
+  if (isSneakDeck(state, me))
+    return because('sneak: promote', {
+      type: 'Promote',
+      player: me,
+      benchIndex: sneakPromotion(state, me),
     } as Action);
   // In the middle of its own turn, an Elgyem that came up to Slight Shift the opponent's attacker dry.
   const elgyem = state.turn === me ? disarmer(state, me) : null;
@@ -2353,6 +2371,10 @@ function kieranHelps(state: GameState, me: PlayerId, plan: DeckStrategy | null):
   return !knocksOut(state) && knocksOut(boosted);
 }
 
+/** Larry's Skill throws the hand away: played only where the deck's plan says when. */
+const plansLarry = (plan: DeckStrategy | null, name: string): boolean =>
+  name === "Larry's Skill" && !!plan?.uses?.some((rule) => rule.card === name);
+
 /** Whether this search (tried out on a copy) takes nothing that would go into play (`searchOnlyToUse`). */
 function findsNothing(
   state: GameState,
@@ -2533,7 +2555,7 @@ function playableTrainers(
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
       (CARD_DB[id].name in TRAINER_EFFECTS &&
-        !BOT_HOLDS.has(CARD_DB[id].name) &&
+        (!BOT_HOLDS.has(CARD_DB[id].name) || plansLarry(plan, CARD_DB[id].name)) &&
         // A plan with its own rule for the card says when, instead of the general one.
         (plan?.uses?.some((rule) => rule.card === CARD_DB[id].name) ||
           (BOT_PLAY_RULES[CARD_DB[id].name]?.(
@@ -3265,6 +3287,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
     return choosePromotion(state, me) ?? { type: 'EndTurn', player: me };
   }
   if (isWallDeck(state, me)) return wallStep(state, me);
+  if (isSneakDeck(state, me)) return sneakStep(state, me);
   // A copy target on top of the deck: Seek Inspiration before anything draws or shuffles it away (see seek.ts).
   const stacked = seekStacked(state, me);
   if (stacked) return because('Seek copy target stacked on top (seekStacked)', stacked);
@@ -3579,7 +3602,20 @@ function pickAction(state: GameState, me: PlayerId): Action {
     // (An Energy the plan reserves for a Pokemon's Ability, like Darkness for Munkidori, isn't thrown on the Active.)
     // (Nor, for a deck with a key attack, an Energy that attack needs onto a Pokemon that isn't one of its
     // attackers: Fire on Budew is a Fire short for Phantom Dive. It waits in hand.)
-    const energyCard = player.hand.find(
+    if (!plan) {
+      const plain = plainAttachment(
+        state,
+        me,
+        player.hand.filter((id) => CARD_DB[id].supertype === 'Energy'),
+      );
+      if (plain)
+        return tagged('to who it helps (plainAttachment)', {
+          type: 'AttachEnergy',
+          player: me,
+          ...plain,
+        } as Action);
+    }
+    const spareCards = player.hand.filter(
       (id) =>
         CARD_DB[id].supertype === 'Energy' &&
         !(plan?.handAttack && drawsAttached(id)) &&
@@ -3588,6 +3624,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
         !(plan && offType(state, plan, active, id)) &&
         !(plan && keyEnergy(plan, id) && wastedOnActive(state, me, plan, id)),
     );
+    // One the Active has a use for before one it hasn't.
+    const energyCard =
+      spareCards.find((id) => !idleEnergy(state, me, 'active', id)) ?? spareCards[0];
     if (energyCard && hasEnergyToAttack(state, active)) {
       // The Active can already attack: the Energy goes to a Benched Pokemon it finishes an attack for.
       const slot = player.bench.findIndex(
@@ -3606,7 +3645,14 @@ function pickAction(state: GameState, me: PlayerId): Action {
     // (Nor onto a hand attacker's line that has what it needs: the card is worth more in hand. See `idleOnLine`.)
     const idle = (target: 'active' | number) =>
       !!energyCard &&
-      idleOnLine(state, me, plan, { type: 'AttachEnergy', player: me, cardId: energyCard, target });
+      (idleOnLine(state, me, plan, {
+        type: 'AttachEnergy',
+        player: me,
+        cardId: energyCard,
+        target,
+      }) ||
+        // (Nor where it does nothing: a second Fire on a Dragapult ex. See idleEnergy.ts.)
+        idleEnergy(state, me, target, energyCard));
     // Not onto an Active that isn't one of the plan's attackers while one waits on the Bench.
     if (energyCard && plan && attackerRank(plan, active.card.name) === null) {
       const slot = player.bench
@@ -3965,6 +4011,8 @@ function unwasted(
   // Nor one the plan reserves (Darkness) onto a Pokemon it isn't for: shuffled back, it can still reach its user.
   const reserved = reservations(plan).some((rule) => matches(plan, rule.card!, cardId));
   if (!toRetreat && reserved && !keptFor(plan, cardId, holder.card.id)) return null;
+  // Nor one that does nothing there: in the deck it can still be drawn for a Pokemon that needs it.
+  if (!toRetreat && idleEnergy(state, me, target, cardId)) return null;
   const attach: Action = { type: 'AttachEnergy', player: me, cardId, target };
   return applyAction(state, attach) === state ? null : attach;
 }

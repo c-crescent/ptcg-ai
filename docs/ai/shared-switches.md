@@ -11,3 +11,19 @@ deck's side only. Points of win rate, pooled over the matchups.
 | `routeTurnsIdle` | The same with no Knock Out line | -0.1 ± 0.3 on top of the two above (1200 games, 4 won, 5 lost) | no |
 
 `routeTurns` alone reached only Mega Garchomp Z, the one deck without its own plan: +0.2 ± 0.2 (600 games).
+
+## Energy that does nothing where it goes (2026-12-24, a tester's report)
+
+"The bot attaching 2 Fire Energies to a Dragapult." With no attacker short of the Energy in hand, `chooseAction`'s fallback
+put any spare one on the Active, used or not. `idleEnergy.ts` now judges it: a Basic Energy is idle when no attack of the
+Pokemon (or of what it evolves into in this deck) gets closer to being paid, no attack or Ability makes use of more, and it
+doesn't go toward the Active's retreat. An idle one stays in hand, also ahead of a shuffle, and the look-ahead can't pick it.
+A deck without a plan (Mega Garchomp Z) uses `plainAttachment` instead: the Pokemon that grows into the biggest attacker the
+Energy helps.
+
+Counted over the same 20 games a deck against Mega Lucario (seed 1000, no look-ahead), hand attachments that brought no
+attack closer and had no other use: Mega Garchomp Z 41 -> 9 (all 9 pay a retreat), Dragapult 4 -> 1 (a second Darkness on an Active Munkidori,
+so a retreat doesn't take the one Adrena-Brain needs). Kept on purpose: what a
+plan's own `attach` and `manualAttach` rules ask for (Festival Lead, Basic Box, Mega Rayquaza), Crustle's wall (`wall.ts`) and
+the Alakazam line's spare against a deck that discards Energy (`idleOnLine`). The win rate wasn't measured. The digest
+counts these as `idleEnergy` (`misplays.ts`).

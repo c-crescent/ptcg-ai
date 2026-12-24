@@ -17,6 +17,12 @@ What's new in each version of the game. Newest changes are at the top.
   last game chooses who goes first in the next.
 - **New opponent deck: Mega Sharpedo.** Mega Sharpedo ex steps back into Tatsugiri to find a Supporter, then Pecharunt ex brings it
   up again, Poisoned, to hit for 270 or more. It has a game plan of its own, so it also joins the tournament.
+- **New opponent deck: Starmie Froslass.** Mega Starmie ex attacks early for one Energy and also hits the Bench, while Snorunt
+  threatens to become Mega Froslass ex, which hits harder the more cards you hold. It has a game plan of its own, so it also
+  joins the tournament.
+- **New opponent deck: Dhelmise.** The bot fills its own discard pile with Hide 'n' Sneak Pokémon, then hits for 170 every turn
+  with Dhelmise, which needs only one Energy and gives up only 1 Prize. It has a game plan of its own, so it also joins the
+  tournament.
 - **New opponent deck: Crustle.** A wall deck: Crustle takes no damage from Pokémon ex, and the bot heals it and holds on until
   you run out of attackers or cards. It has a game plan of its own, so it also joins the tournament.
 - **New opponent deck: Hydrapple Meganium.** Meganium doubles your opponent's Grass Energy, and Hydrapple ex and Teal Mask
@@ -25,6 +31,9 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Improved
 
+- **The bots stop piling Energy where it does nothing.** A second Fire Energy no longer goes on a Dragapult ex that needs a
+  Psychic: the bot keeps it for a Pokémon that can use it. Mega Garchomp Z also feeds its Gible line now, not whatever Pokémon
+  is Active.
 - **Alakazam Dudunsparce attaches Energy more sensibly.** The bot puts Enriching Energy on its Dunsparce line and keeps spare
   Energy in hand, where it adds damage, instead of doubling up on Abra, Kadabra and Alakazam.
 - **Hydrapple Meganium against Rocket's Honchkrow.** The bot attacks with Hydrapple ex and with Meganium, which gives up only 1

@@ -233,11 +233,18 @@ export function crispinStep(state: GameState, me: PlayerId): Action | null {
   };
   const steps = turnLine(before, me)?.steps ?? [];
   const at = steps.findIndex((s) => s.type === 'UseTrainer' && s.cardId === crispin);
-  const [play, pick, attach] = at < 0 ? [] : steps.slice(at);
+  const [, pick, attach] = at < 0 ? [] : steps.slice(at);
   if (pick?.type !== 'ResolveSearch') return null;
-  if (pendingSearch) return pick;
+  // (The line may move other cards first, a search too: its deck is read as it is there, by card and not by place.)
+  const asked = steps
+    .slice(0, at + 1)
+    .reduce<GameState | null>((position, step) => position && after(position, step), before);
+  if (pendingSearch) {
+    if (!asked) return null;
+    const picks = pick.picks.map((i) => side.deck.indexOf(asked.players[me].deck[i]));
+    return picks.includes(-1) ? null : { ...pick, picks };
+  }
   if (attach?.type !== 'ResolveAttach') return null;
-  const asked = after(before, play);
   const wanted = asked && after(asked, pick)?.pendingAttach?.cards[attach.card];
   const card = pendingAttach!.cards.indexOf(wanted ?? '');
   return card < 0 ? null : { ...attach, card };

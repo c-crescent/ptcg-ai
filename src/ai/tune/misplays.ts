@@ -4,6 +4,7 @@ import { remainingHp } from '../../engine/damage';
 import { estimateAttackDamage } from '../../engine/effects';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, greedyAction } from '../bot';
+import { idleEnergy } from '../idleEnergy';
 import { purposesOf } from '../situation';
 import { threatNextTurn } from '../threat';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
@@ -31,6 +32,10 @@ export const KINDS = {
   gustNoPrize: { weight: 2, about: "played a gust (Boss's Orders...) and took no Prize that turn" },
   searchedThenDiscarded: { weight: 2, about: 'discarded a card it searched for the same turn' },
   passWithAttack: { weight: 1, about: 'ended the turn with an attack available' },
+  idleEnergy: {
+    weight: 1,
+    about: 'attached a Basic Energy that did nothing for the Pokemon it went on',
+  },
   noAttachment: { weight: 1, about: 'ended the turn with no Energy attached while one could be' },
   supporterLeft: {
     weight: 1,
@@ -229,6 +234,12 @@ export function scanGame(
       }
     }
 
+    if (
+      mine &&
+      action.type === 'AttachEnergy' &&
+      idleEnergy(state, p, action.target, action.cardId)
+    )
+      flag('idleEnergy', m, p, actionText(state, action));
     if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('gust'))
       gust ??= {
         at: { player: p, move: m, turnStart, turn: state.turnNumber },

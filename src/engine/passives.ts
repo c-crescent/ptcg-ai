@@ -1300,3 +1300,17 @@ export function rainbowDna(state: GameState, pokemon: PokemonInPlay, card: CardD
 /** Debut Performance (Meloetta ex): it can attack during its owner's first turn. */
 export const attacksFirstTurn = (state: GameState, pokemon: PokemonInPlay): boolean =>
   abilityWorking(state, pokemon, 'Debut Performance');
+
+/**
+ * The damage the next Pokémon Checkup's Freezing Shrouds put on this Pokémon: 10 for each Froslass in play, either
+ * side's, on a Pokémon with an Ability that isn't a Froslass (see `checkupCounters`).
+ */
+export function shroudDamage(state: GameState, pokemon: PokemonInPlay): number {
+  if (pokemon.card.name === 'Froslass' || !pokemon.card.abilities?.length) return 0;
+  return (
+    10 *
+    [...inPlay(state, 'player'), ...inPlay(state, 'bot')].filter((found) =>
+      abilityWorking(state, found, 'Freezing Shroud'),
+    ).length
+  );
+}

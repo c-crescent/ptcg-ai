@@ -193,6 +193,10 @@ export type Condition =
   | { knockedOutLastTurn: boolean }
   /** An attack of the bot's Active Pokemon is usable now. */
   | { canAttack: boolean }
+  /** Salvatore, put to use this turn, gives the first Mega attack with one of these, its Energy ready (see `firstMega.ts`). */
+  | { salvatoreAttacksWith: CardName[] }
+  /** Meowth ex, benched now, would fetch the Salvatore that gives the first Mega attack this turn. */
+  | { meowthFindsSalvatore: boolean }
   /** The opponent's main or secondary attacker (by their deck's plan) has HP in the range; true when their plan is unknown. */
   | { opponentMainHp: Range }
   /** One of the opponent's main attackers (by their deck's plan) is of this type; false when their plan is unknown. */
@@ -483,6 +487,8 @@ export interface DeckStrategy {
    * Supporter), and Subjugating Chains brings an attacker back up (`finderLoop.ts`).
    */
   finderLoop?: { attacker: CardName; finder: CardName };
+  /** A deck whose attacks count the Hide 'n' Sneak Pokemon in its discard pile (Dhelmise): `sneakStep` plays its turns. */
+  sneak?: boolean;
   /** Who does the attacking. */
   attackers?: { main: CardName[]; secondary?: CardName[] };
   /**

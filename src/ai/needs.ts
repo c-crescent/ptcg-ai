@@ -7,6 +7,7 @@ import { benchCounterDamage } from './matchup';
 import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { givesUpTheGame } from './prizeMap';
+import { meowthFindsSalvatore } from './firstMega';
 import { holds } from './conditions';
 import { gustTarget, purposesOf, settingUp } from './situation';
 import type { DeckStrategy } from './strategy/types';
@@ -18,9 +19,10 @@ import type { DeckStrategy } from './strategy/types';
 type Need = (state: GameState, me: PlayerId, plan: DeckStrategy) => boolean;
 
 const isSupporter = (id: string) => CARD_DB[id].subtypes?.includes('Supporter') ?? false;
-/** A Supporter that helps set up: draws or searches. */
+/** A Supporter that helps set up: draws or searches (not Larry's Skill, which throws the hand away for it). */
 const setsUp = (id: string) =>
   isSupporter(id) &&
+  CARD_DB[id].name !== "Larry's Skill" &&
   purposesOf(id).some((p) => p === 'draw' || p === 'shuffleDraw' || p === 'search');
 const gusts = (id: string) => isSupporter(id) && purposesOf(id).includes('gust');
 
@@ -43,6 +45,8 @@ const NEEDS: Record<string, Need> = {
     if (state.turnFlags.abilitiesUsed.includes('group:Last-Ditch')) return false;
     const missing = (kind: (id: string) => boolean) => !hand.some(kind) && deck.some(kind);
     if (gustTarget(state, me)?.wins && missing(gusts)) return true;
+    // Salvatore for the first Mega attack, whatever Supporter is in hand.
+    if (meowthFindsSalvatore(state, me)) return true;
     return settingUp(state, me) && missing(setsUp);
   },
 
