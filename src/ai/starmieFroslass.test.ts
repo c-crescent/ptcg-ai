@@ -20,6 +20,7 @@ const DECK = 'Starmie Froslass';
 const STARMIE = 'Mega Starmie ex';
 const MEGA_FROSLASS = 'Mega Froslass ex';
 const WATER = 'Water Energy';
+const LILLIES = "Lillie's Determination";
 const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
 // (The deck's own printing first: some of these names have several.)
 const named = (name: string) =>
@@ -132,6 +133,37 @@ describe('the Starmie Froslass bot', () => {
       [mon('Mega Lucario ex')],
     );
     expect(played(play(start).moves, "Lillie's Determination")).toBe(true);
+  });
+
+  /** The second player's first turn: nothing may evolve but by Salvatore. */
+  const opening = (mine: PokemonInPlay[], hand: string[], theirs = [mon('Riolu')]): GameState => ({
+    ...game(mine, hand, theirs),
+    turnNumber: 2,
+  });
+
+  it('finds Salvatore with Meowth ex for the first Mega attack, the Energy ready too', () => {
+    const attacks = (start: GameState) => {
+      const { state, moves } = play(start);
+      return played(moves, 'Salvatore') && moves.at(-1)!.type === 'Attack'
+        ? state.players.bot.active?.card.name
+        : null;
+    };
+    const active = [mon('Staryu'), mon('Munkidori')];
+    // Meowth ex in hand, with Lillie's Determination there as well; then found by Ultra Ball.
+    expect(attacks(opening(active, ['Meowth ex', WATER, LILLIES]))).toBe(STARMIE);
+    expect(attacks(opening(active, ['Ultra Ball', WATER, 'Yveltal', 'Froslass']))).toBe(STARMIE);
+    // Ignition Energy pays for Nebula Beam; the Staryu comes from the hand behind a free retreat.
+    expect(attacks(opening([mon('Budew')], ['Staryu', 'Meowth ex', 'Ignition Energy']))).toBe(
+      STARMIE,
+    );
+    // Snorunt is the one that can attack, though a Staryu waits on the Bench.
+    expect(attacks(opening([mon('Snorunt', [WATER]), mon('Staryu')], ['Meowth ex']))).toBe(
+      MEGA_FROSLASS,
+    );
+    // Without the Energy, or behind an Active that can't retreat, it sets up instead.
+    expect(played(play(opening(active, ['Meowth ex'])).moves, 'Salvatore')).toBe(false);
+    const stuck = opening([mon('Munkidori'), mon('Staryu')], ['Meowth ex', WATER]);
+    expect(played(play(stuck).moves, 'Salvatore')).toBe(false);
   });
 
   it("plays Larry's Skill from a small hand that does nothing, not from one that attacks", () => {

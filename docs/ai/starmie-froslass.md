@@ -18,6 +18,9 @@ The plan is `src/ai/strategy/starmieFroslass.ts`, the test positions `src/ai/sta
   together take the most Prizes.
 - **Larry's Skill** is played, but only where a plan has a `uses` rule for it. It doesn't count as a Supporter to set up with, so
   Meowth ex still comes down when it is the only one in hand.
+- **Meowth ex for Salvatore** (`firstMega.ts`, conditions `salvatoreAttacksWith` and `meowthFindsSalvatore`): the owner's rule. With no
+  Mega in play yet, Meowth ex (from the hand or by Ultra Ball) fetches him when the Mega he finds attacks this turn for 100 or more:
+  the Energy attached or in hand, and the Pokémon Active or able to come up. Not when the Mega can come down without him.
 - **Crispin** (`crispinStep` in `koPlan.ts`): a Knock Out line that searched the deck before Crispin named deck places that had
   shifted, and the move was rejected (seed 60031, against Alakazam Dudunsparce).
 
@@ -79,9 +82,13 @@ little.
 
 - The board has a second Snorunt only as a Froslass, once the opponent has 2 Pokémon with an Ability in play. The plan had one
   before the second Munkidori in every game; that measured no better.
-- Meowth ex fetches Lillie's Determination while setting up. Fetching Salvatore for an attack on the first turn going second isn't
-  built.
 - Wally's Compassion is played on a Mega with 150 damage or more, not by whether it then survives the next hit.
+
+## Meowth ex for Salvatore, measured
+
+The 1700 games above again, with the rule: 57.5% before and after (0.0 ± 0.6; first 60.7 → 59.9, second 54.2 → 55.1). Meowth ex was
+followed by Salvatore and an attack the same turn in 77 games, up from 1, and never without the attack. Going second, a Mega attacked
+on the first turn in 36 of 850 games, up from 15. Kept: the owner asked for it, and it costs nothing.
 
 ## Left open
 

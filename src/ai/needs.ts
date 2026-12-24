@@ -7,6 +7,7 @@ import { benchCounterDamage } from './matchup';
 import { threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { givesUpTheGame } from './prizeMap';
+import { meowthFindsSalvatore } from './firstMega';
 import { holds } from './conditions';
 import { gustTarget, purposesOf, settingUp } from './situation';
 import type { DeckStrategy } from './strategy/types';
@@ -44,6 +45,8 @@ const NEEDS: Record<string, Need> = {
     if (state.turnFlags.abilitiesUsed.includes('group:Last-Ditch')) return false;
     const missing = (kind: (id: string) => boolean) => !hand.some(kind) && deck.some(kind);
     if (gustTarget(state, me)?.wins && missing(gusts)) return true;
+    // Salvatore for the first Mega attack, whatever Supporter is in hand.
+    if (meowthFindsSalvatore(state, me)) return true;
     return settingUp(state, me) && missing(setsUp);
   },
 

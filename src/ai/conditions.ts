@@ -18,6 +18,7 @@ import { attackOutcome } from './outcome';
 import { bestLine } from './koPlan';
 import { bestKoLine } from './strategy/festivalLines';
 import { listKnown, threatCards, unseenCards } from './knowledge';
+import { meowthFindsSalvatore, salvatoreAttackers } from './firstMega';
 import { handShort } from './handAttack';
 import { newHandBetter } from './deadHand';
 import {
@@ -140,6 +141,8 @@ export const SUPPORTED = [
   'stadiumOwner',
   'damageOn',
   'canAttack',
+  'salvatoreAttacksWith',
+  'meowthFindsSalvatore',
   'itemsLocked',
   'canPlay',
   'opponentMainHp',
@@ -407,6 +410,12 @@ export function holds(
     return side.bench.length < side.benchLimit === when.benchHasRoom;
   }
   if ('settingUp' in when) return settingUp(state, me) === when.settingUp;
+  if ('salvatoreAttacksWith' in when) {
+    const attackers = salvatoreAttackers(state, me);
+    return when.salvatoreAttacksWith.some((name) => attackers.has(name));
+  }
+  if ('meowthFindsSalvatore' in when)
+    return meowthFindsSalvatore(state, me) === when.meowthFindsSalvatore;
   if ('canAttack' in when) return usableAttacks(state, me).length > 0 === when.canAttack;
   if ('gustWouldKnockOut' in when)
     return (gustTarget(state, me) !== null) === when.gustWouldKnockOut;

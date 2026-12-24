@@ -87,6 +87,19 @@ export const starmieFroslass: DeckStrategy = {
         from: ['Hilda', 'Ultra Ball', "Larry's Skill"],
         when: { count: 'Snorunt', in: 'play' },
       },
+      // The one that attacks this turn first.
+      {
+        card: STARMIE,
+        from: ['Salvatore'],
+        first: true,
+        when: { salvatoreAttacksWith: [STARMIE] },
+      },
+      {
+        card: MEGA_FROSLASS,
+        from: ['Salvatore'],
+        first: true,
+        when: { salvatoreAttacksWith: [MEGA_FROSLASS] },
+      },
       { card: STARMIE, from: ['Salvatore'], when: { count: 'Staryu', in: 'play' } },
       { card: MEGA_FROSLASS, from: ['Salvatore'] },
       {
@@ -95,6 +108,25 @@ export const starmieFroslass: DeckStrategy = {
         when: { count: ['Water Energy', 'Legacy Energy'], in: 'hand', max: 0 },
       },
       { card: 'Darkness Energy', from: ['Hilda', 'Crispin'] },
+      // The owner: Meowth ex for Salvatore when he gives the first Mega attack, with the Energy ready.
+      {
+        card: 'Meowth ex',
+        from: ['Ultra Ball'],
+        first: true,
+        when: {
+          all: [
+            { not: { stadium: "Team Rocket's Watchtower" } },
+            { count: 'Meowth ex', in: 'hand', max: 0 },
+            { meowthFindsSalvatore: true },
+          ],
+        },
+      },
+      {
+        card: 'Salvatore',
+        from: ['Last-Ditch Catch'],
+        first: true,
+        when: { salvatoreAttacksWith: MEGAS },
+      },
       // A hand with no Supporter to set up with: Ultra Ball for Meowth ex, for Lillie's Determination.
       {
         card: 'Meowth ex',
@@ -119,7 +151,12 @@ export const starmieFroslass: DeckStrategy = {
     keep: [
       {
         card: 'Ignition Energy',
-        when: { all: [{ count: MEGAS, in: 'active' }, { canAttack: false }] },
+        when: {
+          any: [
+            { all: [{ count: MEGAS, in: 'active' }, { canAttack: false }] },
+            { salvatoreAttacksWith: MEGAS },
+          ],
+        },
       },
       {
         card: ['Water Energy', 'Legacy Energy'],
@@ -174,7 +211,13 @@ export const starmieFroslass: DeckStrategy = {
     {
       card: LILLIES,
       use: 'prefer',
-      when: { all: [{ settingUp: true }, { prizesLeft: { min: 6 } }] },
+      when: {
+        all: [
+          { settingUp: true },
+          { prizesLeft: { min: 6 } },
+          { not: { all: [{ canPlay: 'Salvatore' }, { salvatoreAttacksWith: MEGAS }] } },
+        ],
+      },
     },
     {
       card: 'Salvatore',
@@ -184,7 +227,7 @@ export const starmieFroslass: DeckStrategy = {
     {
       card: 'Salvatore',
       use: 'prefer',
-      when: { all: [noMega, { count: ['Water Energy', 'Legacy Energy'], in: 'hand' }] },
+      when: { salvatoreAttacksWith: MEGAS },
     },
     {
       card: 'Crispin',
