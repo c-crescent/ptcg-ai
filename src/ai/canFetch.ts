@@ -32,3 +32,7 @@ export function canFetch(finderId: string, targetId: string): boolean {
 /** How many different cards in this deck the Trainer's search could take (Buddy-Buddy Poffin: fewer than Poké Pad). */
 export const searchBreadth = (finderId: string, deck: string[]): number =>
   new Set(deck.filter((card) => canFetch(finderId, card)).map((card) => CARD_DB[card].name)).size;
+
+/** A search that leaves what it finds on top of the deck (Ciphermaniac's Codebreaking): nothing of it helps this turn. */
+export const stacksDeck = (cardId: string): boolean =>
+  /put those cards on top of it/i.test(CARD_DB[cardId].text ?? '');

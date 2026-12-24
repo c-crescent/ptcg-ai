@@ -1,7 +1,7 @@
 import { keyAttacker, keyAttackThisTurn, supporterAttacks } from './keyAttack';
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { isBasicEnergy, isBasicPokemon } from '../engine/helpers';
-import { searchBreadth } from './canFetch';
+import { searchBreadth, stacksDeck } from './canFetch';
 import {
   applyAction,
   attackUnavailableReason,
@@ -387,7 +387,10 @@ export function trainerPriority(
     !purposes.includes('energy') &&
     purposes.some(
       (purpose) => purpose === 'search' || purpose === 'draw' || purpose === 'shuffleDraw',
-    )
+    ) &&
+    // Not Ciphermaniac's, which finds it for next turn: played ahead of Lillie's, a lone Active fell for the game
+    // (sk0-zor game 25, turn 2).
+    !stacksDeck(cardId)
   ) {
     return purposes.includes('disruption') ? 0.85 : 0.8;
   }

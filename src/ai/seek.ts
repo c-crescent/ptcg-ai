@@ -10,7 +10,7 @@ import {
   trainerKind,
 } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
-import { retreatCostOf } from '../engine/passives';
+import { attackEffectsPreventedReason, retreatCostOf } from '../engine/passives';
 import { rankTargets } from '../engine/effects';
 import type { Action } from '../engine/actions';
 import type {
@@ -62,6 +62,8 @@ function destinedOutcome(state: GameState, me: PlayerId): Outcome | null {
   const mine = state.players[me].active;
   const theirs = state.players[other(me)].active;
   if (!mine || !theirs) return null;
+  // Against Mist Energy it does nothing and still Knocks Out Slowking (sk0-lop: 13 of 14 copies took no Prize).
+  if (attackEffectsPreventedReason(state, me, other(me), theirs, mine)) return null;
   const prizes = knockOutPrizes(state, theirs);
   if (prizes < 2) return null;
   if (state.players[other(me)].prizes.length <= knockOutPrizes(state, mine)) return null;
@@ -1178,6 +1180,9 @@ export function stackSearch(
     if (meowth) return { type: 'ResolveSearch', player: me, picks: [meowth.index] };
   }
   if (![CIPHER, 'Poké Pad', 'Ultra Ball'].includes(search.source)) return null;
+  // Into the hand it needs Academy at Night to stack it this turn; without, the general order picks (a Slowking for the
+  // Bench: sk0-lop game 26, turn 9 held Poke Pad because it would take Kyurem).
+  if (search.source !== CIPHER && !academy(before, me)) return null;
   const [best] = targets(before, me, ['deck']);
   const first = best && choices.find((c) => c.valid && c.cardId === best.cardId);
   if (!first) return null;

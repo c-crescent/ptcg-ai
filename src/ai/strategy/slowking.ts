@@ -11,9 +11,21 @@ const COPY_TARGETS = ['Kyurem', 'Metagross', 'Zeraora', 'Annihilape'];
 /**
  * The owner (2026-12-18): Mega Kangaskhan ex is searched for whenever none is in play, at most 2 per game (`setUpAtMost`).
  * It gave up 3 Prizes in 281 of 300 games vs Mega Excadrill and 280 vs Mega Lucario, most of them from the Bench.
+ * Not under Team Rocket's Watchtower with no Academy at Night to replace it: Run Errand is off (sk0-zor game 24, turn 9).
  */
 const kangaWanted: Condition = {
-  all: [{ count: KANGASKHAN, in: 'play', max: 0 }, { not: { noMoreOf: KANGASKHAN } }],
+  all: [
+    { count: KANGASKHAN, in: 'play', max: 0 },
+    { not: { noMoreOf: KANGASKHAN } },
+    {
+      not: {
+        all: [
+          { stadium: "Team Rocket's Watchtower" },
+          { not: { canPlay: ACADEMY } },
+        ],
+      },
+    },
+  ],
 };
 
 /** Never true: keeps a Basic off the Bench for good (`{ all: [] }` always holds). */
@@ -186,7 +198,6 @@ export const slowking: DeckStrategy = {
           all: [
             { count: "Lillie's Determination", in: 'hand', max: 1 },
             { supporterPlayed: false },
-            { turn: { max: 3 } },
           ],
         },
       },
@@ -271,6 +282,9 @@ export const slowking: DeckStrategy = {
       },
       note: 'The owner: Kangaskhan always searched while none is in play, at most 2 a game; not vs Fighting main attackers',
     },
+    // Otherwise it waits: for the turn it completes a stacked Seek (seekLine.ts), not for 3 discards on turn 1 with
+    // Lillie's in hand (sk0-dhe game 16).
+    { card: 'Secret Box', use: 'only', when: boxForLillie },
     { card: 'Secret Box', use: 'prefer', when: boxForLillie, note: 'Turns 1-2 with no Supporter: it finds Lillie\'s' },
     // Lillie's 8 cards at 6 Prizes.
     {

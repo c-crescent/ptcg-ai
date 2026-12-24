@@ -366,3 +366,42 @@ Puzzles: `slk-confused-steps-out`, `slk-confused-box`, `slk-switch-ready-king`, 
 
 What still loses: 9 of the 18 lost games of the first 40 had no attack before turn 4 (the digest's count; why
 wasn't counted: opening hands, Budew's Item lock and Crushing Hammer all show up in the ones read).
+
+## The five worst matchups of the standings (2026-12-24)
+
+Against Dhelmise, Hydrapple Meganium, Mega Excadrill, N Zoroark and Mega Lopunny (Crustle left out, owner), on `de4a4dc`, seed
+1000, without the reply look-ahead. Read: the lost games of 40 per opponent, plus one-off scans of all 200 (not kept).
+
+The kept rows below together, 300 paired games per opponent (`sv-*` → `sv-*-all`):
+
+| Opponent | Before | After | Paired |
+|---|---|---|---|
+| Mega Lopunny | 39.0% | 47.3% | **+8.3 ±2.0**, better (31 won, 6 lost) |
+| Mega Excadrill | 35.3% | 37.7% | +2.3 ±1.6, no clear change |
+| Dhelmise | 29.0% | 29.3% | +0.3 ±1.6, no clear change |
+| Hydrapple Meganium | 29.7% | 28.7% | −1.0 ±1.7, no clear change |
+| N Zoroark | 41.7% | 40.3% | −1.3 ±1.5, no clear change |
+
+The 300 games were played with the rows as switches; the final code played 199 of the first 200 games move for move the same.
+
+Each row alone: the 40 games per opponent, paired, and the audit (every changed play played on 8 times, all 200 games).
+
+| Tried | Result | Kept |
+|---|---|---|
+| Destined Fight isn't copied into a Pokémon whose attached Energy prevents effects (Mist Energy): it does nothing and still Knocks Out Slowking (`destinedOutcome` in `seek.ts`) | Mega Lopunny +15.0 ±5.7 (6 won, 0 lost), no game changed against the others. 13 of 14 copies of it there had taken no Prize | yes, the whole gain |
+| Secret Box waits for a missing Lillie's on turns 1–2 or a stacked Seek, not for 3 discards with Lillie's in hand | Dhelmise +2.5, Hydrapple −2.5, Excadrill 0, Zoroark −2.5, Lopunny +5.0 (all within ±3.6); audit +0.8 ±0.6 | yes |
+| Poké Pad and Ultra Ball take a copy target only when Academy at Night can stack it this turn; else a Pokémon for the Bench (`stackSearch`) | Hydrapple +2.5, Excadrill −2.5 ±4.4, others 0; audit +0.7 ±0.5 | yes |
+| A lone Active plays Lillie's, not Ciphermaniac's, to find a Basic (`stacksDeck`; shared, so Basic Box too, not measured there) | Hydrapple +2.5, Lopunny +2.5, others 0; audit +0.1 ±0.3 | yes, as the correct play |
+| No Mega Kangaskhan ex under Team Rocket's Watchtower without an Academy at Night to replace it | Zoroark +2.5, others 0 | yes |
+| The only Lillie's in hand is kept from discards on every turn, not only until turn 3 | 0 everywhere, 6 games changed | yes, as the correct play |
+| Tried: the drawer retreats for free whenever its Knock Out would win them the game | Dhelmise −2.5, others 0; audit −0.4 ±0.3 | no: the 24 plays it changed gained nothing |
+| Tried: Latias ex benched late, although it is 2 Prizes, to free a stuck Active worth their last Prizes | Zoroark −2.5, others 0; audit +0.1 ±0.5 (12 plays) | no: nothing gained for a rule in shared code |
+| Tried: Energy onto Latias ex (Eon Blade) with no Slowking line in play | Excadrill −2.5, others 0; audit −0.1 ±0.2 | no: the 23 plays it changed gained nothing |
+
+Puzzles: `slk-mist-no-destined`, `slk-box-waits`, `slk-pad-benched-king`, `slk-lone-lillie`, `slk-watchtower-no-kanga`.
+
+What still loses: tempo, not the choice of attack. Slowking makes about 2 Seeks in 5 to 6 turns, and a stacked Seek nearly always
+takes a Prize. In the 40-game batches the first Seek on our first two turns won 39 of 92, on the third 18 of 54, later 8 of 32,
+and none of the 22 games without one. Against Hydrapple Meganium even the early ones won only 3 of 20 (Teal Mask Ogerpon ex
+takes no Bench damage from Trifrost, and Myriad Leaf Shower Knocks Out a Slowking or Kangaskhan as its Energy grows).
+Mega Kangaskhan ex Active with a free retreat fell to the next attack 15 times in 192, so leaving it there is mostly right.

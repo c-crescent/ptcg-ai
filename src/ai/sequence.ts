@@ -19,7 +19,7 @@ import type { DeckStrategy } from './strategy/types';
 
 export { abilityKind, type AbilityKind } from './abilityKind';
 export { canFetch } from './canFetch';
-import { canFetch, searchBreadth } from './canFetch';
+import { canFetch, searchBreadth, stacksDeck } from './canFetch';
 
 /** "Once during your turn, if this Pokémon is in the Active Spot, you may use this Ability": moving it loses it. */
 export const worksOnlyActive = (ability: { effect: string }): boolean =>
@@ -180,10 +180,7 @@ function work(state: GameState, me: PlayerId, plan: DeckStrategy | null): Need |
       // Garchomp ex to a lone Gible; Petrel took Rare Candy with no Garchomp ex to play it on).
       const held = (card: string) => hand.some((id) => CARD_DB[id].name === card);
       const stuck =
-        below.length > 1 &&
-        !inPlay.includes(below[0]) &&
-        !held(below[0]) &&
-        !held('Rare Candy');
+        below.length > 1 && !inPlay.includes(below[0]) && !held(below[0]) && !held('Rare Candy');
       const evolve = missing('evolution', (id) =>
         stuck
           ? CARD_DB[id].name === below[0] || (held(name) && CARD_DB[id].name === 'Rare Candy')
@@ -228,7 +225,11 @@ export function orderForNeed(
   const need = loneBasic(state, me) ?? neededCard(state, me, plan);
   if (!need) return ordered;
   const targets = state.players[me].deck.filter(need.finds);
-  const fetchers = ordered.filter((id) => targets.some((target) => canFetch(id, target)));
+  const fetchers = ordered.filter(
+    (id) =>
+      // (Ciphermaniac's puts what it finds on top of the deck: no help this turn.)
+      !stacksDeck(id) && targets.some((target) => canFetch(id, target)),
+  );
   if (fetchers.length === 0) return ordered;
   const rest = ordered.filter(
     (id) => !fetchers.includes(id) && !purposesOf(id).includes('shuffleDraw'),

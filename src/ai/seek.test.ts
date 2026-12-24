@@ -482,4 +482,16 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
     poke.players.bot.bench = [makeMon(named('Latias ex')), makeMon(named('Mega Kangaskhan ex'))];
     expect(idleSurfer(poke, 'bot')).toBe(1);
   });
+
+  it('never copies Destined Fight into a Pokemon with Mist Energy', () => {
+    const fight = cardNamed('Annihilape', 'Destined Fight').id;
+    const state = withBench(game([fight]), 'bot', [makeMon(cardNamed('Slowpoke'))]);
+    state.stadium = named('Academy at Night').id;
+    const seeks = (energyCards: string[]) => {
+      const target = makeMon(named('Mega Lopunny ex'), { energyCards });
+      return seekLine(withActive(state, 'player', target), 'bot')?.prizes ?? 0;
+    };
+    expect(seeks([])).toBe(3);
+    expect(seeks([named('Mist Energy').id])).toBe(0);
+  });
 });

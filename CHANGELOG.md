@@ -68,6 +68,7 @@ What's new in each version of the game. Newest changes are at the top.
   turn, draws with Ariana before it switches with Giovanni, and no longer throws away the Supporters its attack needs.
 - **Slowking.** The bot finds more of the turns where it can put a Pokémon on top of its deck and copy its attack for Prizes,
   and no longer throws those cards away first. A Confused Slowking steps out and back in before it attacks when it can.
+  It no longer copies Destined Fight into a Pokémon with Mist Energy, which only Knocked Out its own Slowking.
 - **N Zoroark.** The bot finds the card a Knock Out is missing more often: N's Zekrom with Ultra Ball, or Janine's Secret Art,
   Meowth ex and N's PP Up when they complete the attack. Trade no longer discards cards a Knock Out needs, the Bench is set up
   earlier with room for N's Zekrom, and a paid retreat waits until the bot has drawn. It also plays Judge when 4 new cards
