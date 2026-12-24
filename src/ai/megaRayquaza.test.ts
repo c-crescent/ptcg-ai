@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
-import { CARD_LIST } from '../cards/data';
+import { CARD_DB, CARD_LIST } from '../cards/data';
 import { applyAction } from '../engine/actions';
 import {
   advanceTo,
@@ -10,7 +10,9 @@ import {
   withBench,
   withHand,
 } from '../engine/testUtils';
+import { legendaryHalf } from '../engine/legendary';
 import type { GameState } from '../engine/types';
+import { OPPONENT_DECKS } from '../opponents';
 import {
   chooseAction,
   chooseAttachAction,
@@ -73,6 +75,33 @@ describe('Mega Rayquaza bot', () => {
     // Nothing on Talonflame: the hand's Lightning is one of the 2, Ho-Oh gives the other.
     const { after } = turn(board([LIGHTNING, FIRE, FIRE, switching]));
     expect(after.players.bot.active!.energyCards).toHaveLength(2);
+  });
+
+  it("puts Hero's Cape on Mega Rayquaza ex, or on the Active Talonflame ex", () => {
+    const cape = id("Hero's Cape");
+    const wearer = (state: GameState) => {
+      const { active, bench } = turn(state).after.players.bot;
+      return [active, ...bench].find((p) => p?.tools.includes(cape))?.card.name;
+    };
+    expect(wearer(fullBoard([cape]))).toBe('Mega Rayquaza ex');
+    expect(wearer(board([cape]))).toBe('Talonflame ex');
+  });
+
+  it('plays Ultra Ball for a Talonflame ex that Excited Dive benches at once', () => {
+    let state = board([id('Ultra Ball'), id('Switch'), id('Switch')]);
+    state = withActive(state, 'bot', mon('Mega Kangaskhan ex'));
+    state = withBench(state, 'bot', [mon("Ethan's Ho-Oh ex"), mon('Latias ex')]);
+    state.players.bot.deck = [FIRE, FIRE, FIRE, FIRE, id('Talonflame ex')];
+    // (Run Errand doesn't reach it, and their deck can't lock Items: against one that can, no search waits.)
+    state.deckLists = { ...state.deckLists!, player: [id('Ceruledge ex')] };
+    const names = turn(state).after.players.bot.bench.map((p) => p.card.name);
+    expect(names).toContain('Talonflame ex');
+  });
+
+  it('has both halves of Legendary Pyroduct in the deck, or it can never be played', () => {
+    const { cards } = OPPONENT_DECKS.find((deck) => deck.name === 'Mega Rayquaza')!;
+    const halves = cards.filter((card) => CARD_DB[card].name === 'Legendary Pyroduct');
+    expect(new Set(halves.map(legendaryHalf))).toEqual(new Set(['left', 'right']));
   });
 
   it('plays no Crispin with no attacker out', () => {

@@ -102,6 +102,12 @@ export const megaRayquaza: DeckStrategy = {
     first: 'Lightning Energy',
     spare: ['Mega Rayquaza ex', 'Talonflame ex', 'Mega Kangaskhan ex'],
   },
+  // Hero's Cape on the 3-Prize attacker, else on whoever is Active: it stayed in hand all game with no rule for it.
+  attach: [
+    { card: "Hero's Cape", to: 'Mega Rayquaza ex', upTo: 1 },
+    { card: "Hero's Cape", to: 'Talonflame ex', spot: 'active', upTo: 1 },
+    { card: "Hero's Cape", to: 'Mega Kangaskhan ex', spot: 'active', upTo: 1 },
+  ],
   energySwitch: true,
   energyForKnockOut: true,
   drawer: 'Mega Kangaskhan ex',

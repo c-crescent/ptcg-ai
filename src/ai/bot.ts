@@ -2351,6 +2351,15 @@ function usableNow(state: GameState, me: PlayerId, plan: DeckStrategy, id: strin
     );
   }
   if (card.supertype === 'Trainer') return canPlayTrainer(state, me, id);
+  // (Talonflame ex comes down by its own Ability, Excited Dive, with nothing to evolve from: Ultra Ball was held as a
+  // search for later when it would take Talonflame ex.)
+  if (
+    handAbilityName(id) &&
+    handAbilityUnavailableReason(state, me, id) === null &&
+    mayBench(state, me, plan, card) &&
+    !heldBack(state, me, plan, card)
+  )
+    return true;
   if (card.evolvesFrom) {
     return ['active' as const, ...player.bench.map((_, index) => index)].some(
       (target) => canEvolve(state, me, id, target) && mayEvolve(state, me, plan, id, target),

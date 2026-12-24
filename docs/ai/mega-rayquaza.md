@@ -70,6 +70,30 @@ Built in `src/ai/strategy/megaRayquaza.ts` (2026-12-07). Where the sections belo
 - Ultra Ball only for something wanted: a missing board piece, Fezandipiti ex after a Knock Out, or Meowth ex with no
   Supporter to play.
 
+## Game-by-game tuning vs Mega Lucario and Mega Excadrill (2026-12-24)
+
+Base 5d6dfa7, self-play without the reply look-ahead. 40 games per opponent read, then one paired 300-game batch with all
+three changes together (seeds 1000+):
+
+| Opponent       | Before | After | Paired difference            | won→lost / lost→won |
+| -------------- | ------ | ----- | ---------------------------- | ------------------- |
+| Mega Lucario   | 43.0   | 46.3  | +3.3 ± 2.0 (no clear change) | 13 / 23             |
+| Mega Excadrill | 31.0   | 35.3  | +4.3 ± 2.0 (better)          | 12 / 25             |
+
+Tried, with the 40-game results (Lucario / Excadrill, won→lost and lost→won):
+
+| Idea                                                                                                                                                                                                            | Result                                                           | Kept              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------- |
+| Decklist: 2 left and 2 right halves of Legendary Pyroduct (DLR 94, 95). With 4 left halves it could never be played                                                                                             | same win rate in 40 games; played 10 and 26 times instead of 0   | yes               |
+| Hero's Cape on Mega Rayquaza ex, else the Active Talonflame ex or Mega Kangaskhan ex. The plan had no rule, so it was never attached (measured with the old decklist; +7.5 ± 5.5 / +2.5 ± 2.5 with the new one) | +10.0 ± 4.8 / +5.0 ± 3.5 (0/4, 0/2)                              | yes               |
+| Ultra Ball counts Talonflame ex as playable at once (Excited Dive). It was held as a search for later                                                                                                           | 0.0 / +5.0 ± 3.5 (0/0, 0/2); audit -0.9 ± 1.1 / -0.2 ± 0.4       | yes: a bug        |
+| Only Meowth ex and Fezandipiti ex are liabilities, so Kangaskhan, Latias and Ho-Oh are still benched late                                                                                                       | 0.0 ± 6.2 / +2.5 ± 2.5 (3/3, 0/1); audit -3.3 ± 4.5 / +1.3 ± 1.0 | no: no gain shown |
+| Any Pokemon may be benched once any Knock Out loses the game                                                                                                                                                    | -2.5 ± 2.5 / 0.0 (1/0, 0/0)                                      | no                |
+| Fezandipiti ex after a Knock Out with any hand size (`flipWithAnyHand`)                                                                                                                                         | -2.5 ± 2.5 / +2.5 ± 2.5 (1/0, 0/1)                               | no                |
+| Kangaskhan draws under threat (`drawerDespiteThreat`)                                                                                                                                                           | no result changed                                                | no                |
+| A free retreater (Talonflame ex) may be promoted without Energy                                                                                                                                                 | no result changed; audit before 5d6dfa7: 0.0 ± 0.4 / -0.6 ± 0.4  | no                |
+| Ultra Ball gives up any card when no Mega is in play or in hand                                                                                                                                                 | no game changed                                                  | no                |
+
 ## Not built
 
 - Tranquility only heals the Active: it doesn't retreat into a hurt Benched Pokémon first.
