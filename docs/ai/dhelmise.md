@@ -74,3 +74,23 @@ Festival Lead), so about ±1 to ±2 points on a difference.
 | Pokémon ex costlier to bench; fuller value for filling; Energy on weak attackers costlier; Explorer's Guidance held back once set up | 0.0 to +0.4 ± 1 | no |
 | A lost Energy costs 22 instead of 12 | +1.7 ± 0.8, then -1.5 ± 0.7 on seed 20000 (650 games) | no |
 | The same with Lillie's Determination played more often | -0.3 ± 1.3 on seed 20000 | no |
+
+### Lost games read one by one (2026-12-24)
+
+40 games each against Mega Excadrill and Mega Lucario on seed 1000, look-ahead off. "Audit" is `scripts/audit.mjs` over those 40 games:
+points of win rate against Mega Excadrill / Mega Lucario.
+
+| Idea | Audit | Kept |
+|---|---|---|
+| A discard that can bring the pile to four takes the Hide 'n' Sneak Pokemon first (Ultra Ball gave up two others and kept Shuppet for an empty Bench) | +2.5 ± 1.7 / -0.1 ± 0.3 | yes |
+| Going from three to four is not held back by the lower cost of losing a Hide 'n' Sneak Pokemon in front | +0.5 ± 0.7 / no change | yes |
+| With no Energy for an attacker, Gwynn's last discard is not benched first | +0.3 ± 0.5 / 0.0 | yes |
+| Telepathic Psychic Energy goes on whoever is in front when it finds the first Dhelmise | no change / +0.2 ± 0.2 | yes |
+| Explorer's Guidance with 7 to 13 cards left when they need 1 Prize | 0.0 / no change | yes |
+| Telepathic Psychic Energy never benches a fourth Dhelmise | 0.0 ± 0.4 / +0.9 ± 0.4; but in the 300 games below its games went 1 won, 7 lost against Mega Lucario and 11 to 11 against Mega Excadrill | no |
+| The last Bench spot for a first Dunsparce | -0.5 ± 0.8 / 0.0 ± 0.2 | no |
+| Searches count the Dhelmise that Telepathic Psychic Energy will bring | -0.7 ± 1.5 / -1.1 ± 0.8 | no |
+| Prism Tower wanted, and the Dunsparce line not, under Team Rocket's Watchtower | +0.6 ± 1.8 / no change (40 games: +2.5 ± 4.4) | no: its searches lost 1.6 ± 2.4 each |
+
+The first six together, 300 paired games: Mega Excadrill 54.0 to 55.3 (+1.3 ± 2.0), Mega Lucario 90.0 to 88.3 (-1.7 ± 1.0). The five
+kept have not been played in 300 games without the sixth.

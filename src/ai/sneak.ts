@@ -174,6 +174,14 @@ class Board {
   }
 }
 
+/** Telepathic Psychic Energy in hand can still go on this turn and put a Dhelmise on the Bench. */
+const telepathicBrings = (board: Board): boolean =>
+  !board.state.turnFlags.energyAttached &&
+  board.room > 0 &&
+  !!board.held(TELEPATHIC) &&
+  board.inDeck(DHELMISE) > 0 &&
+  board.mine.some(({ pokemon }) => pokemon.card.type === 'Psychic');
+
 /** How much Matcha Spin would do for this side: Pokemon it Knocks Out or brings into reach of Vengeful Anchor. */
 function spinWorth(board: Board): number {
   let worth = 0;
@@ -298,9 +306,18 @@ function fillWorth(board: Board, added: number): number {
 function givenUp(state: GameState, me: PlayerId, choice: PendingChoice): number[] {
   const board = new Board({ ...state, pendingChoice: null }, me);
   const values = keeping(board, board.side.hand);
+  // The Hide 'n' Sneak Pokemon go first when that brings the four discards this turn.
+  const now = filling(board);
+  const paid = Math.min(now.fodder, choice.max);
+  const four =
+    now.need > 0 &&
+    paid > 0 &&
+    board.inPlay(DHELMISE) > 0 &&
+    wayToFour({ ...now, need: now.need - paid, fodder: now.fodder - paid }) !== null;
   const score = (index: number) => {
     const option = choice.options[index];
     if (option.kind !== 'hand') return Infinity;
+    if (four && sneaks(board.side.hand[option.index])) return -1;
     return values[option.index]?.value ?? 0;
   };
   const picks = choice.options.map((_, index) => index).sort((a, b) => score(a) - score(b));
@@ -804,7 +821,8 @@ function supporterScore(board: Board, name: string): number {
       return 30 * count + (short ? 18 : 6) * filled;
     }
     case EXPLORER:
-      if (side.deck.length < 14) return 0;
+      // (They win next turn: a small deck no longer matters.)
+      if (side.deck.length < 14 && !(board.lost && side.deck.length > 6)) return 0;
       return 44 + (short ? 22 : 0);
     case LILLIES: {
       const draws = side.prizes.length === 6 ? 8 : 6;
@@ -942,9 +960,23 @@ function* developments(board: Board): Generator<{ rule: string; action: Action }
     .map((id) => ({ id, want: benchWant(board, nameOf(id)) }))
     .filter((entry) => entry.want > 0)
     .sort((a, b) => b.want - a.want);
+  // Gwynn needs a Pokemon to discard: with no Energy for an attacker, her last one isn't benched first.
+  const gwynnNeeds = (id: string): boolean => {
+    if (state.turnFlags.supporterPlayed || side.bench.length === 0 || !board.held(GWYNN))
+      return false;
+    if (board.armed > 0 || board.inHand(...ENERGY) > 0 || side.deck.length < 7) return false;
+    if (board.inPlay(DHELMISE) === 0) return false;
+    const plain = keeping(board, side.hand).filter(
+      (entry) =>
+        CARD_DB[entry.id].supertype === 'Pokemon' &&
+        !CARD_DB[entry.id].tags?.includes('ex') &&
+        entry.value < 60,
+    );
+    return plain.length === 1 && plain[0].id === id;
+  };
   // (One that would only be a body for an empty Bench waits for the turn's draws.)
   for (const { id, want } of basics)
-    if (want >= 30 && want !== 45 && want !== 46 && want !== 40)
+    if (want >= 30 && want !== 45 && want !== 46 && want !== 40 && !gwynnNeeds(id))
       yield move('bench', { type: 'PlayBasicToBench', player: me, cardId: id });
 
   // A Stadium of theirs goes, and Prism Tower pays with Hide 'n' Sneak Pokemon.
@@ -1123,6 +1155,22 @@ function developed(root: Root, state: GameState, action: Action): GameState | nu
   return settle(root, state, action);
 }
 
+/** What a move may cost the turn's value beyond the usual, for what the value doesn't count. */
+function allowance(board: Board, next: GameState, action: Action): number {
+  // The first Dhelmise is worth an Energy on whoever stands in front.
+  if (
+    action.type === 'AttachEnergy' &&
+    nameOf(action.cardId) === TELEPATHIC &&
+    board.inPlay(DHELMISE) === 0 &&
+    telepathicBrings(board)
+  )
+    return 60;
+  // (`exposure` counts a Hide 'n' Sneak Pokemon in front as less until the pile has four: not a reason to stay at three.)
+  const filled = next.players[board.me].discard.filter(sneaks).length;
+  if (board.count < ANCHOR && filled >= ANCHOR) return 12;
+  return 0;
+}
+
 /** The next move of the turn. */
 export function sneakStep(state: GameState, me: PlayerId): Action {
   const threats = new Map<string, number>();
@@ -1148,7 +1196,7 @@ export function sneakStep(state: GameState, me: PlayerId): Action {
       const next = developed(root, state, action);
       if (!next || next === state) continue;
       const value = bestTurn(next, me, LIMIT, threats).value;
-      if (value < plan.value - 8) continue;
+      if (value < plan.value - 8 - allowance(board, next, action)) continue;
       return because(`sneak: ${rule}`, action);
     }
   const [step] = plan.steps;
