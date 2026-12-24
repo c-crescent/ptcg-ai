@@ -129,6 +129,7 @@ import {
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { comboPicks } from './comboSearch';
 import { exp } from './exp';
+import { readyBeforeDraw } from './readyBeforeDraw';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { itemLockLooms } from './knowledge';
 import { afterReply } from './lookahead';
@@ -1350,6 +1351,10 @@ function plannedTarget(state: GameState, me: PlayerId): number | null {
   return null;
 }
 
+/** A Supporter that shuffles the hand away to draw (Lillie's Determination). */
+const shufflesHand = (id: string): boolean =>
+  !!CARD_DB[id].subtypes?.includes('Supporter') && purposesOf(id).includes('shuffleDraw');
+
 export function chooseChoiceAction(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
   if (!choice || choice.player !== me) return null;
@@ -1366,6 +1371,15 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     solarChoice(state, me);
   if (switching) return switching;
   const recovering = planFor(state, me);
+  // Its Energy for the Pokemon readied before a draw (see readyBeforeDraw.ts), as when it was played.
+  if (
+    choice.source === 'Night Stretcher' &&
+    recovering &&
+    state.players[me].hand.some(shufflesHand)
+  ) {
+    const ready = readyBeforeDraw(state, me, recovering);
+    if (ready) return ready;
+  }
   if (choice.source === 'Night Stretcher' && recovering?.recover) {
     const wanted = recoverCard({ ...state, pendingChoice: null }, me, recovering);
     const index = choice.options.findIndex((o) => o.kind === 'discard' && o.cardId === wanted);
@@ -3719,6 +3733,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
       player: me,
       cardId: firstCard,
     } as Action);
+  // A Benched Pokemon that could evolve and attack this turn comes up with its Energy before the hand is shuffled away.
+  // (Asked before Night Stretcher goes for something else too: the line may need it.)
+  const drawNext =
+    !!next &&
+    (shufflesHand(next) || (CARD_DB[next].name === 'Night Stretcher' && spendable.some(shufflesHand)));
+  if (plan && !set && !benchBasic && drawNext) {
+    const ready = readyBeforeDraw(state, me, plan);
+    if (ready) return because('ready an attacker before the draw (readyBeforeDraw)', ready);
+  }
   const early =
     attachNow && !benchBasic
       ? attachment('turn')

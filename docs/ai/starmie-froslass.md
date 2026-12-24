@@ -24,6 +24,8 @@ The plan is `src/ai/strategy/starmieFroslass.ts`, the test positions `src/ai/sta
 - **Crispin** (`crispinStep` in `koPlan.ts`): a Knock Out line that searched the deck before Crispin named deck places that had
   shifted, and the move was rejected (seed 60031, against Alakazam Dudunsparce).
 
+- **Readying Staryu before Lillie's** (`readyBeforeDraw.ts`, the switch `readyBeforeDraw`, off): see "The owner's game" below.
+
 ## Win rates, fresh seeds (seed 60000, 100 games each, look-ahead off)
 
 About ±5 points each, ±1.2 on the average. Average 57.5%: 60.7% going first, 54.2% going second. No Mega attacked in 147 of the 1700
@@ -89,6 +91,29 @@ little.
 The 1700 games above again, with the rule: 57.5% before and after (0.0 ± 0.6; first 60.7 → 59.9, second 54.2 → 55.1). Meowth ex was
 followed by Salvatore and an attack the same turn in 77 games, up from 1, and never without the attack. Going second, a Mega attacked
 on the first turn in 36 of 850 games, up from 15. Kept: the owner asked for it, and it costs nothing.
+
+## The owner's game (2026-12-24, seed 2777269632, against Festival Lead)
+
+Turn 3: Snorunt {Water} Active, Staryu on the Bench, Lillie's Determination, Darkness and Night Stretcher in hand. The bot put the
+Darkness on Snorunt and attacked with Mega Froslass ex for 1 Prize. Retreat, Night Stretcher for the Water, Water on Staryu, then
+Lillie's draws the same 8 cards and Mega Starmie ex takes 2. Each line played out 200 times from that position (hidden cards dealt
+again, no look-ahead):
+
+| Line | A Mega attacks that turn | Win rate | Against the game's |
+|---|---|---|---|
+| As played | 70 | 63.5 | |
+| Lillie's with the Darkness still in hand | 90 | 66.5 | +3.0 ± 4.4 |
+| Staryu readied first | 111 | 74.5 | +11.0 ± 4.0 |
+
+- **Darkness is `strict`** in the plan's `attach`: no longer attached toward Absolute Snow or Nebula Beam (it may still go on by a
+  Knock Out line). The reservation alone didn't bind a plan with no `keyAttack`. Not measured over whole games. Puzzle
+  `starmie-darkness-kept-for-munkidori`.
+- **`readyBeforeDraw`** (switch, shared code, off; to be measured by the owner): before a Supporter that shuffles the hand away, a
+  Benched Pokemon whose evolution is in the deck comes up with its Energy when it would then hit better than the Active could.
+  Puzzle `starmie-ready-before-lillies`, open while the switch is off. It is rare: 4 changed plays in 40 games (Mega Lucario, Mega
+  Excadrill; seed 1000), +0.2 ± 0.2 by the audit, which proves little.
+- Left as it is: on turn 1, going first, the Water went on Snorunt for "a stronger attack now", though nothing can attack. On Staryu
+  instead it won 72.5, no clear difference from readying it on turn 3.
 
 ## Left open
 

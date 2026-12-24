@@ -190,7 +190,8 @@ export const starmieFroslass: DeckStrategy = {
     ],
   },
   attach: [
-    { card: 'Darkness Energy', to: 'Munkidori', upTo: 1 },
+    // (`strict`: not toward Absolute Snow or Nebula Beam while no Munkidori is in play, the owner 2026-12-24.)
+    { card: 'Darkness Energy', to: 'Munkidori', upTo: 1, strict: true },
     { card: 'Air Balloon', to: STARMIE, upTo: 1 },
     { card: 'Air Balloon', to: 'Munkidori', spot: 'active', upTo: 1 },
   ],

@@ -14,6 +14,7 @@ import {
 } from '../engine/testUtils';
 import type { GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction } from './bot';
+import { setSwitches } from './exp';
 import { playTraced } from './tune/record';
 
 const DECK = 'Starmie Froslass';
@@ -182,6 +183,34 @@ describe('the Starmie Froslass bot', () => {
       [mon('Mega Lucario ex')],
     );
     expect(played(play(armed).moves, "Larry's Skill")).toBe(false);
+  });
+
+  it('readies the Benched Staryu before Lillie’s, Night Stretcher for the Energy (readyBeforeDraw)', () => {
+    const start = game(
+      [mon('Snorunt', [WATER]), mon('Staryu')],
+      [LILLIES, 'Darkness Energy', 'Night Stretcher'],
+      [mon('Applin'), mon('Applin')],
+    );
+    // (A Pokemon in the discard pile too, so Night Stretcher asks.)
+    start.players.bot.discard = [named('Munkidori')];
+    const before = setSwitches(['readyBeforeDraw']);
+    try {
+      const moves = play(start).moves;
+      const lillies = moves.findIndex((move) => 'cardId' in move && move.cardId === named(LILLIES));
+      expect(moves.slice(0, lillies).map((move) => move.type)).toEqual([
+        'Retreat',
+        'UseTrainer',
+        'ResolveChoice',
+        'AttachEnergy',
+      ]);
+      expect(moves[lillies - 1]).toMatchObject({ cardId: named(WATER), target: 'active' });
+      // Nothing to gain with no Mega Starmie ex left to find.
+      const none = structuredClone(start);
+      none.players.bot.deck = none.players.bot.deck.filter((id) => CARD_DB[id].name !== STARMIE);
+      expect(play(none).moves.some((move) => move.type === 'Retreat')).toBe(false);
+    } finally {
+      setSwitches(before);
+    }
   });
 
   it("answers Crispin's search after its Knock Out line has searched the deck already", () => {
