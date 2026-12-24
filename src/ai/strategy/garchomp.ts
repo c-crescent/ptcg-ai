@@ -1,3 +1,4 @@
+import { exp } from '../exp';
 import type { DeckStrategy, UseRule } from './types';
 
 const GIBLE = "Cynthia's Gible";
@@ -119,6 +120,22 @@ export const garchomp: DeckStrategy = {
             { energyAttached: false },
             { count: { kind: 'Energy' }, in: 'hand', max: 0 },
             { count: GARCHOMP, in: 'play' },
+          ],
+        },
+      },
+      // The same for an Active Gible or Gabite with no Energy, once two are Benched: it attacks this turn.
+      {
+        card: 'Fighting Gong',
+        from: [PETREL],
+        first: true,
+        when: {
+          all: [
+            { energyAttached: false },
+            { count: { kind: 'Energy' }, in: 'hand', max: 0 },
+            { count: [GIBLE, GABITE], in: 'active' },
+            { count: { kind: 'Pokemon' }, in: 'bench', min: 2 },
+            // Petrel takes Fighting Gong for the Active Gible or Gabite before Poffin
+            { exp: () => exp('gcGongFirst') },
           ],
         },
       },

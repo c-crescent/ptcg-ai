@@ -17,6 +17,7 @@ import { strategyFor } from './strategy/decks';
 import { holds, matches } from './conditions';
 import { keyAttacker, keyEvolutionAllowed, keyShort, winsWith, keyEnergy } from './keyAttack';
 import { threatTo } from './threat';
+import { exp } from './exp';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
 import type { AttachRule, CardSelector, DeckStrategy } from './strategy/types';
 
@@ -431,6 +432,35 @@ export const lastingFirst = (ids: string[]): string[] =>
       Number(CARD_DB[a].name === 'Ignition Energy') - Number(CARD_DB[b].name === 'Ignition Energy'),
   );
 
+/** `weighsReply`, asked at decision time. */
+export const weighsTheReply = (plan: DeckStrategy | null | undefined): boolean =>
+  !!plan?.weighsReply ||
+  // Of equal Knock Outs, the attacker (and the promotion) that gives up the fewest Prizes to the reply
+  (plan?.deck === "Cynthia's Garchomp" && exp('gcWeighsReply'));
+
+/**
+ * `spreadEnergy`: an Active evolved attacker that can already attack leaves the turn's Energy to a Benched one, unless
+ * it brings a Knock Out: Garchomp ex attacks for one Energy, and a second one on it falls with it.
+ */
+function spareForBench<T extends { cardId: string; target: 'active' | number }>(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  options: T[],
+  knockOut: (cardId: string) => boolean,
+): T[] {
+  const active = state.players[me].active;
+  if (!plan.spreadEnergy || !active || !hasEnergyToAttack(state, active)) return options;
+  if (attackerRank(plan, active.card.name) === null) return options;
+  const benched = options.filter((o) => o.target !== 'active');
+  if (benched.length === 0 || benched.length === options.length) return options;
+  if (options.some((o) => o.target === 'active' && knockOut(o.cardId))) return options;
+  // The second Energy goes to the Bench instead of an Active Garchomp ex that falls next turn (no Knock Out gained)
+  if (threatTo(state, me, active) >= remainingHp(active, state) && exp('gcSpareBench'))
+    return benched;
+  return options;
+}
+
 /**
  * The Energy to attach this turn and where: toward an attacker's attacks. First one that lets the Active
  * attacker attack, then main attackers before secondary ones, evolved before not, the Active first, and the
@@ -453,7 +483,7 @@ export function attackerEnergy(
     ...(player.active ? [{ pokemon: player.active, target: 'active' as const }] : []),
     ...player.bench.map((pokemon, target) => ({ pokemon, target })),
   ];
-  const options = spots.flatMap(({ pokemon, target }) => {
+  const found = spots.flatMap(({ pokemon, target }) => {
     const goal = energyGoal(state, plan, pokemon);
     if (!goal || isExposed(state, me, plan, pokemon)) return [];
     const now = energyOn(state, pokemon);
@@ -540,6 +570,7 @@ export function attackerEnergy(
       return [{ cardId, target, order }];
     });
   });
+  const options = spareForBench(state, me, plan, found, knockOut);
   options.sort((a, b) => {
     const differs = a.order.findIndex((value, i) => value !== b.order[i]);
     return differs < 0 ? 0 : a.order[differs] - b.order[differs];

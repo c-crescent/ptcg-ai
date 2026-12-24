@@ -125,6 +125,7 @@ import {
   reservations,
   shortfall,
   wastedOnActive,
+  weighsTheReply,
   offType,
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
@@ -1739,6 +1740,37 @@ function nearlyReady(state: GameState, me: PlayerId, plan: DeckStrategy, index: 
 }
 
 /**
+ * With nothing to Knock Out, this evolution of the Active or retreat puts a 2-Prize main attacker in front that falls to
+ * the reply, in place of a Pokemon worth 1 Prize (asked once no Knock Out line is found).
+ */
+function fallsForNothing(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  move: Action,
+  kind: 'evolve' | 'retreat',
+): boolean {
+  const before = state.players[me].active;
+  if (!plan || plan.deck !== "Cynthia's Garchomp" || !before || prizeValue(state, before) !== 1)
+    return false;
+  if (state.players[other(me)].prizes.length <= 1) return false;
+  const next = applyAction(state, move);
+  const after = next.players[me].active;
+  if (!after || attackerRank(plan, after.card.name) !== 0 || prizeValue(next, after) < 2)
+    return false;
+  if (threatNextTurn(next, me, after) < remainingHp(after, next)) return false;
+  return kind === 'evolve'
+    ? // An Active Gabite doesn't evolve into a Garchomp ex that falls next turn with no Knock Out to take
+      exp('gcHoldEvolve')
+    : // No retreat into a Garchomp ex that falls next turn with no Knock Out to take
+      exp('gcHoldRetreat');
+}
+
+const promotesUnready = (plan: DeckStrategy): boolean =>
+  // Garchomp ex goes up with its Energy still in hand, instead of a Roserade that can't attack or retreat
+  plan.deck === "Cynthia's Garchomp" && exp('gcPromoteUnready');
+
+/**
  * Pick the Benched Pokemon to promote: one that can attack, then more Energy and HP. With a plan, of those
  * that take the most Prizes the one that gives up the fewest if it falls: the dear main attacker is held back
  * while a cheaper one does the same job.
@@ -1805,7 +1837,7 @@ function promotionScore(now: GameState, me: PlayerId, index: number): number {
   const charged =
     !ready &&
     rank === 0 &&
-    (((!!plan.promoteUnreadyMain || state !== now) &&
+    (((!!plan.promoteUnreadyMain || state !== now || promotesUnready(plan)) &&
       nextAttacks(state, me, plan, index).length > 0) ||
       nearlyReady(state, me, plan, index));
   const bonus =
@@ -1969,7 +2001,7 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
       player: me,
       benchIndex: charged,
     } as Action);
-  const lined = planFor(state, me)?.weighsReply ? linePromotion(state, me) : null;
+  const lined = weighsTheReply(planFor(state, me)) ? linePromotion(state, me) : null;
   if (lined !== null)
     return because('promote for the best Knock Out line (linePromotion)', {
       type: 'Promote',
@@ -3596,7 +3628,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   // No Knock Out, but a main attacker can hit this turn while the Active can't (see strike.ts).
   const strike = plan && !set && over !== true ? strikeStep(state, me, plan) : null;
-  if (strike)
+  if (strike && !(strike.type === 'Retreat' && fallsForNothing(state, me, plan, strike, 'retreat')))
     return because('an attacker for this turn (strikeStep)', beforeLeaving(state, me, strike));
 
   // A hand attacker Candied on the Bench comes up for its Knock Out (see handAttack.ts).
@@ -3646,6 +3678,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
         // An Active set up for a Knock Out isn't evolved out of it (a Zorua Chained in with Binding Mochi becomes
         // a Zoroark ex that can't attack yet)
         if (target === 'active' && set && !knockOutNow(applyAction(state, evolve), me)) continue;
+        if (target === 'active' && !set && fallsForNothing(state, me, plan, evolve, 'evolve'))
+          continue;
         return because('evolve (evolutionOrder)', evolve);
       }
     }
@@ -4001,7 +4035,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // (Not away from an Active Slowking whose stacked Seek beats the line: game 171 of slk-luc-d retreated it into
   // Kangaskhan for Run Errand, and nothing attacked.)
   const retreat = set || holding || over === true ? null : planRetreat(state, me);
-  if (retreat) return because('retreat (planRetreat)', beforeLeaving(state, me, retreat));
+  if (retreat && !fallsForNothing(state, me, plan, retreat, 'retreat'))
+    return because('retreat (planRetreat)', beforeLeaving(state, me, retreat));
   const stuck = set ? null : unstick(state, me);
   if (stuck) return because('unstick the Active (unstick)', stuck);
 

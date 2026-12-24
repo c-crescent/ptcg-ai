@@ -17,7 +17,7 @@ import { abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { cloneState } from '../engine/clone';
 import { attackOutcome, compareOutcomes } from './outcome';
-import { attackerRank, isLateGame, lastingFirst, movableCounters, planFor, preEvolutions, reservations, rulesFor } from './plan';
+import { attackerRank, isLateGame, lastingFirst, movableCounters, planFor, preEvolutions, reservations, rulesFor, weighsTheReply } from './plan';
 import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
 import { purposesOf, usableAttacks, withAttachment } from './situation';
@@ -1775,7 +1775,7 @@ function givesUp(state: GameState, me: PlayerId, slot: Target): number {
       : { ...side, bench: side.bench.filter((_, i) => i !== slot) };
   const reply = { ...state, players: { ...state.players, [them]: left } };
   // (Rocket Feathers counts cards in hand the threat can't see, for a deck that weighs who gives up less.)
-  const feathers = !!planFor(state, me)?.weighsReply && feathersReach(reply, me, active);
+  const feathers = weighsTheReply(planFor(state, me)) && feathersReach(reply, me, active);
   return feathers || threatNextTurn(reply, me, active) >= remainingHp(active, state)
     ? (active.card.prizeValue ?? 1)
     : 0;
@@ -2037,7 +2037,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
           if (source) gusting.push(line);
           else {
             plain = Math.max(plain, prizes);
-            if (better(line, found, plan?.weighsReply)) found = line;
+            if (better(line, found, weighsTheReply(plan))) found = line;
           }
         }
       }
@@ -2045,7 +2045,8 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
   }
   // Giovanni is for a Knock Out that takes more than there is without him.
   for (const line of switching) {
-    if ((line.wins || line.prizes > plain) && better(line, found, plan?.weighsReply)) found = line;
+    if ((line.wins || line.prizes > plain) && better(line, found, weighsTheReply(plan)))
+      found = line;
   }
   // A gust is worth it to win, or for 2 or more Prizes and more than without; Meowth ex is not risked late
   // for less than the game. For the same Prizes as without, it is worth it to go round an Active the Prize
@@ -2082,7 +2083,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     const worth = line.wins || (line.prizes >= 2 && line.prizes > plain) || sameButEasier || denies;
     if (!worth || (line.source === 'meowth' && late && !line.wins)) continue;
     // (A denial replaces the line on the Active for the same Prizes, whatever the Prize map says.)
-    if (better(line, found, plan?.weighsReply) || (denies && !!found && found.gust === null && !found.wins)) {
+    if (better(line, found, weighsTheReply(plan)) || (denies && !!found && found.gust === null && !found.wins)) {
       // (Set in place: a spread would read the lazy `ease`.)
       if (denies) line.denies = true;
       found = line;
