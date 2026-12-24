@@ -114,9 +114,11 @@ the flags on the board is the long part. Not on the owner's own computer: there 
 3. `node scripts/deck-checks.mjs merge <folder> --kinds <kind>,<kind>`: 20 games for every deck, nothing MISSING or FAILED, one commit.
 4. Pass each verdict on to the review that wrote the check. It narrows the check when it is too wide, and fixes the real
    misplays by step 3 of this skill. A misplay of another deck that needs its own rule goes in that deck's notes as open.
-5. When all the fixes are on `main`, the same threads play it again on that commit in a new folder. Read only the flags that
-   weren't there before: a shared fix can cause a new misplay in another deck. Report the counts before and after with the same,
-   narrowed checks; otherwise the narrowing looks like a fix.
+5. When all the fixes are on `main`, the same threads play it again on that commit in a new folder and read the flags that weren't
+   there before. Then, for the misplays a fix caused, which the checks can't know:
+   `node scripts/deck-checks.mjs compare N <folder before> <folder after>` writes `changes-N.md`, the first turn each changed game
+   was played differently, by either side. Read all of them. (On 2026-12-24 this found two new misplays from our fixes, and no flag did.)
+   Report the counts before and after with the same, narrowed checks; otherwise the narrowing looks like a fix.
 
 ## 5. Report and record
 

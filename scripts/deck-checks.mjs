@@ -3,9 +3,12 @@
 // that deck's flags. The games are cheap; the split is for reading the flags.
 //   node scripts/deck-checks.mjs run <share>/<shares> <folder> --kinds <kind>,<kind>   (1/1: every deck)
 //   node scripts/deck-checks.mjs merge <folder> [--kinds <kind>,<kind>]
+//   node scripts/deck-checks.mjs compare <share> <folder before> <folder after>
 // run: plays this share's decks and writes <folder>/checks-<share>.json, and <folder>/flags-<share>.md: every flagged
 //      turn of these kinds, with the board, the moves and the bot's reasons.
 // merge: the shares put together: flags per 100 games by deck, for these kinds (all of them when left out).
+// compare: the same share on two commits. Writes <folder after>/changes-<share>.md: the first turn each changed game was
+//      played differently, by either side. A fix can cause a misplay no check knows, and it shows here.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -21,6 +24,7 @@ const OPPONENT = 'Mega Lucario';
 const usage = () => {
   console.error('usage: deck-checks.mjs run <share>/<shares> <folder> --kinds <kind>,<kind>');
   console.error('       deck-checks.mjs merge <folder> [--kinds <kind>,<kind>]');
+  console.error('       deck-checks.mjs compare <share> <folder before> <folder after>');
   process.exit(1);
 };
 
@@ -29,7 +33,7 @@ if (!isMainThread) {
   parentPort.on('message', (job) => {
     if (!job) process.exit(0);
     try {
-      parentPort.postMessage({ job, flags: checkGame(job.deck, OPPONENT, job.game, SEED) });
+      parentPort.postMessage({ job, ...checkGame(job.deck, OPPONENT, job.game, SEED) });
     } catch (error) {
       parentPort.postMessage({ job, error: String(error?.stack ?? error) });
     }
@@ -49,6 +53,7 @@ if (!isMainThread) {
   const [mode, ...rest] = args;
   if (mode === 'run') await run(rest, kinds);
   else if (mode === 'merge') merge(rest, kinds);
+  else if (mode === 'compare') await compare(rest);
   else usage();
 }
 
@@ -82,8 +87,8 @@ async function run([which, folder], kinds) {
       () =>
         new Promise((done, fail) => {
           const worker = new Worker(new URL(import.meta.url), { workerData: { bundle } });
-          worker.on('message', ({ job, flags, error }) => {
-            if (job) games.push({ ...job, flags, error });
+          worker.on('message', ({ job, flags, moves, error }) => {
+            if (job) games.push({ ...job, flags, moves, error });
             worker.postMessage(jobs.shift() ?? null);
           });
           worker.on('error', fail);
@@ -163,4 +168,48 @@ function merge([folder], wanted) {
       mine.length === GAMES ? GAMES : mine.length ? `${mine.length} of ${GAMES}` : 'MISSING';
     console.log(`| ${deck} | ${count} | ${cells.join(' | ')} |`);
   }
+}
+
+async function compare([share, was, now]) {
+  if (!now) usage();
+  const load = (folder) => {
+    const file = `${folder}/checks-${share}.json`;
+    if (!existsSync(file)) {
+      console.error(`no ${file}`);
+      process.exit(1);
+    }
+    return JSON.parse(readFileSync(file, 'utf8'));
+  };
+  const [before, after] = [load(was), load(now)];
+  if (before.decks.join() !== after.decks.join()) {
+    console.error('these shares have different decks');
+    process.exit(1);
+  }
+  const bundle = await bundleEntry('src/ai/tune/deckCheck.ts', 'build-checks');
+  const { firstDifference } = await import(pathToFileURL(bundle).href);
+  const old = new Map(before.games.map((game) => [`${game.deck}/${game.game}`, game]));
+  const changes = [];
+  const unread = [];
+  let compared = 0;
+  for (const game of after.games.sort((a, b) => a.deck.localeCompare(b.deck) || a.game - b.game)) {
+    const earlier = old.get(`${game.deck}/${game.game}`);
+    if (!earlier?.moves || !game.moves) {
+      unread.push(`${game.deck} ${game.game}`);
+      continue;
+    }
+    compared += 1;
+    const args = [game.deck, OPPONENT, game.game, SEED, earlier.moves, game.moves];
+    const found = firstDifference(...args);
+    if (found) changes.push({ ...game, ...found });
+  }
+  const text = changes.map(
+    (c) =>
+      `## ${c.deck}, game ${c.game}, turn ${c.turn}, move ${c.move}: ${c.player} plays differently\n\n\`\`\`\n${c.text}\n\`\`\`\n`,
+  );
+  const file = `${now}/changes-${share}.md`;
+  const title = `# ${changes.length} of ${compared} games changed, ${before.commit} to ${after.commit}`;
+  writeFileSync(file, `${title}\n\n${text.join('\n')}`);
+  if (unread.length)
+    console.log(`NOT COMPARED (failed, or a file without moves): ${unread.join(', ')}`);
+  console.log(`${title.slice(2)}: ${file}`);
 }
