@@ -47,6 +47,10 @@ export interface MatchRef {
   /** Games of the match played before this one. */
   game: number;
   bestOf: number;
+  /** The round's name, for the match history. */
+  stage?: string;
+  /** The player's time at the start of this game, in ms (src/tournament/clock.ts). Absent: no clock. */
+  clock?: number;
 }
 
 export interface BattleDecks {

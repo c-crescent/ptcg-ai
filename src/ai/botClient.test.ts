@@ -5,6 +5,8 @@ import { mainState } from '../engine/testUtils';
 
 /** Stands in for the real worker: each test decides how it answers. */
 const fake = vi.hoisted(() => {
+  // Test files share modules (isolate: false): one that ran before may have loaded botClient with the real worker.
+  vi.resetModules();
   class FakeWorker {
     static made: FakeWorker[] = [];
     static failToStart = false;

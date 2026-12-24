@@ -2,8 +2,9 @@ import { applyAction, createInitialState } from '../engine/actions';
 import { mulberry32Step, shuffle } from '../engine/rng';
 import { actingPlayer, chooseAction, runBotSetup } from '../ai/bot';
 import type { GameState, PlayerId } from '../engine/types';
+import { pairRound, seedCut, standings, type StandingRow } from './swiss';
 
-/** One of the 8 players in the bracket. The human is the one with `isPlayer`. */
+/** One of the players in the event. The human is the one with `isPlayer`. */
 export interface Entrant {
   id: number;
   name: string;
@@ -20,6 +21,8 @@ export interface Match {
   wins?: [number, number];
   /** The loser of the last game played: chooses who goes first in the next game. */
   lastLoser?: number;
+  /** The player's own match, once a game of it is played: their time left, in ms. */
+  clock?: number;
 }
 
 export type BestOf = 1 | 3;
@@ -28,14 +31,34 @@ export type BestOf = 1 | 3;
 export interface Tournament {
   /** Games per match (absent: 1). */
   bestOf?: BestOf;
+  /** A Swiss event: so many Swiss rounds, then a knockout of the best `cut` players (0: the standings decide). */
+  swiss?: { rounds: number; cut: number };
+  /** The player has a clock (MATCH_CLOCK). */
+  clock?: boolean;
+  /** The player left a Swiss event: their remaining rounds are losses. */
+  dropped?: boolean;
   seed: number;
   entrants: Entrant[];
-  /** rounds[0] is the quarterfinals (4 matches), then the semifinals (2) and the final (1). */
+  /**
+   * Swiss rounds first (in a Swiss event), then the knockout, down to the final. A round that isn't paired yet is empty.
+   * In the 8-deck knockout: the quarterfinals (4 matches), the semifinals (2) and the final (1).
+   */
   rounds: Match[][];
 }
 
+/** The rounds of the 8-deck knockout. A top cut of 4 starts at the semifinal. */
 export const ROUND_NAMES = ['Quarterfinal', 'Semifinal', 'Final'];
 export const FIELD_SIZE = 8;
+
+/** The Swiss events on offer: the single-day table of the Play! Pokémon Tournament Rules Handbook. */
+export const SWISS_EVENTS = [
+  { players: 32, rounds: 5, cut: 8 },
+  { players: 16, rounds: 5, cut: 4 },
+  { players: 8, rounds: 3, cut: 0 },
+] as const;
+
+/** The player's time for a whole match, in ms: a single game as in Pokémon TCG Live, a best of 3 by the owner. */
+export const MATCH_CLOCK: Record<BestOf, number> = { 1: 20 * 60_000, 3: 25 * 60_000 };
 
 export interface PoolDeck {
   name: string;
@@ -62,19 +85,80 @@ export function createTournament(player: PoolDeck, pool: PoolDeck[], seed: numbe
   return { bestOf, seed: seed >>> 0, entrants, rounds: [quarter, [], []] };
 }
 
-/** The round being played: the first with an unplayed match, or null when the final is done. */
+/**
+ * A new Swiss event. Every deck of `pool` is drawn once before any is drawn again; the player's deck counts as drawn. The
+ * Swiss rounds are `bestOf`, the top cut is always best of 3.
+ */
+export function createSwiss(
+  player: PoolDeck,
+  pool: PoolDeck[],
+  seed: number,
+  { players, bestOf, clock }: { players: number; bestOf: BestOf; clock: boolean },
+): Tournament {
+  const event = SWISS_EVENTS.find((e) => e.players === players);
+  if (!event || pool.length === 0) throw new Error('no such tournament');
+  const rng = { rngState: seed >>> 0 };
+  const others = shuffle(pool.filter((deck) => deck.name !== player.name), rng);
+  while (others.length < players - 1) others.push(...shuffle([...pool], rng));
+  const seats = shuffle(
+    [{ ...player, isPlayer: true }, ...others.slice(0, players - 1).map((deck) => ({ ...deck, isPlayer: false }))],
+    rng,
+  );
+  const entrants = seats.map((entry, id) => ({ id, name: entry.name, cards: entry.cards, isPlayer: entry.isPlayer }));
+  // (The seats are random, so round 1 pairs neighbours.)
+  const first: Match[] = Array.from({ length: players / 2 }, (_, i) => ({ a: i * 2, b: i * 2 + 1, winner: null }));
+  const later: Match[][] = Array.from({ length: event.rounds - 1 + (event.cut ? Math.log2(event.cut) : 0) }, () => []);
+  return {
+    bestOf,
+    swiss: { rounds: event.rounds, cut: event.cut },
+    clock,
+    seed: seed >>> 0,
+    entrants,
+    rounds: [first, ...later],
+  };
+}
+
+const swissRounds = (t: Tournament): number => t.swiss?.rounds ?? 0;
+export const isSwissRound = (t: Tournament, round: number): boolean => round < swissRounds(t);
+const isComplete = (round: Match[]): boolean => round.length > 0 && round.every((match) => match.winner !== null);
+
+export const roundName = (t: Tournament, round: number): string =>
+  isSwissRound(t, round) ? `Swiss round ${round + 1}` : ROUND_NAMES[round - t.rounds.length + ROUND_NAMES.length];
+
+/** The entrant's deck name, numbered when several of the bots play that deck. */
+export function displayName(t: Tournament, id: number): string {
+  const entrant = t.entrants[id];
+  if (entrant.isPlayer) return entrant.name;
+  const same = t.entrants.filter((e) => !e.isPlayer && e.name === entrant.name);
+  return same.length > 1 ? `${entrant.name} ${same.indexOf(entrant) + 1}` : entrant.name;
+}
+
+/** The Swiss standings, best first: over the matches played so far. */
+export const swissStandings = (t: Tournament): StandingRow[] =>
+  standings(t.entrants.map((e) => e.id), t.rounds.slice(0, swissRounds(t)));
+
+/** The round being played: the first with an unplayed match, or null when the event is over. */
 export function currentRound(t: Tournament): number | null {
   const index = t.rounds.findIndex((round) => round.some((match) => match.winner === null));
   return index === -1 ? null : index;
 }
 
 export function champion(t: Tournament): Entrant | null {
-  const final = t.rounds[2][0];
-  return final?.winner == null ? null : t.entrants[final.winner];
+  const last = t.rounds[t.rounds.length - 1];
+  if (!isComplete(last)) return null;
+  return t.entrants[t.swiss?.cut === 0 ? swissStandings(t)[0].id : last[0].winner!];
 }
 
-/** Games a side must win to take a match. */
-export const gamesToWin = (t: Tournament): number => Math.floor((t.bestOf ?? 1) / 2) + 1;
+/** Games per match in a round. */
+export const bestOfIn = (t: Tournament, round: number): BestOf =>
+  t.swiss && !isSwissRound(t, round) ? 3 : (t.bestOf ?? 1);
+
+/** Games a side must win to take a match of the round. */
+export const gamesToWin = (t: Tournament, round: number): number => Math.floor(bestOfIn(t, round) / 2) + 1;
+
+/** The player's time for the match's next game, in ms (undefined: no clock). */
+export const clockFor = (t: Tournament, round: number, match: Match): number | undefined =>
+  t.clock ? (match.clock ?? MATCH_CLOCK[bestOfIn(t, round)]) : undefined;
 
 const playerId = (t: Tournament) => t.entrants.find((entrant) => entrant.isPlayer)!.id;
 
@@ -101,8 +185,36 @@ export type Standing = 'playing' | 'eliminated' | 'champion';
 export function standing(t: Tournament): Standing {
   const me = playerId(t);
   if (champion(t)?.id === me) return 'champion';
-  const lost = t.rounds.some((round) => round.some((m) => m.winner !== null && (m.a === me || m.b === me) && m.winner !== me));
+  if (t.dropped) return 'eliminated';
+  if (t.swiss && isComplete(t.rounds[t.swiss.rounds - 1])) {
+    const cut = t.rounds[t.swiss.rounds];
+    if (!cut?.some((m) => m.a === me || m.b === me)) return 'eliminated';
+  }
+  // (A lost Swiss round costs only points.)
+  const lost = t.rounds
+    .slice(swissRounds(t))
+    .some((round) => round.some((m) => m.winner !== null && (m.a === me || m.b === me) && m.winner !== me));
   return lost ? 'eliminated' : 'playing';
+}
+
+/** The matches of the round after `round`, which is complete. */
+function nextMatches(t: Tournament, round: number): Match[] {
+  const fresh = ([a, b]: [number, number]): Match => ({ a, b, winner: null });
+  const played = t.rounds[round];
+  if (!isSwissRound(t, round)) {
+    return Array.from({ length: played.length / 2 }, (_, i) => fresh([played[i * 2].winner!, played[i * 2 + 1].winner!]));
+  }
+  const rows = swissStandings(t);
+  if (isSwissRound(t, round + 1)) {
+    return pairRound(rows, t.rounds.slice(0, round + 1), t.seed + round + 1).map((pair) => {
+      const match = fresh(pair);
+      const me = playerId(t);
+      if (t.dropped && pair.includes(me)) match.winner = match.a === me ? match.b : match.a;
+      return match;
+    });
+  }
+  const ranked = rows.map((row) => row.id).filter((id) => !t.dropped || id !== playerId(t));
+  return seedCut(ranked.slice(0, t.swiss!.cut)).map(fresh);
 }
 
 /** Records a result and, when the round is complete, fills in the next round. Returns a new tournament. */
@@ -111,27 +223,31 @@ export function recordResult(t: Tournament, round: number, index: number, winner
   const match = rounds[round][index];
   if (match.winner !== null || (winner !== match.a && winner !== match.b)) return t;
   match.winner = winner;
-  if (round < 2 && rounds[round].every((m) => m.winner !== null)) {
-    rounds[round + 1] = [];
-    for (let i = 0; i < rounds[round].length; i += 2) {
-      rounds[round + 1].push({ a: rounds[round][i].winner!, b: rounds[round][i + 1].winner!, winner: null });
-    }
-  }
-  return { ...t, rounds };
+  const next = { ...t, rounds };
+  if (round < rounds.length - 1 && isComplete(rounds[round])) rounds[round + 1] = nextMatches(next, round);
+  return next;
+}
+
+/** The player leaves a Swiss event: the match they have open and every later one is lost. */
+export function drop(t: Tournament): Tournament {
+  const open = playerMatch(t);
+  const left = { ...t, dropped: true };
+  if (!open) return left;
+  return recordResult(left, open.round, open.index, open.match.a === playerId(t) ? open.match.b : open.match.a);
 }
 
 /**
  * Records one game of a match. The match is decided when a side reaches `gamesToWin`; until then it stays open
- * and its next game is played. Returns a new tournament.
+ * and its next game is played. `clock`: the player's time left, in their own match. Returns a new tournament.
  */
-export function recordGame(t: Tournament, round: number, index: number, winner: number): Tournament {
+export function recordGame(t: Tournament, round: number, index: number, winner: number, clock?: number): Tournament {
   const match = t.rounds[round][index];
   if (match.winner !== null || (winner !== match.a && winner !== match.b)) return t;
   const wins: [number, number] = [...(match.wins ?? [0, 0])] as [number, number];
   wins[winner === match.a ? 0 : 1] += 1;
   const lastLoser = winner === match.a ? match.b : match.a;
-  const updated = { ...t, rounds: t.rounds.map((r, i) => (i === round ? r.map((m, j) => (j === index ? { ...m, wins, lastLoser } : m)) : r)) };
-  if (wins[0] >= gamesToWin(t) || wins[1] >= gamesToWin(t)) return recordResult(updated, round, index, winner);
+  const updated = { ...t, rounds: t.rounds.map((r, i) => (i === round ? r.map((m, j) => (j === index ? { ...m, wins, lastLoser, ...(clock === undefined ? {} : { clock }) } : m)) : r)) };
+  if (Math.max(...wins) >= gamesToWin(t, round)) return recordResult(updated, round, index, winner);
   return updated;
 }
 
@@ -165,52 +281,52 @@ export function simulateGame(a: Entrant, b: Entrant, seed: number, chooser?: Pla
   return mulberry32Step(seed)[0] < 0.5 ? a.id : b.id;
 }
 
-/** The other matches of the current round that are still open (the player's own is played on the board). */
-function openOthers(t: Tournament, round: number): number[] {
-  const me = playerId(t);
-  return t.rounds[round].flatMap((m, i) => (m.winner === null && m.a !== me && m.b !== me ? [i] : []));
+/** A game between two bots that the event is waiting for: `simulateGame` plays it. */
+export interface OwedGame {
+  round: number;
+  index: number;
+  /** Games of the match played before this one. */
+  played: number;
+  a: Entrant;
+  b: Entrant;
+  seed: number;
+  chooser?: PlayerId;
 }
 
+const gamesPlayed = (match: Match): number => (match.wins?.[0] ?? 0) + (match.wins?.[1] ?? 0);
+
 /**
- * Plays one game of every other open match of the current round, so their series move along with the
- * player's. A single-game match is decided by it.
+ * The next game to play in the other matches of the current round, or null when none is owed. In a Swiss event they are
+ * all owed at once, and are played while the player plays. In the 8-deck knockout every series moves along together: one
+ * game for each game the player has played, and the rest once the player's match is decided.
  */
-export function simulateGameRound(t: Tournament): Tournament {
+export function owedGame(t: Tournament): OwedGame | null {
   const round = currentRound(t);
-  if (round === null) return t;
-  let next = t;
-  for (const index of openOthers(t, round)) {
-    const match = next.rounds[round][index];
-    const played = (match.wins?.[0] ?? 0) + (match.wins?.[1] ?? 0);
-    const seed = (t.seed + round * 101 + index * 7 + 13 + played * 1009) >>> 0;
-    next = recordGame(next, round, index, simulateGame(t.entrants[match.a], t.entrants[match.b], seed, firstChooser(match, match.a)));
-  }
-  return next;
+  if (round === null) return null;
+  const mine = playerMatch(t);
+  const limit = t.swiss || !mine ? Infinity : gamesPlayed(mine.match);
+  let index = -1;
+  t.rounds[round].forEach((match, i) => {
+    if (match.winner !== null || i === mine?.index || gamesPlayed(match) >= limit) return;
+    if (index === -1 || gamesPlayed(match) < gamesPlayed(t.rounds[round][index])) index = i;
+  });
+  if (index === -1) return null;
+  const match = t.rounds[round][index];
+  const played = gamesPlayed(match);
+  return {
+    round,
+    index,
+    played,
+    a: t.entrants[match.a],
+    b: t.entrants[match.b],
+    seed: (t.seed + round * 101 + index * 7 + 13 + played * 1009) >>> 0,
+    chooser: firstChooser(match, match.a),
+  };
 }
 
-/** Plays every other match of the current round to its end. */
-export function simulateRound(t: Tournament): Tournament {
-  let next = t;
-  for (let guard = 0; guard < 3; guard += 1) {
-    const round = currentRound(next);
-    if (round === null || openOthers(next, round).length === 0) break;
-    next = simulateGameRound(next);
-  }
-  return next;
-}
-
-/** After the player is out, plays everything that is left. */
-export function simulateAll(t: Tournament): Tournament {
-  let next = t;
-  for (let guard = 0; guard < 4 && currentRound(next) !== null; guard += 1) next = simulateRound(next);
-  return next;
-}
-
-/**
- * The bot-vs-bot play owed after the player's game. While the player's series is open the other matches play one game
- * each, so every series moves along together; once it is `decided` they play out, to the end if the player is out.
- */
-export function simulateOthers(t: Tournament, decided: boolean): Tournament {
-  if (!decided) return simulateGameRound(t);
-  return standing(t) === 'playing' ? simulateRound(t) : simulateAll(t);
+/** Records the result of an owed game, unless the event has moved on without it. */
+export function recordOwed(t: Tournament, owed: OwedGame, winner: number): Tournament {
+  const match = t.rounds[owed.round]?.[owed.index];
+  if (!match || gamesPlayed(match) !== owed.played) return t;
+  return recordGame(t, owed.round, owed.index, winner);
 }

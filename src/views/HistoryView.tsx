@@ -34,6 +34,7 @@ const REASON: Record<EndReason, { win: string; loss: string }> = {
   'deck-out': { win: 'They had no cards to draw', loss: 'You had no cards to draw' },
   effect: { win: 'Your attack won the game', loss: 'Their attack won the game' },
   conceded: { win: 'They conceded', loss: 'You conceded' },
+  time: { win: 'They ran out of time', loss: 'You ran out of time' },
 };
 
 const percent = (tally: Tally): string =>
@@ -103,7 +104,7 @@ function details(game: GameSummary): string {
     `Prizes left ${prizesLeft.me}–${prizesLeft.opponent}`,
     `${game.turns} ${game.turns === 1 ? 'turn' : 'turns'}`,
     game.wentFirst ? 'went first' : 'went second',
-    tournament ? `Tournament ${ROUND_NAMES[tournament.round]?.toLowerCase() ?? ''}`.trim() : null,
+    tournament ? `Tournament ${(tournament.stage ?? ROUND_NAMES[tournament.round] ?? '').toLowerCase()}`.trim() : null,
     game.tiebreaker ? 'tiebreaker' : null,
     game.peeked ? "bot's hand shown" : null,
     moment(game.date),

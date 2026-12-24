@@ -840,6 +840,17 @@ Source: the card texts in `src/cards/cards.json`. All 57 are built (B 2, E 11, F
   chooses whether to go first or second (no coin flip). Source: Play! Pokémon Tournament Rules Handbook (matches of
   several games), owner request 2026-12-16. A tiebreaker game after a tie still flips a coin.
 
+## Swiss events
+
+- Rounds and top cut by size (8: 3 rounds, no cut; 16: 5 and top 4; 32: 5 and top 8), 3 points for a win, no rematch in the Swiss
+  rounds, and tiebreakers in this order: opponents' win percentage (each counted as at least 25%), their opponents' win percentage,
+  head to head. The top cut is always best of 3; Swiss rounds may be single games. Source: Play! Pokémon Tournament Rules Handbook
+  (https://play.pokemon.com/en-us/resources/documents/play-pokemon-tournament-rules-handbook, read 2026-12-24).
+- No match ends in a tie: a tied game is followed by a tiebreaker game, and there is no shared round clock.
+- The player's clock works like Pokémon TCG Live's (it runs only during their own decisions; zero loses): 20 minutes for a single
+  game, 25 minutes for a whole best of 3. At zero the match is lost, whatever its score. Owner decision, 2026-12-24.
+- Giving up an unfinished Swiss game is a loss; there is no second try as in the 8-deck knockout. Owner decision, 2026-12-24.
+
 ## Card interactions (scan of 2026-12-23)
 
 Found by a scan of all cards against each other; the owner approved every fix and suggested reading below on 2026-12-23.

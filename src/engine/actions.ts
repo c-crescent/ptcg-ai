@@ -171,7 +171,8 @@ export type Action =
       discardEnergy?: number[];
     }
   | { type: 'EndTurn'; player: PlayerId }
-  | { type: 'Concede'; player: PlayerId }
+  /** `reason: 'time'`: the player's match clock ran out (src/tournament/clock.ts). */
+  | { type: 'Concede'; player: PlayerId; reason?: 'time' }
   // Setup (rulebook p.8, p.18)
   | { type: 'ChooseFirst'; player: PlayerId; first: PlayerId }
   | { type: 'SetActive'; player: PlayerId; cardId: string }
@@ -2127,7 +2128,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       if (next.phase === 'game-over') return state;
       next.winner = other(action.player);
       next.phase = 'game-over';
-      log(next, `${action.player} conceded.`);
+      log(next, `${action.player} ${action.reason === 'time' ? 'ran out of time' : 'conceded'}.`);
       break;
     }
 

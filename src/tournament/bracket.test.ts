@@ -3,10 +3,20 @@ import { describe, it } from '../testGroup';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import {
-  champion, createTournament, currentRound, firstChooser, playerMatch, recordGame, recordResult, simulateGameRound, simulateRound, standing,
+  champion, createTournament, currentRound, firstChooser, owedGame, playerMatch, recordGame, recordOwed, recordResult, standing, type Tournament,
 } from './bracket';
 
 const pool = OPPONENT_DECKS.filter((d) => hasCustomPlan(d.name)).map((d) => ({ name: d.name, cards: d.cards }));
+
+/** Decides the games the other matches owe, for side `a` each time. */
+function playOwed(t: Tournament, most = 100): Tournament {
+  for (let i = 0; i < most; i += 1) {
+    const owed = owedGame(t);
+    if (!owed) break;
+    t = recordOwed(t, owed, owed.a.id);
+  }
+  return t;
+}
 
 describe('tournament bracket', () => {
   it('seats 8 distinct decks with the player in, deterministically', () => {
@@ -22,17 +32,18 @@ describe('tournament bracket', () => {
 
   it('advances winners through three rounds', () => {
     let t = createTournament(pool[0], pool, 7);
-    t = simulateRound(t);
     const mine = playerMatch(t)!;
     expect(mine.round).toBe(0);
-    expect(t.rounds[0].filter((m) => m.winner !== null).length).toBe(3);
+    // The others wait for the player's game, then play theirs.
+    expect(owedGame(t)).toBeNull();
     t = recordResult(t, 0, mine.index, t.entrants.find((e) => e.isPlayer)!.id);
+    expect(t.rounds[1]).toEqual([]);
+    t = playOwed(t);
     expect(currentRound(t)).toBe(1);
     expect(t.rounds[1].length).toBe(2);
     for (let i = 0; i < 6 && champion(t) === null; i += 1) {
-      const pm = playerMatch(t);
-      t = simulateRound(t);
-      if (pm) t = recordResult(t, pm.round, pm.index, t.entrants.find((e) => e.isPlayer)!.id);
+      const pm = playerMatch(t)!;
+      t = playOwed(recordResult(t, pm.round, pm.index, t.entrants.find((e) => e.isPlayer)!.id));
     }
     expect(champion(t)?.isPlayer).toBe(true);
     expect(standing(t)).toBe('champion');
@@ -57,11 +68,11 @@ describe('tournament bracket', () => {
   it('moves the other best-of-3 series along one game at a time', () => {
     let t = createTournament(pool[0], pool, 11, 3);
     const mine = playerMatch(t)!.index;
-    t = simulateGameRound(t);
-    const others = t.rounds[0].filter((_, i) => i !== mine);
-    expect(others.every((m) => (m.wins![0] + m.wins![1]) === 1)).toBe(true);
-    expect(t.rounds[0][mine].wins).toBeUndefined();
-    t = simulateRound(t);
+    t = playOwed(recordGame(t, 0, mine, t.rounds[0][mine].a));
+    const games = () => t.rounds[0].map((m) => (m.wins?.[0] ?? 0) + (m.wins?.[1] ?? 0));
+    expect(games()).toEqual([1, 1, 1, 1]);
+    t = playOwed(recordGame(t, 0, mine, t.rounds[0][mine].b));
+    expect(games().every((n) => n === 2)).toBe(true);
     expect(t.rounds[0].filter((_m, i) => i !== mine).every((m) => m.winner !== null)).toBe(true);
     expect(t.rounds[0][mine].winner).toBe(null);
   });

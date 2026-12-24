@@ -7,7 +7,7 @@ import type { ReplayData } from '../ui/replaySession';
 
 /** A `tie` is followed by a tiebreaker game, which has a record of its own. */
 export type GameResult = 'win' | 'loss' | 'tie' | 'unfinished';
-export type EndReason = 'prizes' | 'no-pokemon' | 'deck-out' | 'conceded' | 'effect';
+export type EndReason = 'prizes' | 'no-pokemon' | 'deck-out' | 'conceded' | 'time' | 'effect';
 
 export interface RecordedDeck {
   name: string;
@@ -30,8 +30,11 @@ export interface GameSummary {
   opponent: RecordedDeck;
   /** Prize cards each side still had to take. */
   prizesLeft: { me: number; opponent: number };
-  /** The tournament match it belonged to: its round (0 = quarterfinal) and games per match. */
-  tournament?: { round: number; bestOf: number };
+  /**
+   * The tournament match it belonged to: its round, games per match and the round's name (absent in games from before
+   * Swiss events, whose round 0 is the quarterfinal).
+   */
+  tournament?: { round: number; bestOf: number; stage?: string };
   /** The bot's hand and Prizes were shown at some point. */
   peeked: boolean;
   tiebreaker: boolean;
@@ -54,7 +57,8 @@ export function listKey(cards: readonly string[]): string {
 
 export function endReason(state: GameState, replay: ReplayData): EndReason | null {
   if (state.phase !== 'game-over' || !state.winner) return null;
-  if (replay.actions[replay.actions.length - 1]?.type === 'Concede') return 'conceded';
+  const last = replay.actions[replay.actions.length - 1];
+  if (last?.type === 'Concede') return last.reason ?? 'conceded';
   const winner = state.players[state.winner];
   const loser = state.players[state.winner === 'player' ? 'bot' : 'player'];
   if (winner.prizes.length === 0) return 'prizes';

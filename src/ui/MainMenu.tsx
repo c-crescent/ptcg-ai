@@ -65,7 +65,7 @@ function MenuIcon({ open }: { open: boolean }) {
 
 const ITEMS: { id: View; label: string; hint: string; icon: ReactNode }[] = [
   { id: 'play', label: 'Play', hint: 'Battle the AI', icon: <PlayIcon /> },
-  { id: 'tournament', label: 'Tournament', hint: '8-deck bracket', icon: <TrophyIcon /> },
+  { id: 'tournament', label: 'Tournament', hint: 'Swiss & knockout', icon: <TrophyIcon /> },
   { id: 'decks', label: 'Decks', hint: 'Build & edit', icon: <DecksIcon /> },
   { id: 'history', label: 'History', hint: 'Games & replays', icon: <HistoryIcon /> },
 ];

@@ -1630,6 +1630,8 @@ function SetupIntro() {
 }
 
 import { useTournamentStore } from '../tournament/tournamentStore';
+import { useMatchClock } from '../tournament/clock';
+import { DeckListModal } from '../ui/DeckListModal';
 import { MiniBracket, tournamentHeadline } from './TournamentView';
 
 const CONFETTI_COLORS = ['#fbbf24', '#f87171', '#60a5fa', '#34d399', '#c084fc', '#f472b6'];
@@ -2354,10 +2356,32 @@ function ChoiceBar({ beside = false }: { beside?: boolean }) {
   );
 }
 
+/** The player's time left in a tournament match with a clock. */
+function MatchClock() {
+  const seconds = useMatchClock((s) => (s.left === null ? null : Math.ceil(s.left / 1000)));
+  if (seconds === null) return null;
+  const colour =
+    seconds <= 60
+      ? 'border-red-400/60 bg-red-500/20 text-red-200'
+      : seconds <= 300
+        ? 'border-amber-400/60 bg-amber-400/15 text-amber-200'
+        : 'border-white/15 bg-black/40 text-slate-200';
+  return (
+    <div
+      role="timer"
+      aria-label="Your time left in this match"
+      title="Your time left in this match. It runs only while you have a decision to make."
+      className={`rounded border px-0.5 text-center text-[10px] font-bold leading-4 tabular-nums ${colour}`}
+    >
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+    </div>
+  );
+}
+
 /**
  * The game menu: a cog under the opponent's hand count, inside its side box so the board never
- * widens. "Play again" starts a new game with the same two decks; while a game is still going it
- * asks for a second click first.
+ * widens. "Play again" starts a new game with the same two decks; a tournament game has the opponent's deck list there
+ * instead. Conceding asks first.
  */
 function GameMenu() {
   const playAgain = useGameStore((s) => s.playAgain);
@@ -2367,9 +2391,18 @@ function GameMenu() {
   const setAnimations = useGameStore((s) => s.setAnimations);
   const showBotHand = useGameStore((s) => s.showBotHand);
   const setShowBotHand = useGameStore((s) => s.setShowBotHand);
+  const decks = useGameStore((s) => s.battleDecks);
+  const playing = useGameStore((s) => s.battleDecks !== null && s.replaySession === null && s.state.phase !== 'game-over');
+  const dispatch = useGameStore((s) => s.dispatch);
+  const [listOpen, setListOpen] = useState(false);
+  const inMatch = !replaying && decks?.match !== undefined;
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  const onConcede = () => {
+    close();
+    if (window.confirm('Concede this game? It counts as a loss.')) dispatch({ type: 'Concede', player: 'player' });
+  };
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
@@ -2423,11 +2456,28 @@ function GameMenu() {
           <button
             type="button"
             role="menuitem"
-            onClick={onPlayAgain}
+            onClick={
+              inMatch
+                ? () => {
+                    close();
+                    setListOpen(true);
+                  }
+                : onPlayAgain
+            }
             className="block w-full px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
           >
-            {replaying ? 'Exit replay' : 'Play again'}
+            {replaying ? 'Exit replay' : inMatch ? "Opponent's deck list" : 'Play again'}
           </button>
+          {playing && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={onConcede}
+              className="block w-full border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
+            >
+              Concede
+            </button>
+          )}
           <button
             type="button"
             role="menuitemcheckbox"
@@ -2455,6 +2505,9 @@ function GameMenu() {
             </button>
           )}
         </div>
+      )}
+      {listOpen && decks && (
+        <DeckListModal name={decks.botName ?? 'Opponent'} cards={decks.bot} onClose={() => setListOpen(false)} />
       )}
     </div>
   );
@@ -2580,7 +2633,10 @@ function BenchRow({ id, mirrored }: { id: PlayerId; mirrored?: boolean }) {
               <Deck cards={player.deck} owner={id} />
               <Discard cards={player.discard} owner={id} />
             </div>
-            <HandCount n={player.hand.length} />
+            <div className="flex flex-col items-center gap-1">
+              <HandCount n={player.hand.length} />
+              <MatchClock />
+            </div>
           </div>
         )}
       </SideStack>

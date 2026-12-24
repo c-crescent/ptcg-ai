@@ -10,11 +10,18 @@ export function UnfinishedGame({ slot }: { slot: GameSlot }) {
   const discardGame = useGameStore((s) => s.discardGame);
   const tournament = useTournamentStore((s) => s.tournament);
   const resumeMatch = useTournamentStore((s) => s.resumeGame);
+  const forfeit = useTournamentStore((s) => s.forfeitGame);
   const playable = useMemo(() => saved !== null && rebuildGame(saved) !== null, [saved]);
   const inMatch = slot === 'match';
   if (!saved || (inMatch && !isNextGame(tournament, saved.decks.match))) return null;
   const { decks, turn } = saved;
+  // A Swiss event has no second try at a game; one that can't be resumed is nobody's fault, and is played again.
+  const counts = inMatch && playable && Boolean(tournament?.swiss);
   const discard = () => {
+    if (counts) {
+      if (window.confirm('Concede this game? It counts as a loss.')) forfeit();
+      return;
+    }
     const question = inMatch
       ? 'Discard this tournament game? You then play it again from its start.'
       : 'Discard this game? It is kept in your history as unfinished.';
@@ -40,7 +47,7 @@ export function UnfinishedGame({ slot }: { slot: GameSlot }) {
       </div>
       <div className="ml-auto flex gap-2">
         <button type="button" onClick={discard} className="ui-btn-secondary">
-          {playable ? 'Discard' : 'Dismiss'}
+          {counts ? 'Concede' : playable ? 'Discard' : 'Dismiss'}
         </button>
         {playable && (
           <button type="button" onClick={() => (inMatch ? resumeMatch() : resumeGame(slot))} className="ui-btn-primary">

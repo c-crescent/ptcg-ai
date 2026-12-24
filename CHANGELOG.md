@@ -6,6 +6,15 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### New
 
+- **Swiss tournaments.** Play an event like a real one: 32 players, 5 Swiss rounds, then a best-of-3 knockout of the top 8. There
+  are 16 and 8 player events too. The Tournament screen shows the standings, the pairings and your matches, and the other matches
+  are played while you play yours. Two players can bring the same deck. You can drop out and still see who wins. The 8-deck
+  knockout is still there as the quick option.
+- **A match clock.** In a Swiss event you have 25 minutes for a best of 3, or 20 for a single game. As in Pokémon TCG Live, your
+  time runs only while you have a decision to make, and at zero you lose the match. You can switch it off when you start.
+- **Concede.** The game menu on the board has a Concede button. In a Swiss event, giving up an unfinished game also counts as a
+  loss.
+- **Your opponent's deck list.** In a tournament you can open it from the Tournament screen and from the game menu.
 - **Resume a game.** Reload or close the page in the middle of a game and it is still there: the Play screen, or the Tournament
   screen for a tournament game, offers to resume it at the same move, even on the bot's turn. Watching a replay or opening
   another screen no longer costs you the game either.

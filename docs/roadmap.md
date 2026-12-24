@@ -5,12 +5,7 @@ work is tracked in `docs/ai/`. Drop an item when it ships (the changelog keeps i
 
 ## Priorities
 
-1. **A tournament closer to a real one.** Swiss rounds with a top cut, a concede button, and a clock like Pokémon TCG Live's:
-   each player has their own time, which runs only while they have a decision to make, and running out loses. It is tighter than
-   a real event's, since nobody has to shuffle (owner, 2026-12-24). Deck lists are open both ways, as at real major events
-   (owner, 2026-12-24): the bot already knows the player's, and the player gets a button to see the opponent's. Opponents are not
-   drawn by their share of real events (owner, 2026-12-24). Default event: 32 players, 5 Swiss rounds, top 8 cut.
-   The hold was lifted on 2026-12-24, now that there are enough bot decks; the build waits for the owner's go-ahead.
+None open: resume, match history and the Swiss tournament have shipped (see the changelog).
 
 ## Listed, not prioritised
 

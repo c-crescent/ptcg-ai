@@ -100,7 +100,7 @@ function recordOf(state: GameState, battle: BattleDecks, replay: Replay): GameRe
     deck: { name: battle.playerName ?? battle.savedDeckName ?? 'Custom deck', list: listKey(battle.player) },
     opponent: { name: battle.botName ?? 'Unknown deck', list: listKey(battle.bot) },
     prizesLeft: { me: state.players.player.prizes.length, opponent: state.players.bot.prizes.length },
-    ...(battle.match ? { tournament: { round: battle.match.round, bestOf: battle.match.bestOf } } : {}),
+    ...(battle.match ? { tournament: { round: battle.match.round, bestOf: battle.match.bestOf, stage: battle.match.stage } } : {}),
     peeked: replay.peeked ?? false,
     tiebreaker: Boolean(state.tiebreaker),
     version,
