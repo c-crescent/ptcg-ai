@@ -18,37 +18,12 @@ The plan is `src/ai/strategy/megaSharpedo.ts`; the loop's moves are in `src/ai/f
 - **Munkidori** always leaves 1 counter on Sharpedo, or Hungry Jaws drops by 150.
 - **Crustle** takes no damage from Pokemon ex: Toxtricity with 3 Energy is the main attacker (`versusCrustle`).
 
-## Win rates, fresh seeds (look-ahead off)
+## Win rates
 
-3600 games with the misplay fixes: seeds 80000 and 90000, 100 games each per opponent (Dhelmise and Starmie Froslass only 90000).
-About ±3.5 points for 200 games, ±5 for 100. Average 47.5%: 53.4% going first, 41.6% going second. The two batches
-differ a lot over the same 17 decks, 49.7% and 44.9%; the merge of main between them (`idleEnergy.ts`) is not why: -0.2 ± 0.4 on the
-same deals. The first version won 49.5% on seed 70000. The bot chooses to go first.
-
-| Opponent | Games | Win rate | First | Second |
-|---|---|---|---|---|
-| Mega Garchomp Z | 200 | 87 | 89 | 85 |
-| Mega Rayquaza | 200 | 72 | 76 | 67 |
-| N Zoroark | 200 | 65 | 70 | 60 |
-| Alakazam Dudunsparce | 200 | 65 | 68 | 61 |
-| Basic Box | 200 | 64 | 71 | 56 |
-| Slowking | 200 | 59 | 69 | 49 |
-| Dhelmise | 100 | 56 | 64 | 48 |
-| Mega Lopunny | 200 | 53 | 62 | 44 |
-| Ethan's Typhlosion | 200 | 53 | 67 | 38 |
-| Starmie Froslass | 100 | 45 | 46 | 44 |
-| Rocket's Honchkrow | 200 | 43 | 52 | 34 |
-| Mega Lucario | 200 | 42 | 49 | 35 |
-| Dragapult | 200 | 40 | 50 | 29 |
-| Cynthia's Garchomp | 200 | 36 | 38 | 34 |
-| Mega Excadrill | 200 | 33 | 36 | 29 |
-| Crustle | 200 | 32 | 35 | 28 |
-| Festival Lead | 200 | 30 | 37 | 22 |
-| Hydrapple Meganium | 200 | 21 | 24 | 18 |
-| Mega Venusaur | 200 | 14 | 13 | 14 |
-
-A placeholder plan (the shared rules with only a board and attackers, 40 games each) won 22.5% against Dragapult, 32.5 Mega Excadrill,
-20 Mega Lucario, 7.5 Crustle, 5 Hydrapple Meganium and 30 Rocket's Honchkrow.
+The current matchup win rates are in `tournament-standings.md`. With the misplay fixes the deck averaged 47.5% over
+3600 games (seeds 80000 and 90000, 19 opponents): 53.4% going first, 41.6% going second. The two batches differ a lot over the same
+17 decks, 49.7% and 44.9%; the merge of main between them (`idleEnergy.ts`) is not why: -0.2 ± 0.4 on the same deals. So one batch of
+100 games per opponent says little about a small change here. The bot chooses to go first.
 
 ## What was tried
 

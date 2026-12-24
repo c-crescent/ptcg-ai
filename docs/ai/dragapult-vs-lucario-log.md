@@ -5,6 +5,10 @@ bot is left as it is; only Dragapult's play changes. The user's guidance during 
 let large samples decide (earlier rules can be rewritten if the numbers say so), think long-term (Dragapult
 excels at long games), and look at subversive plays and hand disruption against aggressive decks.
 
+**Changed since:** Boss's Orders for Energy denial (`gustToStall`), switched off here as A4, is on again. The user asked for it on
+2026-12-07, and against Mega Excadrill it is worth its card (without it -4.6 ± 2.2, `dragapult-tuning.md`, 2026-12-22). The rest of
+A4 is still how the deck plays. Switch names are from the runs; none is left in the code.
+
 ## Results
 
 | Bot | Dev seeds (100000+, 4000 games: tuned on) | Held-out (300000+, 4000) | Fresh (700000+, 8000) |

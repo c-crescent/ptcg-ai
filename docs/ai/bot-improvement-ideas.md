@@ -16,9 +16,9 @@ ideas were cut down to what is still worth knowing; their full text is in git hi
   margin, behind an `exp` switch. Partly built (2026-12-22): the reply look-ahead is such a veto at four points of the turn
   (`lookahead.md` says what it can and can't judge). Asking at every move measured nothing for Abilities, evolutions and
   retreats. A one-move version is in git history: `git show 9ce7283:src/ai/evalSearch.ts`.
-- **8. A standing league table.** 300 games take about 11 s, so a round robin of the 15 planned decks at 100 games a pairing
-  (105 pairings) takes 6–7 minutes. Run once per commit (owner-run) into a tracked matrix, it shows when a shared-code fix for
-  one deck costs another. `tournament-standings.md` has 100 bot tournaments from 2026-12-22 (win rates, no matchup matrix).
+- **8. The standings after each round of tuning.** `tournament-standings.md` has the full matchup matrix since 2026-12-24 (171
+  matchups, 100 games each, roughly 80 minutes on 4 threads), with how to rerun it. Still open: one script that plays it and rewrites
+  the tables (owner-run), and a comparison with the matrix before it, which shows when a shared-code fix for one deck costs another.
 - **15. Compare with human play.** "How often the bot plays the human's move" is a low-noise metric that points straight at
   disagreements. Finished games are saved in the browser since 2026-12-24, and the History screen exports them all to one file
   (`src/history/`, each game with its `replay`). Still open: read that file in the tuning scripts, and add a

@@ -1717,7 +1717,7 @@ function evolvedNextTurn(state: GameState, me: PlayerId, plan: DeckStrategy, ind
         CARD_DB[id].evolvesFrom === pokemon.card.name && attackerRank(plan, CARD_DB[id].name) === 0,
     );
   if (!into) return state;
-  // Every deck promotes a Pokemon that evolves into a main attacker next turn as that attacker, not just Mega Excadrill
+  // Promotes a Pokemon that evolves into a main attacker next turn as that attacker (no gain for Mega Lucario, 2026-12-24)
   if (!plan.promoteEvolving && !exp('promoteEvolving')) return state;
   const bench = side.bench.slice();
   bench[index] = { ...pokemon, card: CARD_DB[into] };

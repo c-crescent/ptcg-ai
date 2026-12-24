@@ -14,20 +14,10 @@ Over 640 games (8 batches of two versions of the plan) the deck won 73% of the g
 4th turn (96 games), 48% with Meganium alone (73), 41% with Hydrapple ex alone (49) and 40% with neither (422). Getting both out
 is what is left to improve: Meganium is out by turn 4 in only about a quarter of the games.
 
-## Win rates, fresh seeds (seed 3000, 40 games each)
+## Win rates
 
-| Opponent | Win rate | Opponent | Win rate |
-|---|---|---|---|
-| Mega Garchomp Z (no plan of its own) | 82.5 | Mega Excadrill | 52.5 |
-| Cynthia's Garchomp | 77.5 | Slowking | 52.5 |
-| N Zoroark | 75 | Mega Venusaur | 50 |
-| Basic Box | 65 | Rocket's Honchkrow | 50 |
-| Mega Rayquaza | 65 | Ethan's Typhlosion | 42.5 |
-| Festival Lead | 62.5 | Mega Lopunny | 37.5 |
-| Mega Lucario | 55 | Dragapult | 35 |
-| | | Alakazam Dudunsparce | 32.5 |
-
-Going first or second makes no clear difference: 47% first, 50% second (320 games).
+The current matchup win rates are in `tournament-standings.md`. Going first or second makes no clear difference:
+47% first, 50% second (320 games).
 
 ## What was tried
 

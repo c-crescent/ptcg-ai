@@ -150,7 +150,8 @@ because Judge shuffles our own hand (Watchtower with it) into the deck. Tested i
 | Allowed early and preferred | −3.7 ± 2.7 (49.3%) | 0.0 |
 | Allowed early, not preferred | −3.0 ± 2.6 | |
 
-Basic Box and Mega Rayquaza have no bot plan, so they weren't tested.
+Basic Box and Mega Rayquaza had no bot plan then, so they weren't tested. The alternative plan tried it again on 14 decks:
+−0.6 ± 0.5 (`n-zoroark-alt.md`).
 
 Reverted at the user's request.
 
@@ -320,40 +321,28 @@ Not reverted: they are the user's rules. The simulation showed each one doing wh
 - 1000 games vs Dragapult 34.1% (+0.2 ± 0.8 vs the last run; −2.4 ± 1.4 vs the old 36.5% baseline); Excadrill +1.3 ±
   1.3, Alakazam −1.0 ± 2.1 (300 games).
 
-## Tune GUI switches for Dragapult (2026-12-03, settled)
+## Switches settled vs Dragapult (2026-12-03)
 
-Eleven switches were offered. The user kept `zoroZekromEarly` (N's Zekrom is benched as soon as any Zoroark ex is in
-play, not only once one is ready) and found nothing in the other ten, so they are deleted and the code is as
-committed: `zoroPechWhenReady`, `zoroMeowthLean`, `zoroTradeFloor3`, `zoroTradeStopsWhenSet`, `zoroMochiBacked`,
-`zoroNoCyranoWait`, `zoroNoStretcherRule`, `zoroNoBoxFirst`, `zoroNoBoxEarly`, `zoroNoBoxCombo`. A switch for the
-Cyrano → Zoroark ex rule changed 0 games and was never added.
+Kept, now plain code: N's Zekrom is benched as soon as any Zoroark ex is in play, not only once one is ready to attack
+(`zoroZekromEarly`), and Buddy-Buddy Poffin only while fewer than 3 Zorua lines are out (`zoroPoffinCap`).
 
-**Decided by the user:** `zoroZekromEarly` is now the plain code: N's Zekrom is benched (and takes its board place) as
-soon as any Zoroark ex is in play, not only once one is ready to attack. The switch is removed.
+Not kept, the user found nothing in them (only the names are on record): `zoroPechWhenReady`, `zoroMeowthLean`, `zoroTradeFloor3`,
+`zoroTradeStopsWhenSet`, `zoroMochiBacked`, `zoroNoCyranoWait`, `zoroNoStretcherRule`, `zoroNoBoxFirst`, `zoroNoBoxEarly`,
+`zoroNoBoxCombo`. A badly damaged Zoroark ex stepping back for a healthy one with Energy (`zoroSwapDamaged`) was offered later and is
+no longer in the code; the alternative plan measured the idea at −0.3 ± 0.6, not kept.
 
-**New switches for the tune GUI** (N Zoroark vs Dragapult, 300 games to screen, 1000 to confirm; games changed out of
-100 against Dragapult shown):
-- `zoroSwapDamaged` (15): a badly damaged Zoroark ex (half its HP or less) steps back for a healthy one with Energy.
-- `zoroPoffinCap` (20): Buddy-Buddy Poffin only while fewer than 3 Zorua lines are out. **Decided by the user:** now the
-  plain code, switch removed.
+## Janine's Secret Art and the single copies
 
-## Reply lookahead (2026-12-03, removed 2026-12-04)
+The list played from 2026-12-04 had N's Reshiram (Powerful Rage, copied by Night Joker). The current list doesn't, and its rules are gone
+from the plan. If the card comes back: its three rules together were worth +5.8 ± 1.2 vs Dragapult (1000 games) and +6.4 ± 1.9 vs Mega
+Lucario (500 games); the details are in git history (`eb5970e`).
 
-A search in the bot (`lookahead.ts`) tried two decisions both ways and played each through the opponent's reply: benching a Basic against a damage spreader, and where the turn's Energy goes. Scored by a fitted win chance, it measured 38.4% → 44% (+6.0 ± 1.3) against Dragapult over 1000 games, but made N Zoroark about 8 times slower (20 games: 8–10 s against 1 s) and the test suite about 13 s slower. **Decided by the user: not worth the cost.** The lookahead, its fitted model (`evalModel.*`), the feature recorder (`tune/features.ts`, `rows`/`cols`/`look` in the game record) and `scripts/fit-eval.mjs` are deleted; they are in git history (c071758). N Zoroark plays by its plan alone, as before.
-
-## List change (2026-12-04): N's Reshiram, Janine's Secret Art
-
-Out/in: Pecharunt ex 2→1, Judge 2→1, N's PP Up 4→3, Cyrano 1→2, +N's Reshiram, +Janine's Secret Art. Engine: Janine's Secret Art (up to 2 [D] Pokémon each take a Basic Darkness Energy from the deck; the Active one is Poisoned) and N's Reshiram's Powerful Rage (20 per damage counter; Virtuous Flame is a plain 170).
-
-The user's rules (plain code, not measured yet):
-- **N's Reshiram** is benched (from the start, ahead of the Zekrom and the third Zoroark ex; searched first when a Zoroark is ready and no copy source is out) against Dragapult (Powerful Rage, copied by Night Joker: the Zoroark's own counters count) and against small decks (no Pokémon of 250 HP or more in their list: the Alakazam and Typhlosion decks; Virtuous Flame 170, no lock). Night Joker is used with a Zekrom or a Reshiram on the Bench. Which attack is copied is the usual best outcome (Knock Outs, then damage).
-- **N's Zekrom** against Dragapult only with a piece of the 250 combo at hand (Black Belt's Training or Binding Mochi in hand, Gravity Mountain out or in hand); otherwise Reshiram is the copy there. Still wanted against Alakazam and elsewhere as before.
-- **Janine's Secret Art** is played when the Knock Out search's best line plays it (`lineUses` condition; `koPlan.ts` tries it as a way to Energy, with the Active Poisoned for Binding Mochi's +40), or for Night Joker's Energy when no Energy is in hand. Its choice (`janinePicks` in `bot.ts`): the pair that gives the best Knock Out, else the attackers short of Energy, the Active only when it can't attack without it. Not done: a play for a +40 breakpoint next turn (no way to see it yet).
-- **Pecharunt ex**, the only copy, is kept through discards; the one **Judge** is a finisher, and since 2026-12-22 is also played to undead a hand (last section).
-
-Measured against Dragapult (1000 games, the three Reshiram rules together: early bench, first board place, search first): 36.8% → 42.6% (+5.8 ± 1.2); alone +3.4 / +1.3 / +2.3. Without Reshiram at all −5.3 ± 2.7 (300 games); without Janine −1.0 ± 0.7 (it rarely fires); Zekrom always benched against Dragapult, no clear change (−1.7 ± 2.5). Other decks not measured.
-
-**Mega Lucario (2026-12-04):** N's Reshiram is also wanted against Mega Lucario ex: a Zoroark ex survives Mega Brave (270 of 280 HP) and Powerful Rage then does 20 per counter. 500 games: 24.6% → 31.0% (+6.4 ± 1.9). Not helpful there: searching the 250 combo pieces against Lucario (−0.6 ± 1.0), no Zekrom against Lucario (−1.2 ± 1.9 against Reshiram alone).
+- **Janine's Secret Art** is played when the Knock Out search's best line plays it (`lineUses`, with the Active Poisoned for Binding
+  Mochi's +40), or for Night Joker's Energy. Its choice (`janinePicks` in `bot.ts`): the pair that gives the best Knock Out, else
+  the attackers short of Energy, the Active only when it can't attack without it. Without Janine: −1.0 ± 0.7 vs Dragapult (it rarely
+  fires). Not done: a play for a +40 breakpoint next turn.
+- **Judge** is a finisher, and since 2026-12-22 is also played to undead a hand ("Judge for a dead hand").
+- Not kept: searching for the 250 combo pieces against Mega Lucario (−0.6 ± 1.0).
 
 ## Round toward 55% vs Dragapult (2026-12-09): nothing kept
 
@@ -436,29 +425,6 @@ Puzzle `zoro-trade-keeps-pp-up` (zr-n300 game 20, turn 5): Trade discards the Da
 |---|---|---|---|---|---|
 | vs Dragapult | 47.3 | 47.7 | 48.7 | +1.3 ± 0.7 (better) | 0 / 4 |
 | vs Mega Rayquaza | 62.3 | 62.7 | 64.7 | +2.3 ± 0.9 (better) | 0 / 7 |
-
-## Reply look-ahead again, on a few games (2026-12-22)
-
-(The first version. It has been rebuilt since, about ten times faster and with other questions: `docs/ai/lookahead.md`.)
-
-`src/ai/lookahead.ts`, behind the `replyLookahead` switch. The owner: no 300-game runs with it; a few games, and each
-changed play has to justify itself. It asks about promotions, the turn's Energy and benching a Basic, and changes the
-play only when another one does better on fresh guesses at the hidden cards: 5+ points of win chance, better on at least
-half of them and 3 times as often as worse. About 40 s of computing per game, both sides asking.
-
-6 games against Dragapult (seeds 1000-1005), 104 decisions asked, 2 changed, both the same misplay:
-
-- Seeds 1002 (turn 5) and 1005 (turn 4): Pecharunt ex took the last Bench place with no N's Zekrom in play. Night Joker
-  then has nothing to copy, and the Zekrom found later the same turn stays in hand. Kept in hand instead, the place went
-  to Zekrom; in 1002 Night Joker took a Prize that turn. Both games were lost without the change and won with it (two
-  games, not a measurement).
-
-At a lower bar (twice as often as worse) it also changed two plays on 8 to 4 splits. Seed 1001, turn 4: no Pecharunt ex
-for Chains into a Zorua's Scratch, a fair change. Seed 1003, turn 2: the Energy on Munkidori instead of the Active Zorua,
-which delays Night Joker: wrong. The bar went up to 3 times.
-
-The same misplay is now fixed by a plain rule, found separately ("A Basic leaves a Bench space", above), which needs no
-look-ahead. These 6 games were played before that rule was merged.
 
 ## Game-by-game fixes vs Basic Box and Mega Rayquaza (2026-12-22)
 

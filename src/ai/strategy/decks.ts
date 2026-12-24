@@ -56,7 +56,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
 ];
 
 export const strategyFor = (deck: string): DeckStrategy | undefined =>
-  // N's Zoroark plays its alternative plan (nZoroarkAlt.ts), worked out from scratch
+  // N's Zoroark plays its alternative plan (nZoroarkAlt.ts). Measured: +1.4 ± 1.4, not clearly better
   deck === nZoroarkAlt.deck && exp('zoroAltPlan')
     ? nZoroarkAlt
     : DECK_STRATEGIES.find((strategy) => strategy.deck === deck);

@@ -99,8 +99,6 @@ plays it at other times), Special Red Card's "3 or fewer Prizes" half (it checks
 6+ only), the Gravity Mountain self-range check, Lillie's only on a dead hand, and saving one Boss's Orders. The
 general strategy plays those cards meanwhile.
 
-Smoke (20 games each, too few to compare): Mega Lucario 2/20, Mega Excadrill 15/20.
-
 ## Damage mods vs Cynthia's Garchomp (2026-12-15)
 
 Tuning request: damage mods on top of Buddy Blast, and Adventures into the discard early. Read 20 games (seed 1000)
