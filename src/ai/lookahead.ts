@@ -7,6 +7,7 @@ import { matches } from './conditions';
 import { winChance } from './evalModel';
 import { exp } from './exp';
 import { idleOnLine } from './handAttack';
+import { idleEnergy } from './idleEnergy';
 import { isTurnDecision, legalMoves } from './legalMoves';
 import { mayEvolve, mayUseAbility } from './moves';
 import { planFor, reservations } from './plan';
@@ -141,6 +142,7 @@ export function allowed(state: GameState, me: PlayerId, action: Action): boolean
       const onto = action.target === 'active' ? active : bench[action.target];
       if (!onto || plan.noEnergy?.includes(onto.card.name)) return false;
       if (idleOnLine(state, me, plan, action)) return false;
+      if (idleEnergy(state, me, action.target, action.cardId)) return false;
       const kept = reservations(plan).filter((rule) => matches(plan, rule.card!, action.cardId));
       return kept.length === 0 || kept.some((rule) => matches(plan, rule.to, onto.card.id));
     }

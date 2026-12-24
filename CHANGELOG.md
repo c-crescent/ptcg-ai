@@ -29,6 +29,9 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Improved
 
+- **The bots stop piling Energy where it does nothing.** A second Fire Energy no longer goes on a Dragapult ex that needs a
+  Psychic: the bot keeps it for a Pokémon that can use it. Mega Garchomp Z also feeds its Gible line now, not whatever Pokémon
+  is Active.
 - **Alakazam Dudunsparce attaches Energy more sensibly.** The bot puts Enriching Energy on its Dunsparce line and keeps spare
   Energy in hand, where it adds damage, instead of doubling up on Abra, Kadabra and Alakazam.
 - **Hydrapple Meganium against Rocket's Honchkrow.** The bot attacks with Hydrapple ex and with Meganium, which gives up only 1
