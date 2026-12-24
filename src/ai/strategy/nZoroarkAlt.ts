@@ -99,6 +99,8 @@ export const nZoroarkAlt: DeckStrategy = {
       { card: 'Cyrano', when: inPlay(ZOROARK, 3) },
     ],
   },
+  // The user: two Zoroark ex are crucial in every matchup (see nZoroark.ts).
+  keepsLines: 2,
   attach: [
     {
       card: DARKNESS,

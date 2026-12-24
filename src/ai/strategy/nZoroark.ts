@@ -64,6 +64,25 @@ const zoruaWaiting: Condition = {
   })),
 };
 
+/** No more than two Zoroark ex between the board and the hand, and a Zorua in hand or still to be found. */
+const firstTwoZoroark: Condition = {
+  all: [
+    { count: "N's Zoroark ex", in: 'play', max: 1 },
+    {
+      any: [
+        { count: "N's Zoroark ex", in: 'hand', max: 1 },
+        {
+          all: [
+            { count: "N's Zoroark ex", in: 'play', max: 0 },
+            { count: "N's Zoroark ex", in: 'hand', max: 2 },
+          ],
+        },
+      ],
+    },
+    { any: [{ count: "N's Zorua", in: 'hand' }, { count: "N's Zorua", in: 'deck' }] },
+  ],
+};
+
 /** Cyrano in hand during setup, with Zoroark ex still to fetch: next turn it takes one for every Zorua. */
 const cyranoWaiting: Condition = {
   all: [
@@ -325,6 +344,8 @@ export const nZoroark: DeckStrategy = {
     { card: "N's Zorua", when: { not: lastSpaceForZekrom } },
   ],
   shield: { guard: ["N's Zekrom", "N's Zoroark ex"], fodder: "N's Zorua" },
+  // The user: two Zoroark ex are crucial in every matchup; a third Zorua may go, Meowth ex goes before the first two.
+  keepsLines: 2,
 
   // Zekrom is the copy source on the Bench: never powered by hand. Night Joker needs 2.
   energyBenchmarks: [{ pokemon: "N's Zoroark ex", total: 2 }],
@@ -715,6 +736,8 @@ export const nZoroark: DeckStrategy = {
       // The only Pecharunt ex: the pivot (Chains), kept through discards
       { card: 'Pecharunt ex', when: { not: { count: 'Pecharunt ex', in: 'play' } } },
       { card: "N's Zoroark ex", when: { count: "N's Zorua", in: 'play' } },
+      // The first two, with the Zorua still to come (Secret Box threw one away, then found two Zorua).
+      { card: "N's Zoroark ex", when: firstTwoZoroark },
       {
         card: "Lillie's Determination",
         when: {

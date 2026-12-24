@@ -113,6 +113,7 @@ import {
   boardWant,
   energyGoal,
   growsInto,
+  neededLine,
   preEvolutions,
   hasEnergyToAttack,
   isLateGame,
@@ -1650,7 +1651,18 @@ function sacrifice(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: 
   const slot = (plan.board ?? []).findIndex((piece) => piece.card === name);
   const importance = slot >= 0 ? slot : (plan.board ?? []).length;
   const main = attackerRank(plan, name) === 0;
-  return copies * 1000 + importance * 10 - (main ? 500000 : 0) - prizeValue(state, pokemon) * 1500;
+  // One of the last lines the deck needs goes after a Pokemon it can do without (Meowth ex, a liability at 1000000),
+  // unless its evolution is in hand: it comes up to evolve.
+  const needed =
+    !hand.some((id) => CARD_DB[id].evolvesFrom === name) &&
+    state.players[me].bench.some((other) => neededLine(state, me, plan, pokemon, other));
+  return (
+    copies * 1000 +
+    importance * 10 -
+    (main ? 500000 : 0) -
+    (needed ? 2000000 : 0) -
+    prizeValue(state, pokemon) * 1500
+  );
 }
 
 /**
@@ -2575,6 +2587,17 @@ function playsFirst(state: GameState, me: PlayerId, plan: DeckStrategy | null, i
 }
 
 /**
+ * A Benched N's Pokemon that attacks, or evolves into one that does, is short of Energy for N's PP Up. With only an N's
+ * Zekrom there, which Night Joker copies and which never attacks, the card waits in hand (the user, game log of
+ * 2026-12-24: three were spent on it). A Knock Out line still plays it for what it needs (koPlan.ts).
+ */
+const ppUpHelps = (state: GameState, me: PlayerId, plan: DeckStrategy): boolean =>
+  state.players[me].bench.some(
+    (pokemon) =>
+      pokemon.card.name.startsWith("N's ") && (energyGoal(state, plan, pokemon)?.short ?? 0) > 0,
+  );
+
+/**
  * The Trainers in hand the bot may play now: only ones the rules currently allow (Supporter/Stadium limits,
  * first-turn Supporter ban). Items and Supporters whose effect isn't implemented yet would just be thrown
  * away. (Switch and Energy Switch need a plan the bot doesn't have yet, so it keeps them.)
@@ -2604,6 +2627,7 @@ function playableTrainers(
       return !!plan && energySwitchMove(state, me, plan) !== null;
     }
     if (CARD_DB[id].name === "Janine's Secret Art" && !janineFinds(state, me)) return false;
+    if (CARD_DB[id].name === "N's PP Up" && plan && !ppUpHelps(state, me, plan)) return false;
     if (CARD_DB[id].name === 'Kieran' && !kieranHelps(state, me, plan)) return false;
     // Healing the Active takes its Energy back too: with a Knock Out set up, only a Benched Mega is healed.
     const { active } = state.players[me];
@@ -3069,6 +3093,8 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
       ({ pokemon, index }) =>
         prizeValue(state, pokemon) === 1 &&
         !(plan.keepsFirstLine && startsFirstLine(state, me, plan, pokemon)) &&
+        // (The user: Meowth ex falls before one of the only two N's Zorua; game log of 2026-12-24, turn 4.)
+        !neededLine(state, me, plan, pokemon, active) &&
         retreatUnavailableReason(state, me, index) === null,
     )
     .sort(
@@ -3095,7 +3121,10 @@ const startsFirstLine = (
 function fodderSlot(state: GameState, me: PlayerId, plan: DeckStrategy): number | null {
   const { active, bench } = state.players[me];
   if (!active || !plan.shield?.guard.includes(active.card.name)) return null;
-  const index = bench.findIndex((pokemon) => pokemon.card.name === plan.shield!.fodder);
+  const index = bench.findIndex(
+    (pokemon) =>
+      pokemon.card.name === plan.shield!.fodder && !neededLine(state, me, plan, pokemon, active),
+  );
   return index >= 0 ? index : null;
 }
 
@@ -3893,7 +3922,23 @@ function pickAction(state: GameState, me: PlayerId): Action {
     !!plan &&
     !(next && purposesOf(next).includes('shuffleDraw')) &&
     ![active, ...player.bench].some((p) => p && attackerRank(plan, p.card.name) !== null);
-  const early = waits ? null : soon;
+  // Nor onto an Active that is no attacker and still can't attack, ahead of a search that costs discards, with a second
+  // Energy in hand: Secret Box's Poffin brought two N's Zorua after the Energy had gone on Meowth ex (game log of
+  // 2026-12-24, turn 4). What is left of the hand is attached later in the turn.
+  const idleActive =
+    !!soon &&
+    soon.type === 'AttachEnergy' &&
+    attachRule === 'to the Active' &&
+    !!plan &&
+    !!next &&
+    !!active &&
+    CARD_DB[next].name in DISCARD_COST &&
+    growsInto(plan, active.card.name) === null &&
+    !strongerAttack(state, me, soon.cardId) &&
+    player.hand.filter((id) => CARD_DB[id].supertype === 'Energy').length -
+      costOf(state, me, next).filter((id) => CARD_DB[id].supertype === 'Energy').length >
+      0;
+  const early = waits || idleActive ? null : soon;
   if (early) return because(`attach early (${attachRule || 'Enriching dig'})`, early);
 
   if (benchBasic)
