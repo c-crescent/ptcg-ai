@@ -16,7 +16,10 @@ The plan is `src/ai/strategy/megaSharpedo.ts`; the loop's moves are in `src/ai/f
 - **Sinister Surge** is skipped when its 2 counters would bring the target into reach of the next hit or of Phantom Dive's counters,
   unless it takes a Knock Out this turn.
 - **Munkidori** always leaves 1 counter on Sharpedo, or Hungry Jaws drops by 150.
-- **Crustle** takes no damage from Pokemon ex: Toxtricity with 3 Energy is the main attacker (`versusCrustle`).
+- **Crustle** takes no damage from Pokemon ex: Toxtricity with 3 Energy is the main attacker (`toxtricityFirst`).
+- **Festival Lead:** the same plan. Dipplin hits Sharpedo's Weakness, 1 Prize for 3, and Toxtricity trades 1 for 1. Team Rocket's
+  Watchtower replaces Festival Grounds, without which Dipplin attacks only once.
+- **Mega Froslass ex** (Resentful Refrain): the hand goes down before the turn ends (`playsHandDown`).
 
 ## Win rates
 
@@ -86,6 +89,39 @@ games, the ones each idea was first to change. The two kept were not run on thei
 | * Petrel takes no Supporter and no Unfair Stamp that can't be played this turn, and Poffin with no Carvanha | +1.0 ± 0.4 | 43 (1, 3) | no: nothing gained |
 | * Judge into a hand of 6 or more when ours is 6 or fewer and holds no Boss's Orders | +0.6 ± 0.6, 3 plays | 2 or fewer | no: hardly ever fires |
 | Attract Customers' 6 cards counted in the wait for the next Boss's Orders | no game changed | not run | no |
+
+## Game-by-game fixes vs its five worst matchups (2026-12-24)
+
+Hydrapple Meganium, Mega Venusaur, Festival Lead, Starmie Froslass and Mega Excadrill (Crustle left out). 40 games each (seed 1000), the
+lost ones read. Each idea was a switch, priced with `audit.mjs` (points of win rate; 32 games an opponent, as the lead's fifth of the
+batch was stopped early).
+
+| Idea | Changed plays | Audit | Kept |
+|---|---|---|---|
+| Watchtower replaces Festival Grounds. The general rule (only against Colorless Abilities) held next to the plan's own, so it was never played against Festival Lead | 39 | Festival Lead +4.3 ± 1.8 | yes: a bug |
+| Toxtricity is the main attacker against Festival Lead, as against Crustle | 374 | Festival Lead +10.4 ± 6.3 | yes, but see below: most of it did not hold |
+| `playsHandDown: 'anyCard'` under Resentful Refrain | 8 | Starmie Froslass +2.9 ± 1.8 | yes |
+| No Greedy Fang when its 2 cards let Resentful Refrain Knock Out the Active: Hungry Jaws takes the same Knock Out | 5 | Starmie Froslass +0.6 ± 0.8 | yes: the correct play |
+| `weighsReply` again (first tried without the Grass decks, where Cynthia's Garchomp gained 2.8) | 59 | -0.5 ± 0.5 | no: second rejection |
+| No more Energy on an Active Sharpedo that falls next turn with it, unless it brings a Knock Out (Myriad Leaf Shower does 60 more for each) | 24 | -0.9 ± 0.5 | no |
+| A Benched Sharpedo doesn't come up for 1 Prize or none when it falls next turn | 100 | -0.1 ± 1.1 (Mega Excadrill +5.1 ± 2.6, Starmie Froslass -2.1 ± 3.6, Festival Lead -2.3 ± 2.3, Mega Venusaur -1.4 ± 1.8) | no |
+| The Ultra Ball for Pecharunt ex in a Knock Out line keeps the Binding Mochi | 2 | 0.0 ± 0.0 | no: hardly ever fires |
+
+The four kept, together, 300 paired games each (seeds 1000-1299, no look-ahead). Festival Lead and Starmie Froslass were played with the
+final code on `661e2c5`; the other three with the switches on `4e59030`, where no game changed.
+
+| Opponent | Before | After | Difference |
+|---|---|---|---|
+| Festival Lead | 29.3 | 31.7 | +2.3 ± 2.7 (36 games won, 29 lost) |
+| Starmie Froslass | 43.3 | 45.7 | +2.3 ± 1.7 (16 won, 9 lost) |
+| Hydrapple Meganium | 19.7 | 19.7 | no game changed |
+| Mega Venusaur | 11.7 | 11.7 | no game changed |
+| Mega Excadrill | 37.0 | 37.0 | no game changed |
+
+With switches Festival Lead measured +4.0 ± 2.9: its bot reads our plan, and a switch is off while the opponent decides. So a switch in a
+plan's attackers has to be measured again as plain code.
+
+Also changed but not measured: Watchtower over Crustle's Festival Grounds, and the hand against Mega Lopunny's Mega Froslass ex.
 
 ## Known weak spots
 

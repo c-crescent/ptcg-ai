@@ -14,6 +14,7 @@ import {
 import type { GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction, choosePromotion } from './bot';
 import { finderPick, surgeTarget } from './finderLoop';
+import { planFor } from './plan';
 
 const DECK = 'Mega Sharpedo';
 const SHARPEDO = 'Mega Sharpedo ex';
@@ -222,5 +223,43 @@ describe('Mega Sharpedo', () => {
     };
     expect(plays(8)).toContain('Unfair Stamp');
     expect(plays(3)).not.toContain('Unfair Stamp');
+  });
+
+  it('replaces Festival Grounds with Watchtower, and charges Toxtricity first, against Festival Lead', () => {
+    const start = game(mon(SHARPEDO, 2, 2), [mon('Toxtricity'), mon('Tatsugiri')], ["Team Rocket's Watchtower"], {
+      theirs: mon('Dipplin'),
+      theirBench: [mon('Thwackey')],
+      foe: 'Festival Lead',
+    });
+    start.stadium = named('Festival Grounds');
+    start.stadiumOwner = 'player';
+    const { state } = play(start);
+    expect(CARD_DB[state.stadium!].name).toBe("Team Rocket's Watchtower");
+    const mains = (foe: string) =>
+      planFor(game(mon(SHARPEDO), [], [], { foe, theirs: mon('Teal Mask Ogerpon ex') }), 'bot')!
+        .attackers!.main[0];
+    expect(mains('Festival Lead')).toBe('Toxtricity');
+    expect(mains('Hydrapple Meganium')).toBe(SHARPEDO);
+  });
+
+  it('takes the Knock Out without the 2 cards that would feed Resentful Refrain', () => {
+    const attack = (cards: number) => {
+      const start = game(
+        mon(SHARPEDO, 2, 1),
+        [mon('Fezandipiti ex')],
+        Array.from({ length: cards }, () => SHARPEDO),
+        {
+          theirs: mon('Snorunt'),
+          theirBench: [
+            makeMon(CARD_DB[named('Mega Froslass ex')], { energyCards: [named('Water Energy')] }),
+          ],
+          foe: 'Starmie Froslass',
+        },
+      );
+      return play(start).moves.at(-1);
+    };
+    // (320 HP left: 7 cards Knock it Out. Hungry Jaws is the second attack.)
+    expect(attack(6)).toMatchObject({ type: 'Attack', attackIndex: 1 });
+    expect(attack(2)).toMatchObject({ type: 'Attack', attackIndex: 0 });
   });
 });

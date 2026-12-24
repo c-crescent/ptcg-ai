@@ -86,6 +86,7 @@ const loop: DeckStrategy = {
   buildMainFirst: true,
   promoteEvolving: true,
   hitLine: true,
+  playsHandDown: 'anyCard',
   energyBenchmarks: [{ pokemon: SHARPEDO, total: 2 }],
   benchOnly: [
     { card: PECHARUNT, when: missing(PECHARUNT) },
@@ -129,6 +130,9 @@ const loop: DeckStrategy = {
       },
       note: 'Against Colorless Abilities, or over a Stadium that hurts (Festival Grounds stops the Poison)',
     },
+    // (A `prefer`, which goes ahead of the general rule: that one allows Watchtower only against Colorless Abilities,
+    // so it was never played against Festival Lead, whose Dipplin attack twice under Festival Grounds.)
+    { card: WATCHTOWER, use: 'prefer', when: { stadium: 'Festival Grounds' } },
     {
       card: 'Buddy-Buddy Poffin',
       use: 'only',
@@ -285,8 +289,11 @@ const loop: DeckStrategy = {
   },
 };
 
-/** Crustle takes no damage from Pokemon ex: a Poisoned Toxtricity with Binding Mochi hits it for 140. */
-const versusCrustle: DeckStrategy = {
+/**
+ * Toxtricity attacks first. Crustle takes no damage from Pokemon ex: a Poisoned Toxtricity with Binding Mochi hits it for
+ * 140. Festival Lead's 1-Prize Dipplin hit Sharpedo's Weakness for 3 Prizes: Toxtricity's 100 trades one for one.
+ */
+const toxtricityFirst: DeckStrategy = {
   ...loop,
   board: [
     { card: TOXTRICITY },
@@ -323,5 +330,9 @@ const versusCrustle: DeckStrategy = {
  */
 export const megaSharpedo: DeckStrategy = {
   ...loop,
-  later: { when: { count: 'Crustle', in: 'remaining', of: 'opponent' }, plan: versusCrustle },
+  later: {
+    // (Not Dipplin: Hydrapple Meganium plays it too.)
+    when: { count: ['Crustle', 'Thwackey', 'Seaking'], in: 'remaining', of: 'opponent' },
+    plan: toxtricityFirst,
+  },
 };

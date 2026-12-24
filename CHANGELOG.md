@@ -80,6 +80,8 @@ What's new in each version of the game. Newest changes are at the top.
 - **Mega Rayquaza.** The bot attacks on many more turns: it draws with Mega Kangaskhan ex before it retreats, holds its Energy
   until Talonflame ex is found, and moves Energy with Energy Switch to turn an attack on. It also keeps a smaller hand against
   Mega Froslass ex.
+- **Mega Sharpedo.** Against Festival Lead the bot attacks with Toxtricity first and replaces Festival Grounds with Team Rocket's
+  Watchtower. It keeps its hand small against Mega Froslass ex.
 - **Basic Box.** The bot plays its hand down before Mega Froslass ex can attack for it, finds Meowth ex with Ultra Ball to get
   Crispin for Mega Kangaskhan ex, and no longer takes an attacker's Energy away with Energy Switch. No bot hides a damaged
   Pokémon that could still land a big hit.

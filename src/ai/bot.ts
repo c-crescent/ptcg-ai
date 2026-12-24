@@ -4126,6 +4126,12 @@ function tutorEvolution(state: GameState, me: PlayerId, plan: DeckStrategy): Act
   return null;
 }
 
+/** Greedy Fang's 2 cards bring the hand to where Resentful Refrain Knocks Out the Active (it doesn't without them). */
+function drawsIntoRefrain(state: GameState, me: PlayerId): boolean {
+  const room = roomInHand(state, me);
+  return room !== null && room < 2;
+}
+
 /**
  * The Active's own attacks and any it can borrow (Memory Helix), best first: the one that takes the most Prizes, then
  * one the plan prefers just now, then the most damage (the printed number settles a tie).
@@ -4140,7 +4146,8 @@ function rankedAttacks(state: GameState, me: PlayerId, plan: DeckStrategy | null
           (!rule.onKnockOut || outcome.prizes > 0) &&
           rule.pokemon === entry.source.card.name &&
           rule.attack === entry.attack.name &&
-          holds(state, me, plan, rule.when),
+          holds(state, me, plan, rule.when) &&
+          !(plan.finderLoop && drawsIntoRefrain(state, me)),
       );
       return { entry, outcome, preferred };
     })

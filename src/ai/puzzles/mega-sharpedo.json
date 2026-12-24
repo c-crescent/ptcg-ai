@@ -1,0 +1,48 @@
+[
+{
+  "id": "sharp-festival-watchtower",
+  "note": "Watchtower goes down over Festival Grounds, so Dipplin attacks only once: it stayed in hand.",
+  "deck": "Mega Sharpedo",
+  "seed": 1007,
+  "decks": {
+    "player": "Festival Lead",
+    "bot": "Mega Sharpedo"
+  },
+  "scope": "turn",
+  "expect": {
+    "type": "UseTrainer",
+    "card": "Team Rocket's Watchtower"
+  },
+  "added": "2026-12-24",
+  "source": "base-fes game 7 move 27",
+  "moves": [
+    {"type":"ChooseFirst","player":"bot","first":"player"},
+    {"type":"SetActive","player":"player","cardId":"TWM-44"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"DrawMulliganBonus","player":"player","count":1},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"TWM-95"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"TWM-126"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"TWM-14"},
+    {"type":"UseTrainer","player":"player","cardId":"TEF-144"},
+    {"type":"ResolveSearch","player":"player","picks":[37]},
+    {"type":"EndTurn","player":"player"},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"PFL-60"},
+    {"type":"AttachEnergy","player":"bot","cardId":"SVE-7","target":0},
+    {"type":"UseTrainer","player":"bot","cardId":"MEG-119"},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"SFA-39"},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"PFL-60"},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[19]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"TWM-131"},
+    {"type":"EndTurn","player":"bot"},
+    {"type":"Evolve","player":"player","cardId":"TWM-15","target":1},
+    {"type":"Evolve","player":"player","cardId":"TWM-18","target":0},
+    {"type":"UseAbility","player":"player","target":1,"abilityIndex":0},
+    {"type":"ResolveSearch","player":"player","picks":[6]},
+    {"type":"UseTrainer","player":"player","cardId":"TWM-149"},
+    {"type":"EndTurn","player":"player"}
+  ]
+}
+]
