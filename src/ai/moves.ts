@@ -915,6 +915,18 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
   const lastEnergy =
     card.supertype === 'Energy' &&
     hand.filter((id) => CARD_DB[id].supertype === 'Energy').length === 1;
+  // Except with the turn's attachment made and an N's PP Up in hand that has nothing to bring back: paid, this Energy goes
+  // on a Benched N's Pokemon this turn (N Zoroark vs Mega Lucario game 18, turn 7: a Poke Pad was paid instead).
+  if (
+    isBasicEnergy(cardId) &&
+    state.turnFlags.energyAttached &&
+    hand.some((id) => CARD_DB[id].name === "N's PP Up") &&
+    !state.players[me].discard.some(isBasicEnergy) &&
+    bench.some(
+      (p) => p.card.name.startsWith("N's ") && (energyGoal(state, plan, p)?.short ?? 0) > 0,
+    )
+  )
+    return 130;
   // What the plan holds on to (`keep`, most important first) goes after everything else (the last Energy too, when
   // the plan ranks it there).
   const kept = (plan.priorities?.keep ?? []).findIndex(

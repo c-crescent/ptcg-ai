@@ -216,3 +216,10 @@ the hand counted as unable to. Dragapult's plan uses the same check (`keyAttackT
 | No Boss's Orders onto their one attacker line for the Prizes the Active gives while an Adventure can be played | +0.5 ± 0.9 | +0.3 ± 0.3 | no: too little to go against the owner's rule (`denies` in `koPlan.ts`) |
 | `hitLine`: with no Knock Out, Energy and a retreat go to the biggest hit | 0.0 ± 1.2 | -0.6 ± 0.4 | no |
 | With Rare Candy in hand a search takes a Typhlosion for the second Cyndaquil before a second Quilava | 0.0 ± 0.0 | +0.1 ± 0.1 | no: no result changed in 200 games |
+
+## Open from the misplay checks (2026-12-24)
+
+- A missed win against Mega Lucario, seed 1000 game 16, turn 13 (move 149). Secret Box (discard 2 Ultra Ball and Lana's Aid; take Sacred
+  Ash and Kieran), Sacred Ash returns the Typhlosions, the kept Poké Pad takes one, evolve the Active Quilava, Brave Bangle, Kieran for
+  +30: Buddy Blast does 350 into 340. The bot now takes Sacred Ash, but still pays with the Poké Pad and takes Lillie's. The Knock Out
+  search would have to follow Sacred Ash and Poké Pad through Secret Box. Not built.

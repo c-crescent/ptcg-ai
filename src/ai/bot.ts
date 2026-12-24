@@ -957,6 +957,22 @@ export function chooseSearchAction(
       ];
       return names.filter((name) => name === CARD_DB[cardId].name).length >= entry.upTo;
     });
+  // Secret Box doesn't take back an Item or Supporter it was just paid with while there is another of that kind: it
+  // spent a pick on nothing (the checks on every deck, 2026-12-24: 5 of 380 games). Not a card the plan pays with on
+  // purpose (Ethan's Adventure), nor a Stadium or Tool, often the deck's only one. Nor Ultra Ball: it finds any Pokemon,
+  // and Fighting Gong in its place won 201 of 300 games played on to its 213 (Mega Lucario game 14, turn 1).
+  const paid = search.source === 'Secret Box' ? state.players[me].discard.slice(-3) : [];
+  const kindOf = (id: string) =>
+    ['Item', 'Supporter'].find((kind) => CARD_DB[id].subtypes?.includes(kind));
+  const sameCard = (id: string) => (other: string) => CARD_DB[other].name === CARD_DB[id].name;
+  const takesBack = (id: string) =>
+    paid.some(sameCard(id)) &&
+    CARD_DB[id].name !== 'Ultra Ball' &&
+    !!kindOf(id) &&
+    !plan?.priorities?.discard?.some((entry) => matches(plan, entry.card, id)) &&
+    choices.some(
+      (c) => c.valid && kindOf(c.cardId) === kindOf(id) && !paid.some(sameCard(c.cardId)),
+    );
   // Why each card in the order was passed over, for the move's note (see why.ts).
   const skipped: string[] = [];
   const skip = (cardId: string, reason: string) => {
@@ -965,6 +981,10 @@ export function chooseSearchAction(
   for (const choice of choices) {
     if (picks.length >= max) break;
     if (!choice.valid) continue;
+    if (paid.length > 0 && takesBack(choice.cardId)) {
+      skip(choice.cardId, 'just paid with it');
+      continue;
+    }
     // A Legendary Stadium needs both halves: never a second copy of the half already held or picked.
     if (
       toHand &&

@@ -66,3 +66,12 @@ alarm, Mega Lucario game 14).
 | Run Errand's 2 cards shuffled away by the Lillie's Determination played next (Slowking 2, turn 3) | `planRetreat`: into the drawer after that Supporter | `slowking-lillies-before-errand` | yes |
 | Hid behind a bare Makuhita with a ready Solrock on the Bench (Mega Lucario 16, turn 7) | `hideDamaged` prefers a 1-Prize Pokemon that then attacks for 50 or more | `lucario-hides-behind-solrock` | yes |
 | A second Grass on an Applin or a Seaking that needs one (Festival Lead 0, turn 5; 14, turn 9) | the plan's `attach` rules stop at what the attack costs | `festival-no-second-grass-on-seaking` | yes |
+
+## Secret Box doesn't take back what it was paid with (2026-12-24)
+
+From the misplay checks on every deck (20 games each against Mega Lucario, seed 1000). Fixed as a misplay; win rate not measured.
+
+| Change | Result | Kept |
+|---|---|---|
+| Secret Box passes over an Item or Supporter it was just paid with when another of that kind is in the deck (`bot.ts` `takesBack`). Not Ultra Ball, a card the plan discards on purpose, a Stadium or a Tool | 100 games played on, old pick against new, from positions in N Zoroark, Festival Lead, Mega Lucario and Ethan's Typhlosion: no difference beyond the error, except N Zoroark game 18, which has its own rule too (+5 ± 3) | yes, on the reading: the pick was spent on nothing |
+| The same for Ultra Ball | Mega Lucario game 14, turn 1, Fighting Gong in its place: 59 wins against 74 of 100, then 201 against 213 of 300 new ones (-4 ± 4) | no: it isn't a clear misplay, it finds any Pokémon |

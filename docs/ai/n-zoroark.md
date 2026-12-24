@@ -562,6 +562,7 @@ Meganium; seed 7000), 13 of them read move by move (7 wins). Fixed as misplays, 
 | Buddy-Buddy Poffin counted as finding N's Zekrom (found by the `thrownAway` check) | `canFetch.ts`: the HP limit (every deck) | `sequence.test.ts` | yes |
 | 2 Prizes left, a Drakloak Knocked Out by Shred, and Adrena-Brain's 30 went on it and not on the Benched Budew for the game (Dragapult game 6, turn 13) | `moves.ts` (Dragapult review, 91ba988): the counters go to the Bench when the attack Knocks Out the Active anyway | `zoro-adrena-wins-on-budew` | yes |
 | Secret Box for a 1-Prize Scratch, with Ultra Ball for Zekrom worth 2 Prizes (Hydrapple game 4, turn 5) | `koPlan.ts` `copierBenched`: the Knock Out search benches the Pokémon to copy, from the hand or with Poké Pad or Ultra Ball. Played on 120 times from this position: +0.86 ± 0.04 Prizes that turn, 96% won against 91% | `zoro-ball-zekrom-over-box` | yes |
+| Secret Box paid with a Poké Pad and took one back, with the turn's Energy attached and the Darkness Energy in hand the one N's PP Up could have put on the Zoroark ex (Mega Lucario game 18 of seed 1000, turn 7) | `moves.ts` `discardScore`: that Energy pays first. `bot.ts` `takesBack` (every deck, see [shared switches](shared-switches.md)). Played on 100 times from there: 8% won before, 13% after (+5 ± 3) | `zoro-box-pays-energy-for-pp-up`; `discardedThenSearched` | yes |
 
 Looked at and left:
 

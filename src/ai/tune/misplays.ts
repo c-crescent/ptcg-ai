@@ -10,6 +10,7 @@ import { remainingHp } from '../../engine/damage';
 import { estimateAttackDamage } from '../../engine/effects';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, greedyAction } from '../bot';
+import { matches } from '../conditions';
 import { idleEnergy } from '../idleEnergy';
 import { planFor } from '../plan';
 import { purposesOf, usableAttacks } from '../situation';
@@ -61,7 +62,7 @@ export const KINDS = {
   wornAttacker: {
     weight: 3,
     about:
-      "attacked with a Pokemon worth 2 Prizes or more that their next attack Knocked Out, with a copy on the Bench that could make the same attack and would have survived",
+      'attacked with a Pokemon worth 2 Prizes or more that their next attack Knocked Out, with a copy on the Bench that could make the same attack and would have survived',
   },
   retreatSpent: {
     weight: 2,
@@ -208,6 +209,26 @@ function handToDiscard(before: GameState, after: GameState, p: PlayerId): string
 }
 
 /**
+ * A card found again after it was paid as a cost, with nothing lost by it: the plan pays with it on purpose, or it is a
+ * Stadium or Tool for Secret Box's own pick of that kind with no other one left in the deck, or the Ultra Ball that
+ * finds what another Item can't (see `takesBack` in bot.ts).
+ */
+function paidOnPurpose(state: GameState, p: PlayerId, id: string): boolean {
+  const plan = planFor(state, p);
+  if (plan?.priorities?.discard?.some((entry) => matches(plan, entry.card, id))) return true;
+  if (state.pendingSearch?.source !== 'Secret Box') return false;
+  const { name, subtypes } = CARD_DB[id];
+  if (name === 'Ultra Ball') return true;
+  const kind = ['Stadium', 'Tool'].find((k) => subtypes?.includes(k));
+  return (
+    !!kind &&
+    !state.players[p].deck.some(
+      (other) => CARD_DB[other].name !== name && CARD_DB[other].subtypes?.includes(kind),
+    )
+  );
+}
+
+/**
  * The misplays of a whole game. `who` limits the scan to one side (both when left out). Plays the bot to judge
  * alternatives, so run it on the build that played the game: another build may play them differently.
  */
@@ -246,6 +267,16 @@ export function scanGame(
   };
   // The cards paid as a cost this turn, the Pokemon benched, and the one an effect brought up.
   let paid: string[] = [];
+  // Flags kept until the turn passes: not made when the hand was shuffled away after, or the turn won the game.
+  // (An Item from Secret Box counts either way: another Item could have been picked and played first.)
+  let takenBack: { flag: Flag; boxItem: boolean }[] = [];
+  let swapped: Flag[] = [];
+  const settleTurn = () => {
+    flags.push(...takenBack.map((found) => found.flag));
+    if (state.phase !== 'game-over') flags.push(...swapped);
+    takenBack = [];
+    swapped = [];
+  };
   let benchedNow: string[] = [];
   let broughtUp: string | null = null;
   // The Knock Out by moved counters seen this turn: the first move it was there at.
@@ -270,7 +301,8 @@ export function scanGame(
   // Damage counters an Ability put on their Active this turn, before the attack: on whom, how many, the first move.
   let moved: { id: string; counters: number; move: number } | null = null;
   // The attack of this turn, while a copy on the Bench could have made it (see `wornAttacker`): judged by the reply.
-  let worn: (Omit<Flag, 'kind' | 'detail'> & { id: string; name: string; fresh: string[] }) | null = null;
+  let worn: (Omit<Flag, 'kind' | 'detail'> & { id: string; name: string; fresh: string[] }) | null =
+    null;
   // Energy put where it does nothing this turn: flagged once the turn has passed without winning the game, and Ignition
   // Energy only when the Pokemon didn't attack with it (evolved or brought up first).
   let idles: { flag: Flag; id?: string; ignition: boolean }[] = [];
@@ -306,6 +338,7 @@ export function scanGame(
       paidRetreat = null;
       moved = null;
       if (worn && state.turn === worn.player) worn = null;
+      settleTurn();
       paid = [];
       benchedNow = [];
       broughtUp = null;
@@ -426,7 +459,13 @@ export function scanGame(
             hitsFromFront(state, p, x, action.attackIndex).some((hit) => hit.damage >= enough),
         );
         const leaves = bench.some((_, i) => retreatUnavailableReason(state, p, i) === null);
-        if (active && fresh.length > 0 && leaves && (active.card.prizeValue ?? 1) >= 2 && !played?.won)
+        if (
+          active &&
+          fresh.length > 0 &&
+          leaves &&
+          (active.card.prizeValue ?? 1) >= 2 &&
+          !played?.won
+        )
           worn = {
             move: m,
             turnStart,
@@ -472,6 +511,8 @@ export function scanGame(
         )?.instanceId,
         ignition: CARD_DB[action.cardId].name === 'Ignition Energy',
       });
+    if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('shuffleDraw'))
+      takenBack = takenBack.filter((found) => found.boxItem);
     if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('gust'))
       gust ??= {
         at: { player: p, move: m, turnStart, turn: state.turnNumber },
@@ -482,7 +523,20 @@ export function scanGame(
       for (const i of action.picks) {
         const name = CARD_DB[state.players[p].deck[i]]?.name ?? '?';
         searched.push(name);
-        if (paid.includes(name)) flag('discardedThenSearched', m, p, name);
+        if (paid.includes(name) && !paidOnPurpose(state, p, state.players[p].deck[i]))
+          takenBack.push({
+            flag: {
+              kind: 'discardedThenSearched',
+              move: m,
+              turnStart,
+              turn: state.turnNumber,
+              player: p,
+              detail: name,
+            },
+            boxItem:
+              state.pendingSearch?.source === 'Secret Box' &&
+              !!CARD_DB[state.players[p].deck[i]].subtypes?.includes('Item'),
+          });
       }
     const reply = worn && p !== worn.player && action.type === 'Attack' ? worn : null;
     if (reply && action.type === 'Attack') {
@@ -603,9 +657,18 @@ export function scanGame(
       const now = state.players[p].active;
       if (action.type === 'Retreat') {
         if (broughtUp && broughtUp === was)
-          flag('upThenRetreated', m, p, before.players[p].active!.card.name);
+          swapped.push({
+            kind: 'upThenRetreated',
+            move: m,
+            turnStart,
+            turn: state.turnNumber,
+            player: p,
+            detail: before.players[p].active!.card.name,
+          });
         broughtUp = null;
       } else if (now && was && now.instanceId !== was) broughtUp = now.instanceId;
+      // (Up to use its Ability, like Kangaskhan's Run Errand.)
+      else if (action.type === 'UseAbility' && action.target === 'active') broughtUp = null;
     }
     if (mine && action.type === 'Retreat') {
       const was = before.players[p].active?.energyCards.length ?? 0;
@@ -639,6 +702,7 @@ export function scanGame(
     }
   }
   settleGust();
+  settleTurn();
   settleIdles(state.phase === 'game-over' ? state.winner : null);
   if (state.phase !== 'game-over') settleIdle();
 
