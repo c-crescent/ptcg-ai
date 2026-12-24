@@ -126,6 +126,7 @@ import {
   shortfall,
   wastedOnActive,
   offType,
+  leanActive,
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { comboPicks } from './comboSearch';
@@ -154,6 +155,7 @@ import {
 } from './keyAttack';
 import {
   bestLine,
+  weighsReply,
   crispinStep,
   switchStep,
   stretchStep,
@@ -1969,7 +1971,7 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
       player: me,
       benchIndex: charged,
     } as Action);
-  const lined = planFor(state, me)?.weighsReply ? linePromotion(state, me) : null;
+  const lined = weighsReply(planFor(state, me)) ? linePromotion(state, me) : null;
   if (lined !== null)
     return because('promote for the best Knock Out line (linePromotion)', {
       type: 'Promote',
@@ -2281,6 +2283,14 @@ function knockOutWith(state: GameState, me: PlayerId, cardId: string): boolean {
     after !== state &&
     usableAttacks(after, me).some((entry) => attackOutcome(after, me, entry).prizes > 0)
   );
+}
+
+/** Whether attaching this Energy to the Active takes more Prizes now than the Active takes without it. */
+function knockOutGains(state: GameState, me: PlayerId, cardId: string): boolean {
+  const most = (at: GameState) =>
+    Math.max(0, ...usableAttacks(at, me).map((entry) => attackOutcome(at, me, entry).prizes));
+  const after = applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' });
+  return after !== state && most(after) > most(state);
 }
 
 /** The evolutions in hand in the order to make them: what the board wants, then toward an attacker. */
@@ -2982,6 +2992,16 @@ function planRetreat(state: GameState, me: PlayerId, late = false): Action | nul
   // Dragapult ex its Fire and Psychic, and nothing could come up to Phantom Dive).
   if (benchedKeyAccelerated(state, me, plan)) return null;
   if (accelerationFirst(state, me, plan, benchIndex)) return null;
+  // (With 2 Prizes to take the Knock Out line would have brought it up.)
+  const up = state.players[me].bench[benchIndex];
+  if (
+    plan.finderLoop?.attacker === up.card.name &&
+    active!.card.name !== up.card.name &&
+    threatNextTurn(state, me, up) >= remainingHp(up, state) &&
+    // A Benched Sharpedo doesn't come up for 1 Prize or none when it falls next turn
+    exp('sharpNoSmallTrade')
+  )
+    return null;
   // Subjugating Chains (Pecharunt ex) swaps a Benched Darkness Pokemon in for free: used for the swap the plan
   // wants when a retreat would cost Energy or can't be paid. (The choice then takes the same Pokemon.)
   const chains = chainsAction(state, me, benchIndex);
@@ -3782,8 +3802,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
     }
     const safe = benchedEnergy(state, me);
     if (safe) return tagged('Energy to the Bench, safe (benchedEnergy)', safe);
+    // (For Mega Sharpedo a Knock Out it doesn't have without the Energy, or one worth more.)
+    const gains = (cardId: string) =>
+      plan?.finderLoop ? knockOutGains(state, me, cardId) : knockOutWith(state, me, cardId);
     const toAttacker = plan
-      ? attackerEnergy(state, me, plan, (cardId) => knockOutWith(state, me, cardId))
+      ? attackerEnergy(state, me, plan, (cardId) => knockOutWith(state, me, cardId), [], gains)
       : null;
     // An attachment that gives the Active a stronger attack this turn (Phantom Dive over Jet Headbutt) comes
     // before the Energy the plan reserves for an Ability (Darkness for Munkidori).
@@ -3799,6 +3822,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
         ...toAttacker,
       } as Action);
     }
+    if (toAttacker && toAttacker.target !== 'active' && plan && leanActive(state, me, plan, gains))
+      return tagged('to the Bench, the Active falls (leanActive)', {
+        type: 'AttachEnergy',
+        player: me,
+        ...toAttacker,
+      } as Action);
     const byRule = plan ? energyByRule(state, me, plan) : null;
     if (byRule) return tagged(RULED, byRule);
     if (toAttacker)
@@ -4119,6 +4148,13 @@ function tutorEvolution(state: GameState, me: PlayerId, plan: DeckStrategy): Act
   return null;
 }
 
+/** Greedy Fang's 2 cards bring the hand to where Resentful Refrain Knocks Out the Active (it doesn't without them). */
+function drawsIntoRefrain(state: GameState, me: PlayerId): boolean {
+  const room = roomInHand(state, me);
+  // No Greedy Fang when its 2 cards let Resentful Refrain Knock Out the Active
+  return room !== null && room < 2 && exp('sharpNoDrawRefrain');
+}
+
 /**
  * The Active's own attacks and any it can borrow (Memory Helix), best first: the one that takes the most Prizes, then
  * one the plan prefers just now, then the most damage (the printed number settles a tie).
@@ -4133,7 +4169,8 @@ function rankedAttacks(state: GameState, me: PlayerId, plan: DeckStrategy | null
           (!rule.onKnockOut || outcome.prizes > 0) &&
           rule.pokemon === entry.source.card.name &&
           rule.attack === entry.attack.name &&
-          holds(state, me, plan, rule.when),
+          holds(state, me, plan, rule.when) &&
+          !(plan.finderLoop && drawsIntoRefrain(state, me)),
       );
       return { entry, outcome, preferred };
     })

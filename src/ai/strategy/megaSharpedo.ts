@@ -1,3 +1,4 @@
+import { exp } from '../exp';
 import type { Condition, DeckStrategy } from './types';
 
 const SHARPEDO = 'Mega Sharpedo ex';
@@ -128,6 +129,17 @@ const loop: DeckStrategy = {
         ],
       },
       note: 'Against Colorless Abilities, or over a Stadium that hurts (Festival Grounds stops the Poison)',
+    },
+    {
+      card: WATCHTOWER,
+      use: 'prefer',
+      when: {
+        all: [
+          { stadium: 'Festival Grounds' },
+          // Watchtower over Festival Grounds (no second attack for Dipplin): the general rule forbade it
+          { exp: () => exp('sharpTowerFestival') },
+        ],
+      },
     },
     {
       card: 'Buddy-Buddy Poffin',
@@ -323,5 +335,19 @@ const versusCrustle: DeckStrategy = {
  */
 export const megaSharpedo: DeckStrategy = {
   ...loop,
-  later: { when: { count: 'Crustle', in: 'remaining', of: 'opponent' }, plan: versusCrustle },
+  later: {
+    when: {
+      any: [
+        { count: 'Crustle', in: 'remaining', of: 'opponent' },
+        {
+          all: [
+            { count: ['Thwackey', 'Seaking'], in: 'remaining', of: 'opponent' },
+            // Against Festival Lead Toxtricity is the main attacker, as against Crustle
+            { exp: () => exp('sharpToxFestival') },
+          ],
+        },
+      ],
+    },
+    plan: versusCrustle,
+  },
 };

@@ -21,8 +21,9 @@ import { attackerRank, isLateGame, lastingFirst, movableCounters, planFor, preEv
 import { planPicks } from './moves';
 import { OFF_ROUTE, targetEase, turnsToWin } from './prizeMap';
 import { purposesOf, usableAttacks, withAttachment } from './situation';
-import { switchEpoch } from './exp';
+import { exp, switchEpoch } from './exp';
 import { holds, matches } from './conditions';
+import type { DeckStrategy } from './strategy/types';
 import { remainingHp } from '../engine/damage';
 import { drawEnergyRank, drawsAttached } from './handAttack';
 import { threatCards } from './knowledge';
@@ -1018,12 +1019,21 @@ function chainsBenched(
   let steps: Action[] = [play];
   let searching: GameState | null = asked;
   if (asked.pendingChoice) {
-    const picks = planPicks(
-      { ...asked, pendingChoice: null },
-      me,
-      rulesFor(planFor(state, me)),
-      asked.pendingChoice,
+    const choice = asked.pendingChoice;
+    const pickFrom = (options: typeof choice.options) =>
+      planPicks(
+        { ...asked, pendingChoice: null },
+        me,
+        rulesFor(planFor(state, me)),
+        { ...choice, options },
+      )?.map((index) => choice.options.indexOf(options[index]));
+    const kept = choice.options.filter(
+      (o) => o.kind !== 'hand' || CARD_DB[o.cardId].name !== 'Binding Mochi',
     );
+    const spares = kept.length < choice.options.length && kept.length >= choice.min;
+    const loop = !!planFor(state, me)?.finderLoop;
+    // The Ultra Ball for Pecharunt ex in a Knock Out line keeps the Binding Mochi
+    const picks = pickFrom(spares && loop && exp('sharpMochiKept') ? kept : choice.options);
     if (!picks) return found;
     const discard: Action = { type: 'ResolveChoice', player: me, picks };
     searching = after(asked, discard);
@@ -1781,6 +1791,21 @@ function givesUp(state: GameState, me: PlayerId, slot: Target): number {
     : 0;
 }
 
+/** The plan weighs who gives up less to the reply. */
+export const weighsReply = (plan: DeckStrategy | null): boolean =>
+  // Of equal Knock Outs, and of who is promoted, the attacker that gives up the fewest Prizes to the reply
+  !!plan?.weighsReply || (!!plan?.finderLoop && exp('sharpGiveLess'));
+
+/** A Benched Mega Sharpedo ex brought up for 1 Prize, to be Knocked Out for 3 next turn. */
+function smallTrade(before: GameState, me: PlayerId, at: GameState, slot: Target): boolean {
+  const loop = planFor(before, me)?.finderLoop;
+  const front = at.players[me].active;
+  if (!loop || front?.card.name !== loop.attacker) return false;
+  if (before.players[me].active?.instanceId === front.instanceId) return false;
+  // A Benched Sharpedo doesn't come up for 1 Prize or none when it falls next turn
+  return givesUp(at, me, slot) >= 3 && exp('sharpNoSmallTrade');
+}
+
 const COSTS: Record<GustSource, number> = { heave: 0.5, boss: 1, meowth: 2.5 };
 
 /**
@@ -1925,6 +1950,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
       const rules = reservations(plan).filter((rule) => matches(plan, rule.card!, step.cardId));
       return rules.length > 0 && !rules.some((rule) => matches(plan, rule.to, onto.card.id));
     });
+  const weighs = () => weighsReply(plan);
   let found: Line | null = null;
   let plain = 0; // the most without gusting
   const gusting: Line[] = [];
@@ -2007,6 +2033,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
         if (!wins && at.benched && prizes < minBenchedPrizes) continue;
         if (!wins && at.fetcher && isLateGame(state)) continue;
         if (!wins && (exposes(at.state) || misplaces(at.steps))) continue;
+        if (!wins && prizes < 2 && smallTrade(state, me, at.state, slot)) continue;
         // (A boost that took the turn's Supporter (Kieran) leaves no Boss's Orders: Cynthia's Garchomp game 284
         // turn 11 played Boss's Orders for Gravity Mountain + Kieran, then couldn't play Kieran.)
         const used: (GustSource | null)[] =
@@ -2037,7 +2064,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
           if (source) gusting.push(line);
           else {
             plain = Math.max(plain, prizes);
-            if (better(line, found, plan?.weighsReply)) found = line;
+            if (better(line, found, weighs())) found = line;
           }
         }
       }
@@ -2045,7 +2072,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
   }
   // Giovanni is for a Knock Out that takes more than there is without him.
   for (const line of switching) {
-    if ((line.wins || line.prizes > plain) && better(line, found, plan?.weighsReply)) found = line;
+    if ((line.wins || line.prizes > plain) && better(line, found, weighs())) found = line;
   }
   // A gust is worth it to win, or for 2 or more Prizes and more than without; Meowth ex is not risked late
   // for less than the game. For the same Prizes as without, it is worth it to go round an Active the Prize
@@ -2082,7 +2109,7 @@ function search(state: GameState, me: PlayerId, heaved: boolean, fetching: boole
     const worth = line.wins || (line.prizes >= 2 && line.prizes > plain) || sameButEasier || denies;
     if (!worth || (line.source === 'meowth' && late && !line.wins)) continue;
     // (A denial replaces the line on the Active for the same Prizes, whatever the Prize map says.)
-    if (better(line, found, plan?.weighsReply) || (denies && !!found && found.gust === null && !found.wins)) {
+    if (better(line, found, weighs()) || (denies && !!found && found.gust === null && !found.wins)) {
       // (Set in place: a spread would read the lazy `ease`.)
       if (denies) line.denies = true;
       found = line;

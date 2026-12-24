@@ -14,6 +14,7 @@ import { threatCards } from './knowledge';
 import { mayEvolve } from './moves';
 import { hasEnergyToAttack, planFor } from './plan';
 import { threatNextTurn } from './threat';
+import { exp } from './exp';
 
 /**
  * Playing around an attack that counts the bot's hand (Mega Froslass ex's Resentful Refrain: 50 for each card in
@@ -195,7 +196,10 @@ export function refrainDump(
     return prizesLeft(applyAction(applyAction(state, move), action), me) <= prizesLeft(next, me);
   });
   if (moves.length >= excess) return moves[0];
-  const playsDown = planFor(state, me)?.playsHandDown;
+  const plan = planFor(state, me);
+  const playsDown =
+    // Under Resentful Refrain the hand is played down with any card that can go
+    plan?.playsHandDown || (!!plan?.finderLoop && exp('sharpHandDown') && 'anyCard');
   if (!playsDown) return null;
   if (playsDown === 'anyCard') return dumpLine(state, me, action, energyTarget, settle, safe);
   const more = costlyMoves(state, me);

@@ -16,7 +16,8 @@ import { isExposed, prizeValue } from './prizeMap';
 import { strategyFor } from './strategy/decks';
 import { holds, matches } from './conditions';
 import { keyAttacker, keyEvolutionAllowed, keyShort, winsWith, keyEnergy } from './keyAttack';
-import { threatTo } from './threat';
+import { threatNextTurn, threatTo } from './threat';
+import { exp } from './exp';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
 import type { AttachRule, CardSelector, DeckStrategy } from './strategy/types';
 
@@ -432,6 +433,27 @@ export const lastingFirst = (ids: string[]): string[] =>
   );
 
 /**
+ * Mega Sharpedo: an Active Sharpedo that can attack takes no more Energy when it falls next turn with it, unless the
+ * Energy brings a Knock Out it hasn't yet (Myriad Leaf Shower also does 60 more for each Energy on it).
+ */
+export function leanActive(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  knockOut: (cardId: string) => boolean,
+): boolean {
+  const { active, hand } = state.players[me];
+  if (!plan.finderLoop || !active || active.card.name !== plan.finderLoop.attacker) return false;
+  if (!hasEnergyToAttack(state, active)) return false;
+  const energy = hand.find((id) => CARD_DB[id].supertype === 'Energy');
+  if (!energy || !state.players[other(me)].active) return false;
+  const held = { ...active, energyCards: [...active.energyCards, energy] };
+  if (threatNextTurn(state, me, held) < remainingHp(held, state)) return false;
+  // An Active Sharpedo that falls next turn with this Energy on it leaves the Energy to the Bench
+  return exp('sharpLeanActive') && !knockOut(energy);
+}
+
+/**
  * `spareEnergyBenched`: an Active attacker that can already attack and falls next turn leaves the turn's Energy to a
  * Benched one, unless it brings a Knock Out (a second Energy on Garchomp ex fell with it).
  */
@@ -441,8 +463,13 @@ function spareForBench<T extends { cardId: string; target: 'active' | number }>(
   plan: DeckStrategy,
   options: T[],
   knockOut: (cardId: string) => boolean,
+  gains = knockOut,
 ): T[] {
   const active = state.players[me].active;
+  if (leanActive(state, me, plan, gains)) {
+    const elsewhere = options.filter((o) => o.target !== 'active');
+    return elsewhere.length > 0 ? elsewhere : options;
+  }
   if (!plan.spareEnergyBenched || !active || !hasEnergyToAttack(state, active)) return options;
   if (attackerRank(plan, active.card.name) === null) return options;
   const benched = options.filter((o) => o.target !== 'active');
@@ -463,6 +490,7 @@ export function attackerEnergy(
   plan: DeckStrategy,
   knockOut: (cardId: string) => boolean = () => false,
   spare: string[] = [],
+  gains = knockOut,
 ): { cardId: string; target: 'active' | number } | null {
   const player = state.players[me];
   const first = (id: string) => Number(CARD_DB[id].name === plan.manualAttach?.first);
@@ -560,7 +588,7 @@ export function attackerEnergy(
       return [{ cardId, target, order }];
     });
   });
-  const options = spareForBench(state, me, plan, found, knockOut);
+  const options = spareForBench(state, me, plan, found, knockOut, gains);
   options.sort((a, b) => {
     const differs = a.order.findIndex((value, i) => value !== b.order[i]);
     return differs < 0 ? 0 : a.order[differs] - b.order[differs];
