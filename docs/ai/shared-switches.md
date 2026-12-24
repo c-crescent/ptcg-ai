@@ -1,4 +1,25 @@
-# Settled switches in shared code
+# What was settled across decks
+
+## Ideas that keep coming back
+
+Tried in more than one deck, or in shared code. Not to be tried again unless the reason in the last column no longer holds: name what
+is different in the note. `node scripts/tried.mjs <words>` finds the rows behind these, and everything tried in one deck only.
+
+| Idea | Where it was measured | Kept |
+|---|---|---|
+| Boss's Orders for a 1-Prize Knock Out when the Active can't be Knocked Out | N Zoroark -3.7 ± 1.5; Dragapult -3.0 ± 0.5 (Riolu only), -1.3 ± 0.5 | no: the Supporter is worth more as a draw |
+| Never benching Meowth ex, to save its 2 Prizes | Dragapult -2.1 ± 0.6 and -2.0 | no: the Lillie's Determination it finds is worth more |
+| No Mega Kangaskhan ex, to save its 3 Prizes | Slowking -23, and -4.0 ± 2.7 against Rocket's Honchkrow only | no: its draws are worth more. Holding it back late is a rule of its own (`kangOk` in Basic Box, `wall.ts`) |
+| Fezandipiti ex benched with a hand of any size (`flipWithAnyHand`) | N Zoroark alternative +0.5 ± 0.7, +0.3 ± 0.9; Hydrapple Meganium +0.4 ± 1.0; Mega Rayquaza -2.5 ± 2.5, +2.5 ± 2.5; Dragapult 53.6 → 53.4 | no, except Ethan's Typhlosion (the owner's rule) |
+| Ultra Ball played more freely while setting up | Dhelmise -5.0 ± 2.9; Festival Lead -1.0 ± 1.4 and -3.8 ± 3.8; Starmie Froslass 0.0 ± 0.8 | no: its cost takes the cards the turn needs |
+| Unfair Stamp only at a chosen moment (a big hand, a Knock Out) | Dragapult -1.2 ± 0.4; Mega Sharpedo -1.7 ± 1.2 | no: its own draw is worth playing. Not into a hand of 3 or fewer (Mega Sharpedo, 0.0 ± 0.2) |
+| `hitLine` in a plan that lacks it | Starmie Froslass 0.0 ± 0.7; N Zoroark +1.9, -1.3, -1.5 by opponent | no for those two. On in Basic Box, Mega Rayquaza, Mega Sharpedo, Hydrapple Meganium |
+| `promoteEvolving` in a plan that lacks it | Mega Lucario 0.0 ± 0.0 (5 plays); Starmie Froslass without it 0.0 ± 0.4 | no for Mega Lucario. On in Mega Excadrill, Mega Sharpedo, Starmie Froslass; the other decks are open |
+| A wide search for emptying the hand before Gladion's Final Battle | Festival Lead -1.7 ± 1.6, 4.5 times slower | no |
+| Asking the look-ahead where the turn's Energy goes, or whether to bench a Basic | all decks, `lookahead.md` | no |
+
+## Settled switches
+
 
 Results of experiment switches that applied to every deck, settled 2026-12-23. Paired self-play, look-ahead off, the switch on for the
 deck's side only. Points of win rate, pooled over the matchups.

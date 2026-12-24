@@ -26,30 +26,10 @@ The plan is `src/ai/strategy/starmieFroslass.ts`, the test positions `src/ai/sta
 
 - **Readying Staryu before Lillie's** (`readyBeforeDraw.ts`, the switch `readyBeforeDraw`, off): see "The owner's game" below.
 
-## Win rates, fresh seeds (seed 60000, 100 games each, look-ahead off)
+## Win rates
 
-About ±5 points each, ±1.2 on the average. Average 57.5%: 60.7% going first, 54.2% going second. No Mega attacked in 147 of the 1700
-games. All but the Alakazam Dudunsparce row were played before the Crispin fix.
-
-| Opponent | Win rate | First | Second |
-|---|---|---|---|
-| Mega Garchomp Z | 96 | 96 | 96 |
-| Festival Lead | 76 | 76 | 76 |
-| Crustle | 70 | 74 | 66 |
-| Ethan's Typhlosion | 67 | 76 | 58 |
-| Basic Box | 61 | 66 | 56 |
-| Mega Rayquaza | 60 | 66 | 54 |
-| N Zoroark | 58 | 54 | 62 |
-| Hydrapple Meganium | 57 | 62 | 52 |
-| Alakazam Dudunsparce | 55 | 62 | 48 |
-| Mega Lopunny | 53 | 58 | 48 |
-| Mega Lucario | 53 | 54 | 52 |
-| Slowking | 53 | 58 | 48 |
-| Rocket's Honchkrow | 52 | 54 | 50 |
-| Mega Venusaur | 44 | 44 | 44 |
-| Dragapult | 43 | 44 | 42 |
-| Cynthia's Garchomp | 42 | 56 | 28 |
-| Mega Excadrill | 37 | 32 | 42 |
+The current matchup win rates are in `tournament-standings.md`. The first version averaged 57.5% over 1700 games
+(seed 60000, 17 opponents): 60.7% going first, 54.2% going second. No Mega attacked in 147 of them.
 
 ## What was tried
 
@@ -88,7 +68,7 @@ little.
 
 ## Meowth ex for Salvatore, measured
 
-The 1700 games above again, with the rule: 57.5% before and after (0.0 ± 0.6; first 60.7 → 59.9, second 54.2 → 55.1). Meowth ex was
+Those 1700 games again, with the rule: 57.5% before and after (0.0 ± 0.6; first 60.7 → 59.9, second 54.2 → 55.1). Meowth ex was
 followed by Salvatore and an attack the same turn in 77 games, up from 1, and never without the attack. Going second, a Mega attacked
 on the first turn in 36 of 850 games, up from 15. Kept: the owner asked for it, and it costs nothing.
 

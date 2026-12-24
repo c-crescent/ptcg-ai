@@ -148,7 +148,6 @@ Every change is now checked twice: 300 paired games on the tuning seeds (seed 10
 | Tried: Lillie's over any Ciphermaniac's setup at 5+ Prizes | 54.7% | +0.7 ±1.4 | +0.6 ±1.0 | reverted: within noise, and against the tested "Ciphermaniac's, not Lillie's" stack |
 | Tried: Ciphermaniac's with nothing to stack (Item lock) tutors the board's missing card over a copy target | 54.3% | −0.3 ±1.2 | −1.2 ±0.9 | reverted (game 243) |
 | Tried: Latias ex on the Bench only with Kangaskhan in play or in hand (Telepathic took it beside a Slowpoke 45 times with none around) | 50.3% | −3.7 ±1.8 | −3.6 ±1.2 | reverted: its free retreat (Slowpoke, an opening copy target) is worth its 2 Prizes before Kangaskhan comes |
-| Tried: our Stadium before benching under Risky Ruins (part 3 baseline) | 49.7% | −1.7 ±0.9 | −0.2 ±0.4 | reverted |
 
 ### Session 2026-12-09, part 5 (goal 60%, the owner's real-play figure)
 Read game by game (seeds 7000 and 8000, 40 games each), then scanned all 300 games of the tuning set for turns that end

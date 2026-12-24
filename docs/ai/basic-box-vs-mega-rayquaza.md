@@ -10,10 +10,10 @@ Reached **39.6%**, up from 34.6%. Strategy changes only; both decklists unchange
 | Baseline (commit fe56bf5) | 34.6 | |
 | Now (plain code, no switches) | 39.6 | +5.0 ± 2.4, "better" (59 won→lost, 84 lost→won) |
 
-Other matchups were **not** re-measured. Everything new applies only while the opponent's deck has Mega Rayquaza ex
+Everything new applies only while the opponent's deck has Mega Rayquaza ex
 (`vsRayquaza`), and the `plan.ts` change plays the same with no nested plan (checked: 34.7% before and after on 300
-games), so they should play as before. The bot-vs-bot tests pass. A run against Mega Lucario and Mega Excadrill would
-confirm it.
+games), so the other matchups should play as before. The deck was tuned on since (`basic-box.md`); the current win rate is in
+`tournament-standings.md`.
 
 ## What changed in the code
 
@@ -101,8 +101,7 @@ confirm it.
   goes as a spare either way.
 - **Opening quality:** the 0-Prize losses are mostly openings without Kangaskhan or Crispin. Mulligan-level choices
   (which Basic starts, what Ultra Ball takes on turn 1) weren't looked at.
-- 50% may be out of reach with the current lists. Mega Rayquaza's win rate against the other bots wasn't measured,
-  which would show how strong it is in general.
+- 50% may be out of reach with the current lists.
 
 ## Tools used
 

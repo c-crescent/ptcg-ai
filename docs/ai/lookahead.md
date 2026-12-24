@@ -119,6 +119,9 @@ Still open: Alakazam Dudunsparce leaves Rare Candy and Special Red Card unplayed
 
 ## Tried and dropped
 
+- **The first of all** (2026-12-03, N Zoroark only: benching a Basic against a damage spreader, and the turn's Energy): 38.4% → 44%
+  against Dragapult (+6.0 ± 1.3, 1000 games), but 8 times slower. Removed by the owner for the cost (`c071758`). Both questions
+  were asked again later and gained nothing (above).
 - **Trusting the eval gain alone:** −1.7 ± 6.5 over 20 games of Mega Lucario against Mega Excadrill, while the count of wins
   went from 65% to 85%. Twenty games of counting wins say nothing.
 - **Asking at the start of the turn** about the first move: 35 questions, negative.

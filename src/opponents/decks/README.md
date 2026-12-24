@@ -63,11 +63,9 @@ Fields are placeholders — the concrete AI parameters will be defined later:
 
 ## AI performance testing
 
-- **Do not benchmark a deck's AI against other decks** until *all* decks have
-  custom-implemented AIs. Cross-deck results are meaningless while some decks
-  still run the generic AI.
-- For a new AI optimisation, test the deck **against its own previous
-  versions** (same deck, old AI vs. new AI).
+- Never play test games with a deck that has no bot plan of its own, on either side (`hasCustomPlan` in
+  `src/ai/strategy/decks.ts`; see `CLAUDE.md`).
+- Current win rates: `docs/ai/tournament-standings.md`.
 
 ## Loading
 

@@ -20,31 +20,13 @@ The plan is `src/ai/strategy/crustle.ts`; its turns are decided in `src/ai/wall.
 - **Boss's Orders** takes a Knock Out, first of all on what can damage Crustle; else it traps something that can't attack or retreat.
 - **Deck race:** once the wall stands, optional draws stop unless the deck is at least 4 cards bigger than the opponent's.
 
-## Win rates, fresh seeds (seed 60000, 100 games each, look-ahead off)
+## Win rates
 
-About ±2 to ±5 points each. Average 70%: 73% going first, 67% going second. 226 of the 1118 wins were deck-outs.
+The current matchup win rates are in `tournament-standings.md`. Before the fixes of 2026-12-24 the deck averaged 70% over
+16 opponents (seed 60000, 100 games each): 73% going first, 67% going second. 226 of the 1118 wins were deck-outs.
 
 The bot chooses to go second, as planned with the owner, though it won 6 points more going first (800 games each, about ±2 on the
 difference).
-
-| Opponent | Win rate | First | Second | Won by deck-out |
-|---|---|---|---|---|
-| Alakazam Dudunsparce | 98 | 98 | 98 | 37 of 98 |
-| Mega Venusaur | 96 | 98 | 94 | 21 of 96 |
-| Basic Box | 96 | 96 | 96 | 7 of 96 |
-| Hydrapple Meganium | 93 | 96 | 90 | 4 of 93 |
-| Mega Garchomp Z | 91 | 98 | 84 | 44 of 91 |
-| Mega Rayquaza | 90 | 90 | 90 | 3 of 90 |
-| N Zoroark | 87 | 90 | 84 | 29 of 87 |
-| Cynthia's Garchomp | 84 | 88 | 80 | 0 of 84 |
-| Mega Excadrill | 79 | 82 | 76 | 22 of 79 |
-| Dragapult | 65 | 70 | 60 | 34 of 65 |
-| Slowking | 54 | 52 | 56 | 9 of 54 |
-| Mega Lucario | 46 | 46 | 46 | 2 of 46 |
-| Festival Lead | 39 | 50 | 28 | 4 of 39 |
-| Rocket's Honchkrow | 38 | 50 | 26 | 3 of 38 |
-| Mega Lopunny | 34 | 38 | 30 | 3 of 34 |
-| Ethan's Typhlosion | 28 | 24 | 32 | 4 of 28 |
 
 ## What was tried
 
@@ -93,8 +75,8 @@ Each alone, by the audit of the 80 small-batch games (Mega Lucario, Mega Excadri
 | Azurill benched before Lillie's shuffles it away | 0.0, 0.0 (5 plays) | no: nothing gained |
 | Petrel takes Hilda or Lillie's when the Active is short of Energy | +0.1 ± 0.1, -0.1 ± 0.1 (5 plays) | no: nothing gained |
 
-Puzzles: `src/ai/puzzles/crustle.json`. The rules also apply against the other decks Crustle walls against; those win rates weren't
-measured again, so the table above predates them.
+Puzzles: `src/ai/puzzles/crustle.json`. The rules also apply against the other decks Crustle walls against; they are
+in the standings.
 
 ## Known weak spots
 

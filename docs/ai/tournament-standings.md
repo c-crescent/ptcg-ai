@@ -35,6 +35,9 @@ How to rerun it:
    `WHY=0 PAR_DECK="<deck>" PAR_OPP="<opponent>" node scripts/tune-par.mjs 100 90000 4 <label>`
 4. Replace the date, the commit and both tables below, and delete this section.
 
+**Win rates in the deck notes are older.** A before/after table there compares two builds on the same deals, which stays true, but
+its win rates belong to the bots of that day. Take a deck's or matchup's current win rate from this file only.
+
 ## Overall ranking
 
 Win rate: the average over the deck's 18 matchups, each counting the same. The margin is 95%, for games against exactly

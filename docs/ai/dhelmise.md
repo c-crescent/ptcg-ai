@@ -13,7 +13,7 @@ The plan is `src/ai/strategy/dhelmise.ts`; its turns are decided in `src/ai/snea
   Night Stretcher never takes back one the attack counts on.
 - **The first four discards come first** (the owner, 2026-12-24, from a game where it benched Shuppet and ended on 3). Whenever
   the cards in hand can bring the pile to four this turn (`wayToFour`), it plays them, and Poké Pad and Ultra Ball fetch what is
-  missing. Gwynn goes before Ultra Ball. Shuppet is benched only onto an empty Bench. The win rates below are from before this.
+  missing. Gwynn goes before Ultra Ball. Shuppet is benched only onto an empty Bench.
 - **Find the turn's best attack first** (`bestTurn`): a small search over what is known (a Pokémon benched, a search, the turn's
   Energy, a discard, Latias ex or Run Away Draw to leave the Active Spot), with unseen draws as blank cards. A draw or a discard
   goes ahead of it only if that attack is still there afterwards.
@@ -30,30 +30,11 @@ The plan is `src/ai/strategy/dhelmise.ts`; its turns are decided in `src/ai/snea
 - Latias ex goes down ahead of time only for a stuck Shuppet or Bloodmoon Ursaluna ex, as the owner said. For a stuck Dhelmise it
   comes only when it makes an attack possible that same turn.
 
-## Win rates, fresh seeds (seed 60000, 100 games each, look-ahead off)
+## Win rates
 
-About ±3 to ±5 points each. Average 65% over 1700 games: 68% going first, 61% going second (about ±2.3 on the difference). The bot
+The current matchup win rates are in `tournament-standings.md`. Before the "first four discards" rule the deck
+averaged 65% over 1700 games (seed 60000, 17 opponents): 68% going first, 61% going second (about ±2.3 on the difference). The bot
 chooses to go first (the owner's decision after these games; the plan had it going second).
-
-| Opponent | Win rate | First | Second |
-|---|---|---|---|
-| Mega Garchomp Z | 100 | 100 | 100 |
-| Mega Lucario | 90 | 92 | 88 |
-| Crustle | 81 | 82 | 80 |
-| Alakazam Dudunsparce | 80 | 90 | 70 |
-| Ethan's Typhlosion | 75 | 76 | 74 |
-| Dragapult | 73 | 74 | 72 |
-| Festival Lead | 71 | 72 | 70 |
-| Rocket's Honchkrow | 65 | 62 | 68 |
-| Slowking | 62 | 70 | 54 |
-| Basic Box | 59 | 64 | 54 |
-| Mega Rayquaza | 57 | 66 | 48 |
-| Mega Excadrill | 53 | 52 | 54 |
-| Cynthia's Garchomp | 53 | 60 | 46 |
-| Mega Venusaur | 51 | 58 | 44 |
-| N Zoroark | 45 | 52 | 38 |
-| Hydrapple Meganium | 43 | 48 | 38 |
-| Mega Lopunny | 41 | 36 | 46 |
 
 ## What was tried
 

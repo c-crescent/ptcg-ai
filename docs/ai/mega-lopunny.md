@@ -41,8 +41,8 @@ Measured vs Dragapult: see "Game-by-game fixes" below.
 - Battle Cage: against Bench counters, over Team Rocket's Watchtower, or for Fan Rotom's Assault Landing when it Knocks Out (`lineUses`). ✅ use rule
 - Boss's Orders: Knock Outs on ex, and also on setup pieces for 1 Prize (Dreepy, Drakloak, Riolu, Beldum, Metang, Drilbur, Abra, Kadabra). ⚠️ `target` priority. Whether the KO search takes a 1-Prize gust isn't checked
 
-## Smoke check (20 games each, 2026-12-08)
-Mega Lucario 10%, Mega Excadrill 25% (±7–10). No rejected actions. Gale Thrust: 17 Knock Outs and 7 full 230s against
+## First games read (2026-12-08, 40 games)
+Gale Thrust: 17 Knock Outs and 7 full 230s against
 5 plain 60s. Pivots seen: 10 Balloon swaps (Lopunny into Lopunny), plus Dunsparce, Fan Rotom and Froslass retreating into Lopunny, and 32 Run Away Draws.
 Fan Rotom's Assault Landing was used with no Stadium in play (it did nothing). Fixed: `strongerAttack` (bot.ts) now uses the estimated damage, not the printed number, and Fan Rotom is off the attacker list. The user: Battle Cage for Fan Rotom only when the 70 Knocks Out, and the Energy goes to a Benched Buneary (Mist) or Snorunt (Bubbly Water, Water) instead.
 
