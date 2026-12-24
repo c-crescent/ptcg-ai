@@ -193,6 +193,20 @@ const fezDig: Condition = {
   ],
 };
 
+/** One Bench space left, and N's Zekrom, what Night Joker copies, is still to come: the space is its. */
+const lastSpaceForZekrom: Condition = {
+  all: [
+    { count: "N's Zekrom", in: 'play', max: 0 },
+    { count: {}, in: 'bench', min: 4 },
+    {
+      any: [
+        { count: "N's Zekrom", in: 'deck' },
+        { count: "N's Zekrom", in: 'hand' },
+      ],
+    },
+  ],
+};
+
 /** The user: Budew is only benched early. Self-play: never benched at all (only a starting Active), so this never holds. */
 const budewEarly: Condition = { not: { turn: { min: 0 } } };
 
@@ -280,18 +294,35 @@ export const nZoroark: DeckStrategy = {
   ],
   attackers: { main: ["N's Zoroark ex"], secondary: ['Pecharunt ex', 'Budew'] },
   buildMainFirst: true,
+  promoteNearlyReady: {
+    all: [
+      {
+        any: [
+          { count: "N's Zekrom", in: 'bench' },
+          { count: "N's Zekrom", in: 'hand' },
+        ],
+      },
+      { count: 'Pecharunt ex', in: 'play', max: 0 },
+    ],
+  },
   // The user: Budew attacks before Zoroark is set up (Itchy Pollen).
   // Never retreat into Budew early for Itchy Pollen
   earlyLead: { card: 'Budew', turns: 2, maxRetreat: 1 },
   benchOnly: [
     { card: "N's Zekrom", when: zekromWanted },
     { card: 'Fezandipiti ex', needed: true, when: fezDig },
-    { card: 'Munkidori', when: { not: fezDig } },
+    {
+      card: 'Munkidori',
+      when: {
+        all: [{ not: fezDig }, { not: lastSpaceForZekrom }],
+      },
+    },
     { card: 'Budew', when: budewEarly },
     {
       card: 'Pecharunt ex',
       when: { any: [{ late: true }, pecharuntWanted] },
     },
+    { card: "N's Zorua", when: { not: lastSpaceForZekrom } },
   ],
   shield: { guard: ["N's Zekrom", "N's Zoroark ex"], fodder: "N's Zorua" },
 
@@ -304,7 +335,15 @@ export const nZoroark: DeckStrategy = {
     // come up and attack this turn.
     { card: { kind: 'Basic Energy' }, to: "N's Zoroark ex", upTo: 2, when: { canAttack: false } },
     // The user: late game, Pecharunt ex for an alternate attacker.
-    { card: { kind: 'Basic Energy' }, to: 'Pecharunt ex', upTo: 2, when: { late: true } },
+    {
+      card: { kind: 'Basic Energy' },
+      to: 'Pecharunt ex',
+      upTo: 2,
+      when: {
+        all: [{ late: true }, { not: { energyOn: "N's Zoroark ex", min: 0, max: 1 } }],
+      },
+      note: 'once every Zoroark ex has its 2: 111 went to it in 200 games, for 14 attacks',
+    },
     // Its Energy ahead of the damage on the board, so Adrena-Brain is ready when the spread lands
     // (or to beat their Budew in the duel).
     {

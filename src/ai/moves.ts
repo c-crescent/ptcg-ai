@@ -205,7 +205,8 @@ export function wantedSwap(
     .map((pokemon, index) => ({
       index,
       pokemon,
-      rank: ruledOut(state, me, plan, pokemon)
+      // (On the board after the swap: an N's Zekrom in front is what Night Joker copies once it is there.)
+      rank: ruledOut(swappedIn(state, me, index), me, plan, pokemon)
         ? 2
         : ready(state, plan, pokemon)
           ? attackerRank(plan, pokemon.card.name)!

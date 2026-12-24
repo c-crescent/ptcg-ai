@@ -467,6 +467,8 @@ export interface DeckStrategy {
   chargers?: CardName[];
   /** A main attacker short of Energy is still promoted when next turn's Energy should let it attack. */
   promoteUnreadyMain?: boolean;
+  /** While this holds, a main attacker one Energy short is promoted as nearly ready. */
+  promoteNearlyReady?: Condition;
   /** A Pokemon that the hand evolves into a main attacker next turn is promoted as that attacker. */
   promoteEvolving?: boolean;
   /** A Supporter finder (Pokégear 3.0) isn't spent ahead of a hand-shuffling Supporter (Lillie's). */

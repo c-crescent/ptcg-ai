@@ -76,6 +76,9 @@ What's new in each version of the game. Newest changes are at the top.
   Meowth ex and N's PP Up when they complete the attack. Trade no longer discards cards a Knock Out needs, the Bench is set up
   earlier with room for N's Zekrom, and a paid retreat waits until the bot has drawn. It also plays Judge when 4 new cards
   would do more for its board than the hand it holds.
+- **N Zoroark against its hardest matchups.** The bot keeps the last Bench space for N's Zekrom, sends up a N's Zoroark ex that
+  is one Energy short, and finishes charging every N's Zoroark ex before Pecharunt ex. No bot plays a card that draws its last
+  cards and loses it the game.
 - **Festival Lead.** The bot uses Boom Boom Groove more often, by finding Thwackey with Poké Pad and by no longer waiting for a
   Gladion's Final Battle it can't play. It also gets its last Dipplin back for a waiting Applin.
 - **Mega Excadrill.** When every Drilbur or Mega Excadrill ex is in the Prize cards, the bot attacks with Genesect ex, Metagross

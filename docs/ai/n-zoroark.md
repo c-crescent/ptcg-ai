@@ -518,3 +518,42 @@ Both together, 300 paired games each against the section above (seeds from 1000,
 |---|---|---|---|---|---|
 | vs Basic Box | 50.7 | 54.0 | +3.3 ± 1.2 (better) | 2 / 12 | 32.3 → 15.3 |
 | vs Mega Rayquaza | 65.0 | 67.7 | +2.7 ± 1.2 (better) | 3 / 11 | 35.0 → 14.3 |
+
+## Game-by-game fixes vs the five worst matchups (2026-12-24)
+
+The five lowest of `tournament-standings.md`: Mega Excadrill, Mega Lucario, Festival Lead, Rocket's Honchkrow, Cynthia's
+Garchomp. 40 games of each (seed 1000, no look-ahead), the lost ones read turn by turn. The first Night Joker decides
+all five: on turn 2 about 47% wins, on turn 3 20–25%, later under 10%, never 0 (200 games).
+
+Each idea was priced alone on those 200 games with `audit.mjs` (12 playouts; 8 for the ones marked *):
+
+| Idea | Where | Gain per game (audit) | Kept |
+|---|---|---|---|
+| The last Bench space waits for N's Zekrom: no Munkidori and no further N's Zorua on it (`lastSpaceForZekrom`) | `strategy/nZoroark.ts` | +1.4 ± 0.6 | yes, `zoro-last-space-for-zekrom` |
+| Pecharunt ex's late Energy only once every Zoroark ex has its 2 (111 Energy went to it in 200 games, for 14 attacks) * | `strategy/nZoroark.ts` | +0.8 ± 0.4 | yes, `zoro-energy-before-pecharunt` |
+| With nothing ready to come up, no Pecharunt ex in play and a Zekrom at hand, a Zoroark ex one Energy short is promoted, not Munkidori or Zekrom (`promoteNearlyReady`) | `bot.ts` `nearlyReady` | +0.7 ± 0.3 | yes, `zoro-promote-one-short` |
+| No Trainer that empties our own deck, unless the cards then in hand win this turn (every deck but Rocket's Honchkrow, which has its own rule; the exceptions came after the batch below) * | `bot.ts` `emptiesDeck` | +0.5 ± 0.5 (2 plays, one won the game) | yes, `zoro-no-self-deck-out` |
+| The attack rules of a swap are judged on the board after it: an Active N's Zekrom counts as Benched for Night Joker (every deck) | `moves.ts` `wantedSwap` | +0.2 ± 0.1 | yes, `zoro-chains-past-zekrom` |
+| The Energy goes on a Benched Zorua when the Active one falls next turn * | `bot.ts` | Excadrill 0.0 ± 1.1, Lucario +0.9 ± 1.6, Festival Lead +0.6 ± 1.1, Honchkrow −0.9 ± 1.6 | no |
+| `hitLine` (the attack line without a Knock Out) for this plan | `koPlan.ts` | Excadrill +1.9 ± 1.5, Lucario −1.3 ± 0.8, Garchomp −1.5 ± 2.4, no play changed in the others | no |
+| Munkidori's Energy only once a Zoroark ex has its 2 * | `strategy/nZoroark.ts` | Excadrill −1.3 ± 1.3, Lucario −0.9 ± 0.5, Garchomp +0.9 ± 0.7, no play changed in the others | no |
+| Secret Box takes Ultra Ball with a Zorua out and no Zoroark ex * | `strategy/nZoroark.ts` | 0.0 (4 plays) | no |
+
+The five kept together, one paired 300-game batch per opponent (seed 1000, no look-ahead, both sides on commit 0e51222):
+
+| Matchup | Before | After | Diff (300 paired) | won→lost / lost→won |
+|---|---|---|---|---|
+| vs Mega Excadrill | 26.0 | 26.7 | +0.7 ± 0.9 | 3 / 5 |
+| vs Mega Lucario | 25.0 | 25.0 | 0.0 ± 1.3 | 8 / 8 |
+| vs Festival Lead (before its own tuning in 26d2597) | 30.3 | 30.3 | 0.0 ± 0.9 | 4 / 4 |
+| vs Rocket's Honchkrow | 36.3 | 38.3 | +2.0 ± 1.4 | 6 / 12 |
+| vs Cynthia's Garchomp | 25.7 | 28.3 | +2.7 ± 0.9 (better) | 0 / 8 |
+
+On top of 26d2597 the other 18 decks with a plan play move for move as before (40 games each vs Mega Lucario), so the two
+shared rules reach only this deck there. The Festival Lead tuning changed the turn's Energy in 6 of this deck's 160 games
+vs the other four (40 each, same win rates), so the table above is close to, not exactly, how it plays now.
+
+Read, not a misplay: a Thunder-locked Zoroark ex paying 2 Energy to hide behind a 1-Prize Pokémon from Rocket Feathers
+(`hideDamaged`). It would fall with that Energy and give up 2 Prizes. What is missing in those turns is a second Zoroark
+ex with 2 Energy. Still open: turn-2 Night Joker is mostly decided by the opening hand; in the 40 games against
+Mega Lucario it won none going second.

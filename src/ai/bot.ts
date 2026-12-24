@@ -1699,6 +1699,16 @@ function evolvedNextTurn(state: GameState, me: PlayerId, plan: DeckStrategy, ind
   return nextAttacks(evolved, me, plan, index).length > 0 ? evolved : state;
 }
 
+/** A main attacker one Energy short, that Energy in hand or still to draw (`promoteNearlyReady`). */
+function nearlyReady(state: GameState, me: PlayerId, plan: DeckStrategy, index: number): boolean {
+  if (!plan.promoteNearlyReady || !holds(state, me, plan, plan.promoteNearlyReady)) return false;
+  if (nextAttacks(state, me, plan, index).length > 0) return true;
+  const pokemon = state.players[me].bench[index];
+  return (pokemon.card.attacks ?? []).some(
+    (attack) => shortfall(energyOn(state, pokemon), attackCostOf(state, pokemon, attack)) === 1,
+  );
+}
+
 /**
  * Pick the Benched Pokemon to promote: one that can attack, then more Energy and HP. With a plan, of those
  * that take the most Prizes the one that gives up the fewest if it falls: the dear main attacker is held back
@@ -1766,8 +1776,9 @@ function promotionScore(now: GameState, me: PlayerId, index: number): number {
   const charged =
     !ready &&
     rank === 0 &&
-    (!!plan.promoteUnreadyMain || state !== now) &&
-    nextAttacks(state, me, plan, index).length > 0;
+    (((!!plan.promoteUnreadyMain || state !== now) &&
+      nextAttacks(state, me, plan, index).length > 0) ||
+      nearlyReady(state, me, plan, index));
   const bonus =
     ready && rank === 0
       ? 100000
@@ -2618,6 +2629,7 @@ function playableTrainers(
     if (emptyProton(state, me, plan, id)) return false;
     if (costsKnockOut(state, me, id)) return false;
     if (costsTarget(state, me, id)) return false;
+    if (emptiesDeck(state, me, id)) return false;
     return (
       trainerKind(CARD_DB[id]) === 'Stadium' ||
       (CARD_DB[id].name in TRAINER_EFFECTS &&
@@ -2664,6 +2676,21 @@ function arianaPlanned(state: GameState, me: PlayerId, plan: DeckStrategy | null
     ariana &&
     trainerOrder(state, me, plan, false).find((id) => CARD_DB[id].subtypes?.includes('Supporter'));
   return supporter === ariana ? ariana : null;
+}
+
+/**
+ * A Trainer that leaves no card in our deck: the next turn's draw loses the game. (N Zoroark vs Rocket's Honchkrow seed
+ * 1029, turn 14: Lillie's Determination drew the last cards, 1 Prize from winning.)
+ */
+function emptiesDeck(state: GameState, me: PlayerId, cardId: string): boolean {
+  const { deck, hand } = state.players[me];
+  if (!deck.length || deck.length + hand.length > 8) return false;
+  // (Its own rule, which also sees Rocket Feathers win off the last cards: `drainsDeck`.)
+  if (planFor(state, me)?.deck === "Rocket's Honchkrow") return false;
+  const next = applyAction(state, { type: 'UseTrainer', player: me, cardId });
+  if (next === state || next.players[me].deck.length > 0) return false;
+  // (Every card is in hand then: drawn anyway when they win the game this turn.)
+  return (bestLine(next, me)?.prizes ?? 0) < next.players[me].prizes.length;
 }
 
 /** Whether this move is an Ability that draws for a discard from the hand (Trade). */
