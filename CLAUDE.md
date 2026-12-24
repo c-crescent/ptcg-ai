@@ -63,6 +63,7 @@ Agents do the rest: adding switches, keeping their comments accurate, reading re
 
 ## Docs
 
+- `docs/roadmap.md`: the features the owner wants next, in order.
 - `docs/ai/n-zoroark-alt.md`: a second N Zoroark plan, off by default (`zoroAltPlan`), and what was tried for it.
 - `docs/effects-cookbook.md`: how to add an effect with the existing pieces.
 - `docs/missing-effects-checklist.md`: the cards still without code, by group (generated; none left as of 2026-12-22).
