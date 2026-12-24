@@ -1,13 +1,12 @@
 import { useRef, useState } from 'react';
-import { useGameStore } from '../store/gameStore';
 import { buildTimeline, parseReplay, type ReplayTimeline } from '../ui/replaySession';
+import { watch } from '../history/watch';
 import type { PlayerId } from '../engine/types';
 
 const HEADING = 'text-[11px] font-bold uppercase tracking-[0.2em]';
 
-/** Replay screen: feed it an exported game log, choose the side to watch from, and open it on the board. */
+/** The history screen's log tab: feed it an exported game log, choose the side to watch from, and open it on the board. */
 export function ReplayView() {
-  const startReplay = useGameStore((s) => s.startReplay);
   const [text, setText] = useState('');
   const [side, setSide] = useState<PlayerId>('player');
   const [error, setError] = useState<string | null>(null);
@@ -35,15 +34,11 @@ export function ReplayView() {
   const last = timeline ? timeline.states[timeline.states.length - 1] : null;
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-5">
-      <header>
-        <div className="ui-eyebrow text-amber-300">Replay</div>
-        <h1 className="text-xl font-bold text-slate-100">Watch a recorded game</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Paste a log exported from the board (its <code>Replay:</code> line holds the game), or choose the file. The
-          game is rebuilt from its seed and actions, and you can step through it by turn or by action.
-        </p>
-      </header>
+    <div className="flex max-w-2xl flex-col gap-5">
+      <p className="text-sm text-slate-400">
+        Paste a log exported from the board (its <code>Replay:</code> line holds the game), or choose the file. The
+        game is rebuilt from its seed and actions, and you can step through it by turn or by action.
+      </p>
 
       <section className="flex flex-col gap-2">
         <h2 className={`${HEADING} text-slate-400`}>Game log</h2>
@@ -105,7 +100,7 @@ export function ReplayView() {
             ))}
           </div>
           <div>
-            <button type="button" className="ui-btn-primary" onClick={() => startReplay(timeline, side)}>
+            <button type="button" className="ui-btn-primary" onClick={() => watch(timeline, side)}>
               Start replay
             </button>
           </div>

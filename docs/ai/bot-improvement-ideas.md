@@ -20,8 +20,8 @@ ideas were cut down to what is still worth knowing; their full text is in git hi
   (105 pairings) takes 6–7 minutes. Run once per commit (owner-run) into a tracked matrix, it shows when a shared-code fix for
   one deck costs another. `tournament-standings.md` has 100 bot tournaments from 2026-12-22 (win rates, no matchup matrix).
 - **15. Compare with human play.** "How often the bot plays the human's move" is a low-noise metric that points straight at
-  disagreements. Finished games aren't saved; the only way out is the manual log export with its `Replay:` line
-  (`exportLogText` in `src/ui/historyLog.ts`). Save finished games in the browser (IndexedDB) with an "export all", and add a
+  disagreements. Finished games are saved in the browser since 2026-12-24, and the History screen exports them all to one file
+  (`src/history/`, each game with its `replay`). Still open: read that file in the tuning scripts, and add a
   "bot misplayed here" button on a log line that copies a puzzle stub (replay and move index).
 - **6. Sequential testing (SPRT, as in fishtest).** Stop a batch once the result is clearly better or worse than ±X points.
   `screen.mjs` already stops early when a change is likely worse; doing it in both directions and for every switch usually

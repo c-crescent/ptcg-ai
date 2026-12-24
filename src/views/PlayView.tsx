@@ -298,6 +298,8 @@ export function PlayView() {
                 selectedBotDeck.cards,
                 selectedBotDeck.name,
                 tab === 'mine' ? undefined : selectedPlayerDeck.name,
+                undefined,
+                tab === 'mine' ? selectedPlayerDeck.name : undefined,
               );
             }}
             disabled={

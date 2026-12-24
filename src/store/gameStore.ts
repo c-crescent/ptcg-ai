@@ -12,7 +12,7 @@ import { CARD_DB } from '../cards/data';
 import type { GameState, PlayerId } from '../engine/types';
 import { viewFrom, type ReplayTimeline } from '../ui/replaySession';
 
-export type View = 'play' | 'decks' | 'board' | 'replay' | 'tournament';
+export type View = 'play' | 'decks' | 'board' | 'history' | 'tournament';
 
 export const MAX_DECK_SIZE = 60;
 export const MAX_COPIES = 4;
@@ -78,7 +78,14 @@ interface GameStore {
   decksNotSaved: boolean;
   dismissDecksNotSaved: () => void;
   /** The decks of the current battle, kept so a tiebreaker game can use the same ones. */
-  battleDecks: { player: string[]; bot: string[]; botName?: string; playerName?: string } | null;
+  battleDecks: {
+    player: string[];
+    bot: string[];
+    botName?: string;
+    playerName?: string;
+    /** The player's own deck's name: only the match history uses it (the log, replay and bot get `playerName`). */
+    savedDeckName?: string;
+  } | null;
   currentDeckId: string | null;
   setView: (view: View) => void;
   setDeckName: (name: string) => void;
@@ -91,8 +98,9 @@ interface GameStore {
   startGame: () => void;
   /** `botName` is the opponent deck's, so the bot knows its strategy. */
   /** `playerName` is set when the player borrows a bot deck, so the log and replay name it. */
+  /** `savedDeckName`: the name of the player's own deck, for the match history. */
   /** `firstChooser`: who chooses who goes first in place of the coin flip (the loser of a match's previous game). */
-  startBattle: (playerCards: string[], botCards: string[], botName?: string, playerName?: string, firstChooser?: PlayerId) => void;
+  startBattle: (playerCards: string[], botCards: string[], botName?: string, playerName?: string, firstChooser?: PlayerId, savedDeckName?: string) => void;
   /** Both players won at once: play a new game where the first Prize taken wins (rulebook p.21). */
   startTiebreaker: () => void;
   /** Start a new game with the same two decks (from the board's menu). */
@@ -454,7 +462,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     setReplayPlaying: (on) => set({ replayPlaying: on }),
 
     exitReplay: () => {
-      set({ replaySession: null, replayPlaying: false, logOpen: false, view: 'replay' });
+      set({ replaySession: null, replayPlaying: false, logOpen: false, view: 'history' });
     },
 
     setDeckName: (name) => set({ deckName: name }),
@@ -478,7 +486,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
-    startBattle: (playerCards, botCards, botName, playerName, firstChooser) => {
+    startBattle: (playerCards, botCards, botName, playerName, firstChooser, savedDeckName) => {
       gameGeneration += 1;
       resetAnimationQueue();
       set({
@@ -490,7 +498,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           deckNames: { player: playerName, bot: botName },
           ...(firstChooser ? { firstChooser } : {}),
         }),
-        battleDecks: { player: playerCards, bot: botCards, botName, playerName },
+        battleDecks: { player: playerCards, bot: botCards, botName, playerName, savedDeckName },
         view: 'board',
         busy: false,
       });
@@ -498,7 +506,9 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     playAgain: () => {
       const decks = get().battleDecks;
-      if (decks) get().startBattle(decks.player, decks.bot, decks.botName, decks.playerName);
+      if (decks) {
+        get().startBattle(decks.player, decks.bot, decks.botName, decks.playerName, undefined, decks.savedDeckName);
+      }
     },
 
     startTiebreaker: () => {

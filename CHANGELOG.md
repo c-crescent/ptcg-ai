@@ -6,6 +6,9 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### New
 
+- **Match history.** Every game you play is kept in your browser, with your win rates by deck, by matchup and by going first or
+  second. Watch any of them as a replay, or export them all to a file and import it on another device. It is on the History
+  screen, which replaces Replay; exported logs still open there, under From a log.
 - **Tournament.** Take your deck into an 8-player knockout bracket against bot decks that have a game plan of their own.
   Matches are a single game or best of 3, and the other matches are played alongside yours. In a best of 3, the loser of the
   last game chooses who goes first in the next.
