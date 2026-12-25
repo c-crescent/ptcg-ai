@@ -86,5 +86,9 @@ Brock's Scouting, Metallic Signal or Metal Maker finding nothing (nothing lost);
 against Dragapult (game 5, turn 10: 70 HP survives 60). Energy on an Active that falls next turn is an old idea, see
 `shared-switches.md`.
 
+Every-deck check (20 games each against Mega Lucario, seed 1000): 37 of 380 games changed, 12 of them of this deck; 21 changed turns better,
+16 equal, none worse. Small and left open: game 17, turn 10, Energy Recycler puts 5 Energy back with Mega Excadrill ex already charged and
+one Prize to find, which thins out the draws (-8 ± 8 in playouts).
+
 Open, with the owner: which evolution Metallic Signal takes first when Mega Excadrill ex would attack this turn; extra cards taken into
 the hand against Resentful Refrain; spreading Metal Maker's Energy so that a retreat can be paid.
