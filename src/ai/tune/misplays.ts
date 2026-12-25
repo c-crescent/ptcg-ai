@@ -25,6 +25,7 @@ import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
 import { deadFind, evolvedAway } from './lostValue';
 import { hardest, lockedForNothing, mutedAbility, twinEnergy, twinSupporter, uncurtained } from './idleMoves';
 import { danceLeft, slowPromotion } from './idleTurns';
+import { aceSpecPaid, fetchMissed, lesserGust, nothingHeld } from './lesserPicks';
 import { createInitialState } from '../../engine/actions';
 
 /**
@@ -170,6 +171,20 @@ export const KINDS = {
     weight: 3,
     about:
       'after a Knock Out, promoted a Pokemon with no attack for 50 or more and a retreat to pay, while another on the Bench Knocked Out their Active with its Energy and one from the hand, and took no Prize next turn',
+  },
+  lesserGust: {
+    weight: 3,
+    about:
+      'brought up and Knocked Out a Pokemon with a gust, and left one as easy to Knock Out that had 2 Energy more and evolves into a big one',
+  },
+  fetchMissed: {
+    weight: 2,
+    about:
+      "ended the turn with 2 cards or fewer and no Supporter in hand: the turn's Energy went on the Bench, and on the Active it paid for an attack that searches or draws",
+  },
+  aceSpecPaid: {
+    weight: 2,
+    about: 'discarded an ACE SPEC card as a cost with another Item, Tool or Stadium in hand',
   },
 } as const;
 
@@ -407,7 +422,16 @@ export function scanGame(
   } | null = null;
   // A gust played this turn: flagged when the turn passes with no Prize taken.
   let gust: { at: Omit<Flag, 'kind' | 'detail'>; card: string; prizes: number } | null = null;
+  // The Pokemon a gust brought up in place of a better one (see `lesserGust`), and the attack the turn's Energy missed.
+  let lesser: { flag: Flag; id: string } | null = null;
+  let fetch: { move: number; attack: string } | null = null;
   const settleGust = () => {
+    if (lesser && state.phase !== 'game-over') {
+      const { id, flag: found } = lesser;
+      const foe = opponentOf(found.player);
+      if (!inPlayOf(state, foe).some((x) => x.instanceId === id)) flags.push(found);
+    }
+    lesser = null;
     if (gust && prizesTaken(state, gust.at.player) === gust.prizes)
       flags.push({ kind: 'gustNoPrize', detail: gust.card, ...gust.at });
     gust = null;
@@ -483,6 +507,7 @@ export function scanGame(
       settleMover();
       settleIdles(null);
       energised = null;
+      fetch = null;
       attacker = null;
       settleGust();
       settleEvolved();
@@ -562,6 +587,9 @@ export function scanGame(
             `${best.name} takes ${best.prizes}; played ${what} (${played.prizes})`,
           );
       }
+      const fetching = fetch as { move: number; attack: string } | null;
+      if (action.type === 'EndTurn' && fetching && nothingHeld(state, p))
+        flag('fetchMissed', fetching.move, p, fetching.attack);
       if (action.type === 'EndTurn' && attacks.length && !(best && best.prizes > 0))
         flag('passWithAttack', m, p, `could use ${attacks.map((a) => a.name).join(', ')}`);
       const left: PokemonInPlay | null | undefined =
@@ -752,6 +780,25 @@ export function scanGame(
           move: m,
           detail: `${CARD_DB[took].name}, with ${CARD_DB[other].name} in hand`,
         });
+    }
+    if (mine && action.type === 'AttachEnergy') {
+      const attack = fetchMissed(state, p, action);
+      if (attack) fetch = { move: m, attack };
+    }
+    if (mine && action.type === 'ResolveChoice') {
+      const found = lesserGust(state, p, action.picks);
+      if (found)
+        lesser = {
+          flag: {
+            kind: 'lesserGust',
+            move: m,
+            turnStart,
+            turn: state.turnNumber,
+            player: p,
+            detail: found.detail,
+          },
+          id: found.id,
+        };
     }
     if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('gust'))
       gust ??= {
@@ -991,6 +1038,8 @@ export function scanGame(
       if (moved && moved.energyCards.length < was) paidRetreat = { move: m, id: moved.instanceId };
     }
     if (mine && action.type === 'ResolveChoice') {
+      const ace = aceSpecPaid(before, p, handToDiscard(before, state, p));
+      if (ace) flag('aceSpecPaid', m, p, ace);
       for (const card of handToDiscard(before, state, p)) {
         paid.push(card);
         const start = bought;

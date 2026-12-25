@@ -1,6 +1,6 @@
 import { abilityUnavailableReason } from '../engine/abilities';
 import { isBasicEnergy } from '../engine/helpers';
-import { headsetPicks } from './rocket';
+import { headsetChoice } from './rocket';
 import { cloneState } from '../engine/clone';
 import { abilityKind } from './abilityKind';
 import { CARD_DB } from '../cards/data';
@@ -1222,7 +1222,7 @@ export function planPicks(
     if (scored.length > 0) return [scored[0].index];
   }
   if (choice.handler === 'recoverToHand' && choice.source === 'Miracle Headset') {
-    return headsetPicks(choice);
+    return headsetChoice(state, me, choice);
   }
   if (choice.handler === 'discardToHand') return recoverPicks(state, me, plan, choice);
   if (choice.handler === 'adrenaTarget') return adrenaPick(state, me, plan, choice);

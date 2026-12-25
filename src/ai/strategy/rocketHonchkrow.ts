@@ -214,6 +214,14 @@ export const rocketHonchkrow: DeckStrategy = {
   ],
   priorities: {
     setupActive: [{ card: MURKROW }, { card: PORYGON }, { card: ARTICUNO }],
+    // Never paid for an Ultra Ball: 2 Supporters back (120 damage), and the Ariana about to draw (misplay review, 2026-12-25).
+    keep: [
+      { card: 'Miracle Headset' },
+      {
+        card: ARIANA,
+        when: { all: [{ supporterPlayed: false }, { count: ARIANA, in: 'hand', max: 1 }] },
+      },
+    ],
     // Highest Prizes first.
     target: [{ card: { ex: true } }],
     search: [
@@ -224,7 +232,8 @@ export const rocketHonchkrow: DeckStrategy = {
         when: { all: [veilWanted, none(ARTICUNO, 'play')] },
       },
       { card: MURKROW, first: true, from: [PROTON] },
-      // Transceiver: Proton to set up, Giovanni to free a stuck Porygon / Articuno, else Ariana.
+      // Transceiver: Proton to set up, Giovanni to free a stuck Porygon / Articuno, else Ariana. (A Porygon2 with the Energy
+      // to attack isn't stuck: Mega Lucario seed 180006, turn 11.)
       {
         card: PROTON,
         first: true,
@@ -240,7 +249,12 @@ export const rocketHonchkrow: DeckStrategy = {
         card: GIOVANNI,
         first: true,
         from: [TRANSCEIVER],
-        when: { count: [PORYGON, PORYGON2, ARTICUNO], in: 'active' },
+        when: {
+          any: [
+            { count: [PORYGON, ARTICUNO], in: 'active' },
+            { all: [{ count: PORYGON2, in: 'active' }, { canAttack: false }] },
+          ],
+        },
       },
       { card: ARIANA, from: [TRANSCEIVER] },
       { card: GIOVANNI, from: [TRANSCEIVER] },

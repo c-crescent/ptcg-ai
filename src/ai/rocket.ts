@@ -1,7 +1,8 @@
-import { CARD_DB } from '../cards/data';
+import { CARD_DB, CARD_LIST } from '../cards/data';
 import { applyAction, canPlayTrainer, other, type Action } from '../engine/actions';
 import { stadiumEffectUnavailableReason } from '../engine/abilities';
 import { energyOn, retreatCostOf } from '../engine/passives';
+import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
 import { holds } from './conditions';
 import { searchChoices } from '../engine/search';
@@ -75,22 +76,47 @@ const giovanniInHand = (state: GameState, me: PlayerId) =>
     (id) => CARD_DB[id].name === GIOVANNI && canPlayTrainer(state, me, id),
   );
 
-/** Miracle Headset played to take Giovanni back from the discard pile, or null. */
-function headsetGiovanni(state: GameState, me: PlayerId): Reached | null {
+/** The ways to play Miracle Headset for the Giovanni in the discard pile: with a second Supporter, and alone. */
+function headsetGiovanni(state: GameState, me: PlayerId): Reached[] {
   const { hand, discard } = state.players[me];
   const cardId = hand.find((id) => CARD_DB[id].name === 'Miracle Headset');
-  if (!cardId || !discard.some((id) => CARD_DB[id].name === GIOVANNI)) return null;
+  if (!cardId || !discard.some((id) => CARD_DB[id].name === GIOVANNI)) return [];
   const play: Action = { type: 'UseTrainer', player: me, cardId };
   const asked = after(state, play);
-  if (!asked) return null;
-  if (!asked.pendingChoice) return { state: asked, steps: [play] };
-  const pick: Action = {
-    type: 'ResolveChoice',
-    player: me,
-    picks: headsetPicks(asked.pendingChoice),
-  };
-  const next = after(asked, pick);
-  return next && { state: next, steps: [play, pick] };
+  if (!asked) return [];
+  const choice = asked.pendingChoice;
+  if (!choice) return [{ state: asked, steps: [play] }];
+  return headsetSets(asked, me, choice).flatMap((picks) => {
+    const pick: Action = { type: 'ResolveChoice', player: me, picks };
+    const next = after(asked, pick);
+    return next ? [{ state: next, steps: [play, pick] }] : [];
+  });
+}
+
+/**
+ * What Miracle Headset may take: the usual 2, or with a Porygon2 in play Giovanni alone. Every Supporter left in the
+ * discard pile is 20 more for R Command (Dragapult seed 180006, turn 13: 300 of the 320 that won).
+ */
+function headsetSets(state: GameState, me: PlayerId, choice: PendingChoice): number[][] {
+  const usual = headsetPicks(choice);
+  const { active, bench } = state.players[me];
+  if (![active, ...bench].some((p) => p?.card.name === PORYGON2)) return [usual];
+  const alone = choice.options.findIndex(
+    (o) => o.kind === 'discard' && CARD_DB[o.cardId]?.name === GIOVANNI,
+  );
+  return alone < 0 || choice.min > 1 ? [usual] : [usual, [alone]];
+}
+
+/** Miracle Headset's picks: those with the best Knock Out, the usual 2 when it makes no difference. */
+export function headsetChoice(state: GameState, me: PlayerId, choice: PendingChoice): number[] {
+  const sets = headsetSets(state, me, choice);
+  if (sets.length === 1) return sets[0];
+  const asked = { ...state, pendingChoice: choice };
+  const values = sets.map((picks) => {
+    const next = after(asked, { type: 'ResolveChoice', player: me, picks });
+    return next ? worth(next, me) : 0;
+  });
+  return sets[values.indexOf(Math.max(...values))];
 }
 
 /**
@@ -103,14 +129,19 @@ export function giovanniPlays(state: GameState, me: PlayerId): (Reached & { gust
   // (Cheap checks first: this is asked of every position the Knock Out search tries.)
   if (turnFlags.supporterPlayed || players[me].bench.length === 0) return [];
   if (players[other(me)].bench.length === 0) return [];
-  const base = giovanniInHand(state, me)
-    ? { state, steps: [] }
-    : (transceive(state, me, (name) => name === GIOVANNI) ?? headsetGiovanni(state, me));
-  if (!base || !giovanniInHand(base.state, me)) return [];
-  const full = reload(base, me);
-  return [base, ...(full.steps.length > base.steps.length ? [full] : [])].flatMap((from) =>
-    switched(from, me),
-  );
+  const fetched = transceive(state, me, (name) => name === GIOVANNI);
+  const bases: Reached[] = giovanniInHand(state, me)
+    ? [{ state, steps: [] }]
+    : fetched
+      ? [fetched]
+      : headsetGiovanni(state, me);
+  return bases
+    .filter((base) => giovanniInHand(base.state, me))
+    .flatMap((base) => {
+      const full = reload(base, me);
+      return [base, ...(full.steps.length > base.steps.length ? [full] : [])];
+    })
+    .flatMap((from) => switched(from, me));
 }
 
 function switched(from: Reached, me: PlayerId): (Reached & { gusted: number })[] {
@@ -434,7 +465,7 @@ export function giovanniChoice(state: GameState, me: PlayerId, choice: PendingCh
         }),
       );
     }
-    return worth(at, me);
+    return worth(at, me) || (winsWithDraw(at, me) ? 0.3 : 0);
   };
   const scores = choice.options.map((option, index) => {
     const next = after(state, { type: 'ResolveChoice', player: me, picks: [index] });
@@ -452,7 +483,98 @@ export function giovanniChoice(state: GameState, me: PlayerId, choice: PendingCh
         : -threatening(state, other(me), pokemon);
     return (next ? value(next) : 0) * 10000 + tie;
   });
-  return { type: 'ResolveChoice', player: me, picks: [scores.indexOf(Math.max(...scores))] };
+  const best = scores.indexOf(Math.max(...scores));
+  return { type: 'ResolveChoice', player: me, picks: [dearest(state, me, choice, scores, best)] };
+}
+
+/**
+ * Between gusts with a Knock Out for as many Prizes and no more Supporters, the Pokemon they need most: a Riolu with 2
+ * Energy, the next Mega Lucario ex, was left on the Bench for a Makuhita with none (Mega Lucario seed 180000, turn 9).
+ */
+function dearest(
+  state: GameState,
+  me: PlayerId,
+  choice: PendingChoice,
+  scores: number[],
+  best: number,
+): number {
+  const target = (index: number): PokemonInPlay | undefined => {
+    const option = choice.options[index];
+    return option.kind === 'pokemon' && option.owner !== me && typeof option.slot === 'number'
+      ? state.players[option.owner].bench[option.slot]
+      : undefined;
+  };
+  const prizes = (index: number) => Math.round(scores[index] / 10000);
+  const current = target(best);
+  // (Without a Knock Out it is the one least able to hurt us that comes up.)
+  if (!current || prizes(best) < 1) return best;
+  const hits = (pokemon: PokemonInPlay) => {
+    if (state.players[me].active?.card.name !== HONCHKROW) return 0;
+    const weak = pokemon.card.weakness === 'Darkness' ? 2 : 1;
+    return Math.ceil(remainingHp(pokemon, state) / (60 * weak));
+  };
+  // (A Drakloak is worth more to them than a Munkidori with one Energy.)
+  const matters = (pokemon: PokemonInPlay) =>
+    energyOn(state, pokemon).length + (growsBig(pokemon.card.name) ? 2 : 0);
+  let chosen = best;
+  choice.options.forEach((_, index) => {
+    const pokemon = target(index);
+    if (!pokemon || prizes(index) !== prizes(best) || hits(pokemon) > hits(current)) return;
+    if (matters(pokemon) > matters(target(chosen)!)) chosen = index;
+  });
+  return chosen;
+}
+
+/** Whether this Pokemon is on its way to one worth 2 Prizes or more (Riolu, Dreepy). */
+const growsBig = (name: string): boolean =>
+  CARD_LIST.some((c) => c.evolvesFrom === name && ((c.prizeValue ?? 1) > 1 || growsBig(c.name)));
+
+/** The Factory's 2 cards are still to be drawn, and an Energy or a Brave Bangle among them would win this turn. */
+function winsWithDraw(state: GameState, me: PlayerId): boolean {
+  if (planFor(state, me)?.deck !== "Rocket's Honchkrow") return false;
+  if (state.players[me].deck.length < 2 || !after(state, { type: 'UseStadium', player: me }))
+    return false;
+  return DRAWN_TO_WIN.some((name) => withDrawn(state, me, name, (at) => worth(at, me) >= 10));
+}
+
+const DRAWN_TO_WIN = ['Ignition Energy', "Team Rocket's Energy", 'Brave Bangle'];
+
+/** Whether `test` holds with this card of the deck in hand. */
+function withDrawn(
+  state: GameState,
+  me: PlayerId,
+  name: string,
+  test: (at: GameState) => boolean,
+): boolean {
+  const side = state.players[me];
+  const cardId = side.deck.find((id) => CARD_DB[id].name === name);
+  if (!cardId) return false;
+  const lucky = { ...side, hand: [...side.hand, cardId] };
+  return test({ ...state, players: { ...state.players, [me]: lucky } });
+}
+
+/**
+ * No Knock Out now, but Giovanni's switches and one Energy or Bangle from the Factory's draw would win the game: he goes
+ * before any other Supporter for those 2 cards (Dragapult seed 180002, turn 13: 1 Prize left, a Proton that found nothing
+ * was played, and the draw brought the Ignition Energy). Ariana and Archer draw more, so they go first.
+ */
+export function winningDraw(state: GameState, me: PlayerId): Action | null {
+  if (planFor(state, me)?.deck !== "Rocket's Honchkrow") return null;
+  if (state.phase !== 'main' || state.turn !== me || state.players[me].deck.length < 2) return null;
+  const cardId = giovanniInHand(state, me);
+  if (!cardId || !factoryDraws(state, me) || worth(state, me) > 0) return null;
+  const playable = (name: string) =>
+    state.players[me].hand.some((id) => CARD_DB[id].name === name && canPlayTrainer(state, me, id));
+  if (playable(ARIANA) || playable("Team Rocket's Archer")) return null;
+  const factory = state.players[me].hand.find((id) => CARD_DB[id].name === FACTORY);
+  if (!state.stadium || CARD_DB[state.stadium].name !== FACTORY) {
+    const down = factory && after(state, { type: 'UseTrainer', player: me, cardId: factory });
+    return down && winningDraw(down, me)
+      ? { type: 'UseTrainer', player: me, cardId: factory }
+      : null;
+  }
+  const wins = DRAWN_TO_WIN.some((name) => withDrawn(state, me, name, (at) => worth(at, me) >= 10));
+  return wins ? { type: 'UseTrainer', player: me, cardId } : null;
 }
 
 /** Repelling Veil already keeps Alakazam's damage counters off this Basic: it may stay as a wall. */
@@ -542,6 +664,27 @@ export function benchedEnergy(state: GameState, me: PlayerId): Action | null {
   const deceits =
     !!charged && usableAttacks(charged, me).some((entry) => entry.attack.name === 'Deceit');
   return deceits ? null : { type: 'AttachEnergy', player: me, cardId, target };
+}
+
+/**
+ * No Supporter in hand and no card that finds one: Team Rocket's Energy goes on the Active Murkrow, whose Deceit fetches
+ * next turn's. It went on a Benched Honchkrow and the turn passed (Starmie Froslass seed 180003, turn 8).
+ */
+export function deceitEnergy(state: GameState, me: PlayerId): Action | null {
+  if (planFor(state, me)?.deck !== "Rocket's Honchkrow" || state.turnFlags.energyAttached) return null;
+  const { active, hand, deck } = state.players[me];
+  if (active?.card.name !== MURKROW || active.energyCards.length > 0) return null;
+  const finds = (id: string) =>
+    !!CARD_DB[id].subtypes?.includes('Supporter') || waitsForAriana(id) || CARD_DB[id].name === 'Miracle Headset';
+  if (hand.some(finds) || !deck.some(isAmmo)) return null;
+  const cardId = hand.find((id) => CARD_DB[id].name === "Team Rocket's Energy");
+  const attach: Action | null = cardId
+    ? { type: 'AttachEnergy', player: me, cardId, target: 'active' }
+    : null;
+  const charged = attach && after(state, attach);
+  return charged && usableAttacks(charged, me).some((entry) => entry.attack.name === 'Deceit')
+    ? attach
+    : null;
 }
 
 /** Miracle Headset takes 2: Ariana (to draw) and Giovanni first, though any is ammunition. */

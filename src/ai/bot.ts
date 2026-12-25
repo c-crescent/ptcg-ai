@@ -21,6 +21,8 @@ import {
   factoryDraws,
   waitsForAriana,
   benchedEnergy,
+  deceitEnergy,
+  winningDraw,
   porygonFinish,
   porygonPick,
   porygonRecover,
@@ -4145,6 +4147,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const finish = porygonFinish(state, me);
   if (finish) return because('Porygon finish (porygonFinish)', finish);
 
+  const hopeful = winningDraw(state, me);
+  if (hopeful) return because('Giovanni, and the Factory may draw the win (winningDraw)', hopeful);
+
   const krow = krowFinish(state, me);
   if (krow) return because('Honchkrow by Petrel and Poke Pad (krowFinish)', krow);
 
@@ -4535,6 +4540,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
         target: 'active',
       } as Action);
     }
+    const deceit = deceitEnergy(state, me);
+    if (deceit) return tagged('Energy for Deceit, no Supporter in hand (deceitEnergy)', deceit);
     const safe = benchedEnergy(state, me);
     if (safe) return tagged('Energy to the Bench, safe (benchedEnergy)', safe);
     const toAttacker = plan
