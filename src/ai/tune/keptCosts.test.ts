@@ -30,6 +30,9 @@ function table(active: string, hand: string[]): GameState {
     'player',
     makeMon(named('Mega Lucario ex'), { energyCards: [FIGHTING, FIGHTING] }),
   );
+  state = withBench(state, 'player', [
+    makeMon(named('Mega Lucario ex'), { energyCards: [FIGHTING, FIGHTING] }),
+  ]);
   return withHand(state, 'bot', hand.map(id));
 }
 
@@ -42,6 +45,12 @@ describe('misplay checks: costs the turn could have kept', () => {
     expect(
       freeSearchPaid(start, withHand(start, 'bot', []), 'bot', ['Buddy-Buddy Poffin']),
     ).toBeNull();
+    const full = withBench(
+      left,
+      'bot',
+      [1, 2, 3].map(() => makeMon(named('Dunsparce'))),
+    );
+    expect(freeSearchPaid(start, full, 'bot', ['Buddy-Buddy Poffin'])).toBeNull();
   });
 
   it('sees a Basic benched into Risky Ruins with a Battle Cage in hand', () => {

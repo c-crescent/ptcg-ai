@@ -70,6 +70,17 @@ const FIRST_ROTOM: Preference = {
   },
 };
 
+/**
+ * Dudunsparce ex waits for 3 opposing ex (`holdBenchEvolution`), so a search takes it last: Hilda took it over the second
+ * Mega Froslass ex, with two Snorunt in play (Mega Lucario seed 1002, turn 3).
+ */
+const EX_LAST: Preference = {
+  card: 'Dudunsparce ex',
+  from: ['Hilda', 'Ultra Ball'],
+  upTo: 0,
+  when: { count: { ex: true }, in: 'play', of: 'opponent', max: 2 },
+};
+
 /** No attack this turn, the turn's Energy from the hand included, or one for next to nothing (Snorunt's Chilly for 10). */
 const NO_REAL_HIT: Condition = { hitsFor: { max: 30 } };
 
@@ -143,6 +154,7 @@ const lopunnyMain: DeckStrategy = {
     promote: [{ card: LOPUNNY }, { card: FROSLASS }],
     search: [
       FIRST_ROTOM,
+      EX_LAST,
       // (A second Fan Rotom does nothing: a third Dunsparce or second Buneary instead.)
       { card: 'Fan Rotom', from: ['Fan Call'], upTo: 0 },
       // The user: Fan Call takes 1 Buneary and 2 Dunsparce.
@@ -337,6 +349,7 @@ const froslassMain: DeckStrategy = {
     promote: [{ card: FROSLASS }, { card: LOPUNNY }],
     search: [
       FIRST_ROTOM,
+      EX_LAST,
       // (A second Fan Rotom does nothing: a third Dunsparce or second Buneary instead.)
       { card: 'Fan Rotom', from: ['Fan Call'], upTo: 0 },
       { card: 'Snorunt', from: ['Fan Call'], first: true, upTo: 1 },

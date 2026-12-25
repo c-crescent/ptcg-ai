@@ -99,7 +99,13 @@ import {
   rankTargets,
   TRAINER_EFFECTS,
 } from '../engine/effects';
-import { distinctKey, firstPicks, picksFitModes, searchChoices, searchLimits } from '../engine/search';
+import {
+  distinctKey,
+  firstPicks,
+  picksFitModes,
+  searchChoices,
+  searchLimits,
+} from '../engine/search';
 import type {
   EnergyType,
   CardDef,
@@ -199,7 +205,14 @@ import {
   stuckIfEvolved,
 } from './moves';
 import { ripeningPick } from './ripening';
-import { chargeFirst, finderPick, finderStep, finderWaits, pushComing, surgeTarget } from './finderLoop';
+import {
+  chargeFirst,
+  finderPick,
+  finderStep,
+  finderWaits,
+  pushComing,
+  surgeTarget,
+} from './finderLoop';
 import {
   celebiStep,
   dawnUnderForest,
@@ -370,7 +383,9 @@ function otherScore(state: GameState, me: PlayerId, cardId: string): number {
     CARD_DB[cardId].name === 'Judge' &&
     state.players[me].prizes.length === 6 &&
     state.players[other(me)].hand.length <= 4;
-  return 200 + (trainerPriority(state, me, cardId, false) ?? 9) + (held ? 20 : 0) + (lesser ? 0.1 : 0);
+  return (
+    200 + (trainerPriority(state, me, cardId, false) ?? 9) + (held ? 20 : 0) + (lesser ? 0.1 : 0)
+  );
 }
 
 /** A search Item not worth taking: the deck holds nothing it finds, or it is dead, so it would sit in the hand. */
@@ -578,7 +593,11 @@ function searchScore(
   // A Grass for each Teal Dance still to use (an Energy in play and a card drawn, now), behind the Ogerpon and evolutions the board
   // wants first: Bug Catching Set took Celebi and Tapu Bulu with two dances waiting and no Grass (Mega Venusaur vs Starmie
   // Froslass seed 170001, turn 4).
-  if (source === 'Bug Catching Set' && card.name === 'Grass Energy' && copy < grassForDances(state, me))
+  if (
+    source === 'Bug Catching Set' &&
+    card.name === 'Grass Energy' &&
+    copy < grassForDances(state, me)
+  )
     return 3;
   // (Just behind the main attacker's next stages, with a stage of the line below in play or in hand: Mega Venusaur ex for the
   // Benched Bulbasaur, Mega Lucario seed 170003, turn 4.)
@@ -591,7 +610,8 @@ function searchScore(
   ) {
     const mine = [side.active, ...side.bench].flatMap((p) => (p ? [p.card.name] : []));
     const has = [...mine, ...side.hand.map((id) => CARD_DB[id].name)];
-    if (!mine.includes(card.name) && preEvolutions(card.name).some((name) => has.includes(name))) return 2.9;
+    if (!mine.includes(card.name) && preEvolutions(card.name).some((name) => has.includes(name)))
+      return 2.9;
   }
   if (card.supertype !== 'Pokemon') return otherScore(state, me, cardId);
   // Taken to the hand, so that playing it gets the Ability the plan needs.
@@ -676,7 +696,9 @@ function overfilled(
       ? Math.max(
           0,
           (forKnockOut.upTo ?? 1) -
-            [state.players[me].active, ...state.players[me].bench].filter((p) => p?.card.name === name).length -
+            [state.players[me].active, ...state.players[me].bench].filter(
+              (p) => p?.card.name === name,
+            ).length -
             places.filter((slot) => slot.occupant === null).length,
         )
       : 0;
@@ -726,7 +748,8 @@ function danceInstead(state: GameState, me: PlayerId, made: Action | null): Acti
 
 /** Teal Mask Ogerpon ex in play with a Teal Dance left this turn, and no Grass in hand for it. */
 const grassForDance = (state: GameState, me: PlayerId): boolean =>
-  !state.players[me].hand.some((id) => CARD_DB[id].name === 'Grass Energy') && dancesLeft(state, me) > 0;
+  !state.players[me].hand.some((id) => CARD_DB[id].name === 'Grass Energy') &&
+  dancesLeft(state, me) > 0;
 
 /**
  * How much Crispin should take this Energy among ones the plan ranks the same (0 to 9): a type an attacker in play
@@ -765,9 +788,14 @@ function savesTheGame(state: GameState, me: PlayerId, cardId: string): boolean {
   const side = state.players[me];
   const { active } = side;
   if (!active || CARD_DB[cardId].evolvesFrom !== active.card.name) return false;
-  const falls = (at: GameState) => threatTo(at, me, at.players[me].active!) >= remainingHp(at.players[me].active!, at);
-  if (prizeValue(state, active) < state.players[other(me)].prizes.length || !falls(state)) return false;
-  const held = { ...state, players: { ...state.players, [me]: { ...side, hand: [...side.hand, cardId] } } };
+  const falls = (at: GameState) =>
+    threatTo(at, me, at.players[me].active!) >= remainingHp(at.players[me].active!, at);
+  if (prizeValue(state, active) < state.players[other(me)].prizes.length || !falls(state))
+    return false;
+  const held = {
+    ...state,
+    players: { ...state.players, [me]: { ...side, hand: [...side.hand, cardId] } },
+  };
   const evolved = applyAction(held, { type: 'Evolve', player: me, cardId, target: 'active' });
   return evolved !== held && !falls(evolved);
 }
@@ -829,8 +857,7 @@ export function chooseSearchAction(
       );
     const rest = chooseSearchAction(state, me, false);
     const used = new Set(forLine.map(kind));
-    const free =
-      rest?.type === 'ResolveSearch' ? rest.picks.filter((i) => !used.has(kind(i))) : [];
+    const free = rest?.type === 'ResolveSearch' ? rest.picks.filter((i) => !used.has(kind(i))) : [];
     // (Beside the deck's last card, Gladion's Final Battle, only what the line plays out before it: Poffin, not a second
     // Festival Grounds.)
     const last = planFor(state, me)?.lastCard;
@@ -1079,14 +1106,20 @@ export function chooseSearchAction(
   };
   // (Nor when a Basic beside it wouldn't save the game: an evolution the lone Active takes now and survives with goes first. An
   // Ivysaur fell for the last Prize beside a new Ogerpon, with Mega Venusaur ex in the deck: Mega Lucario seed 170006, turn 11.)
-  const saver = basicFirst && plan ? choices.findIndex((c) => c.valid && savesTheGame(ready, me, c.cardId)) : -1;
+  const saver =
+    basicFirst && plan
+      ? choices.findIndex((c) => c.valid && savesTheGame(ready, me, c.cardId))
+      : -1;
   if (saver >= 0) toFront(saver);
-  else if (basicFirst) toFront(choices.findIndex((c) => c.valid && isBasicPokemon(CARD_DB[c.cardId])));
+  else if (basicFirst)
+    toFront(choices.findIndex((c) => c.valid && isBasicPokemon(CARD_DB[c.cardId])));
   else if (toHand && !free && plan && max === 1) toFront(tutorToPlayNow(state, me, plan, choices));
   // (The Dragapult ex for this turn's Phantom Dive before a Drakloak that draws one more: vs Mega Lopunny seed 3016,
   // turn 11, passed with a Drakloak that had Fire and Psychic.)
   if (toHand && max === 1 && plan?.keyAttack && keyAttackerFetched(state, me, plan))
-    toFront(choices.findIndex((c) => c.valid && CARD_DB[c.cardId].name === plan.keyAttack!.pokemon));
+    toFront(
+      choices.findIndex((c) => c.valid && CARD_DB[c.cardId].name === plan.keyAttack!.pokemon),
+    );
   // A search preference's `upTo`: no more of it once that many are in play, held (a search to hand) or picked.
   const capped = (cardId: string) =>
     !!plan?.priorities?.search?.some((entry) => {
@@ -1106,7 +1139,8 @@ export function chooseSearchAction(
   // spent a pick on nothing (the checks on every deck, 2026-12-24: 5 of 380 games). Not a card the plan pays with on
   // purpose (Ethan's Adventure), nor a Stadium or Tool, often the deck's only one. Nor Ultra Ball: it finds any Pokemon,
   // and Fighting Gong in its place won 201 of 300 games played on to its 213 (Mega Lucario game 14, turn 1).
-  const paid = !takeBack && search.source === 'Secret Box' ? state.players[me].discard.slice(-3) : [];
+  const paid =
+    !takeBack && search.source === 'Secret Box' ? state.players[me].discard.slice(-3) : [];
   const kindOf = (id: string) =>
     ['Item', 'Supporter'].find((kind) => CARD_DB[id].subtypes?.includes(kind));
   const sameCard = (id: string) => (other: string) => CARD_DB[other].name === CARD_DB[id].name;
@@ -1245,7 +1279,9 @@ export function chooseSearchAction(
   );
   // An attack's own search (Talon Hunt) leaves the hand small enough for the Active to live through their hand attack.
   const room =
-    plan?.playsHandDown && toHand && min === 0 && ATTACK_SEARCHES.has(search.source) ? roomInHand(state, me) : null;
+    plan?.playsHandDown && toHand && min === 0 && ATTACK_SEARCHES.has(search.source)
+      ? roomInHand(state, me)
+      : null;
   if (room !== null && room < picks.length) picks.length = room;
   return { type: 'ResolveSearch', player: me, picks };
 }
@@ -1662,7 +1698,14 @@ export function chooseChoiceAction(state: GameState, me: PlayerId, reach = true)
     patchStep(state, me) ??
     solarChoice(state, me);
   if (switching) return switching;
-  const paying = reach ? reachPay(state, me, (at) => chooseChoiceAction(at, me, false), (at) => usualPicks(at, me)) : null;
+  const paying = reach
+    ? reachPay(
+        state,
+        me,
+        (at) => chooseChoiceAction(at, me, false),
+        (at) => usualPicks(at, me),
+      )
+    : null;
   if (paying) return paying;
   const recovering = planFor(state, me);
   // Its Energy for the Pokemon readied before a draw (see readyBeforeDraw.ts), as when it was played.
@@ -1726,9 +1769,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId, reach = true)
         ? knocksOut
         : slots.findIndex(
             (slot) =>
-              slot !== null &&
-              treeSlots(state, me).includes(slot) &&
-              !treeWastes(state, me, slot),
+              slot !== null && treeSlots(state, me).includes(slot) && !treeWastes(state, me, slot),
           );
     if (index >= 0) return { type: 'ResolveChoice', player: me, picks: [index] };
   }
@@ -1940,7 +1981,8 @@ function energyToFind(state: GameState, me: PlayerId, plan: DeckStrategy): strin
   if (!held('Hilda') && !gong) return [];
   return [...new Set(deck)].filter(
     (id) =>
-      CARD_DB[id].supertype === 'Energy' && (held('Hilda') || CARD_DB[id].name === 'Fighting Energy'),
+      CARD_DB[id].supertype === 'Energy' &&
+      (held('Hilda') || CARD_DB[id].name === 'Fighting Energy'),
   );
 }
 
@@ -2244,7 +2286,9 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
     } as Action);
   const own = planFor(state, me);
   const lined =
-    own?.weighsReply || (own?.promotesForLine && state.turn !== me) ? linePromotion(state, me) : null;
+    own?.weighsReply || (own?.promotesForLine && state.turn !== me)
+      ? linePromotion(state, me)
+      : null;
   if (lined !== null)
     return because('promote for the best Knock Out line (linePromotion)', {
       type: 'Promote',
@@ -2269,7 +2313,9 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
     } as Action);
   // (Not one that can't attack next turn and whose Knock Out is the last Prizes they need, while another can go in front: a
   // bare Mega Froslass ex against 3 Prizes left. Mega Lopunny vs Mega Excadrill seed 190004, turn 8.)
-  const loses = bench.map((p, index) => !!plan && !plan.finderLoop && losesInFront(state, me, plan, p, index));
+  const loses = bench.map(
+    (p, index) => !!plan && !plan.finderLoop && losesInFront(state, me, plan, p, index),
+  );
   const spared = loses.some((lost) => !lost);
   let best = spared ? loses.indexOf(false) : 0;
   bench.forEach((_, index) => {
@@ -2319,7 +2365,12 @@ export function runBotPromotions(
 }
 
 /** A Basic the plan keeps off the Bench until it is needed (Fezandipiti ex after a Knock Out, Skarmory late). */
-export function heldBack(state: GameState, me: PlayerId, plan: DeckStrategy, card: CardDef): boolean {
+export function heldBack(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  card: CardDef,
+): boolean {
   const rule = plan.benchOnly?.find((entry) => entry.card === card.name);
   if (!rule) return false;
   return !(
@@ -2371,7 +2422,9 @@ function lastPrizesCanWait(
   if (state.players[other(me)].prizes.length > worth(cardId)) return false;
   const slots = boardSlots(plan, state, me);
   const piece = (id: string) =>
-    isBasicPokemon(CARD_DB[id]) && worth(id) < worth(cardId) && boardWant(slots, CARD_DB[id]) !== null;
+    isBasicPokemon(CARD_DB[id]) &&
+    worth(id) < worth(cardId) &&
+    boardWant(slots, CARD_DB[id]) !== null;
   return hand.some(
     (id) =>
       piece(id) ||
@@ -2434,7 +2487,9 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
           (canPlayTrainer(state, me, held) &&
             player.deck.some(
               (found) =>
-                CARD_DB[found].name !== 'Meowth ex' && isBasicPokemon(CARD_DB[found]) && canFetch(held, found),
+                CARD_DB[found].name !== 'Meowth ex' &&
+                isBasicPokemon(CARD_DB[found]) &&
+                canFetch(held, found),
             ))),
     );
   // A piece that isn't the main attacker's line waits while putting it down hands them the game (their route to their
@@ -2481,7 +2536,10 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   // and Riolu fell to Jetting Blow for the last Prizes with Shaymin in hand, a Makuhita benched in its place (Mega Lucario
   // vs Starmie Froslass seeds 150004, turn 9, and 150007, turn 8).
   const cover = allowed.find(
-    (id) => CARD_DB[id].name === 'Shaymin' && abilityNeeded(state, me, plan, 'Shaymin') && snipeFalls(state, me),
+    (id) =>
+      CARD_DB[id].name === 'Shaymin' &&
+      abilityNeeded(state, me, plan, 'Shaymin') &&
+      snipeFalls(state, me),
   );
   if (cover) return cover;
   if (wanted.length > 0) return wanted[0].id;
@@ -2539,14 +2597,18 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     // (Not with Telepathic Psychic Energy about to fill the Bench: Lillie's Clefairy ex went down beside the two Slowpokes
     // it then brought. Slowking vs Mega Lucario game 3, turn 2.)
     if (energyFillsBench(state, me, plan)) return undefined;
-    return basics
-      .filter((id) => !silenced(id) && !boxHolds(state, me, plan, CARD_DB[id].name))
-      .filter((id) => !lastPrizesCanWait(state, me, plan, id))
-      // (Not a `strict` hold: Slowking's copy targets never reach the Bench, the owner 2026-12-18.)
-      .filter((id) => !plan.benchOnly?.some((rule) => rule.strict && rule.card === CARD_DB[id].name))
-      // (The first turn's cover waits for the end of the turn: a Poffin may fill the Bench first.)
-      .filter((id) => state.turnNumber !== 1 || CARD_DB[id].name !== 'Meowth ex')
-      .sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0];
+    return (
+      basics
+        .filter((id) => !silenced(id) && !boxHolds(state, me, plan, CARD_DB[id].name))
+        .filter((id) => !lastPrizesCanWait(state, me, plan, id))
+        // (Not a `strict` hold: Slowking's copy targets never reach the Bench, the owner 2026-12-18.)
+        .filter(
+          (id) => !plan.benchOnly?.some((rule) => rule.strict && rule.card === CARD_DB[id].name),
+        )
+        // (The first turn's cover waits for the end of the turn: a Poffin may fill the Bench first.)
+        .filter((id) => state.turnNumber !== 1 || CARD_DB[id].name !== 'Meowth ex')
+        .sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))[0]
+    );
   }
   return found;
 }
@@ -2606,7 +2668,8 @@ function heldOffBench(
 function handsOverByEvolving(state: GameState, me: PlayerId, evolve: Action): boolean {
   const theirs = state.players[other(me)].prizes.length;
   const now = state.players[me].active;
-  if (!now || prizeValue(state, now) >= theirs || state.players[me].bench.length === 0) return false;
+  if (!now || prizeValue(state, now) >= theirs || state.players[me].bench.length === 0)
+    return false;
   const next = applyAction(state, evolve);
   const { active, hand } = next.players[me];
   if (!active || prizeValue(next, active) < theirs) return false;
@@ -2682,7 +2745,9 @@ function findsKnockOut(before: GameState, after: GameState, me: PlayerId, cardId
     if (taken === asked || taken.pendingSearch || taken.pendingChoice) return false;
     if (better(taken)) return true;
     // (Benched first: Subjugating Chains then brings up the N's Zoroark ex that copies it.)
-    return better(applyAction(taken, { type: 'PlayBasicToBench', player: me, cardId: choice.cardId }));
+    return better(
+      applyAction(taken, { type: 'PlayBasicToBench', player: me, cardId: choice.cardId }),
+    );
   });
 }
 
@@ -2993,7 +3058,13 @@ function costTakesEnergy(state: GameState, me: PlayerId, id: string): boolean {
 }
 
 /** With one copy of `gone` out of the hand, there are still cards to spare for this Item's cost. */
-function payableWithout(state: GameState, me: PlayerId, plan: DeckStrategy, id: string, gone: string): boolean {
+function payableWithout(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  id: string,
+  gone: string,
+): boolean {
   const side = state.players[me];
   const hand = side.hand.slice();
   hand.splice(hand.indexOf(gone), 1);
@@ -3032,7 +3103,10 @@ function freeBeforePaid(
   let after = applyAction(state, { type: 'UseTrainer', player: me, cardId: paid });
   for (let guard = 0; guard < 4 && actingPlayer(after) === me; guard += 1) {
     if (!after.pendingSearch && !after.pendingChoice) break;
-    const next = applyAction(after, quiet(() => greedyAction(after, me)));
+    const next = applyAction(
+      after,
+      quiet(() => greedyAction(after, me)),
+    );
     if (next === after) return undefined;
     after = next;
   }
@@ -3057,15 +3131,18 @@ function costsTarget(state: GameState, me: PlayerId, id: string): boolean {
 }
 
 /** A card the plan's `prefer` rule (with `first`) says to play now, ahead of the Bench and the free cards. */
-function playsFirst(state: GameState, me: PlayerId, plan: DeckStrategy | null, id: string): boolean {
-  return (
-    !!plan?.uses?.some(
-      (rule) =>
-        rule.use === 'prefer' &&
-        rule.first &&
-        matches(plan, rule.card, id) &&
-        holds(state, me, plan, rule.when),
-    )
+function playsFirst(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  id: string,
+): boolean {
+  return !!plan?.uses?.some(
+    (rule) =>
+      rule.use === 'prefer' &&
+      rule.first &&
+      matches(plan, rule.card, id) &&
+      holds(state, me, plan, rule.when),
   );
 }
 
@@ -3316,12 +3393,16 @@ function nextAbility(
   // What it draws would be shuffled away with the hand by the Supporter played next (Lillie's Determination, Judge): the
   // draw waits for it. Seen in 11 of 32 Slowking games (Run Errand). Only one that does nothing but draw: Trade, Lunar
   // Cycle and Teal Dance use a card of the hand that is about to go, and Recon Directive may find a better Supporter.
-  const plain = found.filter(({ action }) => {
+  // (Run Away Draw waits only for the best of them, see `handToGo`: before a Lucian its 3 cards may be the Lillie's
+  // Determination or the Hilda to play instead.)
+  const plain = found.filter(({ action, name }) => {
     if (action.type !== 'UseAbility') return false;
     const user = action.target === 'active' ? player.active : player.bench[action.target];
-    return drawsOnly(user!.card.abilities![action.abilityIndex]);
+    const waits = drawsOnly(user!.card.abilities![action.abilityIndex]);
+    return waits && (name !== 'Run Away Draw' || handToGo(state, me, plan));
   });
-  if (gated && plain.length > 0 && shuffleToCome(state, me, plan))
+  // (Unfair Stamp shuffles the hand as well: 4 of 380 games on all decks drew with Flip the Script first.)
+  if (gated && plain.length > 0 && (shuffleToCome(state, me, plan) || handToGo(state, me, plan)))
     return found.find((entry) => !plain.includes(entry))?.action ?? null;
   // With Boss's Orders held and their one attacker line on the Bench, draw before another Supporter is spent: the
   // draw may be what makes the Knock Out.
@@ -3449,7 +3530,8 @@ function hitsOnceUp(state: GameState, me: PlayerId, benchIndex: number): boolean
     (cardId) =>
       canEvolve(up, me, cardId, 'active') &&
       (!plan || mayEvolve(up, me, plan, cardId, 'active')) &&
-      hitsFor(applyAction(up, { type: 'Evolve', player: me, cardId, target: 'active' }), me) >= REAL_HIT,
+      hitsFor(applyAction(up, { type: 'Evolve', player: me, cardId, target: 'active' }), me) >=
+        REAL_HIT,
   );
 }
 
@@ -3461,7 +3543,12 @@ const REAL_HIT = 50;
  * turn. Crispin and Energy Switch paid Kangaskhan's 200, and it retreated for Talon Hunt's 150, or left by Switch for a
  * Latias ex that can't attack (Mega Rayquaza vs N Zoroark seed 140005, turn 6; vs Mega Lucario seed 140003, turn 4).
  */
-function drawerStays(state: GameState, me: PlayerId, plan: DeckStrategy, benchIndex: number): boolean {
+function drawerStays(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  benchIndex: number,
+): boolean {
   const { active, bench } = state.players[me];
   const now = hitsFor(state, me);
   if (active?.card.name !== plan.drawer || now < DRAWER_HIT) return false;
@@ -3470,7 +3557,11 @@ function drawerStays(state: GameState, me: PlayerId, plan: DeckStrategy, benchIn
     ...state,
     players: {
       ...state.players,
-      [me]: { ...side, active: bench[benchIndex], bench: bench.map((p, i) => (i === benchIndex ? active! : p)) },
+      [me]: {
+        ...side,
+        active: bench[benchIndex],
+        bench: bench.map((p, i) => (i === benchIndex ? active! : p)),
+      },
     },
   };
   const falls = (at: GameState) =>
@@ -3503,8 +3594,7 @@ function planRetreat(state: GameState, me: PlayerId, late = false): Action | nul
   }
   const benchIndex = wantedSwap(state, me, plan);
   if (benchIndex === null) return null;
-  const idleSwapIn =
-    active!.card.name === plan.drawer && !attacksOnceUp(state, me, benchIndex);
+  const idleSwapIn = active!.card.name === plan.drawer && !attacksOnceUp(state, me, benchIndex);
   if (drawerStays(state, me, plan, benchIndex)) return null;
   // The drawer steps aside for a Pokemon with no attack only as the turn's last move, so that an attacker readied later
   // (Crispin, Energy Switch, a Talonflame ex found) still has the retreat, and not at all while it hits hard itself.
@@ -3526,7 +3616,13 @@ function planRetreat(state: GameState, me: PlayerId, late = false): Action | nul
   // brought the Slowking for a stacked Seek, and the retreat was spent).
   // (Not with a Wondrous Patch in hand for the Active: it takes a Benched Pokemon, and the Supporter would shuffle it
   // away. Slowking game 7, turn 10: it went on Latias ex with the only Slowpoke still Active.)
-  if (!late && plan.drawer && intoDrawer && shuffleFirst(state, me) && !patchForActive(state, me, plan))
+  if (
+    !late &&
+    plan.drawer &&
+    intoDrawer &&
+    shuffleFirst(state, me) &&
+    !patchForActive(state, me, plan)
+  )
     return null;
   // Nor does it leave before that Supporter with its draw unused (see `nextAbility`).
   if (
@@ -3677,11 +3773,7 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
   if (!active || knockOutNow(state, me)) return null;
   const prizes = prizeValue(state, active);
   // (Mega Sharpedo ex is damaged on purpose, and nothing hides when any Knock Out ends the game.)
-  if (
-    plan.finderLoop &&
-    state.players[other(me)].prizes.length <= 1
-  )
-    return null;
+  if (plan.finderLoop && state.players[other(me)].prizes.length <= 1) return null;
   const doomed =
     !!active.damageCounters &&
     prizes >= 3 &&
@@ -3721,12 +3813,19 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
  * seeds 6000, 6004, 6009, 6034 and 6039: Munkidori or Meowth ex passed in front of a Dragapult ex on its last Prize, with a
  * healthy Fezandipiti ex on the Bench.)
  */
-function lastStand(state: GameState, me: PlayerId, plan: DeckStrategy, attaching: boolean): Action | null {
+function lastStand(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  attaching: boolean,
+): Action | null {
   const { active, bench, hand } = state.players[me];
   const theirs = state.players[other(me)].prizes.length;
-  if (!active || plan.wall || state.turnNumber === 1 || usableAttacks(state, me).length > 0) return null;
+  if (!active || plan.wall || state.turnNumber === 1 || usableAttacks(state, me).length > 0)
+    return null;
   const loses = (pokemon: PokemonInPlay) =>
-    prizeValue(state, pokemon) >= theirs && threatTo(state, me, pokemon) >= remainingHp(pokemon, state);
+    prizeValue(state, pokemon) >= theirs &&
+    threatTo(state, me, pokemon) >= remainingHp(pokemon, state);
   if (!loses(active)) return null;
   const spare = (pokemon: PokemonInPlay) =>
     remainingHp(pokemon, state) - threatTo(state, me, pokemon);
@@ -3755,7 +3854,11 @@ function lastStand(state: GameState, me: PlayerId, plan: DeckStrategy, attaching
     const attach: Action = { type: 'AttachEnergy', player: me, cardId, target: 'active' };
     const paid = applyAction(state, attach);
     // (An attack it pays for is the usual rules' business.)
-    if (!paid.pendingSearch && usableAttacks(paid, me).every((e) => attackOutcome(paid, me, e).prizes === 0) && into(paid))
+    if (
+      !paid.pendingSearch &&
+      usableAttacks(paid, me).every((e) => attackOutcome(paid, me, e).prizes === 0) &&
+      into(paid)
+    )
       return attach;
   }
   return null;
@@ -3811,7 +3914,10 @@ function freshCopy(state: GameState, me: PlayerId, plan: DeckStrategy): Action |
     if (!then) continue;
     // (The same Prizes are enough: more damage on a Pokemon Knocked Out either way is nothing.)
     const prizes = then.outcome.prizes - now.outcome.prizes;
-    if (prizes > 0 || (prizes === 0 && (now.outcome.prizes > 0 || then.outcome.damage >= now.outcome.damage)))
+    if (
+      prizes > 0 ||
+      (prizes === 0 && (now.outcome.prizes > 0 || then.outcome.damage >= now.outcome.damage))
+    )
       return retreat;
   }
   return null;
@@ -3821,7 +3927,9 @@ function freshCopy(state: GameState, me: PlayerId, plan: DeckStrategy): Action |
 const planAllowsWally = (state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean =>
   !plan?.uses?.some(
     (rule) =>
-      rule.card === "Wally's Compassion" && rule.use === 'only' && !holds(state, me, plan, rule.when),
+      rule.card === "Wally's Compassion" &&
+      rule.use === 'only' &&
+      !holds(state, me, plan, rule.when),
   );
 
 /** On the way to an attacker that isn't in play yet (Chikorita before the first Meganium). */
@@ -4252,7 +4360,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (over && over !== true)
     return because('stacked Seek beats the Knock Out line (stackOverLine)', over);
   const fetching = over ? stackFetch(state, me) : null;
-  if (fetching) return because("the stack's Secret Box or Ultra Ball while the hand pays (stackFetch)", fetching);
+  if (fetching)
+    return because(
+      "the stack's Secret Box or Ultra Ball while the hand pays (stackFetch)",
+      fetching,
+    );
   const surfing = over ? null : surferPrep(state, me, linePrizes);
   if (surfing) return because('Surfer prep (surferPrep)', surfing);
   const seekUp = over ? null : seekPivot(state, me, linePrizes);
@@ -4260,7 +4372,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // The Slowking that Seeks into this turn's stack, fetched ahead of a smaller Knock Out line and the turn's retreat
   // (game 195 of slk-hon-b: Eon Blade for 1 Prize, Kyurem one Ultra Ball and Ciphermaniac's away).
   const kingFirst = over ? null : kingNow(state, me, linePrizes);
-  if (kingFirst) return because('Slowking fetched to Seek this turn, ahead of the line (kingNow)', kingFirst);
+  if (kingFirst)
+    return because('Slowking fetched to Seek this turn, ahead of the line (kingNow)', kingFirst);
   // An evolution that adds a tutor (a Benched Grookey into Thwackey) goes before one is used, so the lookahead sees them
   // all (Mega Lucario game 7 turn 10: three Grooves, one at a time, took Thwackey, Thwackey, Air Balloon; Seaking and
   // Festival Grounds Knock Out the Mega Lucario ex).
@@ -4312,7 +4425,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
       const now = bestLine(state, me);
       if (dance?.type === 'UseAbility' && now && !now.wins && isTealDance(state, me, dance)) {
         const after = bestLine(applyAction(state, dance), me);
-        if (after && after.prizes >= now.prizes) return because('Teal Dance before the gust is chosen', dance);
+        if (after && after.prizes >= now.prizes)
+          return because('Teal Dance before the gust is chosen', dance);
       }
     }
     const free = plan && spendsBoost(toKnockOut) ? freeBeforeBoost(state, me, plan) : null;
@@ -4351,7 +4465,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
     // Flip the Script before the line spends the turn's Energy: it drew the Crispin that made a Knock Out for 3 Prizes with the
     // Energy just put on Talonflame ex (Mega Rayquaza vs Mega Lucario seed 140000, turn 11).
     const flips = basicToBench(state, me);
-    if (flips && CARD_DB[flips].name === 'Fezandipiti ex' && abilityNeeded(state, me, plan!, 'Fezandipiti ex')) {
+    if (
+      flips &&
+      CARD_DB[flips].name === 'Fezandipiti ex' &&
+      abilityNeeded(state, me, plan!, 'Fezandipiti ex')
+    ) {
       const bench: Action = { type: 'PlayBasicToBench', player: me, cardId: flips };
       if (!breaks(bench)) return because('Fezandipiti ex before the big hit', bench);
     }
@@ -4388,7 +4506,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
     // (A free draw first: Ultra Ball discarded a Cyrano and a Mega Kangaskhan ex before Run Errand. Mega Rayquaza vs Mega
     // Lucario, check game 0, turn 3.)
     const draw = nextAbility(state, me, plan, { gated: false });
-    const from = draw?.type === 'UseAbility' && (draw.target === 'active' ? player.active : player.bench[draw.target]);
+    const from =
+      draw?.type === 'UseAbility' &&
+      (draw.target === 'active' ? player.active : player.bench[draw.target]);
     if (draw && from && abilityKind(from.card.abilities![draw.abilityIndex]) === 'draw')
       return because('draw Ability before the search that attacks', draw);
     return because('its find attacks this turn (searchReaches)', {
@@ -4483,7 +4603,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
   }
   // Run Away Draw as the pivot waits for the Supporter that would shuffle its 3 cards away: the attacker gets the Energy it
   // needs on the Bench, the Supporter is played, then the draw brings it up (Mega Lucario seed 190002, turn 9).
-  const needs = pivot?.type === 'UseAbility' && shuffleToCome(state, me, plan) ? pivotNeeds(state, me, plan!) : null;
+  // (Not with a gust in hand: the attacker may Knock Out a Benched Pokemon with it, once it is up.)
+  const gusts = state.players[me].hand.some(
+    (id) => purposesOf(id).includes('gust') && canPlayTrainer(state, me, id),
+  );
+  const pivotWaits = pivot?.type === 'UseAbility' && !gusts && handToGo(state, me, plan);
+  const needs = pivotWaits ? pivotNeeds(state, me, plan!) : null;
   if (needs && needs !== 'nothing')
     return because('the Energy of the pivot, before the hand is shuffled (pivotNeeds)', needs);
   if (pivot && !needs)
@@ -4494,12 +4619,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // Use any Ability that is available (they are free: using one does not end the turn). A draw waits for
   // the searches still to play; the one before the attack leaves that out.
   const surf = surferBeforeErrand(state, me);
-  if (surf) return because('Surfer while the hand is small, then Run Errand (surferBeforeErrand)', surf);
+  if (surf)
+    return because('Surfer while the hand is small, then Run Errand (surferBeforeErrand)', surf);
   const ability = nextAbility(state, me, plan);
   // A board piece goes down before Trade draws: the Knock Out lines its discard is judged by then see it there
   // (zry-s0 game 15, turn 4: N's Zekrom still in hand, so no line, and Trade threw away the Energy's Janine).
   const piece =
-    ability?.type === 'UseAbility' && isTrade(state, me, ability) ? pieceToBench(state, me) : undefined;
+    ability?.type === 'UseAbility' && isTrade(state, me, ability)
+      ? pieceToBench(state, me)
+      : undefined;
   if (piece)
     return because('a board piece before Trade (pieceToBench)', {
       type: 'PlayBasicToBench',
@@ -4815,7 +4943,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // (Asked before Night Stretcher goes for something else too: the line may need it.)
   const drawNext =
     !!next &&
-    (shufflesHand(next) || (CARD_DB[next].name === 'Night Stretcher' && spendable.some(shufflesHand)));
+    (shufflesHand(next) ||
+      (CARD_DB[next].name === 'Night Stretcher' && spendable.some(shufflesHand)));
   if (plan && !set && !benchBasic && drawNext) {
     const ready = readyBeforeDraw(state, me, plan);
     if (ready) return because('ready an attacker before the draw (readyBeforeDraw)', ready);
@@ -4979,7 +5108,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
       purposesOf(id).some((x) => x === 'draw' || x === 'shuffleDraw') &&
       canPlayTrainer(state, me, id),
   );
-  if (finds && !draws && purposesOf(finds).includes('search') && costOf(state, me, trainer).includes(finds))
+  if (
+    finds &&
+    !draws &&
+    purposesOf(finds).includes('search') &&
+    costOf(state, me, trainer).includes(finds)
+  )
     return because('the Supporter before the search it would pay for', {
       type: 'UseTrainer',
       player: me,
@@ -5017,14 +5151,23 @@ function pickAction(state: GameState, me: PlayerId): Action {
   }
 
   const dry = plan ? drawsOut(state, me) : null;
-  if (dry) return because('attack without drawing the deck out (drawsOut)', beforeLeaving(state, me, dry));
+  if (dry)
+    return because('attack without drawing the deck out (drawsOut)', beforeLeaving(state, me, dry));
 
   const fresh = plan ? freshCopy(state, me, plan) : null;
-  if (fresh) return because('a fresh copy makes the same attack (freshCopy)', beforeLeaving(state, me, fresh));
+  if (fresh)
+    return because(
+      'a fresh copy makes the same attack (freshCopy)',
+      beforeLeaving(state, me, fresh),
+    );
 
   // (Hiding first: it goes behind a 1-Prize Pokemon, where the drawer might step aside for a 2-Prize one.)
   const hide = plan ? hideDamaged(state, me, plan) : null;
-  if (hide) return because('hide the Active behind a 1-Prize one (hideDamaged)', beforeLeaving(state, me, hide));
+  if (hide)
+    return because(
+      'hide the Active behind a 1-Prize one (hideDamaged)',
+      beforeLeaving(state, me, hide),
+    );
 
   const leaving = set || holding || over === true ? null : planRetreat(state, me, true);
   if (leaving) return because('retreat last (planRetreat)', beforeLeaving(state, me, leaving));
@@ -5035,7 +5178,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // (After the rules above, which know their decks: only where the bot would pass.)
   const stand = plan ? lastStand(state, me, plan, false) : null;
   if (stand)
-    return because('out of a Knock Out that loses the game (lastStand)', beforeLeaving(state, me, stand));
+    return because(
+      'out of a Knock Out that loses the game (lastStand)',
+      beforeLeaving(state, me, stand),
+    );
 
   const fodder = plan && usableAttacks(state, me).length === 0 ? fodderSlot(state, me, plan) : null;
   const shielding = fodder === null ? null : chainsAction(state, me, fodder);
@@ -5058,7 +5204,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
   return finalAttack(state, me, plan);
 }
 
-const isTealDance = (state: GameState, me: PlayerId, action: Action & { type: 'UseAbility' }): boolean => {
+const isTealDance = (
+  state: GameState,
+  me: PlayerId,
+  action: Action & { type: 'UseAbility' },
+): boolean => {
   const side = state.players[me];
   const from = action.target === 'active' ? side.active : side.bench[action.target];
   return from?.card.abilities?.[action.abilityIndex]?.name === 'Teal Dance';
@@ -5109,7 +5259,9 @@ function lastResortHit(state: GameState, me: PlayerId, plan: DeckStrategy): Acti
   const { active } = next.players[me];
   if (!active || hitsFor(next, me) < LAST_RESORT_HIT) return null;
   const falls = threatTo(next, me, active) >= remainingHp(active, next);
-  return falls && prizeValue(next, active) >= state.players[other(me)].prizes.length ? null : evolve;
+  return falls && prizeValue(next, active) >= state.players[other(me)].prizes.length
+    ? null
+    : evolve;
 }
 
 /** What a last-resort evolution has to do to be worth its 2 Prizes without a Knock Out: Tenacious Tail into two ex. */
@@ -5131,7 +5283,8 @@ function tutorEvolution(state: GameState, me: PlayerId, plan: DeckStrategy): Act
     // hit a Dreepy survives no better).
     const spots: ('active' | number)[] = ['active', ...side.bench.map((_, index) => index)];
     for (const target of benchFirst(state, me, plan, cardId, spots)) {
-      if (!canEvolve(state, me, cardId, target) || !mayEvolve(state, me, plan, cardId, target)) continue;
+      if (!canEvolve(state, me, cardId, target) || !mayEvolve(state, me, plan, cardId, target))
+        continue;
       if (!maySpend(state, me, plan, cardId)) continue;
       const evolve: Action = { type: 'Evolve', player: me, cardId, target };
       if (tutors(applyAction(state, evolve), me).length > count && !breaks(evolve)) return evolve;
@@ -5156,39 +5309,41 @@ interface RankedAttack {
  * one the plan prefers just now, then the most damage (the printed number settles a tie).
  */
 function rankedAttacks(state: GameState, me: PlayerId, plan: DeckStrategy | null) {
-  return usableAttacks(state, me)
-    .map((entry) => {
-      const outcome = attackOutcome(state, me, entry);
-      const preferred = !!plan?.attacks?.some(
-        (rule) =>
-          rule.use === 'prefer' &&
-          (!rule.onKnockOut || outcome.prizes > 0) &&
-          rule.pokemon === entry.source.card.name &&
-          rule.attack === entry.attack.name &&
-          holds(state, me, plan, rule.when) &&
-          !(plan.finderLoop && drawsIntoRefrain(state, me)),
-      );
-      return { entry, outcome, preferred };
-    })
-    // (Seek Inspiration into a top card known to copy nothing only throws away the next draw: Ciphermaniac's had put
-    // Lillie's Determination there. Slowking vs Hydrapple Meganium, turn 6.)
-    .filter(
-      ({ entry, outcome }) =>
-        entry.attack.name !== 'Seek Inspiration' ||
-        outcome.prizes > 0 ||
-        outcome.damage > 0 ||
-        !knownTop(state, me),
-    )
-    .sort(
-      (a, b) =>
-        b.outcome.prizes - a.outcome.prizes ||
-        Number(b.preferred) - Number(a.preferred) ||
-        // (The same Knock Out without the attack that can't be used next turn: Mega Brave on a Dunsparce, where Aura Jab did
-        // it too and moved Energy. Mega Lucario vs Alakazam Dudunsparce seed 150001, turn 8.)
-        (sameKnockOut(state, me, a, b) ? Number(locksItself(a)) - Number(locksItself(b)) : 0) ||
-        compareOutcomes(b.outcome, a.outcome) ||
-        b.entry.attack.damage - a.entry.attack.damage,
-    );
+  return (
+    usableAttacks(state, me)
+      .map((entry) => {
+        const outcome = attackOutcome(state, me, entry);
+        const preferred = !!plan?.attacks?.some(
+          (rule) =>
+            rule.use === 'prefer' &&
+            (!rule.onKnockOut || outcome.prizes > 0) &&
+            rule.pokemon === entry.source.card.name &&
+            rule.attack === entry.attack.name &&
+            holds(state, me, plan, rule.when) &&
+            !(plan.finderLoop && drawsIntoRefrain(state, me)),
+        );
+        return { entry, outcome, preferred };
+      })
+      // (Seek Inspiration into a top card known to copy nothing only throws away the next draw: Ciphermaniac's had put
+      // Lillie's Determination there. Slowking vs Hydrapple Meganium, turn 6.)
+      .filter(
+        ({ entry, outcome }) =>
+          entry.attack.name !== 'Seek Inspiration' ||
+          outcome.prizes > 0 ||
+          outcome.damage > 0 ||
+          !knownTop(state, me),
+      )
+      .sort(
+        (a, b) =>
+          b.outcome.prizes - a.outcome.prizes ||
+          Number(b.preferred) - Number(a.preferred) ||
+          // (The same Knock Out without the attack that can't be used next turn: Mega Brave on a Dunsparce, where Aura Jab did
+          // it too and moved Energy. Mega Lucario vs Alakazam Dudunsparce seed 150001, turn 8.)
+          (sameKnockOut(state, me, a, b) ? Number(locksItself(a)) - Number(locksItself(b)) : 0) ||
+          compareOutcomes(b.outcome, a.outcome) ||
+          b.entry.attack.damage - a.entry.attack.damage,
+      )
+  );
 }
 
 /** An attack that rules itself out for the attacker's next turn (Mega Brave). */
@@ -5402,7 +5557,10 @@ function spareAttachment(
     }
   }
   // (Many held and nobody to take one.)
-  const last = flood && energy.length >= flood.held ? energy.find((id) => CARD_DB[id].name === flood.card) : undefined;
+  const last =
+    flood && energy.length >= flood.held
+      ? energy.find((id) => CARD_DB[id].name === flood.card)
+      : undefined;
   if (last) {
     const index = spots.findIndex((p) => p?.card.name === flood!.to);
     const target = index === 0 ? 'active' : index - 1;
@@ -5419,7 +5577,9 @@ function shelteredEnergy(state: GameState, me: PlayerId, cardId: string): number
   const noEnergy = planFor(state, me)?.noEnergy ?? [];
   const homes = bench
     .map((p, index) => ({ index, name: p.card.name, hp: remainingHp(p, state) }))
-    .filter(({ index, name }) => !noEnergy.includes(name) && canAttachEnergy(state, me, cardId, index))
+    .filter(
+      ({ index, name }) => !noEnergy.includes(name) && canAttachEnergy(state, me, cardId, index),
+    )
     .sort((a, b) => b.hp - a.hp);
   return homes[0]?.index ?? null;
 }
@@ -5515,7 +5675,8 @@ export function energySwitchMove(state: GameState, me: PlayerId, plan: DeckStrat
     }
     // (All that the attack lacks has to be there to move: a Fire went onto a bare Mega Rayquaza ex with the other two
     // Energy nowhere. Mega Rayquaza vs N Zoroark seed 140005, turn 4.)
-    if (movable.length > 0 && short(to.pokemon, held) <= byHand) return { ...movable[0], to: to.slot };
+    if (movable.length > 0 && short(to.pokemon, held) <= byHand)
+      return { ...movable[0], to: to.slot };
   }
   return null;
 }
@@ -5629,7 +5790,8 @@ function ignitionPays(
   attach: Action & { type: 'AttachEnergy' },
 ): boolean {
   const { active } = state.players[me];
-  if (attach.target !== 'active' || !active?.card.evolvesFrom || state.turnNumber === 1) return false;
+  if (attach.target !== 'active' || !active?.card.evolvesFrom || state.turnNumber === 1)
+    return false;
   // (An attack that would do nothing: Rocket Feathers with no Supporter to discard.)
   if (!hitsWith(state, me, attach)) return false;
   const best = rankedAttacks(applyAction(state, attach), me, plan)[0]?.entry;

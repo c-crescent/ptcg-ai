@@ -12,8 +12,9 @@ const other = (me: PlayerId): PlayerId => (me === 'player' ? 'bot' : 'player');
 const prizesOf = (pokemon: PokemonInPlay) => pokemon.card.prizeValue ?? 1;
 
 /**
- * A free search Item (Buddy-Buddy Poffin, Poké Pad) discarded as a cost, playable when the card was played (`start`), with another card left in hand
- * that could have paid (`after`).
+ * A free Item that benches Pokemon (Buddy-Buddy Poffin) discarded as a cost, playable when the card was played (`start`),
+ * with another card left in hand that could have paid (`after`) and 3 places free. (With fewer, the decks keep them for a
+ * main attacker; a Poké Pad or Pokégear 3.0 is often the cheapest card. Those were 49 flags in 380 games, nearly all fine.)
  */
 export function freeSearchPaid(
   start: GameState,
@@ -21,15 +22,15 @@ export function freeSearchPaid(
   me: PlayerId,
   discarded: string[],
 ): string | null {
-  if (after.players[me].hand.length === 0) return null;
+  const { bench, benchLimit, hand } = after.players[me];
+  if (hand.length === 0 || benchLimit - bench.length < 3) return null;
   const id = start.players[me].hand.find(
     (held) =>
       discarded.includes(CARD_DB[held].name) &&
       !(CARD_DB[held].name in DISCARD_COST) &&
       !!CARD_DB[held].subtypes?.includes('Item') &&
       purposesOf(held).includes('search') &&
-      // (Not one that only looks at the top cards, Pokégear 3.0: it may find nothing.)
-      /search your deck/i.test(CARD_DB[held].text ?? '') &&
+      /onto your Bench/i.test(CARD_DB[held].text ?? '') &&
       canPlayTrainer(start, me, held),
   );
   return id ? CARD_DB[id].name : null;
@@ -69,18 +70,26 @@ export function evolvedIntoLoss(
 export const falls = (state: GameState, me: PlayerId, pokemon: PokemonInPlay): boolean =>
   threatNextTurn(state, me, pokemon) >= remainingHp(pokemon, state);
 
-/** The Wally's Compassion in hand that keeps the Active alive: it falls to their next attack as it is, not once healed. */
+/**
+ * The Wally's Compassion in hand that keeps an Active alive that Knocks Out theirs: it falls to the next attack of the
+ * Pokemon they have left as it is, not once healed.
+ */
 export function healHeld(state: GameState, me: PlayerId): string | null {
   const { active, hand } = state.players[me];
   if (!active || active.damageCounters === 0) return null;
   const card = hand.find(
     (id) => CARD_DB[id].name === "Wally's Compassion" && canPlayTrainer(state, me, id),
   );
-  if (!card || !falls(state, me, active)) return null;
-  const healed = { ...active, damageCounters: 0 };
-  const board = {
+  if (!card) return null;
+  const foe = other(me);
+  const reply = (mine: PokemonInPlay): GameState => ({
     ...state,
-    players: { ...state.players, [me]: { ...state.players[me], active: healed } },
-  };
-  return falls(board, me, healed) ? null : card;
+    players: {
+      ...state.players,
+      [me]: { ...state.players[me], active: mine },
+      [foe]: { ...state.players[foe], active: null },
+    } as GameState['players'],
+  });
+  const healed = { ...active, damageCounters: 0 };
+  return falls(reply(active), me, active) && !falls(reply(healed), me, healed) ? card : null;
 }
