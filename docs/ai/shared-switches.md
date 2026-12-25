@@ -127,8 +127,12 @@ Shared rules from `mega-lucario.md`, "Misplay review". Win rate not measured.
 | Lillie's Determination fetched before Judge at 6 own Prizes against 4 cards or fewer (`otherScore`) | narrower than the rejected "Lillie's over Judge" (`mega-lucario.md`) | yes |
 | The turn's Energy counts as playable for a search ahead of a hand shuffle, when it makes a bigger attack | 3 of 32 games | yes |
 | Shaymin first onto the Bench, and no Energy onto a Benched Pokemon that falls, under a snipe (`snipeFalls`, `snipedNext` in `matchup.ts`: Jetting Blow with Munkidori's 30) | 3 and 2 of 32 games, all against Starmie Froslass | yes |
-| A free search for the Energy goes before the boosts (`freeBeforeBoost`) | 1 of 32 games | yes |
+| A free search for the Energy goes before the boosts (`freeBeforeBoost`) | -42 ± 10 points on a Mega Excadrill turn, -13 ± 11 on a Basic Box one: the boosts buy a Knock Out by Aura Jab, which the first rule here now prefers | no |
 | A Stadium or Switch the bot wouldn't play is no reason to play a search (`usableNow`) | Secret Box held in 2 of 24 games | yes |
 | The Energy hurried for a retreat waits for free searches unless it goes on the Active | 1 of 24 games | yes |
+| The same, without playing that search at once, or for a search that can't find Energy | 5 changed turns worse in the every-deck check: the Energy went on Fezandipiti ex with Buddy-Buddy Poffin in hand, and Poké Pad was shuffled away (-20.6 ± 5.2 points on a Crustle turn, -42 ± 12 on a Mega Excadrill one). The search is now played first, and only one that finds Energy waits for it | no |
+| The Energy ahead of a shuffle also when the Active takes the Knock Out already | Fighting Gong left Lunatone in the deck for a Mega Brave it didn't use (-4.2 ± 2.5) | no |
+| Secret Box held when it finds only another search, also with an empty Bench | A lone Genesect ended turn 1 on Secret Box and Ultra Ball (-27.6 ± 5.7); an empty Bench is now the exception (`searchForLater`) | no |
+| Lunar Cycle keeps the only Energy when it pays for a bigger attack without a Knock Out | -9.2 ± 3.5 points on a Starmie Froslass turn, -21 ± 10 on a Dragapult one | no |
 
 New checks in `misplays.ts`: `lockedForNothing` and `uncurtained`.

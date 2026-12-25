@@ -664,5 +664,36 @@
     {"type":"Evolve","player":"player","cardId":"DRI-8","target":0},
     {"type":"Attack","player":"player","attackIndex":1}
   ]
+},
+{
+  "id": "alakazam-poffin-then-energy-on-abra",
+  "note": "The free search goes before the Energy, which still goes on Abra and not into the retreat of Fezandipiti ex",
+  "deck": "Alakazam Dudunsparce",
+  "seed": 1007,
+  "decks": {
+    "player": "Mega Lucario",
+    "bot": "Alakazam Dudunsparce"
+  },
+  "scope": "turn",
+  "expect": {
+    "type": "AttachEnergy",
+    "to": "Abra"
+  },
+  "added": "2026-12-25",
+  "source": "c-ala game 7 move 12",
+  "moves": [
+    {"type":"ChooseFirst","player":"bot","first":"player"},
+    {"type":"SetActive","player":"player","cardId":"MEG-74"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"SFA-38"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-75"},
+    {"type":"UseTrainer","player":"player","cardId":"MEG-116"},
+    {"type":"ResolveSearch","player":"player","picks":[38]},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-76"},
+    {"type":"EndTurn","player":"player"},
+    {"type":"UseTrainer","player":"bot","cardId":"TEF-144"},
+    {"type":"ResolveSearch","player":"bot","picks":[21,10]}
+  ]
 }
 ]

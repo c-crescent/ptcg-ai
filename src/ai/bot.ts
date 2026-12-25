@@ -1017,13 +1017,23 @@ export function chooseSearchAction(
   // a Pokemon the board has no place for: Fighting Gong took a Makuhita, and the Energy for Mega Brave was a Knock Out of
   // N's Zoroark ex (Mega Lucario vs N Zoroark seed 150002, turn 9; vs Alakazam Dudunsparce seed 150002, turn 5).
   const ready = { ...state, pendingSearch: null, pendingChoice: null, playZone: null };
-  const waitsForEnergy = !!plan && toHand && neededCard(state, me, plan)?.kind === 'energy';
-  const arms = (cardId: string) => waitsForEnergy && strongerAttack(ready, me, cardId);
+  // (Only a search that can find one: Poké Pad with no better Basic was shuffled away instead. Hydrapple Meganium vs Mega
+  // Lucario seed 1007, turn 3.)
+  const waitsForEnergy =
+    !!plan &&
+    toHand &&
+    choices.some((c) => c.valid && CARD_DB[c.cardId].supertype === 'Energy') &&
+    neededCard(state, me, plan)?.kind === 'energy';
+  // (Not when the Active takes the Knock Out already: Fighting Gong left Lunatone in the deck for an unused Mega Brave.
+  // Festival Lead vs Mega Lucario seed 1003, turn 5.)
+  const facing = state.players[other(me)].active;
+  const armed = waitsForEnergy && !!facing && hitsFor(ready, me) >= remainingHp(facing, ready);
+  const arms = (cardId: string) => waitsForEnergy && !armed && strongerAttack(ready, me, cardId);
   const playable = (cardId: string) => {
     if (!plan) return false;
     if (CARD_DB[cardId].supertype === 'Energy') return arms(cardId);
     if (CARD_DB[cardId].supertype !== 'Pokemon') return false;
-    if (waitsForEnergy && score(cardId) >= 300) return false;
+    if (waitsForEnergy && !armed && score(cardId) >= 300) return false;
     if (!now.has(cardId)) now.set(cardId, playableFromDeck(state, me, plan, cardId));
     return now.get(cardId)!;
   };
@@ -2648,6 +2658,11 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
       if (index >= 0) left.splice(index, 1);
       return index < 0 && searches(held);
     });
+    // (But with an empty Bench it is, even for the one it was paid with: Secret Box, then Ultra Ball for Solrock. A lone
+    // Genesect ended the turn on both. Mega Lucario mirror, seed 1014, turn 1.)
+    const lone = state.players[me].bench.length === 0;
+    if (lone && after.players[me].hand.some((c) => searches(c) && usableNow(after, me, plan, c)))
+      return false;
     return (
       !benched &&
       !evolved &&
@@ -4696,7 +4711,13 @@ function pickAction(state: GameState, me: PlayerId): Action {
     !!CARD_DB[next].subtypes?.includes('Item') &&
     purposesOf(next).includes('search') &&
     !(CARD_DB[next].name in DISCARD_COST);
-  const early = waits || idleActive || pads ? null : soon;
+  if (pads)
+    return because('a free search before the Energy goes on the Bench', {
+      type: 'UseTrainer',
+      player: me,
+      cardId: next,
+    } as Action);
+  const early = waits || idleActive ? null : soon;
   if (early) return because(`attach early (${attachRule || 'Enriching dig'})`, early);
 
   if (benchBasic)
@@ -4877,7 +4898,7 @@ const spendsBoost = (action: Action): boolean =>
  * What costs no card and may make a Knock Out line's boost unnecessary, before the boost is played: an evolution from the
  * hand that makes the line cheaper (Roserade's 30 more), then a tutor Ability. (Premium Power Pro was played, and
  * Champion's Call then brought the two Roserade that Knocked Out without it: Alakazam Dudunsparce game 6 of seed 11000,
- * turn 5.) Then a free search for the Energy that does it. Not for a hand that has to stay as it is (Gladion's last card, Powerful Hand).
+ * turn 5.) Not for a hand that has to stay as it is (Gladion's last card, Powerful Hand).
  */
 function freeBeforeBoost(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   if (plan.lastCard || plan.handAttack || inRollout()) return null;
@@ -4892,22 +4913,6 @@ function freeBeforeBoost(state: GameState, me: PlayerId, plan: DeckStrategy): Ac
       const next = bestLine(applyAction(state, evolve), me);
       if (next && next.prizes >= line.prizes && (next.wins || !line.wins) && next.cost < line.cost)
         return evolve;
-    }
-  }
-  // Or a free search Item for the turn's Energy, when that Energy makes the Knock Out with less: two Premium Power Pro were
-  // played for Aura Jab, then Fighting Gong found the Energy for Mega Brave (Mega Lucario vs Dhelmise seed 150005, turn 10).
-  if (!state.turnFlags.energyAttached && !side.hand.some((id) => CARD_DB[id].supertype === 'Energy')) {
-    const kinds = [...new Set(side.deck)].filter((id) => CARD_DB[id].supertype === 'Energy');
-    for (const cardId of new Set(side.hand)) {
-      if (!CARD_DB[cardId].subtypes?.includes('Item') || CARD_DB[cardId].name in DISCARD_COST) continue;
-      if (!canPlayTrainer(state, me, cardId)) continue;
-      const energy = kinds.find((id) => canFetch(cardId, id));
-      if (!energy) continue;
-      const hand = side.hand.filter((_, i) => i !== side.hand.indexOf(cardId));
-      const found = { ...side, hand: [...hand, energy] };
-      const next = bestLine({ ...state, players: { ...state.players, [me]: found } }, me);
-      if (next && next.prizes >= line.prizes && (next.wins || !line.wins) && next.cost < line.cost)
-        return { type: 'UseTrainer', player: me, cardId };
     }
   }
   return allowedTutors(state, me)[0] ?? null;

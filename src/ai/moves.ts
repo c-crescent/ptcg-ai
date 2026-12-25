@@ -808,18 +808,7 @@ export function mayUseAbility(
   // A preferred draw is worth that Energy (unless it gets an attack now): it widens everything after it.
   if (preferred(state, me, plan, pokemon)) return !armsActive;
   // With little else to do, three new cards are worth more than that Energy, unless it gets an attack now.
-  // (Nor one that makes the Active's attack bigger now: Fighting Gong found the Energy for Mega Brave, Lunar Cycle threw it
-  // away, and Aura Jab left the N's Zoroark ex standing. Mega Lucario vs N Zoroark seed 150003, turn 8.)
-  return hand.length <= SMALL_HAND && !armsActive && !biggerAttack(state, me, energy[0]);
-}
-
-/** This Energy on the Active pays for an attack that does more to the opponent's Active this turn. */
-function biggerAttack(state: GameState, me: PlayerId, cardId: string): boolean {
-  if (!state.players[me].active || !canAttack(state, me)) return false;
-  const most = (at: GameState) =>
-    Math.max(0, ...usableAttacks(at, me).map((entry) => attackOutcome(at, me, entry).damage));
-  const armed = applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' });
-  return armed !== state && most(armed) > most(state);
+  return hand.length <= SMALL_HAND && !armsActive;
 }
 
 /** Whether the plan prefers this Pokemon's Ability just now (a `prefer` use rule that holds). */
