@@ -234,6 +234,7 @@ const POISON_ROOM = 20;
 export function chargeFirst(state: GameState, me: PlayerId, next: Action): Action | null {
   const loop = planFor(state, me)?.finderLoop;
   if (!loop) return null;
+  if (next.type === 'AttachEnergy') return surgeForMover(state, me, next);
   const { active, bench, hand, deck } = state.players[me];
   if (next.type === 'UseAbility') {
     const user = next.target === 'active' ? active : bench[next.target];
@@ -283,6 +284,52 @@ export function chargeFirst(state: GameState, me: PlayerId, next: Action): Actio
     player: me,
     cardId: pad,
   } as Action);
+}
+
+/** A Munkidori in play whose Adrena-Brain only waits for the hand's Energy (and none that can use it already). */
+function moverWaits(state: GameState, me: PlayerId): boolean {
+  if (state.turnFlags.energyAttached) return false;
+  // (Where Toxtricity attacks first, the Energy is for it.)
+  const plan = planFor(state, me);
+  if (plan?.attackers?.main[0] !== plan?.finderLoop?.attacker) return false;
+  const { active, bench, hand } = state.players[me];
+  const spots: ('active' | number)[] = ['active', ...bench.map((_, i) => i)];
+  const movers = spots.filter((at) => hasAbility(at === 'active' ? active : bench[at], 'Adrena-Brain') >= 0);
+  const dark = (p: PokemonInPlay | null) => !!p && p.energyCards.some((id) => CARD_DB[id].name === 'Darkness Energy');
+  if (movers.some((at) => dark(at === 'active' ? active : bench[at]))) return false;
+  const card = hand.find((id) => CARD_DB[id].name === 'Darkness Energy');
+  return !!card && movers.some((at) => canAttachEnergy(state, me, card, at));
+}
+
+/** Counters Adrena-Brain takes off this attacker after Sinister Surge has put 2 on it: up to 3, all but one. */
+const movedAfterSurge = (pokemon: PokemonInPlay) => Math.min(3, pokemon.damageCounters + 1);
+
+/**
+ * The hand's Energy was going on the attacker (`next`): Sinister Surge pays for it from the deck instead, and the hand's goes
+ * on Munkidori. The owner (2026-12-25): "munkidori exists so it can be attached with dark energy". Adrena-Brain then takes
+ * off more than the Surge's 2 counters. (Mega Lucario seed 130005, turn 8: Sharpedo fell to Mega Brave with Premium Power
+ * Pro, 300 of the 290 it had left, with Munkidori idle on the Bench.) Only for the same Knock Out.
+ */
+function surgeForMover(state: GameState, me: PlayerId, next: Action): Action | null {
+  if (next.type !== 'AttachEnergy' || typeof next.target !== 'number') return null;
+  if (!moverWaits(state, me)) return null;
+  const slot = next.target;
+  const { active, bench } = state.players[me];
+  for (const [i, pokemon] of [active, ...bench].entries()) {
+    const target = i === 0 ? 'active' : i - 1;
+    const abilityIndex = hasAbility(pokemon, 'Sinister Surge');
+    if (abilityIndex < 0 || abilityUnavailableReason(state, me, target, abilityIndex) !== null) continue;
+    const use: Action = { type: 'UseAbility', player: me, target, abilityIndex };
+    const asked = applyAction(state, use);
+    const pick = asked.pendingSearch && searchChoices(asked, asked.pendingSearch).find((c) => c.valid);
+    if (!pick) return null;
+    const holding = applyAction(asked, { type: 'ResolveSearch', player: me, picks: [pick.index] });
+    if (!holding.pendingAttach || surgeTarget(holding, me, holding.pendingAttach) !== slot) return null;
+    const charged = applyAction(holding, { type: 'ResolveAttach', player: me, card: 0, target: slot });
+    if (worth(charged, me) < worth(state, me)) return null;
+    return because('Sinister Surge pays for the attacker, the hand for Munkidori (surgeForMover)', use);
+  }
+  return null;
 }
 
 /** An attacker on the Bench is still to be brought up by Chains this turn: what moves counters or needs the Active waits. */
@@ -357,7 +404,9 @@ export function surgeTarget(
     const grows = preEvolutions(attacker).includes(pokemon.card.name) && chainsReady(state, me);
     if (left <= SURGE_DAMAGE + (pushed ? POISON : grows ? 2 * POISON : 0)) return [];
     const threat = threatTo(state, me, pokemon);
-    const after = left - SURGE_DAMAGE;
+    // (Adrena-Brain takes them off again when the hand's Energy is Munkidori's.)
+    const eased = pokemon.card.name === attacker && goal?.short === 1 && moverWaits(state, me);
+    const after = left - SURGE_DAMAGE + (eased ? 10 * movedAfterSurge(pokemon) : 0);
     // (Phantom Dive's 6 counters Knock Out a Carvanha with 2 on it, and leave a fresh one with 10 HP.)
     const exposes = (threat < left && threat >= after) || (spread < left && spread >= after);
     let takes = 0;
@@ -387,6 +436,7 @@ export function surgeTarget(
       pushed &&
       pokemon.damageCounters > 0 &&
       goal?.short === 1 &&
+      !eased &&
       !state.turnFlags.energyAttached &&
       state.players[me].hand.some((id) => canAttachEnergy(state, me, id, slot));
     const wants = (!!goal && goal.short > 0 && goal.rank === 0) || primes || later;

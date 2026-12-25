@@ -101,6 +101,15 @@ const loop: DeckStrategy = {
       upTo: 1,
       when: { count: PECHARUNT, in: 'play' },
     },
+    // The owner: "munkidori exists so it can be attached with dark energy". With one Sharpedo paid for, Sinister Surge
+    // charges the next from the deck.
+    {
+      card: DARK,
+      to: MUNKIDORI,
+      upTo: 1,
+      reserves: false,
+      when: { all: [{ energyOn: SHARPEDO, min: 2 }, { count: TOXTRICITY, in: 'play' }] },
+    },
     { card: DARK, to: SHARPEDO, upTo: 2 },
     {
       card: DARK,

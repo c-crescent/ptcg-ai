@@ -5019,7 +5019,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
         target: 'active',
       } as Action);
     }
-    const toLeave = plan ? stuckActiveEnergy(state, me, plan) : null;
+    // (Nor when Chains brings the attacker up: Tatsugiri got the Energy Munkidori could use, Mega Sharpedo vs Mega Lucario
+    // seed 130004, turn 7. An Active Munkidori still gets it: it turns Adrena-Brain on.)
+    const mayWait = !active.card.abilities?.some((entry) => COUNTER_MOVER.test(entry.effect));
+    const toLeave =
+      plan && !(mayWait && pushComing(state, me)) ? stuckActiveEnergy(state, me, plan) : null;
     if (toLeave) {
       return tagged('pays the way out for a ready attacker', {
         type: 'AttachEnergy',

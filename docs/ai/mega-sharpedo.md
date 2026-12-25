@@ -158,6 +158,23 @@ of the six came from the two rules in the table above. After the correction all 
 turn 4): Petrel, first in the Trainer order, takes a Lillie's Determination it can't play, and the Judge pays for Ultra Ball (-30 ± 6). See
 the open question for the owner; the wider rule was rejected (above).
 
+## Munkidori's Energy (owner, 2026-12-25)
+
+The owner, on Mega Lucario seed 130005, turn 8: "munkidori exists so it can be attached with dark energy, why is this not already a play".
+The Knock Out line put the hand's Energy on Sharpedo without asking whether Sinister Surge could pay instead, and the attach order had every
+Sharpedo short of 2 before Munkidori. **Win rate not measured.**
+
+| Change | Where | Puzzle or check | Kept |
+|---|---|---|---|
+| The hand's Energy was going on a Benched Sharpedo that Sinister Surge can pay for: the Surge pays, the hand's goes on Munkidori, for the same Knock Out | `surgeForMover` in `finderLoop.ts` | `sharp-surge-charges-munkidori-too` | yes, owner |
+| With one Sharpedo paid for and a Toxtricity in play, Munkidori comes before the next Sharpedo | attach rule in the plan | the games below | yes, owner |
+| Tatsugiri no longer gets the Energy to retreat when Chains brings Sharpedo up anyway | `stuckActiveEnergy`'s call in `bot.ts` | the games below | yes |
+
+The rule tried before, "Munkidori's Energy before Sharpedo's second" (+0.9, not kept), was another one: only against 320 to 340 HP, and it left
+Sharpedo short, because it didn't look at Sinister Surge. Not where Toxtricity attacks first (Festival Lead, Crustle). Read: the first changed
+turn of every changed game of 92 (seeds 130000, 1000 and, against Dragapult, 260000). In one, Adrena-Brain now takes a second Prize (Dragapult seed 260007,
+turn 6).
+
 ## Known weak spots
 
 - Mega Venusaur and Hydrapple Meganium: Grass attackers hit Mega Sharpedo ex's Weakness for a one-hit Knock Out, 3 Prizes at a time.
