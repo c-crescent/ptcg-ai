@@ -15,7 +15,7 @@ From the bootstrap Q&A (2026-12-09). The deck list is `src/opponents/decks/Slowk
 | 6b | Academy at Night stays in hand until the turn it stacks, so the opponent's Stadium can't bump it first. Exception (owner, 2026-12-09): it is still played to replace the opponent's Stadium. Always holding it measured −7.0 ±2.6 vs Dragapult (Risky Ruins stays in play), the exception −2.0 ±2.2 (no clear change). | ✅ `uses: never` unless `stadiumOwner: opponent`; `seek.ts` plays it for the stack |
 | 7 | Ciphermaniac's second card (drawn next turn): whatever the board is missing (Energy, Slowking or Slowpoke, Academy, a Supporter). | ⚠️ a fixed order: Academy, Slowking, Psychic Energy, Lillie's (`missing` in `seek.ts`) |
 | 8 | Ciphermaniac's is never a Run Errand tutor. | ⚠️ `uses: only` with Slowking Active. The general `comboComing` (moves.ts) still makes a draw Ability wait for Ciphermaniac's and use it after |
-| 9 | Seek Inspiration blind (nothing stacked) never brings a Slowking up from the Bench (owner, 2026-12-25). One already stuck in the Active Spot still attacks with it, but not into a top card known to be useless. | ✅ `blindSeekUp` in `seek.ts`, for every way up: free retreat, `drawerLeaves`, `hideDamaged`, Surfer. Exception: Surfer with Academy at Night at hand, whose draw can still find the target |
+| 9 | Seek Inspiration blind (nothing stacked) never brings a Slowking up from the Bench (owner, 2026-12-25). One already stuck in the Active Spot still attacks with it, but not into a top card known to be useless. | ✅ `blindSeekUp` in `seek.ts`, for every way up: free retreat, `drawerLeaves`, `hideDamaged`, Surfer. Exception (owner, same day): Surfer with Academy at Night at hand, whose draw can still find the target, only when desperate: they would win on the board otherwise (`idleSurfer`) |
 
 ## Turn order (stacking turns)
 1. Draw: Lillie's, Surfer, Run Errand, Flip the Script.
@@ -426,6 +426,8 @@ the win rate says, and **the win rate was not measured** (11 wins of 32 before, 
 | Tried: Trifrost copied against a Benched Shaymin (Mega Lucario 1 T8) | Flower Curtain: 0 Prizes, so it was no misplay | | no |
 
 The ruling also stops a charged Slowking from going up to shield a damaged Mega Kangaskhan ex, unless the game is lost otherwise.
+The owner confirmed that (2026-12-25). Surfer with Academy at Night at hand was first left as an open exception; the owner limited it to
+turns where they win on the board otherwise (test in `seek.test.ts`; `slk-surfer-ready-king` is such a turn).
 `retreatSpent` flags this deck more often for it (1 before, 5 after in 20 games): those are the ruling, not misplays.
 `upThenRetreated` can flag Latias ex after `surferBeforeErrand`, on purpose.
 
