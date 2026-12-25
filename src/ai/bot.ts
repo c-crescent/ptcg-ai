@@ -133,6 +133,7 @@ import {
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { comboPicks } from './comboSearch';
+import { underCap } from './energyCap';
 import { blastPromotion, blastWaits, boxFindsTyphlosion, plansBlasts } from './buddyLines';
 import { exp } from './exp';
 import { handWinsNextTurn } from './keepHand';
@@ -4343,9 +4344,14 @@ export function greedyAction(state: GameState, me: PlayerId): Action {
   const action = keepSeekLine(
     state,
     me,
-    pickAction(
-      frozen ? { ...state, turnFlags: { ...state.turnFlags, retreated: true } } : state,
+    underCap(
+      state,
       me,
+      pickAction(
+        frozen ? { ...state, turnFlags: { ...state.turnFlags, retreated: true } } : state,
+        me,
+      ),
+      (held) => pickAction(held, me),
     ),
   );
   const fed = feedActive(state, me, action);

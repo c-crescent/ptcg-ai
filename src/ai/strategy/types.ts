@@ -757,6 +757,11 @@ export interface DeckStrategy {
    * Energy is scarce). The Energy waits in hand instead.
    */
   noEnergy?: CardName[];
+  /**
+   * At most `upTo` Energy on each of `cards`, whatever for (see energyCap.ts). One of `notOnFalling` that falls next turn in the
+   * Active Spot leaves the Energy to a Benched one of `fedFirst` that has none, unless it takes a Knock Out with it.
+   */
+  energyCap?: { cards: CardName[]; upTo: number; fedFirst: CardName[]; notOnFalling: CardName[] };
   /** Pokemon that never retreat while Active (Festival Lead's Dipplin: it stays up for Boom Boom Groove until Knocked Out). */
   noRetreat?: CardName[];
   /**

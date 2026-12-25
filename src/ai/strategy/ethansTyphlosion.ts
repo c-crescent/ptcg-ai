@@ -16,6 +16,9 @@ const exAttackers: Condition = {
   of: 'opponent',
 };
 
+/** Victini on the Bench for Victory Cheer. The owner (2026-12-25): not under Risky Ruins, unless a Knock Out needs it (`benchForKnockOut`). */
+const cheers: Condition = { all: [exAttackers, { not: { stadium: 'Risky Ruins' } }] };
+
 /** The opponent's main attackers are Stage 2 Pokemon ex: what Gravity Mountain is for. */
 const stage2Ex: Condition = {
   count: { kind: 'Stage 2 Pokemon', ex: true },
@@ -74,9 +77,15 @@ export const ethansTyphlosion: DeckStrategy = {
   board: [
     { card: TYPHLOSION, count: 2 },
     { card: 'Drakloak' },
-    { card: 'Victini', when: exAttackers, note: 'Victory Cheer: +10 against their ex' },
+    { card: 'Victini', when: cheers, note: 'Victory Cheer: +10 against their ex' },
     { card: 'Shaymin', when: { benchSnipers: true }, note: 'Flower Curtain against Bench attacks' },
-    { card: QUILAVA, note: 'The third line stays a Quilava, for the Adventure search' },
+    // (The owner, 2026-12-25: it evolves too once no Adventure is left in the deck to search for.)
+    {
+      card: QUILAVA,
+      when: { count: ADVENTURE, in: 'deck' },
+      note: 'The third line stays a Quilava, for the Adventure search',
+    },
+    { card: TYPHLOSION, when: { count: ADVENTURE, in: 'deck', max: 0 }, note: 'No Adventure left to search for' },
     { card: 'Drakloak' },
   ],
   // The owner: whatever evolves next turn first (Quilava for a Benched Cyndaquil, Typhlosion for a Quilava).
@@ -104,7 +113,7 @@ export const ethansTyphlosion: DeckStrategy = {
     walls: [PICHU],
   },
   benchOnly: [
-    { card: 'Victini', when: exAttackers, note: 'Only against ex attackers' },
+    { card: 'Victini', when: cheers, note: 'Only against ex attackers' },
     { card: 'Shaymin', when: { benchSnipers: true }, note: 'Only against Bench attacks' },
     // Its job is the opening Active. With a Quilava or Typhlosion in play it was 30 HP on the Bench for Matcha Spin or a
     // gust, and Ultra Ball was even spent on it (Dhelmise seed 200000, games 1, 4 and 7).
@@ -114,6 +123,14 @@ export const ethansTyphlosion: DeckStrategy = {
       note: 'Only until the line is set up',
     },
   ],
+  // The owner (2026-12-25): never more than 1 Energy on an Ethan's Pokemon, not even to pay a retreat. And a front Quilava that
+  // falls next turn leaves the Fire to the Benched line, rather than Combustion for 40.
+  energyCap: {
+    cards: [TYPHLOSION, QUILAVA, CYNDAQUIL, PICHU],
+    upTo: 1,
+    fedFirst: [TYPHLOSION, QUILAVA, CYNDAQUIL],
+    notOnFalling: [QUILAVA, CYNDAQUIL],
+  },
   // The owner: one Fire on each line, Active first, so any of them can Buddy Blast.
   spreadEnergy: true,
   attach: [

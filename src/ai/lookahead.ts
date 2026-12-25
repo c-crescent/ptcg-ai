@@ -1,3 +1,4 @@
+import { energyFull } from './energyCap';
 import { CARD_DB } from '../cards/data';
 import { applyAction, type Action } from '../engine/actions';
 import { other } from '../engine/helpers';
@@ -140,7 +141,7 @@ export function allowed(state: GameState, me: PlayerId, action: Action): boolean
     }
     case 'AttachEnergy': {
       const onto = action.target === 'active' ? active : bench[action.target];
-      if (!onto || plan.noEnergy?.includes(onto.card.name)) return false;
+      if (!onto || plan.noEnergy?.includes(onto.card.name) || energyFull(state, me, plan, action.target)) return false;
       if (idleOnLine(state, me, plan, action)) return false;
       if (idleEnergy(state, me, action.target, action.cardId)) return false;
       const kept = reservations(plan).filter((rule) => matches(plan, rule.card!, action.cardId));

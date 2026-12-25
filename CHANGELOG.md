@@ -54,7 +54,8 @@ What's new in each version of the game. Newest changes are at the top.
   Grounds before benching Pokémon into Risky Ruins, and it no longer lets Lillie's Determination shuffle away a card that Boom Boom
   Groove just found.
 - **Ethan's Typhlosion wastes less.** It takes every card Ethan's Adventure offers, saves Sacred Ash until enough Pokémon can go back, and
-  plays its Stadium before benching Pokémon into Risky Ruins. It keeps a hand that attacks or wins next turn.
+  plays its Stadium before benching Pokémon into Risky Ruins. It keeps a hand that attacks or wins next turn,
+  and never puts a second Energy on an Ethan's Pokémon.
 - **The bot no longer draws its last cards.** With few cards left in the deck, it stops using Abilities that draw when the game isn't won yet.
 - **Judge into a big hand.** Bots that hold both now play Judge rather than Lillie's Determination when you have 10 or more cards in
   hand, or 7 or more with an Alakazam deck.

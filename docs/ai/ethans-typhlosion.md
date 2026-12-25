@@ -29,7 +29,8 @@ Status: the plan is `src/ai/strategy/ethansTyphlosion.ts` (see "What was built")
 ### Energy and the Active spot
 
 - **Energy** (only 5 Fire): one on each Cyndaquil/Quilava/Typhlosion line, Active first, so any of them can Buddy
-  Blast. More only to pay a retreat.
+  Blast. Never more than one on an Ethan's Pokémon, not even to pay a retreat (the owner, 2026-12-25). A front Quilava that
+  falls next turn leaves it to the Benched line.
 - **Pivot**: Pichu stays Active until a Typhlosion is ready, then retreats for free. Kieran's switch is the fallback.
 - **Early attacks**: Pichu uses Zapping Draw when Active. Cyndaquil uses Ember only when its 30 Knocks Out (it discards
   an Energy).
@@ -37,6 +38,7 @@ Status: the plan is `src/ai/strategy/ethansTyphlosion.ts` (see "What was built")
 ### Support Pokémon
 
 - **Victini**: on the Bench only against decks whose attackers are ex / Mega. Not against single-Prize decks.
+  Not under Risky Ruins, unless a Knock Out needs it (the owner, 2026-12-25).
 - **Shaymin**: only against decks that damage the Bench with attacks (Dragapult, Fezandipiti snipes, ...), and early,
   before the Cyndaquils get picked off.
 - **Fezandipiti ex**: bench it on the turn after one of ours was Knocked Out, to draw 3 with Flip the Script. Cruel
@@ -71,6 +73,7 @@ Status: the plan is `src/ai/strategy/ethansTyphlosion.ts` (see "What was built")
 - **Gravity Mountain** is for the opponent's Stage 2 ex. Don't play it when the -30 puts one of our Typhlosion
   in the opponent's Knock Out range.
 - **Third line stays Quilava** once 2 Typhlosion are in play, to keep the Adventure search going.
+  It evolves too once no Adventure is left in the deck (2026-12-25).
 - **Thin the deck early**: use as many Adventure searches as possible early (every Quilava's ability, every
   Adventure in hand).
 - **Rare Candy early ("behind on tempo")**: only when the Typhlosion it makes can Knock Out the opposing Active
@@ -258,8 +261,17 @@ Changed turns of this deck in the every-deck check: 15 of 20 games, none clearly
 Box for Boss's Orders on a Riolu (game 19, turn 14) is level (+8 ± 8 points), and Sacred Ash before a Night Stretcher for a Cyndaquil (game 1,
 turn 8) is level.
 
-Open, with the owner: a second or third Fire Energy on a Typhlosion that has one; Energy on a front Quilava that falls next turn; Boss's Orders
-on a Dreepy with Budew in front; Ultra Ball for Fezandipiti ex; Victini benched under Risky Ruins; Lana's Aid or Secret Box paid to Ultra Ball.
+Open, with the owner: Boss's Orders on a Dreepy with Budew in front; Ultra Ball for Fezandipiti ex; Lana's Aid or Secret Box paid to
+Ultra Ball.
 
-Open, small, from the every-deck check after the Hydrapple Meganium review (2026-12-25): Ultra Ball paid with Secret Box while a Rare Candy had
-nothing to evolve (Mega Lucario, check seed 1000, game 13, turn 10; Rare Candy instead +2.5 ± 1.9 in 120 playouts).
+## The owner's answers (2026-12-25)
+
+Built as rulings, so win rate not measured. Checked on the same 32 games (seed 200000) and 20 against Mega Lucario (seed 1000), the first
+changed turn of each read. Puzzle names start with `typhlosion-`.
+
+| Ruling | Built | Puzzle | Kept |
+|---|---|---|---|
+| The Quilava evolves once the last Ethan's Adventure is gone | the plan's `board`: the third line is a Typhlosion with no Adventure in the deck | `evolves-after-the-last-adventure` | yes |
+| Never more than 1 Energy on an Ethan's Pokémon | `energyCap` in the plan (`energyCap.ts`), asked of the final move, the Knock Out search and the look-ahead. A bare Benched one of the line takes the Energy, else it stays in hand | `one-energy` | yes |
+| No Fire Energy on a front Quilava that falls next turn, when a Benched one of the line has none | `notOnFalling` in `energyCap`. A front Cyndaquil too: Ember is only for a Knock Out. Not when the Energy takes a Knock Out or the Quilava evolves this turn | `no-fire-on-the-falling-quilava` | yes |
+| No Victini under Risky Ruins without a Knock Out that needs it | the plan's `board` and `benchOnly`. A lone Active about to fall still gets one | `no-victini-under-risky-ruins` | yes |

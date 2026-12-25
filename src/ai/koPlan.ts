@@ -32,6 +32,7 @@ import { drawEnergyRank, drawsAttached } from './handAttack';
 import { threatCards } from './knowledge';
 import { feathersReach, threatNextTurn, threatTo } from './threat';
 import { inRollout } from './rollout';
+import { energyFull } from './energyCap';
 import { adventureOpen, kieranSwitches, recoversForLine } from './buddyLines';
 import { firstPicks, searchChoices } from '../engine/search';
 import { hasTag, isBasicEnergy, isBasicEnergyOfType, isBasicPokemon } from '../engine/helpers';
@@ -181,6 +182,7 @@ function strays(state: GameState, me: PlayerId, plan: DeckStrategy | null, targe
 
 /** A Pokemon that a `switchForKnockOut` deck gives no Energy (`noEnergy`, Latias ex): no line charges it either. */
 function unfed(state: GameState, me: PlayerId, plan: DeckStrategy | null, target: Target): boolean {
+  if (energyFull(state, me, plan, target)) return true;
   if (!plan?.switchForKnockOut) return false;
   // (The user, 2026-12-25: only for the win. `chargesUnfed` drops the other lines.)
   if (canWinNow(state, me)) return false;
