@@ -13,6 +13,7 @@ import {
 } from '../engine/testUtils';
 import type { GameState } from '../engine/types';
 import { chooseAction } from './bot';
+import { blastsNextTurn } from './buddyLines';
 import { planFor } from './plan';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
@@ -82,5 +83,42 @@ describe("Ethan's Typhlosion", () => {
     expect(candies(['Poké Pad']), 'a search, one in the deck').toBe(false);
     expect(candies(['Poké Pad'], { gone: true }), 'a search, none in the deck').toBe(true);
     expect(candies(["Lana's Aid"], { gone: true }), 'a recovery, one in the discard pile').toBe(false);
+  });
+
+  it('holds Sacred Ash until 3 Pokemon are in the discard pile, then plays it', () => {
+    const plays = (back: string[]) => {
+      let state = game("Ethan's Typhlosion", ["Ethan's Quilava"], ['Sacred Ash']);
+      const side = state.players.bot;
+      side.discard = back.map(named);
+      for (let i = 0; i < 40 && state.turn === 'bot' && state.phase === 'main'; i += 1) {
+        const action = chooseAction(state, 'bot');
+        if (action.type === 'UseTrainer' && action.cardId === named('Sacred Ash')) return true;
+        if (action.type === 'EndTurn' || action.type === 'Attack') return false;
+        state = applyAction(state, action);
+      }
+      return false;
+    };
+    expect(plays(['Victini', 'Shaymin'])).toBe(false);
+    expect(plays(['Victini', 'Shaymin', "Ethan's Cyndaquil"])).toBe(true);
+  });
+
+  it("counts Lana's Aid for next turn's Buddy Blast, but not with an Adventure as well (one Supporter a turn)", () => {
+    const waits = (hand: string[], discard: string[], deck: string[]) => {
+      const state = game("Ethan's Pichu", ["Ethan's Quilava"], hand);
+      state.players.bot.discard = discard.map(named);
+      state.players.bot.deck = deck.map(named);
+      return blastsNextTurn(state, 'bot', 0);
+    };
+    const parts = ["Ethan's Typhlosion", 'Fire Energy'];
+    expect(waits(["Lana's Aid"], parts, []), 'both from the discard pile').toBe(true);
+    expect(waits([], parts, []), 'nothing in hand').toBe(false);
+    expect(
+      waits(["Lana's Aid", "Ethan's Adventure"], ['Fire Energy'], ["Ethan's Typhlosion"]),
+      'one part each way',
+    ).toBe(false);
+    expect(
+      waits(["Lana's Aid", 'Poké Pad'], ['Fire Energy'], ["Ethan's Typhlosion"]),
+      'an Item and the Supporter',
+    ).toBe(true);
   });
 });

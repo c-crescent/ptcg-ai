@@ -132,8 +132,9 @@ import {
 } from './plan';
 import { abilityNeeded, mayBench, meowthWorthFetching } from './needs';
 import { comboPicks } from './comboSearch';
-import { blastPromotion } from './buddyLines';
+import { blastPromotion, blastWaits, boxFindsTyphlosion, plansBlasts } from './buddyLines';
 import { exp } from './exp';
+import { handWinsNextTurn } from './keepHand';
 import { spendsAttacker, strikeAfterDraw, strikeFind, strikeStep } from './strike';
 import { readyBeforeDraw } from './readyBeforeDraw';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
@@ -779,6 +780,54 @@ const usualPicks = (state: GameState, me: PlayerId): number[] => {
 };
 
 /**
+ * The picks of a Knock Out line, and what the search otherwise would take with the picks the line leaves free: Ethan's
+ * Adventure took only the Typhlosion of the line, with two picks left and no Fire Energy for the turn (Dragapult seed
+ * 200000, game 4, turn 5). Never a card that costs the line its Prizes (the deck's last card, Gladion's, plays alone).
+ */
+function withFreePicks(state: GameState, me: PlayerId, line: number[]): number[] {
+  const search = state.pendingSearch!;
+  const free = searchLimits(state, search).max - line.length;
+  if (free <= 0) return line;
+  const side = state.players[me];
+  const toHand = search.destination === 'hand';
+  // (To the hand: chosen as if the line's cards were held already.)
+  const left = side.deck.map((_, index) => index).filter((index) => !toHand || !line.includes(index));
+  const rest = quiet(() =>
+    chooseSearchAction(
+      toHand
+        ? {
+            ...state,
+            pendingSearch: { ...search, max: free, min: 0 },
+            players: {
+              ...state.players,
+              [me]: {
+                ...side,
+                deck: left.map((index) => side.deck[index]),
+                hand: [...side.hand, ...line.map((index) => side.deck[index])],
+              },
+            },
+          }
+        : state,
+      me,
+      false,
+    ),
+  );
+  if (rest?.type !== 'ResolveSearch') return line;
+  const prizes = (picks: number[]) => {
+    const taken = applyAction(state, { type: 'ResolveSearch', player: me, picks });
+    return taken === state ? -1 : (bestLine(taken, me)?.prizes ?? 0);
+  };
+  const worth = prizes(line);
+  let picks = line;
+  for (const pick of rest.picks) {
+    if (picks.length >= line.length + free) break;
+    const more = [...picks, left[pick]];
+    if (!line.includes(left[pick]) && prizes(more) >= worth) picks = more;
+  }
+  return picks;
+}
+
+/**
  * The bot's answer to a deck search it owes: as many valid cards as it may, the Trainers the situation calls
  * for first, and with a plan the Pokemon it wants (otherwise deck order). A liability is not searched onto
  * the Bench late in the game.
@@ -850,12 +899,13 @@ export function chooseSearchAction(
     if (more.length > 0 && applyAction(state, all) !== state)
       return because(`search ${search.source}: for the Knock Out line, and the rest`, all);
   }
-  if (forLine)
-    return because(`search ${search.source}: for the Knock Out line`, {
-      type: 'ResolveSearch',
-      player: me,
-      picks: forLine,
-    } as Action);
+  if (forLine) {
+    const filled = withFreePicks(state, me, forLine);
+    return because(
+      `search ${search.source}: for the Knock Out line${filled.length > forLine.length ? ', and the rest' : ''}`,
+      { type: 'ResolveSearch', player: me, picks: filled } as Action,
+    );
+  }
   const reaching = forLines ? reachPicks(state, me, () => usualPicks(state, me)) : null;
   if (reaching)
     return because(`search ${search.source}: attacks this turn (reachPicks)`, {
@@ -3134,6 +3184,8 @@ function playableTrainers(
       !emptiesHand &&
       !canSpare(state, me, rulesFor(plan), id) &&
       !handLostAnyway(state, me, plan, id) &&
+      // Ethan's Typhlosion: Secret Box for the search that brings the Typhlosion
+      !(plansBlasts(plan) && CARD_DB[id].name === 'Secret Box' && boxFindsTyphlosion(state, me)) &&
       // (Phantom Dive this turn is worth any two cards: vs Mega Excadrill seed 3013, turn 8, the Ultra Ball waited and
       // Lillie's Determination shuffled it away.)
       !(CARD_DB[id].name === 'Ultra Ball' && plan?.keyAttack && keyAttackerFetched(state, me, plan))
@@ -3144,6 +3196,8 @@ function playableTrainers(
       return false;
     }
     if (findsNothing(state, me, plan, id)) return false;
+    if (idleRecovery(state, me, plan, id)) return false;
+    if (losesNextTurn(state, me, plan, id)) return false;
     if (emptyProton(state, me, plan, id)) return false;
     if (costsKnockOut(state, me, id)) return false;
     if (costsTarget(state, me, id)) return false;
@@ -3169,6 +3223,62 @@ function playableTrainers(
       !drainsDeck(state, me, { type: 'UseTrainer', player: me, cardId: id }) &&
       (candy(id) || !isDeadCard(state, me, plan, CARD_DB[id])),
   );
+}
+
+/** The position after this Trainer, with what it asks answered as the bot would. */
+function playedOut(state: GameState, me: PlayerId, cardId: string): GameState {
+  let after = applyAction(state, { type: 'UseTrainer', player: me, cardId });
+  for (let i = 0; i < 4 && (after.pendingChoice || after.pendingSearch); i += 1) {
+    const action = quiet(() => chooseChoiceAction(after, me) ?? chooseSearchAction(after, me));
+    const next = action ? applyAction(after, action) : after;
+    if (next === after) break;
+    after = next;
+  }
+  return after;
+}
+
+/**
+ * Night Stretcher for a Basic that isn't benched this turn: held, it takes whatever is missing later (a Dreepy came to the hand
+ * and stayed there: Ethan's Typhlosion vs Mega Excadrill seed 200000, turn 5).
+ */
+function idleRecovery(state: GameState, me: PlayerId, plan: DeckStrategy | null, id: string): boolean {
+  if (!plan || plan.recover || plan.handAttack || CARD_DB[id].name !== 'Night Stretcher') return false;
+  if (itemLockLooms(state, me)) return false;
+  const after = playedOut(state, me, id);
+  if (after === state) return false;
+  const left = state.players[me].hand.slice();
+  left.splice(left.indexOf(id), 1);
+  const taken = after.players[me].hand.find((held) => {
+    const at = left.indexOf(held);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+  return !!taken && isBasicPokemon(CARD_DB[taken]) && basicToBench(after, me) === undefined;
+}
+
+/**
+ * Ethan's Typhlosion: this Trainer shuffles away, pays with or uses up what the hand holds for the next turn, and the Active
+ * won't be there to attack again: a Buddy Blast by a Benched Pokemon, or the last Prizes (`handWinsNextTurn`). Lillie's
+ * Determination shuffled away Boss's Orders after Night Stretcher had gone for a Cyndaquil instead of the Fire Energy, and
+ * nothing attacked for the last Prize: keeping them won 11 of 12 playouts instead of none (Dhelmise seed 200000, game 5,
+ * turn 14). (`handWinsNextTurn` for every deck changed 1 play in 240 games, for the worse.)
+ */
+function losesNextTurn(state: GameState, me: PlayerId, plan: DeckStrategy | null, id: string): boolean {
+  if (!plansBlasts(plan) || inRollout()) return false;
+  const shuffles = purposesOf(id).includes('shuffleDraw');
+  if (!shuffles && !(CARD_DB[id].name in DISCARD_COST) && !purposesOf(id).includes('recovery')) return false;
+  const { active, hand } = state.players[me];
+  if (!active || hand.length === 0) return false;
+  const falls = !hasEnergyToAttack(state, active) || threatNextTurn(state, me, active) >= remainingHp(active, state);
+  const left = hand.slice();
+  left.splice(left.indexOf(id), 1);
+  const blasts = falls && blastWaits(state, me);
+  const wins = handWinsNextTurn(state, me, shuffles ? left : hand);
+  if (!blasts && !wins) return false;
+  const kept = shuffles
+    ? { ...state, players: { ...state.players, [me]: { ...state.players[me], hand: [] } } }
+    : playedOut(state, me, id);
+  return (blasts && !blastWaits(kept, me)) || (wins && !handWinsNextTurn(kept, me));
 }
 
 /** The Trainers to play now, in order: by what the situation calls for, then toward the card the turn needs. */
@@ -3209,6 +3319,23 @@ function emptiesDeck(state: GameState, me: PlayerId, cardId: string): boolean {
   if (next === state || next.players[me].deck.length > 0) return false;
   // (Every card is in hand then: drawn anyway when they win the game this turn.)
   return (bestLine(next, me)?.prizes ?? 0) < next.players[me].prizes.length;
+}
+
+/**
+ * A draw Ability that leaves too few cards for the turns still needed: with an attack to make, one card for each Prize left
+ * after this turn's Knock Out (up to 3); without one, the card of the next turn's draw. (Ethan's Typhlosion vs Dhelmise seed
+ * 200000, game 1, turn 12: two Recon Directives and Flip the Script took the last 3 cards, and the next draw lost.) Not when
+ * the turn wins, nor for one that shuffles cards back in (Run Away Draw).
+ */
+function drawsTooDeep(state: GameState, me: PlayerId, ability: { effect: string }): boolean {
+  const { deck, prizes, active } = state.players[me];
+  if (deck.length > 6 || abilityKind(ability) !== 'draw' || /shuffle/i.test(ability.effect)) return false;
+  const count = Number(/draw (\d+) cards/i.exec(ability.effect)?.[1] ?? 1);
+  const line = bestLine(state, me);
+  if (line?.wins) return false;
+  const attacks = !!line || (!!active && hasEnergyToAttack(state, active));
+  const needed = attacks ? Math.min(3, prizes.length - (line?.prizes ?? 0)) : 1;
+  return deck.length - count < Math.max(1, needed);
 }
 
 /** Whether this move is an Ability that draws for a discard from the hand (Trade). */
@@ -3288,6 +3415,7 @@ function nextAbility(
         !(basicsComing && /search your deck for[^.]*Evolution/i.test(ability.effect)) &&
         (!onlyActive || worksOnlyActive(ability)) &&
         mayUseAbility(state, me, rulesFor(plan), pokemon!) &&
+        !drawsTooDeep(state, me, ability) &&
         // (An Active that shuffles itself away with nothing on the Bench loses the game: Run Away Draw, Teleporter.)
         !(
           target === 'active' &&

@@ -26,6 +26,7 @@ import { deadFind, evolvedAway } from './lostValue';
 import { hardest, lockedForNothing, mutedAbility, twinEnergy, twinSupporter, uncurtained } from './idleMoves';
 import { danceLeft, slowPromotion } from './idleTurns';
 import { aceSpecPaid, fetchMissed, lesserGust, nothingHeld } from './lesserPicks';
+import { suspects, type Suspect } from './leftovers';
 import { evolvedIntoLoss, falls, freeSearchPaid, healHeld, ruinedBench } from './keptCosts';
 import { createInitialState } from '../../engine/actions';
 
@@ -210,6 +211,23 @@ export const KINDS = {
     weight: 2,
     about:
       'paid Energy to retreat a Pokemon that was not in danger and could take as many Prizes itself as the one that came up',
+  },
+  pickLeft: {
+    weight: 2,
+    about:
+      'a search took fewer cards than it may and left a Basic Energy, with none in hand, and the turn ended with no Energy attached',
+  },
+  fewReturned: {
+    weight: 1,
+    about: 'played Sacred Ash (up to 5 Pokemon) for 1 or 2, and searched for none of them that turn',
+  },
+  emptiedDeck: {
+    weight: 4,
+    about: "a draw Ability took the deck's last card, and the turn ended without winning",
+  },
+  recoveredIdle: {
+    weight: 1,
+    about: 'Night Stretcher took back a Basic that was still in the hand at the end of the turn',
   },
 } as const;
 
@@ -506,6 +524,8 @@ export function scanGame(
   let swap: { move: number; name: string; prizes: number; before: number } | null = null;
   let risky: { move: number; name: string } | null = null;
   let armedOut: { move: number; name: string; damage: number; prizes: number } | null = null;
+  // What a move of this turn left unused, judged at the end of it (see leftovers.ts).
+  let leftovers: { move: number; suspect: Suspect; searches: number }[] = [];
   const watch = (p: PlayerId) => !who || who === p;
   const flag = (kind: MisplayKind, move: number, player: PlayerId, detail: string) =>
     flags.push({ kind, move, turnStart, turn: state.turnNumber, player, detail });
@@ -535,6 +555,7 @@ export function scanGame(
       benchedNow = [];
       broughtUp = null;
       drawn = [];
+      leftovers = [];
       settleMover();
       settleIdles(null);
       energised = null;
@@ -709,6 +730,9 @@ export function scanGame(
             fresh: fresh.map((x) => x.instanceId),
           };
       }
+      if (!played?.won)
+        for (const { move, suspect, searches } of leftovers)
+          if (suspect.test(state, searched.slice(searches))) flag(suspect.kind, move, p, suspect.detail);
       // (A deck that attacks from its discard pile pays on purpose: Dhelmise's Ultra Ball before Poké Pad.)
       if (!played?.won && !planFor(state, p)?.sneak) {
         for (const entry of free) flag('paidForFree', entry.move, p, entry.detail);
@@ -971,6 +995,10 @@ export function scanGame(
         `move ${m} (${actionText(state, action)}) is rejected: the engine has changed`,
       );
     state = next;
+
+    if (mine)
+      for (const suspect of suspects(before, state, p, action))
+        leftovers.push({ move: m, suspect, searches: searched.length });
 
     if (mine && action.type === 'UseAbility') {
       const was = before.players[p];

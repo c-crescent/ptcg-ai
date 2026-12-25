@@ -12,6 +12,8 @@ const QUILAVA = "Ethan's Quilava";
 const CYNDAQUIL = "Ethan's Cyndaquil";
 const ADVENTURE = "Ethan's Adventure";
 const FIRE = 'Fire Energy';
+const LANA = "Lana's Aid";
+const SUPPORTERS = [ADVENTURE, LANA];
 
 const named = (ids: string[], name: string) => ids.filter((id) => CARD_DB[id].name === name).length;
 
@@ -36,19 +38,23 @@ export function blastsNextTurn(state: GameState, me: PlayerId, index: number): b
   const quilava =
     name === QUILAVA || others.includes(QUILAVA) || (others.includes(CYNDAQUIL) && has(QUILAVA));
   const adventure = has(ADVENTURE) || (quilava && named(deck, ADVENTURE) > 0);
-  let stretcher = named(hand, 'Night Stretcher');
-  return need.every((card) => {
-    if (has(card)) return true;
-    if (adventure && named(deck, card) > 0) return true;
-    if (card === TYPHLOSION && named(deck, card) > 0) {
-      if (has('Poké Pad') || (has('Ultra Ball') && hand.length >= 4)) return true;
-    }
-    if (stretcher > 0 && named(discard, card) > 0) {
-      stretcher -= 1;
-      return true;
-    }
-    return false;
-  });
+  const searches =
+    named(hand, 'Poké Pad') + (has('Ultra Ball') && hand.length >= 4 ? 1 : 0);
+  // The Items first, then the turn's one Supporter: an Adventure from the deck, or Lana's Aid from the discard pile.
+  const found = (left: string[], pads: number, stretchers: number, supporter: typeof SUPPORTERS): boolean => {
+    if (left.length === 0) return true;
+    const [card, ...rest] = left;
+    if (has(card)) return found(rest, pads, stretchers, supporter);
+    const inDeck = named(deck, card) > 0;
+    const inDiscard = named(discard, card) > 0;
+    return (
+      (card === TYPHLOSION && inDeck && pads > 0 && found(rest, pads - 1, stretchers, supporter)) ||
+      (inDiscard && stretchers > 0 && found(rest, pads, stretchers - 1, supporter)) ||
+      (inDeck && adventure && supporter.includes(ADVENTURE) && found(rest, pads, stretchers, [ADVENTURE])) ||
+      (inDiscard && has(LANA) && supporter.includes(LANA) && found(rest, pads, stretchers, [LANA]))
+    );
+  };
+  return found(need, searches, named(hand, 'Night Stretcher'), SUPPORTERS);
 }
 
 const mine = (plan: DeckStrategy | null) => plan?.deck === "Ethan's Typhlosion";
@@ -92,3 +98,26 @@ export const kieranSwitches = (state: GameState, me: PlayerId, plan: DeckStrateg
 
 /** Night Stretcher and Lana's Aid take back the Typhlosion or Fire Energy that makes a Knock Out this turn. */
 export const recoversForLine = (plan: DeckStrategy | null): boolean => mine(plan);
+
+/** Some Benched Pokemon can use Buddy Blast on its next turn (`blastsNextTurn`). */
+export const blastWaits = (state: GameState, me: PlayerId): boolean =>
+  state.players[me].bench.some((_, index) => blastsNextTurn(state, me, index));
+
+/** Whether the hand is to be read for the next Buddy Blast (only Ethan's Typhlosion). */
+export const plansBlasts = mine;
+
+/**
+ * Secret Box is worth any three cards: no Typhlosion is in play or can be next turn, a Quilava waits for one, and a search or
+ * a recovery the Box finds brings it. (Mega Lucario seed 200000, game 7, turns 10 and 12: the Box stayed in a hand of
+ * Boss's Orders, Rare Candy and Gravity Mountain while a Quilava with its Fire passed twice.)
+ */
+export function boxFindsTyphlosion(state: GameState, me: PlayerId): boolean {
+  const { hand, deck, discard, active, bench } = state.players[me];
+  const inPlay = [active, ...bench].map((p) => p?.card.name);
+  if (inPlay.includes(TYPHLOSION) || !inPlay.includes(QUILAVA)) return false;
+  if (named(hand, TYPHLOSION) > 0 || blastWaits(state, me)) return false;
+  return (
+    (named(deck, TYPHLOSION) > 0 && named(deck, 'Poké Pad') > 0) ||
+    (named(discard, TYPHLOSION) > 0 && named(deck, 'Night Stretcher') > 0)
+  );
+}

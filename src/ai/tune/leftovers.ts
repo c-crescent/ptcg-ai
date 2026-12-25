@@ -1,0 +1,103 @@
+import { applyAction, type Action } from '../../engine/actions';
+import { CARD_DB } from '../../cards/data';
+import { isBasicEnergy } from '../../engine/helpers';
+import { searchChoices, searchLimits } from '../../engine/search';
+import type { GameState, PlayerId } from '../../engine/types';
+import { abilityKind } from '../abilityKind';
+import { isBasicPokemon } from '../../engine/helpers';
+import { planFor } from '../plan';
+
+// Checks found in the review of Ethan's Typhlosion (2026-12-25): a card used for less than it does. Each judges the board, not
+// the bot's own rules, and most only at the end of the turn (`test`), when it shows what came of it. The counting is in
+// misplays.ts.
+
+export interface Suspect {
+  kind: 'pickLeft' | 'fewReturned' | 'emptiedDeck' | 'recoveredIdle';
+  detail: string;
+  /** Whether it still holds at the end of the turn. `searched`: what the turn's searches took to the hand since. */
+  test: (end: GameState, searched: string[]) => boolean;
+}
+
+const nameOf = (id: string) => CARD_DB[id].name;
+const count = (ids: string[], name: string) => ids.filter((id) => nameOf(id) === name).length;
+
+/** What this move leaves unused, judged on the position before it and after it. */
+export function suspects(before: GameState, after: GameState, me: PlayerId, action: Action): Suspect[] {
+  const was = before.players[me];
+  const now = after.players[me];
+  const found: Suspect[] = [];
+
+  // A search that could have taken an Energy as well, in a turn that ended with none attached.
+  const search = before.pendingSearch;
+  if (
+    action.type === 'ResolveSearch' &&
+    search?.destination === 'hand' &&
+    !before.turnFlags.attacked &&
+    !before.turnFlags.energyAttached &&
+    action.picks.length < searchLimits(before, search).max &&
+    !now.hand.some((id) => CARD_DB[id].supertype === 'Energy')
+  ) {
+    const energy = searchChoices(before, search).find(
+      (choice) =>
+        choice.valid &&
+        !action.picks.includes(choice.index) &&
+        isBasicEnergy(choice.cardId) &&
+        applyAction(before, { ...action, picks: [...action.picks, choice.index] }) !== before,
+    );
+    if (energy)
+      found.push({
+        kind: 'pickLeft',
+        detail: `${search.source}, ${nameOf(energy.cardId)} left`,
+        test: (end) =>
+          !end.turnFlags.energyAttached &&
+          [end.players[me].active, ...end.players[me].bench].some((p) => p && p.energyCards.length === 0),
+      });
+  }
+
+  // An Item that shuffles up to 5 Pokemon back, for 1 or 2, and none of them found again.
+  if (action.type === 'UseTrainer' && nameOf(action.cardId) === 'Sacred Ash') {
+    const back = was.discard.filter((id) => CARD_DB[id].supertype === 'Pokemon').map(nameOf);
+    if (back.length <= 2 && was.deck.length > 5)
+      found.push({
+        kind: 'fewReturned',
+        detail: `${nameOf(action.cardId)} for ${back.join(', ')}`,
+        test: (_, searched) => !searched.some((name) => back.includes(name)),
+      });
+  }
+
+  // A draw Ability that took the deck's last card.
+  if (action.type === 'UseAbility' || action.type === 'ResolveSearch') {
+    const user =
+      action.type === 'UseAbility' ? (action.target === 'active' ? was.active : was.bench[action.target]) : null;
+    const draws =
+      action.type === 'UseAbility'
+        ? abilityKind(user!.card.abilities![action.abilityIndex]) === 'draw'
+        : search?.source === 'Recon Directive';
+    if (draws && was.deck.length > 0 && now.deck.length === 0)
+      found.push({
+        kind: 'emptiedDeck',
+        detail: `${was.deck.length} left before it`,
+        test: (end) => end.players[me].deck.length === 0,
+      });
+  }
+
+  // Night Stretcher for a Basic that stayed in the hand. (A deck that attacks with its hand wants the card there.)
+  const choice = before.pendingChoice;
+  if (
+    action.type === 'ResolveChoice' &&
+    choice?.source === 'Night Stretcher' &&
+    !planFor(before, me)?.handAttack
+  ) {
+    const option = choice.options[action.picks[0]];
+    const id = option?.kind === 'discard' ? was.discard[option.index] : undefined;
+    if (id && isBasicPokemon(CARD_DB[id])) {
+      const held = count(now.hand, nameOf(id));
+      found.push({
+        kind: 'recoveredIdle',
+        detail: nameOf(id),
+        test: (end) => count(end.players[me].hand, nameOf(id)) >= held,
+      });
+    }
+  }
+  return found;
+}

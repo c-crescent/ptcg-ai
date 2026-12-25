@@ -1,3 +1,4 @@
+import { cageAhead } from './general';
 import type { Condition, DeckStrategy } from './types';
 
 const CYNDAQUIL = "Ethan's Cyndaquil";
@@ -105,6 +106,13 @@ export const ethansTyphlosion: DeckStrategy = {
   benchOnly: [
     { card: 'Victini', when: exAttackers, note: 'Only against ex attackers' },
     { card: 'Shaymin', when: { benchSnipers: true }, note: 'Only against Bench attacks' },
+    // Its job is the opening Active. With a Quilava or Typhlosion in play it was 30 HP on the Bench for Matcha Spin or a
+    // gust, and Ultra Ball was even spent on it (Dhelmise seed 200000, games 1, 4 and 7).
+    {
+      card: PICHU,
+      when: { count: [QUILAVA, TYPHLOSION], in: 'play', max: 0 },
+      note: 'Only until the line is set up',
+    },
   ],
   // The owner: one Fire on each line, Active first, so any of them can Buddy Blast.
   spreadEnergy: true,
@@ -223,6 +231,40 @@ export const ethansTyphlosion: DeckStrategy = {
       when: { count: { kind: 'Stage 2 Pokemon', ex: true }, in: 'play', of: 'opponent' },
     },
     { card: 'Gravity Mountain', use: 'forKnockOut' },
+    // It shuffles up to 5 Pokemon back, and was played for 1 or 2 of them in 6 of 32 games. Ahead of the turn's searches, so
+    // they see what it brings back. (The Knock Out search still plays it for the Typhlosion it needs, see koPlan.ts.)
+    {
+      card: 'Sacred Ash',
+      use: 'only',
+      when: { count: { kind: 'Pokemon' }, in: 'discard', min: 3 },
+      note: 'With 3 or more Pokemon to bring back',
+    },
+    {
+      card: 'Sacred Ash',
+      use: 'prefer',
+      first: true,
+      when: { count: { kind: 'Pokemon' }, in: 'discard', min: 3 },
+    },
+    // Their Risky Ruins puts 2 counters on each Basic benched, and our own Stadium went over it only after the Basics had
+    // come down (Dragapult seed 200000, games 0 and 1).
+    { card: 'Battle Cage', use: 'prefer', first: true, when: { stadium: 'Risky Ruins' } },
+    // (The general rule, which the deck's own one above replaces.)
+    {
+      card: 'Battle Cage',
+      use: 'only',
+      when: {
+        all: [
+          { not: { stadium: 'Battle Cage' } },
+          { any: [{ benchCountersThreaten: true }, { stadiumOwner: 'opponent' }, cageAhead] },
+        ],
+      },
+    },
+    {
+      card: "Team Rocket's Watchtower",
+      use: 'prefer',
+      first: true,
+      when: { stadium: 'Risky Ruins' },
+    },
   ],
   attacks: [
     // The owner: Ember only when its 30 Knocks Out (it discards an Energy). (`attackTakes`, not `canKnockOut`: the
