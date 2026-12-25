@@ -24,7 +24,8 @@ import { threatNextTurn } from './threat';
  * played down to it (`refrainDump`), when the cards that can go are enough. Against Mega Lopunny (300 paired games each):
  * Mega Lucario +1.3 ± 0.7, Mega Excadrill +1.3 ± 0.7, Dragapult -0.3 ± 0.3. (Also holding back a draw that would leave
  * too many cards lost: 0.0, 0.0 and -1.7 ± 1.0.)
- * For a deck with `playsHandDown: 'anyCard'` Stadiums, Tools, Items, Pokemon ex and then Judge go too (`dumpLine`).
+ * Stadiums, Tools, Items, Pokemon ex and then Judge go too (`dumpLine`). The owner, 2026-12-25: a rule for every deck, but
+ * only for an Active worth 2 or more Prizes, or the last ones they need. A 1-Prize Pokemon falls anyway: the hand stays.
  * shortcut: only the Active is protected (a gust onto a low-HP Benched Pokemon isn't); the hand the opponent can make
  * the bot draw (Iono-like cards) isn't counted. Upgrade if Benched Pokemon are lost to a gust and Refrain.
  */
@@ -127,7 +128,8 @@ export function dumpMoves(
 }
 
 /**
- * For a `playsHandDown` deck, more ways to a smaller hand, each with the cards it takes out: Golden Flame's Fire, Blowtorch
+ * For a `playsHandDown: 'discards'` deck (Mega Rayquaza), more ways to a smaller hand, each with the cards it takes out:
+ * Golden Flame's Fire, Blowtorch
  * and Ultra Ball with what they discard, then Judge, which leaves 4. None of them touches the attack.
  */
 function costlyMoves(state: GameState, me: PlayerId): { move: Action; cards: number }[] {
@@ -173,8 +175,8 @@ const prizesLeft = (state: GameState, me: PlayerId) => state.players[other(me)].
 
 /**
  * Before the turn's last move (the attack, or the end of the turn): a card played out of the hand, when the hand left
- * after it would let their hand attack Knock Out the Active and enough cards can go to bring it under. Not for a deck
- * whose own attack grows with its hand (Alakazam), nor when the attack wins.
+ * after it would let their hand attack Knock Out the Active and enough cards can go to bring it under. Not when the attack
+ * wins, nor for a 1-Prize Active (unless it is the last Prize they need).
  */
 export function refrainDump(
   state: GameState,
@@ -185,15 +187,21 @@ export function refrainDump(
 ): Action | null {
   if (action.type !== 'Attack' && action.type !== 'EndTurn') return null;
   if (state.phase !== 'main' || state.turn !== me || state.pendingAttach) return null;
-  if (planFor(state, me)?.handAttack || !handPunished(state, me)) return null;
+  const plan = planFor(state, me);
+  // (On their first turn nothing evolves: a Snorunt is no Mega Froslass ex yet.)
+  if (state.turnNumber === 1 || !handPunished(state, me)) return null;
   const next = action.type === 'Attack' ? applyAction(state, action) : state;
   if (next.winner === me) return null;
   const active = next.players[me].active;
   if (!active) return null;
+  const worth = prizeValue(next, active);
+  if (worth < 2 && worth < next.players[other(me)].prizes.length) return null;
   const safe = safeHand(next, me, active);
   if (safe === null) return null;
   const excess = next.players[me].hand.length - safe;
   if (excess <= 0) return null;
+  // (A hand that is also the deck's own damage, Powerful Hand: only what costs the attack nothing.)
+  if (plan?.handAttack) return dumpLine(state, me, action, energyTarget, settle, safe);
   const moves = dumpMoves(state, me, energyTarget).filter((move) => {
     if (action.type !== 'Attack') return true;
     // (Not an evolution of the attacker, and nothing that makes the attack take fewer Prizes.)
@@ -201,10 +209,7 @@ export function refrainDump(
     return prizesLeft(applyAction(applyAction(state, move), action), me) <= prizesLeft(next, me);
   });
   if (moves.length >= excess) return moves[0];
-  const playsDown = planFor(state, me)?.playsHandDown;
-  if (!playsDown) return null;
-  if (playsDown === 'forMega' && !(active && prizeValue(state, active) > 1)) return null;
-  if (playsDown !== true) return dumpLine(state, me, action, energyTarget, settle, safe);
+  if (plan?.playsHandDown !== 'discards') return dumpLine(state, me, action, energyTarget, settle, safe);
   const more = costlyMoves(state, me);
   // (Judge alone leaves 4; the others add up.)
   const judge = more.find(({ move }) => move.type === 'UseTrainer' && CARD_DB[move.cardId].name === 'Judge');

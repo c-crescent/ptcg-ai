@@ -281,7 +281,7 @@ const opening: DeckStrategy = {
     fill: [TEAL, 'Latias ex', 'Passimian', WELLSPRING, 'Chien-Pao', 'Meowth ex', 'Fezandipiti ex', KANG],
   },
   // Mega Froslass ex's Resentful Refrain took Kangaskhan at full HP with 6 or more cards in hand.
-  playsHandDown: 'anyCard',
+  playsHandDown: true,
   drawAmongLiabilities: true,
   energySwitch: true,
   energyForKnockOut: true,

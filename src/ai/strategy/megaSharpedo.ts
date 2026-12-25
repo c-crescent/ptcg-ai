@@ -86,7 +86,6 @@ const loop: DeckStrategy = {
   buildMainFirst: true,
   promoteEvolving: true,
   hitLine: true,
-  playsHandDown: 'anyCard',
   energyBenchmarks: [{ pokemon: SHARPEDO, total: 2 }],
   benchOnly: [
     { card: PECHARUNT, when: missing(PECHARUNT) },

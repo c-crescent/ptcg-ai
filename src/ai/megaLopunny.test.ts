@@ -259,11 +259,15 @@ describe('Mega Lopunny: Gale Thrust pivots', () => {
 
   it('pivots Lopunny up for 230 and puts a pivot in front between turns', () => {
     // Run Away Draw from the Active, then Lopunny is promoted (its 230 beats Dudunsparce's Land Crush).
-    const dudu = game(mon('Dudunsparce'), [mon('Dunsparce'), mon('Mega Lopunny ex', mist)]);
+    const lucario = game(mon('Dudunsparce'), [mon('Dunsparce'), mon('Mega Lopunny ex', mist)]);
+    const dudu = withActive(lucario, 'player', mon('Mega Starmie ex'));
     const draw = chooseAction(dudu, 'bot');
     expect(draw).toMatchObject({ type: 'UseAbility', target: 'active' });
     const promoting = applyAction(dudu, draw);
     expect(choosePromotion(promoting, 'bot')).toMatchObject({ benchIndex: 1 });
+    // The owner: against Mega Lucario ex it goes up only for a Knock Out.
+    const up = applyAction(lucario, draw);
+    expect(choosePromotion(up, 'bot')).toMatchObject({ benchIndex: 0 });
 
     // Balloon swap: the Active Lopunny retreats for free into the Benched one.
     const ballooned = mon('Mega Lopunny ex', { ...mist, tools: [named('Air Balloon')] });

@@ -15,7 +15,7 @@ Measured vs Dragapult: see "Game-by-game fixes" below.
 | 6 | Stuck (Lopunny Active, no pivot): with Air Balloon on it and a second Lopunny Benched, retreat for free into the Benched one (Balloon swap). Otherwise Spiky Hopper 160. | ✅ a `pivotStep` retreat. Pivot in front: between turns, `pivotPromotion` promotes a pivot ahead of a waiting Lopunny (an escaping Ability, then a retreat payable with next turn's Energy, a ballooned Lopunny only while a second one waits) |
 | 6b | Re-entry: a Lopunny that attacked last turn retreats into a Benched Dudunsparce or Abra, which escapes (Run Away Draw, Teleporter), and the same Lopunny is promoted again for 230. Only when it then hits better, with what the retreat leaves it and the turn's Energy. | ✅ `reEntry` in `pivot.ts` |
 | 7 | Froslass: Resentful Refrain. Absolute Snow only when Refrain would do 50 or less (opponent's hand ≤ 1). | ✅ attacks |
-| 8 | Against Fighting main attackers (Mega Lucario, Garchomp), Froslass ex is the only main attacker: board, Fan Call (Snorunt), Hilda, Energy and promotion go Froslass first. Lopunny (weak to Fighting) is secondary. | ✅ `later` plan, `fightingMains` (the opponent's main attackers by their plan, Fighting in `remaining`) |
+| 8 | Against Fighting main attackers (Mega Lucario, Garchomp), Froslass ex is the only main attacker: board, Fan Call (Snorunt), Hilda, Energy and promotion go Froslass first. Lopunny (weak to Fighting) is secondary; against Mega Lucario it goes up only for a Knock Out (`movedUpForKnockOut`). | ✅ `later` plan, `fightingMains` (the opponent's main attackers by their plan, Fighting in `remaining`) |
 
 ## Pokémon
 - Starting Active: Dunsparce, Fan Rotom, Abra, Psyduck, Snorunt, Buneary. ⚠️ Selectors go by name, so the bot can't prefer the TEF Dunsparce (retreat 0) over JTG.
@@ -37,7 +37,7 @@ Measured vs Dragapult: see "Game-by-game fixes" below.
 - Hilda: the missing Mega + its Energy (Mist for Lopunny, Bubbly Water for Froslass). With a Mega and its Energy already in hand: Dudunsparce + Mist. ✅ search
 - Ultra Ball: a Mega, then Dudunsparce. Discard Psyduck when Damp does nothing, then Lillie's/Lucian once set up. ✅ search + discard
 - Lucian: into an opposing hand of 6+, as a dead-hand fix (setting up with ≤ 2 other cards), or when the opponent holds ≤ 2 cards and an Active Froslass with [W] would hit for 150/300 after it. ✅ use rule. The coin flip isn't weighed
-- Wally's Compassion: a Mega with 150+ damage. ✅ use rule
+- Wally's Compassion: a Mega with 150+ damage. Below that, an Active that takes the same Knock Out once healed, would fall otherwise, and survives healed (`healsToKeepAttacker`). ✅ use rule
 - Battle Cage: against Bench counters, over Team Rocket's Watchtower, for Fan Rotom's Assault Landing when it Knocks Out (`lineUses`), or over Risky Ruins or Jamming Tower before Basics are benched. ✅ use rule
 - Boss's Orders: Knock Outs on ex, and also on setup pieces for 1 Prize (Dreepy, Drakloak, Riolu, Beldum, Metang, Drilbur, Abra, Kadabra). ⚠️ `target` priority. Whether the KO search takes a 1-Prize gust isn't checked
 
@@ -112,7 +112,17 @@ Not misplays: Run Away Draw unused under Team Rocket's Watchtower; a hand kept u
 the same turn; a retreat that wins the game anyway. `paidSwap` flags Mega Froslass ex making way for Mega Lopunny ex when both take the
 same Knock Out: an owner rule.
 
-Still open, with the owner: Mega Froslass ex paying its only Energy for that swap; Wally's Compassion below 150 damage when it saves an
-attacker (check game 19, turn 10: 130 damage, the owner's rule asks for 150); Run Away Draw of the only Dudunsparce with an attack to make;
-playing the hand down before Resentful Refrain; evolving a Benched Snorunt at their last 2 or 3 Prizes; Pokégear 3.0 paid to Ultra Ball;
-Mega Lopunny ex up for 230 without a Knock Out against Mega Lucario.
+Still open, with the owner: Mega Froslass ex paying its only Energy for that swap; Run Away Draw of the only Dudunsparce with an attack to make;
+evolving a Benched Snorunt at their last 2 or 3 Prizes; Pokégear 3.0 paid to Ultra Ball; the Knock Out rule for Mega Lopunny ex against
+Cynthia's Garchomp too.
+
+### The owner's answers (2026-12-25)
+
+Win rate not measured.
+
+| Rule | How | Kept |
+|---|---|---|
+| Wally's Compassion below 150 damage when the healed Mega takes the same Knock Out and would fall otherwise | `healsToKeepAttacker`, puzzle `lopunny-heals-below-150` | yes |
+| Mega Lopunny ex goes up against Mega Lucario only for a Knock Out, by a gust too. One already in front may still leave and come back for Gale Thrust's 230 | `movedUpForKnockOut`, puzzle `lopunny-up-only-for-a-knock-out` | yes |
+| The hand is played down before Resentful Refrain, in every deck | see `shared-switches.md` | yes |
+| No Run Away Draw from the Bench when its 3 cards bring the hand back into Resentful Refrain's reach (check game 19, turn 8 against Starmie Froslass) | 9 of 20 games changed, one missed the Energy of a Knock Out (game 11, turn 4). The same as the rejected `refrainHoldDraw` | no |

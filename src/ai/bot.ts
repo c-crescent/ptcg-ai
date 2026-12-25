@@ -182,6 +182,7 @@ import {
   COUNTER_MOVER,
   canSpare,
   forWally,
+  healedOutlives,
   wallyKeepsKnockOut,
   mayEvolve,
   mayUseAbility,
@@ -4781,7 +4782,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   // An Active that would fall after its Knock Out is healed first, when it takes the same Prizes all the same.
   const kept = set ? wallyKeepsKnockOut(state, me) : null;
-  if (kept !== null && planAllowsWally(state, me, plan))
+  // (Below the damage the plan asks for only where the owner allows it, and only when the heal saves the Active.)
+  const belowRule = () => !!plan?.healsToKeepAttacker && healedOutlives(state, me);
+  if (kept !== null && (planAllowsWally(state, me, plan) || belowRule()))
     return because('heal, then the same Knock Out (wallyKeepsKnockOut)', {
       type: 'UseTrainer',
       player: me,

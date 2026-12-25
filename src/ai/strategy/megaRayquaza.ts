@@ -117,7 +117,7 @@ export const megaRayquaza: DeckStrategy = {
   energyForKnockOut: true,
   hitLine: true,
   switchForKnockOut: true,
-  playsHandDown: true,
+  playsHandDown: 'discards',
   // Latias ex benched for its free retreat, so a charged attacker behind a stuck Active comes up.
   benchForKnockOut: {
     cards: ['Latias ex'],

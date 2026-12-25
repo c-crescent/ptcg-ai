@@ -487,6 +487,13 @@ export interface DeckStrategy {
    * front of them (see `pivot.ts`).
    */
   movedUpAttackers?: CardName[];
+  /** While this holds, they go up only for a Knock Out, not for the damage alone. */
+  movedUpForKnockOut?: Condition;
+  /**
+   * Wally's Compassion is also played below the damage its `uses` rule asks for, on an Active Mega that takes the same Knock Out
+   * once healed, would fall to the next attack as it is, and survives it healed (`wallyKeepsKnockOut`).
+   */
+  healsToKeepAttacker?: boolean;
   /**
    * A deck that wins by not being broken through (Crustle): its turns are played by `wallStep` (wall.ts). `wall` stands in
    * front, or `tank` while the opponent still has one of `tankAgainst`.
@@ -645,12 +652,11 @@ export interface DeckStrategy {
    */
   hitLine?: boolean;
   /**
-   * Against a hand attack (Resentful Refrain) the hand is played down with more than free moves: Golden Flame, Blowtorch,
-   * Ultra Ball, Judge (see `refrainDump`). `'anyCard'`: with any card that can go, when they bring it down far enough
-   * and cost the attack nothing (`dumpLine`). `'forMega'`: the same, but only for an Active worth 2 or more Prizes (Ultra Ball,
-   * an Energy and a Premium Power Pro went on turn 1 to save a lone Riolu).
+   * Under a hand attack (Resentful Refrain) every deck plays its hand down with any card that can go (`refrainDump`). `true`:
+   * its attack's own search (Talon Hunt) also takes fewer cards. `'discards'`: that, and the hand goes down by Golden Flame,
+   * Blowtorch, Ultra Ball and Judge instead.
    */
-  playsHandDown?: boolean | 'anyCard' | 'forMega';
+  playsHandDown?: true | 'discards';
   /** Meowth ex, in hand or by Ultra Ball, for the Crispin or Hilda that lets a Mega attack this turn (`meowthEnergy` in strike.ts). */
   meowthForEnergy?: boolean;
   /**

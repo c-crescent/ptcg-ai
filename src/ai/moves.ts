@@ -655,6 +655,23 @@ export function wallyKeepsKnockOut(state: GameState, me: PlayerId, chosen = fals
   return (bestLine(healed, me)?.prizes ?? 0) >= now.prizes ? cardId : null;
 }
 
+/** Whether the Active, healed of all damage, outlives the next attack of what they have left once their Active is Knocked Out. */
+export function healedOutlives(state: GameState, me: PlayerId): boolean {
+  const { active } = state.players[me];
+  if (!active) return false;
+  const foe = other(me);
+  const healed = { ...active, damageCounters: 0 };
+  const reply = {
+    ...state,
+    players: {
+      ...state.players,
+      [me]: { ...state.players[me], active: healed },
+      [foe]: { ...state.players[foe], active: null },
+    },
+  };
+  return threatNextTurn(reply, me, healed) < remainingHp(healed, reply);
+}
+
 /** A Pokemon Tool from hand, onto the first Pokemon the plan's attach rules name that can take it. */
 export function toolToAttach(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   const freeing = freeingTool(state, me, plan);

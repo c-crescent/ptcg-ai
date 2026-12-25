@@ -12,10 +12,11 @@ import { cloneState } from '../engine/clone';
 import { remainingHp } from '../engine/damage';
 import { abilitiesActive, retreatCostOf } from '../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { holds } from './conditions';
 import { attackOutcome, compareOutcomes, type Outcome } from './outcome';
 import { attackerRank } from './plan';
 import { prizeValue } from './prizeMap';
-import { usableAttacks } from './situation';
+import { purposesOf, usableAttacks } from './situation';
 import { threatTo } from './threat';
 import type { DeckStrategy } from './strategy/types';
 
@@ -108,6 +109,23 @@ const losesTheGame = (state: GameState, me: PlayerId, pokemon: PokemonInPlay, hi
   prizeValue(state, pokemon) >= state.players[other(me)].prizes.length &&
   threatTo(state, me, pokemon) >= remainingHp(pokemon, state);
 
+/**
+ * A moved-up attacker that takes no Prize, also with a gust in hand, where the plan sends it up for a Knock Out only
+ * (`movedUpForKnockOut`). Not after a retreat this turn (it was in front already, and comes back for the bonus: `reEntry`), nor
+ * with another one Active, which it only takes over from.
+ */
+function onlyChips(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: PokemonInPlay, hit: Hit): boolean {
+  if (hit.outcome.prizes > 0 || state.turnFlags.retreated) return false;
+  if (!plan.movedUpForKnockOut || !plan.movedUpAttackers?.includes(pokemon.card.name)) return false;
+  const front = state.players[me].active;
+  if (front && plan.movedUpAttackers.includes(front.card.name)) return false;
+  if (!holds(state, me, plan, plan.movedUpForKnockOut)) return false;
+  const gusts = state.players[me].hand.some(
+    (id) => purposesOf(id).includes('gust') && canPlayTrainer({ ...state, phase: 'main', pendingPromotions: [] }, me, id),
+  );
+  return !(gusts && state.players[other(me)].bench.some((p) => remainingHp(p, state) <= hit.outcome.damage));
+}
+
 /** The board with this Benched Pokemon moved up this turn (the old Active out of the way, its cost aside). */
 function movedUp(state: GameState, me: PlayerId, benchIndex: number): GameState {
   const view = cloneState(state);
@@ -136,6 +154,7 @@ function bestMovedUp(
     const hit = bestHit(movedUp(state, me, index), me, plan);
     if (
       hit.outcome.damage > 0 &&
+      !onlyChips(state, me, plan, pokemon, hit) &&
       !losesTheGame(state, me, pokemon, hit) &&
       (!best || compareHits(hit, best.hit) > 0)
     )
@@ -279,6 +298,16 @@ export function pivotPromotion(state: GameState, me: PlayerId, plan: DeckStrateg
   if (ownTurn) {
     const best = bestMovedUp(state, me, plan);
     if (best) return best.index;
+    // (Nor one that would go up only to chip: a Pokemon worth 1 Prize, the cheapest to retreat again.)
+    const chips = (p: PokemonInPlay, index: number) =>
+      onlyChips(state, me, plan, p, bestHit(movedUp(state, me, index), me, plan));
+    if (bench.some(chips)) {
+      const small = bench
+        .map((p, index) => ({ index, prizes: prizeValue(state, p), cost: retreatCostOf(state, me, p).cost }))
+        .filter(({ prizes }) => prizes === 1)
+        .sort((a, b) => a.cost - b.cost);
+      if (small.length > 0) return small[0].index;
+    }
     // Nothing worth bringing up: not the attacker whose Knock Out would lose the game either.
     const theirs = state.players[other(me)].prizes.length;
     const safe = bench.findIndex((p) => prizeValue(state, p) < theirs);

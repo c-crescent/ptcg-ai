@@ -9,7 +9,9 @@
 //      turn of these kinds, with the board, the moves and the bot's reasons.
 // merge: the shares put together: flags per 100 games by deck, for these kinds (all of them when left out).
 // compare: the same share on two commits. Writes <folder after>/changes-<share>.md: the first turn each changed game was
-//      played differently, by either side. A fix can cause a misplay no check knows, and it shows here.
+//      played differently, by either side.
+// CHECK_OPP="Starmie Froslass" before run, merge or compare: another opponent (its own folder). For a rule about one attack.
+//      A fix can cause a misplay no check knows, and it shows here.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -99,13 +101,14 @@ async function run([which, folder], kinds) {
   );
   const seconds = Math.round((Date.now() - started) / 1000);
   mkdirSync(folder, { recursive: true });
+  const opponent = OPPONENT;
   const counted = games.map(({ flags, ...game }) => ({
     ...game,
     flags: flags?.map(({ kind, move, turn, detail }) => ({ kind, move, turn, detail })),
   }));
   writeFileSync(
     `${folder}/checks-${share}.json`,
-    JSON.stringify({ share, shares, commit, seconds, decks, all, games: counted }) + '\n',
+    JSON.stringify({ share, shares, opponent, commit, seconds, decks, all, games: counted }) + '\n',
   );
   const flags = games
     .flatMap((game) => game.flags ?? [])
@@ -182,6 +185,10 @@ async function compare([share, was, now]) {
     return JSON.parse(readFileSync(file, 'utf8'));
   };
   const [before, after] = [load(was), load(now)];
+  if ([before, after].some((s) => (s.opponent ?? 'Mega Lucario') !== OPPONENT)) {
+    console.error(`these games were not all against ${OPPONENT}`);
+    process.exit(1);
+  }
   if (before.decks.join() !== after.decks.join()) {
     console.error('these shares have different decks');
     process.exit(1);

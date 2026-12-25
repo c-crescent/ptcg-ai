@@ -113,6 +113,8 @@ const lopunnyMain: DeckStrategy = {
   // (Not Fan Rotom: the user has it attack only when Battle Cage makes Assault Landing Knock Out, which the KO search finds.)
   // Gale Thrust's 230: Lopunny comes up from the Bench each turn, and a pivot goes in front of it (pivot.ts).
   movedUpAttackers: [LOPUNNY],
+  // The user, 2026-12-25: Wally's Compassion below 150 damage too, when it keeps an attacker that takes the same Knock Out.
+  healsToKeepAttacker: true,
   // Hilda goes for the Energy (or Mega) of a Knock Out ahead of Lillie's Determination.
   findersForKnockOut: ['Hilda'],
   benchOnly: [
@@ -251,7 +253,7 @@ const lopunnyMain: DeckStrategy = {
       card: "Wally's Compassion",
       use: 'only',
       when: { damageOn: MEGAS, min: 150 },
-      note: 'The user: any Mega with big damage',
+      note: 'The user: any Mega with big damage (less, see healsToKeepAttacker)',
     },
     {
       card: 'Battle Cage',
@@ -336,6 +338,8 @@ const froslassMain: DeckStrategy = {
     { card: LOPUNNY },
   ],
   attackers: { main: [FROSLASS], secondary: [LOPUNNY, 'Dudunsparce ex'] },
+  // The user, 2026-12-25: up against Mega Lucario only for a Knock Out (230 damage alone cost it 3 Prizes next turn).
+  movedUpForKnockOut: { count: 'Mega Lucario ex', in: 'remaining', of: 'opponent' },
   priorities: {
     ...lopunnyMain.priorities,
     setupActive: [

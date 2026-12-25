@@ -41,6 +41,8 @@ const noFroslass = (active: PokemonInPlay, hand: string[]) =>
   withActive(board(active, hand, 'Mega Excadrill'), 'player', makeMon(cardNamed('Riolu')));
 
 const riolu = () => makeMon(cardNamed('Riolu'));
+/** Worth 3 Prizes, with 80 HP left like the Riolu: one card is 50, two are 100. */
+const hurtMega = () => makeMon(cardNamed('Mega Kangaskhan ex'), { damageCounters: 22 });
 const END: Action = { type: 'EndTurn', player: 'bot' };
 
 /** Plays the bot's turn up to its last move; the state before it. */
@@ -63,26 +65,33 @@ describe('Playing around Resentful Refrain', () => {
 
   it('plays the hand down before the turn ends', () => {
     const hand = [id('Buneary'), id('Buneary'), id("Boss's Orders")];
-    const state = board(riolu(), hand);
+    const state = board(hurtMega(), hand);
     expect(refrainDump(state, 'bot', END, toActive)).toMatchObject({
       type: 'PlayBasicToBench',
       cardId: id('Buneary'),
     });
+    // The owner: a 1-Prize Pokemon falls anyway, so the hand stays, unless it is the last Prize they need.
+    const small = board(riolu(), hand);
+    expect(refrainDump(small, 'bot', END, toActive)).toBeNull();
+    const { player } = small.players;
+    const last = {
+      ...small,
+      players: { ...small.players, player: { ...player, prizes: player.prizes.slice(0, 1) } },
+    };
+    expect(refrainDump(last, 'bot', END, toActive)).toMatchObject({ type: 'PlayBasicToBench' });
     expect(playTurn(state).players.bot.hand.length).toBeLessThanOrEqual(1);
     // Too many cards to bring under: nothing is thrown away for nothing.
-    const stuck = board(riolu(), [id('Buneary'), id("Boss's Orders"), id("Boss's Orders")]);
+    const stuck = board(hurtMega(), [id('Buneary'), id("Boss's Orders"), id("Boss's Orders")]);
     expect(refrainDump(stuck, 'bot', END, toActive)).toBeNull();
     // No hand attack in their list.
-    expect(refrainDump(noFroslass(riolu(), hand), 'bot', END, toActive)).toBeNull();
+    expect(refrainDump(noFroslass(hurtMega(), hand), 'bot', END, toActive)).toBeNull();
   });
 
-  it("plays Basic Box's hand down with any card that can go", () => {
+  it("plays any deck's hand down with any card that can go", () => {
     const hand = [id('Night Stretcher'), id('Area Zero Underdepths'), id('Latias ex')];
-    const plain = board(riolu(), hand);
-    expect(refrainDump(plain, 'bot', END, toActive)).toBeNull();
     const box = (cards: string[]): GameState => ({
-      ...board(riolu(), cards),
-      deckNames: { bot: 'Basic Box' },
+      ...board(hurtMega(), cards),
+      deckNames: { bot: 'Mega Excadrill' },
     });
     expect(refrainDump(box(hand), 'bot', END, toActive)).toMatchObject({
       cardId: id('Area Zero Underdepths'),
@@ -105,10 +114,6 @@ describe('Playing around Resentful Refrain', () => {
     expect(refrainDump(rayquaza(full), 'bot', END, toActive)).toMatchObject({
       cardId: id('Judge'),
     });
-    // Not for a deck without `playsHandDown`.
-    const excadrill = { ...rayquaza(full), deckNames: { bot: 'Mega Excadrill' } };
-    expect(refrainDump(excadrill, 'bot', END, toActive)).toBeNull();
-    // Mega Lucario's only for an Active worth 2 or more Prizes (the 1-Prize Riolu above keeps its Items).
     const pads = [id('Premium Power Pro'), ...Array<string>(5).fill(boss)];
     expect(refrainDump(board(kangaskhan(), pads), 'bot', END, toActive)).toMatchObject({
       cardId: id('Premium Power Pro'),

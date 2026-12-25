@@ -29,9 +29,6 @@ export const megaLucario: DeckStrategy = {
   buildMainFirst: true,
   // "Since you lose after 2 Mega Lucario is knocked out, do not bother setting up a 3rd one."
   setUpAtMost: { 'Mega Lucario ex': 2 },
-  // (Two Premium Power Pro stayed in the hand, and Resentful Refrain took the last 3 Prizes on them: vs Starmie Froslass
-  // seed 160005, turn 10.)
-  playsHandDown: 'forMega',
   // "Attach (Air Balloon) to Makuhita or Solrock, or Lucario late game to switch."
   attach: [
     // Genesect's ACE Nullifier needs a Tool.

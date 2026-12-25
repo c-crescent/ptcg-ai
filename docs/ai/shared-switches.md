@@ -149,6 +149,14 @@ New checks in `misplays.ts`: `lockedForNothing` and `uncurtained`.
 
 New checks in `misplays.ts`: `danceLeft` and `slowPromotion`.
 
+## The hand under Resentful Refrain, in every deck (the owner, 2026-12-25)
+
+| Change | Result | Kept |
+|---|---|---|
+| Every deck plays its hand down with any card that can go (Stadiums, Tools, Items, Pokémon ex, Judge), not only the decks with `playsHandDown` (`refrainDump`) | An owner rule; win rate not measured. Before, Mega Venusaur, Hydrapple Meganium, Mega Lopunny and others used only Basics, evolutions and Energy | yes |
+| Only for an Active worth 2 or more Prizes, or the last Prize they need. A 1-Prize Pokémon falls anyway, so the hand stays | The owner. Also takes away the free moves that 1-Prize Pokémon got before | yes |
+| Not on turn 1: a Snorunt can't evolve on their first turn | Fezandipiti ex went on the Bench for nothing (Hydrapple Meganium, game 4) | yes |
+
 ## From the Mega Lopunny review: draws before a shuffle, free searches, healing (2026-12-25)
 
 Details in `mega-lopunny.md`. 380 games on every deck with a plan against Mega Lucario (seed 1000), before and after: 52 games changed, then
