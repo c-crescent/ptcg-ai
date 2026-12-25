@@ -903,7 +903,9 @@ export function scanGame(
     }
     if (mine && action.type === 'PlayBasicToBench' && mutedAbility(before, p, action.cardId))
       flag('mutedAbility', m, p, CARD_DB[action.cardId].name);
-    if (mine && action.type === 'ResolveChoice' && before.pendingChoice?.handler === 'energySwitchTarget') {
+    // (Not Solar Transfer, which can go again: Mega Venusaur's checks.)
+    const moving = before.pendingChoice?.handler === 'energySwitchTarget' ? before.pendingChoice : null;
+    if (mine && action.type === 'ResolveChoice' && moving?.source === 'Energy Switch') {
       const twin = twinEnergy(before, state, p);
       if (twin) flag('twinEnergy', m, p, twin);
     }

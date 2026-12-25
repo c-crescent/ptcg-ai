@@ -7,11 +7,15 @@ import {
   type Action,
 } from '../engine/actions';
 import { isBasicPokemon } from '../engine/helpers';
+import { abilitiesActive } from '../engine/passives';
 import { searchChoices, searchLimits } from '../engine/search';
-import type { GameState, PlayerId } from '../engine/types';
-import { bestLine, hitLine } from './koPlan';
+import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { heldBack } from './bot';
+import { HIT, bestLine, hitLine } from './koPlan';
 import { mayBench } from './needs';
+import { attackOutcome } from './outcome';
 import { planFor } from './plan';
+import { usableAttacks } from './situation';
 
 /**
  * The Pokemon Cyrano or Ultra Ball finds that make an attack this turn (`switchForKnockOut` decks: a Knock Out, or a big hit). With nothing to
@@ -37,6 +41,8 @@ function put(state: GameState, me: PlayerId, cards: string[]): GameState {
   for (const cardId of [...cards].sort((a, b) => mega(b) - mega(a))) {
     let action: Action | null = null;
     if (plan && !mayBench(at, me, plan, CARD_DB[cardId])) continue;
+    // (Basic Box waits with Talonflame ex for Crispin, and with Passimian: what was found stayed in the hand. Check game 5, turn 2.)
+    if (plan && heldBack(at, me, plan, CARD_DB[cardId])) continue;
     if (isBasicPokemon(CARD_DB[cardId])) {
       if (canPlayBasicToBench(at, me, cardId)) action = { type: 'PlayBasicToBench', player: me, cardId };
     } else if (handAbilityUnavailableReason(at, me, cardId) === null) {
@@ -48,7 +54,12 @@ function put(state: GameState, me: PlayerId, cards: string[]): GameState {
   return at;
 }
 
-const attacks = (state: GameState, me: PlayerId) => !!bestLine(state, me) || !!hitLine(state, me);
+/** (An Active that hits as hard as a line's least counts too: Ultra Ball and Crispin readied a second Talonflame ex beside a
+ * charged one, whose Boss's Orders took a Prize. Mega Rayquaza vs Mega Lucario, check game 3, turn 6.) */
+const attacks = (state: GameState, me: PlayerId) =>
+  !!bestLine(state, me) ||
+  !!hitLine(state, me) ||
+  usableAttacks(state, me).some((entry) => attackOutcome(state, me, entry).damage >= HIT.least);
 
 /** The same, once what is in the hand is down: Ultra Ball had discarded the Latias ex that Cyrano found, for another. */
 const attacksFromHand = (state: GameState, me: PlayerId) => {
@@ -94,19 +105,51 @@ export function reachPicks(state: GameState, me: PlayerId, usual: () => number[]
 }
 
 /**
+ * Whether the Meowth ex in hand fetches a Cyrano that attacks this turn: three Pokemon for no discard, so Ultra Ball waits.
+ * (It paid Energy Switch and Adventure Lantern for one Talonflame ex, with only Mega Rayquaza ex left on the Bench. Mega
+ * Rayquaza vs Mega Lucario, check game 19, turn 2.)
+ */
+function cyranoByMeowth(
+  state: GameState,
+  me: PlayerId,
+  ask: (cardId: string, from?: GameState) => GameState,
+  usual: (at: GameState) => number[],
+): boolean {
+  const meowth = state.players[me].hand.find((id) => CARD_DB[id].name === 'Meowth ex');
+  if (!meowth || state.turnFlags.supporterPlayed || !canPlayBasicToBench(state, me, meowth)) return false;
+  if (!abilitiesActive(state, { card: CARD_DB[meowth] } as PokemonInPlay)) return false;
+  const benched = applyAction(state, { type: 'PlayBasicToBench', player: me, cardId: meowth });
+  const side = benched.players[me];
+  const at = side.deck.findIndex((id) => CARD_DB[id].name === 'Cyrano');
+  if (at < 0) return false;
+  const cyrano = side.deck[at];
+  const fetched: GameState = {
+    ...benched,
+    pendingConfirm: null,
+    players: {
+      ...benched.players,
+      [me]: { ...side, deck: side.deck.filter((_, i) => i !== at), hand: [...side.hand, cyrano] },
+    },
+  };
+  const asked = ask(cyrano, fetched);
+  return asked !== fetched && !!reachPicks(asked, me, () => usual(asked));
+}
+
+/**
  * Ultra Ball or Cyrano in hand, when playing it attacks this turn and nothing else does. `ask` plays it and answers what it
  * asks before the search.
  */
 export function searchReaches(
   state: GameState,
   me: PlayerId,
-  ask: (cardId: string) => GameState,
+  ask: (cardId: string, from?: GameState) => GameState,
   usual: (at: GameState) => number[],
 ): string | null {
   const { hand, bench, benchLimit } = state.players[me];
   if (!planFor(state, me)?.switchForKnockOut || state.turnNumber === 1 || bench.length >= benchLimit) return null;
   const held = SEARCHERS.filter((name) => hand.some((id) => CARD_DB[id].name === name && canPlayTrainer(state, me, id)));
   if (held.length === 0 || attacksFromHand(state, me)) return null;
+  if (held[0] !== 'Cyrano' && cyranoByMeowth(state, me, ask, usual)) return null;
   for (const name of held) {
     const cardId = hand.find((id) => CARD_DB[id].name === name);
     if (!cardId) continue;

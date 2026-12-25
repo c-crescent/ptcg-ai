@@ -2484,7 +2484,7 @@ export function bestLine(
 }
 
 /** How much a hit must do for `hitLine`, and how much more than the Active would do as it stands. */
-const HIT = { least: 150, more: 100 };
+export const HIT = { least: 150, more: 100 };
 
 /**
  * For a `hitLine` deck with nothing to Knock Out: the line (Energy and a retreat, as the Knock Out lines) to the most

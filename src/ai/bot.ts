@@ -4198,18 +4198,25 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const set = knockOutNow(state, me); // set up for one: don't move or heal it away
 
   // Ultra Ball or Cyrano, before one or the turn's Energy spends what the attack needs (see searchReach.ts).
-  const ask = (cardId: string) => {
-    const asked = applyAction(state, { type: 'UseTrainer', player: me, cardId });
+  const ask = (cardId: string, from = state) => {
+    const asked = applyAction(from, { type: 'UseTrainer', player: me, cardId });
     const paid = asked.pendingChoice ? quiet(() => chooseChoiceAction(asked, me)) : null;
     return paid ? applyAction(asked, paid) : asked;
   };
   const reaching = set || over ? null : searchReaches(state, me, ask, (at) => usualPicks(at, me));
-  if (reaching)
+  if (reaching) {
+    // (A free draw first: Ultra Ball discarded a Cyrano and a Mega Kangaskhan ex before Run Errand. Mega Rayquaza vs Mega
+    // Lucario, check game 0, turn 3.)
+    const draw = nextAbility(state, me, plan, { gated: false });
+    const from = draw?.type === 'UseAbility' && (draw.target === 'active' ? player.active : player.bench[draw.target]);
+    if (draw && from && abilityKind(from.card.abilities![draw.abilityIndex]) === 'draw')
+      return because('draw Ability before the search that attacks', draw);
     return because('its find attacks this turn (searchReaches)', {
       type: 'UseTrainer',
       player: me,
       cardId: reaching,
     } as Action);
+  }
 
   // No Knock Out, but a main attacker can hit this turn while the Active can't (see strike.ts).
   const strike = plan && !set && over !== true ? strikeStep(state, me, plan) : null;
