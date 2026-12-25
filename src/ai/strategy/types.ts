@@ -651,7 +651,12 @@ export interface DeckStrategy {
    * an Energy and a Premium Power Pro went on turn 1 to save a lone Riolu).
    */
   playsHandDown?: boolean | 'anyCard' | 'forMega';
-  /** The Knock Out search also plays Energy Switch. */
+  /** Meowth ex, in hand or by Ultra Ball, for the Crispin or Hilda that lets a Mega attack this turn (`meowthEnergy` in strike.ts). */
+  meowthForEnergy?: boolean;
+  /**
+   * The Knock Out search also plays Energy Switch, and Ultra Ball for the Meowth ex that fetches Crispin (or, for the win,
+   * Boss's Orders).
+   */
   switchForKnockOut?: boolean;
   /**
    * The Knock Out search also benches these Basics from the hand to bring them up and attack this turn, for a Knock
@@ -699,6 +704,10 @@ export interface DeckStrategy {
    * same for who is promoted, by the Knock Out line each would have next turn (`linePromotion`).
    */
   weighsReply?: boolean;
+  /** An Active that falls next turn evolves into the Mega in hand that would not (`evolveToSurvive` in strike.ts). */
+  evolvesToSurvive?: boolean;
+  /** Of Knock Out lines for the same Prizes, the one that leaves more main attackers with an attack paid for. */
+  linesReady?: boolean;
   /** Only the second half of `weighsReply`, between turns: who is promoted after a Knock Out. */
   promotesForLine?: boolean;
   /** An Active in danger doesn't hide behind the start of an attacker's first line (`hideDamaged`). */
@@ -794,9 +803,10 @@ export interface DeckStrategy {
   /**
    * Energy goes to an attacker still to evolve that has none for an attack yet before a second one on another that
    * can already pay one (a Gabite with an Energy waits behind a bare Gabite: Garchomp ex attacks for one Energy, and
-   * the second one on an Active Gabite was lost with it). No `keyAttack` decks.
+   * the second one on an Active Gabite was lost with it). No `keyAttack` decks. `'evolved'`: evolved attackers too, but not for
+   * Legacy Energy (Starmie Froslass).
    */
-  spreadEnergy?: boolean;
+  spreadEnergy?: boolean | 'evolved';
   /**
    * The turn's Energy goes to a Benched attacker instead of an Active one that can already attack and falls next turn,
    * unless it brings a Knock Out (`spareForBench` in plan.ts).

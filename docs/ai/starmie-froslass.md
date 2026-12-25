@@ -48,7 +48,7 @@ little.
 | The same from a hand of 7 or fewer | 0.0 ± 0.6 | no |
 | Legacy Energy ahead of every other Energy, even as an attacker's third | -1.0 ± 0.5 | no: it goes on the attacker as any Energy does |
 | 3 Energy wanted on each Mega; gust to stall; `searchesWhenStranded` | 0.0, same games | no |
-| `hitLine`; `spreadEnergy`; `holdBenchEvolution` for Mega Froslass ex | 0.0 ± 0.7; +0.3 ± 0.6; -0.3 ± 0.7 | no |
+| `hitLine`; `spreadEnergy` for Pokémon still to evolve; `holdBenchEvolution` for Mega Froslass ex | 0.0 ± 0.7; +0.3 ± 0.6; -0.3 ± 0.7 | no |
 | Without `weighsReply`; without `promoteEvolving` | -0.8 ± 0.7; 0.0 ± 0.4 | no |
 | Ultra Ball preferred while no Mega is in play | 0.0 ± 0.8 | no |
 | A damaged Mega attacks instead of hiding behind a 1-Prize Pokémon | 0.0, same games | no |
@@ -130,6 +130,33 @@ Each alone, by the audit of the 80 small-batch games:
 | The first also for main attackers that aren't Megas | broke tests of N Zoroark and Rocket's Honchkrow | no |
 
 Puzzles: the seven `starmie-…` ones added that day. The other Mega decks play by the same rule now; their win rates weren't measured.
+
+## Misplay review (2026-12-25)
+
+32 games on d1c12a9, 8 each against Mega Lucario, Mega Excadrill, Dragapult and N Zoroark (seeds 250000 to 250007), all read. The
+same games were played again after the fixes, and the first changed turn of all 23 that changed was read. Win rate not measured (16
+of 32 before, 20 of 32 after, which says nothing at this size). A game takes about 1.6 times as long to compute as before.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Hilda or Poké Pad in hand would have taken a Knock Out this turn, and wasn't played for it | `findersForKnockOut`, and Munkidori in `benchForKnockOut` | `sf-pad-munkidori-wins`, `sf-hilda-knocks-out` | yes |
+| Ultra Ball for Meowth ex would have fetched the Boss's Orders that wins | `helpersFor` and `helped` (koPlan.ts), `switchForKnockOut` decks, only for the win | `sf-ball-meowth-boss-wins` | yes |
+| A Mega without Energy passed, with Meowth ex or Ultra Ball in hand and Crispin or Hilda in the deck (+11.1 ± 3.2 in playouts) | `meowthForEnergy` (strike.ts), not at the opponent's last 2 Prizes | `sf-ball-meowth-crispin`, unit test | yes |
+| Crispin's Energy, or an Ignition Energy, went on Mew ex or a Mega that needed none, with another Mega a Water away from an attack (+20.0 ± 7.0 and +18.3 ± 6.0) | `linesReady`, and Darkness kept for Munkidori counts as wasted elsewhere (koPlan.ts) | `sf-crispin-to-bare-mega`, `sf-crispin-water-on-starmie`, `sf-no-ignition-on-beldum`, `sf-crispin-not-on-mew` | yes |
+| The turn's Water went on a Mega that had its attack paid, with a bare one on the Bench | `spreadEnergy: 'evolved'`; Legacy Energy still goes on whoever attacks | unit test | yes |
+| Hilda took a third Darkness with two in hand | `search` in the plan | `sf-no-third-darkness` | yes |
+| A Snorunt benched for Dragapult's last Prize: two Phantom Dives in one turn were counted, so a Munkidori "fell anyway" (-40.0 ± 6.3) | `placedNext` (matchup.ts), every deck | `sf-no-snorunt-for-last-prize`, check `benchedToLose` | yes |
+| Lillie's Determination shuffled away the Mega Froslass ex that would have kept the Active Snorunt alive (+8.0 ± 6.3) | `evolvesToSurvive` (strike.ts) | `sf-evolve-before-lillies`, unit test | yes |
+| Hilda for a second Mega Starmie ex instead of attacking while Confused | -32.9 ± 6.1 in playouts | none | no |
+| Darkness kept off Mega Starmie ex always, instead of paying toward its retreat | -7.0 ± 3.5, 0.0 ± 2.4, -2.0 ± 3.5 in three turns | none | no |
+| Water on a Benched Staryu instead of a Snorunt that attacks with Chilly | +1.7 to +8.3, each within 1.3 times its error, in four turns | none | no |
+| Night Stretcher for the Darkness a damaged Munkidori needs | +3.0 ± 1.7 in a game 97% won | none | no |
+| A bare Snorunt that isn't in danger evolves with nothing on the Bench but Budew | +3.0 ± 2.2 in a game 1% won | none | no |
+| Mind Bend instead of coming up with Mega Starmie ex for the same Knock Out | +6.2 ± 6.8 against Mega Lucario, -33.7 ± 6.0 Dragapult, -14.8 ± 6.9 N Zoroark | none | no |
+
+Suspects dropped: Risky Ruins before its own Basic and a retreat into Budew against Mega Excadrill (both level in playouts); four
+turns in lost positions where nothing changed the result; Meowth ex while Team Rocket's Watchtower switches it off; Mew ex attacking
+with Legacy Energy. Energy going to the wrong Mega has no check for every deck: it gave too many false alarms, so the puzzles are the check.
 
 ## Left open
 

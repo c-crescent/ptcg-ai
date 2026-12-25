@@ -135,7 +135,7 @@ import { comboPicks } from './comboSearch';
 import { blastPromotion, blastWaits, boxFindsTyphlosion, plansBlasts } from './buddyLines';
 import { exp } from './exp';
 import { handWinsNextTurn } from './keepHand';
-import { spendsAttacker, strikeAfterDraw, strikeFind, strikeStep } from './strike';
+import { evolveToSurvive, spendsAttacker, strikeAfterDraw, strikeFind, strikeStep } from './strike';
 import { readyBeforeDraw } from './readyBeforeDraw';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { dancesLeft, grassForDances } from './dance';
@@ -4802,6 +4802,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
       } as Action);
     }
   }
+
+  const safer = plan && !set ? evolveToSurvive(state, me, plan) : null;
+  if (safer) return because('evolves to live through their attack (evolveToSurvive)', safer);
 
   // Evolve anything that can evolve (Active first, then the Bench).
   const targets: ('active' | number)[] = ['active', ...player.bench.map((_, index) => index)];

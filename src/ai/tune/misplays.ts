@@ -203,6 +203,11 @@ export const KINDS = {
     about:
       "ended the turn without an attack: the Energy put on the Bench from the hand (the turn's attachment, Ripening Charge, Teal Dance) would have given the Active one for 90 or more, or one that searches the deck",
   },
+  benchedToLose: {
+    weight: 5,
+    about:
+      'benched a Pokemon that was Knocked Out on the Bench the next turn for the last Prizes, which the opponent did not have without it',
+  },
   freeSearchPaid: {
     weight: 2,
     about: 'discarded a free Item that benches Pokemon (Buddy-Buddy Poffin) as a cost, with 3 Bench places free and another card left to pay with',
@@ -492,6 +497,10 @@ export function scanGame(
     swapped = [];
   };
   let benchedNow: string[] = [];
+  // Who was in play as this turn began, and the Pokemon the other side benched in the turn before (see `benchedToLose`).
+  let opening: GameState | null = null;
+  let benchedBefore: { id: string; move: number; turnStart: number; turn: number }[] = [];
+  let benchedThis: typeof benchedBefore = [];
   let broughtUp: string | null = null;
   // The new Active chosen in the middle of the turn, and who else could have been (see `promotedThenPaid`).
   let chosen: { id: string; others: string[] } | null = null;
@@ -591,6 +600,9 @@ export function scanGame(
       }
       turnKey = key;
       turnStart = m;
+      opening = state;
+      benchedBefore = benchedThis;
+      benchedThis = [];
       searched = [];
       paidRetreat = null;
       moved = null;
@@ -1068,6 +1080,10 @@ export function scanGame(
       throw new Error(
         `move ${m} (${actionText(state, action)}) is rejected: the engine has changed`,
       );
+    if (mine)
+      for (const { instanceId: id } of next.players[p].bench)
+        if (!inPlayOf(state, p).some((x) => x.instanceId === id))
+          benchedThis.push({ id, move: m, turnStart, turn: state.turnNumber });
     state = next;
 
     if (mine)
@@ -1329,6 +1345,31 @@ export function scanGame(
         player: loser,
         detail: '',
       });
+    }
+    // (The Prizes that fell with it are what the winner lacked: opening is the board their last turn began with.)
+    const start = opening as GameState | null;
+    if (watch(loser) && start && start.turn === state.winner && inPlayOf(state, loser).length > 0) {
+      const worth = (x: PokemonInPlay) => x.card.prizeValue ?? 1;
+      const fell = inPlayOf(start, loser).filter(
+        (x) => !inPlayOf(state, loser).some((y) => y.instanceId === x.instanceId),
+      );
+      const spare = fell.reduce((sum, x) => sum + worth(x), 0) - start.players[state.winner].prizes.length;
+      const cause = fell.find(
+        (x) =>
+          worth(x) > spare &&
+          x.instanceId !== start.players[loser].active?.instanceId &&
+          benchedBefore.some((b) => b.id === x.instanceId),
+      );
+      const by = benchedBefore.find((b) => b.id === cause?.instanceId);
+      if (cause && by && fell.length > 1)
+        flags.push({
+          kind: 'benchedToLose',
+          move: by.move,
+          turnStart: by.turnStart,
+          turn: by.turn,
+          player: loser,
+          detail: cause.card.name,
+        });
     }
   }
   return { flags, final: state };

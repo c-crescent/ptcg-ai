@@ -70,6 +70,8 @@ export interface Line {
   stake?: number;
   /** The Energy on the target: of two as easy, the charged one falls. */
   strips?: number;
+  /** The main attackers it leaves with an attack paid for, in a `linesReady` deck (`leavesReady`). */
+  ready?: number;
   /** The position the attack is made from (without the gust). */
   from?: GameState;
 }
@@ -113,6 +115,42 @@ function reservedFirst(state: GameState, me: PlayerId, cardId: string): Target[]
     return Number(rules.some((rule) => matches(plan, rule.to, pokemon.card.id)));
   };
   return spots(state, me).sort((a, b) => wanted(b) - wanted(a));
+}
+
+/** A `strict` attach rule keeps this Energy for another Pokemon (Darkness for Munkidori): Crispin put it on Mew ex. */
+function reservedElsewhere(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  target: Target,
+  cardId: string,
+): boolean {
+  const rules = reservations(plan).filter((rule) => rule.strict && matches(plan, rule.card!, cardId));
+  const { active, bench } = state.players[me];
+  const pokemon = target === 'active' ? active! : bench[target];
+  return rules.length > 0 && !rules.some((rule) => matches(plan, rule.to, pokemon.card.id));
+}
+
+/**
+ * How many main attackers this position leaves with an attack paid for next turn too (Ignition Energy is gone by then).
+ * Of two lines for the same Prizes, a `linesReady` deck plays the one that leaves more: Crispin's Darkness and Psychic went
+ * on Mew ex for its Knock Out of a Budew, with Mega Starmie ex a Water away from the same one (Starmie Froslass vs Dragapult
+ * seed 250006, turn 3: +20.0 ± 7.0 points in 60 playouts), and an Ignition Energy went for Nebula Beam on a Beldum
+ * (vs Mega Excadrill seed 250000, turn 3: +18.3 ± 6.0).
+ */
+function leavesReady(state: GameState, me: PlayerId, plan: DeckStrategy): number {
+  return spots(state, me).filter((target) => {
+    const { active, bench } = state.players[me];
+    const pokemon = target === 'active' ? active! : bench[target];
+    if (attackerRank(plan, pokemon.card.name) !== 0) return false;
+    const lasting = {
+      ...pokemon,
+      energyCards: pokemon.energyCards.filter((id) => CARD_DB[id].name !== 'Ignition Energy'),
+    };
+    return (pokemon.card.attacks ?? []).some((attack) =>
+      canPayCost(energyOn(state, lasting), attackCostOf(state, lasting, attack)),
+    );
+  }).length;
 }
 
 /** Where the turn's Energy is tried, in order: a `manualAttach` deck's attackers first (see `spare`), then the rest. */
@@ -208,6 +246,8 @@ interface Position {
   fetcher?: boolean;
   /** Benched for what it does at once, not to attack: Latias ex for the free retreat, Meowth ex for Crispin. */
   helper?: boolean;
+  /** Only worth its cards when the line wins the game. */
+  forWin?: boolean;
 }
 
 /** One of the Basics a `filled` position benched. */
@@ -264,7 +304,8 @@ function crispined<T extends Position>(position: T, me: PlayerId): T[] {
         const steps = [...position.steps, play, pick, attach];
         // (Of lines that do the same, not the one with Crispin's Energy where it does nothing: a second Fire on a
         // Dragapult ex, vs Festival Lead seed 52000, turn 9.)
-        const wasted = idleEnergy(held, me, target, id) || strays(held, me, plan, target);
+        const wasted =
+          idleEnergy(held, me, target, id) || strays(held, me, plan, target) || reservedElsewhere(held, me, plan, target, id);
         const idle = wasted ? WASTE : 0;
         found.push({ ...position, state: next, steps, cost: position.cost + 1.2 + idle });
       }
@@ -1620,20 +1661,20 @@ function skylinerFrees(state: GameState, me: PlayerId): boolean {
   );
 }
 
-/** Who Ultra Ball could find for `helped`: Latias ex to free the retreat, Meowth ex for a Crispin still in the deck. */
+/** Who Ultra Ball could find for `helped`: Latias ex to free the retreat, Meowth ex for a Crispin (or the winning Boss's Orders) still in the deck. */
 function helpersFor(state: GameState, me: PlayerId): string[] {
   const { hand, deck, bench, benchLimit } = state.players[me];
   if (!planFor(state, me)?.switchForKnockOut || bench.length >= benchLimit) return [];
-  const crispin =
+  const catches =
     !state.turnFlags.supporterPlayed &&
     !state.turnFlags.abilitiesUsed.includes('group:Last-Ditch') &&
-    !find(hand, 'Crispin') &&
     !find(hand, 'Meowth ex') &&
-    !!find(deck, 'Crispin') &&
     abilitiesActive(state, { card: MEOWTH_CARD } as PokemonInPlay);
+  const crispin = !find(hand, 'Crispin') && !!find(deck, 'Crispin');
+  const boss = !find(hand, BOSS) && !!find(deck, BOSS) && canWinNow(state, me);
   return [
     ...(!find(hand, SKYLINER) && find(deck, SKYLINER) && skylinerFrees(state, me) ? [SKYLINER] : []),
-    ...(crispin ? ['Meowth ex'] : []),
+    ...(catches && (crispin || boss) ? ['Meowth ex'] : []),
   ];
 }
 
@@ -1696,6 +1737,9 @@ function helped(
           .filter((p) => p.helper)
           .map((p) => ({ ...p, steps: [...steps, ...p.steps], cost: p.cost + 2 })),
       );
+      // (Meowth ex in hand is a gust: see `gustSources`. For the win only: Starmie Froslass vs Mega Lucario seed 250001,
+      // turn 12, with a Mega Lucario ex 20 HP from falling on the Bench.)
+      if (canWinNow(state, me)) found.push({ state: next, steps, cost: 2, heave: heaved, forWin: true });
     }
   }
   return found;
@@ -2442,6 +2486,7 @@ const better = (a: Line, b: Line | null, weighsReply = false, theirs = Infinity)
   }
   // (A win is a win: the cheaper one. Otherwise the target the prize map likes.)
   if (!a.wins && a.ease !== b.ease) return a.ease < b.ease;
+  if (!a.wins && a.ready !== b.ready) return (a.ready ?? 0) > (b.ready ?? 0);
   // (Of two as easy, the one with the Energy: Boss's Orders took a bare Drakloak and left the one with Fire and Psychic.
   // Mega Sharpedo vs Dragapult seed 130000, turn 9.)
   if (!a.wins && a.cost === b.cost) return (a.strips ?? 0) > (b.strips ?? 0);
@@ -2541,7 +2586,7 @@ export function hitLine(state: GameState, me: PlayerId): Action[] | null {
   const stays = risk(at, before);
   let found: { steps: Action[]; damage: number; cost: number; risk: number; spends: boolean } | null = null;
   for (const position of positions(at, me, false)) {
-    if ((position.benched && !position.helper) || position.steps.length === 0) continue;
+    if ((position.benched && !position.helper) || position.forWin || position.steps.length === 0) continue;
     if (position.fetcher && isLateGame(state) && !meowthFreely(plan)) continue;
     if (chargesUnfed(state, position.state, me, plan)) continue;
     const front = position.state.players[me].active;
@@ -2788,7 +2833,7 @@ function search(
     for (const { position: at, results } of tried) {
       for (const { slot, prizes, wins } of results) {
         if (prizes === 0) continue;
-        if (!wins && at.benched && prizes < minBenchedPrizes) continue;
+        if (!wins && (at.forWin || (at.benched && prizes < minBenchedPrizes))) continue;
         if (!wins && chargesUnfed(state, at.state, me, plan)) continue;
         // (Late, Meowth ex is only for the win, unless the deck runs on it: `neverHeldBack`.)
         if (!wins && at.fetcher && isLateGame(state) && !meowthFreely(plan)) continue;
@@ -2821,6 +2866,9 @@ function search(
             shaky: at.state.players[me].active?.status.includes('Confused'),
             stake: at.state.players[me].active?.card.prizeValue ?? 1,
             strips: energyAt(slot),
+            get ready() {
+              return plan?.linesReady ? leavesReady(at.state, me, plan) : 0;
+            },
             from: at.state,
           };
           if (source) gusting.push(line);

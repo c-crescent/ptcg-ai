@@ -556,7 +556,10 @@ export function attackerEnergy(
             typed,
             goal.rank,
             // `spreadEnergy`: one still to evolve that can already pay an attack waits behind the rest.
-            plan.spreadEnergy && !goal.evolved && goal.costs.some((cost) => shortfall(now, cost) === 0)
+            // (`'evolved'`: a Mega with its attack paid too. Not Legacy Energy, which goes on whoever attacks: the owner.)
+            plan.spreadEnergy &&
+            (!goal.evolved || (plan.spreadEnergy === 'evolved' && CARD_DB[cardId].name !== 'Legacy Energy')) &&
+            goal.costs.some((cost) => shortfall(now, cost) === 0)
               ? 1
               : 0,
             goal.evolved ? 0 : 1,

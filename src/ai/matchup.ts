@@ -45,6 +45,17 @@ export function benchSnipers(state: GameState, me: PlayerId): boolean {
  */
 const BENCH_COUNTERS: Record<string, number> = { 'Dragapult ex': 6, Drakloak: 6, Munkidori: 3 };
 
+/**
+ * The counters these place in one turn: one Phantom Dive however many Dragapult ex are in play, and each Adrena-Brain. (Two
+ * dives were counted, so a Munkidori "fell anyway", and a Snorunt was benched for the last Prize: Starmie Froslass vs
+ * Dragapult seed 250000, turn 11, -40.0 ± 6.3 points in 60 playouts.)
+ */
+function placedNext(theirs: (PokemonInPlay | null)[], shielded: boolean): number {
+  const names = theirs.flatMap((p) => (p ? [p.card.name] : []));
+  const dive = shielded ? 0 : Math.max(0, ...names.map((name) => (name in DIVE ? BENCH_COUNTERS[name] : 0)));
+  return names.reduce((sum, name) => sum + (name in DIVE ? 0 : (BENCH_COUNTERS[name] ?? 0)), dive);
+}
+
 /** The damage the opponent's damage counters could put on the bot's Bench next turn (Phantom Dive's 60, say). */
 export function benchCounterDamage(state: GameState, me: PlayerId): number {
   const side = state.players[other(me)];
@@ -53,15 +64,7 @@ export function benchCounterDamage(state: GameState, me: PlayerId): number {
   const shielded = [own.active, ...own.bench].some(
     (p) => !!p && abilityWorking(state, p, 'Spherical Shield'),
   );
-  const counters = [side.active, ...side.bench].reduce(
-    (sum, pokemon) =>
-      sum +
-      (pokemon && !(shielded && pokemon.card.name in DIVE)
-        ? (BENCH_COUNTERS[pokemon.card.name] ?? 0)
-        : 0),
-    0,
-  );
-  return counters * 10;
+  return placedNext([side.active, ...side.bench], shielded) * 10;
 }
 
 /** The opponent has a Pokemon that places damage counters on the Bench (`BENCH_COUNTERS`), in play or still to come. */
@@ -80,7 +83,7 @@ export function benchCountersThreaten(state: GameState, me: PlayerId): boolean {
 function benchReach(state: GameState, me: PlayerId): number {
   const side = state.players[other(me)];
   const inPlay = [side.active, ...side.bench].flatMap((p) => (p ? [p] : []));
-  const counters = inPlay.reduce((sum, p) => sum + (BENCH_COUNTERS[p.card.name] ?? 0), 0);
+  const counters = placedNext(inPlay, false);
   const snipe = inPlay
     .filter((p) => !ONLY_CHARGED.has(p.card.name) || p.energyCards.length > 0)
     .flatMap((p) => p.card.attacks ?? [])

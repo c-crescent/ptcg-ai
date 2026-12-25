@@ -234,6 +234,36 @@ describe('the Starmie Froslass bot', () => {
     expect(attached(game([mon(STARMIE), mon('Staryu')], [IGNITION, WATER], two))).toEqual([WATER]);
   });
 
+  it('fetches Crispin with Meowth ex so that a Mega attacks, not at their last 2 Prizes', () => {
+    const start = game([mon(STARMIE), mon('Staryu')], ['Meowth ex'], [mon('Mega Lucario ex')]);
+    const { moves } = play(start);
+    expect(played(moves, 'Crispin') || played(moves, 'Hilda')).toBe(true);
+    expect(moves[moves.length - 1].type).toBe('Attack');
+    const late = structuredClone(start);
+    late.players.player.prizes = late.players.player.prizes.slice(0, 2);
+    expect(played(play(late).moves, 'Meowth ex')).toBe(false);
+  });
+
+  it('puts the Energy on a bare Mega, Legacy Energy on the one that attacks', () => {
+    const target = (energy: string) => {
+      const mine = [mon(MEGA_FROSLASS, [WATER]), mon(STARMIE)];
+      const { moves } = play(game(mine, [energy], [mon('Mega Lucario ex')]));
+      return moves.find((move) => move.type === 'AttachEnergy')?.target;
+    };
+    expect(target(WATER)).not.toBe('active');
+    expect(target('Legacy Energy')).toBe('active');
+  });
+
+  it('evolves an Active that falls next turn before Lillie’s, not one that is safe', () => {
+    const first = (theirs: PokemonInPlay) =>
+      chooseAction(game([mon('Snorunt'), mon('Staryu')], [MEGA_FROSLASS, LILLIES], [theirs]), 'bot');
+    expect(first(mon('Mega Lucario ex', ['Fighting Energy', 'Fighting Energy']))).toMatchObject({
+      type: 'Evolve',
+      target: 'active',
+    });
+    expect(first(mon('Riolu')).type).not.toBe('Evolve');
+  });
+
   it("answers Crispin's search after its Knock Out line has searched the deck already", () => {
     // (Turn 6 of this game took a Crispin and a Lucian for Energy: `playTraced` throws on a rejected move.)
     expect(playTraced(DECK, 'Alakazam Dudunsparce', 31, 60000).rec.turns).toBeGreaterThan(6);

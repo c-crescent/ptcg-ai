@@ -213,3 +213,16 @@ What the every-deck check (380 games against Mega Lucario) corrected:
 | A Basic behind a full Bench pays, and makes Ultra Ball affordable | Ultra Ball for a Mega Lucario ex with no Riolu, paid with Wally's Compassion (N Zoroark game 18) | yes, for what pays only |
 | The same Basic ahead of a Poffin that can't be played | It became a target for Lana's Aid, which was spent on it (Festival Lead game 17) | yes, after the Poffin |
 | `canFetch` understands "a Tera Pokémon" (Tera Orb) | Mega Venusaur played Tera Orb, then Dawn over Lillie's Determination: -15.2 ± 4.0 in playouts (game 8, turn 3), and -3.8 ± 3.6 in game 17 | no, only in the check `paidForFree` |
+
+## From the Starmie Froslass review: one Phantom Dive a turn, Meowth ex for the win (2026-12-25)
+
+Misplay fixes, win rate not measured.
+
+- `placedNext` (matchup.ts), every deck: the counters the opponent can put on the Bench next turn are one Phantom Dive, however many
+  Dragapult ex are in play, and each Adrena-Brain.
+- `helpersFor` (koPlan.ts), `switchForKnockOut` decks (Basic Box, Mega Rayquaza and Starmie Froslass): Ultra Ball finds Meowth ex for
+  the Boss's Orders that wins the game.
+- `reservedElsewhere` (koPlan.ts): in a Knock Out line, Crispin's Energy on a Pokémon a `strict` rule keeps it from counts as wasted.
+
+New check in `misplays.ts`: `benchedToLose` (benched, then Knocked Out on the Bench for the last Prizes). It can't tell when another
+Pokémon would have fallen instead.

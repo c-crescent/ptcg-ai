@@ -1,10 +1,14 @@
-import { CARD_DB } from '../cards/data';
-import type { CardDef } from '../engine/types';
+import { CARD_DB, CARD_LIST } from '../cards/data';
+import { isBasicEnergy } from '../engine/helpers';
+import { abilitiesActive } from '../engine/passives';
+import type { CardDef, PokemonInPlay } from '../engine/types';
 import {
   applyAction,
   canAttachEnergy,
   canEvolve,
+  canPlayBasicToBench,
   canPlayTrainer,
+  other,
   retreatUnavailableReason,
   type Action,
 } from '../engine/actions';
@@ -13,6 +17,8 @@ import type { GameState, PlayerId } from '../engine/types';
 import { attackOutcome, compareOutcomes, type Outcome } from './outcome';
 import { attackerRank, preEvolutions } from './plan';
 import { usableAttacks } from './situation';
+import { remainingHp } from '../engine/damage';
+import { threatTo } from './threat';
 import type { DeckStrategy } from './strategy/types';
 
 /**
@@ -26,6 +32,8 @@ import type { DeckStrategy } from './strategy/types';
 
 const ULTRA_BALL = 'Ultra Ball';
 const HILDA = 'Hilda';
+const CRISPIN = 'Crispin';
+const CATCH = 'Last-Ditch Catch';
 const NOTHING: Outcome = { prizes: 0, damage: 0 };
 /** Less than this isn't worth a turn's cards; an Active that does it has no need of them. */
 export const WORTH = 100;
@@ -182,6 +190,44 @@ function hildaStrike(
   return found ?? null;
 }
 
+const MEOWTH = CARD_LIST.find((c) => c.name === 'Meowth ex')!;
+
+/**
+ * For a `meowthForEnergy` deck, the Supporter Last-Ditch Catch finds so that a main attacker attacks this turn: Crispin or
+ * Hilda. `asked`: Meowth ex is on the Bench already. Not with the opponent's last 2 Prizes left: Meowth ex gives those up.
+ * (Starmie Froslass vs Mega Lucario seed 250003, turns 6 and 8: a Mega Starmie ex without Energy passed twice with Ultra
+ * Ball in hand. +11.1 ± 3.2 points in 99 playouts of turn 8, and Lillie's Determination by the same way +5.9 ± 2.4.)
+ */
+export function meowthEnergy(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  hand = state.players[me].hand,
+  asked = false,
+): string | null {
+  if (!plan.meowthForEnergy || plannedElsewhere(plan) || state.turnNumber === 1) return null;
+  const { deck, bench, benchLimit } = state.players[me];
+  if (state.turnFlags.supporterPlayed || state.players[other(me)].prizes.length <= 2) return null;
+  if (!asked) {
+    if (bench.length >= benchLimit || state.turnFlags.abilitiesUsed.includes('group:Last-Ditch')) return null;
+    if (!abilitiesActive(state, { card: MEOWTH } as PokemonInPlay)) return null;
+    // (One of them in hand does it without Meowth ex.)
+    if (hand.some((id) => CARD_DB[id].name === HILDA || CARD_DB[id].name === CRISPIN)) return null;
+  }
+  const supporter = (name: string) => deck.find((id) => CARD_DB[id].name === name);
+  const crispin = supporter(CRISPIN);
+  if (crispin && canPlayTrainer(holding(state, me, [crispin], hand), me, crispin)) {
+    // (Crispin attaches one himself: the turn's attachment may be made already.)
+    const open = { ...state, turnFlags: { ...state.turnFlags, energyAttached: false } };
+    const basic = [...new Set(deck)].filter((id) => isBasicEnergy(id));
+    if (basic.some((id) => strikes(holding(open, me, [id], hand), me, plan).length > 0)) return crispin;
+  }
+  const hilda = supporter(HILDA);
+  if (hilda && canPlayTrainer(holding(state, me, [hilda], hand), me, hilda) && hildaStrike(state, me, plan, hand))
+    return hilda;
+  return null;
+}
+
 /** What Ultra Ball finds for an attack this turn; `spare`: the cards that pay for it are still to be discarded. */
 function ballStrike(
   state: GameState,
@@ -226,6 +272,15 @@ function bestStrike(state: GameState, me: PlayerId, plan: DeckStrategy): Strike 
       ...fetched,
       steps: [{ type: 'UseTrainer', player: me, cardId: hilda }, ...fetched.steps],
     };
+  // Meowth ex, in hand or found with Ultra Ball, for the Supporter that has the Energy.
+  const meowth = hand.find((id) => CARD_DB[id].name === MEOWTH.name);
+  const outcome = { prizes: 0, damage: WORTH };
+  if (meowth && canPlayBasicToBench(state, me, meowth) && meowthEnergy(state, me, plan))
+    return { outcome, steps: [{ type: 'PlayBasicToBench', player: me, cardId: meowth }] };
+  if (ball && !meowth && hand.length >= 3 && state.players[me].deck.some((id) => CARD_DB[id].name === MEOWTH.name)) {
+    if (meowthEnergy(state, me, plan, without(ball)))
+      return { outcome, steps: [{ type: 'UseTrainer', player: me, cardId: ball }] };
+  }
   return null;
 }
 
@@ -244,14 +299,39 @@ export function strikeStep(state: GameState, me: PlayerId, plan: DeckStrategy): 
 /** The cards a search (Ultra Ball, Hilda) takes so that a main attacker attacks this turn, when nothing in hand does it. */
 export function strikeFind(state: GameState, me: PlayerId, plan: DeckStrategy): string[] | null {
   const source = state.pendingSearch?.source;
-  if (source !== ULTRA_BALL && source !== HILDA) return null;
+  if (source !== ULTRA_BALL && source !== HILDA && source !== CATCH) return null;
   if (state.turnNumber === 1 || plannedElsewhere(plan)) return null;
   const board = { ...state, pendingSearch: null, playZone: null };
   if (enough(hitNow(board, me)) || strikes(board, me, plan).length > 0) return null;
   const { hand } = state.players[me];
+  if (source === CATCH) {
+    const supporter = meowthEnergy(board, me, plan, hand, true);
+    return supporter ? [supporter] : null;
+  }
   const found =
     source === HILDA ? hildaStrike(board, me, plan, hand) : ballStrike(board, me, plan, hand, 0);
-  return found?.finds ?? null;
+  if (found?.finds) return found.finds;
+  const meowth = state.players[me].deck.find((id) => CARD_DB[id].name === MEOWTH.name);
+  return source === ULTRA_BALL && meowth && meowthEnergy(board, me, plan) ? [meowth] : null;
+}
+
+/**
+ * For an `evolvesToSurvive` deck: the Active evolves into the main attacker in hand when their next attack Knocks it Out and
+ * the Mega would live through it. The board's Snorunt kept Mega Froslass ex in hand, and Lillie's Determination shuffled it
+ * away (Starmie Froslass vs Mega Lucario seed 250006, turn 7: +8.0 ± 6.3 points in 100 playouts).
+ */
+export function evolveToSurvive(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  const { active, hand } = state.players[me];
+  if (!plan.evolvesToSurvive || !active || isMain(plan, active.card)) return null;
+  if (threatTo(state, me, active) < remainingHp(active, state)) return null;
+  for (const cardId of hand) {
+    if (!isMain(plan, CARD_DB[cardId]) || !canEvolve(state, me, cardId, 'active')) continue;
+    const evolve: Action = { type: 'Evolve', player: me, cardId, target: 'active' };
+    const next = applyAction(state, evolve);
+    const grown = next.players[me].active!;
+    if (next !== state && threatTo(next, me, grown) < remainingHp(grown, next)) return evolve;
+  }
+  return null;
 }
 
 /**

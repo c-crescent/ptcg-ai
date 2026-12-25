@@ -42,6 +42,10 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Improved
 
+- **Starmie Froslass finds more attacks.** The bot uses Hilda, Poké Pad and Ultra Ball for the card that attacks or Knocks Out this turn,
+  and spreads its Energy so that a second Mega is ready to attack. It also evolves a Snorunt in danger before Lillie's Determination
+  shuffles its Mega Froslass ex away.
+- **Fewer easy last Prizes against Dragapult.** The bot no longer benches a Pokémon that Phantom Dive would Knock Out to win the game.
 - **Hydrapple Meganium wastes less.** It gives its last Grass Energy to the Active Pokémon when that means an attack, plays Forest of
   Vitality before benching Pokémon into Risky Ruins, and uses Tera Orb for Teal Mask Ogerpon ex instead of discarding it to Ultra Ball.
 - **Better cards to discard.** When a search asks for a discard, the bot gives up Pokémon it has no room for first, and keeps an Unfair

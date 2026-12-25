@@ -57,8 +57,17 @@ export const starmieFroslass: DeckStrategy = {
   earlyLead: { card: 'Budew', turns: 2, maxRetreat: 0 },
   promoteEvolving: true,
   weighsReply: true,
-  // Mew ex comes down to borrow a Benched Mega's attack for a Knock Out.
-  benchForKnockOut: { cards: ['Mew ex'], minPrizes: 1 },
+  // Mew ex comes down to borrow a Benched Mega's attack for a Knock Out, Munkidori for Adrena-Brain's last 30.
+  benchForKnockOut: { cards: ['Mew ex', 'Munkidori'], minPrizes: 1 },
+  // What the searches in hand reach this turn: Hilda's Mega and Energy, Poké Pad's Munkidori, Ultra Ball for the Meowth ex
+  // that fetches Boss's Orders or Crispin. (The misplay review in docs/ai/starmie-froslass.md has the turns.)
+  findersForKnockOut: ['Hilda', 'Poké Pad'],
+  switchForKnockOut: true,
+  meowthForEnergy: true,
+  // One Water pays for an attack of either Mega: it goes where it readies another one.
+  linesReady: true,
+  spreadEnergy: 'evolved',
+  evolvesToSurvive: true,
   benchOnly: [
     { card: 'Mew ex', when: { all: [{ count: MEGAS, in: 'bench' }, { late: true }] } },
     { card: 'Yveltal', when: { count: {}, in: 'play', max: 1 } },
@@ -107,7 +116,9 @@ export const starmieFroslass: DeckStrategy = {
         from: ['Hilda', 'Crispin', "Larry's Skill"],
         when: { count: ['Water Energy', 'Legacy Energy'], in: 'hand', max: 0 },
       },
-      { card: 'Darkness Energy', from: ['Hilda', 'Crispin'] },
+      // (Not a third Darkness with two in hand: a Mega Starmie ex had nothing to attack with later.)
+      { card: 'Darkness Energy', from: ['Hilda', 'Crispin'], when: { count: 'Darkness Energy', in: 'hand', max: 0 } },
+      { card: ['Water Energy', 'Legacy Energy'], from: ['Hilda', 'Crispin'] },
       // The owner: Meowth ex for Salvatore when he gives the first Mega attack, with the Energy ready.
       {
         card: 'Meowth ex',
