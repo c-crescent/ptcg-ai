@@ -30,7 +30,7 @@ import {
   type Outcome,
 } from './outcome';
 import { holds } from './conditions';
-import { growsInto, planFor, preEvolutions } from './plan';
+import { growsInto, hasEnergyToAttack, planFor, preEvolutions } from './plan';
 import { usableAttacks } from './situation';
 import { threatTo } from './threat';
 
@@ -1139,6 +1139,37 @@ export function heldForStack(state: GameState, me: PlayerId, cardId: string): bo
   return stackPlan(state, me) !== null;
 }
 
+/**
+ * The Basic Psychic Energy in the discard pile that Night Stretcher takes back instead of a copy target: the one Energy a
+ * Slowking in play is still missing to Seek Inspiration this turn or next. The owner (2026-12-25), over their rule that
+ * Night Stretcher is for copy targets, which stands otherwise. Against Mega Lucario (seed 1019, turn 6) the Active Slowking
+ * had only a Telepathic Psychic Energy to come, Night Stretcher took a Kyurem, and the next turn had no second Energy.
+ * Null when no Slowking that lasts until then is short, or the hand, a Wondrous Patch (from the Bench) or Powerglass (Active) brings it.
+ */
+export function seekEnergyBack(state: GameState, me: PlayerId): string | null {
+  const { active, bench, hand, discard } = state.players[me];
+  const psychics = discard.filter((id) => CARD_DB[id].name === 'Psychic Energy');
+  const held = hand.filter((id) => CARD_DB[id].supertype === 'Energy');
+  const patches = hand.filter((id) => CARD_DB[id].name === 'Wondrous Patch').length;
+  let missing = false;
+  for (const [index, king] of [active, ...bench].entries()) {
+    if (king?.card.name !== 'Slowking') continue;
+    const glass = king.tools.some((id) => CARD_DB[id].name === 'Powerglass') ? 1 : 0;
+    const back = psychics.slice(0, index === 0 ? glass : patches);
+    const seeks = (energy: string[]) =>
+      hasEnergyToAttack(state, { ...king, energyCards: [...king.energyCards, ...back, ...energy] });
+    if (seeks(held)) return null;
+    // (One Energy a turn: this turn's from the hand, and this one next turn.)
+    const now = state.turnFlags.energyAttached ? [] : held.slice(0, 1);
+    if (psychics.length <= back.length || !seeks([...now, psychics[0]])) continue;
+    // (An Active that falls first has no next turn: the attachment goes on the Bench then too.)
+    const thisTurn = !state.turnFlags.energyAttached && seeks([psychics[0]]);
+    if (index === 0 && !thisTurn && threatTo(state, me, king) >= remainingHp(king, state)) continue;
+    missing = true;
+  }
+  return missing ? psychics[0] : null;
+}
+
 /** Surfer's Slowking, Academy at Night's card, Night Stretcher's card or the copied attack, for the stack. */
 export function stackChoice(state: GameState, me: PlayerId, choice: PendingChoice): Action | null {
   const before = { ...state, pendingChoice: null };
@@ -1169,6 +1200,10 @@ export function stackChoice(state: GameState, me: PlayerId, choice: PendingChoic
     return slot === null
       ? null
       : pick(choice.options.findIndex((o) => o.kind === 'pokemon' && o.slot === slot));
+  }
+  if (choice.source === 'Night Stretcher') {
+    const energy = seekEnergyBack(before, me);
+    if (energy) return pick(choice.options.findIndex((o) => o.kind === 'discard' && o.cardId === energy));
   }
   if (!isSlowkingActive(state, me) && choice.handler !== 'copyAttack') return null;
   if (choice.handler === 'academyAtNight') {

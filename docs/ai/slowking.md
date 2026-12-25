@@ -46,7 +46,7 @@ Nothing draws or shuffles after the stack. One Supporter per turn: when the Knoc
 ## Trainers
 - Lillie's Determination early (8 cards at 6 Prizes). Secret Box on turns 1–2 finds it. ✅ uses, search
 - Surfer when Slowking has to come in from the Bench. Otherwise Lillie's. ✅ `surferSlot` in `seek.ts`: Surfer when a Benched Slowking can then stack without a Supporter (what Surfer draws isn't counted), and Lillie's is held for it. Not seen yet in 40 smoke games (1 copy)
-- Night Stretcher for copy targets, Sacred Ash for the Slowking line. ✅ `recover`, Sacred Ash `uses`
+- Night Stretcher for copy targets, Sacred Ash for the Slowking line. Exception (owner, 2026-12-25): the Basic Psychic Energy when it is the one Energy a Slowking is missing to Seek this turn or next. ✅ `recover`, `seekEnergyBack` in `seek.ts`, Sacred Ash `uses`
 - Ultra Ball and Secret Box never discard Slowking or Slowpoke. Copy targets and Basic Psychic Energy may go. ✅ keep, discard
 - Secret Box: whenever it finds 2+ pieces this turn's plan needs. ⚠️ only for the stack (`boxRoute` in `seek.ts`): Academy, Poké Pad or Ultra Ball (Night Stretcher for a target in the discard pile), and Ciphermaniac's while the Supporter is unused. Never when the target is in hand (its discards could take it). While Slowking stacks, discards (Secret Box, Ultra Ball) keep Academy, Poké Pad, Ultra Ball, Night Stretcher, Ciphermaniac's and copy targets in hand (`keptForStack`). Otherwise the plan's Lillie's rule on turns 1–2
 
@@ -441,6 +441,14 @@ Left open, a judgement or not looked into:
 
 - A second Ultra Ball paid with Supporters although Codebreaking in hand would have stacked the Metagross (check seed 1000, game 9, turn 6,
   move 78): +2 ± 4 points in playouts.
-- Night Stretcher took a Kyurem that was never used, with Slowking one Energy short of Seek Inspiration (game 19, turn 6, move 44): the
-  Psychic Energy is worth +19 ± 7 points, waiting +20 ± 5. The plan's `recover` list decides here, so `idleRecovery` doesn't see it.
 - Sacred Ash for one Slowpoke and Fezandipiti ex, with two Slowpoke benched (game 16, turn 7, move 54): holding it is worth +6 ± 4.
+
+## Night Stretcher for the missing Energy (2026-12-25)
+
+The owner's answer to the case above from the check of every deck (Mega Lucario, seed 1019, turn 6): the Psychic Energy was worth
++19 ± 7 points in playouts of that turn. Win rate not measured.
+
+| Change | Result | Kept |
+|---|---|---|
+| Night Stretcher takes the Psychic Energy when a Slowking in play lacks only that one to Seek this turn or next (`seekEnergyBack`). Not when the hand, Wondrous Patch or Powerglass brings it | 2 of 120 games changed (20 each against 6 decks). In seed 1019 it copied Metallic Hammer on turn 8 instead of passing. Puzzle `slk-stretcher-energy`, test in `seek.test.ts` | yes |
+| The same for an Active that falls before it attacks next turn | Dragapult, seed 1001, turn 8: this turn's Energy went on the Bench anyway, and Wondrous Patch then found no Psychic in the discard pile | no: left out |

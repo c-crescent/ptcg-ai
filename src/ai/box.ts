@@ -10,6 +10,7 @@ import { attackOutcome } from './outcome';
 import { prizeValue } from './prizeMap';
 import { hasEnergyToAttack, isDamaged, shortfall } from './plan';
 import { isTrapped, wantedSwap } from './moves';
+import { seekEnergyBack } from './seek';
 import { usableAttacks } from './situation';
 import { threatTo } from './threat';
 import type { DeckStrategy } from './strategy/types';
@@ -220,7 +221,8 @@ export function pumpDoubleKnockOut(state: GameState, me: PlayerId): boolean {
 }
 
 /**
- * What Night Stretcher is for (the user), or null to keep it: the matchup's attacker back (`recover`) with none left
+ * What Night Stretcher is for (the user), or null to keep it: the one Energy a Slowking is missing (`seekEnergyBack`), the
+ * matchup's attacker back (`recover`) with none left
  * in hand or play, else the Basic Energy that this turn's attachment completes a main attack with.
  */
 export function recoverCard(state: GameState, me: PlayerId, plan: DeckStrategy): string | null {
@@ -230,6 +232,8 @@ export function recoverCard(state: GameState, me: PlayerId, plan: DeckStrategy):
   const have = (name: string) =>
     mine.filter((p) => p.card.name === name).length +
     hand.filter((id) => CARD_DB[id].name === name).length;
+  const seeking = plan.recover ? seekEnergyBack(state, me) : null;
+  if (seeking) return seeking;
   for (const entry of plan.recover ?? []) {
     const found = discard.find((id) => CARD_DB[id].name === entry.card);
     // (A card that isn't a Basic Pokemon needs no room on the Bench: an evolution goes onto one in play. Mega Lucario game

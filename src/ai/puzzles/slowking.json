@@ -2578,5 +2578,68 @@
     {"type":"Attack","player":"player","attackIndex":0},
     {"type":"Promote","player":"bot","benchIndex":3}
   ]
+},
+{
+  "id": "slk-stretcher-energy",
+  "note": "Slowking one Energy short of Seek Inspiration: Night Stretcher takes the Energy, not a Kyurem",
+  "deck": "Slowking",
+  "seed": 1019,
+  "decks": {
+    "player": "Mega Lucario",
+    "bot": "Slowking"
+  },
+  "scope": "move",
+  "expect": {
+    "type": "ResolveChoice",
+    "took": ["Psychic Energy"]
+  },
+  "added": "2026-12-25",
+  "source": "na-luc game 19 move 44",
+  "moves": [
+    {"type":"ChooseFirst","player":"player","first":"player"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"SSP-76"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"AttachEnergy","player":"player","cardId":"SVE-6","target":"active"},
+    {"type":"EndTurn","player":"player"},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[3]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"SCR-57"},
+    {"type":"UseTrainer","player":"bot","cardId":"SVI-196"},
+    {"type":"ResolveChoice","player":"bot","picks":[3,1]},
+    {"type":"ResolveSearch","player":"bot","picks":[30]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-104"},
+    {"type":"Retreat","player":"bot","benchIndex":1},
+    {"type":"UseAbility","player":"bot","target":"active","abilityIndex":0},
+    {"type":"AttachEnergy","player":"bot","cardId":"SVE-5","target":0},
+    {"type":"UseTrainer","player":"bot","cardId":"MEG-119"},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"SCR-57"},
+    {"type":"EndTurn","player":"bot"},
+    {"type":"AttachEnergy","player":"player","cardId":"SVE-6","target":"active"},
+    {"type":"UseTrainer","player":"player","cardId":"SVI-176"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-74"},
+    {"type":"Attack","player":"player","attackIndex":0},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[12]},
+    {"type":"UseAbility","player":"bot","target":"active","abilityIndex":0},
+    {"type":"Evolve","player":"bot","cardId":"SCR-58","target":0},
+    {"type":"AttachEnergy","player":"bot","cardId":"SVE-5","target":0},
+    {"type":"Retreat","player":"bot","benchIndex":0},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[5]},
+    {"type":"UseTrainer","player":"bot","cardId":"SFA-54"},
+    {"type":"UseStadium","player":"bot"},
+    {"type":"ResolveChoice","player":"bot","picks":[3]},
+    {"type":"Attack","player":"bot","attackIndex":0},
+    {"type":"Promote","player":"player","benchIndex":0},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-76"},
+    {"type":"AttachEnergy","player":"player","cardId":"SVE-6","target":0},
+    {"type":"EndTurn","player":"player"},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"SCR-57"},
+    {"type":"UseTrainer","player":"bot","cardId":"PFL-94"},
+    {"type":"ResolveChoice","player":"bot","picks":[0]},
+    {"type":"ResolveChoice","player":"bot","picks":[1]},
+    {"type":"UseTrainer","player":"bot","cardId":"SFA-61"}
+  ]
 }
 ]

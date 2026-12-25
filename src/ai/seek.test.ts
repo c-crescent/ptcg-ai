@@ -17,6 +17,7 @@ import {
 import type { CardDef, GameState } from '../engine/types';
 import { chooseAction, chooseSetupAction } from './bot';
 import { copyTargetPicks, glassFirst, idleSurfer, keptForStack, switchUnstick } from './seek';
+import { recoverCard } from './box';
 import { energyByRule } from './moves';
 import { planFor } from './plan';
 import { seekLine } from './seekLine';
@@ -515,6 +516,36 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
     poke.players.bot.active = makeMon(named('Slowpoke'), { energyCards: [psychic] });
     poke.players.bot.bench = [makeMon(named('Latias ex')), makeMon(named('Mega Kangaskhan ex'))];
     expect(idleSurfer(poke, 'bot')).toBe(1);
+  });
+
+  it('Night Stretcher takes the one Energy Slowking is missing, else the copy target', () => {
+    const king = cardNamed('Slowking', 'Seek Inspiration');
+    const taken = (own: string[], hand: string[], { bench = false, doomed = false, attached = false } = {}) => {
+      let state = game([named('Night Stretcher').id, ...hand]);
+      const slowking = makeMon(king, { energyCards: own });
+      state = withActive(state, 'bot', bench ? makeMon(named('Latias ex')) : slowking);
+      state = withBench(state, 'bot', [bench ? slowking : makeMon(cardNamed('Slowpoke'))]);
+      if (doomed) {
+        const energyCards = [named('Fighting Energy').id, named('Fighting Energy').id];
+        state = withActive(state, 'player', makeMon(named('Mega Lucario ex'), { energyCards }));
+      }
+      state.turnFlags.energyAttached = attached;
+      state.players.bot.discard = [kyurem, psychic, psychic];
+      const card = recoverCard(state, 'bot', planFor(state, 'bot')!);
+      return card && CARD_DB[card].name;
+    };
+    const telepathic = named('Telepathic Psychic Energy').id;
+    const patch = named('Wondrous Patch').id;
+    // Missing: for this turn, for the next one after this turn's Telepathic, and on the Bench.
+    expect(taken([psychic], [])).toBe('Psychic Energy');
+    expect(taken([], [telepathic])).toBe('Psychic Energy');
+    expect(taken([psychic], [], { attached: true, bench: true })).toBe('Psychic Energy');
+    // Not missing: ready, in the hand, brought by Wondrous Patch, two short, or an Active that falls before it attacks.
+    expect(taken([psychic, psychic], [])).toBe('Kyurem');
+    expect(taken([psychic], [telepathic])).toBe('Kyurem');
+    expect(taken([psychic], [patch], { bench: true })).toBe('Kyurem');
+    expect(taken([], [])).toBe('Kyurem');
+    expect(taken([], [telepathic], { doomed: true })).toBe('Kyurem');
   });
 
   it('Surfer brings up a charged Slowking with Academy at Night only when they win on the board otherwise', () => {
