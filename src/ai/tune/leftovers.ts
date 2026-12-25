@@ -19,6 +19,8 @@ export interface Suspect {
 }
 
 const nameOf = (id: string) => CARD_DB[id].name;
+const inPlay = (state: GameState, me: PlayerId, name: string) =>
+  [state.players[me].active, ...state.players[me].bench].filter((p) => p?.card.name === name).length;
 const count = (ids: string[], name: string) => ids.filter((id) => nameOf(id) === name).length;
 
 /** What this move leaves unused, judged on the position before it and after it. */
@@ -81,7 +83,8 @@ export function suspects(before: GameState, after: GameState, me: PlayerId, acti
       });
   }
 
-  // Night Stretcher for a Basic that stayed in the hand. (A deck that attacks with its hand wants the card there.)
+  // Night Stretcher for a Basic that stayed in the hand. (Not when one of that name was benched after it: the copy left in the
+  // hand was drawn or searched later. A deck that attacks with its hand wants the card there.)
   const choice = before.pendingChoice;
   if (
     action.type === 'ResolveChoice' &&
@@ -95,7 +98,9 @@ export function suspects(before: GameState, after: GameState, me: PlayerId, acti
       found.push({
         kind: 'recoveredIdle',
         detail: nameOf(id),
-        test: (end) => count(end.players[me].hand, nameOf(id)) >= held,
+        test: (end) =>
+          count(end.players[me].hand, nameOf(id)) >= held &&
+          inPlay(end, me, nameOf(id)) <= inPlay(after, me, nameOf(id)),
       });
     }
   }

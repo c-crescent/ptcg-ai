@@ -165,3 +165,17 @@ Details in `mega-lopunny.md`. 380 games on every deck with a plan against Mega L
 New checks in `misplays.ts`: `freeSearchPaid`, `ruinedBench`, `evolvedIntoLoss`, `healHeld`, `paidSwap`. Real cases left open:
 Starmie Froslass pays Buddy-Buddy Poffin to Ultra Ball inside a Knock Out line (check games 9 and 12), and Hydrapple Meganium flips before
 Lillie's Determination inside one (game 9, turn 8).
+
+## From the Ethan's Typhlosion review: free picks, idle recovery, the last cards of the deck (2026-12-25)
+
+Details in `ethans-typhlosion.md`. 380 games on every deck with a plan against Mega Lucario (seed 1000), before and after. The first changed
+turn of each was read. Win rate not measured.
+
+| Change | Result | Kept |
+|---|---|---|
+| A search inside a Knock Out line fills its free picks as the usual search would (`withFreePicks`) | Festival Lead and Mega Rayquaza take 2 and 3 cards instead of 1 | yes |
+| Night Stretcher waits when it would take a Basic that isn't benched this turn (`idleRecovery`). Not for plans with a `recover` list or `handAttack`, nor with Item lock coming | N Zoroark, Mega Venusaur and Starmie Froslass, none worse | yes |
+| With 6 or fewer cards in the deck, a draw Ability leaves enough for the turns still needed (`drawsTooDeep`) | Mega Lucario against Rocket's Honchkrow, game 10, turn 12: +27 ± 6 points | yes |
+| A hand that wins next turn isn't shuffled away or paid (`handWinsNextTurn`), for every deck | 1 changed play in 240 games of 6 decks, for the worse | no: only Ethan's Typhlosion |
+
+New checks (`leftovers.ts`): `pickLeft`, `fewReturned`, `emptiedDeck`, `recoveredIdle`.

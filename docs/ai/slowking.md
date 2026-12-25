@@ -441,3 +441,6 @@ Left open, a judgement or not looked into:
 
 - A second Ultra Ball paid with Supporters although Codebreaking in hand would have stacked the Metagross (check seed 1000, game 9, turn 6,
   move 78): +2 ± 4 points in playouts.
+- Night Stretcher took a Kyurem that was never used, with Slowking one Energy short of Seek Inspiration (game 19, turn 6, move 44): the
+  Psychic Energy is worth +19 ± 7 points, waiting +20 ± 5. The plan's `recover` list decides here, so `idleRecovery` doesn't see it.
+- Sacred Ash for one Slowpoke and Fezandipiti ex, with two Slowpoke benched (game 16, turn 7, move 54): holding it is worth +6 ± 4.

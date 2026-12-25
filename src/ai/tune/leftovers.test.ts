@@ -72,5 +72,7 @@ describe('misplay checks: cards used for less than they do', () => {
     expect(kinds(choosing, take)).toEqual(['recoveredIdle']);
     const benched = (s: GameState) => applyAction(s, { type: 'PlayBasicToBench', player: 'bot', cardId: id('Dreepy') });
     expect(kinds(choosing, take, { end: benched })).toEqual([]);
+    const drewAnother = (s: GameState) => withHand(benched(s), 'bot', [id('Dreepy')]);
+    expect(kinds(choosing, take, { end: drewAnother })).toEqual([]);
   });
 });

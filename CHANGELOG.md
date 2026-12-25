@@ -42,6 +42,9 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Improved
 
+- **Ethan's Typhlosion wastes less.** It takes every card Ethan's Adventure offers, saves Sacred Ash until enough Pokémon can go back, and
+  plays its Stadium before benching Pokémon into Risky Ruins. It keeps a hand that attacks or wins next turn.
+- **The bot no longer draws its last cards.** With few cards left in the deck, it stops using Abilities that draw when the game isn't won yet.
 - **Mega Lucario wastes less.** It Knocks Out with Aura Jab when that is enough, so its Energy comes back and Mega Brave stays ready. It
   puts Shaymin down before Mega Starmie ex can hit the Bench, plays its hand down before Resentful Refrain, and no longer pays for Secret
   Box to find cards it can't use.

@@ -227,3 +227,35 @@ Both against Mega Lucario, seed 1000, found by the misplay checks. Built in the 
 | Game 14, turn 9: two Ethan's Adventure in hand; one was played, and hit for 320 into 340 | `boxed` also tries paying with every Adventure, which leaves the Supporter for Kieran: 350 | `typhlosion-box-both-adventures-wins` | yes |
 
 Smoke check, 20 paired games each: Mega Lucario 30% to 35% (1 lost game won), Mega Excadrill 90% both. The win rate wasn't measured further.
+
+## Misplay review (2026-12-25)
+
+32 games (seed 200000, 8 each: Mega Lucario, Dhelmise, Dragapult, Mega Excadrill), all read, all replayed after the fixes with the first
+changed turn of each read. Then 20 games of every deck with a plan against Mega Lucario (seed 1000), before and after. Look-ahead off.
+Win rate not measured: these are clear mistakes. Puzzle names start with `typhlosion-`.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| In a Knock Out line, a search took only the card the line needed (Ethan's Adventure left the Fire Energy) | `withFreePicks`, every deck | `adventure-fills-its-picks`, check `pickLeft` | yes |
+| Sacred Ash for 1 or 2 Pokémon (7 times in 32 games), or after the search that needed them | the plan: from 3 Pokémon in the discard pile, and first | `sacred-ash-one-card`, check `fewReturned` | yes |
+| Basics benched into Risky Ruins with Battle Cage or Team Rocket's Watchtower in hand (4) | the plan's Stadium rules | `stadium-before-basics`, check `ruinedBench` | yes |
+| Lillie's Determination, a recovery card or a discard cost used up next turn's Buddy Blast or last Prizes, with the Active about to fall | `losesNextTurn`, `keepHand.ts`. Dhelmise game 5, turn 14: 0 to 11 of 12 playouts. For next turn's Buddy Blast: +1.8 ± 1.2 in the audit | `keeps-the-winning-hand` | yes |
+| Ethan's Pichu benched once a Quilava or Typhlosion was in play | the plan's `benchOnly` | `no-late-pichu` | yes |
+| Secret Box held although it finds the missing Typhlosion | `boxFindsTyphlosion` | `secret-box-for-typhlosion` | yes: rare, 0.0 in the audit |
+| Draw Abilities took the last cards of the deck, and the next draw lost the game | `drawsTooDeep`, every deck | `leaves-cards-in-the-deck`, check `emptiedDeck` | yes |
+| Night Stretcher for a Basic that stayed in the hand | `idleRecovery`, every deck without its own `recover` list | `idle-night-stretcher`, check `recoveredIdle` | yes |
+| Lana's Aid counted as playable beside another Supporter when looking for next turn's Buddy Blast | `blastsNextTurn` | unit test | yes |
+| The first Battle Cage rule replaced the general one, and the Cage was played on turns 1 and 2 for nothing | the general rule repeated in the plan | | no |
+| Poké Pad takes a Basic it can bench now | | -0.3 ± 0.8 in the audit | no |
+| `handWinsNextTurn` for every deck | | 1 changed play in 240 games, for the worse | no |
+
+Suspects that were level when played out, and not built: Poké Pad held with an empty Bench; Secret Box paid with a Brave Bangle and taking
+one; Fezandipiti ex paid to Ultra Ball; Lillie's Determination on a big hand; Lana's Aid shuffled away in a lost game; Fezandipiti ex benched
+at their last Prize.
+
+Changed turns of this deck in the every-deck check: 15 of 20 games, none clearly worse. The two that looked worse were played out: no Secret
+Box for Boss's Orders on a Riolu (game 19, turn 14) is level (+8 ± 8 points), and Sacred Ash before a Night Stretcher for a Cyndaquil (game 1,
+turn 8) is level.
+
+Open, with the owner: a second or third Fire Energy on a Typhlosion that has one; Energy on a front Quilava that falls next turn; Boss's Orders
+on a Dreepy with Budew in front; Ultra Ball for Fezandipiti ex; Victini benched under Risky Ruins; Lana's Aid or Secret Box paid to Ultra Ball.
