@@ -123,3 +123,5 @@ Then every deck, 20 games each against Mega Lucario (870cc74 against 91ba6c1): 2
 Basic Box game 11. Left for the reviews of those decks: Mega Venusaur (Dawn with no Bulbasaur, game 17 turn 2), Ethan's
 Typhlosion (Adventure's Quilava with no Cyndaquil, game 12 turn 7), Hydrapple Meganium (Bug Catching Set's second Hydrapple ex, game 15
 turn 8). In Dragapult, reviewed already, Poké Pad took a Drakloak with no Dreepy left over a Dudunsparce (game 2, turn 7).
+
+Played again on 6af4e71 after those fixes: 6 of 380 games changed, all 6 for the better, and no new flag.
