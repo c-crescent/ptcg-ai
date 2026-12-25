@@ -581,3 +581,10 @@ its 2 Darkness, with an empty Zorua beside it. `unwasted` now asks `betterHome` 
 
 Against Mega Lucario (check seed 1000, game 5, turn 4) Night Stretcher took a Darkness Energy after the turn's attachment, then Lillie's
 Determination shuffled it away. Small: -3.0 ±4.8 on 100 playouts. `findShuffledAway` holds the Night Stretcher only for plans with `recover`.
+
+## Open, from the every-deck check after the Dhelmise review (2026-12-25)
+
+Against Mega Lucario (check seed 1000, game 13, turn 8) a lone N's Zorua passed with Buddy-Buddy Poffin in hand and a Budew in the deck,
+and lost next turn with no Pokemon left. The plan plays Poffin only while a Zorua is in the deck (its `only` rule), and the other three
+were in the discard pile. Played out, Poffin for Budew lost next turn 0 of 53 times, passing 53 of 53. No line won that game. The check
+`leftAlone` doesn't see it: it counts Basics in hand, not cards that bench one.

@@ -818,7 +818,14 @@ export function scanGame(
         if (!state.turnFlags.supporterPlayed && (played?.prizes ?? 0) < 2)
           for (const entry of supporters) flag('supporterPaid', entry.move, p, entry.detail);
       }
-      const body = state.players[p].bench.length === 0 && state.players[p].hand.find((id) => canPlayBasicToBench(state, p, id));
+      const body =
+        state.players[p].bench.length === 0 &&
+        state.players[p].hand.find(
+          (id) =>
+            canPlayBasicToBench(state, p, id) &&
+            // (Slowking's copy targets never go down, by its plan.)
+            !planFor(state, p)?.benchOnly?.some((rule) => rule.strict && rule.card === CARD_DB[id].name),
+        );
       alone[p] = body
         ? { kind: 'leftAlone', move: m, turnStart, turn: state.turnNumber, player: p, detail: `${CARD_DB[body].name} in hand` }
         : undefined;

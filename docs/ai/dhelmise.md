@@ -76,8 +76,35 @@ points of win rate against Mega Excadrill / Mega Lucario.
 The first six together, 300 paired games: Mega Excadrill 54.0 to 55.3 (+1.3 ± 2.0), Mega Lucario 90.0 to 88.3 (-1.7 ± 1.0). The five
 kept have not been played in 300 games without the sixth.
 
-## Open, from the every-deck check after the Festival Lead review (2026-12-25)
+## Misplay review (2026-12-25)
 
-Against Mega Lucario (check seed 1000, game 7, turn 8) Night Stretcher took a Dudunsparce for a Dunsparce benched that turn, then Lillie's
-Determination, already in hand, shuffled it away (check `findShuffled`). `sneak.ts` plays its own turn, so the shared rule
-`findShuffledAway` in bot.ts doesn't reach it.
+64 games read move by move: 8 against each of Mega Lucario, Mega Excadrill, Dragapult and N Zoroark on seed 270000, then the same on
+seed 271000 with the fixes in. The look-ahead was off. The win rate was not measured. All of it is in `sneak.ts`.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Night Stretcher left alone when only a Hide 'n' Sneak Pokemon it could take makes the attack (Banette for Puppet Pull) | It may take one, at a cost, for an attack it makes possible | `dh-stretcher-takes-banette` | yes |
+| Gwynn sat in hand with nothing to discard, while Ultra Ball or Poke Pad could have found her a Pokemon | `gwynnWith`: she counts as playable once a search feeds her (`filling`, `gwynnWaits`) | `dh-ball-feeds-gwynn`, `dh-ball-feeds-gwynn-2` | yes |
+| A card found and then shuffled away by Lillie's Determination the same turn; also Night Stretcher's Dudunsparce, open since the Festival Lead review | `findWorth`: a find that isn't played this turn is worth little when Lillie's Determination comes. The searches and Night Stretcher use it | `dh-pad-not-shuffled`, `dh-ball-not-shuffled`, `dh-stretcher-not-shuffled`, check `findShuffled` | yes |
+| A Dudunsparce fetched only for Gwynn to discard | The same `findWorth` | `dh-ball-not-dudunsparce-for-gwynn` | yes |
+| Ultra Ball paid with Telepathic Psychic Energy on the first turns, with other cards to give up | It is the Energy to keep while it still brings a Dhelmise | `dh-ball-keeps-telepathic` | yes |
+| A lone Pokemon left with an empty Bench and a Basic in hand | `exposure` counts it as losing the game; any Basic may go down then | `dh-lone-dhelmise`, `dh-last-body-latias`, new check for every deck: `leftAlone` | yes |
+| Lillie's Clefairy ex benched as that body when they needed 2 Prizes, with a Dhelmise one Night Stretcher away | When the turn already brings a one-Prize body, no Pokemon ex goes down for it | `dh-no-clefairy-as-body` | yes |
+| Telepathic Psychic Energy benched Latias ex, Lillie's Clefairy ex or Shuppet that did nothing | They cost something in that search, more when they need 2 Prizes, and nothing for an empty Bench | `dh-telepathic-no-latias`, `dh-telepathic-no-latias-2`, `dh-telepathic-two-dhelmise` | yes |
+| The next Energy on the damaged one of two Dhelmise | The undamaged one first | `src/ai/dhelmise.test.ts` | yes |
+| Prism Tower paid with good cards "before the shuffle" in a turn that played Boss's Orders, so no shuffle came | With Boss's Orders in the turn's attack, Lillie's Determination isn't the Supporter | `dh-no-toll-before-boss` | yes |
+
+Dropped:
+
+| Idea | Why | Kept |
+|---|---|---|
+| Searches count a Basic as worth little when the Bench has no room for it | Built and taken out: a Knock Out next turn usually frees a spot, and 3 of the review's turns got worse | no |
+| Ultra Ball doesn't discard a Dudunsparce to find a Dunsparce (Dragapult, seed 271002, turn 9) | Not built: seen once, other Dudunsparce were left in the deck | no |
+| Dunsparce in the last Bench spot | Seen again; measured and rejected before (table above) | no |
+
+Looked like misplays and weren't: Matcha Spin and Tenacious Tail came to the same (N Zoroark, seed 270001); no Run Away Draw under
+Team Rocket's Watchtower; a Dudunsparce kept as the only Pokemon on the Bench; a hurt Dhelmise in front of an opponent who wins anyway.
+
+The every-deck check (20 games a deck against Mega Lucario): only Dhelmise's games changed, 12 of 20, and none of the changed turns was
+worse. Judgement calls wait for the owner in the project's `misplay-review/for-tom.md`. Not looked at: games
+against the other opponents.

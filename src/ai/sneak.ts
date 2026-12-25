@@ -1491,7 +1491,7 @@ export function sneakChoice(
       if (next === state) return [];
       const own =
         option.kind === 'discard'
-          ? 0.6 * worth(board, nameOf(option.cardId), board.inHand(nameOf(option.cardId))) +
+          ? 0.6 * findWorth(board, nameOf(option.cardId), board.inHand(nameOf(option.cardId))) +
             (option.cardId === wanted?.id ? 1 : 0) -
             // (The attacks count on it in the discard pile: only for an attack it makes possible.)
             (sneaks(option.cardId) && board.count <= ANCHOR ? 40 : 0)
