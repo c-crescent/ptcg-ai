@@ -2,6 +2,7 @@ import { other } from '../engine/actions';
 import { estimateAttackDamage } from '../engine/effects';
 import { attackCostOf, effectiveHp, energyOn } from '../engine/passives';
 import { remainingHp } from '../engine/damage';
+import { namedAttackBlock } from '../engine/lasting';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { threatCards, unseenCards } from './knowledge';
 import { isDamaged, shortfall } from './plan';
@@ -16,15 +17,18 @@ export function threatTo(
   state: GameState,
   me: PlayerId,
   pokemon: PokemonInPlay,
-  { activeOnly = false } = {},
+  { activeOnly = false, locks = false } = {},
 ): number {
   const them = other(me);
   const { active, bench } = state.players[them];
   let most = 0;
-  // (`activeOnly`: their Active alone, which attacks without a switch or a gust.)
+  const next = { ...state, turnNumber: state.turnNumber + 1 };
+  // (`activeOnly`: their Active alone, which attacks without a switch or a gust. `locks`: not an attack its last use rules
+  // out next turn, like Mega Brave.)
   for (const attacker of activeOnly ? [active] : [active, ...bench]) {
     if (!attacker) continue;
     for (const attack of attacker.card.attacks ?? []) {
+      if (locks && namedAttackBlock(next, attacker, attack.name)) continue;
       if (shortfall(energyOn(state, attacker), attackCostOf(state, attacker, attack)) > 1) continue;
       const board = {
         ...state,

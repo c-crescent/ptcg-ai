@@ -176,6 +176,22 @@ function dead(state: GameState, me: PlayerId, cardId: string): boolean {
   return false;
 }
 
+/**
+ * A lone Active with nothing in hand to bench: a finder brings a Basic before it goes for a Knock Out that doesn't win.
+ * (Petrel took Premium Power Pro for a Riolu, and the lone Gible fell next turn in 103 of 132 playouts, none with the
+ * Poffin: Mega Lucario game 3 of seed 1000, turn 2.)
+ */
+const mustBench = (state: GameState, me: PlayerId): boolean => {
+  const { bench, hand } = state.players[me];
+  return (
+    bench.length === 0 &&
+    !hand.some((id) => {
+      const { name, supertype, evolvesFrom } = CARD_DB[id];
+      return name === 'Buddy-Buddy Poffin' || (supertype === 'Pokemon' && !evolvesFrom);
+    })
+  );
+};
+
 /** Whether a Trainer found by a `findersForKnockOut` card can add to a Knock Out line: a boost, a switch, another finder. */
 const forLine = (state: GameState, me: PlayerId, cardId: string): boolean => {
   const { name, supertype } = CARD_DB[cardId];
@@ -313,7 +329,7 @@ export function tutorStep(state: GameState, me: PlayerId): Action | null {
   }
   if (found.length === 0 || now >= mostToTake(state, me)) return null;
   // (A Trainer is spent for a Knock Out only, not for an attack at all.)
-  const least = Math.max(now, 9);
+  const least = mustBench(state, me) ? 999 : Math.max(now, 9);
   let best = least;
   let first: Action | null = null;
   // (A Supporter last: Petrel was played for a Knock Out that the Poké Pad in hand found as well.)
@@ -408,6 +424,7 @@ export function tutorPick(
   // (When one must be taken, only a pick worth more than another is chosen: of picks worth the same, the plan's
   // preferences choose.)
   if (must && best <= worst) return null;
+  if (best < 1000 && byFinder(state, me) && mustBench(state, me)) return null;
   if (pick && chains && !inRollout()) {
     const plain = usual();
     const next = plain ? applyAction(state, plain) : state;

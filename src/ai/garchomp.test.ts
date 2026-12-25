@@ -14,6 +14,7 @@ import {
 import type { GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction, choosePromotion } from './bot';
 import { attackerEnergy } from './plan';
+import { threatTo } from './threat';
 import { strategyFor } from './strategy/decks';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
@@ -132,7 +133,10 @@ describe("Cynthia's Garchomp: Team Rocket's Petrel", () => {
     expect(without(['Fighting Energy', "Cynthia's Gible"], [])).not.toBe('Fighting Gong');
     // (Poffin finds only Budew: the board has no place for it.)
     expect(
-      without(["Cynthia's Gible", "Cynthia's Roselia", "Cynthia's Spiritomb"], ["Cynthia's Gabite"]),
+      without(
+        ["Cynthia's Gible", "Cynthia's Roselia", "Cynthia's Spiritomb"],
+        ["Cynthia's Gabite"],
+      ),
     ).not.toBe('Buddy-Buddy Poffin');
   });
   it("takes Power Weight against Mega Excadrill's one-hit Knock Out of Garchomp ex", () => {
@@ -345,5 +349,28 @@ describe("Cynthia's Garchomp: Neo Upper Energy", () => {
     }
     expect(onto).not.toContain('active');
     expect(onto[0]).toBe(0);
+  });
+});
+
+describe('The threat to an Active that would lose its Energy with it', () => {
+  it("leaves out an attack its last use rules out next turn (Mega Brave), on the bot's own turn", () => {
+    const state = game("Cynthia's Garchomp ex", [], []);
+    const lucario = mon('Mega Lucario ex');
+    lucario.energyCards = [named('Fighting Energy'), named('Fighting Energy')];
+    state.players.player.active = lucario;
+    const active = state.players.bot.active!;
+    const free = threatTo(state, 'bot', active, { locks: true });
+    expect(free).toBe(threatTo(state, 'bot', active));
+    const turn = state.turnNumber + 1;
+    lucario.effects = [
+      {
+        kind: 'cantUseAttack',
+        attack: 'Mega Brave',
+        source: 'Mega Brave',
+        from: turn,
+        until: turn,
+      },
+    ];
+    expect(threatTo(state, 'bot', active, { locks: true })).toBeLessThan(free);
   });
 });

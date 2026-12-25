@@ -334,7 +334,8 @@ export function scanGame(
   let takenBack: { flag: Flag; boxItem: boolean }[] = [];
   let swapped: Flag[] = [];
   const settleTurn = () => {
-    flags.push(...takenBack.map((found) => found.flag));
+    for (const { flag: found } of takenBack)
+      if (found.kind !== 'deadFind' || state.phase !== 'game-over') flags.push(found);
     if (state.phase !== 'game-over') flags.push(...swapped);
     takenBack = [];
     swapped = [];
@@ -659,7 +660,18 @@ export function scanGame(
     }
     if (mine && action.type === 'ResolveSearch' && state.pendingSearch?.destination === 'hand') {
       const dead = deadFind(state, p, action.picks);
-      if (dead) flag('deadFind', m, p, `${dead.took}, not ${dead.over}`);
+      if (dead)
+        takenBack.push({
+          flag: {
+            kind: 'deadFind',
+            move: m,
+            turnStart,
+            turn: state.turnNumber,
+            player: p,
+            detail: `${dead.took}, not ${dead.over}`,
+          },
+          boxItem: false,
+        });
     }
     if (mine && action.type === 'ResolveSearch' && state.pendingSearch?.destination === 'hand')
       for (const i of action.picks) {

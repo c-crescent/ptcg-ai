@@ -96,15 +96,19 @@ obvious misplays, fixed and played again. The fixes are not measured on win rate
 | The Gible with the Energy evolved and lost the turn's Knock Out (Rock Hurl ignores Resistance, Dragonslice doesn't) | `tutorEvolution` skips an evolution that lowers the turn's best Knock Out, for every deck | `gc-candy-tempo`, check `evolvedAway` | yes |
 | Premium Power Pro played for a Knock Out that a free Champion's Call and Roserade made without it | `freeBeforeBoost`: free evolutions and Abilities first, for every deck | `gc-boost-early` | yes |
 | Fighting Gong took a Gible with Poffin in hand and no Energy | a search entry: Energy first when Poffin can bring the Gible | `gc-gong-energy` | yes |
-| An Energy put on a doomed Spiritomb, then Judge drew a Gible | `unwasted`: no Energy before a shuffle on an Active that falls next turn, unless it gets a stronger attack, for every deck | `gc-energy-lost` | yes |
+| An Energy put on a doomed Spiritomb, then Judge drew a Gible | `unwasted`: no Energy before a shuffle on an Active that falls next turn, unless it gets a stronger attack, for every deck. An attack the opponent can't repeat next turn (Mega Brave) doesn't count (Basic Box check game 11, turn 4) | `gc-energy-lost` | yes |
 | Neo Upper Energy on an Active Garchomp ex that had both its Energy | the attach rule stops at one Energy; `idleEnergy` judges Neo Upper too | `garchomp.test.ts` | yes |
 | The Pokemon sent up couldn't Knock Out next turn while another could, with the evolution or the Energy found by Champion's Call or Hilda | the promotion counts what the finders reach (`reachedLines`, `energyToFind`) | `gc-promote-gabite`, `gc-promote-hilda` | yes |
+| Caused by the finders above: Petrel took Premium Power Pro for 1 Prize and left a lone Gible with an empty Bench (103 of 132 playouts lost by the next turn, none with Poffin) | `mustBench` in `tutorLine.ts`: a finder brings a Basic first, unless the Knock Out wins | `gc-petrel-empty-bench` | yes |
+| Poké Pads kept in hand with a Roserade held and no Roselia in play | a search entry: the Pad takes the Roselia once a Gabite is in play | `gc-pad-roselia` | yes |
+| Champion's Call took a Roselia although the Poffin in hand brings one | a Poffin in hand counts as its Basics: Call takes the evolution, those that go on something in play first | `gc-call-poffin-roselia` | yes |
 | Spiritomb benched for nothing, a free Prize; Budew benched under Risky Ruins | `benchOnly` conditions | `gc-spiritomb-prize`, `gc-budew-ruins` | yes |
 
 Seen and left alone:
 
 | Suspect | Why | Kept |
 |---|---|---|
+| Champion's Call takes a Gible although Petrel could bring a Poffin the same turn (check game 2, turn 3: -8.7 ± 4.9 points in playouts) | tried: Call then took a Roserade over the Garchomp ex a Benched Gabite evolves into, and Petrel wasn't played or took Fighting Gong (check game 4, turn 9) | no |
 | Energy on an Active Gible that falls next turn, for Rock Hurl's 20 | tried for every deck before and rejected (`shared-switches.md`) | no |
 | Gabite evolves into a Garchomp ex whose Knock Out then loses the game | not evolving an Active Gabite was measured and rejected above; the bot didn't foresee the hit | no |
 | Retreat between two identical Garchomp ex | harmless: same attack, same damage left | no |
@@ -113,3 +117,9 @@ Seen and left alone:
 | Champion's Call takes Spiritomb late | nothing else left to take | no |
 
 Read again after the fixes: 16 of the 32 games (6 of them in part), and the card uses of all 32.
+
+Then every deck, 20 games each against Mega Lucario (870cc74 against 91ba6c1): 24 of 380 games changed, 20 of them this deck's.
+16 of the changed turns were better, 4 the same, 2 unsure and 2 worse, and the worse ones are fixed: the empty Bench above, and
+Basic Box game 11. Left for the reviews of those decks: Mega Venusaur (Dawn with no Bulbasaur, game 17 turn 2), Ethan's
+Typhlosion (Adventure's Quilava with no Cyndaquil, game 12 turn 7), Hydrapple Meganium (Bug Catching Set's second Hydrapple ex, game 15
+turn 8). In Dragapult, reviewed already, Poké Pad took a Drakloak with no Dreepy left over a Dudunsparce (game 2, turn 7).

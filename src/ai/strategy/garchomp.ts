@@ -45,7 +45,10 @@ export const garchomp: DeckStrategy = {
   benchOnly: [
     // Raging Curse is only for late, with damage on the Bench: before that Spiritomb is a Prize for Boss's Orders (it was
     // the last one: Alakazam Dudunsparce game 6 of seed 11000, turn 9). A lone Active still gets it as a Bench.
-    { card: SPIRITOMB, when: { all: [{ late: true }, { damageOn: { kind: 'Pokemon' }, min: 60 }] } },
+    {
+      card: SPIRITOMB,
+      when: { all: [{ late: true }, { damageOn: { kind: 'Pokemon' }, min: 60 }] },
+    },
     // Risky Ruins puts 2 counters on it, and Phantom Dive's spread takes the Prize (Dragapult game 1, turn 7).
     { card: 'Budew', when: { not: { stadium: 'Risky Ruins' } } },
   ],
@@ -199,6 +202,22 @@ export const garchomp: DeckStrategy = {
         first: true,
         when: { count: { kind: 'Pokemon' }, in: 'bench', max: 0 },
       },
+      // Poké Pad takes a Roselia for a Roserade held with none in play, once a Gabite is there: Champion's Call finds the
+      // line. Both Pads stayed in hand (Mega Lucario games 5 and 18 of seed 1000).
+      {
+        card: "Cynthia's Roselia",
+        from: ['Poké Pad'],
+        first: true,
+        when: {
+          all: [
+            { count: "Cynthia's Roserade", in: 'hand' },
+            { count: "Cynthia's Roselia", in: 'play', max: 0 },
+            { count: "Cynthia's Roselia", in: 'hand', max: 0 },
+            { count: GABITE, in: 'play' },
+            { benchHasRoom: true },
+          ],
+        },
+      },
       // Fighting Gong takes a Gible, not the Energy, for a Gabite held with no Gible to go on (game 1015).
       {
         card: GIBLE,
@@ -262,10 +281,7 @@ export const garchomp: DeckStrategy = {
       card: 'Battle Cage',
       use: 'only',
       when: {
-        any: [
-          { benchCountersComing: true },
-          { stadiumOwner: 'opponent' },
-        ],
+        any: [{ benchCountersComing: true }, { stadiumOwner: 'opponent' }],
       },
     },
   ],

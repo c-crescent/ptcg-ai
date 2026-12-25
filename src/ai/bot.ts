@@ -468,11 +468,18 @@ function searchScore(
   // (One Gible takes one Gabite: with a Gabite already held, the next find is a second Gible.)
   // (A Gabite held with no Gible in play or hand for it is no base: Hilda took Garchomp ex for one, not the Roserade that
   // the Roselia in play evolves into, Mega Lucario game 5 of seed 11000, turn 4.)
+  // (Nor does Champion's Call need the Basic that a Poffin in hand brings: the Roserade, and Poffin's Roselia for it. Not one
+  // that Petrel could fetch: it took Fighting Gong, or Lillie's Determination was played instead.)
+  const poffin = (name: string): number => {
+    if (!basicsToo || !side.hand.some((id) => CARD_DB[id].name === 'Buddy-Buddy Poffin')) return 0;
+    const inDeck = side.deck.filter((id) => CARD_DB[id].name === name).length;
+    return Math.min(2, inDeck, side.benchLimit - side.bench.length);
+  };
   const basesOf = (name: string): number => {
     const inHand = side.hand.filter((id) => CARD_DB[id].name === name).length;
     const inPlay = [side.active, ...side.bench].filter((p) => p?.card.name === name).length;
     const below = CARD_LIST.find((c) => c.name === name)?.evolvesFrom;
-    return inPlay + (below ? Math.min(inHand, basesOf(below)) : inHand);
+    return inPlay + (below ? Math.min(inHand, basesOf(below)) : inHand + poffin(name));
   };
   const bases = base ? basesOf(base) : 0;
   const hasBase = bases > side.hand.filter((id) => CARD_DB[id].name === card.name).length + copy;
@@ -492,7 +499,9 @@ function searchScore(
     // (An Ability that could take the Basic too, Champion's Call, leaves an evolution with nothing to go on for last: a
     // Gabite came with no Gible in play or hand, over a Gible or the Roserade for a Roselia in play, Alakazam Dudunsparce
     // game 4 of seed 11000, turn 11.)
-    if (place >= 0) return place - (hasBase || !basicsToo ? 200 : 150);
+    // (One for a Poffin's Basic after those that evolve something now: Garchomp ex on the Benched Gabite.)
+    const later = base && bases - poffin(base) <= side.hand.filter((id) => id === cardId).length;
+    if (place >= 0) return place - (!basicsToo || (hasBase && !later) ? 200 : hasBase ? 185 : 150);
   }
   // One more copy than there are Pokemon for it to evolve from (a 3rd Quilava for 2 Cyndaquil): a spare, behind the
   // turn's Energy (Mega Lucario game 20 turn 3).
@@ -517,7 +526,7 @@ function searchScore(
     });
     if (place >= 0) return place - 200;
     // The first evolution still missing that has nothing to go on: its Basic, just behind that place.
-    if (basicsToo && copy === 0 && bases === 0) {
+    if (basicsToo && copy === 0 && bases === 0 && poffin(card.name) === 0) {
       const evolution = plan.evolutionSearch.findIndex(
         (name, i, all) =>
           preEvolutions(name)[0] === card.name &&
@@ -4894,7 +4903,7 @@ function unwasted(
   // be a better home this turn (Spiritomb against Mega Lucario ex, Judge then drew a Gible: game 5 of seed 11000, turn 6).
   if (
     target === 'active' &&
-    threatTo(state, me, active) >= remainingHp(active, state) &&
+    threatTo(state, me, active, { locks: true }) >= remainingHp(active, state) &&
     !strongerAttack(state, me, cardId)
   )
     return null;

@@ -17,6 +17,10 @@ function hasBase(state: GameState, me: PlayerId, id: string, others: string[]): 
   const hand = [...state.players[me].hand, ...others].map((x) => CARD_DB[x].name);
   // (In hand it takes the Basic: a Gabite held with no Gible is no base for Garchomp ex.)
   const basics = below.filter((name) => !preEvolutions(name).length);
+  // (Or the Basic a Poffin in hand brings.)
+  const deck = state.players[me].deck.map((x) => CARD_DB[x].name);
+  if (hand.includes('Buddy-Buddy Poffin') && basics.some((name) => deck.includes(name)))
+    return true;
   return (
     basics.some((name) => hand.includes(name)) ||
     inPlayOf(state, me).some((p) => below.includes(p.card.name))
@@ -25,7 +29,7 @@ function hasBase(state: GameState, me: PlayerId, id: string, others: string[]): 
 
 /**
  * The evolution this search takes to the hand with nothing to go on, and what it could have taken instead: an evolution
- * that has something to go on and isn't held yet, or a Basic it evolves from. Not Metallic Signal, which follows the
+ * that has something to go on and isn't held yet, or a Basic it evolves from (with Bench space for it). Not Metallic Signal, which follows the
  * plan's list to the letter (the owner).
  */
 export function deadFind(
@@ -40,11 +44,14 @@ export function deadFind(
   const dead = taken.find((id) => evolves(id) && !hasBase(state, me, id, taken));
   if (!dead) return null;
   const below = preEvolutions(CARD_DB[dead].name);
+  const room = state.players[me].bench.length < state.players[me].benchLimit;
   const seen = new Set<string>(hand);
   const over = deck.find((id, index) => {
     if (seen.has(id) || taken.includes(id)) return false;
     seen.add(id);
-    const useful = evolves(id) ? hasBase(state, me, id, []) : below.includes(CARD_DB[id].name);
+    const useful = evolves(id)
+      ? hasBase(state, me, id, [])
+      : room && below.includes(CARD_DB[id].name);
     return (
       useful && applyAction(state, { type: 'ResolveSearch', player: me, picks: [index] }) !== state
     );
