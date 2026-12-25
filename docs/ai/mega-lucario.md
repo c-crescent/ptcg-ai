@@ -62,3 +62,18 @@ Hariyama with a full Bench; the Energy on an Active Makuhita before Fighting Gon
 (rejected above); a retreat paid before Air Balloon is found (open above); Gravity Mountain and Boss's Orders fetched by Secret Box and then
 paid to Ultra Ball (free cards, the cheapest payment); Heave-Ho Catcher declined with no attack; `splitEnergy` and `retreatSpent` flags on
 turns with nothing better.
+
+### Open, from the every-deck check after the Mega Excadrill review (2026-12-25)
+
+The new check `attackUnpaid` flags the turn's Energy put on a Benched Riolu while a Solrock is Active and could have hit for 70 with it.
+Played out on five turns of the check games (seed 1000, against Mega Lucario), Energy on the Solrock instead:
+
+| Turn | Difference in wins | |
+|---|---|---|
+| Game 14, turn 7: it retreated to the Solrock first, then attached to a fresh Riolu and ended the turn | +19.6 ± 3.5 points | misplay |
+| Game 8, turn 3: 70 to a Riolu with 80 HP | +15.0 ± 3.3 | misplay |
+| Game 9, turn 2: 70 to a Shaymin with 80 HP | +7.5 ± 3.0 | small |
+| Game 13, turn 2: 70 to a Genesect | -3.3 ± 3.5 | right as played |
+| Game 16, turn 3: the Riolu becomes the Mega Lucario ex in hand | -3.8 ± 3.1 | right as played |
+
+The general rule is rejected above (+1.2 ± 0.8), so nothing is built. A narrower one would ask whether the 70 sets up a Knock Out.

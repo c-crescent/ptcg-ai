@@ -278,3 +278,9 @@ From the misplay checks, both against Mega Lucario, seed 1000. Each turn was pla
 
 Smoke check, 20 paired games each: Mega Lucario 50% to 60%, Mega Excadrill 20% both, Dragapult 30% to 35% (4 lost games won, 1 won game lost). The
 win rate wasn't measured further.
+
+## Open, from the every-deck check after the Mega Excadrill review (2026-12-25)
+
+Against Mega Lucario (check seed 1000, game 14, turn 7) Poké Pad took a Seaking to attack this turn, then the Growing Grass Energy went to
+the Applin. `seakingAttacks` counts any Energy in hand, but the attach rule keeps that one for Dipplin and Applin: the two must agree. The
+game was lost either way (0 of 120 playouts).
