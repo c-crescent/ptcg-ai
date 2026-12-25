@@ -28,6 +28,27 @@ const board = (state: GameState, names: Record<PlayerId, string>) =>
     })
     .join('\n');
 
+// The cards that came to a hand and those that went to its discard pile, by name: the log only counts them.
+const gained = (before: string[], after: string[]): string[] => {
+  const left = before.slice();
+  return after.filter((id) => {
+    const at = left.indexOf(id);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+};
+const handChange = (before: GameState, after: GameState): string =>
+  (['player', 'bot'] as const)
+    .flatMap((id) => {
+      const drew = gained(before.players[id].hand, after.players[id].hand);
+      const lost = gained(before.players[id].discard, after.players[id].discard);
+      return [
+        ...(drew.length > 0 ? [`    ${id} to hand: ${drew.map(name).join(', ')}`] : []),
+        ...(lost.length > 0 ? [`    ${id} discards: ${lost.map(name).join(', ')}`] : []),
+      ];
+    })
+    .join('\n');
+
 it.skipIf(!env.DUMP)('dump games', () => {
   const label = env.DUMP!;
   const lines = readFileSync(`.tune/${label}.trace.jsonl`, 'utf8').trim().split('\n');
@@ -59,8 +80,11 @@ it.skipIf(!env.DUMP)('dump games', () => {
         turnSeen = state.turnNumber;
         out.push('', `=== turn ${state.turnNumber}: ${names[state.turn]} ===`, board(state, names));
       }
+      const before = state;
       state = applyAction(state, action);
       flush();
+      const cards = handChange(before, state);
+      if (cards) out.push(cards);
       // Why the bot made the move (see src/ai/why.ts), under what it did.
       if (why?.[m]) out.push(`    [${m}] why: ${why[m]}`);
     }

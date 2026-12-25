@@ -43,6 +43,10 @@ export const KINDS = {
   missedKO: { weight: 5, about: 'another attack (or attacking at all) took more Prizes this turn' },
   deckOut: { weight: 5, about: 'lost by drawing from an empty deck' },
   benchOut: { weight: 3, about: 'lost with no Pokemon left to promote' },
+  leftAlone: {
+    weight: 6,
+    about: 'ended a turn with an empty Bench and a Basic in hand that could go down, and lost with no Pokemon left to promote',
+  },
   overkill: { weight: 3, about: 'damage put on a Pokemon already at 0 HP' },
   idleRetreat: {
     weight: 2,
@@ -584,6 +588,8 @@ export function scanGame(
   let swap: { move: number; name: string; prizes: number; before: number } | null = null;
   let risky: { move: number; name: string } | null = null;
   let armedOut: { move: number; name: string; damage: number; prizes: number } | null = null;
+  /** By side, the turn it last ended with an empty Bench and a Basic to bench. */
+  const alone: Partial<Record<PlayerId, Flag>> = {};
   // What a move of this turn left unused, judged at the end of it (see leftovers.ts).
   let leftovers: { move: number; suspect: Suspect; searches: number }[] = [];
   const watch = (p: PlayerId) => !who || who === p;
@@ -812,6 +818,10 @@ export function scanGame(
         if (!state.turnFlags.supporterPlayed && (played?.prizes ?? 0) < 2)
           for (const entry of supporters) flag('supporterPaid', entry.move, p, entry.detail);
       }
+      const body = state.players[p].bench.length === 0 && state.players[p].hand.find((id) => canPlayBasicToBench(state, p, id));
+      alone[p] = body
+        ? { kind: 'leftAlone', move: m, turnStart, turn: state.turnNumber, player: p, detail: `${CARD_DB[body].name} in hand` }
+        : undefined;
       if (!state.turnFlags.energyAttached) {
         const energy = energyCouldGo(state, p);
         if (energy) flag('noAttachment', m, p, `${energy} in hand`);
@@ -1345,6 +1355,7 @@ export function scanGame(
         player: loser,
         detail: '',
       });
+      if (kind === 'benchOut' && alone[loser]) flags.push(alone[loser]);
     }
     // (The Prizes that fell with it are what the winner lacked: opening is the board their last turn began with.)
     const start = opening as GameState | null;

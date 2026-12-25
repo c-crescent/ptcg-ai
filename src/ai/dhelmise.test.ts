@@ -240,6 +240,18 @@ describe('the Dhelmise bot', () => {
     expect(prizesLeft(state)).toBe(3);
   });
 
+  it('puts the next Energy on the undamaged of two Dhelmise', () => {
+    const { state } = play(
+      game(mon('Poltchageist'), [mon('Dhelmise', [], 3), mon('Dhelmise')], [PSYCHIC], FOUR, [
+        mon(EXCADRILL),
+      ]),
+    );
+    const powered = [state.players.bot.active!, ...state.players.bot.bench].find(
+      (p) => p.energyCards.length > 0,
+    );
+    expect(powered?.damageCounters).toBe(0);
+  });
+
   it('puts the next Energy on the Dhelmise behind, not on one that has its own', () => {
     const { state } = play(
       game(ready(), [mon('Poltchageist'), mon('Dhelmise')], [PSYCHIC], FOUR, [mon(EXCADRILL)]),
