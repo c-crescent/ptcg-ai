@@ -245,6 +245,7 @@ Win rate not measured: these are clear mistakes. Puzzle names start with `typhlo
 | Draw Abilities took the last cards of the deck, and the next draw lost the game | `drawsTooDeep`, every deck | `leaves-cards-in-the-deck`, check `emptiedDeck` | yes |
 | Night Stretcher for a Basic that stayed in the hand | `idleRecovery`, every deck without its own `recover` list | `idle-night-stretcher`, check `recoveredIdle` | yes |
 | Lana's Aid counted as playable beside another Supporter when looking for next turn's Buddy Blast | `blastsNextTurn` | unit test | yes |
+| Night Stretcher took a Cyndaquil with the turn's Energy still to attach, none in hand, and Ultra Ball there for a Cyndaquil (check game 14, turn 11) | `stretchesFire`: +12.5 ± 3.5 points in playouts of that turn. Changes that turn only, in 20 check games and the 32 | `stretcher-for-the-fire` | yes |
 | The first Battle Cage rule replaced the general one, and the Cage was played on turns 1 and 2 for nothing | the general rule repeated in the plan | | no |
 | Poké Pad takes a Basic it can bench now | | -0.3 ± 0.8 in the audit | no |
 | `handWinsNextTurn` for every deck | | 1 changed play in 240 games, for the worse | no |

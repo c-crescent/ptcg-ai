@@ -1,3 +1,4 @@
+import { plansBlasts, stretchesFire } from './buddyLines';
 import { abilityUnavailableReason } from '../engine/abilities';
 import { isBasicEnergy } from '../engine/helpers';
 import { headsetChoice } from './rocket';
@@ -1814,7 +1815,11 @@ function recoverPick(
     (!!CARD_DB[found].evolvesFrom ||
       (growsInto(plan, CARD_DB[found].name)?.rank === 0 &&
         player.hand.some((id) => CARD_DB[id].evolvesFrom === CARD_DB[found].name)));
-  const board = grass && !line ? grass : found;
+  const fire =
+    plansBlasts(plan) && !!found && CARD_DB[found].name === "Ethan's Cyndaquil" && !taken && stretchesFire(state, me)
+      ? player.discard.find((id) => CARD_DB[id].name === 'Fire Energy')
+      : undefined;
+  const board = fire ?? (grass && !line ? grass : found);
   for (const pick of [
     (id: string) => !!key && CARD_DB[id].name === CARD_DB[key].name,
     ...named.map((entry) => (id: string) => matches(plan, entry.card, id)),

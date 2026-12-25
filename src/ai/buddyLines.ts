@@ -1,4 +1,5 @@
 import { CARD_DB } from '../cards/data';
+import { canFetch } from './canFetch';
 import type { GameState, PlayerId } from '../engine/types';
 import type { DeckStrategy } from './strategy/types';
 
@@ -119,5 +120,26 @@ export function boxFindsTyphlosion(state: GameState, me: PlayerId): boolean {
   return (
     (named(deck, TYPHLOSION) > 0 && named(deck, 'Poké Pad') > 0) ||
     (named(discard, TYPHLOSION) > 0 && named(deck, 'Night Stretcher') > 0)
+  );
+}
+
+/**
+ * Night Stretcher takes the Fire Energy, not a Cyndaquil: the turn's Energy is still to attach with none in hand, and a search
+ * in hand brings the Cyndaquil it goes on. (Mega Lucario seed 1000, game 14, turn 11: it took a Cyndaquil, Ultra Ball then
+ * another, and no Energy was attached: 12.5 ± 3.5 points in playouts of that turn.)
+ */
+export function stretchesFire(state: GameState, me: PlayerId): boolean {
+  const { hand, deck, discard, bench } = state.players[me];
+  if (state.turnFlags.energyAttached || named(hand, FIRE) > 0 || named(discard, FIRE) === 0 || bench.length >= 5) return false;
+  if (named(hand, CYNDAQUIL) > 0) return true;
+  const cyndaquil = deck.find((id) => CARD_DB[id].name === CYNDAQUIL);
+  return (
+    !!cyndaquil &&
+    hand.some(
+      (id) =>
+        ['Ultra Ball', 'Poké Pad', 'Buddy-Buddy Poffin'].includes(CARD_DB[id].name) &&
+        canFetch(id, cyndaquil) &&
+        (CARD_DB[id].name !== 'Ultra Ball' || hand.length >= 3),
+    )
   );
 }
