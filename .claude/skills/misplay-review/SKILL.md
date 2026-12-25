@@ -12,6 +12,10 @@ and judges ideas by win rate. A silly move that doesn't lose the game passes thr
 The question at every move is **"would a player watching this ask why?"**, not "did it cost the game?". Nothing here claims a
 win-rate gain: that is the `tuning-method` skill, and it comes after a review.
 
+**One deck at a time** (owner, 2026-12-25): "if every deck has to wait for every other deck's man and retest, there's no point in
+running them parallel". Work that changes the bot, a review or tuning, is on one deck; the next deck starts when it is on `main`
+and checked. Within the deck, the games and the check on every deck are still split over threads.
+
 ## 1. Before reading
 
 - Pull `main`. Read [log.md](log.md) (what reviews missed before: look for those kinds first), the deck's file in `docs/ai/` and
@@ -102,7 +106,7 @@ Owner, 2026-12-24: "running the checks on every deck should be split". One lead 
 the decks: it plays them **and reads their flags**. The games are cheap (all 19 decks: about 3 minutes on one machine); judging
 the flags on the board is the long part. Not on the owner's own computer: there one session runs `1/1`.
 
-1. Push the fixes and checks to `main` first. Reviews going on at the same time share one run, on the commit that has them all.
+1. Push the fixes and checks to `main` first.
 2. Ask the coordinator for three threads, with the commit, the names of the **new** checks and the folder. The lead takes share 1,
    and runner N (2 to 4) gets only this:
 
@@ -146,4 +150,3 @@ Every report is something a review or a check failed to see, so it gets two fixe
 
 - Change a step when the log shows it missed something, and name the log row in the commit. Drop a question or step that has
   found nothing in several reviews. Keep this file short; history goes in the log.
-- When reviews run side by side, one thread edits this folder and the others send it what they learned.
