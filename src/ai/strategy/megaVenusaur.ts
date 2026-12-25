@@ -46,6 +46,24 @@ export const megaVenusaur: DeckStrategy = {
     // an Ogerpon Knocks Out next turn (`ogerponPromotion` in solar.ts).
     promote: [{ card: 'Celebi', when: { count: VENUSAUR, in: 'play', max: 0 } }],
     search: [
+      // Dawn's Ivysaur and Mega Venusaur ex need their Bulbasaur: it is her Basic, once an Ogerpon is there or a Tera Orb in hand
+      // finds it (Mega Lucario seed 1017, turn 2: she took the Ogerpon, the Tera Orb the next one, and the line never came down).
+      {
+        card: 'Bulbasaur',
+        from: ['Dawn'],
+        first: true,
+        when: {
+          all: [
+            { count: ['Bulbasaur', 'Ivysaur', VENUSAUR], in: 'play', max: 0 },
+            {
+              any: [
+                { count: OGERPON, in: 'play' },
+                { count: [OGERPON, 'Tera Orb'], in: 'hand' },
+              ],
+            },
+          ],
+        },
+      },
       // Traverse Time takes what finishes the line: Forest, Venusaur and Ivysaur with a Bulbasaur to evolve, else
       // Bulbasaur, Venusaur and Ivysaur (no room left for Forest).
       {

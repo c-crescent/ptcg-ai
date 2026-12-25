@@ -24,6 +24,7 @@ import { actionText, inPlayOf, type StartOptions } from './gameReplay';
 import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
 import { deadFind, evolvedAway } from './lostValue';
 import { hardest, lockedForNothing, mutedAbility, twinEnergy, twinSupporter, uncurtained } from './idleMoves';
+import { danceLeft, slowPromotion } from './idleTurns';
 import { createInitialState } from '../../engine/actions';
 
 /**
@@ -160,6 +161,15 @@ export const KINDS = {
     weight: 2,
     about:
       'ended the turn with Shaymin in hand and a space for it, and a Benched Pokemon that falls to their next attack on the Bench',
+  },
+  danceLeft: {
+    weight: 1,
+    about: 'ended the turn with a Teal Dance to use and a Grass for it, in hand or found by a card in hand that costs nothing',
+  },
+  slowPromotion: {
+    weight: 3,
+    about:
+      'after a Knock Out, promoted a Pokemon with no attack for 50 or more and a retreat to pay, while another on the Bench Knocked Out their Active with its Energy and one from the hand, and took no Prize next turn',
   },
 } as const;
 
@@ -439,6 +449,8 @@ export function scanGame(
   let bought: GameState | null = null;
   let free: { card: string; move: number; detail: string }[] = [];
   let supporters: { move: number; detail: string }[] = [];
+  // A promotion between turns that left a ready attacker on the Bench: flagged when that player's next turn takes no Prize.
+  let slow: { flag: Flag; prizes: number } | null = null;
   // An Active that could hit hard and left this turn (see `readiedThenLeft`).
   let armedOut: { move: number; name: string; damage: number; prizes: number } | null = null;
   const watch = (p: PlayerId) => !who || who === p;
@@ -449,6 +461,10 @@ export function scanGame(
     const action = moves[m];
     const key = `${state.turn}:${state.turnNumber}`;
     if (state.phase === 'main' && key !== turnKey) {
+      if (slow && state.turn !== slow.flag.player && state.turnNumber > slow.flag.turn) {
+        if (prizesTaken(state, slow.flag.player) === slow.prizes) flags.push(slow.flag);
+        slow = null;
+      }
       turnKey = key;
       turnStart = m;
       searched = [];
@@ -497,6 +513,14 @@ export function scanGame(
           detail: `${seen.mover.card.name}${seen.energy ? ' with one Energy' : ''} Knocks Out ${seen.falls.card.name}`,
         };
     }
+    if (action.type === 'Promote' && state.phase === 'promotion' && state.turn !== p && watch(p)) {
+      const detail = slowPromotion(state, p, action.benchIndex);
+      if (detail)
+        slow = {
+          flag: { kind: 'slowPromotion', move: m, turnStart, turn: state.turnNumber, player: p, detail },
+          prizes: prizesTaken(state, p),
+        };
+    }
     if (ending) {
       attacker = action.type === 'Attack' ? (state.players[p].active?.instanceId ?? null) : null;
       if (action.type === 'EndTurn' && state.turnNumber > 1) {
@@ -525,6 +549,8 @@ export function scanGame(
       const what = actionText(state, action);
       const locked = action.type === 'Attack' && !played?.won ? lockedForNothing(state, p, action) : null;
       if (locked) flag('lockedForNothing', m, p, locked);
+      const dance = !played?.won && state.turnNumber > 1 ? danceLeft(state, p) : null;
+      if (dance) flag('danceLeft', m, p, dance);
       if (!played?.won && uncurtained(state, p)) flag('uncurtained', m, p, 'Shaymin held');
       if (played && best) {
         if (best.won && !played.won) flag('missedWin', m, p, `${best.name} wins; played ${what}`);

@@ -15,6 +15,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { isDeadCard } from './fodder';
+import { grassForDances } from './dance';
 import { candyFirst } from './handAttack';
 import { savedByHealing, threatNextTurn, threatTo } from './threat';
 import { knockOutNow, tradeLineCost } from './koPlan';
@@ -1147,12 +1148,21 @@ export function planPicks(
       purposesOf(cardId).includes('shuffleDraw') &&
       hand.filter((id) => purposesOf(id).includes('shuffleDraw')).length === 1 &&
       discardScore(without, me, plan, cardId) < 0;
+    // Forest of Vitality is what evolves the Bulbasaur an Ultra Ball finds this turn, with the Ivysaur in hand (Mega Venusaur vs
+    // Alakazam Dudunsparce seed 170004, turn 9: paid ahead of a Scoop Up Cyclone).
+    const evolvesUnderForest = (cardId: string) =>
+      CARD_DB[cardId].name === 'Forest of Vitality' &&
+      plan.searcher?.until === 'Mega Venusaur ex' &&
+      (!state.stadium || CARD_DB[state.stadium].name !== 'Forest of Vitality') &&
+      hand.some((id) => CARD_DB[id].name === 'Ivysaur') &&
+      copies(hand, 'Forest of Vitality') === 1;
     while (picks.length < choice.min && left.length > 0) {
       const scored = left.map((entry) =>
         entry.option.kind === 'hand'
           ? discardScore(without, me, plan, entry.option.cardId) -
             (keptForStack(without, me, entry.option.cardId) ? 1000 : 0) -
             (drawsLater(entry.option.cardId) ? 500 : 0) -
+            (evolvesUnderForest(entry.option.cardId) ? 30 : 0) -
             lineWeight(entry.option.cardId)
           : -Infinity,
       );
@@ -1748,7 +1758,19 @@ function recoverPick(
   const named = (plan.priorities?.search ?? []).filter(
     (entry) => entry.from?.includes(choice.source) && holds(state, me, plan, entry.when),
   );
-  const board = boardRecovery(state, me, plan);
+  // A Grass for a Teal Dance that has none, rather than a Basic: the bot took a fourth Ogerpon, or a Bulbasaur, and nothing attacked
+  // (Mega Venusaur vs Starmie Froslass seed 170001, turn 6; vs Alakazam Dudunsparce seed 170006, turn 11).
+  const found = boardRecovery(state, me, plan);
+  const dances = grassForDances(state, me) > 0 && !player.hand.some((id) => CARD_DB[id].name === 'Grass Energy');
+  const grass = dances ? player.discard.find((id) => CARD_DB[id].name === 'Grass Energy') : undefined;
+  // (An evolution comes first, and so does a Basic of the main attacker's line whose next stage is in hand: that Bulbasaur was a
+  // Mega Venusaur ex under Forest of Vitality at once, and the win. Starmie Froslass seed 170004, turn 9.)
+  const line =
+    !!found &&
+    (!!CARD_DB[found].evolvesFrom ||
+      (growsInto(plan, CARD_DB[found].name)?.rank === 0 &&
+        player.hand.some((id) => CARD_DB[id].evolvesFrom === CARD_DB[found].name)));
+  const board = grass && !line ? grass : found;
   for (const pick of [
     (id: string) => !!key && CARD_DB[id].name === CARD_DB[key].name,
     ...named.map((entry) => (id: string) => matches(plan, entry.card, id)),

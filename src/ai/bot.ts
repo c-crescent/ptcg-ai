@@ -135,6 +135,7 @@ import { exp } from './exp';
 import { spendsAttacker, strikeAfterDraw, strikeFind, strikeStep } from './strike';
 import { readyBeforeDraw } from './readyBeforeDraw';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
+import { dancesLeft, grassForDances } from './dance';
 import { itemLockLooms } from './knowledge';
 import { afterReply } from './lookahead';
 import { linePromotion } from './linePromotion';
@@ -198,9 +199,12 @@ import { ripeningPick } from './ripening';
 import { chargeFirst, finderPick, finderStep, finderWaits, pushComing, surgeTarget } from './finderLoop';
 import {
   celebiStep,
+  dawnUnderForest,
   feedActive,
+  grassOffBulbasaur,
   ogerponPromotion,
   solarChoice,
+  solarKnocksOut,
   solarPromotion,
   solarStep,
 } from './solar';
@@ -568,6 +572,24 @@ function searchScore(
   }
   const preferred = preferredAt();
   if (preferred >= 0 && !held) return preferred - 100;
+  // A Grass for each Teal Dance still to use (an Energy in play and a card drawn, now), behind the Ogerpon and evolutions the board
+  // wants first: Bug Catching Set took Celebi and Tapu Bulu with two dances waiting and no Grass (Mega Venusaur vs Starmie
+  // Froslass seed 170001, turn 4).
+  if (source === 'Bug Catching Set' && card.name === 'Grass Energy' && copy < grassForDances(state, me))
+    return 3;
+  // (Just behind the main attacker's next stages, with a stage of the line below in play or in hand: Mega Venusaur ex for the
+  // Benched Bulbasaur, Mega Lucario seed 170003, turn 4.)
+  if (
+    source === 'Bug Catching Set' &&
+    copy === 0 &&
+    !held &&
+    growsInto(plan, card.name)?.rank === 0 &&
+    grassForDances(state, me) > 0
+  ) {
+    const mine = [side.active, ...side.bench].flatMap((p) => (p ? [p.card.name] : []));
+    const has = [...mine, ...side.hand.map((id) => CARD_DB[id].name)];
+    if (!mine.includes(card.name) && preEvolutions(card.name).some((name) => has.includes(name))) return 2.9;
+  }
   if (card.supertype !== 'Pokemon') return otherScore(state, me, cardId);
   // Taken to the hand, so that playing it gets the Ability the plan needs.
   const inHand = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
@@ -700,23 +722,8 @@ function danceInstead(state: GameState, me: PlayerId, made: Action | null): Acti
 }
 
 /** Teal Mask Ogerpon ex in play with a Teal Dance left this turn, and no Grass in hand for it. */
-function grassForDance(state: GameState, me: PlayerId): boolean {
-  const side = state.players[me];
-  if (side.hand.some((id) => CARD_DB[id].name === 'Grass Energy')) return false;
-  const grass = CARD_LIST.find((card) => card.name === 'Grass Energy')!.id;
-  const at: GameState = {
-    ...state,
-    pendingSearch: null,
-    pendingAttach: null,
-    players: { ...state.players, [me]: { ...side, hand: [...side.hand, grass] } },
-  };
-  return [side.active, ...side.bench].some((pokemon, i) => {
-    const index = pokemon?.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
-    return (
-      index >= 0 && abilityUnavailableReason(at, me, i === 0 ? 'active' : i - 1, index) === null
-    );
-  });
-}
+const grassForDance = (state: GameState, me: PlayerId): boolean =>
+  !state.players[me].hand.some((id) => CARD_DB[id].name === 'Grass Energy') && dancesLeft(state, me) > 0;
 
 /**
  * How much Crispin should take this Energy among ones the plan ranks the same (0 to 9): a type an attacker in play
@@ -745,6 +752,21 @@ function crispinWant(state: GameState, me: PlayerId, plan: DeckStrategy, cardId:
     }
   }
   return want;
+}
+
+/**
+ * The Active would be Knocked Out next turn for the opponent's last Prizes, and evolved into this card, taken to the hand now, it
+ * survives.
+ */
+function savesTheGame(state: GameState, me: PlayerId, cardId: string): boolean {
+  const side = state.players[me];
+  const { active } = side;
+  if (!active || CARD_DB[cardId].evolvesFrom !== active.card.name) return false;
+  const falls = (at: GameState) => threatTo(at, me, at.players[me].active!) >= remainingHp(at.players[me].active!, at);
+  if (prizeValue(state, active) < state.players[other(me)].prizes.length || !falls(state)) return false;
+  const held = { ...state, players: { ...state.players, [me]: { ...side, hand: [...side.hand, cardId] } } };
+  const evolved = applyAction(held, { type: 'Evolve', player: me, cardId, target: 'active' });
+  return evolved !== held && !falls(evolved);
 }
 
 /** What a search takes when no line asks for a card. */
@@ -1052,7 +1074,11 @@ export function chooseSearchAction(
   const toFront = (index: number) => {
     if (index > 0) choices.unshift(...choices.splice(index, 1));
   };
-  if (basicFirst) toFront(choices.findIndex((c) => c.valid && isBasicPokemon(CARD_DB[c.cardId])));
+  // (Nor when a Basic beside it wouldn't save the game: an evolution the lone Active takes now and survives with goes first. An
+  // Ivysaur fell for the last Prize beside a new Ogerpon, with Mega Venusaur ex in the deck: Mega Lucario seed 170006, turn 11.)
+  const saver = basicFirst && plan ? choices.findIndex((c) => c.valid && savesTheGame(ready, me, c.cardId)) : -1;
+  if (saver >= 0) toFront(saver);
+  else if (basicFirst) toFront(choices.findIndex((c) => c.valid && isBasicPokemon(CARD_DB[c.cardId])));
   else if (toHand && !free && plan && max === 1) toFront(tutorToPlayNow(state, me, plan, choices));
   // (The Dragapult ex for this turn's Phantom Dive before a Drakloak that draws one more: vs Mega Lopunny seed 3016,
   // turn 11, passed with a Drakloak that had Fire and Psychic.)
@@ -4105,6 +4131,14 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (celebi && !(plan?.searcher?.afterFreePlays && freeFirst(state, me, plan)))
     return because('Celebi step (celebiStep)', celebi);
 
+  const dawn = bestLine(state, me)?.wins ? null : dawnUnderForest(state, me);
+  if (dawn)
+    return because('Dawn for a line that evolves at once (dawnUnderForest)', {
+      type: 'UseTrainer',
+      player: me,
+      cardId: dawn,
+    } as Action);
+
   const finder = finderStep(state, me, plan, () => handToGo(state, me, plan));
   if (finder) return finder;
 
@@ -4188,6 +4222,17 @@ function pickAction(state: GameState, me: PlayerId): Action {
         const at = draw.target === 'active' ? player.active : player.bench[draw.target];
         if (at && abilityKind(at.card.abilities![draw.abilityIndex]) === 'draw')
           return because("draw Ability before the line's search", draw);
+      }
+    }
+    // Nor is a gust that doesn't win chosen before the Teal Dances are done: each adds an Energy and a card, and may reach a dearer
+    // target (Boss's Orders took an Abra with a Benched Fezandipiti ex one dance and an attachment away: Mega Venusaur vs
+    // Alakazam Dudunsparce seed 170001, turn 6).
+    if (toKnockOut.type === 'UseTrainer' && CARD_DB[toKnockOut.cardId].name === "Boss's Orders") {
+      const dance = nextAbility(state, me, plan, { gated: false });
+      const now = bestLine(state, me);
+      if (dance?.type === 'UseAbility' && now && !now.wins && isTealDance(state, me, dance)) {
+        const after = bestLine(applyAction(state, dance), me);
+        if (after && after.prizes >= now.prizes) return because('Teal Dance before the gust is chosen', dance);
       }
     }
     const free = plan && spendsBoost(toKnockOut) ? freeBeforeBoost(state, me, plan) : null;
@@ -4315,7 +4360,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
         const evolve: Action = { type: 'Evolve', player: me, cardId, target };
         // An Active set up for a Knock Out isn't evolved out of it (a Zorua Chained in with Binding Mochi becomes
         // a Zoroark ex that can't attack yet)
-        if (target === 'active' && set && !knockOutNow(applyAction(state, evolve), me)) continue;
+        // (Mega Venusaur ex takes the Knock Out with the Bench's Grass: `solarKnocksOut`.)
+        if (target === 'active' && set) {
+          const next = applyAction(state, evolve);
+          if (!knockOutNow(next, me) && !solarKnocksOut(next, me)) continue;
+        }
         return because('evolve (evolutionOrder)', evolve);
       }
     }
@@ -4619,6 +4668,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const made = plan?.noWastedEnergy ? unwasted(state, me, plan, found, shuffling) : found;
     // Never onto a Pokemon the plan gives no Energy (Slowking's Kangaskhan).
     if (noEnergyFor(state, me, plan, made)) return null;
+    const off = made && grassOffBulbasaur(state, me, made);
+    if (off) return off;
     const dance = danceInstead(state, me, made);
     if (dance) return dance;
     if (plan?.holdBenchEnergy && heldOffBench(state, me, made, shuffling)) return null;
@@ -4891,6 +4942,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   return finalAttack(state, me, plan);
 }
+
+const isTealDance = (state: GameState, me: PlayerId, action: Action & { type: 'UseAbility' }): boolean => {
+  const side = state.players[me];
+  const from = action.target === 'active' ? side.active : side.bench[action.target];
+  return from?.card.abilities?.[action.abilityIndex]?.name === 'Teal Dance';
+};
 
 const spendsBoost = (action: Action): boolean =>
   action.type === 'UseTrainer' &&

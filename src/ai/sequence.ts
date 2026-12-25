@@ -241,7 +241,18 @@ export function orderForNeed(
   const items = fetchers
     .filter(isItem)
     .sort((a, b) => Number(costsDiscards(a)) - Number(costsDiscards(b)) || breadth(a) - breadth(b));
-  return [...items, ...fetchers.filter((id) => !isItem(id)), ...rest];
+  // A free look at the top of the deck may find it too: before the ones that discard for it, which paid with the Bug Catching Set
+  // itself (Mega Venusaur vs Dragapult seed 170005, turn 2).
+  const free = items.filter((id) => !costsDiscards(id));
+  const paid = items.filter(costsDiscards);
+  const looks = paid.length > 0 ? rest.filter((id) => CARD_DB[id].name === 'Bug Catching Set') : [];
+  return [
+    ...free,
+    ...looks,
+    ...paid,
+    ...fetchers.filter((id) => !isItem(id)),
+    ...rest.filter((id) => !looks.includes(id)),
+  ];
 }
 
 const costsDiscards = (cardId: string) => CARD_DB[cardId].name in DISCARD_COST;

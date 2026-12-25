@@ -4,6 +4,7 @@ import {
   canAttachTool,
   canEvolve,
   canPlayTrainer,
+  freshTurnFlags,
   other,
   retreatUnavailableReason,
   type Action,
@@ -358,9 +359,20 @@ function feedStep(state: GameState, me: PlayerId, attacker: Slot): Action | null
 
 /** An Air Balloon in hand that the Active can take, to put on before it retreats. */
 function balloonFor(state: GameState, me: PlayerId): string | undefined {
-  return state.players[me].hand.find(
-    (id) => CARD_DB[id].name === 'Air Balloon' && canAttachTool(state, me, id, 'active'),
-  );
+  const { active, bench, hand } = state.players[me];
+  const balloons = hand.filter((id) => CARD_DB[id].name === 'Air Balloon');
+  // (The only one is for Venusaur's retreat of 4, not for an Ogerpon's 1 with Grass to spare: Venusaur later paid 4.
+  // Alakazam Dudunsparce seed 170001, turn 6.)
+  const forVenusaur = bench.some((p) => p.card.name === VENUSAUR && p.tools.length === 0);
+  if (
+    balloons.length === 1 &&
+    forVenusaur &&
+    active &&
+    retreatCostOf(state, me, active).cost <= 1 &&
+    slots(state, me).reduce<number>((sum, s) => sum + grassOn(at(state, me, s)), 0) > 5
+  )
+    return undefined;
+  return balloons.find((id) => canAttachTool(state, me, id, 'active'));
 }
 
 /** The Venusaur to take back with Scoop Up Cyclone: one in hand to play, and a Venusaur about to be Knocked Out. */
@@ -370,8 +382,13 @@ function scoopTarget(state: GameState, me: PlayerId, venusaurs: Slot[]): Slot | 
   return endangered(state, me, venusaurs);
 }
 
+// (Not an undamaged one on the Bench: it came back into play the same turn, the ACE SPEC spent on nothing. Alakazam
+// Dudunsparce seed 170007, turn 8.)
 const endangered = (state: GameState, me: PlayerId, venusaurs: Slot[]) =>
-  venusaurs.find((s) => threatened(state, me, at(state, me, s)!)) ?? null;
+  venusaurs.find((s) => {
+    const pokemon = at(state, me, s)!;
+    return (s === 'active' || pokemon.damageCounters > 0) && threatened(state, me, pokemon);
+  }) ?? null;
 
 /** The next Energy to move: from a Pokemon holding more than it should, to one holding less. */
 function nextMove(state: GameState, me: PlayerId) {
@@ -404,6 +421,20 @@ export function solarStep(state: GameState, me: PlayerId): Action | null {
     return { type: 'Retreat', player: me, benchIndex: retreatTo };
   }
   return null;
+}
+
+/**
+ * With a Mega Venusaur ex just evolved in the Active Spot, Solar Transfer (and the Grass still to come) pays it this turn's
+ * Knock Out, and nothing Knocks it Out in one hit next turn. An Active Ivysaur that Knocked Out as well was never evolved,
+ * because the Venusaur itself held too little Grass (Mega Lucario seed 170006, turn 5).
+ */
+export function solarKnocksOut(state: GameState, me: PlayerId): boolean {
+  const { active } = state.players[me];
+  if (active?.card.name !== VENUSAUR || !transferer(state, me)) return false;
+  if (threatened(state, me, active) || oneShotLooms(state, me, [active])) return false;
+  const coming = comingGrass(state, me);
+  const pool = slots(state, me).reduce<number>((sum, s) => sum + grassOn(at(state, me, s)), 0);
+  return attacksWith(state, me, 'active', pool + coming.length, false, coming);
 }
 
 /** Answers Solar Transfer's two questions (which Energy, then where) and Scoop Up Cyclone's (which Venusaur). */
@@ -492,6 +523,48 @@ export function feedActive(state: GameState, me: PlayerId, action: Action): Acti
   return steps[0];
 }
 
+/**
+ * Dawn's Bulbasaur, Ivysaur and Mega Venusaur ex all come down this turn under Forest of Vitality: she goes before anything that
+ * discards or shuffles the hand, or looks for one of them. (Ultra Ball paid with the Forest for a Bulbasaur, then Dawn brought
+ * the other two, and Venusaur waited a turn that never came: Alakazam Dudunsparce seed 170004, turn 5.) The Dawn card, or null.
+ */
+export function dawnUnderForest(state: GameState, me: PlayerId): string | null {
+  const side = state.players[me];
+  if (!forVenusaur(state, me) || state.turnNumber <= 2 || side.bench.length >= side.benchLimit) return null;
+  const dawn = side.hand.find((id) => CARD_DB[id].name === 'Dawn');
+  if (!dawn || !canPlayTrainer(state, me, dawn)) return null;
+  const line = ['Bulbasaur', 'Ivysaur', VENUSAUR];
+  if (slots(state, me).some((s) => line.includes(at(state, me, s)!.card.name))) return null;
+  const forest =
+    (state.stadium && CARD_DB[state.stadium].name === 'Forest of Vitality') ||
+    side.hand.some((id) => CARD_DB[id].name === 'Forest of Vitality' && canPlayTrainer(state, me, id));
+  const held = (name: string) => side.hand.some((id) => CARD_DB[id].name === name);
+  const inDeck = (name: string) => side.deck.some((id) => CARD_DB[id].name === name);
+  if (!forest || !line.every((name) => held(name) || inDeck(name))) return null;
+  return line.every(held) ? null : dawn;
+}
+
+/**
+ * The turn's Grass isn't for an Active Bulbasaur that is Knocked Out next turn: Bind Down's 10 is no attack, and the Grass is
+ * lost with it (Alakazam Dudunsparce seed 170006, turn 9: the next turn's Knock Out was one Grass short). The Benched Ogerpon with
+ * the most Grass that still can't attack takes it, else null. Narrower than "no Energy on an Active that falls", which
+ * was measured and dropped for other decks: those Actives hit for real.
+ */
+export function grassOffBulbasaur(state: GameState, me: PlayerId, action: Action): Action | null {
+  if (action.type !== 'AttachEnergy' || action.target !== 'active' || !isGrass(action.cardId)) return null;
+  const { active, bench } = state.players[me];
+  if (!forVenusaur(state, me) || active?.card.name !== 'Bulbasaur') return null;
+  if (threatTo(state, me, active) < remainingHp(active, state)) return null;
+  const fed = cloneState(state);
+  fed.players[me].active!.energyCards.push(action.cardId);
+  if (usableAttacks(fed, me).some((entry) => attackOutcome(fed, me, entry).prizes > 0)) return null;
+  const target = bench
+    .map((p, index) => ({ p, index, held: grassOn(p) }))
+    .filter(({ p, held }) => p.card.name === OGERPON && held < 3)
+    .sort((a, b) => b.held - a.held)[0]?.index;
+  return target === undefined ? null : { ...action, target };
+}
+
 /** The Active hits for `WORTH`, or takes a Prize, with the Energy on it. */
 const hitsFor = (state: GameState, me: PlayerId) =>
   usableAttacks(state, me).some((entry) => {
@@ -561,6 +634,8 @@ export function ogerponPromotion(state: GameState, me: PlayerId): number | null 
     copy.turn = me;
     copy.phase = 'main';
     copy.pendingPromotions = [];
+    // (Their attack has just been made: read with its flags, no attack was ever usable, and Ogerpon never went up.)
+    copy.turnFlags = freshTurnFlags();
     return usableAttacks(copy, me).some((entry) => attackOutcome(copy, me, entry).prizes > 0);
   });
   return index < 0 ? null : index;

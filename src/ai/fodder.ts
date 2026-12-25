@@ -4,6 +4,7 @@ import '../engine/cards/registry';
 import { TRAINER_EFFECTS } from '../engine/effects';
 import type { CardDef, GameState, PlayerId } from '../engine/types';
 import { holds } from './conditions';
+import { grassForDances } from './dance';
 import { threatCards } from './knowledge';
 import { abilityNeeded, HITS_BENCH } from './needs';
 import { canFetch, missingPiece, neededCard } from './sequence';
@@ -66,6 +67,9 @@ export function isDeadCard(
   if (card.supertype === 'Pokemon') return DEAD_POKEMON[card.name]?.(state, me, plan) ?? false;
   if (card.supertype === 'Trainer' && isItem(card) && purposesOf(card.id).includes('search')) {
     if (settingUp(state, me)) return false;
+    // (Bug Catching Set finds the Grass for a Teal Dance: it was left in hand, or shuffled away, with dances to use. Mega
+    // Venusaur vs Starmie Froslass seed 170005, turn 8; vs Mega Lucario seed 170004, turn 5.)
+    if (card.name === 'Bug Catching Set' && grassForDances(state, me) > 0) return false;
     // (A search that can't find the card being waited on is dead too.)
     // (Nor while the board lacks a Basic it wants that the deck holds, a copy attacker.)
     if (missingPiece(state, me, plan)) return false;
