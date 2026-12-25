@@ -45,13 +45,19 @@ export function benchSnipers(state: GameState, me: PlayerId): boolean {
  */
 const BENCH_COUNTERS: Record<string, number> = { 'Dragapult ex': 6, Drakloak: 6, Munkidori: 3 };
 
+const charged = (munkidori: PokemonInPlay) =>
+  munkidori.energyCards.some((id) => CARD_DB[id].name === 'Darkness Energy');
+
 /**
  * The counters these place in one turn: one Phantom Dive however many Dragapult ex are in play, and each Adrena-Brain. (Two
  * dives were counted, so a Munkidori "fell anyway", and a Snorunt was benched for the last Prize: Starmie Froslass vs
- * Dragapult seed 250000, turn 11, -40.0 ± 6.3 points in 60 playouts.)
+ * Dragapult seed 250000, turn 11, -40.0 ± 6.3 points in 60 playouts.) Not of a Munkidori with no Darkness on it and no damage on
+ * their side to move: a Hariyama gave up its gust to save a Makuhita from it (Mega Lucario vs Dragapult, check game 18, turn 4,
+ * -6 ± 3 in 428 playouts).
  */
 function placedNext(theirs: (PokemonInPlay | null)[], shielded: boolean): number {
-  const names = theirs.flatMap((p) => (p ? [p.card.name] : []));
+  const hurt = theirs.some((p) => !!p && p.damageCounters > 0);
+  const names = theirs.flatMap((p) => (p && (hurt || p.card.name !== 'Munkidori' || charged(p)) ? [p.card.name] : []));
   const dive = shielded ? 0 : Math.max(0, ...names.map((name) => (name in DIVE ? BENCH_COUNTERS[name] : 0)));
   return names.reduce((sum, name) => sum + (name in DIVE ? 0 : (BENCH_COUNTERS[name] ?? 0)), dive);
 }

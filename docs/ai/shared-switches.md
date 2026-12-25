@@ -219,10 +219,18 @@ What the every-deck check (380 games against Mega Lucario) corrected:
 Misplay fixes, win rate not measured.
 
 - `placedNext` (matchup.ts), every deck: the counters the opponent can put on the Bench next turn are one Phantom Dive, however many
-  Dragapult ex are in play, and each Adrena-Brain.
+  Dragapult ex are in play, and each Adrena-Brain. Not that of a Munkidori with no Darkness Energy and no damage on its side to move
+  (puzzle `luc-hariyama-waits-for-its-gust`).
 - `helpersFor` (koPlan.ts), `switchForKnockOut` decks (Basic Box, Mega Rayquaza and Starmie Froslass): Ultra Ball finds Meowth ex for
   the Boss's Orders that wins the game.
 - `reservedElsewhere` (koPlan.ts): in a Knock Out line, Crispin's Energy on a Pokémon a `strict` rule keeps it from counts as wasted.
 
 New check in `misplays.ts`: `benchedToLose` (benched, then Knocked Out on the Bench for the last Prizes). It can't tell when another
 Pokémon would have fallen instead.
+
+What the every-deck check (380 games against Mega Lucario) and 8 games of each deck against Dragapult (seed 260000) found:
+
+| Rule | What went wrong | Kept |
+|---|---|---|
+| `placedNext` counted every Munkidori | Mega Lucario's Hariyama evolved without its gust to save a Makuhita from a Munkidori with nothing to move: -6 ± 3 in 428 playouts (Dragapult check game 18, turn 4) | yes, for a Munkidori with a Darkness Energy or damage to move |
+| `placedNext` counts one Phantom Dive | Hariyama saved a Makuhita (+8 ± 3, check game 6, turn 4), Grookey and N's Zorua stayed off the Bench for the last Prizes, Mega Sharpedo: +45.0 ± 6.6 and +21.3 ± 6.0 in two turns, -6.9 ± 4.3 in one (seed 260001, turn 6, open) | yes |
