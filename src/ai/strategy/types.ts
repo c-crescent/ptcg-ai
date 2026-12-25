@@ -643,9 +643,10 @@ export interface DeckStrategy {
   /**
    * Against a hand attack (Resentful Refrain) the hand is played down with more than free moves: Golden Flame, Blowtorch,
    * Ultra Ball, Judge (see `refrainDump`). `'anyCard'`: with any card that can go, when they bring it down far enough
-   * and cost the attack nothing (`dumpLine`).
+   * and cost the attack nothing (`dumpLine`). `'forMega'`: the same, but only for an Active worth 2 or more Prizes (Ultra Ball,
+   * an Energy and a Premium Power Pro went on turn 1 to save a lone Riolu).
    */
-  playsHandDown?: boolean | 'anyCard';
+  playsHandDown?: boolean | 'anyCard' | 'forMega';
   /** The Knock Out search also plays Energy Switch. */
   switchForKnockOut?: boolean;
   /**

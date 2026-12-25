@@ -1,7 +1,11 @@
 import { CARD_DB } from '../../cards/data';
+import { canPlayBasicToBench, other, type Action } from '../../engine/actions';
+import { remainingHp } from '../../engine/damage';
+import { estimateAttackDamage } from '../../engine/effects';
 import { abilitiesActive, attackCostOf, energyOn } from '../../engine/passives';
 import { searchChoices } from '../../engine/search';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
+import { snipeFalls } from '../matchup';
 import { attackOutcome } from '../outcome';
 import { shortfall } from '../plan';
 import { usableAttacks } from '../situation';
@@ -60,3 +64,34 @@ export const mutedAbility = (state: GameState, me: PlayerId, cardId: string): bo
   CARD_DB[cardId].name === 'Meowth ex' &&
   state.players[me].bench.length > 0 &&
   !abilitiesActive(state, { card: CARD_DB[cardId] } as PokemonInPlay);
+
+/**
+ * The attack Knocks Out their Active and can't be used next turn, where another of the attacker's own took the same Prizes
+ * (Mega Lucario review, 2026-12-25).
+ */
+export function lockedForNothing(
+  state: GameState,
+  me: PlayerId,
+  action: Action & { type: 'Attack' },
+): string | null {
+  const target = state.players[other(me)].active;
+  const own = usableAttacks(state, me).filter((entry) => entry.benchSource === undefined);
+  const made = action.benchSource === undefined && own.find((entry) => entry.index === action.attackIndex);
+  const locks = (text = '') => /During your next turn, this Pok.mon can't (?:use|attack)/i.test(text);
+  if (!target || !made || !locks(made.attack.text)) return null;
+  const falls = (entry: (typeof own)[number]) =>
+    estimateAttackDamage(state, me, entry, 'active') >= remainingHp(target, state);
+  const { prizes } = attackOutcome(state, me, made);
+  const instead = own.find(
+    (entry) => !locks(entry.attack.text) && falls(entry) && attackOutcome(state, me, entry).prizes >= prizes,
+  );
+  return prizes > 0 && falls(made) && instead ? `${made.attack.name}, not ${instead.attack.name}` : null;
+}
+
+/** Shaymin could go down, and a Benched Pokemon it covers falls to their next attack on the Bench. */
+export const uncurtained = (state: GameState, me: PlayerId): boolean =>
+  snipeFalls(state, me) &&
+  state.players[me].hand.some(
+    (id) =>
+      CARD_DB[id].name === 'Shaymin' && !!CARD_DB[id].abilities?.length && canPlayBasicToBench(state, me, id),
+  );

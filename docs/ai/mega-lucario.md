@@ -33,3 +33,32 @@ first move that differs. The starred ideas were not run on their own, so these o
 
 - A Mega Lucario ex that would lose the game now steps back for a 1-Prize attacker with the same Knock Out, but before the turn's free
   searches: it paid 2 Energy, then Secret Box found an Air Balloon (check seed 1000, game 17, turn of move 90). No loss in 19 playouts.
+
+## Misplay review (2026-12-25)
+
+32 games read against its three worst matchups and N Zoroark (seed 150000, 8 each: Dhelmise, Starmie Froslass, Alakazam Dudunsparce,
+N Zoroark), then 24 fresh ones on the fixed code (seed 160000, 6 each: Dhelmise, Starmie Froslass, Mega Excadrill, Slowking). The same 56
+games were replayed after the last fix and the first changed turn of each was read. Look-ahead off. Win rate not measured: these are clear
+mistakes. Rules that aren't in the plan file are shared code (`shared-switches.md`).
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| A search took Judge (draws 4) with 6 own Prizes left, where Lillie's Determination draws 8, then the Judge paid for Ultra Ball (6 of 32 games) | `otherScore`: Judge a little later, only at 6 own Prizes and with 4 cards or fewer in the opponent's hand. The general "Lillie's over Judge" above showed no gain; this is only where Lillie's draws twice as many and Judge takes nothing away | `lucario-meowth-lillies-at-six-prizes`, unit test | yes |
+| Fighting Gong took a fifth Basic while the turn's Energy was missing and Lillie's Determination was about to go (3 games) | `chooseSearchAction`: the Energy counts as played before the shuffle when it makes a bigger attack | `lucario-gong-energy-before-lillies`, `lucario-gong-energy-not-fifth-basic` | yes |
+| Mega Brave for a Knock Out that Aura Jab makes too: no Energy charged, and Mega Brave locked next turn (5 games) | `rankedAttacks`: at the same Prizes the attack that doesn't lock itself | `lucario-aura-jab-same-knock-out`, check `lockedForNothing`, unit test | yes |
+| Shaymin held, or benched last, with a Benched Pokemon in reach of Jetting Blow (3 games) | `basicToBench`: Shaymin first when one falls (`snipeFalls`) | `lucario-shaymin-before-snipe`, check `uncurtained`, unit test | yes |
+| Energy, by hand or by Aura Jab, onto a Benched Riolu that Jetting Blow Knocks Out next turn (2 games) | `snipedNext` in `attackerEnergy` and `auraJab` | `lucario-no-energy-on-sniped-riolu` | yes |
+| Lunar Cycle discarded the only Energy, which would have paid Mega Brave (1 game) | `mayUseAbility` | `lucario-energy-for-mega-brave-not-cycled` | yes |
+| Meowth ex took Boss's Orders with nothing able to attack (1 game) | the plan's boost and gust searches need an attack or an Energy in hand | `lucario-no-boss-without-an-attack` | yes |
+| Two Premium Power Pro played, then Fighting Gong found the Energy that Knocks Out without them (1 game) | `freeBeforeBoost` | `lucario-gong-before-power-pro` | yes |
+| Secret Box paid with Ultra Ball, Fighting Gong and Meowth ex for a second Ultra Ball, a Supporter it couldn't play and a Gravity Mountain that stayed in hand; and with 3 cards for a Switch, with 3 cards left in the deck (2 of 24 games) | `usableNow`: a Stadium or Switch the bot wouldn't play now is no find | `lucario-no-box-for-a-second-ultra-ball` | yes |
+| The Energy went on a Benched Makuhita before two free Poke Pads; the Lunatone they found made Solrock's Knock Out, one Energy short (1 game) | an attachment hurried only for the Active's retreat waits for free searches unless it goes on the Active | `lucario-poke-pad-before-energy-on-makuhita` | yes |
+| Resentful Refrain Knocked Out a Mega Lucario ex on 7 cards, two playable Premium Power Pro among them (2 games) | `playsHandDown: 'forMega'`: any card that can go, for an Active worth 2 or more Prizes | `lucario-hand-down-before-refrain`, `refrain.test.ts` | yes |
+| ... for any Active (`'anyCard'`) | On turn 1 it paid Ultra Ball, an Energy and a Premium Power Pro to save a lone Riolu (Starmie Froslass game 4 of seed 160000) | | no |
+| The Mega whose fall loses the game isn't sent up (`strike.ts`) | `planRetreat` brought it up anyway, and it is a judgement call | | no: a question for the owner |
+
+Suspected and dropped: two gusts in one turn (it removed the charged N's Zoroark ex); Wally's Compassion paid to Secret Box; Poke Pad taking a
+Hariyama with a full Bench; the Energy on an Active Makuhita before Fighting Gong; Solrock attacking instead of charging the Bench
+(rejected above); a retreat paid before Air Balloon is found (open above); Gravity Mountain and Boss's Orders fetched by Secret Box and then
+paid to Ultra Ball (free cards, the cheapest payment); Heave-Ho Catcher declined with no attack; `splitEnergy` and `retreatSpent` flags on
+turns with nothing better.

@@ -55,7 +55,7 @@ import {
 import { ABILITY_NAMES, CARD_DB, CARD_LIST } from '../cards/data';
 import { allowedTutors, lineValue, tutoredWorth, tutorPick, tutorStep, tutors } from './tutorLine';
 import { because, note, quiet, whyOn } from './why';
-import { benchCounterDamage, benchHealSaves, disarmer, mistGuard } from './matchup';
+import { benchCounterDamage, benchHealSaves, disarmer, mistGuard, snipeFalls } from './matchup';
 import {
   candyTarget,
   digAttachment,
@@ -205,7 +205,7 @@ import {
   solarStep,
 } from './solar';
 import { pivotEnergy, pivotPromotion, pivotStep } from './pivot';
-import { attackOutcome, bestCopy, compareOutcomes, knownTop } from './outcome';
+import { attackOutcome, bestCopy, compareOutcomes, knownTop, type Outcome } from './outcome';
 import {
   glassFirst,
   stackBeatsAttach,
@@ -357,7 +357,13 @@ export function actingPlayer(state: GameState): PlayerId {
 function otherScore(state: GameState, me: PlayerId, cardId: string): number {
   if (CARD_DB[cardId].supertype !== 'Trainer') return 204.5;
   const held = state.players[me].hand.some((id) => CARD_DB[id].name === CARD_DB[cardId].name);
-  return 200 + (trainerPriority(state, me, cardId, false) ?? 9) + (held ? 20 : 0);
+  // Judge ranks as Lillie's Determination does. With all 6 Prizes left that one draws 8, and into a hand of 4 or fewer Judge
+  // only gives the opponent cards: 4 new ones each (Mega Lucario vs Dhelmise seeds 150000 and 150003, turn 2).
+  const lesser =
+    CARD_DB[cardId].name === 'Judge' &&
+    state.players[me].prizes.length === 6 &&
+    state.players[other(me)].hand.length <= 4;
+  return 200 + (trainerPriority(state, me, cardId, false) ?? 9) + (held ? 20 : 0) + (lesser ? 0.1 : 0);
 }
 
 /** A search Item not worth taking: the deck holds nothing it finds, or it is dead, so it would sit in the hand. */
@@ -1007,8 +1013,17 @@ export function chooseSearchAction(
   };
   // Before a shuffle of the hand, a Pokemon to play now comes first.
   const now = new Map<string, boolean>();
+  // The turn's Energy goes on before the shuffle too. It counts as well when it gives the Active a better attack, and over
+  // a Pokemon the board has no place for: Fighting Gong took a Makuhita, and the Energy for Mega Brave was a Knock Out of
+  // N's Zoroark ex (Mega Lucario vs N Zoroark seed 150002, turn 9; vs Alakazam Dudunsparce seed 150002, turn 5).
+  const ready = { ...state, pendingSearch: null, pendingChoice: null, playZone: null };
+  const waitsForEnergy = !!plan && toHand && neededCard(state, me, plan)?.kind === 'energy';
+  const arms = (cardId: string) => waitsForEnergy && strongerAttack(ready, me, cardId);
   const playable = (cardId: string) => {
-    if (!plan || CARD_DB[cardId].supertype !== 'Pokemon') return false;
+    if (!plan) return false;
+    if (CARD_DB[cardId].supertype === 'Energy') return arms(cardId);
+    if (CARD_DB[cardId].supertype !== 'Pokemon') return false;
+    if (waitsForEnergy && score(cardId) >= 300) return false;
     if (!now.has(cardId)) now.set(cardId, playableFromDeck(state, me, plan, cardId));
     return now.get(cardId)!;
   };
@@ -2393,6 +2408,13 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       return want === null || crowds(want) ? [] : [{ id, want }];
     })
     .sort((a, b) => a.want - b.want);
+  // Shaymin before the rest of the board when their next attack on the Bench would Knock Out a Pokemon it covers: Lunatone
+  // and Riolu fell to Jetting Blow for the last Prizes with Shaymin in hand, a Makuhita benched in its place (Mega Lucario
+  // vs Starmie Froslass seeds 150004, turn 9, and 150007, turn 8).
+  const cover = allowed.find(
+    (id) => CARD_DB[id].name === 'Shaymin' && abilityNeeded(state, me, plan, 'Shaymin') && snipeFalls(state, me),
+  );
+  if (cover) return cover;
   if (wanted.length > 0) return wanted[0].id;
   const toFill = slots.filter((slot) => slot.occupant === null).length;
   // A Pokemon whose Ability is only worth it while it sits there (Shaymin) must not take a space the board
@@ -2712,7 +2734,13 @@ function usableNow(state: GameState, me: PlayerId, plan: DeckStrategy, id: strin
         (card.name === 'Grass Energy' && grassAbility(state, me) !== null))
     );
   }
-  if (card.supertype === 'Trainer') return canPlayTrainer(state, me, id);
+  if (card.supertype === 'Trainer') {
+    if (!canPlayTrainer(state, me, id)) return false;
+    // (A Stadium or a Switch the bot wouldn't play is no use now: Secret Box paid with Ultra Ball, Fighting Gong and Meowth ex
+    // for a second Ultra Ball and a Gravity Mountain that stayed in the hand. Mega Lucario vs Slowking seed 160001, turn 4.)
+    if (trainerKind(card) === 'Stadium') return trainersToPlay(state, me, [id]).length > 0;
+    return card.name !== 'Switch' || switchTarget(state, me, plan) !== null;
+  }
   // (Talonflame ex comes down by its own Ability, Excited Dive, with nothing to evolve from: Ultra Ball was held as a
   // search for later when it would take Talonflame ex.)
   if (
@@ -4655,7 +4683,20 @@ function pickAction(state: GameState, me: PlayerId): Action {
     player.hand.filter((id) => CARD_DB[id].supertype === 'Energy').length -
       costOf(state, me, next).filter((id) => CARD_DB[id].supertype === 'Energy').length >
       0;
-  const early = waits || idleActive ? null : soon;
+  // Nor onto a Benched one ahead of a free search, when the hurry was only for the Active's retreat: Poké Pad then found the
+  // Lunatone, and the Energy that would have paid Meowth ex's retreat into Solrock's Knock Out was on Makuhita (Mega Lucario
+  // vs Mega Excadrill seed 160002, turn 5).
+  const pads =
+    attachNow &&
+    !!soon &&
+    soon.type === 'AttachEnergy' &&
+    soon.target !== 'active' &&
+    !set &&
+    !!next &&
+    !!CARD_DB[next].subtypes?.includes('Item') &&
+    purposesOf(next).includes('search') &&
+    !(CARD_DB[next].name in DISCARD_COST);
+  const early = waits || idleActive || pads ? null : soon;
   if (early) return because(`attach early (${attachRule || 'Enriching dig'})`, early);
 
   if (benchBasic)
@@ -4836,7 +4877,7 @@ const spendsBoost = (action: Action): boolean =>
  * What costs no card and may make a Knock Out line's boost unnecessary, before the boost is played: an evolution from the
  * hand that makes the line cheaper (Roserade's 30 more), then a tutor Ability. (Premium Power Pro was played, and
  * Champion's Call then brought the two Roserade that Knocked Out without it: Alakazam Dudunsparce game 6 of seed 11000,
- * turn 5.) Not for a hand that has to stay as it is (Gladion's last card, Powerful Hand).
+ * turn 5.) Then a free search for the Energy that does it. Not for a hand that has to stay as it is (Gladion's last card, Powerful Hand).
  */
 function freeBeforeBoost(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   if (plan.lastCard || plan.handAttack || inRollout()) return null;
@@ -4851,6 +4892,22 @@ function freeBeforeBoost(state: GameState, me: PlayerId, plan: DeckStrategy): Ac
       const next = bestLine(applyAction(state, evolve), me);
       if (next && next.prizes >= line.prizes && (next.wins || !line.wins) && next.cost < line.cost)
         return evolve;
+    }
+  }
+  // Or a free search Item for the turn's Energy, when that Energy makes the Knock Out with less: two Premium Power Pro were
+  // played for Aura Jab, then Fighting Gong found the Energy for Mega Brave (Mega Lucario vs Dhelmise seed 150005, turn 10).
+  if (!state.turnFlags.energyAttached && !side.hand.some((id) => CARD_DB[id].supertype === 'Energy')) {
+    const kinds = [...new Set(side.deck)].filter((id) => CARD_DB[id].supertype === 'Energy');
+    for (const cardId of new Set(side.hand)) {
+      if (!CARD_DB[cardId].subtypes?.includes('Item') || CARD_DB[cardId].name in DISCARD_COST) continue;
+      if (!canPlayTrainer(state, me, cardId)) continue;
+      const energy = kinds.find((id) => canFetch(cardId, id));
+      if (!energy) continue;
+      const hand = side.hand.filter((_, i) => i !== side.hand.indexOf(cardId));
+      const found = { ...side, hand: [...hand, energy] };
+      const next = bestLine({ ...state, players: { ...state.players, [me]: found } }, me);
+      if (next && next.prizes >= line.prizes && (next.wins || !line.wins) && next.cost < line.cost)
+        return { type: 'UseTrainer', player: me, cardId };
     }
   }
   return allowedTutors(state, me)[0] ?? null;
@@ -4909,6 +4966,11 @@ function drawsIntoRefrain(state: GameState, me: PlayerId): boolean {
   return room !== null && room < 2;
 }
 
+interface RankedAttack {
+  entry: ReturnType<typeof usableAttacks>[number];
+  outcome: Outcome;
+}
+
 /**
  * The Active's own attacks and any it can borrow (Memory Helix), best first: the one that takes the most Prizes, then
  * one the plan prefers just now, then the most damage (the printed number settles a tie).
@@ -4941,9 +5003,31 @@ function rankedAttacks(state: GameState, me: PlayerId, plan: DeckStrategy | null
       (a, b) =>
         b.outcome.prizes - a.outcome.prizes ||
         Number(b.preferred) - Number(a.preferred) ||
+        // (The same Knock Out without the attack that can't be used next turn: Mega Brave on a Dunsparce, where Aura Jab did
+        // it too and moved Energy. Mega Lucario vs Alakazam Dudunsparce seed 150001, turn 8.)
+        (sameKnockOut(state, me, a, b) ? Number(locksItself(a)) - Number(locksItself(b)) : 0) ||
         compareOutcomes(b.outcome, a.outcome) ||
         b.entry.attack.damage - a.entry.attack.damage,
     );
+}
+
+/** An attack that rules itself out for the attacker's next turn (Mega Brave). */
+const locksItself = ({ entry }: { entry: { attack: { text?: string } } }): boolean =>
+  /During your next turn, this Pok.mon can't (?:use|attack)/i.test(entry.attack.text ?? '');
+
+/** Both of the Active's own attacks Knock Out the opponent's Active, for the same Prizes. */
+function sameKnockOut(state: GameState, me: PlayerId, ...both: RankedAttack[]): boolean {
+  const target = state.players[other(me)].active;
+  return (
+    !!target &&
+    both[0].outcome.prizes > 0 &&
+    both[0].outcome.prizes === both[1].outcome.prizes &&
+    both.every(
+      ({ entry }) =>
+        entry.benchSource === undefined &&
+        estimateAttackDamage(state, me, entry, 'active') >= remainingHp(target, state),
+    )
+  );
 }
 
 /** The turn's attack (the best one), or the end of the turn: the last move of every turn. */

@@ -42,6 +42,9 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Improved
 
+- **Mega Lucario wastes less.** It Knocks Out with Aura Jab when that is enough, so its Energy comes back and Mega Brave stays ready. It
+  puts Shaymin down before Mega Starmie ex can hit the Bench, plays its hand down before Resentful Refrain, and no longer pays for Secret
+  Box to find cards it can't use.
 - **Fewer obvious mistakes, mostly with Dragapult.** The bot moves Munkidori's damage counters to the Bench when its attack Knocks
   Out your Active anyway, sends up a fresh Dragapult ex when the damaged one would be Knocked Out, and keeps Budew in front until
   the rest of its turn is played. It no longer pays for Ultra Ball with the Lillie's Determination it is about to play, or puts

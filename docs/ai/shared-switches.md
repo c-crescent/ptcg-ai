@@ -116,3 +116,19 @@ Shared rules from `mega-rayquaza.md`, "Misplay review". Checked on every deck wi
 | Cyrano or Ultra Ball is played first when its find attacks this turn (`searchReach.ts`, `switchForKnockOut` decks) | Basic Box and Mega Rayquaza attack on turn 2 more often | yes |
 | The same without looking whether the Active hits already, whether Meowth ex fetches Cyrano, or whether the plan benches the find | 4 of 16 changed turns worse | no |
 | No Meowth ex for a Supporter when the Boss's Orders in hand has a Knock Out (`gustInstead`) | N Zoroark game 14, turn 7: +18.7 ± 5.6 points in playouts of that turn | yes |
+
+## From the Mega Lucario review: equal attacks, snipes and wasted searches (2026-12-25)
+
+Shared rules from `mega-lucario.md`, "Misplay review". Win rate not measured.
+
+| Change | Result | Kept |
+|---|---|---|
+| At the same Prizes and preference, the attack that doesn't lock itself for next turn (`rankedAttacks`) | Aura Jab over Mega Brave in 5 of 32 games | yes |
+| Lillie's Determination fetched before Judge at 6 own Prizes against 4 cards or fewer (`otherScore`) | narrower than the rejected "Lillie's over Judge" (`mega-lucario.md`) | yes |
+| The turn's Energy counts as playable for a search ahead of a hand shuffle, when it makes a bigger attack | 3 of 32 games | yes |
+| Shaymin first onto the Bench, and no Energy onto a Benched Pokemon that falls, under a snipe (`snipeFalls`, `snipedNext` in `matchup.ts`: Jetting Blow with Munkidori's 30) | 3 and 2 of 32 games, all against Starmie Froslass | yes |
+| A free search for the Energy goes before the boosts (`freeBeforeBoost`) | 1 of 32 games | yes |
+| A Stadium or Switch the bot wouldn't play is no reason to play a search (`usableNow`) | Secret Box held in 2 of 24 games | yes |
+| The Energy hurried for a retreat waits for free searches unless it goes on the Active | 1 of 24 games | yes |
+
+New checks in `misplays.ts`: `lockedForNothing` and `uncurtained`.

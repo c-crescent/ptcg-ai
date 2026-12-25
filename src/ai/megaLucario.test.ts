@@ -652,3 +652,47 @@ describe('boards reviewed by the player', () => {
     expect(chooseAction(state, 'bot').type).toBe('UseAbility');
   });
 });
+
+describe('misplay review, 2026-12-25', () => {
+  /** What Meowth ex fetches, with this many cards in the opponent's hand and Prizes of the bot's left. */
+  const fetched = (theirHand: number, prizes = 6) => {
+    let state = game({ active: mon(SOLROCK), bench: [mon(RIOLU)], hand: [named('Meowth ex')], turn: 2 });
+    state.players.bot.deck = [JUDGE, LILLIE, ENERGY, ENERGY, JUDGE];
+    state.players.bot.prizes = state.players.bot.prizes.slice(0, prizes);
+    state.players.player.hand = Array(theirHand).fill(ENERGY);
+    for (let i = 0; i < 5 && !state.pendingSearch; i += 1) state = applyAction(state, chooseAction(state, 'bot'));
+    const pick = chooseAction(state, 'bot');
+    return pick.type === 'ResolveSearch' ? state.players.bot.deck[pick.picks[0]] : pick.type;
+  };
+
+  it("fetches Lillie's Determination at 6 Prizes, not a Judge that gives the opponent cards", () => {
+    expect(fetched(1)).toBe(LILLIE);
+    expect(fetched(4)).toBe(LILLIE);
+    // (The two rank the same otherwise: deck order.)
+    expect(fetched(9)).toBe(JUDGE);
+    expect(fetched(1, 5)).toBe(JUDGE);
+  });
+
+  it('keeps Mega Brave for a Knock Out that Aura Jab does not make', () => {
+    const against = (hp: number) => attackName(game({ active: mon(LUCARIO, 2), theirs: dummy(hp) }));
+    expect(against(130)).toBe('Aura Jab');
+    expect(against(140)).toBe('Mega Brave');
+    expect(against(300)).toBe('Mega Brave');
+  });
+
+  it('benches Shaymin first when Jetting Blow would Knock Out a Benched Pokemon', () => {
+    const SHAYMIN = CARD_LIST.find((c) => c.name === 'Shaymin' && c.abilities?.length)!.id;
+    const WATER = named('Water Energy');
+    const starmie = makeMon(cardNamed('Mega Starmie ex'), { energyCards: [WATER] });
+    const board = (damageCounters: number, theirs: PokemonInPlay) =>
+      move({
+        active: mon(LUCARIO, 2),
+        bench: [mon(SOLROCK), mon(LUNATONE), mon(RIOLU, 0, { damageCounters })],
+        hand: [MAKUHITA, SHAYMIN],
+        theirs,
+      });
+    expect(board(3, starmie)).toMatchObject({ type: 'PlayBasicToBench', cardId: SHAYMIN });
+    expect(board(0, starmie)).toMatchObject({ type: 'PlayBasicToBench', cardId: MAKUHITA });
+    expect(board(3, dummy(990))).toMatchObject({ type: 'PlayBasicToBench', cardId: MAKUHITA });
+  });
+});

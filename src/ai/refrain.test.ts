@@ -106,7 +106,13 @@ describe('Playing around Resentful Refrain', () => {
       cardId: id('Judge'),
     });
     // Not for a deck without `playsHandDown`.
-    expect(refrainDump(board(kangaskhan(), full), 'bot', END, toActive)).toBeNull();
+    const excadrill = { ...rayquaza(full), deckNames: { bot: 'Mega Excadrill' } };
+    expect(refrainDump(excadrill, 'bot', END, toActive)).toBeNull();
+    // Mega Lucario's only for an Active worth 2 or more Prizes (the 1-Prize Riolu above keeps its Items).
+    const pads = [id('Premium Power Pro'), ...Array<string>(5).fill(boss)];
+    expect(refrainDump(board(kangaskhan(), pads), 'bot', END, toActive)).toMatchObject({
+      cardId: id('Premium Power Pro'),
+    });
     // Talon Hunt's search: one more card fits, or it no longer matters.
     expect(roomInHand(rayquaza(Array<string>(4).fill(boss)), 'bot')).toBe(1);
     expect(roomInHand(rayquaza(full), 'bot')).toBeNull();

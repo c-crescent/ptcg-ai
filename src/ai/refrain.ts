@@ -203,7 +203,8 @@ export function refrainDump(
   if (moves.length >= excess) return moves[0];
   const playsDown = planFor(state, me)?.playsHandDown;
   if (!playsDown) return null;
-  if (playsDown === 'anyCard') return dumpLine(state, me, action, energyTarget, settle, safe);
+  if (playsDown === 'forMega' && !(active && prizeValue(state, active) > 1)) return null;
+  if (playsDown !== true) return dumpLine(state, me, action, energyTarget, settle, safe);
   const more = costlyMoves(state, me);
   // (Judge alone leaves 4; the others add up.)
   const judge = more.find(({ move }) => move.type === 'UseTrainer' && CARD_DB[move.cardId].name === 'Judge');

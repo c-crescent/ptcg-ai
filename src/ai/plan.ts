@@ -15,6 +15,7 @@ import type {
 import { isExposed, prizeValue } from './prizeMap';
 import { strategyFor } from './strategy/decks';
 import { holds, matches } from './conditions';
+import { snipedNext } from './matchup';
 import { keyAttacker, keyEvolutionAllowed, keyShort, winsWith, keyEnergy } from './keyAttack';
 import { threatTo } from './threat';
 import { DAMAGED_SHARE, GENERAL_STRATEGY, LATE_GAME_PRIZES } from './strategy/general';
@@ -545,6 +546,9 @@ export function attackerEnergy(
           // Drakloak and Psychic on the other).
           [blocked, first, typed, goal.rank, dearest, steps, target === 'active' ? 0 : 1]
         : [
+            // (Nor one that falls on the Bench next turn: Riolu with 30 HP left before Jetting Blow, two Solrock without
+            // Energy beside it. Mega Lucario vs Starmie Froslass seed 150007, turn 6.)
+            target !== 'active' && snipedNext(state, me, pokemon) ? 1 : 0,
             blocked,
             first,
             typed,

@@ -2,10 +2,10 @@ import { canAttachEnergy, canPayCost, other, type Action } from '../engine/actio
 import { abilityWorking, attackCostOf, energyOn, isTera } from '../engine/passives';
 import { CARD_DB } from '../cards/data';
 import { remainingHp } from '../engine/damage';
-import { hasTag, stadiumName } from '../engine/helpers';
+import { hasRuleBox, hasTag, stadiumName } from '../engine/helpers';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { threatCards } from './knowledge';
-import { growsInto } from './plan';
+import { growsInto, shortfall } from './plan';
 import type { DeckStrategy } from './strategy/types';
 
 /**
@@ -86,6 +86,55 @@ function benchReach(state: GameState, me: PlayerId): number {
     .flatMap((p) => p.card.attacks ?? [])
     .map((attack) => Number(attack.text?.match(SNIPED)?.[1] ?? 0));
   return Math.max(counters * 10, ...snipe);
+}
+
+/** The most attack damage one of their Pokemon in play can do to a Benched one next turn, with one more Energy. */
+function snipeNext(state: GameState, me: PlayerId): number {
+  const side = state.players[other(me)];
+  return Math.max(
+    0,
+    ...[side.active, ...side.bench].flatMap((p) =>
+      p && !(ONLY_CHARGED.has(p.card.name) && p.energyCards.length === 0)
+        ? (p.card.attacks ?? [])
+            .filter(
+              (attack) =>
+                SNIPE.test(attack.text ?? '') &&
+                shortfall(energyOn(state, p), attackCostOf(state, p, attack)) <= 1,
+            )
+            .map((attack) => Number(attack.text?.match(SNIPED)?.[1] ?? 0))
+        : [],
+    ),
+  );
+}
+
+const curtained = (state: GameState, me: PlayerId): boolean =>
+  [state.players[me].active, ...state.players[me].bench].some(
+    (p) => !!p && abilityWorking(state, p, 'Flower Curtain'),
+  );
+
+/** Whether their next attack Knocks Out this Benched Pokemon by its damage to the Bench. */
+export function snipedNext(state: GameState, me: PlayerId, pokemon: PokemonInPlay): boolean {
+  if (curtained(state, me) && !hasRuleBox(pokemon.card)) return false;
+  return remainingHp(pokemon, state) <= snipeNext(state, me);
+}
+
+/**
+ * Whether a Benched Pokemon that Flower Curtain covers falls next turn to an attack on the Bench, with Adrena-Brain's
+ * counters if they have it ready, and wouldn't fall without the attack.
+ */
+export function snipeFalls(state: GameState, me: PlayerId): boolean {
+  const snipe = snipeNext(state, me);
+  if (snipe === 0 || curtained(state, me)) return false;
+  const side = state.players[other(me)];
+  const moved = [side.active, ...side.bench].some(
+    (p) => p?.card.name === 'Munkidori' && energyOn(state, p).some((type) => type.includes('Darkness')),
+  )
+    ? 30
+    : 0;
+  return state.players[me].bench.some((pokemon) => {
+    const left = remainingHp(pokemon, state);
+    return !hasRuleBox(pokemon.card) && left > moved && left <= snipe + moved;
+  });
 }
 
 /** The Active ex would be Knocked Out on the Bench, and wouldn't after AZ's Tranquility's 80. */

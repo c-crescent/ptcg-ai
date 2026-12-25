@@ -23,7 +23,7 @@ import { threatNextTurn } from '../threat';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
 import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
 import { deadFind, evolvedAway } from './lostValue';
-import { hardest, mutedAbility, twinEnergy, twinSupporter } from './idleMoves';
+import { hardest, lockedForNothing, mutedAbility, twinEnergy, twinSupporter, uncurtained } from './idleMoves';
 import { createInitialState } from '../../engine/actions';
 
 /**
@@ -150,6 +150,16 @@ export const KINDS = {
   mutedAbility: {
     weight: 2,
     about: 'benched Meowth ex while its Ability was switched off, with something else on the Bench',
+  },
+  lockedForNothing: {
+    weight: 2,
+    about:
+      "Knocked Out the Active with an attack that can't be used next turn (Mega Brave), where another took the same Prizes",
+  },
+  uncurtained: {
+    weight: 2,
+    about:
+      'ended the turn with Shaymin in hand and a space for it, and a Benched Pokemon that falls to their next attack on the Bench',
   },
 } as const;
 
@@ -513,6 +523,9 @@ export function scanGame(
         null,
       );
       const what = actionText(state, action);
+      const locked = action.type === 'Attack' && !played?.won ? lockedForNothing(state, p, action) : null;
+      if (locked) flag('lockedForNothing', m, p, locked);
+      if (!played?.won && uncurtained(state, p)) flag('uncurtained', m, p, 'Shaymin held');
       if (played && best) {
         if (best.won && !played.won) flag('missedWin', m, p, `${best.name} wins; played ${what}`);
         else if (best.prizes > played.prizes)

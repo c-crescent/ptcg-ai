@@ -34,7 +34,7 @@ import {
   retreatCostOf,
   shroudDamage,
 } from '../engine/passives';
-import { benchCounterDamage, benchSnipers, disarmIndex } from './matchup';
+import { benchCounterDamage, benchSnipers, disarmIndex, snipedNext } from './matchup';
 import { canFetch } from './canFetch';
 import { threatCards } from './knowledge';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
@@ -808,7 +808,18 @@ export function mayUseAbility(
   // A preferred draw is worth that Energy (unless it gets an attack now): it widens everything after it.
   if (preferred(state, me, plan, pokemon)) return !armsActive;
   // With little else to do, three new cards are worth more than that Energy, unless it gets an attack now.
-  return hand.length <= SMALL_HAND && !armsActive;
+  // (Nor one that makes the Active's attack bigger now: Fighting Gong found the Energy for Mega Brave, Lunar Cycle threw it
+  // away, and Aura Jab left the N's Zoroark ex standing. Mega Lucario vs N Zoroark seed 150003, turn 8.)
+  return hand.length <= SMALL_HAND && !armsActive && !biggerAttack(state, me, energy[0]);
+}
+
+/** This Energy on the Active pays for an attack that does more to the opponent's Active this turn. */
+function biggerAttack(state: GameState, me: PlayerId, cardId: string): boolean {
+  if (!state.players[me].active || !canAttack(state, me)) return false;
+  const most = (at: GameState) =>
+    Math.max(0, ...usableAttacks(at, me).map((entry) => attackOutcome(at, me, entry).damage));
+  const armed = applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' });
+  return armed !== state && most(armed) > most(state);
 }
 
 /** Whether the plan prefers this Pokemon's Ability just now (a `prefer` use rule that holds). */
@@ -1283,6 +1294,13 @@ export function planPicks(
       if (option.kind !== 'pokemon' || typeof option.slot !== 'number') return null;
       return energyGoal(state, plan, state.players[me].bench[option.slot]);
     });
+    // (One that falls on the Bench next turn takes the Energy with it.)
+    const falls = choice.options.map(
+      (option) =>
+        option.kind === 'pokemon' &&
+        typeof option.slot === 'number' &&
+        snipedNext(state, me, state.players[me].bench[option.slot]),
+    );
     const cheap = (goal: (typeof need)[number]) =>
       Number(!!goal && Math.max(0, ...goal.costs.map((cost) => cost.length)) <= 1);
     const order = need
@@ -1290,6 +1308,7 @@ export function planPicks(
       .sort(
         (a, b) =>
           Number(!a.goal?.short) - Number(!b.goal?.short) ||
+          Number(falls[a.index]) - Number(falls[b.index]) ||
           (a.goal?.rank ?? 2) - (b.goal?.rank ?? 2) ||
           cheap(a.goal) - cheap(b.goal) ||
           (a.goal?.short ?? 9) - (b.goal?.short ?? 9),
