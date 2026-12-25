@@ -32,7 +32,25 @@ export function planFor(state: GameState, me: PlayerId): DeckStrategy | null {
   if (!strategy) return null;
   const written = (strategy.board?.length ?? 0) + (strategy.attackers?.main.length ?? 0);
   if (written === 0) return null;
-  return withDefaults(laterPlan(state, me, strategy));
+  return withDefaults(currentPlan(state, me, strategy));
+}
+
+const deciding = new Set<PlayerId>();
+
+/**
+ * The deck's plan as it stands now (`laterPlan`). A `later` condition may ask for the other side's plan (`main`,
+ * `opponentMainType`, `opponentMainHp`, `handAttackLoaded`), whose own `later` may ask for this one: Mega Lopunny against
+ * itself went round until the stack ran out. A side asked for again while its plan is being decided answers with its
+ * first plan.
+ */
+function currentPlan(state: GameState, me: PlayerId, strategy: DeckStrategy): DeckStrategy {
+  if (!strategy.later || deciding.has(me)) return strategy;
+  deciding.add(me);
+  try {
+    return laterPlan(state, me, strategy);
+  } finally {
+    deciding.delete(me);
+  }
 }
 
 const defaulted = new WeakMap<DeckStrategy, DeckStrategy>();

@@ -15,6 +15,7 @@ import type { GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction, choosePromotion } from './bot';
 import { planFor } from './plan';
 import { DECK_STRATEGIES } from './strategy/decks';
+import type { Condition } from './strategy/types';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
 const mon = (name: string, over: Partial<PokemonInPlay> = {}) =>
@@ -301,5 +302,24 @@ describe('Mega Lopunny: Gale Thrust pivots', () => {
     for (const bot of names)
       for (const player of names)
         expect(() => planFor({ ...state, deckNames: { bot, player } }, 'bot'), player).not.toThrow();
+  });
+
+  it('asks for the plan of its own deck across the table without going round, whatever its `later` asks', () => {
+    const state = { ...game(mon('Buneary'), []), deckNames: { bot: 'Mega Lopunny', player: 'Mega Lopunny' } };
+    const later = DECK_STRATEGIES.find((strategy) => strategy.deck === 'Mega Lopunny')!.later!;
+    const { when } = later;
+    const asking: Condition[] = [
+      { opponentMainType: 'Fighting' },
+      { opponentMainHp: { min: 1000 } },
+      { handAttackLoaded: true },
+    ];
+    try {
+      for (const condition of asking) {
+        later.when = condition;
+        expect(planFor(state, 'bot')!.attackers!.main[0], JSON.stringify(condition)).toBe('Mega Lopunny ex');
+      }
+    } finally {
+      later.when = when;
+    }
   });
 });

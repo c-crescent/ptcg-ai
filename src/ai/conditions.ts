@@ -35,7 +35,6 @@ import { couldKnockOut, savedByHealing, threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage, isRetrievableByLana } from '../engine/effects';
 import { accelerationAttacks, keyRecovery } from './keyAttack';
-import { strategyFor } from './strategy/decks';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { CardKind, CardSelector, Condition, DeckStrategy, Range } from './strategy/types';
 
@@ -522,29 +521,13 @@ export function holds(
     if (when.in === 'remaining' && when.of === 'opponent' && !when.main) {
       return within(remainingCount(state, me, plan, when.count), bound);
     }
-    const mains = when.main ? mainAttackers(state, other(me)) : undefined;
+    const mains = when.main ? planFor(state, other(me))?.attackers?.main : undefined;
     const count = zone().filter(
       (id) => matches(plan, when.count, id) && (!mains?.length || mains.includes(CARD_DB[id].name)),
     ).length;
     return within(count, bound);
   }
   return false;
-}
-
-const asked = new Set<PlayerId>();
-
-/**
- * The main attackers of a side's plan. Which plan it follows now can depend on the main attackers of the other side
- * (Mega Lopunny against itself asked in circles until the stack ran out): a question asked again reads the deck's first plan.
- */
-function mainAttackers(state: GameState, side: PlayerId): string[] | undefined {
-  if (asked.has(side)) return strategyFor(state.deckNames?.[side] ?? '')?.attackers?.main;
-  asked.add(side);
-  try {
-    return planFor(state, side)?.attackers?.main;
-  } finally {
-    asked.delete(side);
-  }
 }
 
 /**

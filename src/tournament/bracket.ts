@@ -290,8 +290,9 @@ export function simulateGame(a: Entrant, b: Entrant, seed: number, chooser?: Pla
       state = playOut(createInitialState(seed + 1, { ...options, tiebreaker: true }));
     }
     if (state.phase === 'game-over' && state.winner) return state.winner === 'player' ? a.id : b.id;
-  } catch {
-    // fall through to the seed
+  } catch (error) {
+    // (Said out loud: the Mega Lopunny mirror crashed for weeks, and its matches were settled by the seed unseen.)
+    console.error(`${a.name} against ${b.name} broke (seed ${seed}); settled by the seed.`, error);
   }
   return mulberry32Step(seed)[0] < 0.5 ? a.id : b.id;
 }
