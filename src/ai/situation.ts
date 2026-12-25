@@ -385,26 +385,25 @@ export function trainerPriority(
   inHand: boolean,
 ): number | null {
   const priority = usualPriority(state, me, cardId, inHand);
-  if (priority === null || CARD_DB[cardId].name !== 'Judge') return priority;
-  // (With a lone Active the deeper dig for a Basic stays first.)
-  if (stranded(state, me)) return priority;
-  // Before every other Supporter when Powerful Hand counts their cards (`handAttackerFed` in general.ts tied with "Lillie's
-  // while setting up", and the order in the hand decided).
-  if (priority === PREFERRED && handAttackLoaded(state, me)) return PREFERRED - 0.05;
-  // Else just before Lillie's Determination, when that would be played.
-  if (state.players[other(me)].hand.length < HUGE_HAND) return priority;
-  const lillies = usualPriority(state, me, LILLIES, inHand);
-  return lillies === null ? priority : Math.min(priority, lillies - 0.05);
+  // Judge is wanted as much as Lillie's Determination then; `trainersToPlay` puts it first.
+  if (priority === null || CARD_DB[cardId].name !== 'Judge' || !judgeFirst(state, me)) return priority;
+  return Math.min(priority, usualPriority(state, me, LILLIES, inHand) ?? priority);
 }
 
 /** Where a card with a 'prefer' rule that holds ranks. */
 const PREFERRED = 0.9;
 
 /**
- * Judge into a hand this big goes before Lillie's Determination: it takes 6 or more cards off the opponent, against the 2 to 4
- * more that Lillie's draws. (The owner, 2026-12-25: Judge into a big hand should be a rule. From 6 cards on it is allowed, but
- * first at 6 measured flat or worse: `basic-box-vs-mega-rayquaza.md`, `mega-sharpedo.md`.)
+ * Judge goes before Lillie's Determination: into a hand this big it takes 6 or more cards off the opponent, against the 2 to 4
+ * more that Lillie's draws. Or when Powerful Hand counts their cards. (The owner, 2026-12-25: Judge into a big hand should be a
+ * rule. The two tied while setting up, and the order in the hand decided. From 6 cards on Judge is allowed, but first at 6
+ * measured flat or worse: `basic-box-vs-mega-rayquaza.md`, `mega-sharpedo.md`.) Not before the other Supporters: Cyrano for the
+ * attacker still goes first (Mega Rayquaza vs Mega Lucario seed 1013, turn 10). Nor for a lone Active, which digs for a Basic.
  */
+export function judgeFirst(state: GameState, me: PlayerId): boolean {
+  if (state.turnFlags.supporterPlayed || stranded(state, me)) return false;
+  return state.players[other(me)].hand.length >= HUGE_HAND || handAttackLoaded(state, me);
+}
 const HUGE_HAND = 10;
 const LILLIES = CARD_LIST.find((card) => card.name === "Lillie's Determination")!.id;
 
@@ -572,6 +571,8 @@ export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): 
   // The hand isn't shuffled away while it holds the Supporter that brings the key attack this turn.
   const holding =
     !!plan && state.players[me].hand.some((id) => supporterAttacks(state, me, plan, id));
+  const first = judgeFirst(state, me);
+  const judge = (cardId: string) => Number(!first || CARD_DB[cardId].name !== 'Judge');
   const breadth = (cardId: string) =>
     CARD_DB[cardId].subtypes?.includes('Item') && purposesOf(cardId).includes('search')
       ? searchBreadth(cardId, state.players[me].deck)
@@ -594,7 +595,8 @@ export function trainersToPlay(state: GameState, me: PlayerId, hand: string[]): 
         breadth(a.cardId) - breadth(b.cardId) ||
         // Of two Supporters wanted as much (Cyrano and Lillie's while setting up), the one that keeps the hand.
         Number(purposesOf(a.cardId).includes('shuffleDraw')) -
-          Number(purposesOf(b.cardId).includes('shuffleDraw')),
+          Number(purposesOf(b.cardId).includes('shuffleDraw')) ||
+        judge(a.cardId) - judge(b.cardId),
     )
     .map((entry) => entry.cardId);
 }

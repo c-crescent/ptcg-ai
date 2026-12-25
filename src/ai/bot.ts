@@ -248,6 +248,7 @@ import {
   stallGust,
   stranded,
   purposesOf,
+  judgeFirst,
   trainerPriority,
   trainersToPlay,
   usableAttacks,
@@ -371,7 +372,8 @@ function otherScore(state: GameState, me: PlayerId, cardId: string): number {
     CARD_DB[cardId].name === 'Judge' &&
     state.players[me].prizes.length === 6 &&
     state.players[other(me)].hand.length <= 4;
-  return 200 + (trainerPriority(state, me, cardId, false) ?? 9) + (held ? 20 : 0) + (lesser ? 0.1 : 0);
+  const waits = CARD_DB[cardId].name === "Lillie's Determination" && judgeFirst(state, me);
+  return 200 + (trainerPriority(state, me, cardId, false) ?? 9) + (held ? 20 : 0) + (lesser || waits ? 0.1 : 0);
 }
 
 /** A search Item not worth taking: the deck holds nothing it finds, or it is dead, so it would sit in the hand. */
