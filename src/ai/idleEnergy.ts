@@ -185,7 +185,10 @@ export function betterHome(
   const count = energyOn(state, pokemon).length;
   if (target === 'active' && bench.length > 0 && retreatCostOf(state, me, pokemon).cost > count)
     return null;
-  const uses = (text: string) => ANY_ATTACHED.test(text) || OWN_ENERGY.test(text);
+  const uses = (text: string) =>
+    ANY_ATTACHED.test(text) ||
+    OWN_ENERGY.test(text) ||
+    /attached to all of your Pokémon/i.test(text);
   if (formsOf(pokemon, own).some((form) => textsOf(form.card).some(uses))) return null;
   const wants = (other: PokemonInPlay | null) =>
     !!other &&

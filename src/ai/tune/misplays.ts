@@ -16,7 +16,7 @@ import { matches } from '../conditions';
 import { betterHome, idleEnergy } from '../idleEnergy';
 import { drawsOnly } from '../abilityKind';
 import { readiesEvolution } from '../moves';
-import { planFor } from '../plan';
+import { hasEnergyToAttack, planFor } from '../plan';
 import { purposesOf, usableAttacks } from '../situation';
 import { threatNextTurn } from '../threat';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
@@ -357,12 +357,12 @@ export function scanGame(
   // The attack of this turn, while a copy on the Bench could have made it (see `wornAttacker`): judged by the reply.
   let worn: (Omit<Flag, 'kind' | 'detail'> & { id: string; name: string; fresh: string[] }) | null =
     null;
-  // Energy put where it does nothing this turn: flagged once the turn has passed without winning the game, and Ignition
-  // Energy only when the Pokemon didn't attack with it (evolved or brought up first).
-  let idles: { flag: Flag; id?: string; ignition: boolean }[] = [];
+  // Energy put where it does nothing this turn: flagged once the turn has passed without winning the game, and with
+  // `forAttack` (Ignition Energy, or a Pokemon that couldn't attack yet) only when the Pokemon didn't attack with it.
+  let idles: { flag: Flag; id?: string; forAttack: boolean }[] = [];
   const settleIdles = (won: PlayerId | null) => {
-    for (const { flag: found, id, ignition } of idles)
-      if (won !== found.player && !(ignition && id === attacker)) flags.push(found);
+    for (const { flag: found, id, forAttack } of idles)
+      if (won !== found.player && !(forAttack && id === attacker)) flags.push(found);
     idles = [];
   };
   // (Judged once the turn has passed: an attack that asks something, like Night Joker, takes its Prize after.)
@@ -564,13 +564,30 @@ export function scanGame(
           ? state.players[p].active
           : state.players[p].bench[action.target]
         )?.instanceId,
-        ignition: CARD_DB[action.cardId].name === 'Ignition Energy',
+        forAttack: CARD_DB[action.cardId].name === 'Ignition Energy',
       });
     if (mine && (action.type === 'AttachEnergy' || action.type === 'ResolveAttach')) {
       const card =
         action.type === 'AttachEnergy' ? action.cardId : state.pendingAttach?.cards[action.card];
       const other = card && betterHome(state, p, action.target, card);
-      if (other) flag('strayEnergy', m, p, `${actionText(state, action)}, ${other} was short`);
+      const onto =
+        action.target === 'active'
+          ? state.players[p].active
+          : state.players[p].bench[action.target];
+      // (Not one that then attacked with it: a Meganium charged for a Knock Out.)
+      if (other && onto)
+        idles.push({
+          flag: {
+            kind: 'strayEnergy',
+            move: m,
+            turnStart,
+            turn: state.turnNumber,
+            player: p,
+            detail: `${actionText(state, action)}, ${other} was short`,
+          },
+          id: onto.instanceId,
+          forAttack: !hasEnergyToAttack(state, onto),
+        });
     }
     if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('shuffleDraw')) {
       takenBack = takenBack.filter((found) => found.boxItem);
@@ -583,7 +600,8 @@ export function scanGame(
       const { active, bench } = state.players[p];
       const onto = action.target === 'active' ? active : bench[action.target];
       const plan = planFor(state, p);
-      const readies = (x: PokemonInPlay) => !!plan && readiesEvolution(state, p, plan, x, action.cardId);
+      const readies = (x: PokemonInPlay) =>
+        !!plan && readiesEvolution(state, p, plan, x, action.cardId);
       if (
         onto &&
         !readies(onto) &&
@@ -730,7 +748,7 @@ export function scanGame(
               player: p,
               detail: `${CARD_DB[added].name} -> ${was.card.name}, by a card`,
             },
-            ignition: false,
+            forAttack: false,
           });
       });
       const front = before.players[opponentOf(p)].active;
