@@ -404,6 +404,10 @@ export function trainerPriority(
   if (
     stranded(state, me) &&
     purposes.includes('recovery') &&
+    // (Sacred Ash shuffles it into the deck: of no use to a lone Active while the deck still has a Basic to find. Alakazam
+    // Dudunsparce vs Mega Lucario seed 1011, turn 6: gone for an Abra and a Dunsparce, and the turn passed.)
+    (/into your hand/i.test(CARD_DB[cardId].text ?? '') ||
+      !player.deck.some((id) => isBasicPokemon(CARD_DB[id]))) &&
     player.discard.some((id) => isBasicPokemon(CARD_DB[id]))
   ) {
     return 0.8;

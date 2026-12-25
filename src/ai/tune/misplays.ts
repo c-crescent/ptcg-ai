@@ -69,6 +69,15 @@ export const KINDS = {
     weight: 2,
     about: 'brought a Pokemon up with a card or an Ability, then retreated it the same turn',
   },
+  promotedThenPaid: {
+    weight: 2,
+    about:
+      'chose the new Active in its own turn (after Run Away Draw), then paid Energy to retreat it to a Pokemon that was on the Bench to choose',
+  },
+  emptySupporter: {
+    weight: 2,
+    about: 'played a Supporter that searches the deck and took nothing',
+  },
   passWithAttack: { weight: 1, about: 'ended the turn with an attack available' },
   wornAttacker: {
     weight: 3,
@@ -470,6 +479,8 @@ export function scanGame(
   };
   let benchedNow: string[] = [];
   let broughtUp: string | null = null;
+  // The new Active chosen in the middle of the turn, and who else could have been (see `promotedThenPaid`).
+  let chosen: { id: string; others: string[] } | null = null;
   // What free Abilities drew this turn with a hand-shuffling Supporter already held (see `drawShuffled`).
   let drawn: { move: number; name: string; cards: string[]; held: string[] }[] = [];
   // The Knock Out by moved counters seen this turn: the first move it was there at.
@@ -575,6 +586,7 @@ export function scanGame(
       risky = null;
       benchedNow = [];
       broughtUp = null;
+      chosen = null;
       drawn = [];
       leftovers = [];
       settleMover();
@@ -1130,6 +1142,44 @@ export function scanGame(
       } else if (now && was && now.instanceId !== was) broughtUp = now.instanceId;
       // (Up to use its Ability, like Kangaskhan's Run Errand.)
       else if (action.type === 'UseAbility' && action.target === 'active') broughtUp = null;
+    }
+    if (action.type === 'Promote' && p === before.turn && watch(p))
+      chosen = {
+        id: state.players[p].active?.instanceId ?? '',
+        others: state.players[p].bench.map((x) => x.instanceId),
+      };
+    // (Not one that came up to use its Ability, like Run Errand.)
+    if (mine && action.type === 'UseAbility' && action.target === 'active') chosen = null;
+    if (mine && action.type === 'Retreat' && chosen) {
+      const left = before.players[p].active!;
+      const paid = state.players[p].discard.length - before.players[p].discard.length;
+      const up = state.players[p].active!;
+      if (left.instanceId === chosen.id && paid > 0 && chosen.others.includes(up.instanceId))
+        swapped.push({
+          kind: 'promotedThenPaid',
+          move: m,
+          turnStart,
+          turn: state.turnNumber,
+          player: p,
+          detail: `${left.card.name}, then ${up.card.name}`,
+        });
+      chosen = null;
+    }
+    if (mine && action.type === 'ResolveSearch' && action.picks.length === 0) {
+      const played = moves[m - 1];
+      const source =
+        played?.type === 'UseTrainer' && CARD_DB[played.cardId].subtypes?.includes('Supporter')
+          ? CARD_DB[played.cardId].name
+          : undefined;
+      if (source && before.pendingSearch?.destination === 'hand')
+        swapped.push({
+          kind: 'emptySupporter',
+          move: m,
+          turnStart,
+          turn: state.turnNumber,
+          player: p,
+          detail: source,
+        });
     }
     if (mine && action.type === 'Retreat') {
       const was = before.players[p].active?.energyCards.length ?? 0;

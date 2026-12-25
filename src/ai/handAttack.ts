@@ -16,8 +16,9 @@ import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
 import { threatCards } from './knowledge';
 import { disarmer } from './matchup';
+import { canFetch } from './canFetch';
 import { holds } from './conditions';
-import { attackerRank } from './plan';
+import { attackerRank, hasEnergyToAttack } from './plan';
 
 /**
  * Decks whose attack grows with the hand (Alakazam's Powerful Hand: 2 damage counters per card in hand). The
@@ -493,6 +494,14 @@ export function stepAside(
   return null;
 }
 
+/** Who the hand attacker's Stage 1 goes back behind, best first (see `shelter`), or null. */
+function pivotRank(plan: DeckStrategy, pokemon: PokemonInPlay): number | null {
+  if (/Dunsparce/.test(pokemon.card.name)) return 0;
+  if (pokemon.card.abilities?.some((ability) => ability.name === 'Teleporter')) return 1;
+  if (lineOf(plan).includes(pokemon.card.name) || (pokemon.card.prizeValue ?? 1) > 1) return null;
+  return 2;
+}
+
 /**
  * Out of the Active Spot when there is no Knock Out this turn (asked after the Knock Out search), to a pivot:
  * - the hand attacker's Stage 1 (Kadabra), to stay safe on the Bench and evolve, when the Energy on it pays;
@@ -504,20 +513,13 @@ export function stepAside(
 export function shelter(state: GameState, me: PlayerId, plan: DeckStrategy | null): Action | null {
   const side = state.players[me];
   if (!plan?.handAttack || !side.active) return null;
-  const { stage1, stage2 } = line(plan);
+  const { stage1 } = line(plan);
   const active = side.active;
   const liability =
     (active.card.prizeValue ?? 1) >= 2 && attackerRank(plan, active.card.name) === null;
   if (active.card.name !== stage1?.name && !liability) return null;
-  const lineNames = [stage1?.evolvesFrom, stage1?.name, stage2?.name];
-  const rank = (pokemon: PokemonInPlay) => {
-    if (/Dunsparce/.test(pokemon.card.name)) return 0;
-    if (pokemon.card.abilities?.some((ability) => ability.name === 'Teleporter')) return 1;
-    if (lineNames.includes(pokemon.card.name) || (pokemon.card.prizeValue ?? 1) > 1) return null;
-    return 2;
-  };
   const pivots = side.bench
-    .map((pokemon, index) => ({ index, rank: rank(pokemon) }))
+    .map((pokemon, index) => ({ index, rank: pivotRank(plan, pokemon) }))
     .filter((entry): entry is { index: number; rank: number } => entry.rank !== null)
     .sort((a, b) => a.rank - b.rank);
   if (pivots.length === 0) return null;
@@ -549,7 +551,9 @@ const SHORT_DECK = 6;
  * Who goes Active for a hand-attack deck, as a score to add to the usual one, or null to leave it to the usual promotion
  * (docs/ai/alakazam-dudunsparce.md, "Who is promoted"):
  *  - in the middle of the bot's own turn, whoever becomes a charged hand attacker this turn: the attacker itself, a
- *    Stage 1 that can evolve, an older Basic with Rare Candy. Not a Stage 1 that evolved this turn: it can only wait;
+ *    Stage 1 that can evolve, an older Basic with Rare Candy. Not a Stage 1 that evolved this turn: it can only wait.
+ *    With none of them, and nobody that attacks, the Pokemon the Stage 1 would go back behind (`shelter`): a charged Kadabra
+ *    came up past a Benched Dunsparce and paid its Energy to change places with it (vs Dragapult seed 220001, turn 4);
  *  - with no hand attacker ready and none in hand, a secondary attacker with Energy on it, in front of a big Pokemon
  *    Weak to it (Lillie's Clefairy ex and Mega Lucario ex: 3 Prizes with one more Energy);
  *  - then, when nothing on the Bench takes a Prize as it is, a Pokemon that draws and clears itself off the Active Spot
@@ -578,20 +582,32 @@ export function handPromotion(
   const inHand = hand.some((id) => CARD_DB[id].name === stage2.name);
   const resume = state.promotionResume?.kind;
   if (state.turn === me && (!resume || resume === 'continue')) {
-    const attach = !state.turnFlags.energyAttached && energy.some((id) => feeds(pokemon, [id]));
-    if (!isCharged(pokemon) && !attach) return null;
-    const evolves = inHand && pokemon.turnPlayed < state.turnNumber;
     const candy = hand.some((id) => CARD_DB[id].name === 'Rare Candy');
-    const name = pokemon.card.name;
-    const step =
-      name === stage2.name
-        ? 3
-        : name === stage1.name && evolves
-          ? 2
-          : name === stage1.evolvesFrom && evolves && candy
-            ? 1
-            : 0;
-    return step === 0 ? null : 1.9e9 + step * 2e7 + (isCharged(pokemon) ? 1e7 : 0);
+    const stepOf = (p: PokemonInPlay): number => {
+      const attach = !state.turnFlags.energyAttached && energy.some((id) => feeds(p, [id]));
+      if (!isCharged(p) && !attach) return 0;
+      const evolves = inHand && p.turnPlayed < state.turnNumber;
+      if (p.card.name === stage2.name) return 3;
+      if (p.card.name === stage1.name && evolves) return 2;
+      return p.card.name === stage1.evolvesFrom && evolves && candy ? 1 : 0;
+    };
+    const step = stepOf(pokemon);
+    if (step > 0) return 1.9e9 + step * 2e7 + (isCharged(pokemon) ? 1e7 : 0);
+    const pivot = pivotRank(plan, pokemon);
+    const attacks = (p: PokemonInPlay) =>
+      attackerRank(plan, p.card.name) !== null && hasEnergyToAttack(state, p);
+    if (pivot === null || pivot > 1 || takesPrize()) return null;
+    // (Nor with a Kadabra that evolves this turn once the hand's search has found the Alakazam: it would pay to come up.)
+    const found = hand.some(
+      (id) =>
+        // (`canPlayTrainer` says no to everything while the new Active is chosen.)
+        !(CARD_DB[id].subtypes?.includes('Supporter') && state.turnFlags.supporterPlayed) &&
+        deck.some((card) => CARD_DB[card].name === stage2.name && canFetch(id, card)),
+    );
+    const grows = (p: PokemonInPlay) =>
+      found && p.card.name === stage1.name && p.turnPlayed < state.turnNumber;
+    if (bench.some((p) => stepOf(p) > 0 || attacks(p) || grows(p))) return null;
+    return 1.8e9 - pivot * 1e7;
   }
   const ready = bench.some(
     (p) => p.card.name === stage2.name && (isCharged(p) || energy.some((id) => feeds(p, [id]))),

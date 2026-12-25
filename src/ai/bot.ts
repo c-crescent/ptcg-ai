@@ -2590,11 +2590,12 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     // it then brought. Slowking vs Mega Lucario game 3, turn 2.)
     if (energyFillsBench(state, me, plan)) return undefined;
     // (Nor a held-back one ahead of an Item that fills the Bench with the board's: Fezandipiti ex went down with Precious
-    // Trolley and a Poffin in hand, turn 1 vs Mega Lucario seed 210004.)
+    // Trolley and a Poffin in hand, turn 1 vs Mega Lucario seed 210004. Nor ahead of a Dawn that finds one: Fezandipiti ex
+    // went down first, was gusted up and gave 2 Prizes. Alakazam Dudunsparce vs Mega Lucario seed 220005, turn 2.)
     const filled = player.hand.some(
       (id) =>
-        CARD_DB[id].subtypes?.includes('Item') &&
-        /onto your Bench/i.test(CARD_DB[id].text ?? '') &&
+        (CARD_DB[id].name === 'Dawn' ||
+          (CARD_DB[id].subtypes?.includes('Item') && /onto your Bench/i.test(CARD_DB[id].text ?? ''))) &&
         canPlayTrainer(state, me, id) &&
         player.deck.some(
           (found) =>
@@ -3029,6 +3030,15 @@ function emptyProton(
   return picked?.type === 'ResolveSearch' && picked.picks.length === 0;
 }
 
+/** Dawn or Hilda with nothing the bot would take: the turn's Supporter and a card of the hand for no card at all. */
+function emptySearch(state: GameState, me: PlayerId, cardId: string): boolean {
+  if (!['Dawn', 'Hilda'].includes(CARD_DB[cardId].name) || !canPlayTrainer(state, me, cardId)) return false;
+  const played = applyAction(state, { type: 'UseTrainer', player: me, cardId });
+  if (!played.pendingSearch) return false;
+  const picked = quiet(() => chooseSearchAction(played, me));
+  return picked?.type === 'ResolveSearch' && picked.picks.length === 0;
+}
+
 /** Paying for this search (Ultra Ball) would discard what the turn's Knock Out needs (Rocket Feathers' Supporters). */
 function costsKnockOut(state: GameState, me: PlayerId, cardId: string): boolean {
   if (!(CARD_DB[cardId].name in DISCARD_COST)) return false;
@@ -3218,6 +3228,7 @@ function playableTrainers(
     if (idleRecovery(state, me, plan, id)) return false;
     if (losesNextTurn(state, me, plan, id)) return false;
     if (emptyProton(state, me, plan, id)) return false;
+    if (emptySearch(state, me, id)) return false;
     if (costsKnockOut(state, me, id)) return false;
     if (costsTarget(state, me, id)) return false;
     if (emptiesDeck(state, me, id)) return false;
@@ -3371,6 +3382,26 @@ function pieceToBench(state: GameState, me: PlayerId): string | undefined {
   const plan = planFor(state, me);
   const id = plan ? basicToBench(state, me) : undefined;
   return id && boardWant(boardSlots(plan!, state, me), CARD_DB[id]) !== null ? id : undefined;
+}
+
+/**
+ * A hand attacker's deck: the Dunsparce in hand goes down before the Active's Run Away Draw, so that it can come up. A
+ * charged Kadabra came up instead, and paid its Energy to go back behind the Dunsparce benched right after (Alakazam
+ * Dudunsparce vs Mega Lucario seed 220002, turn 3).
+ */
+function pivotToBench(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  ability: Action | null,
+): string | undefined {
+  if (!plan?.handAttack || ability?.type !== 'UseAbility' || ability.target !== 'active') return undefined;
+  if (state.players[me].bench.some((p) => /Dunsparce/.test(p.card.name))) return undefined;
+  // (As if it were the only Basic held.)
+  const side = state.players[me];
+  const hand = side.hand.filter((id) => CARD_DB[id].name === 'Dunsparce' || !isBasicPokemon(CARD_DB[id]));
+  const pivot = basicToBench({ ...state, players: { ...state.players, [me]: { ...side, hand } } }, me);
+  return pivot && maySpend(state, me, plan, pivot) ? pivot : undefined;
 }
 
 /** The Active has the Energy to attack and won't survive the opponent's next turn: more Energy on it is lost. */
@@ -4688,9 +4719,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // A board piece goes down before Trade draws: the Knock Out lines its discard is judged by then see it there
   // (zry-s0 game 15, turn 4: N's Zekrom still in hand, so no line, and Trade threw away the Energy's Janine).
   const piece =
-    ability?.type === 'UseAbility' && isTrade(state, me, ability) ? pieceToBench(state, me) : undefined;
+    ability?.type === 'UseAbility' && isTrade(state, me, ability)
+      ? pieceToBench(state, me)
+      : pivotToBench(state, me, plan, ability);
   if (piece)
-    return because('a board piece before Trade (pieceToBench)', {
+    return because('a Basic before the draw (pieceToBench, pivotToBench)', {
       type: 'PlayBasicToBench',
       player: me,
       cardId: piece,
@@ -5072,21 +5105,21 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // opponent's Tera attacker out of Energy for its attack.
   const disarm = set ? null : disarmStep(state, me, plan);
   if (disarm) return because('Elgyem disarm (disarmStep)', disarm);
-  // Kadabra with no Knock Out of its own goes back to the Bench to evolve (see `shelter`).
+  // Kadabra with no Knock Out of its own goes back to the Bench to evolve (see `shelter`): once the draws and searches are
+  // done, below. Before them, the Dunsparce it paid its Energy for evolved, left by Run Away Draw and brought it back up
+  // (Alakazam Dudunsparce vs Mega Lucario seed 220000, turn 3).
   const sheltered = set ? null : shelter(state, me, plan);
-  if (sheltered)
-    return because('back to the Bench to evolve (shelter)', beforeLeaving(state, me, sheltered));
   const holding =
     active?.card.name === 'Elgyem' && !!plan && holds(state, me, plan, { disarms: true });
   // (Not away from an Active Slowking whose stacked Seek beats the line: game 171 of slk-luc-d retreated it into
   // Kangaskhan for Run Errand, and nothing attacked.)
   // (Nor away from a finder that waits for the hand to be shuffled away: `finderWaits`.)
   const finding = finderWaits(state, me, () => handToGo(state, me, plan));
-  const retreat = set || holding || finding || over === true ? null : planRetreat(state, me);
+  const retreat = set || holding || finding || over === true || sheltered ? null : planRetreat(state, me);
   const charge = retreat && chargeFirst(state, me, retreat);
   if (charge) return charge;
   if (retreat) return because('retreat (planRetreat)', beforeLeaving(state, me, retreat));
-  const stuck = set ? null : unstick(state, me);
+  const stuck = set || sheltered ? null : unstick(state, me);
   if (stuck) return because('unstick the Active (unstick)', stuck);
 
   const trainer = spendable[0];
@@ -5190,6 +5223,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (held) return because('held-back draw Ability before the attack', held);
   const freed = releasedTutor(state, me, plan);
   if (freed) return because('held tutor, the last card cannot be played (releasedTutor)', freed);
+
+  if (sheltered)
+    return because('back to the Bench to evolve (shelter)', beforeLeaving(state, me, sheltered));
 
   const last = attachment();
   if (last) return because(`attach (${attachRule})`, last);

@@ -23,6 +23,11 @@ const weakToClefairy: Condition = {
     ];
   }),
 };
+/**
+ * No Genesect of theirs, whose ACE Nullifier stops our ACE SPEC: Hilda fetched Enriching Energy in front of one, and it
+ * stayed in hand (vs Mega Lucario seed 220003, turn 4).
+ */
+const noAceNullifier: Condition = { count: 'Genesect', in: 'play', of: 'opponent', max: 0 };
 /** Abra lines in play (Abra, Kadabra, Alakazam). */
 const abraLine = ['Abra', 'Kadabra', 'Alakazam'];
 /** Enough Abra are out: 3, or fewer when the deck has no more to make 3. */
@@ -259,6 +264,7 @@ export const alakazam: DeckStrategy = {
           all: [
             { any: [{ energyOn: 'Alakazam', min: 1 }, abrasOut] },
             { count: 'Enriching Energy', in: 'hand', max: 0 },
+            noAceNullifier,
           ],
         },
       },
@@ -274,7 +280,7 @@ export const alakazam: DeckStrategy = {
         card: 'Enriching Energy',
         first: true,
         from: ['Hilda'],
-        when: { settingUp: true },
+        when: { all: [{ settingUp: true }, noAceNullifier] },
       },
     ],
     setupActive: [
@@ -423,6 +429,9 @@ export const alakazam: DeckStrategy = {
       },
       note: 'When Phantom Dive or Adrena-Brain could Knock Out a Benched Pokemon; or to replace their Stadium',
     },
+    // Before the Basics come down: Risky Ruins put 2 counters on each of four, then the Cage replaced it (vs Starmie Froslass
+    // seed 220005, turn 4).
+    { card: 'Battle Cage', use: 'prefer', first: true, when: { stadium: 'Risky Ruins' } },
     {
       card: 'Special Red Card',
       use: 'only',
