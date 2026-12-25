@@ -24,7 +24,7 @@ import { actionText, inPlayOf, type StartOptions } from './gameReplay';
 import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
 import { deadFind, evolvedAway } from './lostValue';
 import { hardest, lockedForNothing, mutedAbility, twinEnergy, twinSupporter, uncurtained } from './idleMoves';
-import { danceLeft, slowPromotion } from './idleTurns';
+import { danceLeft, slowPromotion, toBench, unfedAttack } from './idleTurns';
 import { aceSpecPaid, fetchMissed, lesserGust, nothingHeld } from './lesserPicks';
 import { suspects, type Suspect } from './leftovers';
 import { evolvedIntoLoss, falls, freeSearchPaid, healHeld, ruinedBench, uselessFind } from './keptCosts';
@@ -196,7 +196,12 @@ export const KINDS = {
   aceSpecPaid: {
     weight: 2,
     about:
-      'discarded an ACE SPEC card as a cost with another Item, Tool or Stadium in hand that the plan does not hold on to',
+      'discarded an ACE SPEC card as a cost with another Item, Tool or Stadium in hand that the plan does not hold on to, or a Basic with no Bench space left',
+  },
+  activeUnfed: {
+    weight: 2,
+    about:
+      "ended the turn without an attack: the Energy put on the Bench from the hand (the turn's attachment, Ripening Charge, Teal Dance) would have given the Active one for 90 or more, or one that searches the deck",
   },
   freeSearchPaid: {
     weight: 2,
@@ -560,6 +565,8 @@ export function scanGame(
   let bought: GameState | null = null;
   let free: { card: string; move: number; detail: string }[] = [];
   let supporters: { move: number; detail: string }[] = [];
+  // The Energy put on the Bench from the hand this turn (see `activeUnfed`).
+  let benchFed: ReturnType<typeof toBench>[] = [];
   // A promotion between turns that left a ready attacker on the Bench: flagged when that player's next turn takes no Prize.
   let slow: { flag: Flag; prizes: number } | null = null;
   // An Active that could hit hard and left this turn (see `readiedThenLeft`).
@@ -593,6 +600,7 @@ export function scanGame(
       bought = null;
       free = [];
       supporters = [];
+      benchFed = [];
       armedOut = null;
       swap = null;
       risky = null;
@@ -644,6 +652,7 @@ export function scanGame(
           prizes: prizesTaken(state, p),
         };
     }
+    if (mine) benchFed.push(toBench(state, p, action));
     if (ending) {
       attacker = action.type === 'Attack' ? (state.players[p].active?.instanceId ?? null) : null;
       if (action.type === 'EndTurn' && state.turnNumber > 1) {
@@ -659,6 +668,11 @@ export function scanGame(
           );
       }
       const attacks = attackOptions(state, p);
+      const unfed =
+        action.type === 'EndTurn' && state.turnNumber > 1 && !attacks.length && !planFor(state, p)?.wall
+          ? unfedAttack(state, p, benchFed)
+          : null;
+      if (unfed) flag('activeUnfed', m, p, unfed);
       const played = playOut(state, p, action);
       const out = armedOut as { move: number; name: string; damage: number; prizes: number } | null;
       if (out && prizesTaken(state, p) + (played?.prizes ?? 0) === out.prizes && !played?.won) {

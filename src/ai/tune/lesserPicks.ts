@@ -1,7 +1,7 @@
 import { CARD_DB, CARD_LIST } from '../../cards/data';
 import { applyAction, other, type Action } from '../../engine/actions';
 import { remainingHp } from '../../engine/damage';
-import { hasTag } from '../../engine/helpers';
+import { hasTag, isBasicPokemon } from '../../engine/helpers';
 import { abilityDamagePrevention } from '../../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { holds, matches } from '../conditions';
@@ -94,8 +94,11 @@ export function aceSpecPaid(before: GameState, me: PlayerId, paid: string[]): st
     !!plan?.priorities?.keep?.some(
       (entry) => matches(plan, entry.card, id) && holds(before, me, plan, entry.when),
     );
+  const { bench, benchLimit } = before.players[me];
   const other = kept.find(
-    (c) => c.supertype === 'Trainer' && !c.subtypes?.includes('Supporter') && !held(c.id),
+    (c) =>
+      (c.supertype === 'Trainer' && !c.subtypes?.includes('Supporter') && !held(c.id)) ||
+      (isBasicPokemon(c) && bench.length >= benchLimit),
   );
   return other ? `${ace}, with ${other.name} in hand` : null;
 }

@@ -199,7 +199,7 @@ import {
   isTrapped,
   stuckIfEvolved,
 } from './moves';
-import { ripeningPick } from './ripening';
+import { grassToActive, ripeningPick } from './ripening';
 import { chargeFirst, finderPick, finderStep, finderWaits, pushComing, surgeTarget } from './finderLoop';
 import {
   celebiStep,
@@ -581,6 +581,16 @@ function searchScore(
   // Froslass seed 170001, turn 4).
   if (source === 'Bug Catching Set' && card.name === 'Grass Energy' && copy < grassForDances(state, me))
     return 3;
+  // (And one for the turn's attachment, before an evolution with nothing to evolve: a second Dipplin for the one Dipplin.
+  // Hydrapple Meganium vs Mega Excadrill seed 240003, turn 6.)
+  if (
+    source === 'Bug Catching Set' &&
+    card.name === 'Grass Energy' &&
+    plan.grassEngine &&
+    !state.turnFlags.energyAttached &&
+    copy + side.hand.filter((id) => CARD_DB[id].name === 'Grass Energy').length <= dancesLeft(state, me)
+  )
+    return 90;
   // (Just behind the main attacker's next stages, with a stage of the line below in play or in hand: Mega Venusaur ex for the
   // Benched Bulbasaur, Mega Lucario seed 170003, turn 4.)
   if (
@@ -2588,10 +2598,14 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
   const crowds = (want: number) =>
     slots.filter((slot) => slot.occupant === null && slot.rank < want && coming(slot)).length >
     roomAfter;
+  // (Not one whose evolution is in hand, with another space open: Applin and Dipplin sat in hand for five turns behind a third
+  // Ogerpon ex and a Celebi still in the deck. Hydrapple Meganium vs Starmie Froslass seed 240007, turn 2.)
+  const starts = (id: string) =>
+    roomAfter > 0 && player.hand.some((held) => CARD_DB[held].evolvesFrom === CARD_DB[id].name);
   const wanted = allowed
     .flatMap((id) => {
       const want = boardWant(slots, CARD_DB[id]);
-      return want === null || crowds(want) ? [] : [{ id, want }];
+      return want === null || (crowds(want) && !starts(id)) ? [] : [{ id, want }];
     })
     .sort((a, b) => a.want - b.want);
   // Shaymin before the rest of the board when their next attack on the Bench would Knock Out a Pokemon it covers: Lunatone
@@ -3127,7 +3141,10 @@ function costsKnockOut(state: GameState, me: PlayerId, cardId: string): boolean 
  * and the Slowpoke had no Energy for a Slowking to attack on turn 2).
  */
 function costTakesEnergy(state: GameState, me: PlayerId, id: string): boolean {
-  if (state.turnFlags.energyAttached || !(CARD_DB[id].name in DISCARD_COST)) return false;
+  if (state.turnFlags.energyAttached) return false;
+  // (Iris's Fighting Spirit draws up to 6 as well: the Energy attached first is a card more. Hydrapple Meganium vs Mega
+  // Excadrill seed 240001, turn 2.)
+  if (!(CARD_DB[id].name in DISCARD_COST) && CARD_DB[id].name !== "Iris's Fighting Spirit") return false;
   if (!state.players[me].hand.some((card) => CARD_DB[card].supertype === 'Energy')) return false;
   return costOf(state, me, id).some((card) => CARD_DB[card].supertype === 'Energy');
 }
@@ -3247,6 +3264,7 @@ function playableTrainers(
     if (CARD_DB[id].name === 'Night Stretcher' && plan?.recover) {
       return (
         recoverCard(state, me, plan) !== null &&
+        !idleRecovery(state, me, plan, id) &&
         !findShuffledAway(state, me, plan, { type: 'UseTrainer', player: me, cardId: id })
       );
     }
@@ -3342,7 +3360,10 @@ function playedOut(state: GameState, me: PlayerId, cardId: string): GameState {
  * and stayed there: Ethan's Typhlosion vs Mega Excadrill seed 200000, turn 5).
  */
 function idleRecovery(state: GameState, me: PlayerId, plan: DeckStrategy | null, id: string): boolean {
-  if (!plan || plan.recover || plan.handAttack || CARD_DB[id].name !== 'Night Stretcher') return false;
+  // (A plan's `recover` list says what it is for; Hydrapple Meganium's Basics are for this turn as well. Mega Lucario seed
+  // 240004, turn 7: an Ogerpon ex, then Lillie's Determination.)
+  if (!plan || (plan.recover && !plan.grassEngine) || plan.handAttack || CARD_DB[id].name !== 'Night Stretcher')
+    return false;
   if (itemLockLooms(state, me)) return false;
   const after = playedOut(state, me, id);
   if (after === state) return false;
@@ -4896,6 +4917,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
         cardId: accelerator,
       } as Action);
   }
+  const fed = grassToActive(state, me, plan, ability);
+  if (fed) return because("the Active's attack before an Ability takes the Grass (grassToActive)", fed);
   if (ability) return because('Ability (nextAbility)', ability);
 
   // The Stadium's effect, when there is one the bot can use (Community Center after a Supporter).

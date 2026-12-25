@@ -11,6 +11,7 @@ import {
   withHand,
 } from '../../engine/testUtils';
 import type { GameState } from '../../engine/types';
+import { toBench, unfedAttack } from './idleTurns';
 import { aceSpecPaid, fetchMissed, lesserGust, nothingHeld } from './lesserPicks';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
@@ -68,5 +69,29 @@ describe('misplay checks: the lesser of two picks', () => {
       ]);
     expect(paid('Riolu', 'Roto-Stick')).toBe('Miracle Headset, with Roto-Stick in hand');
     expect(paid('Riolu', 'Riolu')).toBeNull();
+  });
+
+  it('sees an ACE SPEC paid with a Basic kept behind a full Bench', () => {
+    const paid = (bench: number) => {
+      const state = withBench(table(['Ultra Ball', 'Miracle Headset', 'Solrock', 'Riolu']), 'bot', Array.from({ length: bench }, () => makeMon(named('Solrock'))));
+      return aceSpecPaid(played(state, 'Ultra Ball'), 'bot', ['Miracle Headset', 'Solrock']);
+    };
+    expect(paid(5)).toBe('Miracle Headset, with Riolu in hand');
+    expect(paid(4)).toBeNull();
+  });
+
+  it('sees the Grass that would have paid for the attack go on the Bench', () => {
+    const grass = id('Grass Energy');
+    const unfed = (energy: number) => {
+      let state = withActive(table(['Grass Energy']), 'bot', makeMon(named('Teal Mask Ogerpon ex'), { energyCards: Array<string>(energy).fill(grass), turnPlayed: 0 }));
+      state = withActive(state, 'player', makeMon(named('Solrock')));
+      state = withBench(state, 'bot', [makeMon(named('Applin'))]);
+      const attach: Action = { type: 'AttachEnergy', player: 'bot', cardId: grass, target: 0 };
+      const end = applyAction(state, attach);
+      expect(end).not.toBe(state);
+      return unfedAttack(end, 'bot', [toBench(state, 'bot', attach)]);
+    };
+    expect(unfed(2)).toBe("Teal Mask Ogerpon ex's Myriad Leaf Shower");
+    expect(unfed(0)).toBeNull();
   });
 });

@@ -42,6 +42,10 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Improved
 
+- **Hydrapple Meganium wastes less.** It gives its last Grass Energy to the Active Pokémon when that means an attack, plays Forest of
+  Vitality before benching Pokémon into Risky Ruins, and uses Tera Orb for Teal Mask Ogerpon ex instead of discarding it to Ultra Ball.
+- **Better cards to discard.** When a search asks for a discard, the bot gives up Pokémon it has no room for first, and keeps an Unfair
+  Stamp or a Meowth ex it can still use this turn.
 - **Festival Lead wastes less.** On the way to Gladion's Final Battle, its searches bring one more Pokémon into play. It plays Festival
   Grounds before benching Pokémon into Risky Ruins, and it no longer lets Lillie's Determination shuffle away a card that Boom Boom
   Groove just found.

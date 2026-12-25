@@ -29,6 +29,20 @@ const evolvable = (from: string, to: string): Condition => ({
   ],
 });
 
+/** The turn's Supporter is still to play, no Lillie's Determination is in hand, and two Grass can be spared. */
+const onlyDraw: Condition = {
+  all: [
+    { supporterPlayed: false },
+    { count: LILLIES, in: 'hand', max: 0 },
+    { count: 'Grass Energy', in: 'hand', min: 3 },
+  ],
+};
+
+/** Their Risky Ruins puts 2 counters on each Basic about to be benched: Forest of Vitality replaces it first. */
+const ruinsFirst: Condition = {
+  all: [{ stadium: 'Risky Ruins' }, { benchSpace: { min: 1 } }],
+};
+
 /**
  * Hydrapple Meganium, planned by Claude at the owner's request (2026-12-23; docs/ai/hydrapple-meganium.md). Wild Growth
  * doubles every Basic Grass Energy: Syrup Storm does 30 + 60 for each one in play, 30 + 30 without Meganium.
@@ -165,8 +179,9 @@ const doublesFirst: DeckStrategy = {
     discard: [
       { card: 'Celebi', when: { not: noMeganium } },
       { card: FOREST, when: { stadium: FOREST } },
-      { card: 'Judge' },
-      { card: "Iris's Fighting Spirit" },
+      // (Not the one the turn still has to play, with Grass to spare instead: Mega Excadrill seed 240004, turn 5.)
+      { card: 'Judge', when: { not: onlyDraw } },
+      { card: "Iris's Fighting Spirit", when: { not: onlyDraw } },
     ],
   },
   attach: [
@@ -183,6 +198,20 @@ const doublesFirst: DeckStrategy = {
   uses: [
     // Free cards before Ultra Ball's discards (Mega Excadrill game 8: it threw two Bug Catching Sets away).
     { card: 'Bug Catching Set', use: 'prefer' },
+    // (Ultra Ball paid with a Tera Orb for the Ogerpon ex the Orb finds: Mega Lucario seed 240001, turn 2.)
+    {
+      card: 'Tera Orb',
+      use: 'prefer',
+      first: true,
+      when: {
+        all: [
+          { benchSpace: { min: 1 } },
+          { count: OGERPON, in: 'play', max: 2 },
+          { count: OGERPON, in: 'hand', max: 0 },
+        ],
+      },
+    },
+    { card: FOREST, use: 'prefer', first: true, when: ruinsFirst },
     // It lets the opponent's Grass Pokemon evolve early too: only on a turn it helps this board evolve.
     {
       card: FOREST,

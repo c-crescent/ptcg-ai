@@ -1,5 +1,5 @@
 import { CARD_DB } from '../cards/data';
-import { hasRuleBox } from '../engine/passives';
+import { hasRuleBox, isTera } from '../engine/passives';
 
 /** Whether the search this Trainer makes could take the target card, by its text. */
 export function canFetch(finderId: string, targetId: string): boolean {
@@ -23,6 +23,8 @@ export function canFetch(finderId: string, targetId: string): boolean {
     // ("Basic Pokémon with 70 HP or less": Buddy-Buddy Poffin doesn't find N's Zekrom.)
     const most = sentence.match(/with (\d+) HP or less/)?.[1];
     if (most && (target.hp ?? 0) > Number(most)) return false;
+    // ("a Tera Pokémon": Tera Orb.)
+    if (/\bTera Pok/.test(sentence)) return isTera(target);
     const stage = target.subtypes?.includes('Basic') ? /Basic Pok/ : /Evolution|Stage [12]/;
     return stage.test(sentence) || /\b(a|up to \d) Pokémon\b/.test(sentence);
   }

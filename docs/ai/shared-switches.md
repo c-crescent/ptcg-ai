@@ -190,3 +190,17 @@ Misplay fixes, win rate not measured. In bot.ts and moves.ts, for every deck:
 - `withLastEnergy`: a recovery card takes a Basic Energy when the deck has none left and an attacker lacks one.
 
 New checks in `misplays.ts`: `findShuffled`, `uselessFind` (searches for one card only).
+
+## From the Hydrapple Meganium review: what pays for a search, the only Energy (2026-12-25)
+
+Misplay fixes, win rate not measured. In bot.ts, moves.ts and canFetch.ts, for every deck:
+
+- `discardScore`: a Basic with no Bench space pays before a Trainer that does something. Unfair Stamp doesn't pay the turn it can be
+  played, and Meowth ex doesn't while the turn's Supporter is to come and the hand has no shuffle-draw Supporter.
+- `canSpare` (`lastStage`): a search that evolves the line isn't paid with the only copy of an evolution the plan keeps.
+- `basicToBench` (`starts`): a Basic whose evolution is in hand doesn't wait for pieces still in the deck while another space is open.
+- `costTakesEnergy`: the turn's Energy goes on before Iris's Fighting Spirit too.
+- `canFetch` understands "a Tera Pokémon" (Tera Orb).
+
+New check in `misplays.ts`: `activeUnfed` (Energy put on the Bench would have given the Active an attack). `aceSpecPaid` also counts a
+Basic kept behind a full Bench.

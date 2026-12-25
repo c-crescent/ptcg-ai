@@ -111,13 +111,41 @@ In the 220 games below it finishes a line in 67 of 71 searches, and takes other 
 seed 25000: Mega Lucario 50 → 49 (-1.0 ± 1.7, 100 paired games), Mega
 Excadrill 52 → 51 (-1.0 ± 1.0, 100). Rocket's Honchkrow, against row 4 above: 54 → 56 on seed 21000, none changed on seed 23000. Mega Venusaur against Mega Lucario: 20 games, none changed. No clear change; kept as the owner's rule.
 
+## Misplay review (2026-12-25)
+
+32 games on 49ae9e3, 8 each against Mega Lucario, Dragapult, Starmie Froslass and Mega Excadrill (seeds 240000 to 240007), all read.
+The same games were played again after the fixes, and the first changed turn of each was read. Win rate not measured (11 of 32 before,
+16 of 32 after, which says nothing at this size).
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Ripening Charge, or a Benched Teal Dance, took the Grass that would have given the Active its attack, and the turn was passed (6 turns) | `ripeningPick` puts an attack this turn ahead of the Bench, `grassToActive` attaches the hand's only Grass first (`ripening.ts`, `grassEngine` plans) | `hyd-ripening-readies-active`, `hyd-ripening-feeds-celebi`, `hyd-ripening-pays-retreat`, check `activeUnfed` | yes |
+| Basics benched under Risky Ruins with Forest of Vitality in hand | `ruinsFirst` in the plan | `hyd-forest-before-basics`, check `ruinedBench` | yes |
+| Ultra Ball paid with the Tera Orb that finds the same Ogerpon ex | Tera Orb first in the plan; `canFetch` now understands "a Tera Pokémon", every deck | `hyd-orb-before-ball`, check `paidForFree` | yes |
+| Applin and Dipplin stayed in hand for five turns with four Bench places free | `starts` in `basicToBench` (bot.ts), every deck | `hyd-applin-with-dipplin` | yes |
+| Night Stretcher took an Ogerpon ex that Lillie's Determination then shuffled away | `idleRecovery` (bot.ts) also for `grassEngine` plans | `hyd-stretcher-not-shuffled`, check `findShuffled` | yes |
+| Ultra Ball paid with an Unfair Stamp that could be played, or kept Basics with a full Bench | `discardScore` (moves.ts), every deck | `hyd-stamp-not-paid`, `hyd-full-bench-basics-pay`, check `aceSpecPaid` | yes |
+| Ultra Ball paid with Judge, the turn's only Supporter, with four Grass in hand | `onlyDraw` in the plan: 3 or more Grass | `hyd-judge-not-paid`, check `supporterPaid` | yes |
+| Ultra Ball paid with Iris's Fighting Spirit and Meowth ex, and nothing was drawn (found on replaying) | Meowth ex isn't spare while its Supporter is to come (`discardScore`), every deck | `hyd-meowth-not-paid` | yes |
+| Iris's Fighting Spirit discarded the Grass the turn's attachment could use | `costTakesEnergy` (bot.ts), every deck | `hyd-grass-before-iris` | yes |
+| Bug Catching Set took a Dipplin with nothing to evolve over the Grass for the attachment | `searchScore` (bot.ts), `grassEngine` plans | `hyd-bug-set-two-grass` | yes |
+| Ultra Ball paid with the only Hydrapple ex for the Dipplin it evolves from | `lastStage` in `canSpare` (moves.ts), every deck | `hyd-ball-not-with-hydrapple` | yes |
+| Celebi fed with the only Grass before a Benched Teal Dance as well | neutral in playouts | none | no |
+
+Suspects dropped: a third Ogerpon ex ahead of a Chikorita whose line is in hand ("Meganium's line first" measured neutral); Energy on a
+Benched Tera Pokémon instead of the Active (attacks can't reach it there); an attack given up where the reply ends the game; Forest of
+Vitality played on the first turn; Bug Catching Set before Lillie's Determination.
+
 ## Still open
 
-- Ultra Ball discards the turn's only draw Supporter (Judge, Iris's Fighting Spirit) in check games 3, 13 and 19 (seed 1000, 2026-12-25). Keeping
-  them without Lillie's in hand measured +0.2 ± 0.7 before. For this deck's own review.
-- The only Grass pays Meowth ex's retreat into a Celebi that then can't attack, and the Ogerpon found after it can't use Teal Dance (check
-  game 7, turn 2, 97281cf). Night Stretcher also waits for a Pokemon here with a dance to feed (games 0, 10, 17 and 19). For this deck's own review.
-
+- Ultra Ball discards the turn's only draw Supporter with fewer than 3 Grass in hand (check games 3 and 13, turns 6 and 10, seed 1000).
+  Keeping it always, without Lillie's in hand, measured +0.2 ± 0.7 before. With 3 or more Grass it is kept now.
+- Night Stretcher waits for a Pokémon with a dance to feed (check games 0, 10, 17 and 19), and under Budew's Itchy Pollen it is used for
+  an Applin that can't be benched, because it couldn't be played later (Starmie Froslass seeds 240001 and 240002).
+- Ultra Ball, played before Budew locks Items, paid a Grass and a Night Stretcher for a Bayleef with no use (Starmie Froslass seed
+  240002, turn 5).
+- Ultra Ball is held although an Ogerpon ex could take the Grass in hand, because its first pick can't be played this turn (Mega
+  Excadrill seed 240004, turn 3). "Ultra Ball played more freely" was rejected in other decks.
 - Alakazam Dudunsparce, Dragapult and Mega Lopunny. The losses are mostly Active Ogerpon ex Knocked Out one a turn before the
   Stage 2s are out.
 - Against Dragapult, 6 to 8 of 40 games had no attack before the bot's 4th turn.

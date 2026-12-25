@@ -22,7 +22,7 @@ import { savedByHealing, threatNextTurn, threatTo } from './threat';
 import { bestLine, knockOutNow, tradeLineCost } from './koPlan';
 import { tutors } from './tutorLine';
 import { activeHits } from './strike';
-import { isBasicEnergyOfType } from '../engine/helpers';
+import { isBasicEnergyOfType, isBasicPokemon } from '../engine/helpers';
 import { remainingHp } from '../engine/damage';
 import { attackBlock } from '../engine/lasting';
 import { applyAction, knockOutPrizes, other } from '../engine/actions';
@@ -1068,6 +1068,20 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
   if (spare) return 110;
   if (preference >= 0) return 100 - preference;
   if (card.supertype === 'Pokemon') {
+    // Meowth ex is the turn's draw while its Supporter is to come and the hand has no new hand of its own (an Ultra Ball
+    // took it and Iris's Fighting Spirit, and no card was drawn: Hydrapple Meganium vs Starmie Froslass seed 240001, turn 2).
+    if (
+      card.name === 'Meowth ex' &&
+      state.turnNumber > 1 &&
+      !state.turnFlags.supporterPlayed &&
+      bench.length < state.players[me].benchLimit &&
+      !hand.some((id) => purposesOf(id).includes('shuffleDraw')) &&
+      state.players[me].deck.some((id) => purposesOf(id).includes('shuffleDraw'))
+    )
+      return -5;
+    // A Basic with no space left on the Bench, before a Trainer that does something (Unfair Stamp went with an Ogerpon ex and a
+    // Chikorita in hand behind a full Bench: Hydrapple Meganium vs Starmie Froslass seed 240006, turn 3).
+    if (isBasicPokemon(card) && bench.length >= state.players[me].benchLimit) return 30;
     if (boardWant(boardSlots(plan, state, me), card) !== null) return -20;
     // An attacker's next stage waits for the one in play.
     const awaited = !!growsInto(plan, card.name) && inPlay.some((p) => p.name === card.evolvesFrom);
@@ -1092,6 +1106,8 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
     matches(plan, { kind: 'Supporter' }, id) &&
     (matches(plan, { purpose: 'shuffleDraw' }, id) || matches(plan, { purpose: 'draw' }, id));
   if (setsUp(cardId) && hand.filter(setsUp).length === 1) return -5;
+  // Nor Unfair Stamp the turn it can be played: a new hand for each player (Hydrapple Meganium vs Dragapult seed 240006, turn 5).
+  if (card.name === 'Unfair Stamp' && canPlayTrainer({ ...state, pendingChoice: null, playZone: null }, me, cardId)) return -5;
   // One boost is held for a Knock Out; a second copy goes like any duplicate (judged after the first has gone).
   if (matches(plan, { purpose: 'boost' }, cardId) && copies(hand, card.name) < 2) return -5;
   if (duplicate) return 40;
@@ -1120,8 +1136,17 @@ export function canSpare(
       matches(plan, rule.card, cardId) &&
       holds(state, me, plan, rule.when),
   );
-  const floor = preferred || evolvesLineNow(state, me, plan, cardId) ? -99 : 0;
-  return others.filter((id) => discardScore(state, me, plan, id) >= floor).length >= cost;
+  const evolves = evolvesLineNow(state, me, plan, cardId);
+  const floor = preferred || evolves ? -99 : 0;
+  // (Not with the only copy of an evolution the plan keeps: Hydrapple ex went for a Dipplin. Hydrapple Meganium vs Starmie
+  // Froslass seed 240002, turn 3.)
+  const lastStage = (id: string) =>
+    evolves &&
+    !preferred &&
+    !!CARD_DB[id].evolvesFrom &&
+    copies(others, CARD_DB[id].name) === 1 &&
+    !!plan.priorities?.keep?.some((entry) => matches(plan, entry.card, id) && holds(state, me, plan, entry.when));
+  return others.filter((id) => discardScore(state, me, plan, id) >= floor && !lastStage(id)).length >= cost;
 }
 
 /**
