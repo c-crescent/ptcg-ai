@@ -402,12 +402,25 @@ export function criticalSlots(state: GameState, me: PlayerId): Slot[] {
 export function targetEase(state: GameState, me: PlayerId): (slot: Slot) => number {
   // Read on the first question only: most callers never need to break a tie, and the map is a costly read.
   let map: { route: MapTarget[]; targets: MapTarget[]; critical: Slot[] } | null = null;
+  const side = state.players[other(me)];
   return (slot) => {
     map ??= { ...prizeRoute(state, me), critical: criticalSlots(state, me) };
     const { route, targets, critical } = map;
     const target = targets.find((t) => t.slot === slot);
     if (!target) return Infinity;
-    const base = (route.includes(target) ? 0 : OFF_ROUTE) + target.hp;
+    // (The route names one of two alike, the first: the other is as easy. Mega Sharpedo's Boss's Orders took a bare
+    // Drakloak beside a charged one, vs Dragapult seed 130000, turn 9.)
+    const name = (at: Slot) => (at === 'active' ? side.active : side.bench[at])?.card.name;
+    const routed = route.some(
+      (t) =>
+        t === target ||
+        (slot !== 'active' &&
+          t.slot !== 'active' &&
+          t.hp === target.hp &&
+          t.prizes === target.prizes &&
+          name(t.slot) === name(slot)),
+    );
+    const base = (routed ? 0 : OFF_ROUTE) + target.hp;
     return critical.includes(slot) ? base - 2 * OFF_ROUTE : base;
   };
 }

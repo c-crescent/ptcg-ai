@@ -236,6 +236,14 @@ const loop: DeckStrategy = {
           all: [lacking(TATSUGIRI), { count: [CARVANHA, SHARPEDO], in: 'play' }],
         },
       },
+      // (Not a Toxtricity with nothing to evolve from.)
+      {
+        card: 'Toxel',
+        first: true,
+        from: ['Poké Pad'],
+        upTo: 1,
+        when: { all: [lacking('Toxel'), missing(TOXTRICITY), { benchHasRoom: true }] },
+      },
       {
         card: TOXTRICITY,
         first: true,

@@ -12,12 +12,13 @@ import { estimateAttackDamage } from '../../engine/effects';
 import { retreatCostOf } from '../../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, greedyAction } from '../bot';
+import { canFetch } from '../canFetch';
 import { matches } from '../conditions';
 import { betterHome, idleEnergy } from '../idleEnergy';
 import { drawsOnly } from '../abilityKind';
 import { readiesEvolution } from '../moves';
 import { hasEnergyToAttack, planFor } from '../plan';
-import { purposesOf, usableAttacks } from '../situation';
+import { DISCARD_COST, purposesOf, usableAttacks } from '../situation';
 import { threatNextTurn } from '../threat';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
 import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
@@ -112,6 +113,15 @@ export const KINDS = {
     weight: 2,
     about:
       'searched the deck for an evolution with nothing to evolve, while the search could have taken one that had, or its Basic',
+  },
+  paidForFree: {
+    weight: 2,
+    about:
+      'paid cards from the hand to search for a card (Ultra Ball), with a free search Item in hand that finds it too and was not played that turn',
+  },
+  supporterPaid: {
+    weight: 2,
+    about: 'discarded a draw or search Supporter as a cost, and played no Supporter that turn',
   },
   evolvedAway: {
     weight: 4,
@@ -396,6 +406,10 @@ export function scanGame(
     }
     mover = null;
   };
+  // The last card with a discard cost played this turn, the free searches that would have done, the Supporters paid.
+  let bought: GameState | null = null;
+  let free: { card: string; move: number; detail: string }[] = [];
+  let supporters: { move: number; detail: string }[] = [];
   const watch = (p: PlayerId) => !who || who === p;
   const flag = (kind: MisplayKind, move: number, player: PlayerId, detail: string) =>
     flags.push({ kind, move, turnStart, turn: state.turnNumber, player, detail });
@@ -412,6 +426,9 @@ export function scanGame(
       if (worn && state.turn === worn.player) worn = null;
       settleTurn();
       paid = [];
+      bought = null;
+      free = [];
+      supporters = [];
       benchedNow = [];
       broughtUp = null;
       drawn = [];
@@ -550,6 +567,11 @@ export function scanGame(
             fresh: fresh.map((x) => x.instanceId),
           };
       }
+      if (!played?.won) {
+        for (const entry of free) flag('paidForFree', entry.move, p, entry.detail);
+        if (!state.turnFlags.supporterPlayed)
+          for (const entry of supporters) flag('supporterPaid', entry.move, p, entry.detail);
+      }
       if (!state.turnFlags.energyAttached) {
         const energy = energyCouldGo(state, p);
         if (energy) flag('noAttachment', m, p, `${energy} in hand`);
@@ -637,6 +659,31 @@ export function scanGame(
         )
       )
         flag('splitEnergy', m, p, actionText(state, action));
+    }
+    if (mine && action.type === 'UseTrainer') {
+      const { name } = CARD_DB[action.cardId];
+      if (name in DISCARD_COST) bought = state;
+      free = free.filter((entry) => entry.card !== name);
+    }
+    if (mine && bought && action.type === 'ResolveSearch' && action.picks.length === 1) {
+      const start = bought;
+      const took = state.players[p].deck[action.picks[0]];
+      const paying = (state.pendingSearch?.source ?? '') in DISCARD_COST;
+      const other = start.players[p].hand.find(
+        (id) =>
+          paying &&
+          !(CARD_DB[id].name in DISCARD_COST) &&
+          !!CARD_DB[id].subtypes?.includes('Item') &&
+          purposesOf(id).includes('search') &&
+          canFetch(id, took) &&
+          canPlayTrainer(start, p, id),
+      );
+      if (other)
+        free.push({
+          card: CARD_DB[other].name,
+          move: m,
+          detail: `${CARD_DB[took].name}, with ${CARD_DB[other].name} in hand`,
+        });
     }
     if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('gust'))
       gust ??= {
@@ -855,6 +902,18 @@ export function scanGame(
     if (mine && action.type === 'ResolveChoice') {
       for (const card of handToDiscard(before, state, p)) {
         paid.push(card);
+        const start = bought;
+        const supporter =
+          start &&
+          !start.turnFlags.supporterPlayed &&
+          start.players[p].hand.find(
+            (id) =>
+              CARD_DB[id].name === card &&
+              !!CARD_DB[id].subtypes?.includes('Supporter') &&
+              purposesOf(id).some((x) => ['draw', 'shuffleDraw', 'search'].includes(x)) &&
+              canPlayTrainer(start, p, id),
+          );
+        if (supporter) supporters.push({ move: m, detail: card });
         const at = searched.indexOf(card);
         if (at < 0) continue;
         searched.splice(at, 1);

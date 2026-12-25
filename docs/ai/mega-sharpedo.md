@@ -123,6 +123,34 @@ plan's attackers has to be measured again as plain code.
 
 Also changed but not measured: Watchtower over Crustle's Festival Grounds, and the hand against Mega Lopunny's Mega Froslass ex.
 
+## Misplay review, 2026-12-25
+
+8 games each against Mega Lucario, Hydrapple Meganium, Dragapult and Festival Lead (seed 130000, no look-ahead): 12 read whole on cb4016b,
+8 more on the fixed code, the first changed turn of all 32, and every card's uses. **Win rate not measured.** The puzzles and tests fail on
+cb4016b, except the last row's second puzzle, which guards a misplay the first version of that fix made.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Unfair Stamp before Attract Customers could look for the turn's Supporter | `handToGo` in `bot.ts` knows the Stamp and a shuffling Supporter still to come | `sharp-stamp-before-finder` | yes |
+| A worn Sharpedo comes up for damage and falls for the opponent's last Prizes | `hitLine` leaves out an attacker that loses the game (every deck) | `sharp-no-worn-attacker-for-damage` | yes |
+| An undamaged Sharpedo attacks for 120 with Tatsugiri and Chains ready: out and back Poisoned primes the 270 | `poisonStep` in `finderLoop.ts`, only when it stands the reply | `sharp-out-and-back-poisoned`, a test | yes |
+| Petrel discarded to an Ultra Ball that was played first | The search Supporter goes before the Ultra Ball it would pay for (every deck) | `sharp-petrel-not-discarded`, check `supporterPaid` | yes |
+| Chains, or a paid retreat, before Poké Pad and Sinister Surge had readied the attack (70 instead of 270) | `finderWaits`, `chargeFirst` | `sharp-pad-before-chains`, `sharp-surge-before-retreat` | yes |
+| Boss's Orders on a bare Drakloak beside one with 2 Energy | Two alike are equally easy (`targetEase`), then the one with more Energy (`better`, `gustTarget`; every deck) | a test (a puzzle can't tell two of one name apart) | yes |
+| A 3-Prize Sharpedo takes the Knock Out a 1-Prize Toxtricity also takes, and falls for the game; both Surges went to a Carvanha | `better` avoids it for equal Prizes (every deck); `surgeTarget` follows the line's cost | `sharp-toxtricity-takes-it`, `-2` | yes |
+| Ultra Ball for a Munkidori the Poké Pad in hand finds; the Pad is then shuffled away | `freeBeforePaid` in `bot.ts` (every deck) | `sharp-pad-before-ball`, check `paidForFree` | yes |
+| Poké Pad discarded to an Ultra Ball for Toxel, or taking a second Toxtricity with no Toxel | Poké Pad takes a Toxel when there is none | `sharp-pad-takes-toxel` | yes |
+| Sinister Surge's 2 counters on the damaged Sharpedo about to come up, into Mega Brave's reach, or on a Carvanha they finish off | `paidByHand` and room for the Poison in `surgeTarget` | `sharp-surge-spares-the-hit-one`, `sharp-surge-not-on-spent-carvanha` | yes |
+| `freeBeforePaid` also when the free search is only among the Ultra Ball's cost | It discarded a Darkness Energy instead (Hydrapple Meganium 1 turn 6, Dragapult 2 turn 3) | none | no |
+| The gust's target read with Boss's Orders back in the hand | It counts on a gust already spent: Applin instead of the evolved Dipplin (Festival Lead 1 turn 6) | none | no |
+
+Suspects dropped: Poffin taking one Basic and Petrel taking a card it can't play (both tried, above); Fezandipiti ex held with a big hand
+(`flipWithAnyHand` was rejected); dead Poké Pads played for nothing (harmless); Darkness Energy on Pecharunt ex (it pays a retreat);
+Watchtower after Chains under Festival Grounds (no harm seen); Adrena-Brain's 30 on an Active Mega Lucario ex before the attack takes
+another Prize (Mega Lucario 4 turn 9: leaves Sharpedo at 120 with a Hariyama to promote); a third Energy from Sinister Surge on a paid,
+undamaged Sharpedo (it primes Hungry Jaws). Judgement, not changed: the early Sharpedo exposed to Festival Lead (0 turn 3), Judge over
+Petrel (Mega Lucario 0 turn 3), Judge left with a poor hand (Hydrapple Meganium 5 turn 6), 1 Prize from a charged Riolu while Mega Lucario ex stays.
+
 ## Known weak spots
 
 - Mega Venusaur and Hydrapple Meganium: Grass attackers hit Mega Sharpedo ex's Weakness for a one-hit Knock Out, 3 Prizes at a time.

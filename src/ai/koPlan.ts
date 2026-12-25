@@ -65,6 +65,10 @@ export interface Line {
   shaky?: boolean;
   /** A gust onto the opponent's one main attacker line (see `denies` in `search`). */
   denies?: boolean;
+  /** The attacker's own Prizes. */
+  stake?: number;
+  /** The Energy on the target: of two as easy, the charged one falls. */
+  strips?: number;
 }
 
 const BOSS = "Boss's Orders";
@@ -1306,7 +1310,11 @@ function chainsBenched(
 ): (Position & { heave: boolean })[] {
   const side = state.players[me];
   if ([side.active, ...side.bench].some((p) => p && hasChains(p.card.id))) return [];
-  return benchedBy(state, me, heaved, hasChains, ['Ultra Ball']);
+  const found = benchedBy(state, me, heaved, hasChains, ['Ultra Ball']);
+  // (A `finderLoop` deck benches the one in hand anyway: that costs a line nothing, whatever it takes. A Toxtricity's Knock
+  // Out went unseen with Pecharunt ex in hand: Mega Sharpedo vs Festival Lead seed 130005, turn 8.)
+  if (!planFor(state, me)?.finderLoop || !side.hand.some(hasChains)) return found;
+  return found.map((position) => ({ ...position, benched: false, cost: 0.1 }));
 }
 
 /** An attack that copies one of the Pokemon Benched beside it: "Choose 1 of your Benched N's Pokémon's attacks". */
@@ -2351,7 +2359,13 @@ function outcomes(state: GameState, me: PlayerId, slots: Target[], sources: Gust
 /** What a line is worth, a Confused attacker's at half. */
 const odds = (line: Line, value: number) => (line.shaky ? value / 2 : value);
 
-const better = (a: Line, b: Line | null, weighsReply = false) => {
+/**
+ * `theirs`: the Prizes the opponent still needs. Of lines for the same Prizes, not the one whose attacker falls next turn
+ * for the game, in any deck. (Not `weighsReply`, which counts every Prize given up: a Mega Sharpedo ex came up for the
+ * Seaking a 1-Prize Toxtricity Knocked Out too, with 3 Prizes left to take, and fell. Mega Sharpedo vs Festival Lead seed
+ * 130000, turn 7.)
+ */
+const better = (a: Line, b: Line | null, weighsReply = false, theirs = Infinity) => {
   if (!b) return true;
   const wins = odds(a, Number(a.wins)) - odds(b, Number(b.wins));
   if (wins !== 0) return wins > 0;
@@ -2360,8 +2374,18 @@ const better = (a: Line, b: Line | null, weighsReply = false) => {
   // (Sure before a coin flip.)
   if (!a.shaky !== !b.shaky) return !a.shaky;
   if (weighsReply && !a.wins && a.gives !== b.gives) return a.gives < b.gives;
+  // (The reply is a costly read: only with an attacker worth the game.)
+  if (!a.wins && a.stake !== b.stake && Math.max(a.stake ?? 0, b.stake ?? 0) >= theirs) {
+    const loses = (line: Line) => (line.stake ?? 0) >= theirs && line.gives >= theirs;
+    const lost = Number(loses(a)) - Number(loses(b));
+    if (lost !== 0) return lost < 0;
+  }
   // (A win is a win: the cheaper one. Otherwise the target the prize map likes.)
-  return a.wins || a.ease === b.ease ? a.cost < b.cost : a.ease < b.ease;
+  if (!a.wins && a.ease !== b.ease) return a.ease < b.ease;
+  // (Of two as easy, the one with the Energy: Boss's Orders took a bare Drakloak and left the one with Fire and Psychic.
+  // Mega Sharpedo vs Dragapult seed 130000, turn 9.)
+  if (!a.wins && a.cost === b.cost) return (a.strips ?? 0) > (b.strips ?? 0);
+  return a.cost < b.cost;
 };
 
 /** The Prizes our Active gives up to the opponent's next turn, once the Pokemon in `slot` is Knocked Out. */
@@ -2442,6 +2466,9 @@ export function hitLine(state: GameState, me: PlayerId): Action[] | null {
     const does = damage(position.state);
     if (does < HIT.least) continue;
     const lost = risk(position.state, front);
+    // (Nor one that falls next turn for the game when the Active, worth as much, stands: a Mega Sharpedo ex with 60 HP left
+    // went in for a fresh one, 270 on a Mega Lucario ex with 340. Mega Sharpedo vs Mega Lucario seed 130003, turn 12.)
+    if (lost >= theirs && stays < theirs) continue;
     // A hurt Active that falls next turn makes way for a fresh one that hits nearly as hard.
     if (does < least && !(stays > lost && before?.damageCounters && does >= now * 0.75)) continue;
     if (
@@ -2587,6 +2614,10 @@ function search(
       );
       return !spare || guarded.includes(onto.card.name) || onto.card.name === plan.keyAttack!.pokemon;
     });
+  const theirs = state.players[other(me)].prizes.length;
+  const foe = state.players[other(me)];
+  const energyAt = (slot: Target) =>
+    (slot === 'active' ? foe.active : foe.bench[slot])?.energyCards.length ?? 0;
   let found: Line | null = null;
   let plain = 0; // the most without gusting
   const gusting: Line[] = [];
@@ -2700,11 +2731,13 @@ function search(
               return givesUp(at.state, me, slot);
             },
             shaky: at.state.players[me].active?.status.includes('Confused'),
+            stake: at.state.players[me].active?.card.prizeValue ?? 1,
+            strips: energyAt(slot),
           };
           if (source) gusting.push(line);
           else {
             plain = Math.max(plain, prizes);
-            if (better(line, found, plan?.weighsReply)) found = line;
+            if (better(line, found, plan?.weighsReply, theirs)) found = line;
           }
         }
       }
@@ -2712,7 +2745,7 @@ function search(
   }
   // Giovanni is for a Knock Out that takes more than there is without him.
   for (const line of switching) {
-    if ((line.wins || line.prizes > plain) && better(line, found, plan?.weighsReply)) found = line;
+    if ((line.wins || line.prizes > plain) && better(line, found, plan?.weighsReply, theirs)) found = line;
   }
   // A gust is worth it to win, or for 2 or more Prizes and more than without; Meowth ex is not risked late
   // for less than the game. For the same Prizes as without, it is worth it to go round an Active the Prize
@@ -2750,7 +2783,7 @@ function search(
     const worth = line.wins || (line.prizes >= 2 && line.prizes > plain) || sameButEasier || denies;
     if (!worth || (line.source === 'meowth' && late && !line.wins && !meowthFreely(plan))) continue;
     // (A denial replaces the line on the Active for the same Prizes, whatever the Prize map says.)
-    if (better(line, found, plan?.weighsReply) || (denies && !!found && found.gust === null && !found.wins)) {
+    if (better(line, found, plan?.weighsReply, theirs) || (denies && !!found && found.gust === null && !found.wins)) {
       // (Set in place: a spread would read the lazy `ease`.)
       if (denies) line.denies = true;
       found = line;

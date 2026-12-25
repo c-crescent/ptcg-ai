@@ -262,4 +262,44 @@ describe('Mega Sharpedo', () => {
     expect(attack(6)).toMatchObject({ type: 'Attack', attackIndex: 1 });
     expect(attack(2)).toMatchObject({ type: 'Attack', attackIndex: 0 });
   });
+
+  it("takes the charged one of two Drakloak with Boss's Orders", () => {
+    const { moves, state } = play(
+      game(mon(SHARPEDO, 2, 2), [mon('Tatsugiri'), mon(PECHARUNT)], ["Boss's Orders"], {
+        theirs: mon('Dragapult ex'),
+        theirBench: [mon('Drakloak'), mon('Drakloak', 2)],
+      }),
+    );
+    expect(types(moves)).toContain('UseTrainer');
+    expect(state.players.player.active?.energyCards).toHaveLength(2);
+  });
+
+  it('steps out and back for the Poison only when Sharpedo stands the reply', () => {
+    const start = (theirs: PokemonInPlay, damage: number) => {
+      const state = game(mon(SHARPEDO, 2, damage), [mon('Tatsugiri'), mon(PECHARUNT)], [], {
+        theirs,
+        theirBench: [mon('Dreepy')],
+      });
+      state.turnFlags.supporterPlayed = true;
+      return state;
+    };
+    const fresh = play(start(mon('Dragapult ex'), 0));
+    expect(fresh.moves[0]).toMatchObject({ type: 'Retreat', benchIndex: 0 });
+    expect(fresh.state.players.bot.active?.status).toContain('Poisoned');
+    // (With damage on it already, and no Binding Mochi, the Poison adds nothing.)
+    expect(types(play(start(mon('Dragapult ex'), 2)).moves)).not.toContain('Retreat');
+  });
+
+  it('uses Attract Customers with a Supporter in hand only when a Knock Out waits for another', () => {
+    const wait = game(mon('Tatsugiri'), [mon(PECHARUNT)], ["Lillie's Determination", DARK]);
+    const move = (state: GameState) => chooseAction(state, 'bot');
+    expect(move(wait)).not.toMatchObject({ type: 'UseAbility', target: 'active' });
+    const now = game(
+      mon('Tatsugiri'),
+      [mon(SHARPEDO, 2, 2), mon(PECHARUNT)],
+      ["Lillie's Determination", DARK],
+      { theirBench: [mon('Fezandipiti ex')] },
+    );
+    expect(move(now)).toMatchObject({ type: 'UseAbility', target: 'active' });
+  });
 });

@@ -162,8 +162,13 @@ export function gustTarget(
   // (Nothing worth a gust: no tie worth breaking. The map is a costly read, so only then.)
   if (worthy.length === 0) return null;
   const ease = targetEase(state, me);
+  // (Then the one that loses them more Energy: a bare Drakloak went up beside a charged one.)
+  const energy = (slot: number) => state.players[other(me)].bench[slot].energyCards.length;
   const found = worthy.sort(
-    (a, b) => b.prizes - a.prizes || ease(a.benchSlot) - ease(b.benchSlot),
+    (a, b) =>
+      b.prizes - a.prizes ||
+      ease(a.benchSlot) - ease(b.benchSlot) ||
+      energy(b.benchSlot) - energy(a.benchSlot),
   )[0];
   return { benchSlot: found.benchSlot, wins: found.prizes >= prizesLeft };
 }

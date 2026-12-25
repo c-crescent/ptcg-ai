@@ -194,7 +194,7 @@ import {
   stuckIfEvolved,
 } from './moves';
 import { ripeningPick } from './ripening';
-import { finderPick, finderStep, pushComing, surgeTarget } from './finderLoop';
+import { chargeFirst, finderPick, finderStep, finderWaits, pushComing, surgeTarget } from './finderLoop';
 import {
   celebiStep,
   feedActive,
@@ -2829,6 +2829,37 @@ function costOf(state: GameState, me: PlayerId, id: string): string[] {
   });
 }
 
+/** A free search Item among `spendable` that finds what this one with a discard cost would take. */
+function freeBeforePaid(
+  state: GameState,
+  me: PlayerId,
+  spendable: string[],
+  paid: string,
+): string | undefined {
+  const free = spendable.filter(
+    (id) =>
+      !(CARD_DB[id].name in DISCARD_COST) &&
+      !!CARD_DB[id].subtypes?.includes('Item') &&
+      purposesOf(id).includes('search'),
+  );
+  if (free.length === 0) return undefined;
+  // What the paid one takes, its cost answered as the bot does.
+  let after = applyAction(state, { type: 'UseTrainer', player: me, cardId: paid });
+  for (let guard = 0; guard < 4 && actingPlayer(after) === me; guard += 1) {
+    if (!after.pendingSearch && !after.pendingChoice) break;
+    const next = applyAction(after, quiet(() => greedyAction(after, me)));
+    if (next === after) return undefined;
+    after = next;
+  }
+  const left = after.players[me].deck.slice();
+  const taken = state.players[me].deck.filter((id) => {
+    const at = left.indexOf(id);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+  return taken.length === 1 ? free.find((id) => canFetch(id, taken[0])) : undefined;
+}
+
 /**
  * Secret Box with this turn's stacked Seek Inspiration already in hand, and a copy target among its discards: the later
  * Seeks need that target more (game 295 of slk23-drg-a, turn 6: Annihilape, Kyurem and Metagross went for a Powerglass
@@ -3061,6 +3092,8 @@ function nextAbility(
         !(
           plan?.finderLoop &&
           ((ability.name === 'Sinister Surge' && surgeTarget(state, me) === null) ||
+            // (`finderStep` uses it when its time has come.)
+            (ability.name === 'Attract Customers' && gated) ||
             (ability.name === 'Adrena-Brain' &&
               ((gated && pushComing(state, me)) ||
                 // (The first counter has to move: with only Hungry Jaws' last one to take, it did 120 instead of 270.)
@@ -3332,6 +3365,18 @@ function shuffleToCome(state: GameState, me: PlayerId, plan: DeckStrategy | null
     CARD_DB[id].subtypes?.includes('Supporter'),
   );
   return !!next && purposesOf(next).includes('shuffleDraw') && maySpend(state, me, plan, next);
+}
+
+/**
+ * The hand is about to be shuffled away: by the turn's Supporter, or by Unfair Stamp. (Not by a Judge with a Lillie's
+ * Determination left to find: that one draws more.)
+ */
+function handToGo(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+  const named = (ids: string[], name: string) => ids.some((id) => CARD_DB[id].name === name);
+  if (named(trainerOrder(state, me, plan, false), 'Unfair Stamp')) return true;
+  const { hand, deck } = state.players[me];
+  const lillies = "Lillie's Determination";
+  return (named(hand, lillies) || !named(deck, lillies)) && shuffleToCome(state, me, plan);
 }
 
 /** A draw Supporter the bot will still play this turn (none played yet, and the plan lets it play this one). */
@@ -3942,7 +3987,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
   if (celebi && !(plan?.searcher?.afterFreePlays && freeFirst(state, me, plan)))
     return because('Celebi step (celebiStep)', celebi);
 
-  const finder = finderStep(state, me, plan);
+  const finder = finderStep(state, me, plan, () => handToGo(state, me, plan));
   if (finder) return finder;
 
   const finish = porygonFinish(state, me);
@@ -4029,6 +4074,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     }
     const free = plan && spendsBoost(toKnockOut) ? freeBeforeBoost(state, me, plan) : null;
     if (free) return because('a free find or evolution before the boost (freeBeforeBoost)', free);
+    const charge = chargeFirst(state, me, toKnockOut);
+    if (charge) return charge;
     return because('Knock Out line (lineMove)', beforeLeaving(state, me, toKnockOut));
   }
   const hit = over || routed ? null : hitLine(state, me);
@@ -4065,6 +4112,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
       !(leavesGrass && breaks(draw))
     )
       return because('draw Ability before the big hit', draw);
+    const charge = chargeFirst(state, me, hit[0]);
+    if (charge) return charge;
     return because('big hit (hitLine)', beforeLeaving(state, me, hit[0]));
   }
   const set = knockOutNow(state, me); // set up for one: don't move or heal it away
@@ -4529,7 +4578,11 @@ function pickAction(state: GameState, me: PlayerId): Action {
     active?.card.name === 'Elgyem' && !!plan && holds(state, me, plan, { disarms: true });
   // (Not away from an Active Slowking whose stacked Seek beats the line: game 171 of slk-luc-d retreated it into
   // Kangaskhan for Run Errand, and nothing attacked.)
-  const retreat = set || holding || over === true ? null : planRetreat(state, me);
+  // (Nor away from a finder that waits for the hand to be shuffled away: `finderWaits`.)
+  const finding = finderWaits(state, me, () => handToGo(state, me, plan));
+  const retreat = set || holding || finding || over === true ? null : planRetreat(state, me);
+  const charge = retreat && chargeFirst(state, me, retreat);
+  if (charge) return charge;
   if (retreat) return because('retreat (planRetreat)', beforeLeaving(state, me, retreat));
   const stuck = set ? null : unstick(state, me);
   if (stuck) return because('unstick the Active (unstick)', stuck);
@@ -4566,6 +4619,31 @@ function pickAction(state: GameState, me: PlayerId): Action {
       type: 'UseTrainer',
       player: me,
       cardId: spareStadium,
+    } as Action);
+  // A free search goes before a paid one that would take a card the free one finds too: Ultra Ball took a Munkidori for an
+  // Unfair Stamp and a Toxel, and Lillie's Determination shuffled the Poké Pad away (Mega Sharpedo vs
+  // Mega Lucario seed 130007, turn 2).
+  const freeSearch =
+    trainer && CARD_DB[trainer].subtypes?.includes('Item') && CARD_DB[trainer].name in DISCARD_COST
+      ? freeBeforePaid(state, me, spendable, trainer)
+      : undefined;
+  if (freeSearch)
+    return because('a free search before the paid one (freeBeforePaid)', {
+      type: 'UseTrainer',
+      player: me,
+      cardId: freeSearch,
+    } as Action);
+  // The search Supporter that would pay for an Ultra Ball goes first: Team Rocket's Petrel, just found, was discarded for a
+  // Pecharunt ex, and the turn had no Supporter (Mega Sharpedo vs Mega Lucario seed 130005, turn 4).
+  const finds =
+    trainer && CARD_DB[trainer].name in DISCARD_COST
+      ? spendable.find((id) => CARD_DB[id].subtypes?.includes('Supporter'))
+      : undefined;
+  if (finds && purposesOf(finds).includes('search') && costOf(state, me, trainer).includes(finds))
+    return because('the Supporter before the search it would pay for', {
+      type: 'UseTrainer',
+      player: me,
+      cardId: finds,
     } as Action);
   if (trainer) {
     note(() => `Trainers in order: ${spendable.map((id) => CARD_DB[id].name).join(' > ')}`);
