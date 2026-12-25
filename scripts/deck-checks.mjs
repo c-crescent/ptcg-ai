@@ -4,6 +4,7 @@
 //   node scripts/deck-checks.mjs run <share>/<shares> <folder> --kinds <kind>,<kind>   (1/1: every deck)
 //   node scripts/deck-checks.mjs merge <folder> [--kinds <kind>,<kind>]
 //   node scripts/deck-checks.mjs compare <share> <folder before> <folder after>
+// CHECK_OPP="N Zoroark" CHECK_GAMES=8 (on every call of a comparison): another opponent, for a change that only shows there.
 // run: plays this share's decks and writes <folder>/checks-<share>.json, and <folder>/flags-<share>.md: every flagged
 //      turn of these kinds, with the board, the moves and the bot's reasons.
 // merge: the shares put together: flags per 100 games by deck, for these kinds (all of them when left out).
@@ -16,10 +17,10 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { bundleEntry } from './bundle.mjs';
 import { deckPlans, requirePlans } from './planned-decks.mjs';
 
-const GAMES = 20; // a deck (a multiple of 4 keeps seats and first turns balanced)
+const GAMES = Number(process.env.CHECK_GAMES ?? 20); // a deck (a multiple of 4 keeps seats and first turns balanced)
 const SEED = 1000;
 const THREADS = 4;
-const OPPONENT = 'Mega Lucario';
+const OPPONENT = process.env.CHECK_OPP ?? 'Mega Lucario';
 
 const usage = () => {
   console.error('usage: deck-checks.mjs run <share>/<shares> <folder> --kinds <kind>,<kind>');

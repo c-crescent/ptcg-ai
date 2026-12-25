@@ -3794,6 +3794,31 @@ function drawerStays(state: GameState, me: PlayerId, plan: DeckStrategy, benchIn
   return !bestLine(up, me) && then < now && (then < DRAWER_HIT || falls(up) || !falls(state));
 }
 
+/**
+ * This Benched Pokemon would fall next turn for their last Prizes, for no Knock Out, and the Active lives through it. (Mega
+ * Rayquaza vs N Zoroark seed 1005, turn 10: a Mega Kangaskhan ex with a new Hero's Cape left for a Talonflame ex that Rampaging
+ * Thunder Knocked Out for the game.)
+ */
+function givesTheGame(state: GameState, me: PlayerId, benchIndex: number): boolean {
+  const side = state.players[me];
+  const { active, bench } = side;
+  const falls = (at: GameState, pokemon: PokemonInPlay) =>
+    threatNextTurn(at, me, pokemon) >= remainingHp(pokemon, at);
+  if (!active || falls(state, active)) return false;
+  const up: GameState = {
+    ...state,
+    players: {
+      ...state.players,
+      [me]: { ...side, active: bench[benchIndex], bench: bench.map((p, i) => (i === benchIndex ? active : p)) },
+    },
+  };
+  return (
+    prizeValue(up, bench[benchIndex]) >= state.players[other(me)].prizes.length &&
+    falls(up, bench[benchIndex]) &&
+    !bestLine(up, me)
+  );
+}
+
 /** A retreat the plan calls for (see `wantedSwap`). `late`: as the turn's last move. */
 function planRetreat(state: GameState, me: PlayerId, late = false): Action | null {
   const plan = planFor(state, me);
@@ -3821,6 +3846,7 @@ function planRetreat(state: GameState, me: PlayerId, late = false): Action | nul
   const idleSwapIn =
     active!.card.name === plan.drawer && !attacksOnceUp(state, me, benchIndex);
   if (drawerStays(state, me, plan, benchIndex)) return null;
+  if (givesTheGame(state, me, benchIndex)) return null;
   // The drawer steps aside for a Pokemon with no attack only as the turn's last move, so that an attacker readied later
   // (Crispin, Energy Switch, a Talonflame ex found) still has the retreat, and not at all while it hits hard itself.
   // (Mega Rayquaza vs N Zoroark game 5, turn 10; vs Mega Sharpedo game 0, turn 7.)
@@ -5959,7 +5985,13 @@ function drawerLeaves(state: GameState, me: PlayerId, plan: DeckStrategy): Actio
   if (!active || active.card.name !== plan.drawer) return null;
   if (2 * threatNextTurn(state, me, active) < remainingHp(active, state)) return null;
   if (usableAttacks(state, me).length > 0 || retreatCostOf(state, me, active).cost > 0) return null;
-  const survives = (p: PokemonInPlay) => threatNextTurn(state, me, p) < remainingHp(p, state);
+  const spare = (p: PokemonInPlay) => remainingHp(p, state) - threatNextTurn(state, me, p);
+  const survives = (p: PokemonInPlay) => spare(p) > 0;
+  // (Nor for one with less to spare when its Knock Out would be their last Prizes: a Mega Rayquaza ex 30 HP over Rampaging
+  // Thunder came up for a Mega Kangaskhan ex 140 over it, and Adrena-Brain moves 30. vs N Zoroark seed 1005, turn 10.)
+  const theirPrizes = state.players[other(me)].prizes.length;
+  const riskier = (p: PokemonInPlay) =>
+    prizeValue(state, p) >= theirPrizes && spare(p) < spare(active);
   // A drawer that holds out steps aside only for a Pokemon that holds out too (not a powered-up Slowpoke), and that
   // retreats back out for free, so the drawer draws again next turn (not into a Slowking stuck behind 3 Energy).
   // A drawer their Bench counters Knock Out anyway (Phantom Dive's 60 on a Kangaskhan with 30 left) saves nothing by
@@ -5968,7 +6000,7 @@ function drawerLeaves(state: GameState, me: PlayerId, plan: DeckStrategy): Actio
   const open = bench.flatMap((p, i) =>
     retreatUnavailableReason(state, me, i) === null &&
     ((!survives(active) && !benchDoomed) ||
-      (survives(p) && (benchDoomed || retreatCostOf(state, me, p).cost === 0)))
+      (survives(p) && (benchDoomed || (retreatCostOf(state, me, p).cost === 0 && !riskier(p)))))
       ? [i]
       : [],
   );

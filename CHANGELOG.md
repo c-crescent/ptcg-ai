@@ -171,6 +171,8 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Fixed
 
+- **The bot sees Night Joker coming.** Every bot deck now counts what N's Zoroark ex can copy from its Bench, so it no longer leaves a
+  hurt Pokémon in front of it as if it did no damage.
 - **Voltaic Lightning Energy** keeps its 20 more damage when the attack discards it, such as Mega Manectric ex's Riotous
   Blasting and Mega Eelektross ex's Disaster Shock.
 - **Your hand stays in order.** Playing one of several copies of a card no longer moves the other cards in your hand.

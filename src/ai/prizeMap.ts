@@ -8,6 +8,7 @@ import { unseenCards } from './knowledge';
 import { isLateGame, isLiability, shortfall } from './plan';
 import { GENERAL_STRATEGY } from './strategy/general';
 import type { DeckStrategy } from './strategy/types';
+import { usedAs } from './threat';
 
 /**
  * Prize mapping: both players win on 6 Prizes, so the bot looks for the way to take exactly what it still
@@ -88,7 +89,7 @@ export function theirGustWait(state: GameState, me: PlayerId): number | null {
 }
 
 /** The most damage the bot's Pokemon in play can do to this opposing one: attacks within one Energy of ready. */
-function bestDamage(state: GameState, me: PlayerId, slot: Slot): number {
+function bestDamage(state: GameState, me: PlayerId, slot: Slot, copies: boolean): number {
   const side = state.players[me];
   const spots = [side.active, ...side.bench].filter((p): p is PokemonInPlay => p !== null);
   let most = 0;
@@ -102,10 +103,10 @@ function bestDamage(state: GameState, me: PlayerId, slot: Slot): number {
           [me]: { ...side, active: attacker, bench: spots.filter((p) => p !== attacker) },
         },
       };
-      most = Math.max(
-        most,
-        estimateAttackDamage(board, me, { attack, source: attacker }, slot, { addon: 'free' }),
-      );
+      const beside = board.players[me].bench.map((p) => p.card);
+      const uses = copies ? usedAs(attack, attacker.card, beside) : [{ attack, source: attacker }];
+      for (const entry of uses)
+        most = Math.max(most, estimateAttackDamage(board, me, entry, slot, { addon: 'free' }));
     }
   }
   return most;
@@ -164,9 +165,16 @@ export function prizeRoute(state: GameState, me: PlayerId): PrizeRoute {
 
 /**
  * `me`'s route over the other side's board. `wait`: the turns before a gust brings a Benched Pokemon up (added
- * to what it costs), or null for no gust.
+ * to what it costs), or null for no gust. `copies`: Night Joker counts by what it copies (`usedAs`), for the opponent's
+ * route. For its own, N Zoroark took a bare Slowpoke over a charged Slowking with it (vs Slowking seed 1006, turn 10), and
+ * the learned eval is fitted without it.
  */
-function buildRoute(state: GameState, me: PlayerId, wait: number | null): PrizeRoute {
+function buildRoute(
+  state: GameState,
+  me: PlayerId,
+  wait: number | null,
+  copies = false,
+): PrizeRoute {
   const opponent = state.players[other(me)];
   const slots: Slot[] = [
     ...(opponent.active ? ['active' as const] : []),
@@ -175,7 +183,7 @@ function buildRoute(state: GameState, me: PlayerId, wait: number | null): PrizeR
   const targets = slots.map((slot): MapTarget => {
     const pokemon = slot === 'active' ? opponent.active! : opponent.bench[slot];
     const hp = remainingHp(pokemon, state);
-    const damage = bestDamage(state, me, slot);
+    const damage = bestDamage(state, me, slot, copies);
     return {
       slot,
       prizes: knockOutPrizes(state, pokemon),
@@ -283,8 +291,8 @@ function losesRace(
   const mine = turnsOf(prizeRoute(state, me));
   const needs = Number.isFinite(mine) && draws ? Math.max(1, mine - 1) : mine;
   const them = other(me);
-  const before = turnsOf(buildRoute(without, them, theirGustWait(state, me)));
-  const after = turnsOf(buildRoute(withIt, them, theirGustWait(state, me)));
+  const before = turnsOf(buildRoute(without, them, theirGustWait(state, me), true));
+  const after = turnsOf(buildRoute(withIt, them, theirGustWait(state, me), true));
   return after < before && after < needs;
 }
 
@@ -376,7 +384,7 @@ export const OFF_ROUTE = 1_000_000;
 export function criticalSlots(state: GameState, me: PlayerId): Slot[] {
   return remember(state, `${me}|critical`, () => {
     const them = other(me);
-    const theirs = turnsOf(buildRoute(state, them, theirGustWait(state, me)));
+    const theirs = turnsOf(buildRoute(state, them, theirGustWait(state, me), true));
     if (!(theirs < turnsOf(prizeRoute(state, me)))) return [];
     const side = state.players[them];
     const slots: Slot[] = [
@@ -389,7 +397,7 @@ export function criticalSlots(state: GameState, me: PlayerId): Slot[] {
           ? { ...side, active: null }
           : { ...side, bench: side.bench.filter((_, i) => i !== slot) };
       const without = { ...state, players: { ...state.players, [them]: gone } };
-      return turnsOf(buildRoute(without, them, theirGustWait(state, me))) > theirs;
+      return turnsOf(buildRoute(without, them, theirGustWait(state, me), true)) > theirs;
     });
   });
 }

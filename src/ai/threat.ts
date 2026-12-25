@@ -3,11 +3,36 @@ import { estimateAttackDamage } from '../engine/effects';
 import { attackCostOf, effectiveHp, energyOn } from '../engine/passives';
 import { remainingHp } from '../engine/damage';
 import { namedAttackBlock } from '../engine/lasting';
-import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import type { Attack, CardDef, GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { threatCards, unseenCards } from './knowledge';
 import { isDamaged, shortfall } from './plan';
 
 /** What the opponent's board could do back. */
+
+/** An attack that copies one of the Pokemon Benched beside it: "Choose 1 of your Benched N's Pokemon's attacks". */
+const COPIES_BENCH = /Choose 1 of your Benched (.+?'s) Pok.mon's attacks/;
+
+export interface Copied {
+  attack: Attack;
+  source: { card: CardDef };
+}
+
+/**
+ * What an attack does once used: itself, or the attacks it may copy from these Pokemon (Night Joker prints 0 and hits for
+ * the Rampaging Thunder of a Benched N's Zekrom: a Mega Kangaskhan ex with 50 HP left stayed Active for it. Mega Rayquaza
+ * vs N Zoroark seed 140007, turn 4).
+ */
+export function usedAs(attack: Attack, card: CardDef, others: readonly CardDef[]): Copied[] {
+  const whose = attack.text?.match(COPIES_BENCH)?.[1];
+  if (!whose) return [{ attack, source: { card } }];
+  return others
+    .filter((other) => other.name.startsWith(`${whose} `))
+    .flatMap((other) =>
+      (other.attacks ?? [])
+        .filter((copy) => copy.name !== attack.name)
+        .map((copy) => ({ attack: copy, source: { card: other } })),
+    );
+}
 
 /**
  * The most damage the opponent could do to this Pokemon as the Active in one turn, with any of their Pokemon
@@ -38,8 +63,12 @@ export function threatTo(
           [them]: { ...state.players[them], active: attacker },
         },
       };
-      const entry = { attack, source: attacker };
-      most = Math.max(most, estimateAttackDamage(board, them, entry, 'active'));
+      // (Beside it once it is Active: the Benched ones, and their Active when it comes up. A Zoroark ex that Rampaging Thunder
+      // stops next turn counts: Subjugating Chains ends that, and N's PP Up readies the next one.)
+      const beside = [active, ...bench].flatMap((p) => (p && p !== attacker ? [p.card] : []));
+      for (const entry of usedAs(attack, attacker.card, beside)) {
+        most = Math.max(most, estimateAttackDamage(board, them, entry, 'active'));
+      }
     }
   }
   return most;
@@ -104,9 +133,10 @@ export function savedByHealing(
  */
 export function couldKnockOut(state: GameState, me: PlayerId, card: CardDef): boolean {
   const hp = card.hp ?? 0;
-  return threatCards(state, me).some((theirs) =>
-    (theirs.attacks ?? []).some(
-      (attack) => attack.damage * (card.weakness && theirs.type === card.weakness ? 2 : 1) >= hp,
+  const cards = threatCards(state, me);
+  return cards.some((theirs) =>
+    (theirs.attacks ?? []).flatMap((printed) => usedAs(printed, theirs, cards)).some(
+      ({ attack }) => attack.damage * (card.weakness && theirs.type === card.weakness ? 2 : 1) >= hp,
     ),
   );
 }

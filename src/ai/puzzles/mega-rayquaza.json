@@ -1160,7 +1160,6 @@
     "player": "N Zoroark",
     "bot": "Mega Rayquaza"
   },
-  "open": true,
   "scope": "turn",
   "expect": {
     "type": "Retreat"

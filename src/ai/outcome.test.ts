@@ -17,6 +17,7 @@ import type { CardDef, GameState, PokemonInPlay } from '../engine/types';
 import { actingPlayer, chooseAction } from './bot';
 import { attackOutcome } from './outcome';
 import { usableAttacks } from './situation';
+import { threatTo } from './threat';
 import { eachRow } from '../eachRow';
 
 const dummy = (hp: number, prizeValue = 1, tags?: string[]): PokemonInPlay =>
@@ -210,6 +211,16 @@ describe('copied attacks', () => {
     );
     const none = game("N's Zoroark ex", 'Night Joker', dummy(990), [], [dummy(100)]);
     expect(outcome(none, 'Night Joker').damage).toBe(0);
+  });
+
+  it('Night Joker threatens with the best attack it can copy, and with nothing when it has none', () => {
+    const mine = dummy(990);
+    const facing = (beside: PokemonInPlay) => {
+      const state = game("N's Zoroark ex", 'Night Joker', mine, [], [beside]);
+      return threatTo(state, 'player', mine);
+    };
+    expect(facing(zekrom)).toBe(strongest);
+    expect(facing(dummy(100))).toBe(0);
   });
 
   it('copies the attack that gets the most, not the highest printed number', () => {

@@ -234,3 +234,22 @@ What the every-deck check (380 games against Mega Lucario) and 8 games of each d
 |---|---|---|
 | `placedNext` counted every Munkidori | Mega Lucario's Hariyama evolved without its gust to save a Makuhita from a Munkidori with nothing to move: -6 ± 3 in 428 playouts (Dragapult check game 18, turn 4) | yes, for a Munkidori with a Darkness Energy or damage to move |
 | `placedNext` counts one Phantom Dive | Hariyama saved a Makuhita (+8 ± 3, check game 6, turn 4), Grookey and N's Zorua stayed off the Bench for the last Prizes, Mega Sharpedo: +45.0 ± 6.6 and +21.3 ± 6.0 in two turns, -6.9 ± 4.3 in one (seed 260001, turn 6, open) | yes |
+
+## Night Joker is a threat (2026-12-25, the owner)
+
+A bug fix for every deck, with no switch: the bot read N's Zoroark ex as 0 damage, because Night Joker prints none. Win rate not
+measured.
+
+| Change | Result | Kept |
+|---|---|---|
+| `threatTo` and `couldKnockOut` count the best attack Night Joker can copy from the N's Pokémon beside it (`usedAs`, threat.ts), and so does the opponent's Prize route (prizeMap.ts) | 8 games a deck against N Zoroark (seed 1000): 54 of 152 games changed, the first changed turn of all read. Most were better (a fresh Mega goes up instead of a hurt one, no Energy on an Active that falls) or as good | yes |
+| The same for the bot's own Prize route | N Zoroark gusted a bare Slowpoke instead of hitting the charged Slowking (vs Slowking seed 1006, turn 10) | no |
+| Leave out a Zoroark ex that Rampaging Thunder stops next turn | Subjugating Chains ends the lock and N's PP Up readies the next one: Mega Kangaskhan ex stayed Active and fell (`ray-hurt-kangaskhan-leaves`) | no |
+| Crustle attacks instead of leaving when it takes the Prizes it gives up (`takesItsWorth`, wall.ts) | A hurt Crustle paid 3 Energy to retreat with Superb Scissors there for 2 Prizes (seed 1005, turn 12) | yes |
+| No retreat from an Active that holds into one that falls for the last Prizes (`givesTheGame`), and a `drawer` stays when the other has less to spare there (bot.ts) | Mega Kangaskhan ex with a new Hero's Cape left for Talonflame ex, then for Mega Rayquaza ex 30 HP over the hit (seed 1005, turn 10) | yes |
+
+The learned eval's `activeSafe` feature uses `threatTo` and changes with it; the eval was not refitted.
+
+Open, from the check on 013c63d (N Zoroark vs Starmie Froslass seed 1003, turn 3): N Zoroark passes with Ultra Ball, N's PP Up and
+Janine's Secret Art in hand, because Cyrano goes first and takes no N's Zekrom. Ultra Ball for N's Zekrom would Knock Out the Active
+Munkidori. It used to find it only because `placedNext` counted Munkidori with nothing to move, so N's Zorua looked in danger.

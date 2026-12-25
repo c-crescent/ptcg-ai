@@ -225,6 +225,32 @@ function frontScore(board: Board, { pokemon, spot }: Placed): number {
   return score + (spot === 'active' ? 1 : 0);
 }
 
+/** The most Prizes an attack takes now, the turn's Energy included. */
+const prizesNow = (state: GameState, me: PlayerId): number =>
+  Math.max(
+    0,
+    ...[state, ...withAttachment(state, me)].flatMap((at) =>
+      usableAttacks(at, me).map((entry) => attackOutcome(at, me, entry).prizes),
+    ),
+  );
+
+/**
+ * The front Pokemon takes at least the Prizes it gives up, doesn't lose the game by falling, and this Benched one would take
+ * fewer: it attacks instead of leaving. (Crustle vs N Zoroark seed 1005, turn 12: a hurt Crustle paid 3 Energy to get away
+ * from Night Joker and the turn passed, with Superb Scissors there for 2 Prizes.)
+ */
+function takesItsWorth(board: Board, slot: number): boolean {
+  const { state, me, side } = board;
+  const front = side.active!;
+  const taken = prizesNow(state, me);
+  const given = prizeValue(state, front);
+  if (taken === 0 || taken < given) return false;
+  if (taken < side.prizes.length && given >= board.theirPrizes) return false;
+  const bench = side.bench.map((pokemon, index) => (index === slot ? front : pokemon));
+  const up = { ...state, players: { ...state.players, [me]: { ...side, active: side.bench[slot], bench } } };
+  return prizesNow(up, me) < taken;
+}
+
 /** Moving the front Pokemon out when another should stand there: a retreat, Air Balloon, then Switch. */
 function moveUp(board: Board): Action | null {
   const { state, me, side } = board;
@@ -234,6 +260,7 @@ function moveUp(board: Board): Action | null {
     .map((pokemon, index) => ({ index, score: frontScore(board, { pokemon, spot: index }) }))
     .sort((a, b) => b.score - a.score);
   const gain = best.score - now;
+  if (gain > 100 && takesItsWorth(board, best.index)) return null;
   const cost = retreatCostOf(state, me, side.active).cost;
   if (gain > 100 + 130 * cost && retreatUnavailableReason(state, me, best.index) === null)
     return because('wall: retreat for a better front', {
@@ -459,12 +486,7 @@ function gustValue(board: Board, slot: number): number {
 /** The value of attacking their Active as it stands, on the same scale. */
 function activeValue(board: Board): number {
   const { state, me, theirs } = board;
-  const taken = Math.max(
-    0,
-    ...[state, ...withAttachment(state, me)].flatMap((at) =>
-      usableAttacks(at, me).map((entry) => attackOutcome(at, me, entry).prizes),
-    ),
-  );
+  const taken = prizesNow(state, me);
   if (taken === 0 || !theirs.active) return 0;
   return taken * 60 + (breaks(board, theirs.active) >= 60 ? 70 : 0);
 }

@@ -119,8 +119,10 @@ Looked at and left: Boss's Orders and Cyrano over Energy Switch from Talon Hunt 
 (the two-hit rule), a second Energy on Kangaskhan as spare, Ho-Oh paying 2 Fire to retreat (the only line), Talon Hunt taking no
 cards against Mega Froslass ex when that keeps the hand safe, Meowth ex taking an Energy late with no attacker in reach.
 
-Open, for the owner: `ray-hurt-kangaskhan-leaves` (the bot counts Night Joker as 0 damage, in every deck), passing with Basics in
-hand once the opponent needs 1 Prize, and a 3-Prize Mega benched when they need 3.
+Answered by the owner on 2026-12-25: Night Joker counts as a threat, in every deck (`usedAs` in `threat.ts`; see `shared-switches.md`).
+It closes `ray-hurt-kangaskhan-leaves`.
+
+Open, for the owner: passing with Basics in hand once the opponent needs 1 Prize, and a 3-Prize Mega benched when they need 3.
 
 ## Game-by-game tuning vs its five worst matchups (2026-12-24)
 
