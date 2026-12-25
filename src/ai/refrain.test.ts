@@ -110,6 +110,12 @@ describe('Playing around Resentful Refrain', () => {
     // Talon Hunt's search: one more card fits, or it no longer matters.
     expect(roomInHand(rayquaza(Array<string>(4).fill(boss)), 'bot')).toBe(1);
     expect(roomInHand(rayquaza(full), 'bot')).toBeNull();
+    // The Prizes of its Knock Out count: three more cards make this hand unsafe whatever it finds.
+    const held = rayquaza(Array<string>(3).fill(boss));
+    const { player } = held.players;
+    const fallen = { ...player, active: { ...player.active!, damageCounters: 99 } };
+    expect(roomInHand(held, 'bot')).toBe(2);
+    expect(roomInHand({ ...held, players: { ...held.players, player: fallen } }, 'bot')).toBeNull();
     expect(roomInHand(noFroslass(kangaskhan(), [boss]), 'bot')).toBeNull();
   });
 });

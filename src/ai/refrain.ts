@@ -13,6 +13,7 @@ import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
 import { threatCards } from './knowledge';
 import { mayEvolve } from './moves';
 import { hasEnergyToAttack, planFor } from './plan';
+import { prizeValue } from './prizeMap';
 import { threatNextTurn } from './threat';
 
 /**
@@ -160,7 +161,12 @@ export function roomInHand(state: GameState, me: PlayerId): number | null {
   const { active, hand } = state.players[me];
   if (!active || !handPunished(state, me)) return null;
   const safe = safeHand({ ...state, pendingSearch: null, playZone: null }, me, active);
-  return safe === null || hand.length > safe ? null : safe - hand.length;
+  // (The attack's Prizes come after its search: with them in hand it was too many anyway, and Talon Hunt had taken nothing.
+  // Mega Rayquaza vs Starmie Froslass seed 140001, turn 8.)
+  const foe = state.players[other(me)].active;
+  const prizes = foe && remainingHp(foe, state) <= 0 ? prizeValue(state, foe) : 0;
+  const held = hand.length + prizes;
+  return safe === null || held > safe ? null : safe - held;
 }
 
 const prizesLeft = (state: GameState, me: PlayerId) => state.players[other(me)].prizes.length;

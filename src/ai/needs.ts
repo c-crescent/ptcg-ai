@@ -47,7 +47,7 @@ const NEEDS: Record<string, Need> = {
     if (gustTarget(state, me)?.wins && missing(gusts)) return true;
     // Salvatore for the first Mega attack, whatever Supporter is in hand.
     if (meowthFindsSalvatore(state, me)) return true;
-    return settingUp(state, me) && missing(setsUp);
+    return settingUp(state, me) && missing(setsUp) && !gustInstead(state, me);
   },
 
   // Flip the Script draws 3 after a Knock Out: needed with a small hand (3 or fewer besides it), or with the opponent on
@@ -76,6 +76,13 @@ const NEEDS: Record<string, Need> = {
 };
 
 /**
+ * A Boss's Orders in hand has a Knock Out to make: it is the turn's Supporter, and the one Meowth ex fetches would wait.
+ * (Mega Rayquaza vs Mega Lucario seed 140005, turn 4: Ultra Ball and Meowth ex went for a Lillie's Determination.)
+ */
+const gustInstead = (state: GameState, me: PlayerId): boolean =>
+  !state.turnFlags.supporterPlayed && state.players[me].hand.some(gusts) && gustTarget(state, me) !== null;
+
+/**
  * Whether taking Meowth ex to the hand is worth a search: the board is still being set up, no Supporter that
  * sets up is in hand, one is in the deck for Last-Ditch Catch to fetch, and there is room to bench it. It
  * won't always be the best pick (the board's key pieces come first); it is one to weigh.
@@ -88,6 +95,7 @@ export function meowthWorthFetching(state: GameState, me: PlayerId): boolean {
   return (
     state.turnNumber !== 1 &&
     settingUp(state, me) &&
+    !gustInstead(state, me) &&
     !inPlayNamed(state, me, 'Meowth ex') &&
     !hand.some((id) => CARD_DB[id].name === 'Meowth ex') &&
     !hand.some(setsUp) &&

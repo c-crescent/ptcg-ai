@@ -598,9 +598,14 @@ export interface DeckStrategy {
   energyAfterBoard?: number;
   /**
    * The turn's attachment: `first` is the Energy used when either would do, and one that helps no attacker goes only
-   * on `spare` (best first), else stays in hand.
+   * on `spare` (best first), else stays in hand. `flood`: with none of `spare` out and `held` Energy or more in hand, this
+   * one goes on `to`.
    */
-  manualAttach?: { first: CardName; spare: CardName[] };
+  manualAttach?: {
+    first: CardName;
+    spare: CardName[];
+    flood?: { card: CardName; to: CardName; held: number };
+  };
   /** The strategy followed instead of this one while `when` holds. */
   later?: { when: Condition; plan: DeckStrategy };
   /**

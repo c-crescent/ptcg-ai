@@ -71,6 +71,7 @@ import {
 } from './handAttack';
 import { oneShotNext, savedByHealing, threatNextTurn, threatTo } from './threat';
 import { betterHome, idleEnergy, plainAttachment } from './idleEnergy';
+import { reachPay, reachPicks, searchReaches } from './searchReach';
 import { refrainDump, roomInHand } from './refrain';
 import { isSneakDeck, sneakChoice, sneakPromotion, sneakSearch, sneakStep } from './sneak';
 import { isWallDeck, wallChoice, wallHeld, wallPromotion, wallSearch, wallStep } from './wall';
@@ -740,6 +741,12 @@ function crispinWant(state: GameState, me: PlayerId, plan: DeckStrategy, cardId:
   return want;
 }
 
+/** What a search takes when no line asks for a card. */
+const usualPicks = (state: GameState, me: PlayerId): number[] => {
+  const usual = quiet(() => chooseSearchAction(state, me, false));
+  return usual?.type === 'ResolveSearch' ? usual.picks : [];
+};
+
 /**
  * The bot's answer to a deck search it owes: as many valid cards as it may, the Trainers the situation calls
  * for first, and with a plan the Pokemon it wants (otherwise deck order). A liability is not searched onto
@@ -817,6 +824,13 @@ export function chooseSearchAction(
       type: 'ResolveSearch',
       player: me,
       picks: forLine,
+    } as Action);
+  const reaching = forLines ? reachPicks(state, me, () => usualPicks(state, me)) : null;
+  if (reaching)
+    return because(`search ${search.source}: attacks this turn (reachPicks)`, {
+      type: 'ResolveSearch',
+      player: me,
+      picks: reaching,
     } as Action);
   const { max, min } = searchLimits(state, search);
   // The deck's last card (Gladion's Final Battle) is the only one left in the hand: a find would stop it being played.
@@ -1065,6 +1079,15 @@ export function chooseSearchAction(
       (c) => c.valid && kindOf(c.cardId) === kindOf(id) && !paid.some(sameCard(c.cardId)),
     ) &&
     !takesPrizes(id);
+  // A second copy of a Supporter held or picked, while the search has another card to take: one is played a turn, and
+  // Talon Hunt took two Cyrano, and two Judge (Mega Rayquaza vs N Zoroark seed 140000 and Mega Sharpedo seed 140002).
+  const heldCard = (id: string) =>
+    [...state.players[me].hand, ...picks.map((i) => state.players[me].deck[i])].some(sameCard(id));
+  const secondSupporter = (id: string) =>
+    ATTACK_SEARCHES.has(search.source) &&
+    !!CARD_DB[id].subtypes?.includes('Supporter') &&
+    heldCard(id) &&
+    choices.some((c) => c.valid && !picks.includes(c.index) && !heldCard(c.cardId));
   // Why each card in the order was passed over, for the move's note (see why.ts).
   const skipped: string[] = [];
   const skip = (cardId: string, reason: string) => {
@@ -1075,6 +1098,11 @@ export function chooseSearchAction(
     if (!choice.valid) continue;
     if (paid.length > 0 && takesBack(choice.cardId)) {
       skip(choice.cardId, 'just paid with it');
+      continue;
+    }
+    // An attack's search takes one Supporter of a kind: next turn plays one (see `secondSupporter`).
+    if (secondSupporter(choice.cardId)) {
+      skip(choice.cardId, 'that Supporter is held already');
       continue;
     }
     // A Legendary Stadium needs both halves: never a second copy of the half already held or picked.
@@ -1552,7 +1580,7 @@ const stadiumToBurn = (state: GameState, me: PlayerId, plan: DeckStrategy | null
 const shufflesHand = (id: string): boolean =>
   !!CARD_DB[id].subtypes?.includes('Supporter') && purposesOf(id).includes('shuffleDraw');
 
-export function chooseChoiceAction(state: GameState, me: PlayerId): Action | null {
+export function chooseChoiceAction(state: GameState, me: PlayerId, reach = true): Action | null {
   const choice = state.pendingChoice;
   if (!choice || choice.player !== me) return null;
   const walled = isWallDeck(state, me) ? wallChoice(state, me, choice) : null;
@@ -1570,6 +1598,8 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
     patchStep(state, me) ??
     solarChoice(state, me);
   if (switching) return switching;
+  const paying = reach ? reachPay(state, me, (at) => chooseChoiceAction(at, me, false), (at) => usualPicks(at, me)) : null;
+  if (paying) return paying;
   const recovering = planFor(state, me);
   // Its Energy for the Pokemon readied before a draw (see readyBeforeDraw.ts), as when it was played.
   if (
@@ -2307,6 +2337,22 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       // (Nor after the turn's Supporter: next turn it can be benched and what it fetches used at once.)
       (player.bench.length > 0 &&
         (state.turnFlags.supporterPlayed || !abilityNeeded(state, me, plan, CARD_DB[id].name))));
+  // Nor to a lone Active while its Ability is off and the hand brings another Basic: it was 2 easy Prizes (Mega Rayquaza vs
+  // N Zoroark seed 140003, turn 2: benched under Team Rocket's Watchtower with Ultra Ball and Cyrano in hand).
+  const silenced = (id: string) =>
+    CARD_DB[id].name === 'Meowth ex' &&
+    state.phase === 'main' &&
+    !abilitiesActive(state, { card: CARD_DB[id] } as PokemonInPlay) &&
+    player.hand.some(
+      (held) =>
+        CARD_DB[held].name !== 'Meowth ex' &&
+        (isBasicPokemon(CARD_DB[held]) ||
+          (canPlayTrainer(state, me, held) &&
+            player.deck.some(
+              (found) =>
+                CARD_DB[found].name !== 'Meowth ex' && isBasicPokemon(CARD_DB[found]) && canFetch(held, found),
+            ))),
+    );
   // A piece that isn't the main attacker's line waits while putting it down hands them the game (their route to their
   // last Prizes gets shorter than ours): a Knock Out line that needs it benches it itself (`lineMove`). zd-n300
   // game 16, turn 9: Dragapult at 2 Prizes, nothing to attack with, and Pecharunt ex went down as their gust target.
@@ -2326,6 +2372,7 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
       !heldBack(state, me, plan, CARD_DB[id]) &&
       !crowdsMurkrow(state, me, id) &&
       !spent(id) &&
+      !silenced(id) &&
       !boxHolds(state, me, plan, CARD_DB[id].name) &&
       !handsOverTheGame(id),
   );
@@ -2402,7 +2449,7 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     // it then brought. Slowking vs Mega Lucario game 3, turn 2.)
     if (energyFillsBench(state, me, plan)) return undefined;
     return basics
-      .filter((id) => !boxHolds(state, me, plan, CARD_DB[id].name))
+      .filter((id) => !silenced(id) && !boxHolds(state, me, plan, CARD_DB[id].name))
       .filter((id) => !lastPrizesCanWait(state, me, plan, id))
       // (Not a `strict` hold: Slowking's copy targets never reach the Bench, the owner 2026-12-18.)
       .filter((id) => !plan.benchOnly?.some((rule) => rule.strict && rule.card === CARD_DB[id].name))
@@ -2913,7 +2960,8 @@ function playableTrainers(
     if (candy(id)) return mayCandy(state, me, plan);
     // Switch waits until the plan has somewhere to go that retreating can't take it.
     if (CARD_DB[id].name === 'Switch') {
-      return !set && !!plan && switchTarget(state, me, plan) !== null;
+      const target = !set && plan ? switchTarget(state, me, plan) : null;
+      return target !== null && !drawerStays(state, me, plan!, target);
     }
     if (CARD_DB[id].name === "AZ's Tranquility") {
       return !set && !!plan?.drawer && tranquilityTarget(state, me, plan) !== null;
@@ -3270,6 +3318,29 @@ function hitsOnceUp(state: GameState, me: PlayerId, benchIndex: number): boolean
 /** An attack that is worth coming up for: more than a Basic's 10 to 40. */
 const REAL_HIT = 50;
 
+/**
+ * The Active `drawer` hits hard now, and this one would hit less hard in its place, unless only this one lives through their
+ * turn. Crispin and Energy Switch paid Kangaskhan's 200, and it retreated for Talon Hunt's 150, or left by Switch for a
+ * Latias ex that can't attack (Mega Rayquaza vs N Zoroark seed 140005, turn 6; vs Mega Lucario seed 140003, turn 4).
+ */
+function drawerStays(state: GameState, me: PlayerId, plan: DeckStrategy, benchIndex: number): boolean {
+  const { active, bench } = state.players[me];
+  const now = hitsFor(state, me);
+  if (active?.card.name !== plan.drawer || now < DRAWER_HIT) return false;
+  const side = state.players[me];
+  const up: GameState = {
+    ...state,
+    players: {
+      ...state.players,
+      [me]: { ...side, active: bench[benchIndex], bench: bench.map((p, i) => (i === benchIndex ? active! : p)) },
+    },
+  };
+  const falls = (at: GameState) =>
+    threatNextTurn(at, me, at.players[me].active!) >= remainingHp(at.players[me].active!, at);
+  const then = hitsFor(up, me);
+  return !bestLine(up, me) && then < now && (then < DRAWER_HIT || falls(up) || !falls(state));
+}
+
 /** A retreat the plan calls for (see `wantedSwap`). `late`: as the turn's last move. */
 function planRetreat(state: GameState, me: PlayerId, late = false): Action | null {
   const plan = planFor(state, me);
@@ -3296,6 +3367,7 @@ function planRetreat(state: GameState, me: PlayerId, late = false): Action | nul
   if (benchIndex === null) return null;
   const idleSwapIn =
     active!.card.name === plan.drawer && !attacksOnceUp(state, me, benchIndex);
+  if (drawerStays(state, me, plan, benchIndex)) return null;
   // The drawer steps aside for a Pokemon with no attack only as the turn's last move, so that an attacker readied later
   // (Crispin, Energy Switch, a Talonflame ex found) still has the retreat, and not at all while it hits hard itself.
   // (Mega Rayquaza vs N Zoroark game 5, turn 10; vs Mega Sharpedo game 0, turn 7.)
@@ -4105,6 +4177,13 @@ function pickAction(state: GameState, me: PlayerId): Action {
       const bench: Action = { type: 'PlayBasicToBench', player: me, cardId: basic };
       if (!breaks(bench)) return because('bench a Basic before the big hit', bench);
     }
+    // Flip the Script before the line spends the turn's Energy: it drew the Crispin that made a Knock Out for 3 Prizes with the
+    // Energy just put on Talonflame ex (Mega Rayquaza vs Mega Lucario seed 140000, turn 11).
+    const flips = basicToBench(state, me);
+    if (flips && CARD_DB[flips].name === 'Fezandipiti ex' && abilityNeeded(state, me, plan!, 'Fezandipiti ex')) {
+      const bench: Action = { type: 'PlayBasicToBench', player: me, cardId: flips };
+      if (!breaks(bench)) return because('Fezandipiti ex before the big hit', bench);
+    }
     if (
       draw &&
       from &&
@@ -4117,6 +4196,20 @@ function pickAction(state: GameState, me: PlayerId): Action {
     return because('big hit (hitLine)', beforeLeaving(state, me, hit[0]));
   }
   const set = knockOutNow(state, me); // set up for one: don't move or heal it away
+
+  // Ultra Ball or Cyrano, before one or the turn's Energy spends what the attack needs (see searchReach.ts).
+  const ask = (cardId: string) => {
+    const asked = applyAction(state, { type: 'UseTrainer', player: me, cardId });
+    const paid = asked.pendingChoice ? quiet(() => chooseChoiceAction(asked, me)) : null;
+    return paid ? applyAction(asked, paid) : asked;
+  };
+  const reaching = set || over ? null : searchReaches(state, me, ask, (at) => usualPicks(at, me));
+  if (reaching)
+    return because('its find attacks this turn (searchReaches)', {
+      type: 'UseTrainer',
+      player: me,
+      cardId: reaching,
+    } as Action);
 
   // No Knock Out, but a main attacker can hit this turn while the Active can't (see strike.ts).
   const strike = plan && !set && over !== true ? strikeStep(state, me, plan) : null;
@@ -5007,7 +5100,7 @@ function unwasted(
 function spareAttachment(
   state: GameState,
   me: PlayerId,
-  { first, spare }: NonNullable<DeckStrategy['manualAttach']>,
+  { first, spare, flood }: NonNullable<DeckStrategy['manualAttach']>,
 ): Action | null {
   const { hand, active, bench } = state.players[me];
   const energy = hand.filter((id) => CARD_DB[id].supertype === 'Energy');
@@ -5036,6 +5129,14 @@ function spareAttachment(
         return { type: 'AttachEnergy', player: me, cardId, target: kept ?? target };
       }
     }
+  }
+  // (Many held and nobody to take one.)
+  const last = flood && energy.length >= flood.held ? energy.find((id) => CARD_DB[id].name === flood.card) : undefined;
+  if (last) {
+    const index = spots.findIndex((p) => p?.card.name === flood!.to);
+    const target = index === 0 ? 'active' : index - 1;
+    if (index >= 0 && canAttachEnergy(state, me, last, target))
+      return { type: 'AttachEnergy', player: me, cardId: last, target };
   }
   return null;
 }
@@ -5114,26 +5215,36 @@ export function energySwitchMove(state: GameState, me: PlayerId, plan: DeckStrat
         Number(b.slot === 'active') - Number(a.slot === 'active') ||
         attackerRank(plan, a.pokemon.card.name)! - attackerRank(plan, b.pokemon.card.name)!,
     );
+  const quietly = { ...state, pendingChoice: null };
   for (const to of targets) {
     const now = energyOn(state, to.pokemon);
     const missing = short(to.pokemon, now);
     if (missing <= byHand || missing - byHand > switches) continue;
+    const movable: { from: 'active' | number; index: number }[] = [];
+    let held = now;
     for (const from of spots) {
       if (from === to || spots.length < 2) continue;
       // (One of the `switchOnto` attackers keeps what it has.)
       if (plan.switchOnto?.includes(from.pokemon.card.name)) continue;
       if (attackerRank(plan, from.pokemon.card.name) !== null) {
         if (hasEnergyToAttack(state, from.pokemon)) continue;
+        // (Nor one as near its attack as this one gets: a Lightning went from one Talonflame ex to the other, bare one.
+        // Mega Rayquaza vs Mega Lucario seed 140000, turn 3.)
+        if (missing - 1 >= short(from.pokemon, energyOn(state, from.pokemon))) continue;
       }
       // (Nor off an Active that Knocks Out with it now: a Kangaskhan ex lost its attack on a gusted Meowth ex.)
-      if (from.slot === 'active' && knockOutNow({ ...state, pendingChoice: null }, me)) continue;
-      const index = from.pokemon.energyCards.findIndex(
-        (id, k) =>
-          short(to.pokemon, [...now, ...energyFrom(state, to.pokemon, id)]) < missing &&
-          !(from.slot === 'active' && weakensActive({ ...state, pendingChoice: null }, me, k)),
-      );
-      if (index >= 0) return { from: from.slot, index, to: to.slot };
+      if (from.slot === 'active' && knockOutNow(quietly, me)) continue;
+      from.pokemon.energyCards.forEach((id, k) => {
+        const more = [...held, ...energyFrom(state, to.pokemon, id)];
+        if (short(to.pokemon, more) >= short(to.pokemon, held)) return;
+        if (from.slot === 'active' && weakensActive(quietly, me, k)) return;
+        held = more;
+        movable.push({ from: from.slot, index: k });
+      });
     }
+    // (All that the attack lacks has to be there to move: a Fire went onto a bare Mega Rayquaza ex with the other two
+    // Energy nowhere. Mega Rayquaza vs N Zoroark seed 140005, turn 4.)
+    if (movable.length > 0 && short(to.pokemon, held) <= byHand) return { ...movable[0], to: to.slot };
   }
   return null;
 }

@@ -103,6 +103,9 @@ export const megaRayquaza: DeckStrategy = {
   manualAttach: {
     first: 'Lightning Energy',
     spare: ['Mega Rayquaza ex', 'Talonflame ex', 'Mega Kangaskhan ex'],
+    // Golden Flame waits for the turn's Energy, and Energy Switch and Storm Emerald use what is on Ho-Oh: turns ended with
+    // five Energy in hand and a Mega Froslass ex across (seed 141000 vs Starmie Froslass, turn 7).
+    flood: { card: 'Fire Energy', to: "Ethan's Ho-Oh ex", held: 3 },
   },
   // Hero's Cape on the 3-Prize attacker, else on whoever is Active: it stayed in hand all game with no rule for it.
   attach: [
@@ -144,6 +147,15 @@ export const megaRayquaza: DeckStrategy = {
       note: 'the user: Golden Flame after the manual attachment, or with no one for it and Lightning to keep',
     },
     { card: 'Ultra Ball', use: 'only', when: ultraBallUseful },
+    // With Kangaskhan stuck behind the Active and next to nothing else in hand, Latias ex is worth any two cards: the turn
+    // passed with Hero's Cape, Boss's Orders and an Ultra Ball (seed 141003, turn 4, three opponents).
+    {
+      card: 'Ultra Ball',
+      use: 'prefer',
+      when: {
+        all: [missing('Latias ex'), { count: 'Mega Kangaskhan ex', in: 'bench' }, { handSize: { max: 3 } }, { count: { kind: 'Energy' }, in: 'hand', max: 0 }],
+      },
+    },
     { card: 'Cyrano', use: 'only', when: cyranoUseful },
     { card: 'Cyrano', use: 'prefer', when: cyranoWanted },
     { card: 'Crispin', use: 'only', when: attackerOut, note: 'the user: not with no attacker out' },

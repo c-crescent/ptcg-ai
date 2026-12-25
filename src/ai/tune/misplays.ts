@@ -23,6 +23,7 @@ import { threatNextTurn } from '../threat';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
 import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
 import { deadFind, evolvedAway } from './lostValue';
+import { hardest, mutedAbility, twinEnergy, twinSupporter } from './idleMoves';
 import { createInitialState } from '../../engine/actions';
 
 /**
@@ -131,6 +132,24 @@ export const KINDS = {
   supporterLeft: {
     weight: 1,
     about: 'ended the turn with no Supporter played while a draw Supporter could be',
+  },
+  readiedThenLeft: {
+    weight: 3,
+    about:
+      'an Active that could attack for 150 or more left for one that did less, and no Prize was taken that turn',
+  },
+  twinEnergy: {
+    weight: 2,
+    about:
+      'moved an Energy (Energy Switch) to a Pokemon that still could not attack, from one that was as near its own attack',
+  },
+  secondSupporter: {
+    weight: 1,
+    about: "an attack's search took a Supporter with a copy of it held or taken, while it could have taken another card",
+  },
+  mutedAbility: {
+    weight: 2,
+    about: 'benched Meowth ex while its Ability was switched off, with something else on the Bench',
   },
 } as const;
 
@@ -410,6 +429,8 @@ export function scanGame(
   let bought: GameState | null = null;
   let free: { card: string; move: number; detail: string }[] = [];
   let supporters: { move: number; detail: string }[] = [];
+  // An Active that could hit hard and left this turn (see `readiedThenLeft`).
+  let armedOut: { move: number; name: string; damage: number; prizes: number } | null = null;
   const watch = (p: PlayerId) => !who || who === p;
   const flag = (kind: MisplayKind, move: number, player: PlayerId, detail: string) =>
     flags.push({ kind, move, turnStart, turn: state.turnNumber, player, detail });
@@ -429,6 +450,7 @@ export function scanGame(
       bought = null;
       free = [];
       supporters = [];
+      armedOut = null;
       benchedNow = [];
       broughtUp = null;
       drawn = [];
@@ -481,6 +503,11 @@ export function scanGame(
       }
       const attacks = attackOptions(state, p);
       const played = playOut(state, p, action);
+      const out = armedOut as { move: number; name: string; damage: number; prizes: number } | null;
+      if (out && prizesTaken(state, p) + (played?.prizes ?? 0) === out.prizes && !played?.won) {
+        const does = action.type === 'Attack' ? hardest(state, p) : 0;
+        if (does < out.damage) flag('readiedThenLeft', out.move, p, `${out.name} for ${out.damage}, then ${does}`);
+      }
       const best = attacks.reduce<(typeof attacks)[number] | null>(
         (a, b) => (!a || b.prizes > a.prizes || (b.won && !a.won) ? b : a),
         null,
@@ -707,6 +734,10 @@ export function scanGame(
           prizes: Math.min(6, prizesTaken(state, p) + prizes),
         };
     }
+    if (mine && action.type === 'ResolveSearch' && state.turnFlags.attacked) {
+      const twin = twinSupporter(state, p, action.picks);
+      if (twin) flag('secondSupporter', m, p, twin);
+    }
     if (mine && action.type === 'ResolveSearch' && state.pendingSearch?.destination === 'hand') {
       const dead = deadFind(state, p, action.picks);
       if (dead)
@@ -868,6 +899,23 @@ export function scanGame(
           earlier?.id === front.instanceId
             ? { ...earlier, counters: earlier.counters + counters }
             : { id: front.instanceId, counters, move: m };
+      }
+    }
+    if (mine && action.type === 'PlayBasicToBench' && mutedAbility(before, p, action.cardId))
+      flag('mutedAbility', m, p, CARD_DB[action.cardId].name);
+    if (mine && action.type === 'ResolveChoice' && before.pendingChoice?.handler === 'energySwitchTarget') {
+      const twin = twinEnergy(before, state, p);
+      if (twin) flag('twinEnergy', m, p, twin);
+    }
+    if (mine && before.players[p].active && state.players[p].active) {
+      const was = before.players[p].active!;
+      if (state.players[p].active!.instanceId !== was.instanceId) {
+        const damage = state.players[p].bench.some((x) => x.instanceId === was.instanceId)
+          ? hardest({ ...before, pendingChoice: null }, p)
+          : 0;
+        // (Up again, or a harder hitter: the last one to leave counts only when it hit hardest.)
+        if (damage >= 150 && !(armedOut && armedOut.damage > damage))
+          armedOut = { move: m, name: was.card.name, damage, prizes: prizesTaken(before, p) };
       }
     }
     if (mine && action.type === 'PlayBasicToBench')

@@ -346,6 +346,61 @@ function flamed<T extends Position>(position: T, me: PlayerId): T[] {
   return [position];
 }
 
+const FLAMER = "Ethan's Ho-Oh ex";
+const FLAMERS = CARD_LIST.filter((c) => c.abilities?.some((a) => a.name === 'Golden Flame'));
+
+/**
+ * This position, and the one with an Ethan's Ho-Oh ex from the hand on the Bench, when none is there to take Golden Flame's
+ * Fire. (Mega Rayquaza vs Starmie Froslass seed 140000, turn 11: Golden Flame, Crispin and Energy Switch made Storm Emerald
+ * a Knock Out for the last 3 Prizes, with Ho-Oh in hand.)
+ */
+function flamerBenched<T extends Position>(position: T, me: PlayerId): T[] {
+  const { state } = position;
+  const { hand, bench } = state.players[me];
+  const card = find(hand, FLAMER);
+  if (!card || !planFor(state, me)?.switchForKnockOut) return [position];
+  if (bench.some((p) => p.card.name === FLAMER) || !hand.some((id) => isBasicEnergyOfType(id, 'Fire')))
+    return [position];
+  if (!canPlayBasicToBench(state, me, card) || !abilitiesActive(state, { card: FLAMERS[0] } as PokemonInPlay))
+    return [position];
+  const action: Action = { type: 'PlayBasicToBench', player: me, cardId: card };
+  const next = after(state, action);
+  if (!next || next.pendingConfirm || next.pendingChoice || next.pendingSearch) return [position];
+  const steps = [...position.steps, action];
+  return [position, { ...position, state: next, steps, cost: position.cost + 0.3, helper: true }];
+}
+
+/**
+ * With Ethan's Ho-Oh ex Active and none on the Bench, Golden Flame needs it there: this position, and the ones where it
+ * retreats first, then takes the Fire. (Mega Rayquaza vs Mega Sharpedo seed 140001, turn 2: Talon Hunt was in reach and
+ * the turn passed.)
+ */
+function steppedBack<T extends Position>(position: T, me: PlayerId): T[] {
+  const { state } = position;
+  const { active, bench, hand } = state.players[me];
+  if (active?.card.name !== FLAMER || !planFor(state, me)?.switchForKnockOut) return [position];
+  if (!state.turnFlags.energyAttached || !hand.some((id) => isBasicEnergyOfType(id, 'Fire'))) return [position];
+  if (bench.some((p) => p.card.name === FLAMER)) return [position];
+  const found = [position];
+  bench.forEach((_, benchIndex) => {
+    if (typeof position.charged === 'number' && position.charged !== benchIndex) return;
+    if (retreatUnavailableReason(state, me, benchIndex) !== null) return;
+    const retreat: Action = { type: 'Retreat', player: me, benchIndex };
+    const next = after(state, retreat);
+    if (!next || next.pendingChoice) return;
+    const kept = next.players[me].bench.find((p) => p.instanceId === active.instanceId);
+    const paid = active.energyCards.length - (kept?.energyCards.length ?? 0);
+    found.push({
+      ...position,
+      state: next,
+      steps: [...position.steps, retreat],
+      cost: position.cost + 0.2 + Math.max(0, paid),
+      charged: position.charged === undefined ? undefined : 'active',
+    });
+  });
+  return found;
+}
+
 /**
  * For an `energyForKnockOut` deck: this position, and each Pokemon a Ripening Charge (Hydrapple ex) can put a Grass on. It
  * comes before Teal Dance, which would take the Grass without readying anyone else. (With two Hydrapple ex, the second
@@ -992,6 +1047,7 @@ function positions(
   evolved.push(...helped(state, me, heaved));
 
   const charged = evolved
+    .flatMap((p) => flamerBenched(p, me))
     .flatMap((p) => stretched(p, me))
     .flatMap((p) => patchedLines(p, me))
     .flatMap((p) => crispined(p, me))
@@ -1024,6 +1080,7 @@ function positions(
   // Janine's Secret Art: Energy from the deck onto the Active (Poisoned, which turns Binding Mochi on) and/or one
   // Benched Darkness Pokemon. (The Active alone, a Benched one alone, or the Active and one Benched.)
   const janined = charged
+    .flatMap((p) => steppedBack(p, me))
     .flatMap((p) => flamed(p, me))
     .flatMap((p) => ripened(p, me))
     .flatMap((p) => danced(p, me))
@@ -2456,7 +2513,7 @@ export function hitLine(state: GameState, me: PlayerId): Action[] | null {
       ? (pokemon.card.prizeValue ?? 1)
       : 0;
   const stays = risk(at, before);
-  let found: { steps: Action[]; damage: number; cost: number; risk: number } | null = null;
+  let found: { steps: Action[]; damage: number; cost: number; risk: number; spends: boolean } | null = null;
   for (const position of positions(at, me, false)) {
     if ((position.benched && !position.helper) || position.steps.length === 0) continue;
     if (position.fetcher && isLateGame(state) && !meowthFreely(plan)) continue;
@@ -2471,13 +2528,18 @@ export function hitLine(state: GameState, me: PlayerId): Action[] | null {
     if (lost >= theirs && stays < theirs) continue;
     // A hurt Active that falls next turn makes way for a fresh one that hits nearly as hard.
     if (does < least && !(stays > lost && before?.damageCounters && does >= now * 0.75)) continue;
+    // (An Ultra Ball or a Meowth ex for a helper only when nothing hits without it, as `fetchPicks` takes one: both went for a
+    // Lillie's Determination never played, with Talon Hunt payable. Mega Rayquaza vs Mega Lucario seed 140005, turn 4.)
+    const spends = !!position.benched || !!position.fetcher;
+    if (found && spends && !found.spends) continue;
     if (
       !found ||
+      (found.spends && !spends) ||
       does > found.damage ||
       (does === found.damage &&
         (lost < found.risk || (lost === found.risk && position.cost < found.cost)))
     )
-      found = { steps: position.steps, damage: does, cost: position.cost, risk: lost };
+      found = { steps: position.steps, damage: does, cost: position.cost, risk: lost, spends };
   }
   return found && found.steps;
 }
