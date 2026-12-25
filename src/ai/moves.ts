@@ -169,6 +169,31 @@ const ruledOut = (state: GameState, me: PlayerId, plan: DeckStrategy, { card }: 
   );
 
 /**
+ * The Benched key attacker that takes over from a ready secondary one (`keyAttack.overSecondary`): Munkidori used Mind Bend
+ * on Mega Kangaskhan ex with a Dragapult ex ready to Phantom Dive behind it (Dragapult vs Mega Rayquaza seed 8005, turn 8).
+ * Not into an Active that Knocks it Out next turn and survives the key attack: Confusion stalls that one.
+ */
+function keyOverSecondary(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  active: PokemonInPlay,
+): number | null {
+  if (!plan.keyAttack?.overSecondary || !plan.attackers?.secondary?.includes(active.card.name)) return null;
+  const target = state.players[other(me)].active;
+  if (!target) return null;
+  const index = state.players[me].bench.findIndex((pokemon, i) => {
+    if (!keyReady(state, me, plan, pokemon) || !hasEnergyToAttack(state, pokemon)) return false;
+    const up = swappedIn(state, me, i);
+    const attack = pokemon.card.attacks!.find((found) => found.name === plan.keyAttack!.attack);
+    if (!attack) return false;
+    if (estimateAttackDamage(up, me, { attack, source: pokemon }, 'active') >= remainingHp(target, state)) return true;
+    return threatTo(up, me, pokemon, { activeOnly: true }) < remainingHp(pokemon, state);
+  });
+  return index < 0 ? null : index;
+}
+
+/**
  * The Benched Pokemon the plan wants Active instead, or null: a ready attacker when the Active isn't one (or
  * should step back); something else when the Active is a liability late in the game, or `trapped`.
  */
@@ -185,6 +210,8 @@ export function wantedSwap(
   // ex retreated into Budew. Starmie Froslass vs Mega Lucario seed 1007 turn 4.)
   if (lead !== null && !activeHits(state, me)) return lead;
   const stepBack = shouldStepBack(state, me, plan, active);
+  const key = keyOverSecondary(state, me, plan, active);
+  if (key !== null) return key;
   // (An Active that can't attack this turn, like a Zoroark ex after Rampaging Thunder, isn't ready.)
   if (ready(state, plan, active) && !stepBack && attackBlock(state, active) === null) return null;
   const liability = isLiability(plan, active.card);

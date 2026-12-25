@@ -544,6 +544,11 @@ export interface DeckStrategy {
     /** Supporters that attach the key attack's Energy from the discard pile (Rosa's Encouragement). */
     fromDiscard?: CardName[];
     keepOne?: CardName;
+    /**
+     * A ready secondary attacker retreats into a Benched key attacker that can use the key attack this turn, unless their
+     * Active can Knock it Out next turn and the key attack doesn't Knock that Active Out (see `keyOverSecondary`).
+     */
+    overSecondary?: boolean;
     /** Evolve into the key attacker only when it can use the key attack that turn. */
     evolveOnlyToAttack?: boolean;
     /** A Benched one evolves into the key attacker anyway while the opponent can snipe the Bench (Tera shields it). */

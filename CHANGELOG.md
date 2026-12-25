@@ -53,6 +53,8 @@ What's new in each version of the game. Newest changes are at the top.
 - **Dragapult finds more Phantom Dives.** Night Stretcher takes back the Energy that Crispin couldn't find, and an Ultra Ball that
   brings the Dragapult ex for this turn's attack is taken and played first. Dudunsparce ex comes down only to take 2 Prizes or when
   the bot has nothing better.
+- **Dragapult: Phantom Dive over Mind Bend.** Munkidori makes way for a ready Dragapult ex, unless the opposing Active would Knock
+  it Out and survive Phantom Dive (Mega Excadrill ex, Mega Rayquaza ex).
 - **A last stand.** When a Knock Out of the Active Pokémon would lose the game, a bot that can't attack retreats into one that
   survives, instead of passing.
 - **No more passing with Lillie's Determination in hand.** A bot with no attack this turn and nothing useful to hold on to now draws a

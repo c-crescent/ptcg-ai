@@ -313,7 +313,7 @@ other kinds are gone.
 | A retreat paid with Psychic, two Darkness on Munkidori (Mega Excadrill 52000 turn 9) | `payRetreat` keeps only as many as the plan's rule asks for | `dragapult.test.ts` | yes |
 | Lillie's Determination discarded to Ultra Ball for a Meowth ex that fetched another (N Zoroark, Alakazam, Mega Excadrill and mirror 52001, turn 2) | `planPicks` `drawsLater`, `handLostAnyway` | `dragapult-lillies-not-for-ultra-ball`, `discardedThenSearched` | yes |
 | A search played for nothing ahead of an Item lock (N Zoroark 52001 and 52003 turn 2) | `searchForLater` | `dragapult-no-empty-poffin` | yes |
-| Munkidori used Mind Bend with a Benched Dragapult ex ready to Phantom Dive (Mega Excadrill 52001, turns 6 and 8) | tried: a switch letting the ready secondary attacker retreat into it (`wantedSwap`) | changed none of 40 games (Mega Excadrill, Mega Lucario), so removed | no |
+| Munkidori used Mind Bend with a Benched Dragapult ex ready to Phantom Dive (Mega Excadrill 52001, turns 6 and 8) | tried: a switch letting the ready secondary attacker retreat into it (`wantedSwap`) | changed none of 40 games (Mega Excadrill, Mega Lucario), so removed; built later the same day on the owner's rule, see below | no |
 
 The owner, 2026-12-25: Phantom Dive is always better than Boss's Orders and Jet Headbutt, unless the gust takes the last Prize.
 
@@ -346,6 +346,17 @@ Fire won the game two turns later. Looking for the real thing in 240 games (six 
 | Misplay (seed, turn) | Fix | Puzzle | Kept |
 |---|---|---|---|
 | Passed with an Active that falls for the opponent's last Prizes, and a Pokemon that survives one paid retreat away (mirror 6000, 6004, 6009, 6034 and 6039, N Zoroark 6030). All six still lost with the fix, five of them on the next turn by another Knock Out; 6009 lasted two turns more | `lastStand` in `bot.ts`, every deck: retreat into it, the turn's Energy pays if need be. After every other retreat rule, so only where the bot would pass | `dragapult-last-stand-retreats`, `dragapult-last-stand-energy-pays` | yes |
+
+The owner, 2026-12-25: Mind Bend is sometimes better than Phantom Dive, to push back, stall or chip an attacker that Knocks Out
+Dragapult ex easily (Mega Excadrill ex, Mega Rayquaza ex) when Phantom Dive doesn't Knock it Out. Against a Fezandipiti ex that
+snipes the Bench, Boss's Orders on Mega Excadrill ex and Mind Bend buys time, but with Phantom Dive ready, dive into Fezandipiti ex.
+
+| Misplay (seed, turn) | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Mind Bend with a ready Dragapult ex benched and nothing to stall (Mega Rayquaza 8005 turn 8 and 8042 turn 11, N Zoroark 8013 turn 10): 3 of 240 games | `keyAttack.overSecondary`, `keyOverSecondary` in `moves.ts` | `dragapult-dive-over-mind-bend`, `dragapult.test.ts` | yes |
+
+The Boss's Orders tactic was there already (`gustOffSniper`). In 60 games against Mega Excadrill and 60 against Mega Rayquaza the
+bot held Boss's Orders for it on 4 turns: it played it on 3 and Crispin on the other.
 
 Suspected and dropped: gusts that take no Prize (the owner's stall rule), a dead card burnt before a shuffle (harmless), a second
 Darkness by hand on an Active Munkidori (kept on purpose, `shared-switches.md`).

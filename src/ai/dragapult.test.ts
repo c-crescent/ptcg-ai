@@ -977,6 +977,22 @@ describe('Dragapult: game 814125276 (Garchomp, turns 11 and 13)', () => {
     const plan = planFor(state, 'bot')!;
     expect(wantedSwap(state, 'bot', plan)).toBeNull();
   });
+  it('Phantom Dive over Mind Bend, unless their Active Knocks Dragapult ex Out and survives it (the user)', () => {
+    const swap = (target: string, energy: string[], damage = 0) => {
+      const state = game(
+        mon('Munkidori', [DARKNESS, PSYCHIC]),
+        [mon('Budew'), mon('Dragapult ex', [FIRE, PSYCHIC])],
+        [],
+        [],
+      );
+      state.players.player.active = { ...mon(target, energy), damageCounters: damage / 10 };
+      return wantedSwap(state, 'bot', planFor(state, 'bot')!);
+    };
+    const metal = (count: number) => Array(count).fill(named('Metal Energy'));
+    expect(swap('Fezandipiti ex', metal(3))).toBe(1);
+    expect(swap('Mega Excadrill ex', metal(5))).toBeNull();
+    expect(swap('Mega Excadrill ex', metal(5), 140)).toBe(1);
+  });
   it('Drakloak from the hand evolves the Active Dreepy that holds the Energy, not a Benched one (game 3177510966)', () => {
     const state = game(
       mon('Dreepy', [PSYCHIC, FIRE]),

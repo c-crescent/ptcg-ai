@@ -111,6 +111,9 @@ export const dragapult: DeckStrategy = {
     // Tuning vs Alakazam: Dragapult ex evolved in front for a Jet Headbutt and fell to Powerful Hand (2 Prizes for 1).
     noExposeTo: ['Alakazam', 'Kadabra'],
     spread: 6,
+    // The user (2026-12-25): Phantom Dive over Mind Bend, but Mind Bend stalls or chips an attacker that can Knock Out
+    // Dragapult ex easily (Mega Excadrill ex, Mega Rayquaza ex) and that Phantom Dive doesn't Knock Out.
+    overSecondary: true,
     // (Walls in front while no Dragapult ex can attack: neutral as a promotion rule, -3.3 with the retreat
     // restriction; not used. See docs/ai/dragapult-tuning.md.) What a key attack also brings for this deck (see
     // bot.ts and plan.ts): Dreepy and Drakloak are promoted last, an unready Dragapult ex out of Knock Out range
