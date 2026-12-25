@@ -28,3 +28,8 @@ first move that differs. The starred ideas were not run on their own, so these o
 | `promoteEvolving` (existing switch) | 0.0 ± 0.0, 5 plays | not run | not run | no |
 | Spare Basics in hand don't count as filling the Bench when a search looks for a board piece | -0.7 ± 0.8 | not run | not run | no |
 | Meowth ex stays off the Bench against Fighting attackers (Weakness, 2 Prizes) | mirror only: +1.8 ± 2.1 | no play changed | not run | open: too little to tell |
+
+## Open, from the check of every deck (2026-12-25)
+
+- A Mega Lucario ex that would lose the game now steps back for a 1-Prize attacker with the same Knock Out, but before the turn's free
+  searches: it paid 2 Energy, then Secret Box found an Air Balloon (check seed 1000, game 17, turn of move 90). No loss in 19 playouts.

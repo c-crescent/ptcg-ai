@@ -188,8 +188,18 @@ export function finderStep(
 
 /** The retreat for `gainsPoison` alone, into the finder when it is there, else Pecharunt ex, else anyone. */
 function poisonStep(state: GameState, me: PlayerId): Action | null {
-  const { active, bench } = state.players[me];
+  const { active, bench, hand } = state.players[me];
   if (!active || !hasEnergyToAttack(state, active)) return null;
+  // (Not short of Hungry Jaws' Energy with a Poke Pad or a Toxtricity still to play: out first, it came back up before Sinister
+  // Surge could charge it on the Bench, or before the Tatsugiri was there to step into. Mega Lucario seeds 1019, turn 8,
+  // and 1018, turn 3.)
+  const short = active.card.attacks?.some((attack) => attack.cost.length > active.energyCards.length);
+  const toPlay = hand.some(
+    (id) =>
+      CARD_DB[id].name === 'Poké Pad' ||
+      (hasSurge(id) && bench.some((_, i) => canEvolve(state, me, id, i))),
+  );
+  if (short && toPlay) return null;
   const before = bestLine(state, me);
   if (before?.wins) return null;
   const rank = (p: PokemonInPlay) =>
@@ -205,6 +215,9 @@ function poisonStep(state: GameState, me: PlayerId): Action | null {
   if (before && worth(inFront, me) < worth(state, me)) return null;
   return because('out and back up Poisoned (poisonStep)', retreat);
 }
+
+/** The card has Sinister Surge (Toxtricity). */
+const hasSurge = (id: string) => !!CARD_DB[id].abilities?.some((a) => a.name === 'Sinister Surge');
 
 /** What the Poison does by the opponent's next turn. */
 const POISON = 10;
@@ -241,9 +254,8 @@ export function chargeFirst(state: GameState, me: PlayerId, next: Action): Actio
         abilityIndex,
       } as Action);
   }
-  const surges = (id: string) => !!CARD_DB[id].abilities?.some((a) => a.name === 'Sinister Surge');
   const evolves = (at: GameState, id: string) => bench.findIndex((_, i) => canEvolve(at, me, id, i));
-  const held = hand.find(surges);
+  const held = hand.find(hasSurge);
   if (held) {
     const target = evolves(state, held);
     return target < 0
@@ -256,7 +268,7 @@ export function chargeFirst(state: GameState, me: PlayerId, next: Action): Actio
         } as Action);
   }
   // (Poke Pad takes the first Toxtricity, and a Tatsugiri before it.)
-  const wanted = deck.find(surges);
+  const wanted = deck.find(hasSurge);
   const pad = hand.find((id) => CARD_DB[id].name === 'Poké Pad');
   const names = [active, ...bench].map((p) => p?.card.name);
   if (!wanted || !pad || !names.includes('Tatsugiri') || names.includes('Toxtricity')) return null;

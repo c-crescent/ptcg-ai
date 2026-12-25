@@ -113,6 +113,9 @@ Excadrill 52 → 51 (-1.0 ± 1.0, 100). Rocket's Honchkrow, against row 4 above:
 
 ## Still open
 
+- Ultra Ball discards the turn's only draw Supporter (Judge, Iris's Fighting Spirit) in check games 3, 13 and 19 (seed 1000, 2026-12-25). Keeping
+  them without Lillie's in hand measured +0.2 ± 0.7 before. For this deck's own review.
+
 - Alakazam Dudunsparce, Dragapult and Mega Lopunny. The losses are mostly Active Ogerpon ex Knocked Out one a turn before the
   Stage 2s are out.
 - Against Dragapult, 6 to 8 of 40 games had no attack before the bot's 4th turn.

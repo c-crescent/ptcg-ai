@@ -567,9 +567,11 @@ export function scanGame(
             fresh: fresh.map((x) => x.instanceId),
           };
       }
-      if (!played?.won) {
+      // (A deck that attacks from its discard pile pays on purpose: Dhelmise's Ultra Ball before Poké Pad.)
+      if (!played?.won && !planFor(state, p)?.sneak) {
         for (const entry of free) flag('paidForFree', entry.move, p, entry.detail);
-        if (!state.turnFlags.supporterPlayed)
+        // (Not when the turn took 2 Prizes or more: the search found the attacker for it.)
+        if (!state.turnFlags.supporterPlayed && (played?.prizes ?? 0) < 2)
           for (const entry of supporters) flag('supporterPaid', entry.move, p, entry.detail);
       }
       if (!state.turnFlags.energyAttached) {

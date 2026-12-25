@@ -99,3 +99,8 @@ Box play Ogerpon, but neither was measured.
 Still open: Boss's Orders takes a fresh Ethan's Cyndaquil rather than a Quilava with Fire Energy about to evolve
 (Typhlosion games 10 and 32); Night Stretcher played for a Grass took an Ogerpon (Lopunny game 20, turn 7); Items stay in
 hand under Resentful Refrain (Lopunny game 21); about a quarter of the turns start with no Supporter in hand.
+
+## Open, from the check of every deck (2026-12-25)
+
+- Ultra Ball discards Judge, the only Supporter, and keeps Mega Venusaur ex (check seed 1000, game 13, turn 4). Paying Mega Venusaur ex
+  instead: +15.0 ± 7.1 points in 120 playouts. For this deck's own review.

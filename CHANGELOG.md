@@ -88,6 +88,8 @@ What's new in each version of the game. Newest changes are at the top.
   could have used that turn. It also cuts down a big Alakazam hand with Unfair Stamp or Judge, and wastes less Energy.
 - **Ethan's Typhlosion.** The bot finds its Energy sooner, draws with Fezandipiti ex after each Knock Out, and no longer benches
   it when it would hand you your last 2 Prizes while something safer can fill the Bench.
+- **Mega Sharpedo.** The bot readies its attacker before bringing it up, uses the Poison to power up the next Hungry Jaws, and
+  lets Toxtricity take a Knock Out when losing Mega Sharpedo ex would lose the game.
 - **Rocket's Honchkrow.** The bot goes and gets a Honchkrow with Team Rocket's Petrel and Poké Pad when it can attack that same
   turn, draws with Ariana before it switches with Giovanni, and no longer throws away the Supporters its attack needs.
 - **Slowking.** The bot finds more of the turns where it can put a Pokémon on top of its deck and copy its attack for Prizes,

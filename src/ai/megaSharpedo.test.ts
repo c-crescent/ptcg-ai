@@ -302,4 +302,14 @@ describe('Mega Sharpedo', () => {
     );
     expect(move(now)).toMatchObject({ type: 'UseAbility', target: 'active' });
   });
+
+  it('steps out for the Poison only after Poké Pad when Hungry Jaws lacks an Energy', () => {
+    const { moves } = play(
+      game(mon(SHARPEDO, 1), [mon('Toxel'), mon(PECHARUNT)], ['Poké Pad'], { theirs: mon('Solrock') }),
+    );
+    const order = types(moves);
+    expect(order).toContain('Retreat');
+    expect(order.indexOf('UseTrainer')).toBeLessThan(order.indexOf('Retreat'));
+    expect(moves.at(-1)).toMatchObject({ type: 'Attack', attackIndex: 1 });
+  });
 });

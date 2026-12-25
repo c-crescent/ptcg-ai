@@ -436,3 +436,8 @@ Left open, a judgement or not looked into:
 - Ultra Ball held on a turn with nothing else to do (Mega Lucario 5 T6).
 - Surfer held at 5 or more cards although Academy at Night could thin the hand (Mega Lucario 7 T6 and T8).
 - An idle Ciphermaniac's put Slowking and Lillie's on top, not a copy target (Hydrapple 7 T4). Why `setupPlan` didn't fire wasn't checked.
+
+## Open, from the check of every deck (2026-12-25)
+
+- A second Ultra Ball paid with Supporters although Codebreaking in hand would have stacked the Metagross (check seed 1000, game 9, turn 6,
+  move 78): +2 ± 4 points in playouts.

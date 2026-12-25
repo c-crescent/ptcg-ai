@@ -141,6 +141,8 @@ cb4016b, except the last row's second puzzle, which guards a misplay the first v
 | Ultra Ball for a Munkidori the Poké Pad in hand finds; the Pad is then shuffled away | `freeBeforePaid` in `bot.ts` (every deck) | `sharp-pad-before-ball`, check `paidForFree` | yes |
 | Poké Pad discarded to an Ultra Ball for Toxel, or taking a second Toxtricity with no Toxel | Poké Pad takes a Toxel when there is none | `sharp-pad-takes-toxel` | yes |
 | Sinister Surge's 2 counters on the damaged Sharpedo about to come up, into Mega Brave's reach, or on a Carvanha they finish off | `paidByHand` and room for the Poison in `surgeTarget` | `sharp-surge-spares-the-hit-one`, `sharp-surge-not-on-spent-carvanha` | yes |
+| Search Supporter first also with a draw Supporter in hand (94d9849): Dawn or Petrel took the turn from Lillie's Determination or Judge | -12 ± 3 and -14 ± 5 points in playouts (Mega Venusaur, check games 12 and 8), -12 ± 4 (Mega Sharpedo 1), -53 ± 10 (Dragapult 3) | `venu-lillies-not-dawn-before-ball` | no: only without one |
+| Out and back Poisoned before Poké Pad and Toxtricity, with 1 Energy on Sharpedo (94d9849, check games 18 and 19) | Hungry Jaws' second Energy could no longer come from Sinister Surge; now it waits for them | a test | no |
 | `freeBeforePaid` also when the free search is only among the Ultra Ball's cost | It discarded a Darkness Energy instead (Hydrapple Meganium 1 turn 6, Dragapult 2 turn 3) | none | no |
 | The gust's target read with Boss's Orders back in the hand | It counts on a gust already spent: Applin instead of the evolved Dipplin (Festival Lead 1 turn 6) | none | no |
 
@@ -150,6 +152,11 @@ Watchtower after Chains under Festival Grounds (no harm seen); Adrena-Brain's 30
 another Prize (Mega Lucario 4 turn 9: leaves Sharpedo at 120 with a Hariyama to promote); a third Energy from Sinister Surge on a paid,
 undamaged Sharpedo (it primes Hungry Jaws). Judgement, not changed: the early Sharpedo exposed to Festival Lead (0 turn 3), Judge over
 Petrel (Mega Lucario 0 turn 3), Judge left with a poor hand (Hydrapple Meganium 5 turn 6), 1 Prize from a charged Riolu while Mega Lucario ex stays.
+
+Checked on every deck with a plan (380 games against Mega Lucario, 6af4e71 to 94d9849): 52 games changed, 6 of them worse, 5 unsure; five
+of the six came from the two rules in the table above. After the correction all games were played again: 9 changed, all read, none worse. One worse turn is left (game 3,
+turn 4): Petrel, first in the Trainer order, takes a Lillie's Determination it can't play, and the Judge pays for Ultra Ball (-30 ± 6). See
+the open question for the owner; the wider rule was rejected (above).
 
 ## Known weak spots
 

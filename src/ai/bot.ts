@@ -4634,12 +4634,21 @@ function pickAction(state: GameState, me: PlayerId): Action {
       cardId: freeSearch,
     } as Action);
   // The search Supporter that would pay for an Ultra Ball goes first: Team Rocket's Petrel, just found, was discarded for a
-  // Pecharunt ex, and the turn had no Supporter (Mega Sharpedo vs Mega Lucario seed 130005, turn 4).
+  // Pecharunt ex, and the turn had no Supporter (Mega Sharpedo vs Mega Lucario seed 130005, turn 4). (Not with a draw
+  // Supporter in hand: Dawn took the place of Lillie's Determination, -12 points in playouts, Mega Venusaur vs Mega
+  // Lucario seeds 1008 and 1012; Petrel took a Lillie's it couldn't play and the Judge paid, -12, Mega Sharpedo seed 1001.)
   const finds =
     trainer && CARD_DB[trainer].name in DISCARD_COST
       ? spendable.find((id) => CARD_DB[id].subtypes?.includes('Supporter'))
       : undefined;
-  if (finds && purposesOf(finds).includes('search') && costOf(state, me, trainer).includes(finds))
+  const draws = state.players[me].hand.some(
+    (id) =>
+      id !== finds &&
+      !!CARD_DB[id].subtypes?.includes('Supporter') &&
+      purposesOf(id).some((x) => x === 'draw' || x === 'shuffleDraw') &&
+      canPlayTrainer(state, me, id),
+  );
+  if (finds && !draws && purposesOf(finds).includes('search') && costOf(state, me, trainer).includes(finds))
     return because('the Supporter before the search it would pay for', {
       type: 'UseTrainer',
       player: me,
