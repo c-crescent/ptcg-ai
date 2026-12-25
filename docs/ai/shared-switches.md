@@ -131,8 +131,9 @@ Shared rules from `mega-lucario.md`, "Misplay review". Win rate not measured.
 | A Stadium or Switch the bot wouldn't play is no reason to play a search (`usableNow`) | Secret Box held in 2 of 24 games | yes |
 | The Energy hurried for a retreat waits for free searches unless it goes on the Active | 1 of 24 games | yes |
 | The same, without playing that search at once, or for a search that can't find Energy | 5 changed turns worse in the every-deck check: the Energy went on Fezandipiti ex with Buddy-Buddy Poffin in hand, and Poké Pad was shuffled away (-20.6 ± 5.2 points on a Crustle turn, -42 ± 12 on a Mega Excadrill one). The search is now played first, and only one that finds Energy waits for it | no |
+| The cost of removing the Energy search before boosts | On a 1-Prize Knock Out by Solrock, Premium Power Pro goes where Fighting Gong, the evolution and Aura Jab would do (N Zoroark game 6, turn 4: -3.3 ± 1.7) | yes: small, accepted |
 | The Energy ahead of a shuffle also when the Active takes the Knock Out already | Fighting Gong left Lunatone in the deck for a Mega Brave it didn't use (-4.2 ± 2.5) | no |
 | Secret Box held when it finds only another search, also with an empty Bench | A lone Genesect ended turn 1 on Secret Box and Ultra Ball (-27.6 ± 5.7); an empty Bench is now the exception (`searchForLater`) | no |
-| Lunar Cycle keeps the only Energy when it pays for a bigger attack without a Knock Out | -9.2 ± 3.5 points on a Starmie Froslass turn, -21 ± 10 on a Dragapult one | no |
+| Lunar Cycle keeps the only Energy when it pays for a bigger attack without a Knock Out | -9.2 ± 3.5 points on a Starmie Froslass turn, level on a Dragapult one (-4 ± 8) | no |
 
 New checks in `misplays.ts`: `lockedForNothing` and `uncurtained`.

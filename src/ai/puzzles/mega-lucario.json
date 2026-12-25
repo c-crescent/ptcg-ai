@@ -1521,5 +1521,69 @@
     {"type":"UseTrainer","player":"player","cardId":"BRS-132"},
     {"type":"ResolveChoice","player":"player","picks":[0]}
   ]
+},
+{
+  "id": "lucario-gong-energy-not-spare-makuhita",
+  "note": "Solrock has its Knock Out: Fighting Gong still takes the turn's Energy for the Benched Mega Lucario ex, not a Makuhita the board has no place for",
+  "deck": "Mega Lucario",
+  "seed": 1009,
+  "decks": {
+    "player": "Mega Lucario",
+    "bot": "Mega Lucario"
+  },
+  "scope": "move",
+  "expect": {
+    "type": "ResolveSearch",
+    "took": [
+      "Fighting Energy"
+    ]
+  },
+  "added": "2026-12-25",
+  "source": "c-ml game 9 move 43",
+  "moves": [
+    {"type":"ChooseFirst","player":"bot","first":"bot"},
+    {"type":"SetActive","player":"player","cardId":"MEG-75"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"DRI-10"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[22]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-75"},
+    {"type":"AttachEnergy","player":"bot","cardId":"SVE-6","target":0},
+    {"type":"UseTrainer","player":"bot","cardId":"SVI-196"},
+    {"type":"ResolveChoice","player":"bot","picks":[0,3]},
+    {"type":"ResolveSearch","player":"bot","picks":[27]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-74"},
+    {"type":"UseAbility","player":"bot","target":1,"abilityIndex":0},
+    {"type":"EndTurn","player":"bot"},
+    {"type":"AttachTool","player":"player","cardId":"BLK-79","target":"active"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-74"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-76"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-76"},
+    {"type":"UseTrainer","player":"player","cardId":"MEG-116"},
+    {"type":"ResolveSearch","player":"player","picks":[16]},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-72"},
+    {"type":"AttachEnergy","player":"player","cardId":"SVE-6","target":1},
+    {"type":"EndTurn","player":"player"},
+    {"type":"AttachTool","player":"bot","cardId":"BLK-79","target":"active"},
+    {"type":"Retreat","player":"bot","benchIndex":0},
+    {"type":"UseTrainer","player":"bot","cardId":"MEG-124"},
+    {"type":"UseTrainer","player":"bot","cardId":"MEG-124"},
+    {"type":"UseAbility","player":"bot","target":0,"abilityIndex":0},
+    {"type":"UseTrainer","player":"bot","cardId":"MEG-119"},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[23]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-76"},
+    {"type":"AttachEnergy","player":"bot","cardId":"SVE-6","target":2},
+    {"type":"Attack","player":"bot","attackIndex":0},
+    {"type":"Promote","player":"player","benchIndex":1},
+    {"type":"AttachTool","player":"player","cardId":"BLK-79","target":2},
+    {"type":"Attack","player":"player","attackIndex":0},
+    {"type":"UseTrainer","player":"bot","cardId":"MEG-124"},
+    {"type":"Evolve","player":"bot","cardId":"MEG-77","target":2},
+    {"type":"UseAbility","player":"bot","target":0,"abilityIndex":0},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-76"},
+    {"type":"UseTrainer","player":"bot","cardId":"MEG-116"}
+  ]
 }
 ]

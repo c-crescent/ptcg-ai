@@ -1033,7 +1033,7 @@ export function chooseSearchAction(
     if (!plan) return false;
     if (CARD_DB[cardId].supertype === 'Energy') return arms(cardId);
     if (CARD_DB[cardId].supertype !== 'Pokemon') return false;
-    if (waitsForEnergy && !armed && score(cardId) >= 300) return false;
+    if (waitsForEnergy && score(cardId) >= 300) return false;
     if (!now.has(cardId)) now.set(cardId, playableFromDeck(state, me, plan, cardId));
     return now.get(cardId)!;
   };
@@ -2661,8 +2661,11 @@ function searchForLater(state: GameState, me: PlayerId, plan: DeckStrategy | nul
     // (But with an empty Bench it is, even for the one it was paid with: Secret Box, then Ultra Ball for Solrock. A lone
     // Genesect ended the turn on both. Mega Lucario mirror, seed 1014, turn 1.)
     const lone = state.players[me].bench.length === 0;
-    if (lone && after.players[me].hand.some((c) => searches(c) && usableNow(after, me, plan, c)))
-      return false;
+    const findsBasic = (c: string) =>
+      searches(c) &&
+      usableNow(after, me, plan, c) &&
+      after.players[me].deck.some((d) => isBasicPokemon(CARD_DB[d]) && canFetch(c, d));
+    if (lone && after.players[me].hand.some(findsBasic)) return false;
     return (
       !benched &&
       !evolved &&
