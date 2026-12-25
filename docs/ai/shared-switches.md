@@ -276,3 +276,13 @@ In 40 games of Mega Lucario (seed 150000, Alakazam Dudunsparce and N Zoroark) it
 | Against Alakazam with 7 or more cards in hand, Judge before Lillie's Determination | the tie above | yes, puzzle `lucario-judge-into-powerful-hand` |
 | Against any deck with 10 or more cards in hand, Judge just before Lillie's Determination, played or searched for. A deck's own `only` rule for Judge still holds (N Zoroark and Mega Sharpedo keep theirs) | wider than the rule it replaces, narrower than the "first at 6" rejected for Basic Box and Mega Sharpedo | yes, owner rule |
 | Judge a little ahead of whatever ranks with Lillie's | Every-deck check of 0ed9728, 18 of 380 games changed: it also passed Cyrano, which Mega Rayquaza's plan wants first (seed 1013, turn 10), and Secret Box took Judge for next turn with the Supporter played (Mega Lucario vs Crustle seed 1002, turn 2). Now only a tie-break against Lillie's, for this turn's Supporter | no |
+
+## From the Crustle review: a crash, a gust that leaves, two attacks a turn (2026-12-25)
+
+| Change | Result | Kept |
+|---|---|---|
+| Two decks whose plans ask for each other's main attackers no longer ask in circles (`mainAttackers`, conditions.ts) | Mega Lopunny against Mega Lopunny crashed on the first plan it read (`RangeError`), since `main` came with the Mega Sharpedo review. No other pair did. `src/ai/megaLopunny.test.ts` finds a plan for every pair | yes |
+| Boss's Orders to stall doesn't bring up a Pokémon that leaves by itself (`leavesByItself` in `stallGust`: Run Away Draw, Teleporter, unless their Abilities are off) | Three decks did against Mega Lopunny in 144 games (check `gustedLeaver`). Mega Lucario now takes Fan Rotom, Cynthia's Garchomp keeps the card (`luc-no-stall-gust-on-dudunsparce`, `garch-no-stall-gust-on-dudunsparce`) | yes |
+
+Open, not built: `threatTo` counts one of the two attacks a Festival Lead Pokémon makes with Festival Grounds in play. Only Crustle's `wall.ts`
+doubles it. It would change every deck against Festival Lead, so it needs a measured switch.
