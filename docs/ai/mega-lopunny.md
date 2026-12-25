@@ -20,9 +20,9 @@ Measured vs Dragapult: see "Game-by-game fixes" below.
 ## Pokémon
 - Starting Active: Dunsparce, Fan Rotom, Abra, Psyduck, Snorunt, Buneary. ⚠️ Selectors go by name, so the bot can't prefer the TEF Dunsparce (retreat 0) over JTG.
 - Fan Call: 1 Buneary + 2 Dunsparce. ✅ search `from: ['Fan Call']`
-- Fan Call goes first: a held Fan Rotom is benched on the first turn (`needs.ts`), and with none in play Poffin takes it, unless Watchtower is up with no Battle Cage to replace it. ✅
-- Dudunsparce ex only against 3+ opposing ex in play. ⚠️ `evolve` priority + `holdBenchEvolution` (Bench only: an Active Dunsparce can still become the ex)
-- Run Away Draw: as the Lopunny pivot (`pivotStep`), or when the hand is short (setting up or no attack). Keep one Dudunsparce in play, unless nothing can attack, and never draw down to a lone Pokémon. Not with 8 or fewer cards in the deck, unless the pivot takes a Prize. ✅ "Hand short" is approximated as `settingUp` or `canAttack: false`
+- Fan Call goes first: a held Fan Rotom is benched on the first turn (`needs.ts`), and with none in play Poffin, Poké Pad or Ultra Ball takes it, unless Watchtower is up with no Battle Cage to replace it. After the first turn it is no longer searched or benched for Fan Call. ✅
+- Dudunsparce ex only against 3+ opposing ex in play. ⚠️ `evolve` priority + `holdBenchEvolution` (Active too, since 2026-12-25). From Hilda and Ultra Ball it is the last choice while they have 2 or fewer ex
+- Run Away Draw: as the Lopunny pivot (`pivotStep`), or when the hand is short (setting up or no attack). Keep one Dudunsparce in play, unless nothing can attack, and never draw down to a lone Pokémon. Not with 8 or fewer cards in the deck, unless the pivot takes a Prize. It waits for a Lillie's Determination about to be played, as the pivot does unless a gust is in hand. ✅ "Hand short" is approximated as `settingUp` or `canAttack: false`
 - Psyduck: benched only against self-KO Abilities (Dusclops, Dusknoir, Magneton). Otherwise it's discard fodder. ✅ benchOnly + discard
 - Abra: Teleporter pivot. ⚠️ the general bot already uses Teleporter for a wanted swap (`planRetreat`). There's no rule for when to bench Abra
 
@@ -38,7 +38,7 @@ Measured vs Dragapult: see "Game-by-game fixes" below.
 - Ultra Ball: a Mega, then Dudunsparce. Discard Psyduck when Damp does nothing, then Lillie's/Lucian once set up. ✅ search + discard
 - Lucian: into an opposing hand of 6+, as a dead-hand fix (setting up with ≤ 2 other cards), or when the opponent holds ≤ 2 cards and an Active Froslass with [W] would hit for 150/300 after it. ✅ use rule. The coin flip isn't weighed
 - Wally's Compassion: a Mega with 150+ damage. ✅ use rule
-- Battle Cage: against Bench counters, over Team Rocket's Watchtower, or for Fan Rotom's Assault Landing when it Knocks Out (`lineUses`). ✅ use rule
+- Battle Cage: against Bench counters, over Team Rocket's Watchtower, for Fan Rotom's Assault Landing when it Knocks Out (`lineUses`), or over Risky Ruins or Jamming Tower before Basics are benched. ✅ use rule
 - Boss's Orders: Knock Outs on ex, and also on setup pieces for 1 Prize (Dreepy, Drakloak, Riolu, Beldum, Metang, Drilbur, Abra, Kadabra). ⚠️ `target` priority. Whether the KO search takes a 1-Prize gust isn't checked
 
 ## First games read (2026-12-08, 40 games)
@@ -76,3 +76,43 @@ Later fixes, each too small to measure alone:
 - A cheaper attacker (Fan Rotom) that already Knocks Out stays; Lopunny's preference is between Megas.
 - Run Away Draw outside the pivot needs 3 Pokémon in play, so one never stands alone.
 - Air Balloon goes on the Active before a pivot that would pay Energy to retreat (`lopunny-balloon-before-pivot`, 2026-12-25).
+
+## Misplay review (2026-12-25)
+
+32 games (seed 190000, 8 each: Mega Lucario, Dragapult, Starmie Froslass, Mega Excadrill), all read, all replayed after the fixes with the
+turns that changed read. Then 20 games of every deck with a plan against Mega Lucario (seed 1000), before and after. Look-ahead off.
+Win rate not measured: these are clear mistakes. Puzzle names start with `lopunny-`.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Against Fighting decks Mega Froslass ex paid its only Water to retreat, and the attacker was gone | `pivot.ts` | `froslass-keeps-water` | yes |
+| The promotion after Run Away Draw didn't count the turn's Energy | `pivot.ts` | `promotion-counts-energy` | yes |
+| Turn 1: Poké Pad and Ultra Ball left Fan Rotom, so no Fan Call | `FIRST_ROTOM` in the plan | `first-turn-fan-rotom` | yes |
+| Fan Rotom searched or benched once Fan Call was over | the plan's search lists | `no-late-fan-rotom` | yes |
+| The Energy was attached before Run Away Draw, with nothing able to attack | the plan | `draw-before-energy` | yes |
+| An Active Dudunsparce stayed in front of a charged Mega Froslass ex | `pivotStep` | `dudunsparce-makes-way` | yes |
+| The Active Dunsparce became Dudunsparce ex against fewer than 3 ex, and lost the way out | `holdBenchEvolution` | `active-stays-dunsparce` | yes |
+| Hilda (or Pokégear 3.0 for her) left in hand when what she finds takes a Knock Out | `hildaViews`, `gearSearch` | `hilda-for-the-knock-out` | yes |
+| The Active evolved into a 3-Prize Mega that falls for their last Prizes | `handsOverByEvolving` | `no-mega-into-the-loss`, check `evolvedIntoLoss` | yes |
+| A Pokémon was promoted whose fall loses the game, with another one there | `losesInFront` | `no-losing-promotion` | yes |
+| A damaged Mega took a Knock Out and fell, with Wally's Compassion in hand (healed, it takes the same Knock Out) | `wallyKeepsKnockOut` | `heals-and-still-knocks-out`, check `healHeld` | yes |
+| Buddy-Buddy Poffin paid to Ultra Ball with an empty Bench | a free search Item before the card it would pay for (every deck) | `poffin-before-ultra-ball`, check `freeSearchPaid` | yes |
+| The Active Dunsparce didn't evolve before Lillie's Determination shuffled Dudunsparce away | `holdActiveForSwap` | `active-dunsparce-evolves` | yes |
+| Basics benched into Risky Ruins with Battle Cage in hand | the plan's Battle Cage rule | `cage-over-risky-ruins`, check `ruinedBench` | yes |
+| Run Away Draw's 3 cards shuffled away by Lillie's Determination, also as the pivot | `drawsOnly`, `handToGo`, `pivotNeeds` | `lillies-before-run-away-draw`, `pivot-after-lillies`, check `drawShuffled` | yes |
+| Ultra Ball took a Dudunsparce with no Dunsparce to evolve | the plan's search list | `no-spare-dudunsparce` | yes |
+| Hilda and Ultra Ball took Dudunsparce ex against 2 or fewer ex | `EX_LAST` in the plan | | yes |
+| The first version of the pivot's wait also waited with Boss's Orders in hand, and missed a 2-Prize Knock Out | not with a gust in hand | `gust-after-pivot` | yes |
+| The first version of Run Away Draw's wait also waited for Lucian | only for Lillie's Determination (`handToGo`) | | no |
+
+The Battle Cage rule isn't Slowking's rejected Stadium rule: it plays the Cage only right before Basics are benched, and the Cage stops
+Bench counters as well.
+
+Not misplays: Run Away Draw unused under Team Rocket's Watchtower; a hand kept under Item lock; Mist Energy on a Dunsparce that attacks
+the same turn; a retreat that wins the game anyway. `paidSwap` flags Mega Froslass ex making way for Mega Lopunny ex when both take the
+same Knock Out: an owner rule.
+
+Still open, with the owner: Mega Froslass ex paying its only Energy for that swap; Wally's Compassion below 150 damage when it saves an
+attacker (check game 19, turn 10: 130 damage, the owner's rule asks for 150); Run Away Draw of the only Dudunsparce with an attack to make;
+playing the hand down before Resentful Refrain; evolving a Benched Snorunt at their last 2 or 3 Prizes; Pokégear 3.0 paid to Ultra Ball;
+Mega Lopunny ex up for 230 without a Knock Out against Mega Lucario.

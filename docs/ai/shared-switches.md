@@ -148,3 +148,20 @@ New checks in `misplays.ts`: `lockedForNothing` and `uncurtained`.
 | A lone Active evolves to survive the last Prize rather than bench a Basic (`savesTheGame`) | 1 of 32 games | yes |
 
 New checks in `misplays.ts`: `danceLeft` and `slowPromotion`.
+
+## From the Mega Lopunny review: draws before a shuffle, free searches, healing (2026-12-25)
+
+Details in `mega-lopunny.md`. 380 games on every deck with a plan against Mega Lucario (seed 1000), before and after: 52 games changed, then
+17 by the corrections. The first changed turn of each was read. Win rate not measured.
+
+| Change | Result | Kept |
+|---|---|---|
+| Run Away Draw waits for a planned Lillie's Determination too (`drawsOnly`), but not for Lucian or Judge (`handToGo`) | Waiting for Lucian was worse: the 3 cards may be the Supporter to play instead | yes |
+| Flip the Script and Run Errand also wait for a planned Unfair Stamp | 8 games changed (Hydrapple Meganium, Basic Box, Dragapult, Mega Sharpedo), none worse | yes |
+| A free search Item is played before any card it would pay for, not only before the first Ultra Ball or Secret Box of the Trainer order | Mega Lucario plays Fighting Gong, Dragapult Poké Pad and Poffin before Ultra Ball | yes |
+| Wally's Compassion first when the healed Active takes the same Knock Out and would otherwise fall (`wallyKeepsKnockOut`) | Not where the plan's own rule for the card forbids it | yes |
+| Between promotions, not the one whose fall loses the game (`losesInFront`) | Mega Venusaur promotes the Mega that survives | yes |
+
+New checks in `misplays.ts`: `freeSearchPaid`, `ruinedBench`, `evolvedIntoLoss`, `healHeld`, `paidSwap`. Real cases left open:
+Starmie Froslass pays Buddy-Buddy Poffin to Ultra Ball inside a Knock Out line (check games 9 and 12), and Hydrapple Meganium flips before
+Lillie's Determination inside one (game 9, turn 8).
