@@ -23,14 +23,7 @@ import { threatNextTurn } from '../threat';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
 import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
 import { deadFind, evolvedAway } from './lostValue';
-import {
-  hardest,
-  lockedForNothing,
-  mutedAbility,
-  twinEnergy,
-  twinSupporter,
-  uncurtained,
-} from './idleMoves';
+import { hardest, lockedForNothing, mutedAbility, twinEnergy, twinSupporter, uncurtained } from './idleMoves';
 import { danceLeft, slowPromotion } from './idleTurns';
 import { aceSpecPaid, fetchMissed, lesserGust, nothingHeld } from './lesserPicks';
 import { evolvedIntoLoss, falls, freeSearchPaid, healHeld, ruinedBench } from './keptCosts';
@@ -155,8 +148,7 @@ export const KINDS = {
   },
   secondSupporter: {
     weight: 1,
-    about:
-      "an attack's search took a Supporter with a copy of it held or taken, while it could have taken another card",
+    about: "an attack's search took a Supporter with a copy of it held or taken, while it could have taken another card",
   },
   mutedAbility: {
     weight: 2,
@@ -174,8 +166,7 @@ export const KINDS = {
   },
   danceLeft: {
     weight: 1,
-    about:
-      'ended the turn with a Teal Dance to use and a Grass for it, in hand or found by a card in hand that costs nothing',
+    about: 'ended the turn with a Teal Dance to use and a Grass for it, in hand or found by a card in hand that costs nothing',
   },
   slowPromotion: {
     weight: 3,
@@ -199,13 +190,11 @@ export const KINDS = {
   },
   freeSearchPaid: {
     weight: 2,
-    about:
-      'discarded a free Item that benches Pokemon (Buddy-Buddy Poffin) as a cost, with 3 places free on the Bench and another card left to pay with',
+    about: 'discarded a free Item that benches Pokemon (Buddy-Buddy Poffin) as a cost, with 3 Bench places free and another card left to pay with',
   },
   ruinedBench: {
     weight: 2,
-    about:
-      "benched a Basic into Risky Ruins' damage counters with another Stadium in hand to play first",
+    about: "benched a Basic into Risky Ruins' damage counters with another Stadium in hand to play first",
   },
   evolvedIntoLoss: {
     weight: 3,
@@ -584,14 +573,7 @@ export function scanGame(
       const detail = slowPromotion(state, p, action.benchIndex);
       if (detail)
         slow = {
-          flag: {
-            kind: 'slowPromotion',
-            move: m,
-            turnStart,
-            turn: state.turnNumber,
-            player: p,
-            detail,
-          },
+          flag: { kind: 'slowPromotion', move: m, turnStart, turn: state.turnNumber, player: p, detail },
           prizes: prizesTaken(state, p),
         };
     }
@@ -614,8 +596,7 @@ export function scanGame(
       const out = armedOut as { move: number; name: string; damage: number; prizes: number } | null;
       if (out && prizesTaken(state, p) + (played?.prizes ?? 0) === out.prizes && !played?.won) {
         const does = action.type === 'Attack' ? hardest(state, p) : 0;
-        if (does < out.damage)
-          flag('readiedThenLeft', out.move, p, `${out.name} for ${out.damage}, then ${does}`);
+        if (does < out.damage) flag('readiedThenLeft', out.move, p, `${out.name} for ${out.damage}, then ${does}`);
       }
       const best = attacks.reduce<(typeof attacks)[number] | null>(
         (a, b) => (!a || b.prizes > a.prizes || (b.won && !a.won) ? b : a),
@@ -631,12 +612,7 @@ export function scanGame(
         flag('paidSwap', paidFor.move, p, `${paidFor.name} took ${paidFor.prizes} itself`);
       const grown = risky as { move: number; name: string } | null;
       const front = state.players[p].active;
-      if (
-        grown &&
-        action.type === 'EndTurn' &&
-        front?.card.name === grown.name &&
-        falls(state, p, front)
-      )
+      if (grown && action.type === 'EndTurn' && front?.card.name === grown.name && falls(state, p, front))
         flag('evolvedIntoLoss', grown.move, p, grown.name);
       const heal = action.type === 'Attack' && !played?.won ? healHeld(state, p) : null;
       if (heal) {
@@ -644,8 +620,7 @@ export function scanGame(
         if (healed && healed.prizes >= (played?.prizes ?? 0) && healed.prizes > 0)
           flag('healHeld', m, p, `${front!.card.name}, ${front!.damageCounters * 10} damage`);
       }
-      const locked =
-        action.type === 'Attack' && !played?.won ? lockedForNothing(state, p, action) : null;
+      const locked = action.type === 'Attack' && !played?.won ? lockedForNothing(state, p, action) : null;
       if (locked) flag('lockedForNothing', m, p, locked);
       const dance = !played?.won && state.turnNumber > 1 ? danceLeft(state, p) : null;
       if (dance) flag('danceLeft', m, p, dance);
@@ -1063,8 +1038,7 @@ export function scanGame(
     if (mine && action.type === 'PlayBasicToBench' && mutedAbility(before, p, action.cardId))
       flag('mutedAbility', m, p, CARD_DB[action.cardId].name);
     // (Not Solar Transfer, which can go again: Mega Venusaur's checks.)
-    const moving =
-      before.pendingChoice?.handler === 'energySwitchTarget' ? before.pendingChoice : null;
+    const moving = before.pendingChoice?.handler === 'energySwitchTarget' ? before.pendingChoice : null;
     if (mine && action.type === 'ResolveChoice' && moving?.source === 'Energy Switch') {
       const twin = twinEnergy(before, state, p);
       if (twin) flag('twinEnergy', m, p, twin);
