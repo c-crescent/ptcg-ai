@@ -114,3 +114,38 @@ export function uselessFind(before: GameState, me: PlayerId, picks: number[]): s
   }
   return null;
 }
+
+// Checks found in the Crustle review (2026-12-25).
+
+/**
+ * Buddy-Buddy Poffin in hand and playable, with a Basic of 70 HP or less in the deck, while the only Pokemon in play falls to
+ * their next attack.
+ */
+export function poffinLeft(state: GameState, me: PlayerId): string | null {
+  const { active, bench, hand, deck } = state.players[me];
+  if (!active || bench.length > 0 || state.turnNumber < 2 || !falls(state, me, active)) return null;
+  // (Worth their last Prizes, it ends the game with or without a Bench.)
+  if (prizesOf(active) >= state.players[other(me)].prizes.length) return null;
+  const poffin = hand.find(
+    (id) => CARD_DB[id].name === 'Buddy-Buddy Poffin' && canPlayTrainer(state, me, id),
+  );
+  const body = deck.find((id) => {
+    const card = CARD_DB[id];
+    return card.supertype === 'Pokemon' && !card.evolvesFrom && (card.hp ?? 999) <= 70;
+  });
+  return poffin && body ? `${active.card.name} alone, ${CARD_DB[body].name} in the deck` : null;
+}
+
+/** Their Active, just brought up, shuffles itself away whenever its owner likes. */
+export function gustedLeaver(state: GameState, me: PlayerId): string | null {
+  const up = state.players[other(me)].active;
+  const ability = up?.card.abilities?.find((a) => ['Run Away Draw', 'Teleporter'].includes(a.name));
+  return up && ability ? `${up.card.name} (${ability.name})` : null;
+}
+
+/** A retreat for 2 or more Energy with a Switch there to play instead. */
+export const switchHeld = (before: GameState, me: PlayerId, paid: number): boolean =>
+  paid >= 2 &&
+  before.players[me].hand.some(
+    (id) => CARD_DB[id].name === 'Switch' && canPlayTrainer(before, me, id),
+  );

@@ -12,7 +12,16 @@ import {
 } from '../../engine/testUtils';
 import type { GameState } from '../../engine/types';
 import { drawsOnly } from '../abilityKind';
-import { evolvedIntoLoss, freeSearchPaid, healHeld, ruinedBench, uselessFind } from './keptCosts';
+import {
+  evolvedIntoLoss,
+  freeSearchPaid,
+  gustedLeaver,
+  healHeld,
+  poffinLeft,
+  ruinedBench,
+  switchHeld,
+  uselessFind,
+} from './keptCosts';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
 const id = (name: string) => named(name).id;
@@ -120,5 +129,31 @@ describe('misplay checks: costs the turn could have kept', () => {
     const pure = (card: string) => drawsOnly(named(card).abilities![0]);
     expect(pure('Dudunsparce')).toBe(true);
     expect(pure("N's Zoroark ex")).toBe(false);
+  });
+
+  it('sees a Buddy-Buddy Poffin held behind a lone Pokemon that falls', () => {
+    const alone = (hand: string[], deck: string, bench = 0) => {
+      const state = withBench(
+        table('Buneary', hand),
+        'bot',
+        Array.from({ length: bench }, () => makeMon(named('Dunsparce'))),
+      );
+      state.players.bot.deck = [id(deck)];
+      return poffinLeft(state, 'bot');
+    };
+    expect(alone(['Buddy-Buddy Poffin'], 'Dwebble')).toBe('Buneary alone, Dwebble in the deck');
+    expect(alone(['Buddy-Buddy Poffin'], 'Crustle')).toBeNull();
+    expect(alone(['Buddy-Buddy Poffin'], 'Dwebble', 1)).toBeNull();
+    expect(alone(['Abra'], 'Dwebble')).toBeNull();
+  });
+
+  it('sees a gust on a Pokemon that leaves by itself, and a paid retreat with Switch in hand', () => {
+    const up = (card: string) =>
+      gustedLeaver(withActive(table('Buneary', []), 'player', makeMon(named(card))), 'bot');
+    expect(up('Dudunsparce')).toBe('Dudunsparce (Run Away Draw)');
+    expect(up('Dunsparce')).toBeNull();
+    expect(switchHeld(table('Buneary', ['Switch']), 'bot', 2)).toBe(true);
+    expect(switchHeld(table('Buneary', ['Switch']), 'bot', 1)).toBe(false);
+    expect(switchHeld(table('Buneary', ['Abra']), 'bot', 2)).toBe(false);
   });
 });

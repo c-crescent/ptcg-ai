@@ -129,4 +129,23 @@ describe('the Crustle bot', () => {
     expect(played(moves, 'Hilda')).toBe(true);
     expect(inPlay(state, 'Crustle')).toBe(1);
   });
+
+  it('fills the Bench with Buddy-Buddy Poffin when a lone Dwebble would fall', () => {
+    const start = game(mon('Dwebble', [GRASS]), [], ['Team Rocket\'s Petrel', 'Hilda', SPIKY]);
+    const { moves, state } = play(start);
+    expect(played(moves, "Team Rocket's Petrel")).toBe(true);
+    expect(inPlay(state, 'Dwebble') + inPlay(state, 'Crustle')).toBeGreaterThan(1);
+  });
+
+  it("uses Run Errand after the Lillie's Determination that would shuffle its cards away", () => {
+    const { moves } = play(
+      game(mon(KANGASKHAN), [mon('Dwebble'), mon('Dwebble')], ["Lillie's Determination"]),
+    );
+    const errand = moves.findIndex((move) => move.type === 'UseAbility');
+    const lillies = moves.findIndex(
+      (move) => 'cardId' in move && CARD_DB[move.cardId!]?.name === "Lillie's Determination",
+    );
+    expect(lillies).toBeGreaterThanOrEqual(0);
+    expect(errand).toBeGreaterThan(lillies);
+  });
 });

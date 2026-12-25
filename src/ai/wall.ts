@@ -5,6 +5,7 @@ import {
   stadiumEffectUnavailableReason,
 } from '../engine/abilities';
 import {
+  applyAction,
   canAttachEnergy,
   canAttachTool,
   canEvolve,
@@ -17,10 +18,13 @@ import {
   type Action,
 } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
+import { stadiumName } from '../engine/helpers';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import { distinctKey, picksFitModes, searchChoices, searchLimits } from '../engine/search';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { threatCards, unseenCards } from './knowledge';
+import { handLockReason } from '../engine/lasting';
+import { handWinsNextTurn } from './keepHand';
 import { bestLine, lineMove } from './koPlan';
 import { planFor, shortfall } from './plan';
 import { prizeValue } from './prizeMap';
@@ -28,7 +32,7 @@ import { usableAttacks, withAttachment } from './situation';
 import { attackOutcome, compareOutcomes } from './outcome';
 import { estimateAttackDamage } from '../engine/effects';
 import { threatNextTurn, threatTo } from './threat';
-import { because } from './why';
+import { because, quiet } from './why';
 
 /**
  * The turns of a wall deck (`wall` in the plan: Crustle; docs/ai/crustle.md). It wins by not giving up the last Prizes: a
@@ -63,6 +67,9 @@ const FESTIVAL = 'Festival Grounds';
 const LUMIOSE = 'Lumiose City';
 const PRISM = 'Prism Tower';
 const AZURILL = 'Azurill';
+
+/** Abilities that take their own Pokemon out of the Active Spot. */
+const LEAVES = ['Run Away Draw', 'Teleporter'];
 
 const CAPE_ID = Object.values(CARD_DB).find((card) => card.name === CAPE)!.id;
 
@@ -111,12 +118,23 @@ class Board {
     return this.mine.filter(({ pokemon }) => names.includes(pokemon.card.name)).length;
   }
 
+  /** Their attackers attack twice a turn: Festival Lead with Festival Grounds in play. */
+  get twice(): boolean {
+    return (
+      stadiumName(this.state) === FESTIVAL &&
+      threatCards(this.state, this.me).some((card) =>
+        card.abilities?.some((ability) => ability.name === 'Festival Lead'),
+      )
+    );
+  }
+
   /** The most damage the opponent could do to it in front next turn, their evolutions counted. */
   hit(pokemon: PokemonInPlay): number {
-    const known = this.hits.get(pokemon.instanceId);
+    const key = `${pokemon.instanceId}|${pokemon.card.name}`;
+    const known = this.hits.get(key);
     if (known !== undefined) return known;
-    const worked = threatNextTurn(this.state, this.me, pokemon);
-    this.hits.set(pokemon.instanceId, worked);
+    const worked = threatNextTurn(this.state, this.me, pokemon) * (this.twice ? 2 : 1);
+    this.hits.set(key, worked);
     return worked;
   }
 
@@ -133,6 +151,20 @@ class Board {
         shortfall(energyOn(this.state, pokemon), attackCostOf(this.state, pokemon, attack)),
       );
     return costs.length > 0 ? Math.min(...costs) : 99;
+  }
+
+  /**
+   * How it stands at the end of this turn. Against Festival Lead's two attacks a charged Dwebble in front is the Crustle that
+   * Ascension makes it: one Pokemon for both attacks, where two small ones would fall.
+   */
+  asFront(pokemon: PokemonInPlay): PokemonInPlay {
+    const grows =
+      this.twice &&
+      pokemon.card.name === this.base &&
+      this.state.turnNumber > 1 &&
+      energyOn(this.state, pokemon).length > 0 &&
+      this.count(this.wall, this.side.deck) > 0;
+    return grows ? { ...pokemon, card: this.wallCard() } : pokemon;
   }
 
   private wallCard() {
@@ -177,7 +209,44 @@ class Board {
   /** Places of the wall's line still to fill. */
   get lineShort(): number {
     if (this.lastStand) return 0;
-    return Math.max(0, (this.tankFirst ? 1 : 2) - this.inPlay(this.wall, this.base));
+    const wanted = this.tankFirst ? 1 : 2;
+    // (Against the tank decks one of the line is enough, but never alone: one Knock Out would lose the game.)
+    const alone = this.side.bench.length === 0 ? 1 : 0;
+    return Math.max(alone, wanted - this.inPlay(this.wall, this.base));
+  }
+
+  /** Buddy-Buddy Poffin has something to bring: the wall's Basic, or any body for an Active that falls alone. */
+  get poffinFinds(): boolean {
+    if (this.lineShort === 0) return false;
+    if (this.count(this.base, this.side.deck) > 0) return true;
+    const { active, bench, deck } = this.side;
+    // (Hero's Cape in hand may still make it hold.)
+    if (!active || bench.length > 0 || this.held(CAPE) || this.holds(active)) return false;
+    return this.count(AZURILL, deck) > 0;
+  }
+
+  /** An Active Dwebble that can only become Crustle this turn by Ascension: it came down this turn, or it is turn 2. */
+  get freshFront(): boolean {
+    const { active } = this.side;
+    const { turnNumber } = this.state;
+    return (
+      active?.card.name === this.base &&
+      turnNumber > 1 &&
+      (turnNumber <= 2 || active.turnPlayed >= turnNumber)
+    );
+  }
+
+  /** The Active Dwebble uses Ascension this turn: no Crustle to evolve it by hand, one left in the deck, and an Energy. */
+  get ascends(): boolean {
+    const { active, hand, deck } = this.side;
+    if (active?.card.name !== this.base || this.state.turnNumber < 2) return false;
+    if (this.count(this.wall, deck) === 0 || (!this.freshFront && this.held(this.wall)))
+      return false;
+    return (
+      energyOn(this.state, active).length > 0 ||
+      (!this.state.turnFlags.energyAttached &&
+        hand.some((id) => CARD_DB[id].supertype === 'Energy'))
+    );
   }
 
   /** No Basic in reach for a board that needs one: nothing comes before finding it. */
@@ -203,8 +272,9 @@ class Board {
 }
 
 /** How well a Pokemon stands in front until the opponent's next turn is over. */
-function frontScore(board: Board, { pokemon, spot }: Placed): number {
+function frontScore(board: Board, { pokemon: now, spot }: Placed): number {
   const { state, side } = board;
+  const pokemon = board.asFront(now);
   const name = pokemon.card.name;
   const prizes = prizeValue(state, pokemon);
   const holds = board.holds(pokemon);
@@ -262,6 +332,10 @@ function moveUp(board: Board): Action | null {
   const gain = best.score - now;
   if (gain > 100 && takesItsWorth(board, best.index)) return null;
   const cost = retreatCostOf(state, me, side.active).cost;
+  // (A card before 2 or 3 Energy: they pay for the next attack.)
+  const byCard = () => (gain > 150 ? leaveByCard(board, cost) : null);
+  const card = cost >= 2 ? byCard() : null;
+  if (card) return card;
   if (gain > 100 + 130 * cost && retreatUnavailableReason(state, me, best.index) === null)
     return because('wall: retreat for a better front', {
       type: 'Retreat',
@@ -269,14 +343,19 @@ function moveUp(board: Board): Action | null {
       benchIndex: best.index,
       discardEnergy: cheapestEnergy(side.active, cost),
     } as Action);
-  if (gain <= 150) return null;
+  return cost < 2 ? byCard() : null;
+}
+
+/** Air Balloon or Switch from the hand, to get the Active out of the way. */
+function leaveByCard(board: Board, cost: number): Action | null {
+  const { state, me, side } = board;
   const balloon = board.held(BALLOON);
   if (
     balloon &&
     cost > 0 &&
     !state.turnFlags.retreated &&
     canAttachTool(state, me, balloon, 'active') &&
-    cost - 2 <= energyOn(state, side.active).length
+    cost - 2 <= energyOn(state, side.active!).length
   )
     return because('wall: Air Balloon to get out of the way', {
       type: 'AttachTool',
@@ -322,7 +401,7 @@ export function wallAttach(
   // Ascension makes an Active Dwebble a Crustle this turn, before a Pokemon ex can Knock it Out.
   const mayAscend =
     !spots &&
-    !board.tankFirst &&
+    (!board.tankFirst || board.twice || board.inPlay(board.tank) === 0) &&
     state.turnNumber > 1 &&
     side.active?.card.name === board.base &&
     energyOn(state, side.active).length === 0 &&
@@ -436,6 +515,29 @@ function heal(board: Board): Action | null {
     : null;
 }
 
+/**
+ * A hurt tank about to leave the Active Spot is healed first: only the Active can be, and on the Bench it is still 3 Prizes for
+ * Boss's Orders or damage counters. Not when the heal is for the one that comes up.
+ */
+function healLeaving(board: Board): Action | null {
+  const { state, me, side } = board;
+  const { active } = side;
+  if (!active?.damageCounters || active.card.name !== board.tank) return null;
+  if (side.bench.some((p) => p.card.name === board.wall && p.damageCounters > 0)) return null;
+  const [pick] = side.hand
+    .filter((id) => [ICE_CREAM, RICE_BALL].includes(nameOf(id)) && canPlayTrainer(state, me, id))
+    .map((id) => ({ id, amount: heals(board, nameOf(id)) }))
+    .filter(({ amount }) => amount <= active.damageCounters * 10)
+    .sort((a, b) => b.amount - a.amount);
+  return pick
+    ? because('wall: heal before it leaves', {
+        type: 'UseTrainer',
+        player: me,
+        cardId: pick.id,
+      } as Action)
+    : null;
+}
+
 /** An opposing card that damages the wall in front, or grows into one. */
 function breaks(board: Board, pokemon: PokemonInPlay): number {
   const { state, me } = board;
@@ -480,7 +582,10 @@ function gustValue(board: Board, slot: number): number {
   );
   if (taken === 0) return 0;
   if (taken >= board.side.prizes.length) return 10000;
-  return taken * 60 + (breaks(board, target) >= 60 ? 70 : 0);
+  const harm = breaks(board, target);
+  // (For the same Prizes, the one with the Energy to do that damage.)
+  const near = harm >= 60 ? Math.min(12, 4 * energyOn(state, target).length) : 0;
+  return taken * 60 + (harm >= 60 ? 70 : 0) + near;
 }
 
 /** The value of attacking their Active as it stands, on the same scale. */
@@ -510,6 +615,7 @@ function trapSlot(board: Board): number | null {
         { activeOnly: true },
       ),
     }))
+    .filter(({ slot }) => !theirs.bench[slot].card.abilities?.some((a) => LEAVES.includes(a.name)))
     .filter(({ stuck, hurts }) => stuck >= 1 && hurts < threatNow && hurts <= 30)
     .sort((a, b) => a.hurts - b.hurts || b.stuck - a.stuck);
   return found[0]?.slot ?? null;
@@ -543,10 +649,22 @@ function supporterScore(board: Board, name: string, inHand: boolean): number {
     case BOSS:
       return gustSlot(board)?.score ?? 0;
     case HILDA: {
-      const evolves = aged > 0 && !board.held(board.wall) && board.count(board.wall, side.deck) > 0;
+      // (Ascension fetches the lone Dwebble's Crustle itself: then Petrel for a Bench comes first.)
+      const benchFirst =
+        board.ascends &&
+        board.short(side.active!) > 1 &&
+        side.bench.length === 0 &&
+        !!board.held(PETREL) &&
+        board.poffinFinds;
+      const evolves =
+        !benchFirst &&
+        aged > 0 &&
+        !board.held(board.wall) &&
+        board.count(board.wall, side.deck) > 0;
       return (evolves ? 95 : 0) + (noEnergy && needsEnergy ? 50 : 0) + (evolves ? 0 : 5);
     }
     case LILLIES: {
+      if (inHand && handWinsNextTurn(board.state, board.me)) return 0;
       // Late, a big hand goes back into the deck: cards for the deck race.
       if (side.deck.length <= 8 && others >= 7) return 85;
       if (!board.mayDraw) return 0;
@@ -583,6 +701,15 @@ function bestTrainer(board: Board, ids: string[]): { id: string; score: number }
 }
 
 function trainerWant(board: Board, name: string): number {
+  const want = trainerValue(board, name);
+  const item = Object.values(CARD_DB)
+    .find((card) => card.name === name)
+    ?.subtypes?.includes('Item');
+  // (Under an Item lock it could only be played next turn.)
+  return item && handLockReason(board.state, board.me, 'Item') !== null ? Math.min(20, want) : want;
+}
+
+function trainerValue(board: Board, name: string): number {
   const { state, side } = board;
   const { active } = side;
   if (board.held(name) && ![ICE_CREAM, RICE_BALL].includes(name)) return 0;
@@ -590,14 +717,14 @@ function trainerWant(board: Board, name: string): number {
   const inDanger = !!active && board.hit(active) >= remainingHp(active, state);
   switch (name) {
     case POFFIN:
-      return board.lineShort > 0 && board.count(board.base, side.deck) > 0 ? 100 : 0;
+      return board.poffinFinds ? 100 : 0;
     case ULTRA_BALL: {
       const aged = board.inPlay(board.base) > 0 && board.inPlay(board.wall) === 0;
       return aged && !board.held(board.wall) && board.count(board.wall, side.deck) > 0 ? 95 : 10;
     }
     case CAPE:
       if (isAceSpecBlocked(state, board.me, CAPE_ID)) return 0;
-      return capeTarget(board) !== null ? 75 : 30;
+      return capeTarget(board) !== null && !board.ascends ? 75 : 30;
     case ICE_CREAM:
     case RICE_BALL: {
       if (!active) return 0;
@@ -634,8 +761,8 @@ function trainerWant(board: Board, name: string): number {
   }
 }
 
-/** Who wears Hero's Cape: the one that stands in front. */
-function capeTarget(board: Board): Spot | null {
+/** Who wears Hero's Cape: the one that stands in front. `shuffledElse`: kept in hand it goes back into the deck this turn. */
+function capeTarget(board: Board, shuffledElse = false): Spot | null {
   const name = board.tankFirst ? board.tank : board.wall;
   const found = board.mine
     .filter(({ pokemon }) => pokemon.card.name === name && pokemon.tools.length === 0)
@@ -644,7 +771,19 @@ function capeTarget(board: Board): Spot | null {
         b.pokemon.energyCards.length - a.pokemon.energyCards.length ||
         Number(b.spot === 'active') - Number(a.spot === 'active'),
     )[0];
-  return found?.spot ?? null;
+  if (found) return found.spot;
+  const { active } = board.side;
+  if (board.tankFirst || !active || active.tools.length > 0 || board.inPlay(board.wall) > 0)
+    return null;
+  // The Dwebble that becomes Crustle this turn; a tank it saves, with no Crustle to come or worth their last Prizes.
+  if (board.ascends) return 'active';
+  const saved =
+    active.card.name === board.tank &&
+    (shuffledElse ||
+      (!board.holds(active) && board.hit(active) < remainingHp(active, board.state) + 100));
+  const needed =
+    board.inPlay(board.base) === 0 || prizeValue(board.state, active) >= board.theirPrizes;
+  return saved && needed ? 'active' : null;
 }
 
 const trainer = (board: Board, name: string, rule: string): Action | null => {
@@ -680,7 +819,10 @@ function stadium(board: Board): Action | null {
   const pick = side.hand.find((id) => {
     if (!CARD_DB[id].subtypes?.includes('Stadium') || !canPlayTrainer(state, me, id)) return false;
     if (nameOf(id) === FESTIVAL) return !festival && (theirs || (conditions && !state.stadium));
-    if (nameOf(id) === LUMIOSE) return theirs || (!state.stadium && board.lineShort > 0);
+    if (nameOf(id) === LUMIOSE) {
+      const finds = board.count(board.base, side.deck) > 0 || side.bench.length === 0;
+      return theirs || (!state.stadium && board.lineShort > 0 && finds);
+    }
     return nameOf(id) === PRISM && theirs;
   });
   return pick
@@ -711,20 +853,6 @@ export function wallStep(state: GameState, me: PlayerId): Action {
           target: spot,
         } as Action);
 
-  const errand =
-    active?.card.abilities?.findIndex((ability) => ability.name === 'Run Errand') ?? -1;
-  if (
-    errand >= 0 &&
-    board.mayDraw &&
-    abilityUnavailableReason(state, me, 'active', errand) === null
-  )
-    return because('wall: Run Errand', {
-      type: 'UseAbility',
-      player: me,
-      target: 'active',
-      abilityIndex: errand,
-    } as Action);
-
   for (const cardId of board.lastStand ? [] : new Set(side.hand)) {
     if (!isBasicPokemon(CARD_DB[cardId]) || !canPlayBasicToBench(state, me, cardId)) continue;
     const name = nameOf(cardId);
@@ -738,10 +866,24 @@ export function wallStep(state: GameState, me: PlayerId): Action {
       return because('wall: bench', { type: 'PlayBasicToBench', player: me, cardId } as Action);
   }
 
-  if (board.lineShort > 0 && board.count(board.base, side.deck) > 0) {
+  if (board.poffinFinds) {
     const poffin = trainer(board, POFFIN, 'Poffin for the line');
     if (poffin) return poffin;
   }
+
+  const errand =
+    active?.card.abilities?.findIndex((ability) => ability.name === 'Run Errand') ?? -1;
+  const mayDraw =
+    errand >= 0 && board.mayDraw && abilityUnavailableReason(state, me, 'active', errand) === null;
+  const draw = (): Action =>
+    because('wall: Run Errand', {
+      type: 'UseAbility',
+      player: me,
+      target: 'active',
+      abilityIndex: errand,
+    } as Action);
+  // (After a Lillie's Determination this turn plays: she would shuffle the 2 cards away.)
+  if (mayDraw && supporter(board)?.name !== LILLIES) return draw();
 
   const best = supporter(board);
   // Searches come before the Energy and the heals they may find; the hand goes away last (Lillie's).
@@ -760,7 +902,7 @@ export function wallStep(state: GameState, me: PlayerId): Action {
     if (gear) return gear;
   }
   const lineWaits =
-    board.inPlay(board.base) > 0 &&
+    board.inPlay(board.base) > (board.ascends ? 1 : 0) &&
     !board.held(board.wall) &&
     board.count(board.wall, side.deck) > 0;
   if (
@@ -772,7 +914,7 @@ export function wallStep(state: GameState, me: PlayerId): Action {
   }
 
   const cape = board.held(CAPE);
-  const wearer = cape ? capeTarget(board) : null;
+  const wearer = cape ? capeTarget(board, best?.name === LILLIES) : null;
   if (cape && wearer !== null && canAttachTool(state, me, cape, wearer))
     return because("wall: Hero's Cape", {
       type: 'AttachTool',
@@ -781,10 +923,18 @@ export function wallStep(state: GameState, me: PlayerId): Action {
       target: wearer,
     } as Action);
 
-  const up = state.turnNumber === 1 ? null : moveUp(board);
-  if (up) return up;
+  const up = state.turnNumber > 1 && quiet(() => moveUp(board));
+  if (up) return healLeaving(board) ?? (mayDraw ? draw() : moveUp(board)!);
 
   const attach = state.turnFlags.energyAttached ? null : wallAttach(board);
+  // Hilda, when she comes after this Energy anyway: she may find the one that is missing.
+  if (attach?.type === 'AttachEnergy' && board.held(HILDA)) {
+    const then = applyAction(state, attach);
+    if (then !== state && supporter(new Board(then, me))?.name === HILDA) {
+      const first = trainer(board, HILDA, HILDA);
+      if (first) return first;
+    }
+  }
   if (attach) return because('wall: Energy', attach);
 
   const healed = heal(board);
@@ -799,6 +949,7 @@ export function wallStep(state: GameState, me: PlayerId): Action {
       player: me,
       cardId: best.id,
     } as Action);
+  if (mayDraw) return draw();
 
   // The attack that takes the most; else a turn that would end anyway fetches a Basic with Lumiose City.
   const [attack] = usableAttacks(state, me)
@@ -873,6 +1024,13 @@ export function wallSearch(state: GameState, me: PlayerId): Action | null {
     const card = CARD_DB[id];
     const { name } = card;
     if (card.supertype === 'Pokemon') {
+      // The last Crustle stays in the deck for the Active Dwebble's Ascension.
+      const forAscension =
+        board.freshFront &&
+        (board.ascends || search.source === HILDA) &&
+        search.destination === 'hand' &&
+        board.count(board.wall, side.deck) - picked(name) <= 1;
+      if (name === board.wall && forAscension) return 0;
       if (name === board.wall)
         return board.inPlay(board.base) > board.count(board.wall) + picked(name) ? 100 : 40;
       if (name === board.base)
@@ -885,6 +1043,8 @@ export function wallSearch(state: GameState, me: PlayerId): Action | null {
         !board.tankFirst
       )
         return 3; // before a Mega Kangaskhan ex, when no Dwebble is left
+      if (name === AZURILL && search.source === POFFIN && side.bench.length === 0)
+        return picked(board.base) === 0 ? 3 : 0; // no Dwebble left: a body for the Bench
       return search.destination === 'bench' ? 0 : 1;
     }
     if (card.supertype === 'Energy') {

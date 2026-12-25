@@ -27,7 +27,17 @@ import { hardest, lockedForNothing, mutedAbility, twinEnergy, twinSupporter, unc
 import { danceLeft, slowPromotion, toBench, unfedAttack } from './idleTurns';
 import { aceSpecPaid, fetchMissed, lesserGust, nothingHeld } from './lesserPicks';
 import { suspects, type Suspect } from './leftovers';
-import { evolvedIntoLoss, falls, freeSearchPaid, healHeld, ruinedBench, uselessFind } from './keptCosts';
+import {
+  evolvedIntoLoss,
+  falls,
+  freeSearchPaid,
+  gustedLeaver,
+  healHeld,
+  poffinLeft,
+  ruinedBench,
+  switchHeld,
+  uselessFind,
+} from './keptCosts';
 import { createInitialState } from '../../engine/actions';
 
 /**
@@ -277,6 +287,20 @@ export const KINDS = {
     weight: 2,
     about:
       'took a card with a search Ability (Boom Boom Groove) or Night Stretcher, then shuffled it back unplayed with a draw Supporter that was already in hand',
+  },
+  poffinLeft: {
+    weight: 4,
+    about:
+      'left a lone Pokemon that their next attack Knocks Out, with a playable Buddy-Buddy Poffin in hand and a Basic for it in the deck',
+  },
+  gustedLeaver: {
+    weight: 2,
+    about:
+      'brought up a Pokemon that leaves the Active Spot by its own Ability (Run Away Draw, Teleporter), and took no Prize',
+  },
+  switchHeld: {
+    weight: 2,
+    about: 'paid 2 or more Energy to retreat with a playable Switch in hand',
   },
   uselessFind: {
     weight: 2,
@@ -719,7 +743,17 @@ export function scanGame(
         if (healed && healed.prizes >= (played?.prizes ?? 0) && healed.prizes > 0)
           flag('healHeld', m, p, `${front!.card.name}, ${front!.damageCounters * 10} damage`);
       }
-      const locked = action.type === 'Attack' && !played?.won ? lockedForNothing(state, p, action) : null;
+      if (!played?.won) {
+        const left = poffinLeft(state, p);
+        if (left) flag('poffinLeft', m, p, left);
+        const leaver = gust && prizesTaken(state, p) + (played?.prizes ?? 0) === gust.prizes;
+        if (gust && leaver) {
+          const up = gustedLeaver(state, p);
+          if (up) flag('gustedLeaver', gust.at.move, p, up);
+        }
+      }
+      const locked =
+        action.type === 'Attack' && !played?.won ? lockedForNothing(state, p, action) : null;
       if (locked) flag('lockedForNothing', m, p, locked);
       const dance = !played?.won && state.turnNumber > 1 ? danceLeft(state, p) : null;
       if (dance) flag('danceLeft', m, p, dance);
@@ -1294,6 +1328,8 @@ export function scanGame(
       const frees = moved && moved.energyCards.length < was && freesRetreat(before, p);
       if (frees) flag('costlyRetreat', m, p, `${frees} in hand`);
       if (moved && moved.energyCards.length < was) {
+        if (switchHeld(before, p, was - moved.energyCards.length))
+          flag('switchHeld', m, p, `${moved.card.name}, ${was - moved.energyCards.length} Energy`);
         paidRetreat = { move: m, id: moved.instanceId };
         const took = Math.max(0, ...attackOptions(before, p).map((x) => x.prizes));
         if (took > 0 && !falls(before, p, before.players[p].active!))
