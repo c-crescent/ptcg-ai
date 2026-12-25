@@ -372,7 +372,11 @@ function otherScore(state: GameState, me: PlayerId, cardId: string): number {
     CARD_DB[cardId].name === 'Judge' &&
     state.players[me].prizes.length === 6 &&
     state.players[other(me)].hand.length <= 4;
-  const waits = CARD_DB[cardId].name === "Lillie's Determination" && judgeFirst(state, me);
+  // (Only with a Judge left to find: Slowking, which has none, took Surfer instead.)
+  const waits =
+    CARD_DB[cardId].name === "Lillie's Determination" &&
+    judgeFirst(state, me) &&
+    state.players[me].deck.some((id) => CARD_DB[id].name === 'Judge');
   return 200 + (trainerPriority(state, me, cardId, false) ?? 9) + (held ? 20 : 0) + (lesser || waits ? 0.1 : 0);
 }
 
