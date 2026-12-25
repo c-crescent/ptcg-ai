@@ -4,6 +4,8 @@ What's new in each version of the game. Newest changes are at the top.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### New
 
 - **Swiss tournaments.** Play an event like a real one: 32 players, 5 Swiss rounds, then a best-of-3 knockout of the top 8. There
@@ -195,7 +197,7 @@ What's new in each version of the game. Newest changes are at the top.
 
 <!-- Versions 0.3.1 to 0.5.14 were written afterwards from the commit history. Each number and date comes from the commit that
 changed the version in package.json. Guessed boundaries: work committed between two version changes is listed under the later one.
-This affects 0.3.1, 0.4.0, 0.4.3, 0.5.0, 0.5.2, 0.5.5, 0.5.7, 0.5.9, 0.5.12 and 0.5.13. Work after 0.5.14 is under Unreleased. -->
+This affects 0.3.1, 0.4.0, 0.4.3, 0.5.0, 0.5.2, 0.5.5, 0.5.7, 0.5.9, 0.5.12 and 0.5.13. Work between 0.5.14 and 0.6.0 is under 0.6.0. -->
 
 ## [0.5.14] - 2026-12-11
 

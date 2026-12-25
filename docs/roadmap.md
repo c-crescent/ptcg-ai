@@ -5,7 +5,7 @@ work is tracked in `docs/ai/`. Drop an item when it ships (the changelog keeps i
 
 ## Priorities
 
-None open: resume, match history and the Swiss tournament have shipped (see the changelog).
+None open: resume, match history and the Swiss tournament shipped in 0.6.0 (see the changelog).
 
 ## Listed, not prioritised
 
