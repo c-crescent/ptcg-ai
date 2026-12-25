@@ -180,6 +180,7 @@ import {
   COUNTER_MOVER,
   canSpare,
   forWally,
+  wallyKeepsKnockOut,
   mayEvolve,
   mayUseAbility,
   planPicks,
@@ -210,7 +211,7 @@ import {
   solarPromotion,
   solarStep,
 } from './solar';
-import { pivotEnergy, pivotPromotion, pivotStep } from './pivot';
+import { pivotEnergy, pivotNeeds, pivotPromotion, pivotStep } from './pivot';
 import { attackOutcome, bestCopy, compareOutcomes, knownTop, type Outcome } from './outcome';
 import {
   glassFirst,
@@ -1219,6 +1220,16 @@ export function chooseSearchAction(
       skip(choice.cardId, "doesn't fit the modes");
       continue;
     }
+    if (type !== null) types.add(type);
+    picks.push(choice.index);
+  }
+  // A free search has room left for what a cap held back (a third Dunsparce), rather than take nothing for it.
+  for (const choice of free && plan ? choices : []) {
+    if (picks.length >= max) break;
+    if (!choice.valid || picks.includes(choice.index) || score(choice.cardId) >= 600) continue;
+    const taken = [...picks.map((i) => state.players[me].deck[i]), choice.cardId];
+    const type = distinctKey(CARD_DB[choice.cardId], search);
+    if ((type !== null && types.has(type)) || !picksFitModes(search, taken)) continue;
     if (type !== null) types.add(type);
     picks.push(choice.index);
   }
@@ -2256,8 +2267,13 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
       player: me,
       benchIndex: pivot,
     } as Action);
-  let best = 0;
+  // (Not one that can't attack next turn and whose Knock Out is the last Prizes they need, while another can go in front: a
+  // bare Mega Froslass ex against 3 Prizes left. Mega Lopunny vs Mega Excadrill seed 190004, turn 8.)
+  const loses = bench.map((p, index) => !!plan && !plan.finderLoop && losesInFront(state, me, plan, p, index));
+  const spared = loses.some((lost) => !lost);
+  let best = spared ? loses.indexOf(false) : 0;
   bench.forEach((_, index) => {
+    if (spared && loses[index]) return;
     if (promotionScore(state, me, index) > promotionScore(state, me, best)) best = index;
   });
   note(
@@ -2268,6 +2284,21 @@ export function choosePromotion(state: GameState, me: PlayerId): Action | null {
   );
   return { type: 'Promote', player: me, benchIndex: best };
 }
+
+/** Promoted between turns, it has no attack next turn, and their Knock Out of it then takes the last Prizes they need. */
+const losesInFront = (
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+  index: number,
+): boolean =>
+  state.turn !== me &&
+  prizeValue(state, pokemon) > 1 &&
+  prizeValue(state, pokemon) >= state.players[other(me)].prizes.length &&
+  nextAttacks(evolvedNextTurn(state, me, plan, index), me, plan, index).length === 0 &&
+  retreatCostOf(state, me, pokemon).cost > pokemon.energyCards.length &&
+  threatTo(state, me, pokemon) >= remainingHp(pokemon, state);
 
 /** Let the bot make any pending promotion choice (used by the store after every change). */
 export function runBotPromotions(
@@ -2568,7 +2599,31 @@ function heldOffBench(
   );
 }
 
-/** Whether attaching this Energy to the Active would get it a Knock Out now. */
+/**
+ * The Active evolved into a Pokemon with no attack this turn whose Knock Out would be their last Prizes, where its own is not
+ * (a Buneary into Mega Lopunny ex against 3 Prizes left: Mega Excadrill seed 190001, turn 8).
+ */
+function handsOverByEvolving(state: GameState, me: PlayerId, evolve: Action): boolean {
+  const theirs = state.players[other(me)].prizes.length;
+  const now = state.players[me].active;
+  if (!now || prizeValue(state, now) >= theirs || state.players[me].bench.length === 0) return false;
+  const next = applyAction(state, evolve);
+  const { active, hand } = next.players[me];
+  if (!active || prizeValue(next, active) < theirs) return false;
+  if (threatTo(next, me, active) < remainingHp(active, next)) return false;
+  const energies = next.turnFlags.energyAttached
+    ? []
+    : hand.filter((id) => CARD_DB[id].supertype === 'Energy');
+  return (
+    !hasEnergyToAttack(next, active) &&
+    !energies.some((id) =>
+      hasEnergyToAttack(next, { ...active, energyCards: [...active.energyCards, id] }),
+    ) &&
+    // (It leaves again with its free retreat.)
+    retreatCostOf(next, me, active).cost > active.energyCards.length + Math.min(1, energies.length)
+  );
+}
+
 /** An attachment onto a Pokemon the plan gives no Energy (`noEnergy`: Slowking's Kangaskhan): not made. */
 function noEnergyFor(
   state: GameState,
@@ -2935,6 +2990,15 @@ function costTakesEnergy(state: GameState, me: PlayerId, id: string): boolean {
   if (state.turnFlags.energyAttached || !(CARD_DB[id].name in DISCARD_COST)) return false;
   if (!state.players[me].hand.some((card) => CARD_DB[card].supertype === 'Energy')) return false;
   return costOf(state, me, id).some((card) => CARD_DB[card].supertype === 'Energy');
+}
+
+/** With one copy of `gone` out of the hand, there are still cards to spare for this Item's cost. */
+function payableWithout(state: GameState, me: PlayerId, plan: DeckStrategy, id: string, gone: string): boolean {
+  const side = state.players[me];
+  const hand = side.hand.slice();
+  hand.splice(hand.indexOf(gone), 1);
+  const less = { ...state, players: { ...state.players, [me]: { ...side, hand } } };
+  return canPlayTrainer(less, me, id) && canSpare(less, me, rulesFor(plan)!, id);
 }
 
 /** The cards (ids) the bot would discard from the hand to play this Item (Ultra Ball, Secret Box). */
@@ -3666,6 +3730,7 @@ function lastStand(state: GameState, me: PlayerId, plan: DeckStrategy, attaching
   if (!loses(active)) return null;
   const spare = (pokemon: PokemonInPlay) =>
     remainingHp(pokemon, state) - threatTo(state, me, pokemon);
+  const given = (pokemon: PokemonInPlay) => (spare(pokemon) > 0 ? 0 : prizeValue(state, pokemon));
   const into = (at: GameState): Action | null => {
     const [front] = bench
       .map((pokemon, index) => ({ pokemon, index }))
@@ -3673,6 +3738,9 @@ function lastStand(state: GameState, me: PlayerId, plan: DeckStrategy, attaching
       .sort(
         (a, b) =>
           Number(hitsOnceUp(at, me, b.index)) - Number(hitsOnceUp(at, me, a.index)) ||
+          // (Of those that fall all the same, the fewest Prizes: not Dudunsparce ex with a Dunsparce beside it. Mega
+          // Lopunny vs Mega Excadrill seed 190004, turn 9.)
+          given(a.pokemon) - given(b.pokemon) ||
           spare(b.pokemon) - spare(a.pokemon),
       );
     return front ? { type: 'Retreat', player: me, benchIndex: front.index } : null;
@@ -3748,6 +3816,13 @@ function freshCopy(state: GameState, me: PlayerId, plan: DeckStrategy): Action |
   }
   return null;
 }
+
+/** The plan's own rule for Wally's Compassion holds (Mega Lopunny: 150 damage or more). */
+const planAllowsWally = (state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean =>
+  !plan?.uses?.some(
+    (rule) =>
+      rule.card === "Wally's Compassion" && rule.use === 'only' && !holds(state, me, plan, rule.when),
+  );
 
 /** On the way to an attacker that isn't in play yet (Chikorita before the first Meganium). */
 const startsFirstLine = (
@@ -4293,6 +4368,15 @@ function pickAction(state: GameState, me: PlayerId): Action {
   }
   const set = knockOutNow(state, me); // set up for one: don't move or heal it away
 
+  // An Active that would fall after its Knock Out is healed first, when it takes the same Prizes all the same.
+  const kept = set ? wallyKeepsKnockOut(state, me) : null;
+  if (kept !== null && planAllowsWally(state, me, plan))
+    return because('heal, then the same Knock Out (wallyKeepsKnockOut)', {
+      type: 'UseTrainer',
+      player: me,
+      cardId: kept,
+    } as Action);
+
   // Ultra Ball or Cyrano, before one or the turn's Energy spends what the attack needs (see searchReach.ts).
   const ask = (cardId: string, from = state) => {
     const asked = applyAction(from, { type: 'UseTrainer', player: me, cardId });
@@ -4370,6 +4454,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
           const next = applyAction(state, evolve);
           if (!knockOutNow(next, me) && !solarKnocksOut(next, me)) continue;
         }
+        if (target === 'active' && handsOverByEvolving(state, me, evolve)) continue;
         return because('evolve (evolutionOrder)', evolve);
       }
     }
@@ -4396,7 +4481,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
     )
       return because('the Tool that frees the pivot (toolToAttach)', tool);
   }
-  if (pivot)
+  // Run Away Draw as the pivot waits for the Supporter that would shuffle its 3 cards away: the attacker gets the Energy it
+  // needs on the Bench, the Supporter is played, then the draw brings it up (Mega Lucario seed 190002, turn 9).
+  const needs = pivot?.type === 'UseAbility' && shuffleToCome(state, me, plan) ? pivotNeeds(state, me, plan!) : null;
+  if (needs && needs !== 'nothing')
+    return because('the Energy of the pivot, before the hand is shuffled (pivotNeeds)', needs);
+  if (pivot && !needs)
     return because('pivot to a harder hitter (pivotStep)', beforeLeaving(state, me, pivot));
   const pivotAttach = plan ? pivotEnergy(state, me, plan) : null;
   if (pivotAttach) return because('the Energy the pivot counted on (pivotEnergy)', pivotAttach);
@@ -4855,6 +4945,24 @@ function pickAction(state: GameState, me: PlayerId): Action {
       type: 'UseTrainer',
       player: me,
       cardId: freeSearch,
+    } as Action);
+  // Nor does a paid search take a free one that is playable now, when it can still be paid without it: Ultra Ball gave up a
+  // Buddy-Buddy Poffin with three places on the Bench (Mega Lopunny vs Starmie Froslass and Dragapult seeds 190004, turn 3).
+  const costly = trainer && CARD_DB[trainer].name in DISCARD_COST ? costOf(state, me, trainer) : [];
+  const spent = spendable.find(
+    (id) =>
+      costly.includes(id) &&
+      !(CARD_DB[id].name in DISCARD_COST) &&
+      !!CARD_DB[id].subtypes?.includes('Item') &&
+      purposesOf(id).includes('search') &&
+      !!plan &&
+      payableWithout(state, me, plan, trainer!, id),
+  );
+  if (spent)
+    return because('a free search before the card it would pay for', {
+      type: 'UseTrainer',
+      player: me,
+      cardId: spent,
     } as Action);
   // The search Supporter that would pay for an Ultra Ball goes first: Team Rocket's Petrel, just found, was discarded for a
   // Pecharunt ex, and the turn had no Supporter (Mega Sharpedo vs Mega Lucario seed 130005, turn 4). (Not with a draw

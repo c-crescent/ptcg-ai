@@ -86,9 +86,25 @@ const value = (state: GameState, me: PlayerId) =>
 /** Most picks looked at on top of each other (2 tutors: about 230 lines for a 20-name deck). */
 const DEPTH = 2;
 
+/**
+ * Pokégear 3.0 has turned up the plan's finder: it takes the Hilda whose Energy Knocks Out, not Lucian (Mega Lopunny vs Mega
+ * Excadrill seed 190004, turn 11). It isn't played for one: what its 7 cards are isn't known before.
+ */
+const gearSearch = (state: GameState, me: PlayerId): boolean => {
+  const finders = planFor(state, me)?.findersForKnockOut;
+  const { deck } = state.players[me];
+  const search = state.pendingSearch;
+  return (
+    !!finders?.length &&
+    search?.source === 'Pokégear 3.0' &&
+    searchChoices(state, search).some((c) => c.valid && finders.includes(CARD_DB[deck[c.index]].name))
+  );
+};
+
 /** A Trainer of the plan's `findersForKnockOut` is searching. */
 const byFinder = (state: GameState, me: PlayerId) =>
-  !!planFor(state, me)?.findersForKnockOut?.includes(state.pendingSearch?.source ?? '');
+  !!planFor(state, me)?.findersForKnockOut?.includes(state.pendingSearch?.source ?? '') ||
+  gearSearch(state, me);
 
 const isTutor = (state: GameState, me: PlayerId) => {
   const search = state.pendingSearch;

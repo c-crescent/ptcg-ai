@@ -26,6 +26,7 @@ import { deadFind, evolvedAway } from './lostValue';
 import { hardest, lockedForNothing, mutedAbility, twinEnergy, twinSupporter, uncurtained } from './idleMoves';
 import { danceLeft, slowPromotion } from './idleTurns';
 import { aceSpecPaid, fetchMissed, lesserGust, nothingHeld } from './lesserPicks';
+import { evolvedIntoLoss, falls, freeSearchPaid, healHeld, ruinedBench } from './keptCosts';
 import { createInitialState } from '../../engine/actions';
 
 /**
@@ -186,6 +187,29 @@ export const KINDS = {
     weight: 2,
     about:
       'discarded an ACE SPEC card as a cost with another Item, Tool or Stadium in hand that the plan does not hold on to',
+  },
+  freeSearchPaid: {
+    weight: 2,
+    about: 'discarded a free search Item it could have played first as a cost, with another card left to pay with',
+  },
+  ruinedBench: {
+    weight: 2,
+    about: "benched a Basic into Risky Ruins' damage counters with another Stadium in hand to play first",
+  },
+  evolvedIntoLoss: {
+    weight: 3,
+    about:
+      "evolved the Active into a Pokemon worth the opponent's last Prizes, which it was not before, ended the turn without attacking, and their next attack takes it",
+  },
+  healHeld: {
+    weight: 3,
+    about:
+      "attacked with a Pokemon that their next attack Knocks Out, with a Wally's Compassion in hand that would have saved it for the same Prizes",
+  },
+  paidSwap: {
+    weight: 2,
+    about:
+      'paid Energy to retreat a Pokemon that was not in danger and could take as many Prizes itself as the one that came up',
   },
 } as const;
 
@@ -477,6 +501,10 @@ export function scanGame(
   // A promotion between turns that left a ready attacker on the Bench: flagged when that player's next turn takes no Prize.
   let slow: { flag: Flag; prizes: number } | null = null;
   // An Active that could hit hard and left this turn (see `readiedThenLeft`).
+  // A retreat paid with Energy by a Pokemon that had a Knock Out itself (see `paidSwap`), and an evolution into the last
+  // Prizes (`evolvedIntoLoss`): judged at the end of the turn.
+  let swap: { move: number; name: string; prizes: number; before: number } | null = null;
+  let risky: { move: number; name: string } | null = null;
   let armedOut: { move: number; name: string; damage: number; prizes: number } | null = null;
   const watch = (p: PlayerId) => !who || who === p;
   const flag = (kind: MisplayKind, move: number, player: PlayerId, detail: string) =>
@@ -502,6 +530,8 @@ export function scanGame(
       free = [];
       supporters = [];
       armedOut = null;
+      swap = null;
+      risky = null;
       benchedNow = [];
       broughtUp = null;
       drawn = [];
@@ -573,6 +603,23 @@ export function scanGame(
         null,
       );
       const what = actionText(state, action);
+      const paidFor = swap as { move: number; name: string; prizes: number; before: number } | null;
+      if (
+        paidFor &&
+        !played?.won &&
+        prizesTaken(state, p) + (played?.prizes ?? 0) <= paidFor.before + paidFor.prizes
+      )
+        flag('paidSwap', paidFor.move, p, `${paidFor.name} took ${paidFor.prizes} itself`);
+      const grown = risky as { move: number; name: string } | null;
+      const front = state.players[p].active;
+      if (grown && action.type === 'EndTurn' && front?.card.name === grown.name && falls(state, p, front))
+        flag('evolvedIntoLoss', grown.move, p, grown.name);
+      const heal = action.type === 'Attack' && !played?.won ? healHeld(state, p) : null;
+      if (heal) {
+        const healed = playOut(state, p, { type: 'UseTrainer', player: p, cardId: heal });
+        if (healed && healed.prizes >= (played?.prizes ?? 0) && healed.prizes > 0)
+          flag('healHeld', m, p, `${front!.card.name}, ${front!.damageCounters * 10} damage`);
+      }
       const locked = action.type === 'Attack' && !played?.won ? lockedForNothing(state, p, action) : null;
       if (locked) flag('lockedForNothing', m, p, locked);
       const dance = !played?.won && state.turnNumber > 1 ? danceLeft(state, p) : null;
@@ -1007,6 +1054,12 @@ export function scanGame(
           armedOut = { move: m, name: was.card.name, damage, prizes: prizesTaken(before, p) };
       }
     }
+    if (mine) {
+      const ruined = ruinedBench(before, state, p);
+      if (ruined) flag('ruinedBench', m, p, ruined);
+      const grown = evolvedIntoLoss(before, state, p, action);
+      if (grown) risky = { move: m, name: grown };
+    }
     if (mine && action.type === 'PlayBasicToBench')
       for (const now of state.players[p].bench)
         if (!before.players[p].bench.some((x) => x.instanceId === now.instanceId))
@@ -1036,11 +1089,18 @@ export function scanGame(
       );
       const frees = moved && moved.energyCards.length < was && freesRetreat(before, p);
       if (frees) flag('costlyRetreat', m, p, `${frees} in hand`);
-      if (moved && moved.energyCards.length < was) paidRetreat = { move: m, id: moved.instanceId };
+      if (moved && moved.energyCards.length < was) {
+        paidRetreat = { move: m, id: moved.instanceId };
+        const took = Math.max(0, ...attackOptions(before, p).map((x) => x.prizes));
+        if (took > 0 && !falls(before, p, before.players[p].active!))
+          swap = { move: m, name: moved.card.name, prizes: took, before: prizesTaken(before, p) };
+      }
     }
     if (mine && action.type === 'ResolveChoice') {
       const ace = aceSpecPaid(before, p, handToDiscard(before, state, p));
       if (ace) flag('aceSpecPaid', m, p, ace);
+      const gone = bought && freeSearchPaid(bought, state, p, handToDiscard(before, state, p));
+      if (gone) flag('freeSearchPaid', m, p, gone);
       for (const card of handToDiscard(before, state, p)) {
         paid.push(card);
         const start = bought;

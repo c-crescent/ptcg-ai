@@ -1,6 +1,6 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
-import { applyAction, canPlayTrainer, other } from '../engine/actions';
+import { applyAction, canAttachEnergy, canPlayTrainer, other } from '../engine/actions';
 import { handLockReason } from '../engine/lasting';
 import { abilityKind } from './abilityKind';
 import { pumpDoubleKnockOut } from './box';
@@ -79,6 +79,29 @@ export function matches(plan: DeckStrategy, selector: CardSelector, cardId: stri
   );
 }
 
+/**
+ * The most damage the Active can do this turn, with the turn's Energy from the hand if it isn't attached yet. (A Knock Out
+ * counts as 1000: damage past the HP left isn't counted.)
+ */
+function hitThisTurn(state: GameState, me: PlayerId): number {
+  const { hand } = state.players[me];
+  const views = [
+    state,
+    ...[...new Set(hand)]
+      .filter((id) => canAttachEnergy(state, me, id, 'active'))
+      .map((cardId) => applyAction(state, { type: 'AttachEnergy', player: me, cardId, target: 'active' })),
+  ];
+  return Math.max(
+    0,
+    ...views.flatMap((view) =>
+      usableAttacks(view, me).map((entry) => {
+        const { prizes, damage } = attackOutcome(view, me, entry);
+        return prizes > 0 ? 1000 : damage;
+      }),
+    ),
+  );
+}
+
 const within = (value: number, { min, max }: Range): boolean =>
   (min === undefined || value >= min) && (max === undefined || value <= max);
 
@@ -142,6 +165,7 @@ export const SUPPORTED = [
   'stadiumOwner',
   'damageOn',
   'canAttack',
+  'hitsFor',
   'salvatoreAttacksWith',
   'meowthFindsSalvatore',
   'itemsLocked',
@@ -420,6 +444,7 @@ export function holds(
   if ('meowthFindsSalvatore' in when)
     return meowthFindsSalvatore(state, me) === when.meowthFindsSalvatore;
   if ('canAttack' in when) return usableAttacks(state, me).length > 0 === when.canAttack;
+  if ('hitsFor' in when) return within(hitThisTurn(state, me), when.hitsFor);
   if ('gustWouldKnockOut' in when)
     return (gustTarget(state, me) !== null) === when.gustWouldKnockOut;
   if ('canKnockOut' in when) {

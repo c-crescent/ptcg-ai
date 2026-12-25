@@ -193,6 +193,8 @@ export type Condition =
   | { knockedOutLastTurn: boolean }
   /** An attack of the bot's Active Pokemon is usable now. */
   | { canAttack: boolean }
+  /** The most damage the Active can do this turn, with the turn's Energy from the hand if it isn't attached yet (1000 for a Knock Out). */
+  | { hitsFor: Range }
   /** Salvatore, put to use this turn, gives the first Mega attack with one of these, its Energy ready (see `firstMega.ts`). */
   | { salvatoreAttacksWith: CardName[] }
   /** Meowth ex, benched now, would fetch the Salvatore that gives the first Mega attack this turn. */
@@ -764,9 +766,9 @@ export interface DeckStrategy {
   evolveLastResort?: CardName[];
   /**
    * Evolution cards kept in hand rather than played onto a Benched Pokemon while `when` holds (an unevolved
-   * Kadabra and the Alakazam in hand rebuild the hand after a Judge).
+   * Kadabra and the Alakazam in hand rebuild the hand after a Judge). `active`: nor onto the Active.
    */
-  holdBenchEvolution?: { card: CardName; when: Condition; note?: string }[];
+  holdBenchEvolution?: { card: CardName; when: Condition; active?: boolean; note?: string }[];
   /**
    * An attack that grows with the hand (Alakazam's Powerful Hand: `perCard` damage per card). Once its Pokemon is
    * in play the hand is hoarded down to the cards a Knock Out needs (see `handAttack.ts`).

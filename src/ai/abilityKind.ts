@@ -12,6 +12,13 @@ export function abilityKind(ability: { effect: string }): AbilityKind {
     : null;
 }
 
-/** An Ability that draws and does nothing else: it uses no card of the hand, looks at nothing and moves no Pokemon. */
+/**
+ * An Ability that draws and does nothing else: it uses no card of the hand, looks at nothing and moves no other Pokemon.
+ * (Run Away Draw counts: it shuffles only its own user away. Its 3 cards went back into the deck with Lillie's
+ * Determination in 11 of 32 Mega Lopunny games.)
+ */
 export const drawsOnly = (ability: { effect: string }): boolean =>
-  abilityKind(ability) === 'draw' && !/discard|attach|look at|shuffle|switch/i.test(ability.effect);
+  abilityKind(ability) === 'draw' &&
+  !/discard|attach|look at|shuffle|switch/i.test(
+    ability.effect.replace(/shuffle this Pok[eé]mon and all attached cards into your deck/i, ''),
+  );

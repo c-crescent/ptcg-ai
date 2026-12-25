@@ -54,10 +54,10 @@ const PIVOT_SEARCH: Preference[] = [
   },
 ];
 
-/** The user: on turn 1 with no Fan Rotom yet, Poffin benches it first, so Fan Call fetches the rest. */
-const POFFIN_ROTOM: Preference = {
+/** The user: on turn 1 with no Fan Rotom yet, Poffin, Poké Pad or Ultra Ball takes it first, so Fan Call fetches the rest. */
+const FIRST_ROTOM: Preference = {
   card: 'Fan Rotom',
-  from: ['Buddy-Buddy Poffin'],
+  from: ['Buddy-Buddy Poffin', 'Poké Pad', 'Ultra Ball'],
   first: true,
   upTo: 1,
   when: {
@@ -69,6 +69,9 @@ const POFFIN_ROTOM: Preference = {
     ],
   },
 };
+
+/** No attack this turn, the turn's Energy from the hand included, or one for next to nothing (Snorunt's Chilly for 10). */
+const NO_REAL_HIT: Condition = { hitsFor: { max: 30 } };
 
 /** The draw from Run Away Draw is safe: the deck keeps more than 8 cards. */
 const deckCanDraw: Condition = { count: {}, in: 'deck', min: 9 };
@@ -99,11 +102,18 @@ const lopunnyMain: DeckStrategy = {
   // (Not Fan Rotom: the user has it attack only when Battle Cage makes Assault Landing Knock Out, which the KO search finds.)
   // Gale Thrust's 230: Lopunny comes up from the Bench each turn, and a pivot goes in front of it (pivot.ts).
   movedUpAttackers: [LOPUNNY],
+  // Hilda goes for the Energy (or Mega) of a Knock Out ahead of Lillie's Determination.
+  findersForKnockOut: ['Hilda'],
   benchOnly: [
     {
       card: 'Psyduck',
       when: selfKnockOutAbilities,
       note: 'The user: only against self-KO Abilities',
+    },
+    {
+      card: 'Fan Rotom',
+      when: { any: [{ turn: { max: 1 } }, { count: {}, in: 'play', max: 2 }] },
+      note: 'Fan Call only works on the first turn: later it is an easy Prize',
     },
   ],
   // The user: the 2-Prize Dudunsparce ex only against 3 or more opposing ex (Tenacious Tail 180+).
@@ -111,6 +121,7 @@ const lopunnyMain: DeckStrategy = {
     {
       card: 'Dudunsparce ex',
       when: { count: { ex: true }, in: 'play', of: 'opponent', max: 2 },
+      active: true,
       note: 'The user: Dudunsparce ex only against many opposing ex',
     },
   ],
@@ -131,7 +142,9 @@ const lopunnyMain: DeckStrategy = {
     // A fresh Lopunny promoted on our own turn (after Run Away Draw or Teleporter) gets Gale Thrust's 170.
     promote: [{ card: LOPUNNY }, { card: FROSLASS }],
     search: [
-      POFFIN_ROTOM,
+      FIRST_ROTOM,
+      // (A second Fan Rotom does nothing: a third Dunsparce or second Buneary instead.)
+      { card: 'Fan Rotom', from: ['Fan Call'], upTo: 0 },
       // The user: Fan Call takes 1 Buneary and 2 Dunsparce.
       { card: 'Buneary', from: ['Fan Call'], first: true, upTo: 1 },
       { card: 'Dunsparce', from: ['Fan Call'], first: true, upTo: 2 },
@@ -146,8 +159,8 @@ const lopunnyMain: DeckStrategy = {
         when: { count: ['Snorunt', FROSLASS], in: 'play' },
       },
       { card: 'Mist Energy', from: ['Hilda'] },
-      // The user: Ultra Ball takes a Mega, then Dudunsparce for continuous draw.
-      { card: 'Dudunsparce', from: ['Ultra Ball'] },
+      // The user: Ultra Ball takes a Mega, then Dudunsparce for continuous draw (with a Dunsparce for it).
+      { card: 'Dudunsparce', from: ['Ultra Ball'], when: { count: 'Dunsparce', in: 'play' } },
     ],
     // Battle Cage blocks bench counters: not Ultra Ball fodder against a deck that places them, until it is up.
     keep: [
@@ -238,6 +251,10 @@ const lopunnyMain: DeckStrategy = {
             any: [
               { benchCountersThreaten: true },
               { stadium: "Team Rocket's Watchtower" },
+              // It switches off Hero's Cape and Air Balloon.
+              { stadium: 'Jamming Tower' },
+              // 2 damage counters on every Basic benched.
+              { stadium: 'Risky Ruins' },
               { lineUses: 'Battle Cage' },
             ],
           },
@@ -245,6 +262,8 @@ const lopunnyMain: DeckStrategy = {
       },
       note: "The user: against Bench counters, over Watchtower, or for Fan Rotom's Assault Landing when it Knocks Out",
     },
+    // Before the turn's Basics go down.
+    { card: 'Battle Cage', use: 'prefer', first: true, when: { stadium: 'Risky Ruins' } },
     {
       card: 'Dudunsparce',
       use: 'only',
@@ -259,22 +278,12 @@ const lopunnyMain: DeckStrategy = {
               // Short of cards while setting up or with no attack: keep one Dudunsparce in play as the draw engine.
               {
                 all: [
-                  { any: [{ settingUp: true }, { canAttack: false }] },
+                  { any: [{ settingUp: true }, NO_REAL_HIT, { handSize: { max: 3 } }] },
                   { count: 'Dudunsparce', in: 'play', min: 2 },
                 ],
               },
               // The user: the last one too when nothing can attack.
-              // shortcut: any Energy in hand counts as a possible attack, even one that wouldn't enable it.
-              {
-                all: [
-                  { canAttack: false },
-                  {
-                    count: ['Mist Energy', 'Bubbly Water Energy', 'Water Energy'],
-                    in: 'hand',
-                    max: 0,
-                  },
-                ],
-              },
+              NO_REAL_HIT,
             ],
           },
         ],
@@ -327,7 +336,9 @@ const froslassMain: DeckStrategy = {
     ],
     promote: [{ card: FROSLASS }, { card: LOPUNNY }],
     search: [
-      POFFIN_ROTOM,
+      FIRST_ROTOM,
+      // (A second Fan Rotom does nothing: a third Dunsparce or second Buneary instead.)
+      { card: 'Fan Rotom', from: ['Fan Call'], upTo: 0 },
       { card: 'Snorunt', from: ['Fan Call'], first: true, upTo: 1 },
       { card: 'Dunsparce', from: ['Fan Call'], first: true, upTo: 2 },
       ...PIVOT_SEARCH,
@@ -336,7 +347,7 @@ const froslassMain: DeckStrategy = {
       { card: 'Bubbly Water Energy', from: ['Hilda'] },
       { card: LOPUNNY, from: ['Hilda', 'Ultra Ball'], when: { count: 'Buneary', in: 'play' } },
       { card: 'Mist Energy', from: ['Hilda'] },
-      { card: 'Dudunsparce', from: ['Ultra Ball'] },
+      { card: 'Dudunsparce', from: ['Ultra Ball'], when: { count: 'Dunsparce', in: 'play' } },
     ],
   },
   attach: [

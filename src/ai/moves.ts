@@ -18,7 +18,7 @@ import { isDeadCard } from './fodder';
 import { grassForDances } from './dance';
 import { candyFirst } from './handAttack';
 import { savedByHealing, threatNextTurn, threatTo } from './threat';
-import { knockOutNow, tradeLineCost } from './koPlan';
+import { bestLine, knockOutNow, tradeLineCost } from './koPlan';
 import { tutors } from './tutorLine';
 import { activeHits } from './strike';
 import { isBasicEnergyOfType } from '../engine/helpers';
@@ -617,6 +617,42 @@ export function forWally(state: GameState, me: PlayerId): Action | null {
     : null;
 }
 
+/**
+ * Wally's Compassion on an Active that takes a Knock Out this turn, when it takes as many Prizes once healed (one Energy
+ * goes back on) and would otherwise fall to the reply: Mega Lopunny ex and Mega Froslass ex attacked with 30 to 150 HP
+ * left and Wally's in hand, and gave up 3 Prizes (Mega Lopunny, Starmie Froslass seeds 190001 and 190002, Dragapult
+ * 190004, whose Supporter of the turn went unused). As the card, or null. `chosen`: it is played, and the heal is chosen.
+ */
+export function wallyKeepsKnockOut(state: GameState, me: PlayerId, chosen = false): string | null {
+  const side = state.players[me];
+  const { active } = side;
+  const cardId = chosen ? '' : side.hand.find((id) => CARD_DB[id].name === "Wally's Compassion");
+  if (cardId === undefined || !active?.damageCounters || !active.card.tags?.includes('Mega')) return null;
+  if (state.turnFlags.energyAttached || (!chosen && !canPlayTrainer(state, me, cardId))) return null;
+  const foe = state.players[other(me)];
+  const now = bestLine({ ...state, pendingChoice: null }, me);
+  if (!now || now.wins) return null;
+  // (What is left to hit back once their Active is Knocked Out.)
+  const reply = { ...state, players: { ...state.players, [other(me)]: { ...foe, active: null } } };
+  if (threatNextTurn(reply, me, active) < remainingHp(active, state)) return null;
+  const hand = side.hand.slice();
+  if (!chosen) hand.splice(hand.indexOf(cardId), 1);
+  const healed = {
+    ...state,
+    pendingChoice: null,
+    turnFlags: { ...state.turnFlags, supporterPlayed: true },
+    players: {
+      ...state.players,
+      [me]: {
+        ...side,
+        hand: [...hand, ...active.energyCards],
+        active: { ...active, damageCounters: 0, energyCards: [] },
+      },
+    },
+  };
+  return (bestLine(healed, me)?.prizes ?? 0) >= now.prizes ? cardId : null;
+}
+
 /** A Pokemon Tool from hand, onto the first Pokemon the plan's attach rules name that can take it. */
 export function toolToAttach(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   const freeing = freeingTool(state, me, plan);
@@ -892,9 +928,11 @@ export function mayEvolve(
     holds(state, me, plan, rule.when);
   if (plan.uses?.some(barred)) return false;
   if (
-    target !== 'active' &&
     plan.holdBenchEvolution?.some(
-      (rule) => rule.card === card.name && holds(state, me, plan, rule.when),
+      (rule) =>
+        rule.card === card.name &&
+        (target !== 'active' || rule.active) &&
+        holds(state, me, plan, rule.when),
     )
   )
     return false;
@@ -955,6 +993,9 @@ function holdActiveForSwap(
   const { active, bench } = state.players[me];
   if (!active || state.turnFlags.retreated || attackerRank(plan, active.card.name) !== null)
     return false;
+  // (Dudunsparce makes the swap itself, with Run Away Draw, for a plan that pivots: it was shuffled away with Lillie's
+  // Determination in front of a Dunsparce that could evolve. Mega Lopunny vs Mega Lucario seed 190005, turn 4.)
+  if (plan.movedUpAttackers && CARD_DB[cardId].abilities?.some((a) => a.name === 'Run Away Draw')) return false;
   // The Active itself becomes the main attacker (a Zorua into the Zoroark ex that attacks): no swap to wait for.
   if (
     growsInto(plan, active.card.name)?.rank === 0 &&
@@ -1315,7 +1356,10 @@ export function planPicks(
     return [order[0].index];
   }
   if (choice.handler === 'wallysCompassion') {
-    const saved = savedByHealing(state, me, { benchOnly: knockOutNow(state, me) });
+    const saved =
+      wallyKeepsKnockOut(state, me, true) !== null
+        ? 'active'
+        : savedByHealing(state, me, { benchOnly: knockOutNow(state, me) });
     const index = choice.options.findIndex(
       (option) => option.kind === 'pokemon' && option.slot === saved,
     );
