@@ -2593,7 +2593,9 @@ function searchHit(state: GameState, me: PlayerId, plan: DeckStrategy | null): A
   const damage = (from: GameState) =>
     Math.max(0, ...usableAttacks(from, me).map((e) => attackOutcome(from, me, e).damage));
   const now = damage(at);
-  const least = Math.max(HIT.least, now + HIT.more);
+  const benchHit = now === 0 ? plan?.benchForKnockOut?.hits : undefined;
+  const enough = benchHit ?? HIT.least;
+  const least = benchHit ?? Math.max(HIT.least, now + HIT.more);
   const theirs = state.players[other(me)].prizes.length;
   const before = state.players[me].active;
   const loses = (pokemon: PokemonInPlay | null) =>
@@ -2606,7 +2608,7 @@ function searchHit(state: GameState, me: PlayerId, plan: DeckStrategy | null): A
   const stays = risk(at, before);
   let found: { steps: Action[]; damage: number; cost: number; risk: number; spends: boolean } | null = null;
   for (const position of positionsOf(at, me, false)) {
-    if ((position.benched && !position.helper) || position.forWin || position.steps.length === 0) continue;
+    if ((position.benched && !position.helper && !benchHit) || position.forWin || position.steps.length === 0) continue;
     if (position.fetcher && isLateGame(state) && !meowthFreely(plan)) continue;
     if (chargesUnfed(state, position.state, me, plan)) continue;
     const front = position.state.players[me].active;
@@ -2616,7 +2618,7 @@ function searchHit(state: GameState, me: PlayerId, plan: DeckStrategy | null): A
     const spends = !!position.benched || !!position.fetcher;
     if (found && spends && !found.spends) continue;
     const does = damage(position.state);
-    if (does < HIT.least) continue;
+    if (does < enough) continue;
     const lost = risk(position.state, front);
     // (Nor one that falls next turn for the game when the Active, worth as much, stands: a Mega Sharpedo ex with 60 HP left
     // went in for a fresh one, 270 on a Mega Lucario ex with 340. Mega Sharpedo vs Mega Lucario seed 130003, turn 12.)

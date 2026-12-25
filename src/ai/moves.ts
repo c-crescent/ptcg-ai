@@ -284,7 +284,10 @@ export function wantedSwap(
       }
       // (Not paying Energy only to do 20: Teal Mask discarded its Grass for Wellspring Mask's Sob. Basic Box vs Mega
       // Excadrill seed 91001, turn 2. A Knock Out is the KO planner's.)
-      if (rank < 2 && plan.hitLine && !free && !mustLeave && onlyPokes(state, pokemon)) return false;
+      // (Nor, for free, to put up more Prizes for it: Chien-Pao made way for Wellspring Mask's Sob, which Mist Energy
+      // stopped. vs Mega Lopunny seed 92005, turn 6.)
+      const dearer = prizeValue(state, pokemon) > prizeValue(state, active);
+      if (rank < 2 && plan.hitLine && (!free || dearer) && !mustLeave && onlyPokes(state, pokemon)) return false;
       if (rank < 2) return true;
       if (!mustLeave) return false;
       // An exposed liability doesn't hand the Knock Out to one that falls as well for as many Prizes: Budew stayed

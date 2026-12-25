@@ -8,6 +8,8 @@ What's new in each version of the game. Newest changes are at the top.
 
 - **The bot playing Basic Box no longer stops to think.** With an Ultra Ball in hand it could take a minute over one move. It plays the
   same moves, now in a few seconds at most.
+- **Basic Box makes fewer silly moves.** It uses Passimian to get through Crustle, where its other attackers do no damage, keeps Cyrano
+  for turn 2, looks for its attackers before it attaches Energy, and doesn't offer a weaker Pokémon for the last Prize.
 
 ## [0.6.0] - 2026-12-25
 

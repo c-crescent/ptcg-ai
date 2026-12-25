@@ -5315,7 +5315,21 @@ function pickAction(state: GameState, me: PlayerId): Action {
       player: me,
       cardId: next,
     } as Action);
-  const early = waits || idleActive ? null : soon;
+  // Nor, for a deck with big hits to set up, ahead of a paid search when it gives no attack and more Energy stays in hand: two
+  // Ultra Balls found Latias ex and Talonflame ex after the Grass had gone on Mega Kangaskhan ex, and Crispin alone didn't
+  // pay for Talon Hunt (Basic Box vs Mega Sharpedo seed 92005, turn 4).
+  // (Not when it saves an Energy from being discarded.)
+  const energies = (ids: string[]) => ids.filter((id) => CARD_DB[id].supertype === 'Energy').length;
+  const beforeHit =
+    !!soon &&
+    soon.type === 'AttachEnergy' &&
+    !!plan?.hitLine &&
+    !!next &&
+    CARD_DB[next].name in DISCARD_COST &&
+    !strongerAttack(state, me, soon.cardId) &&
+    energies(player.hand) > energies(costOf(state, me, next)) &&
+    energies(costOf(applyAction(state, soon), me, next)) >= energies(costOf(state, me, next));
+  const early = waits || idleActive || beforeHit ? null : soon;
   if (early) return because(`attach early (${attachRule || 'Enriching dig'})`, early);
 
   if (benchBasic)
@@ -5426,7 +5440,19 @@ function pickAction(state: GameState, me: PlayerId): Action {
       purposesOf(id).some((x) => x === 'draw' || x === 'shuffleDraw') &&
       canPlayTrainer(state, me, id),
   );
-  if (finds && !draws && purposesOf(finds).includes('search') && costOf(state, me, trainer).includes(finds))
+  // (Not when the Ultra Ball is for a Meowth ex, whose Supporter the turn then couldn't play: Cyrano took a second Clefairy
+  // with a Mega Kangaskhan ex waiting for Crispin. Basic Box vs Mega Venusaur seed 92001, turn 2.)
+  const catches =
+    !!plan?.neverHeldBack?.includes('Meowth ex') &&
+    !!trainer &&
+    !!plan.priorities?.search?.some(
+      (rule) =>
+        rule.card === 'Meowth ex' &&
+        rule.first &&
+        rule.from?.includes(CARD_DB[trainer].name) &&
+        (!rule.when || holds(state, me, plan, rule.when)),
+    );
+  if (finds && !draws && !catches && purposesOf(finds).includes('search') && costOf(state, me, trainer).includes(finds))
     return because('the Supporter before the search it would pay for', {
       type: 'UseTrainer',
       player: me,
@@ -6018,7 +6044,9 @@ function drawerLeaves(state: GameState, me: PlayerId, plan: DeckStrategy): Actio
   const benchDoomed = remainingHp(active, state) <= benchCounterDamage(state, me);
   const open = bench.flatMap((p, i) =>
     retreatUnavailableReason(state, me, i) === null &&
-    ((!survives(active) && !benchDoomed) ||
+    // (Nor may one that falls too be riskier: a Mega Kangaskhan ex with 300 HP left made way for a bare Passimian with one
+    // Prize left to them. Basic Box vs Mega Lopunny seed 92000, turn 9.)
+    ((!survives(active) && !benchDoomed && !riskier(p)) ||
       (survives(p) && (benchDoomed || (retreatCostOf(state, me, p).cost === 0 && !riskier(p)))))
       ? [i]
       : [],

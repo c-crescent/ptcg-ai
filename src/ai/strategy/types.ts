@@ -671,6 +671,8 @@ export interface DeckStrategy {
    * must take to bench for it: 1 for a deck that aims at a one-hit Knock Out of anything (Dipplin's Do the Wave).
    * `fill`: more Basics that only make up the numbers, for such an attack of a Pokemon already in play: one set of each
    * size is tried, `cards` first, and they get no Energy.
+   * `hits`: a `hitLine` deck also benches one for a hit of at least this much, when the Active can do none (Passimian
+   * into Crustle).
    */
   benchForKnockOut?: {
     cards: CardName[];
@@ -678,6 +680,7 @@ export interface DeckStrategy {
     upTo?: number;
     minPrizes?: number;
     fill?: CardName[];
+    hits?: number;
   };
   /**
    * Supporters the Knock Out search also plays for the damage they add, their search taking nothing (Ethan's

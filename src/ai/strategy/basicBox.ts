@@ -5,6 +5,7 @@ const CLEFAIRY = "Lillie's Clefairy ex";
 const TEAL = 'Teal Mask Ogerpon ex';
 const WELLSPRING = 'Wellspring Mask Ogerpon ex';
 const BOLT = 'Raging Bolt ex';
+const PASSIMIAN = 'Passimian';
 
 const theirEx = (weakness: 'Psychic' | 'Fire'): Condition => ({
   count: { weakness, ex: true },
@@ -155,6 +156,23 @@ const stuck: Condition = {
     { not: watchtower },
   ],
 };
+/** The Meowth ex that fetches Crispin is in hand, or an Ultra Ball that finds it: the last place on the Bench is its. */
+const meowthFirst: Condition = {
+  any: [
+    { all: [stuck, { canPlay: 'Ultra Ball' }] },
+    {
+      all: [
+        { count: 'Meowth ex', in: 'hand' },
+        { count: 'Crispin', in: 'hand', max: 0 },
+        { count: 'Crispin', in: 'deck' },
+        { not: { energyOn: KANG, min: 3 } },
+        { supporterPlayed: false },
+        { openingTurn: false },
+        { not: watchtower },
+      ],
+    },
+  ],
+};
 const danceToClefairy: Condition = {
   all: [{ count: TEAL, in: 'play' }, { count: CLEFAIRY, in: 'play' }],
 };
@@ -177,12 +195,22 @@ const opening: DeckStrategy = {
   goFirst: true,
   // The user: one healthy Kangaskhan, Latias ex and a Teal Mask (while it has Grass to draw); the rest as called for.
   board: [
-    { card: KANG, when: { all: [{ any: [{ not: vsPsychicWeak }, { not: gone(KANG) }] }, kangOk] } },
+    {
+      card: KANG,
+      when: {
+        all: [
+          { any: [{ not: vsPsychicWeak }, { not: gone(KANG) }] },
+          kangOk,
+          // (A damaged one leaves its slot open for a fresh copy.)
+          { not: { all: [{ count: KANG, in: 'play' }, meowthFirst] } },
+        ],
+      },
+    },
     { card: TEAL, when: grassLeft },
     { card: 'Chien-Pao', when: sinkTower },
     { card: 'Talonflame ex', when: talonEarly },
     { card: 'Latias ex' },
-    { card: KANG, when: { all: [kangHurt, { not: vsPsychicWeak }, kangOk] } },
+    { card: KANG, when: { all: [kangHurt, { not: vsPsychicWeak }, kangOk, { not: meowthFirst }] } },
     { card: CLEFAIRY, when: clefairyNext },
     { card: WELLSPRING, when: pump },
     { card: BOLT, when: boltMatchup },
@@ -235,7 +263,14 @@ const opening: DeckStrategy = {
           {
             all: [
               { not: vsPsychicWeak },
-              { any: [{ count: KANG, in: 'play', max: 0 }, kangHurt] },
+              {
+                any: [
+                  { count: KANG, in: 'play', max: 0 },
+                  // (Meowth ex for Crispin goes first: a second Kangaskhan took the last place on the Bench, and three
+                  // Ultra Balls stayed in hand. vs Mega Venusaur seed 92003, turn 8.)
+                  { all: [kangHurt, { not: meowthFirst }] },
+                ],
+              },
               kangOk,
             ],
           },
@@ -352,13 +387,32 @@ const opening: DeckStrategy = {
       // Ultra Ball takes Meowth ex (for Crispin) while a Kangaskhan in play lacks Energy and no Crispin is held
       { card: 'Meowth ex', from: ['Ultra Ball'], first: true, when: { any: [catchCrispin, stuck] } },
       { card: 'Chien-Pao', from: ['Ultra Ball'], first: true, when: findChienPao },
+      // Talon Hunt takes what the next attack needs, not a Wellspring Mask and Unfair Stamp (seed 92000, turn 3), and
+      // Boss's Orders for the last Prizes (vs Mega Venusaur seed 92007, turns 8 and 10).
+      {
+        card: "Boss's Orders",
+        from: ['Talon Hunt'],
+        upTo: 1,
+        first: true,
+        when: { all: [{ prizesLeft: { max: 2 }, of: 'me' }, { count: "Boss's Orders", in: 'hand', max: 0 }] },
+      },
+      {
+        card: 'Crispin',
+        from: ['Talon Hunt'],
+        upTo: 1,
+        first: true,
+        when: { any: [kangShort, { energySetsUpKnockOut: 'Crispin' }] },
+      },
+      { card: 'Energy Switch', from: ['Talon Hunt'], upTo: 1, first: true, when: { energySetsUpKnockOut: 'Energy Switch' } },
       // The user: Cyrano takes the board's Pokemon, not Meowth ex.
       { card: 'Meowth ex', from: ['Cyrano'], upTo: 0 },
       { card: WELLSPRING, upTo: 1, when: pump },
     ],
     keep: [
       { card: 'Night Stretcher' },
-      { card: 'Cyrano', when: twoMissing },
+      // (On turn 1 too, for turn 2's Supporter: Ultra Ball gave it up for Latias ex with a Raging Bolt ex in hand. vs Mega
+      // Lopunny seed 92002.)
+      { card: 'Cyrano', when: { any: [twoMissing, { openingTurn: true }] } },
       {
         card: "Lillie's Pearl",
         when: { any: (['play', 'hand', 'deck'] as const).map((zone) => clefairyIn(zone)) },
@@ -368,6 +422,18 @@ const opening: DeckStrategy = {
       { card: 'Crispin' },
       // (Teal Dance's Grass goes on to Clefairy with it: vs Mega Lucario game 6 of the checks on every deck, turn 3.)
       { card: 'Energy Switch', when: { any: [{ not: stuck }, danceToClefairy] } },
+      // Teal Dance's Grass: Ultra Ball gave it up over Judge, with Cyrano about to find the Teal Mask (vs Mega Sharpedo
+      // seed 92007, turn 2).
+      {
+        card: 'Grass Energy',
+        when: {
+          any: [
+            { count: TEAL, in: 'play' },
+            { count: TEAL, in: 'hand' },
+            { all: [{ canPlay: 'Cyrano' }, { count: TEAL, in: 'deck' }] },
+          ],
+        },
+      },
     ],
     discard: [
       { card: 'Talonflame ex', when: { turn: { min: 3 } } },
@@ -387,6 +453,8 @@ const prizeMapped: DeckStrategy = {
   lead: [{ card: CLEFAIRY, when: { not: { energyOn: CLEFAIRY, min: 2 } } }],
   manualAttach: { first: 'Grass Energy', spare: [TEAL, CLEFAIRY] },
   drawer: undefined,
+  // (No Kangaskhan comes back while its 3 Prizes would win them the game: vs Mega Venusaur seeds 92001 and 92005.)
+  recover: opening.recover!.filter((rule) => rule.card !== KANG),
 };
 
 /** Against Mega Rayquaza. */
@@ -459,16 +527,70 @@ const rayMapped: DeckStrategy = {
   switchOnto: [BOLT],
 };
 
+/** Crustle takes no damage from a Pokemon ex: only Passimian gets through. */
+const vsCrustle: Condition = { count: 'Crustle', in: 'remaining', of: 'opponent' };
+/**
+ * Against Crustle, Passimian waits in the hand (a Boss's Orders takes it off the Bench) for the turn it can hit, 20 for each
+ * Basic in play. (Seed 92000: 8 games lost, with up to 7 turns each of attacks for no damage.)
+ */
+const wallUp: Condition = { all: [{ count: 'Crustle', in: 'play', of: 'opponent' }, { count: KANG, in: 'play' }] };
+const never: Condition = { count: PASSIMIAN, in: 'play', max: -1 };
+/** One Energy short of Talon Hunt, whose 2 cards come whatever the damage. */
+const talonHalf: Condition = {
+  all: [{ energyOn: 'Talonflame ex', min: 1 }, { not: { energyOn: 'Talonflame ex', min: 2 } }],
+};
+const wallBreaking: DeckStrategy = {
+  ...opening,
+  board: opening.board!.filter((slot) => slot.card !== CLEFAIRY),
+  benchOnly: [
+    ...opening.benchOnly!.filter((rule) => rule.card !== PASSIMIAN && rule.card !== CLEFAIRY),
+    { card: PASSIMIAN, when: never },
+    { card: CLEFAIRY, when: never },
+  ],
+  lead: [
+    { card: 'Talonflame ex', when: { any: [talonLeads, talonHalf] } },
+    { card: KANG, when: { all: [{ not: { any: [talonLeads, talonHalf] } }, { not: { energyOn: KANG, min: 3 } }] } },
+  ],
+  manualAttach: { first: 'Grass Energy', spare: [KANG, TEAL] },
+  recover: [{ card: PASSIMIAN }, ...opening.recover!],
+  switchOnto: [...opening.switchOnto!, PASSIMIAN],
+  benchForKnockOut: { ...opening.benchForKnockOut!, cards: [PASSIMIAN], when: undefined, minPrizes: 1, hits: 80,
+    fill: [...opening.benchForKnockOut!.fill!.filter((card) => card !== PASSIMIAN), CLEFAIRY],
+  },
+  priorities: {
+    ...opening.priorities,
+    search: [
+      { card: PASSIMIAN, upTo: 1, first: true, from: ['Cyrano'], when: wallUp },
+      // (Ultra Ball first builds the board: what it can't bench this turn, it waits with.)
+      {
+        card: PASSIMIAN,
+        upTo: 1,
+        first: true,
+        from: ['Ultra Ball'],
+        when: { all: [wallUp, { not: { any: [catchCrispin, stuck, missing('Latias ex'), missing(TEAL)] } }] },
+      },
+      ...opening.priorities!.search!,
+    ],
+    keep: [{ card: PASSIMIAN }, { card: 'Fighting Energy' }, ...opening.priorities!.keep!],
+  },
+};
+
 /** Basic Box, as described by the user (2026-12-07); against Mega Rayquaza, tuned by self-play (2026-12-08). */
 export const basicBox: DeckStrategy = {
   ...opening,
   later: {
-    when: { any: [kangDown, vsRayquaza] },
+    when: { any: [kangDown, vsRayquaza, vsCrustle] },
     plan: {
       ...prizeMapped,
       later: {
-        when: vsRayquaza,
-        plan: { ...rayMapped, later: { when: { not: kangDown }, plan: ray(opening) } },
+        when: { any: [vsRayquaza, vsCrustle] },
+        plan: {
+          ...rayMapped,
+          later: {
+            when: { any: [{ not: kangDown }, vsCrustle] },
+            plan: { ...ray(opening), later: { when: vsCrustle, plan: wallBreaking } },
+          },
+        },
       },
     },
   },

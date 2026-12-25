@@ -127,10 +127,40 @@ Shared code: `energySwitchMove`, `helped`, `unfed` and `meowthed`'s Crispin also
 `switchForKnockOut`); `spareAttachment` the `manualAttach` decks; `wantedSwap` the `hitLine` decks; the declined Ability every
 `benchForKnockOut` deck.
 
-Thinking time (2026-12-26): the reviews had made it up to 5 times slower (eight Crustle games 38 s, then 242 s; one move 66 s), as the
+Thinking time (2026-12-25): the reviews had made it up to 5 times slower (eight Crustle games 38 s, then 242 s; one move 66 s), as the
 Ultra Ball lines and `searchReach.ts` asked `hitLine` of the same positions over and over. `hitLine` is now kept by position like
 `bestLine`, both share one list of positions, and a position's plan is worked out once per decision (`onePlanEach`). Same moves in 84
 games of 14 decks (9803 decisions), and as fast on the Crustle positions as before the reviews (61 s against 64 s).
+
+## Second misplay review (2026-12-25)
+
+Read whole: 32 games on seed 92000 against its four worst matchups, 8 each (Crustle 0 won, Mega Lopunny 1, Mega Venusaur 4, Mega
+Sharpedo 5), except Crustle games 2 to 7, of which only the changed turns. After the fixes the same games give 2, 1, 5 and 6: too few to
+measure a win rate, and no 300-game batch was played. The 32 games of seed 91000 (Mega Excadrill, N Zoroark, Dragapult, Mega Lucario)
+went from 16 won to 15; every first turn that changed there was read, and none was worse.
+
+| Misplay | Fix | Check | Kept |
+|---|---|---|---|
+| Attacks for no damage into Crustle, up to 7 turns a game: it takes none from a Pokemon ex, and Passimian was never used | `wallBreaking`: Passimian waits in the hand for the turn it hits (`benchForKnockOut.hits`), and Night Stretcher brings it back first | `box-passimian-into-crustle` | yes |
+| Mega Kangaskhan ex with 300 HP made way for a bare Passimian with one Prize left to them (vs Mega Lopunny game 0, turn 9) | `drawerLeaves` never leaves for a riskier one, also when the drawer may fall | `box-kang-stays-for-last-prize` | yes |
+| A 1-Prize Chien-Pao retreated for free into Wellspring Mask for Sob's 20 (vs Mega Lopunny game 5, turn 6) | `wantedSwap`: not for 20 when it puts up more Prizes | `box-no-swap-for-sob` | yes |
+| Ultra Ball gave up Cyrano on turn 1, and turn 2 had no Supporter (seed 92002 in 4 matchups) | `keep` Cyrano on turn 1 | `box-turn-one-keeps-cyrano` | yes |
+| Ultra Ball gave up the Grass that Teal Dance needs (vs Mega Sharpedo game 7, turn 2) | `keep` Grass with Teal Mask in hand, in play or about to come | `box-ultra-ball-keeps-grass` | yes |
+| Night Stretcher brought back Mega Kangaskhan ex with 3 Prizes left to them (vs Mega Venusaur games 1 and 5) | Not in `prizeMapped`'s `recover` | `box-no-kang-back-at-three` | yes |
+| A second Mega Kangaskhan ex took the last Bench space, and the turn ended on 3 Ultra Balls (vs Mega Venusaur game 3, turn 8) | `meowthFirst`: Meowth ex for Crispin has that space | `box-meowth-before-second-kang` | yes |
+| Cyrano for a second Clefairy while Mega Kangaskhan ex had no Energy (vs Mega Venusaur game 1, turn 2) | Not "the Supporter before the search it would pay for" when the search is for Meowth ex | `box-ultra-ball-before-cyrano` | yes |
+| The turn's Energy went on Mega Kangaskhan ex before two Ultra Balls found Talonflame ex, one Energy short of Talon Hunt (vs Mega Sharpedo game 5, turn 4) | It waits for a paid search when it gives no attack and saves no Energy from the discard | `box-ultra-ball-before-energy` | yes |
+| Talon Hunt took Wellspring Mask and Unfair Stamp on turn 3, and no Boss's Orders with one Prize left (vs Mega Venusaur game 7) | Search rules for Talon Hunt: Boss's Orders for the last 2 Prizes, Crispin and Energy Switch for the next attack | `box-talon-hunt-takes-boss` | yes |
+| Passimian as the main attacker against Crustle, benched early | Boss's Orders took it off the Bench and Kangaskhan lost its Energy: 0 of 8 won | | no |
+
+Looked at and left alone:
+
+- Night Stretcher for an Energy when the turn's attachment is open and none is in hand (vs Mega Lopunny game 5, turn 6): the same
+  question as the open point below.
+- The Knock Out search doesn't see Ultra Ball for Meowth ex for a Crispin that readies a Benched Raging Bolt ex (vs Mega Venusaur game
+  0, turn 7): one case in 32 games, and a deeper search costs thinking time.
+- Mega Kangaskhan ex at full HP steps aside for a 2-Prize Pokemon that falls next turn (vs Mega Lopunny games 3 and 4).
+- A fifth Pokemon ex on the Bench against Dudunsparce ex, whose Tenacious Tail does 60 for each (vs Mega Lopunny game 2, turn 3).
 
 ## Open, from the check of every deck (2026-12-25)
 
