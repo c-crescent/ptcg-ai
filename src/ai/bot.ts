@@ -203,12 +203,13 @@ import {
   solarStep,
 } from './solar';
 import { pivotEnergy, pivotPromotion, pivotStep } from './pivot';
-import { attackOutcome, bestCopy, compareOutcomes } from './outcome';
+import { attackOutcome, bestCopy, compareOutcomes, knownTop } from './outcome';
 import {
   glassFirst,
   stackBeatsAttach,
   seekAttach,
   benchKeptForStack,
+  blindSeekUp,
   heldForStack,
   errandBall,
   idleCipher,
@@ -218,6 +219,7 @@ import {
   seekStacked,
   stackGuard,
   stackOverLine,
+  surferBeforeErrand,
   surferPrep,
   isTarget,
   stackChoice,
@@ -249,6 +251,7 @@ import {
   worksOnlyActive,
   type AbilityKind,
 } from './sequence';
+import { drawsOnly } from './abilityKind';
 import type { DeckStrategy } from './strategy/types';
 
 // (Brilliant Blender and Larry's Skill throw cards away: the bot has no plan for them yet.)
@@ -2191,6 +2194,22 @@ function lastPrizesCanWait(
   );
 }
 
+/** The turn's Energy by the plan's rules is a Telepathic Psychic Energy that benches a Pokemon from the deck. */
+function energyFillsBench(state: GameState, me: PlayerId, plan: DeckStrategy): boolean {
+  if (state.turnFlags.energyAttached) return false;
+  const attach = energyByRule(state, me, plan);
+  if (attach?.type !== 'AttachEnergy') return false;
+  if (CARD_DB[attach.cardId].name !== 'Telepathic Psychic Energy') return false;
+  const attached = applyAction(state, attach);
+  const { pendingSearch } = attached;
+  return (
+    !!pendingSearch &&
+    searchChoices(attached, pendingSearch).some(
+      ({ valid, cardId }) => valid && mayBench(state, me, plan, CARD_DB[cardId]),
+    )
+  );
+}
+
 /**
  * The Basic Pokemon card to bench, if any. With a plan: what the board is missing first, then one whose
  * Ability is needed; others only while that leaves room for the rest of the board; no liability late in the
@@ -2305,6 +2324,9 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     const active = player.active;
     const safe = !!active && threatNextTurn(state, me, active) < remainingHp(active, state);
     if (safe) return undefined;
+    // (Not with Telepathic Psychic Energy about to fill the Bench: Lillie's Clefairy ex went down beside the two Slowpokes
+    // it then brought. Slowking vs Mega Lucario game 3, turn 2.)
+    if (energyFillsBench(state, me, plan)) return undefined;
     return basics
       .filter((id) => !boxHolds(state, me, plan, CARD_DB[id].name))
       .filter((id) => !lastPrizesCanWait(state, me, plan, id))
@@ -2998,6 +3020,16 @@ function nextAbility(
   );
   if (first) return first.action;
   if (found.length === 0) return null;
+  // What it draws would be shuffled away with the hand by the Supporter played next (Lillie's Determination, Judge): the
+  // draw waits for it. Seen in 11 of 32 Slowking games (Run Errand). Only one that does nothing but draw: Trade, Lunar
+  // Cycle and Teal Dance use a card of the hand that is about to go, and Recon Directive may find a better Supporter.
+  const plain = found.filter(({ action }) => {
+    if (action.type !== 'UseAbility') return false;
+    const user = action.target === 'active' ? player.active : player.bench[action.target];
+    return drawsOnly(user!.card.abilities![action.abilityIndex]);
+  });
+  if (gated && plain.length > 0 && shuffleToCome(state, me, plan))
+    return found.find((entry) => !plain.includes(entry))?.action ?? null;
   // With Boss's Orders held and their one attacker line on the Bench, draw before another Supporter is spent: the
   // draw may be what makes the Knock Out.
   const line = mainLine(state, me);
@@ -3179,6 +3211,14 @@ function planRetreat(state: GameState, me: PlayerId, late = false): Action | nul
   // away. Slowking game 7, turn 10: it went on Latias ex with the only Slowpoke still Active.)
   if (!late && plan.drawer && intoDrawer && shuffleFirst(state, me) && !patchForActive(state, me, plan))
     return null;
+  // Nor does it leave before that Supporter with its draw unused (see `nextAbility`).
+  if (
+    !late &&
+    active!.card.name === plan.drawer &&
+    nextAbility(state, me, plan, { gated: false, onlyActive: true }) !== null &&
+    shuffleToCome(state, me, plan)
+  )
+    return null;
   // Not ahead of the Supporter that brings the key attack this turn (Crispin): with its Energy on, the swap is
   // into the key attacker (game dpz-base 50, turn 5: Budew went into Munkidori, then Crispin gave the Benched
   // Dragapult ex its Fire and Psychic, and nothing could come up to Phantom Dive).
@@ -3209,6 +3249,15 @@ function patchForActive(state: GameState, me: PlayerId, plan: DeckStrategy): boo
     !bench.some((p) => grows(p.card.name)) &&
     hand.some((id) => CARD_DB[id].name === 'Wondrous Patch' && canPlayTrainer(state, me, id))
   );
+}
+
+/** The Supporter the bot plays next this turn shuffles the hand away. */
+function shuffleToCome(state: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+  if (!shuffleFirst(state, me)) return false;
+  const next = trainerOrder(state, me, plan, false).find((id) =>
+    CARD_DB[id].subtypes?.includes('Supporter'),
+  );
+  return !!next && purposesOf(next).includes('shuffleDraw') && maySpend(state, me, plan, next);
 }
 
 /** A draw Supporter the bot will still play this turn (none played yet, and the plan lets it play this one). */
@@ -3323,6 +3372,7 @@ function hideDamaged(state: GameState, me: PlayerId, plan: DeckStrategy): Action
         !(plan.keepsFirstLine && startsFirstLine(state, me, plan, pokemon)) &&
         // (The user: Meowth ex falls before one of the only two N's Zorua; game log of 2026-12-24, turn 4.)
         !neededLine(state, me, plan, pokemon, active) &&
+        !blindSeekUp(state, me, index) &&
         retreatUnavailableReason(state, me, index) === null,
     )
     .sort(
@@ -3999,6 +4049,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   // Use any Ability that is available (they are free: using one does not end the turn). A draw waits for
   // the searches still to play; the one before the attack leaves that out.
+  const surf = surferBeforeErrand(state, me);
+  if (surf) return because('Surfer while the hand is small, then Run Errand (surferBeforeErrand)', surf);
   const ability = nextAbility(state, me, plan);
   // A board piece goes down before Trade draws: the Knock Out lines its discard is judged by then see it there
   // (zry-s0 game 15, turn 4: N's Zekrom still in hand, so no line, and Trade threw away the Energy's Janine).
@@ -4289,6 +4341,22 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const basic = basicToBench(state, me);
   const benchBasic = !!basic && maySpend(state, me, plan, basic);
   const firstCard = spendable.find((id) => playsFirst(state, me, plan, id));
+  // A free search its discards would take goes before it (Ultra Ball threw away the Poké Pad that finds the Slowpoke:
+  // Slowking vs Hydrapple Meganium game 5, turn 2).
+  const paidWith = firstCard ? costOf(state, me, firstCard) : [];
+  const saved = spendable.find(
+    (id) =>
+      paidWith.includes(id) &&
+      !(CARD_DB[id].name in DISCARD_COST) &&
+      !!CARD_DB[id].subtypes?.includes('Item') &&
+      purposesOf(id).includes('search'),
+  );
+  if (saved)
+    return because('a free search before the card it would pay for (playsFirst)', {
+      type: 'UseTrainer',
+      player: me,
+      cardId: saved,
+    } as Action);
   if (firstCard)
     return because('plan plays it first (playsFirst)', {
       type: 'UseTrainer',
@@ -4533,6 +4601,15 @@ function rankedAttacks(state: GameState, me: PlayerId, plan: DeckStrategy | null
       );
       return { entry, outcome, preferred };
     })
+    // (Seek Inspiration into a top card known to copy nothing only throws away the next draw: Ciphermaniac's had put
+    // Lillie's Determination there. Slowking vs Hydrapple Meganium, turn 6.)
+    .filter(
+      ({ entry, outcome }) =>
+        entry.attack.name !== 'Seek Inspiration' ||
+        outcome.prizes > 0 ||
+        outcome.damage > 0 ||
+        !knownTop(state, me),
+    )
     .sort(
       (a, b) =>
         b.outcome.prizes - a.outcome.prizes ||
@@ -4850,10 +4927,26 @@ function drawerLeaves(state: GameState, me: PlayerId, plan: DeckStrategy): Actio
       ? [i]
       : [],
   );
-  if (open.length === 0) return null;
-  const best = open.reduce((a, i) =>
+  // (Nor a Slowking that could only Seek Inspiration blind, see `blindSeekUp`.)
+  const free = open.filter((i) => !blindSeekUp(state, me, i));
+  if (free.length === 0) return null;
+  const best = free.reduce((a, i) =>
     promotionScore(state, me, i) > promotionScore(state, me, a) ? i : a,
   );
+  // A main attacker's line charged for a later turn stays back when it can't hit for real now, with a bare 1-Prize
+  // Pokemon to go up instead: its Energy fell with it (Slowking vs Mega Lucario game 1, turn 4: a Slowpoke with 2 Energy
+  // came up for Tackle).
+  const front = bench[best];
+  const bare = free
+    .filter((i) => !bench[i].energyCards.length && prizeValue(state, bench[i]) === 1)
+    .sort((a, b) => Number(!!bench[a].card.evolvesFrom) - Number(!!bench[b].card.evolvesFrom));
+  if (
+    bare.length > 0 &&
+    front.energyCards.length > 0 &&
+    growsInto(plan, front.card.name)?.rank === 0 &&
+    !hitsOnceUp(state, me, best)
+  )
+    return { type: 'Retreat', player: me, benchIndex: bare[0] };
   return { type: 'Retreat', player: me, benchIndex: best };
 }
 

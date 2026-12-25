@@ -842,6 +842,22 @@ function pivotPlan(
   return null;
 }
 
+/**
+ * The owner (2026-12-25): a Slowking never comes up from the Bench for a blind Seek Inspiration, only once a copy target
+ * is on top or can be put there this turn. (In 32 games it came up blind 6 times for 0.03 to 0.24 Prizes, took none, and
+ * usually fell next turn with its 2 Energy.) One with another attack (Super Psy Bolt) comes up as before, and one that is
+ * already Active still Seeks.
+ */
+export function blindSeekUp(state: GameState, me: PlayerId, slot: number): boolean {
+  if (state.players[me].bench[slot]?.card.name !== 'Slowking') return false;
+  const up = swapIn({ ...state, pendingSearch: null, pendingChoice: null }, me, slot);
+  if (!seekIndex(up, me) || usableAttacks(up, me).some((entry) => entry.attack.name !== SEEK))
+    return false;
+  const top = knownTop(up, me);
+  if (top && isTarget(top) && valueOf(up, me, top)) return false;
+  return stackPlan(up, me) === null;
+}
+
 /** The Energy from the hand that lets the Benched Slowking at this slot Seek once Active (Telepathic last). */
 function pivotEnergy(state: GameState, me: PlayerId, slot: number): Action | null {
   const quiet = readyAttach(state, me, slot);
@@ -892,6 +908,24 @@ export function switchUnstick(state: GameState, me: PlayerId): number | null {
   return slot >= 0 ? slot : null;
 }
 
+/** Mega Kangaskhan ex is Active with Run Errand unused, and the turn's retreat still to make. */
+const errandLeft = (state: GameState, me: PlayerId): boolean =>
+  state.players[me].active?.card.name === 'Mega Kangaskhan ex' &&
+  !state.turnFlags.retreated &&
+  !state.turnFlags.abilitiesUsed.includes('name:Run Errand');
+
+/**
+ * Surfer ahead of Run Errand: it draws up to 5 cards, so with a small hand it goes first, and Kangaskhan comes back in for
+ * free (Latias ex) for its 2. After Run Errand the hand was too big for Surfer, and the turn ended with it unplayed
+ * (Slowking vs Mega Excadrill games 1 and 2). Not with Lillie's to play instead, nor a Seek to make.
+ */
+export function surferBeforeErrand(state: GameState, me: PlayerId): Action | null {
+  if (!errandLeft(state, me) || inHand(state, me, "Lillie's Determination")) return null;
+  if (!state.players[me].bench.some((p) => p.card.name === 'Latias ex')) return null;
+  if (setupPlan(state, me) || idleSurfer(state, me) === null) return null;
+  return { type: 'UseTrainer', player: me, cardId: inHand(state, me, 'Surfer')! };
+}
+
 /**
  * Surfer as the turn's draw: no other Supporter played, the Active can't attack, and the hand is down to 4 cards or
  * fewer (it draws 2 or more). It brings in Kangaskhan while Run Errand is unused, else a Pokemon that attacks from
@@ -909,6 +943,8 @@ export function idleSurfer(state: GameState, me: PlayerId, played = false): numb
     if (side.hand.length > 4 || side.deck.length < 6) return null;
   }
   const free = { ...state, pendingChoice: null, pendingSearch: null };
+  const latiasAt = side.bench.findIndex((p) => p.card.name === 'Latias ex');
+  if (latiasAt >= 0 && errandLeft(state, me)) return latiasAt;
   // (Slowpoke's own attacks don't count: game 4 of slk22-luc-base, turn 3, used Dangle Tail on an empty discard pile and
   // kept the Surfer that draws 3. Nor a blind Seek Inspiration from behind a free retreat: the Pokemon Surfer brings up
   // steps back into the same Slowking, with the cards drawn.)
@@ -926,9 +962,14 @@ export function idleSurfer(state: GameState, me: PlayerId, played = false): numb
   if (attacks.length > 0 && !poke) return null;
   // (A Slowking ready to Seek comes up itself when Kangaskhan couldn't step back out for it: game 35 of slk22-drg-base,
   // turn 10, brought Kangaskhan in with no Latias ex, drew Metagross and had to end the turn.)
+  // (With Academy at Night at hand Surfer's draw can still find what to stack; otherwise the Seek would be blind.)
+  const blind = (slot: number) => !academy(free, me) && blindSeekUp(free, me, slot);
   const stays = state.turnFlags.retreated || !side.bench.some((p) => p.card.name === 'Latias ex');
   const king = side.bench.findIndex(
-    (p, slot) => p.card.name === 'Slowking' && !!seekIndex(swapIn(free, me, slot), me),
+    (p, slot) =>
+      p.card.name === 'Slowking' &&
+      !!seekIndex(swapIn(free, me, slot), me) &&
+      !blind(slot),
   );
   if (stays && king >= 0) return king;
   if (!state.turnFlags.abilitiesUsed.includes('name:Run Errand')) {
@@ -937,14 +978,20 @@ export function idleSurfer(state: GameState, me: PlayerId, played = false): numb
   }
   const ready = side.bench
     .map((p, slot) => ({ p, slot }))
-    .filter(({ slot }) => usableAttacks(swapIn(free, me, slot), me).length > 0)
+    .filter(
+      ({ slot }) =>
+        usableAttacks(swapIn(free, me, slot), me).length > 0 && !blind(slot),
+    )
     .sort((a, b) => Number(b.p.card.name === 'Slowking') - Number(a.p.card.name === 'Slowking'));
   if (ready.length > 0) return ready[0].slot;
   const left = (p: PokemonInPlay) => remainingHp(p);
   return side.bench
     .map((p, slot) => ({ p, slot }))
     .sort(
-      (a, b) => (a.p.card.prizeValue ?? 1) - (b.p.card.prizeValue ?? 1) || left(b.p) - left(a.p),
+      (a, b) =>
+        Number(blind(a.slot)) - Number(blind(b.slot)) ||
+        (a.p.card.prizeValue ?? 1) - (b.p.card.prizeValue ?? 1) ||
+        left(b.p) - left(a.p),
     )[0].slot;
 }
 

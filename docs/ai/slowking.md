@@ -9,13 +9,13 @@ From the bootstrap Q&A (2026-12-09). The deck list is `src/opponents/decks/Slowk
 | 1 | Slowking is the main attacker: each turn a chosen Pokémon goes on top of the deck and Seek Inspiration copies it. Mega Kangaskhan ex is secondary. | ✅ attackers |
 | 2 | Go first. | ✅ goFirst |
 | 3 | Board: Kangaskhan Active, 2 Slowking lines, Latias ex. The 3rd Slowking takes a flex spot by default. | ✅ board, setupActive |
-| 4 | Kangaskhan uses Run Errand, then retreats (free with Skyliner) once a Slowking can Seek Inspiration with a stacked target. A Benched Slowking can't retreat for free (Stage 1), so Kangaskhan doesn't come back in to attack. | ⚠️ `drawer`. "Retreat once a Slowking is ready" is the general pivot logic, and it doesn't know about stacking |
+| 4 | Kangaskhan uses Run Errand, then retreats (free with Skyliner) once a Slowking can Seek Inspiration with a stacked target. A Benched Slowking can't retreat for free (Stage 1), so Kangaskhan doesn't come back in to attack. | ✅ `drawer`, `drawerLeaves` and `blindSeekUp`: only for a Seek with a target on top or a stack this turn |
 | 5 | Copy targets: Kyurem (Trifrost 110 ×3), Metagross (Metallic Hammer 300), Zeraora (Thunder Raid 210 to a Benched ex), Annihilape SSP (Destined Fight: both Actives Knocked Out). They are never put into play. | ✅ Kyurem and Zeraora are `benchOnly: NEVER`; `src/ai/seek.ts` picks the target (most Prizes, then the order below) |
 | 6 | Stacking: Academy at Night first (find the target with Poké Pad, Ultra Ball or Night Stretcher, then put it on top). Ciphermaniac's only when the target can't reach the hand, or there's no Stadium. | ✅ `stackMove` in `seek.ts`, as the last move before the attack (Ciphermaniac's is `never` in the plan; `seek.ts` plays it) |
 | 6b | Academy at Night stays in hand until the turn it stacks, so the opponent's Stadium can't bump it first. Exception (owner, 2026-12-09): it is still played to replace the opponent's Stadium. Always holding it measured −7.0 ±2.6 vs Dragapult (Risky Ruins stays in play), the exception −2.0 ±2.2 (no clear change). | ✅ `uses: never` unless `stadiumOwner: opponent`; `seek.ts` plays it for the stack |
 | 7 | Ciphermaniac's second card (drawn next turn): whatever the board is missing (Energy, Slowking or Slowpoke, Academy, a Supporter). | ⚠️ a fixed order: Academy, Slowking, Psychic Energy, Lillie's (`missing` in `seek.ts`) |
 | 8 | Ciphermaniac's is never a Run Errand tutor. | ⚠️ `uses: only` with Slowking Active. The general `comboComing` (moves.ts) still makes a draw Ability wait for Ciphermaniac's and use it after |
-| 9 | Seek Inspiration blind (nothing stacked) only as a last resort: Super Psy Bolt (120) first. | ⚠️ `attacks: prefer` Super Psy Bolt always. Once stacking exists, a stacked Seek must come first. `seekOutcome` (outcome.ts) averages over unseen cards and should read a known top card |
+| 9 | Seek Inspiration blind (nothing stacked) never brings a Slowking up from the Bench (owner, 2026-12-25). One already stuck in the Active Spot still attacks with it, but not into a top card known to be useless. | ✅ `blindSeekUp` in `seek.ts`, for every way up: free retreat, `drawerLeaves`, `hideDamaged`, Surfer. Exception: Surfer with Academy at Night at hand, whose draw can still find the target |
 
 ## Turn order (stacking turns)
 1. Draw: Lillie's, Surfer, Run Errand, Flip the Script.
@@ -404,3 +404,33 @@ takes a Prize. In the 40-game batches the first Seek on our first two turns won 
 and none of the 22 games without one. Against Hydrapple Meganium even the early ones won only 3 of 20 (Teal Mask Ogerpon ex
 takes no Bench damage from Trifrost, and Myriad Leaf Shower Knocks Out a Slowking or Kangaskhan as its Energy grows).
 Mega Kangaskhan ex Active with a free retreat fell to the next attack 15 times in 192, so leaving it there is mostly right.
+
+## Misplay review: early game consistency (2026-12-25)
+
+32 games, 8 each against Mega Lucario, Hydrapple Meganium, Mega Excadrill and Dhelmise (seed 23000, on `dea5165`), then the same
+32 again with the fixes. Read: the opening turns of all 32, and 10 games to the end. Clear mistakes, so they are fixed whatever
+the win rate says, and **the win rate was not measured** (11 wins of 32 before, 16 after: far too few to say anything).
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Run Errand or Flip the Script drew cards that Lillie's Determination, already in hand, then shuffled away (about 12 turns) | `shuffleToCome` in `nextAbility`: an Ability that only draws (`drawsOnly`) waits for the Supporter. Shared | `slk-lillies-before-active-errand`, check `drawShuffled` | yes |
+| The turn's Energy or Wondrous Patch went on a bare Slowpoke next to one that had 1, so neither could Seek once evolved (Dhelmise 6 T3 and 7 T4, Mega Lucario 6 T3) | `readiesEvolution` in `energyByRule` and the Wondrous Patch choice. Shared | `seek.test.ts`, check `splitEnergy` | yes |
+| A third Energy (Boomerang) on a full Slowpoke next to a bare one (Mega Lucario 6 T5) | plan `attach` rules for Boomerang Energy, `upTo: 2` | `seek.test.ts` | yes |
+| Poké Pad discarded to the turn's first Ultra Ball, not played first (Hydrapple 5 T2, Dhelmise 5 T2) | `saved` in `bot.ts`. Shared | `slk-pad-before-ball` | yes |
+| A charged Slowpoke or Slowking went up with no real attack, next to a bare one (Mega Lucario 1 T4, 6 T5 and T7, Hydrapple 5 T4) | `drawerLeaves` prefers a bare 1-Prize Pokémon | `slk-drawer-leaves-bare` | yes |
+| A blind Seek Inspiration from the Bench: 6 times in 5 games, no Prize taken | the owner: "never" (row 9 of the core loop) | `slk-no-blind-seek-from-bench` | yes |
+| Seek Inspiration into a top card known to be useless (Hydrapple 7 T6) | `rankedAttacks` | `slk-no-seek-known-top` | yes |
+| Lillie's Clefairy ex benched for a lone Active with Telepathic Psychic Energy in hand, which brings 2 Slowpoke (Mega Lucario 3 T2) | `energyFillsBench` | `slk-telepathic-fills-bench` | yes |
+| Run Errand filled the hand first, so Surfer could draw nothing (Mega Excadrill 1 T4 and T6, 2 T7) | `surferBeforeErrand`: Surfer into Latias ex, Mega Kangaskhan ex back in for free, then Run Errand | `slk-surfer-before-errand` | yes |
+| Tried: every draw Ability waits for the shuffling Supporter, not only pure draws | 78 of 380 games on all decks changed; Teal Dance, Recon Directive and Lunar Cycle use the hand or choose what they take | | no: only `drawsOnly` |
+| Tried: Trifrost copied against a Benched Shaymin (Mega Lucario 1 T8) | Flower Curtain: 0 Prizes, so it was no misplay | | no |
+
+The ruling also stops a charged Slowking from going up to shield a damaged Mega Kangaskhan ex, unless the game is lost otherwise.
+`retreatSpent` flags this deck more often for it (1 before, 5 after in 20 games): those are the ruling, not misplays.
+`upThenRetreated` can flag Latias ex after `surferBeforeErrand`, on purpose.
+
+Left open, a judgement or not looked into:
+- Ultra Ball for Mega Kangaskhan ex when the Active can't move into it and they have 2 Prizes left: it was gusted up for the game (Hydrapple 5 T8, after the fixes).
+- Ultra Ball held on a turn with nothing else to do (Mega Lucario 5 T6).
+- Surfer held at 5 or more cards although Academy at Night could thin the hand (Mega Lucario 7 T6 and T8).
+- An idle Ciphermaniac's put Slowking and Lillie's on top, not a copy target (Hydrapple 7 T4). Why `setupPlan` didn't fire wasn't checked.

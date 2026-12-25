@@ -11,3 +11,7 @@ export function abilityKind(ability: { effect: string }): AbilityKind {
     ? 'draw'
     : null;
 }
+
+/** An Ability that draws and does nothing else: it uses no card of the hand, looks at nothing and moves no Pokemon. */
+export const drawsOnly = (ability: { effect: string }): boolean =>
+  abilityKind(ability) === 'draw' && !/discard|attach|look at|shuffle|switch/i.test(ability.effect);

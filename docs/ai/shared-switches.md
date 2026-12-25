@@ -76,7 +76,8 @@ Two of these fixes made a new misplay, found by comparing the same games before 
 
 Left as they are, a judgement each: a threatened Latias ex retreats into an empty Slowpoke and not into Mega Kangaskhan ex for 2 cards
 (Slowking 0 and 17, turn 2: the 2-Prize Pokemon hides behind a 1-Prize one, on purpose), and a ready Slowking comes up for a blind
-Seek Inspiration over those 2 cards (Slowking 2, turn 3; `slowking.md` found the cards worth more in the two turns it read).
+Seek Inspiration over those 2 cards (Slowking 2, turn 3; `slowking.md` found the cards worth more in the two turns it read). The owner settled the
+second on 2026-12-25: never up from the Bench for a blind Seek.
 
 ## Secret Box doesn't take back what it was paid with (2026-12-24)
 
@@ -89,3 +90,18 @@ From the misplay checks on every deck (20 games each against Mega Lucario, seed 
 | The rule gives way when the paid card makes a better Knock Out with the other picks: Boss's Orders with the Air Balloon of the same search took 2 Prizes (Dragapult against Mega Lucario game 16, turn 6) | puzzle `lucario-box-takes-the-boss-back` | yes |
 | Secret Box isn't played to trade one search for another: with the Supporter used, it paid Fighting Gong and Ultra Ball for a Poké Pad (Rocket's Honchkrow against Mega Lucario game 18, turn 2; `searchForLater`) | puzzle `lucario-no-box-for-another-search` | yes |
 | That rule gives way when the search it finds brings a better Knock Out this turn (`findsKnockOut`): without this, two Knock Outs were lost (N Zoroark game 19, turn 4; Alakazam Dudunsparce game 4, turn 10) | puzzles `zoro-box-pad-brings-zekrom`, `lucario-box-ball-brings-mega` | yes |
+
+## From the Slowking review: draws before a shuffle, Energy on one line (2026-12-25)
+
+Shared rules from `slowking.md`, "Misplay review: early game consistency". Checked on every deck with a plan (20 games each against
+Mega Lucario, seed 1000): 39 of 380 games differ, and the first changed turn of each was read. Win rate not measured.
+
+| Change | Result | Kept |
+|---|---|---|
+| An Ability that only draws (Run Errand, Flip the Script; `drawsOnly` in `abilityKind.ts`) waits when a planned Lillie's Determination or Judge would shuffle its cards away | Changes Dragapult, N Zoroark, Mega Sharpedo, Hydrapple Meganium, Mega Rayquaza, Ethan's Typhlosion and Slowking | yes |
+| The same for every draw Ability | 78 of 380 games changed. Teal Dance and Lunar Cycle pay from the hand, Recon Directive chooses | no: they are worth more before the shuffle |
+| Of the Pokémon an `attach` rule names, one with Energy on it that this one readies for the main attacker it evolves into comes before one that only gets its own small attack, but not before a main attacker it readies (`energyByRule`) | The first version put the pre-evolution first: Energy went on a Quilava next to a finished Typhlosion (Ethan's Typhlosion game 12, turn 5) | yes, with that exception |
+| A free search Item is played before the first Ultra Ball or Secret Box that would discard it | puzzle `slk-pad-before-ball` | yes |
+
+New checks in `misplays.ts`: `drawShuffled` and `splitEnergy`. Real cases left open: Crustle's own turn code (`wall.ts`) plays Run
+Errand before Lillie's Determination (3 in 20 games), and Dragapult splits Energy over two Drakloak (game 17, turn 4).
