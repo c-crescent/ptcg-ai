@@ -155,6 +155,8 @@ New checks in `misplays.ts`: `danceLeft` and `slowPromotion`.
 |---|---|---|
 | Every deck plays its hand down with any card that can go (Stadiums, Tools, Items, Pokémon ex, Judge), not only the decks with `playsHandDown` (`refrainDump`) | An owner rule; win rate not measured. Before, Mega Venusaur, Hydrapple Meganium, Mega Lopunny and others used only Basics, evolutions and Energy | yes |
 | Only for an Active worth 2 or more Prizes, or the last Prize they need. A 1-Prize Pokémon falls anyway, so the hand stays | The owner. Also takes away the free moves that 1-Prize Pokémon got before | yes |
+| Not with a Pokémon ex benched that is worth as much as the Active (not for Basic Box, whose +2.5 was measured with them) | Crustle benched two Mega Kangaskhan ex, N Zoroark a Pecharunt ex | yes |
+| An HP Tool goes only where the plan's rules name | Cynthia's Power Weight went on Roserade, against an owner rule. The same for every Tool: Ultra Ball then discarded the Air Balloon (Mega Venusaur, game 17) | yes, for HP Tools |
 | Not on turn 1: a Snorunt can't evolve on their first turn | Fezandipiti ex went on the Bench for nothing (Hydrapple Meganium, game 4) | yes |
 
 ## From the Mega Lopunny review: draws before a shuffle, free searches, healing (2026-12-25)

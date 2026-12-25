@@ -96,6 +96,9 @@ describe('Playing around Resentful Refrain', () => {
     expect(refrainDump(box(hand), 'bot', END, toActive)).toMatchObject({
       cardId: id('Area Zero Underdepths'),
     });
+    // Not by a Pokemon ex on the Bench worth as much as the Active: that is an easier target.
+    const kangaskhan = box([id('Mega Kangaskhan ex'), id("Boss's Orders")]);
+    expect(refrainDump(kangaskhan, 'bot', END, toActive)).toBeNull();
     // Too many cards that can't go.
     const boss = Array<string>(3).fill(id("Boss's Orders"));
     expect(refrainDump(box([...hand, ...boss]), 'bot', END, toActive)).toBeNull();

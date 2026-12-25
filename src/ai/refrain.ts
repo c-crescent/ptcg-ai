@@ -10,6 +10,7 @@ import {
 import { remainingHp } from '../engine/damage';
 import { hasRuleBox, isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 import type { GameState, PlayerId, PokemonInPlay } from '../engine/types';
+import { matches } from './conditions';
 import { threatCards } from './knowledge';
 import { mayEvolve } from './moves';
 import { hasEnergyToAttack, planFor } from './plan';
@@ -229,7 +230,19 @@ const readyCount = (state: GameState, me: PlayerId): number =>
 
 /** The other cards that can go, once `dumpMoves` has nothing left, cheapest first. */
 function moreDumps(state: GameState, me: PlayerId): Action[] {
-  const { hand, bench } = state.players[me];
+  const { hand, active, bench } = state.players[me];
+  const plan = planFor(state, me);
+  // (An HP Tool the plan has rules for goes only where they name: Cynthia's Power Weight, never on Roserade. An Air Balloon
+  // or a Binding Mochi may go on any Pokemon: kept to the rules, Ultra Ball discarded them instead.)
+  const mayHold = (cardId: string, target: 'active' | number) => {
+    if (!/\+\d+ HP/.test(CARD_DB[cardId].text ?? '')) return true;
+    const rules = plan?.attach?.filter((rule) => rule.card && matches(plan, rule.card, cardId)) ?? [];
+    const pokemon = target === 'active' ? active! : bench[target];
+    return rules.length === 0 || rules.some((rule) => matches(plan!, rule.to, pokemon.card.id));
+  };
+  // (Nor an easier target on the Bench worth as much as the Active it protects: Crustle benched two Mega Kangaskhan ex. Not
+  // for Basic Box, `playsHandDown`, whose Basics are nearly all Pokemon ex: its +2.5 was measured with them.)
+  const worth = active && !plan?.playsHandDown ? prizeValue(state, active) : 9;
   const ids = [...new Set(hand)];
   const has = (id: string, subtype: string) => !!CARD_DB[id].subtypes?.includes(subtype);
   const trainer = (cardId: string): Action => ({ type: 'UseTrainer', player: me, cardId });
@@ -240,12 +253,13 @@ function moreDumps(state: GameState, me: PlayerId): Action[] {
       .filter((id) => has(id, 'Tool'))
       .flatMap((cardId) =>
         spots
-          .filter((target) => canAttachTool(state, me, cardId, target))
+          .filter((target) => canAttachTool(state, me, cardId, target) && mayHold(cardId, target))
           .map((target): Action => ({ type: 'AttachTool', player: me, cardId, target })),
       ),
     ...ids.filter((id) => has(id, 'Item') && !RESHUFFLES.includes(CARD_DB[id].name)).map(trainer),
     ...ids
       .filter((id) => isBasicPokemon(CARD_DB[id]) && hasRuleBox(CARD_DB[id]))
+      .filter((id) => (CARD_DB[id].prizeValue ?? 1) < worth)
       .sort((a, b) => (CARD_DB[a].prizeValue ?? 1) - (CARD_DB[b].prizeValue ?? 1))
       .map((cardId): Action => ({ type: 'PlayBasicToBench', player: me, cardId })),
     ...ids.filter((id) => RESHUFFLES.includes(CARD_DB[id].name)).map(trainer),
