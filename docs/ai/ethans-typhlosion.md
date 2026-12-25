@@ -260,3 +260,6 @@ turn 8) is level.
 
 Open, with the owner: a second or third Fire Energy on a Typhlosion that has one; Energy on a front Quilava that falls next turn; Boss's Orders
 on a Dreepy with Budew in front; Ultra Ball for Fezandipiti ex; Victini benched under Risky Ruins; Lana's Aid or Secret Box paid to Ultra Ball.
+
+Open, small, from the every-deck check after the Hydrapple Meganium review (2026-12-25): Ultra Ball paid with Secret Box while a Rare Candy had
+nothing to evolve (Mega Lucario, check seed 1000, game 13, turn 10; Rare Candy instead +2.5 ± 1.9 in 120 playouts).

@@ -49,6 +49,7 @@ import {
   keyRecovery,
   keySwapAllowed,
 } from './keyAttack';
+import { mayBench } from './needs';
 import { attackOutcome } from './outcome';
 import { blindSeekUp, keptForStack, switchUnstick } from './seek';
 import { ATTACK_EFFECTS, estimateAttackDamage } from '../engine/effects';
@@ -1019,7 +1020,13 @@ const copies = (ids: string[], name: string) =>
   ids.filter((id) => CARD_DB[id].name === name).length;
 
 /** How readily a card in hand is given up: higher goes first. */
-function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId: string): number {
+function discardScore(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  cardId: string,
+  unbenchable = true,
+): number {
   const card = CARD_DB[cardId];
   const { hand, active, bench } = state.players[me];
   const inPlay = [active, ...bench].flatMap((p) => (p ? [p.card] : []));
@@ -1075,14 +1082,17 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
       state.turnNumber > 1 &&
       !state.turnFlags.supporterPlayed &&
       bench.length < state.players[me].benchLimit &&
+      // (Held back late in the game, it pays: the Riolu it paid for was missed. Mega Lucario vs Dhelmise seed 1000, turn 8.)
+      mayBench(state, me, plan, card) &&
       !hand.some((id) => purposesOf(id).includes('shuffleDraw')) &&
       state.players[me].deck.some((id) => purposesOf(id).includes('shuffleDraw'))
     )
       return -5;
     // A Basic with no space left on the Bench, before a Trainer that does something (Unfair Stamp went with an Ogerpon ex and a
-    // Chikorita in hand behind a full Bench: Hydrapple Meganium vs Starmie Froslass seed 240006, turn 3).
-    if (isBasicPokemon(card) && bench.length >= state.players[me].benchLimit) return 30;
-    if (boardWant(boardSlots(plan, state, me), card) !== null) return -20;
+    // Chikorita in hand behind a full Bench: Hydrapple Meganium vs Starmie Froslass seed 240006, turn 3). A Trainer that can't
+    // be played goes first (Festival Lead vs Mega Lucario seed 1000, game 17, turn 8). `unbenchable` false: see `canSpare`.
+    const packed = unbenchable && isBasicPokemon(card) && bench.length >= state.players[me].benchLimit;
+    if (boardWant(boardSlots(plan, state, me), card) !== null) return packed ? 15 : -20;
     // An attacker's next stage waits for the one in play.
     const awaited = !!growsInto(plan, card.name) && inPlay.some((p) => p.name === card.evolvesFrom);
     if (awaited && !duplicate) return -15;
@@ -1095,7 +1105,8 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
       [...hand, ...state.players[me].deck].some((id) => CARD_DB[id].name === card.evolvesFrom);
     if (coming && !duplicate) return -15;
     if (inPlay.some((p) => p.name === card.name)) return 80; // a spare piece of the setup
-    return duplicate ? 50 : 0;
+    if (duplicate) return 50;
+    return packed ? 15 : 0;
   }
   if (card.subtypes?.includes('Stadium') && state.stadium) {
     if (CARD_DB[state.stadium].name === card.name) return 70;
@@ -1111,6 +1122,8 @@ function discardScore(state: GameState, me: PlayerId, plan: DeckStrategy, cardId
   // One boost is held for a Knock Out; a second copy goes like any duplicate (judged after the first has gone).
   if (matches(plan, { purpose: 'boost' }, cardId) && copies(hand, card.name) < 2) return -5;
   if (duplicate) return 40;
+  // Buddy-Buddy Poffin has nowhere to put its Basics.
+  if (card.name === 'Buddy-Buddy Poffin' && bench.length >= state.players[me].benchLimit) return 20;
   return card.supertype === 'Trainer' && trainerPriority(state, me, cardId, true) === null
     ? 20
     : 10;
@@ -1146,7 +1159,12 @@ export function canSpare(
     !!CARD_DB[id].evolvesFrom &&
     copies(others, CARD_DB[id].name) === 1 &&
     !!plan.priorities?.keep?.some((entry) => matches(plan, entry.card, id) && holds(state, me, plan, entry.when));
-  return others.filter((id) => discardScore(state, me, plan, id) >= floor && !lastStage(id)).length >= cost;
+  // (Which cards pay is settled when they are chosen. A Basic behind a full Bench is no reason to play the search: Wally's
+  // Compassion went with a Makuhita for a Mega Lucario ex with no Riolu in play. N Zoroark vs Mega Lucario game 18, turn 8.)
+  return (
+    others.filter((id) => discardScore(state, me, plan, id, false) >= floor && !lastStage(id))
+      .length >= cost
+  );
 }
 
 /**

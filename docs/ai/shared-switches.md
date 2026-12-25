@@ -195,12 +195,21 @@ New checks in `misplays.ts`: `findShuffled`, `uselessFind` (searches for one car
 
 Misplay fixes, win rate not measured. In bot.ts, moves.ts and canFetch.ts, for every deck:
 
-- `discardScore`: a Basic with no Bench space pays before a Trainer that does something. Unfair Stamp doesn't pay the turn it can be
-  played, and Meowth ex doesn't while the turn's Supporter is to come and the hand has no shuffle-draw Supporter.
+- `discardScore`: a Basic with no Bench space pays before a Trainer that does something, and after one that can't be played (a
+  Buddy-Buddy Poffin too). It is no reason to play the search (`canSpare`). Unfair Stamp doesn't pay the turn it can be played, and
+  Meowth ex doesn't while it can be benched, the turn's Supporter is to come and the hand has no shuffle-draw Supporter.
 - `canSpare` (`lastStage`): a search that evolves the line isn't paid with the only copy of an evolution the plan keeps.
 - `basicToBench` (`starts`): a Basic whose evolution is in hand doesn't wait for pieces still in the deck while another space is open.
 - `costTakesEnergy`: the turn's Energy goes on before Iris's Fighting Spirit too.
-- `canFetch` understands "a Tera Pokémon" (Tera Orb).
 
 New check in `misplays.ts`: `activeUnfed` (Energy put on the Bench would have given the Active an attack). `aceSpecPaid` also counts a
 Basic kept behind a full Bench.
+
+What the every-deck check (380 games against Mega Lucario) corrected:
+
+| Rule | What went wrong | Kept |
+|---|---|---|
+| Meowth ex never pays while the Supporter is to come | It was held back late in the game as well, so it could neither pay nor be benched (Mega Lucario vs Dhelmise game 0 and vs Mega Sharpedo game 1) | yes, only while `mayBench` allows it |
+| A Basic behind a full Bench pays, and makes Ultra Ball affordable | Ultra Ball for a Mega Lucario ex with no Riolu, paid with Wally's Compassion (N Zoroark game 18) | yes, for what pays only |
+| The same Basic ahead of a Poffin that can't be played | It became a target for Lana's Aid, which was spent on it (Festival Lead game 17) | yes, after the Poffin |
+| `canFetch` understands "a Tera Pokémon" (Tera Orb) | Mega Venusaur played Tera Orb, then Dawn over Lillie's Determination: -15.2 ± 4.0 in playouts (game 8, turn 3), and -3.8 ± 3.6 in game 17 | no, only in the check `paidForFree` |

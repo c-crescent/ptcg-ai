@@ -9,7 +9,7 @@ import {
 import { CARD_DB } from '../../cards/data';
 import { remainingHp } from '../../engine/damage';
 import { estimateAttackDamage } from '../../engine/effects';
-import { retreatCostOf } from '../../engine/passives';
+import { isTera, retreatCostOf } from '../../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, greedyAction } from '../bot';
 import { canFetch } from '../canFetch';
@@ -915,7 +915,9 @@ export function scanGame(
           !(CARD_DB[id].name in DISCARD_COST) &&
           !!CARD_DB[id].subtypes?.includes('Item') &&
           purposesOf(id).includes('search') &&
-          canFetch(id, took) &&
+          // (Tera Orb is checked here alone: `canFetch` knowing it made Mega Venusaur play it, then Dawn over Lillie's
+          // Determination, 15.2 ± 4.0 points worse in playouts.)
+          (canFetch(id, took) || (CARD_DB[id].name === 'Tera Orb' && isTera(CARD_DB[took]))) &&
           canPlayTrainer(start, p, id),
       );
       if (other)

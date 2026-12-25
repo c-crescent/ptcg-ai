@@ -132,3 +132,8 @@ turn 6: Lillie's Determination instead +25.4 ± 6.5 points in 120 playouts).
 Every-deck check (97281cf against c23d368, 380 games): 23 games changed, 14 of them this deck's. 2 were worse: that gust, and Hydrapple
 Meganium game 7 (open in its notes). Of the 9 `danceLeft` flags 8 were false alarms, and the check is narrower now; the ninth is small and
 open in `basic-box.md`.
+
+Open, from the every-deck check after the Hydrapple Meganium review (2026-12-25, Mega Lucario, check seed 1000): Ultra Ball paid with Dawn and
+the Tera Orb that finds the same Ogerpon ex (game 8, turn 3, check `paidForFree`). Playing the Orb first lost 15.2 ± 4.0 points in 240 playouts,
+because Dawn was then played over Lillie's Determination. Which of the two is the turn's Supporter needs a look first. Also Scoop Up Cyclone paid
+with a Tapu Bulu in hand (game 3, turn 6; +1.7 ± 1.2 for Tapu Bulu in 120).

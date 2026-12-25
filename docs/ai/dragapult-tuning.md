@@ -379,3 +379,6 @@ Fezandipiti ex benched on their last Prize when the Active falls anyway (`active
 
 Recon Directive took a Buddy-Buddy Poffin with a full Bench over a Boss's Orders and over a Risky Ruins with no Stadium in play (Mega
 Lucario, check seed 1000, game 18, turn 7 and game 17, turn 6). Small: +5 ±6 and -2 ±8 for the other card on 64 playouts. Not built.
+
+From the same check after the Hydrapple Meganium review: Unfair Stamp, no longer paid to Ultra Ball, is played after Meowth ex and shuffles away
+the Lillie's Determination it just fetched (game 1, turn 4). Better than before all the same (+17 ± 7 in 96 playouts). Not built.

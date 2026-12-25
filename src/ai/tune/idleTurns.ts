@@ -60,8 +60,8 @@ export function unfedAttack(state: GameState, me: PlayerId, fed: ReturnType<type
   const found = usableAttacks(fuller, me).find(
     (entry) =>
       attackOutcome(fuller, me, entry).damage >= 90 ||
-      // (Celebi fed before a Teal Dance measured neutral: that one isn't flagged.)
-      (free.length > 0 && /search your deck/i.test(entry.attack.text ?? '')),
+      // (Celebi fed before a Teal Dance measured neutral: that one isn't flagged. Nor Toxel's Call for Family, for Basics alone.)
+      (free.length > 0 && /search your deck(?!.*Bench)/i.test(entry.attack.text ?? '')),
   );
   return found ? `${active.card.name}'s ${found.attack.name}` : null;
 }

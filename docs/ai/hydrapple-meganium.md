@@ -121,7 +121,7 @@ The same games were played again after the fixes, and the first changed turn of 
 |---|---|---|---|
 | Ripening Charge, or a Benched Teal Dance, took the Grass that would have given the Active its attack, and the turn was passed (6 turns) | `ripeningPick` puts an attack this turn ahead of the Bench, `grassToActive` attaches the hand's only Grass first (`ripening.ts`, `grassEngine` plans) | `hyd-ripening-readies-active`, `hyd-ripening-feeds-celebi`, `hyd-ripening-pays-retreat`, check `activeUnfed` | yes |
 | Basics benched under Risky Ruins with Forest of Vitality in hand | `ruinsFirst` in the plan | `hyd-forest-before-basics`, check `ruinedBench` | yes |
-| Ultra Ball paid with the Tera Orb that finds the same Ogerpon ex | Tera Orb first in the plan; `canFetch` now understands "a Tera Pokémon", every deck | `hyd-orb-before-ball`, check `paidForFree` | yes |
+| Ultra Ball paid with the Tera Orb that finds the same Ogerpon ex | Tera Orb first in the plan | `hyd-orb-before-ball`, check `paidForFree` | yes |
 | Applin and Dipplin stayed in hand for five turns with four Bench places free | `starts` in `basicToBench` (bot.ts), every deck | `hyd-applin-with-dipplin` | yes |
 | Night Stretcher took an Ogerpon ex that Lillie's Determination then shuffled away | `idleRecovery` (bot.ts) also for `grassEngine` plans | `hyd-stretcher-not-shuffled`, check `findShuffled` | yes |
 | Ultra Ball paid with an Unfair Stamp that could be played, or kept Basics with a full Bench | `discardScore` (moves.ts), every deck | `hyd-stamp-not-paid`, `hyd-full-bench-basics-pay`, check `aceSpecPaid` | yes |
