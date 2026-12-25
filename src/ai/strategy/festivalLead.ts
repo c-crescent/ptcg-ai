@@ -68,9 +68,18 @@ const harmfulStadium: Condition = {
 const lilliesNext: Condition = {
   all: [{ count: "Lillie's Determination", in: 'hand' }, { supporterPlayed: false }],
 };
+/** Their Risky Ruins puts 2 counters on each Basic about to be benched: Festival Grounds replaces it first. */
+const ruinsFirst: Condition = {
+  all: [
+    { stadium: 'Risky Ruins' },
+    { benchSpace: { min: 1 } },
+    { count: ['Buddy-Buddy Poffin', 'Applin', 'Grookey', 'Goldeen', 'Shaymin'], in: 'hand' },
+  ],
+};
 const groundsWanted: Condition = {
   any: [
     harmfulStadium,
+    ruinsFirst,
     // Before Lillie's Determination: out of the hand, it isn't shuffled back into the deck (a thinner deck).
     lilliesNext,
     { secondAttackAdds: true },
@@ -194,7 +203,8 @@ const seakingAttacks: Condition = {
   all: [
     { count: 'Goldeen', in: 'active' },
     { count: 'Goldeen', in: 'settled' },
-    { any: [{ count: { kind: 'Energy' }, in: 'hand' }, { energyOn: 'Goldeen' }] },
+    // (Not the Growing Grass Energy, which the attach rule keeps for Dipplin and Applin.)
+    { any: [{ count: 'Grass Energy', in: 'hand' }, { energyOn: 'Goldeen' }] },
     { count: 'Seaking', in: 'hand', max: 0 },
     { count: 'Seaking', in: 'deck' },
     // (The Dipplin for a settled Applin comes first: taking the Seaking over it lost 12 to 19 points a play.)
@@ -235,6 +245,38 @@ const padFinds: Condition = {
 const poffinFirst: Condition = {
   all: [{ count: 'Buddy-Buddy Poffin', in: 'hand' }, { benchSpace: { min: 1 } }],
 };
+/** Night Stretcher in hand for an evolution that comes down this turn: Secret Box paid with it (Dragapult seed 230001, turn 10). */
+const stretcherFirst: Condition = {
+  all: [
+    { count: 'Night Stretcher', in: 'hand' },
+    {
+      any: ([[DIPPLIN, 'Applin'], ['Thwackey', 'Grookey']] as const).map(
+        ([card, basic]): Condition => ({
+          all: [
+            { count: card, in: 'discard' },
+            { count: card, in: 'hand', max: 0 },
+            { count: basic, in: 'settled' },
+          ],
+        }),
+      ),
+    },
+  ],
+};
+/** A Basic in hand that the board still wants, with room for it: Secret Box paid with a Grookey (Starmie Froslass seed 230007, turn 4). */
+const basicFirst: Condition = {
+  all: [
+    { benchSpace: { min: 1 } },
+    // (With no more than 3 cards left to pay with, the turn's Energy would go in its place.)
+    { handSize: { min: 6 } },
+    {
+      any: [
+        { all: [{ count: 'Applin', in: 'hand' }, { count: ['Applin', DIPPLIN], in: 'play', max: 1 }] },
+        { all: [{ count: 'Grookey', in: 'hand' }, { count: ['Grookey', 'Thwackey'], in: 'play', max: 2 }] },
+        { all: [{ count: 'Goldeen', in: 'hand' }, { count: ['Goldeen', 'Seaking'], in: 'play', max: 0 }] },
+      ],
+    },
+  ],
+};
 /** A poor start: the board has gaps and the hand can pay Secret Box's 3 discards, with Gladion's not needing it. */
 const poorStart: Condition = {
   all: [
@@ -248,6 +290,8 @@ const poorStart: Condition = {
           poffinFirst,
           { all: [{ count: 'Poké Pad', in: 'hand' }, padFinds] },
           { count: 'Bug Catching Set', in: 'hand' },
+          stretcherFirst,
+          basicFirst,
         ],
       },
     },
@@ -383,6 +427,18 @@ export const festivalLead: DeckStrategy = {
   // before anything else, then Energy when the hand has none.
   recover: [
     { card: 'Shaymin', when: shayminFirst },
+    // (No Festival Lead Pokemon in play: the Thwackey there can't Groove, and another one can't either. Mega Lucario seed
+    // 230001, turn 12.)
+    {
+      card: 'Goldeen',
+      when: {
+        all: [
+          noLead,
+          { count: 'Thwackey', in: 'play' },
+          { not: { all: [{ count: 'Applin', in: 'settled' }, { count: DIPPLIN, in: 'discard' }] } },
+        ],
+      },
+    },
     { card: 'Thwackey', copies: 3, when: { count: 'Grookey', in: 'settled' } },
     { card: 'Goldeen', when: { count: ['Goldeen', 'Seaking'], in: 'play', max: 0 } },
     { card: DIPPLIN, when: { count: 'Applin', in: 'settled' } },
@@ -718,6 +774,28 @@ export const festivalLead: DeckStrategy = {
           all: [{ count: GROUNDS, in: 'hand', max: 0 }, { not: { stadium: GROUNDS } }],
         },
       },
+      {
+        // (With nothing behind the attacker that could lead, the next one first: Mega Lucario seed 230001, turn 8, had no
+        // attacker left the turn after, 1 Prize short.)
+        card: 'Goldeen',
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: { all: [leadBehind, { canKnockOut: 'any' }] },
+      },
+      {
+        card: 'Night Stretcher',
+        from: ['Boom Boom Groove'],
+        first: true,
+        when: {
+          all: [
+            leadBehind,
+            { canKnockOut: 'any' },
+            { count: ['Goldeen', 'Applin'], in: 'deck', max: 0 },
+            { count: ['Goldeen', 'Applin'], in: 'discard' },
+            { count: 'Night Stretcher', in: 'hand', max: 0 },
+          ],
+        },
+      },
       // The cheapest Knock Out line (festivalLines.ts) lacks only this card: Groove finds it, a turn ahead of `knocksOutWith`.
       // (Gladion's only when the dead cards in hand can still be trimmed: it must be the last card.)
       ...['Brave Bangle', GROUNDS, 'Kieran', 'Seaking', GLADION].map((card): Preference => ({
@@ -779,9 +857,12 @@ export const festivalLead: DeckStrategy = {
       },
 
       {
-        card: ['Buddy-Buddy Poffin', "Lillie's Determination", 'Air Balloon'],
+        card: 'Buddy-Buddy Poffin',
         from: ['Boom Boom Groove'],
+        when: { benchSpace: { min: 1 } },
       },
+      // (With a full Bench it took a Poffin all the same: Mega Lucario seed 230006, turn 7.)
+      { card: ["Lillie's Determination", 'Air Balloon'], from: ['Boom Boom Groove'] },
     ],
     // The user: Gladion's needs a last-card hand and Ultra Ball (which can find nothing) empties it, so both stay.
     keep: [
@@ -820,7 +901,13 @@ export const festivalLead: DeckStrategy = {
     {
       card: 'Air Balloon',
       to: ['Grookey', 'Thwackey'],
-      when: { count: ['Goldeen', 'Seaking'], in: 'play', max: 0 },
+      when: {
+        all: [
+          { count: ['Goldeen', 'Seaking'], in: 'play', max: 0 },
+          // (Nor with one in hand to bench: Mega Lucario seed 230003, turn 18.)
+          { not: { all: [{ count: 'Goldeen', in: 'hand' }, { benchSpace: { min: 1 } }] } },
+        ],
+      },
     },
     // Brave Bangle (+30 to an Active ex) on the Pokemon that hits: for a Knock Out on an ex.
     {
@@ -864,6 +951,8 @@ export const festivalLead: DeckStrategy = {
       when: lilliesNext,
       note: "The user: Grounds before Lillie's thins the deck",
     },
+    // (Dragapult seed 230007, turn 4: Poffin's Applin took 2 counters, then Grounds replaced Risky Ruins.)
+    { card: GROUNDS, use: 'prefer', first: true, when: ruinsFirst },
     // The user: both Poffins before Bug Catching Set, which then looks at a deck with the Basics gone (more hits on what
     // Poffin can't find: Energy, evolutions).
     {

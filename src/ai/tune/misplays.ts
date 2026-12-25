@@ -27,7 +27,7 @@ import { hardest, lockedForNothing, mutedAbility, twinEnergy, twinSupporter, unc
 import { danceLeft, slowPromotion } from './idleTurns';
 import { aceSpecPaid, fetchMissed, lesserGust, nothingHeld } from './lesserPicks';
 import { suspects, type Suspect } from './leftovers';
-import { evolvedIntoLoss, falls, freeSearchPaid, healHeld, ruinedBench } from './keptCosts';
+import { evolvedIntoLoss, falls, freeSearchPaid, healHeld, ruinedBench, uselessFind } from './keptCosts';
 import { createInitialState } from '../../engine/actions';
 
 /**
@@ -259,6 +259,15 @@ export const KINDS = {
     weight: 1,
     about: 'Night Stretcher took back a Basic that was still in the hand at the end of the turn',
   },
+  findShuffled: {
+    weight: 2,
+    about:
+      'took a card with a search Ability (Boom Boom Groove) or Night Stretcher, then shuffled it back unplayed with a draw Supporter that was already in hand',
+  },
+  uselessFind: {
+    weight: 2,
+    about: 'searched the deck for the Stadium already in play, or for an Item that benches Pokemon (Buddy-Buddy Poffin) with a full Bench',
+  },
 } as const;
 
 export type MisplayKind = keyof typeof KINDS;
@@ -483,6 +492,9 @@ export function scanGame(
   let chosen: { id: string; others: string[] } | null = null;
   // What free Abilities drew this turn with a hand-shuffling Supporter already held (see `drawShuffled`).
   let drawn: { move: number; name: string; cards: string[]; held: string[] }[] = [];
+  // The cards a search Ability or Night Stretcher took with such a Supporter already held (see `findShuffled`).
+  let finds: { move: number; name: string; card: string; copies: number; held: string[] }[] = [];
+  let finder: string | null = null;
   // The Knock Out by moved counters seen this turn: the first move it was there at.
   let energised: string | null = null; // the Pokemon the turn's Energy went on
   let mover: {
@@ -588,6 +600,7 @@ export function scanGame(
       broughtUp = null;
       chosen = null;
       drawn = [];
+      finds = [];
       leftovers = [];
       settleMover();
       settleIdles(null);
@@ -840,6 +853,18 @@ export function scanGame(
         if (draw.held.includes(action.cardId) && hasAll(state.players[p].hand, draw.cards))
           flag('drawShuffled', draw.move, p, `${draw.name}, then ${CARD_DB[action.cardId].name}`);
       drawn = [];
+      for (const found of finds)
+        if (
+          found.held.includes(action.cardId) &&
+          state.players[p].hand.filter((id) => id === found.card).length >= found.copies
+        )
+          flag(
+            'findShuffled',
+            found.move,
+            p,
+            `${found.name}: ${CARD_DB[found.card].name}, then ${CARD_DB[action.cardId].name}`,
+          );
+      finds = [];
     }
     if (mine && action.type === 'AttachEnergy') {
       const { active, bench } = state.players[p];
@@ -1048,6 +1073,30 @@ export function scanGame(
       );
       if (ability && drawsOnly(ability) && !lost && cards.length && held.length)
         drawn.push({ move: m, name: ability.name, cards, held });
+    }
+    if (mine && (action.type === 'UseAbility' || action.type === 'UseTrainer')) {
+      const search = state.pendingSearch;
+      // (Not a look at the top of the deck, Recon Directive: what is there isn't known.)
+      finder =
+        action.type === 'UseAbility' && search?.destination === 'hand' && search.scope.kind !== 'top'
+          ? search.source
+          : action.type === 'UseTrainer' && state.pendingChoice?.handler === 'discardToHand'
+            ? CARD_DB[action.cardId].name
+            : null;
+    } else if (mine && finder && (action.type === 'ResolveSearch' || action.type === 'ResolveChoice')) {
+      const was = before.players[p].hand;
+      const count = (hand: string[], id: string) => hand.filter((x) => x === id).length;
+      const card = state.players[p].hand.find((id) => count(state.players[p].hand, id) > count(was, id));
+      const held = was.filter(
+        (id) => purposesOf(id).includes('shuffleDraw') && !state.turnFlags.supporterPlayed,
+      );
+      if (card && held.length)
+        finds.push({ move: m, name: finder, card, copies: count(state.players[p].hand, card), held });
+      finder = null;
+    }
+    if (mine && action.type === 'ResolveSearch' && before.pendingSearch?.destination === 'hand') {
+      const useless = uselessFind(before, p, action.picks);
+      if (useless) flag('uselessFind', m, p, useless);
     }
 
     if (mine && action.type !== 'AttachEnergy' && action.type !== 'Attack') {

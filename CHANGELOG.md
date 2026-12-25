@@ -42,6 +42,9 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Improved
 
+- **Festival Lead wastes less.** On the way to Gladion's Final Battle, its searches bring one more Pokémon into play. It plays Festival
+  Grounds before benching Pokémon into Risky Ruins, and it no longer lets Lillie's Determination shuffle away a card that Boom Boom
+  Groove just found.
 - **Ethan's Typhlosion wastes less.** It takes every card Ethan's Adventure offers, saves Sacred Ash until enough Pokémon can go back, and
   plays its Stadium before benching Pokémon into Risky Ruins. It keeps a hand that attacks or wins next turn.
 - **The bot no longer draws its last cards.** With few cards left in the deck, it stops using Abilities that draw when the game isn't won yet.

@@ -179,3 +179,14 @@ turn of each was read. Win rate not measured.
 | A hand that wins next turn isn't shuffled away or paid (`handWinsNextTurn`), for every deck | 1 changed play in 240 games of 6 decks, for the worse | no: only Ethan's Typhlosion |
 
 New checks (`leftovers.ts`): `pickLeft`, `fewReturned`, `emptiedDeck`, `recoveredIdle`.
+
+## From the Festival Lead review: finds before a shuffle, Risky Ruins inside a line (2026-12-25)
+
+Misplay fixes, win rate not measured. In bot.ts and moves.ts, for every deck:
+
+- `findShuffledAway`: a tutor Ability waits when the Supporter in hand would shuffle its find away this turn (Night Stretcher too, for
+  plans with `recover`). Not a look at the top of the deck (Recon Directive).
+- `stadiumBeforeBench`: a Knock Out line plays its Stadium before it benches a Basic under Risky Ruins.
+- `withLastEnergy`: a recovery card takes a Basic Energy when the deck has none left and an attacker lacks one.
+
+New checks in `misplays.ts`: `findShuffled`, `uselessFind` (searches for one card only).

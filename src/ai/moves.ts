@@ -1198,13 +1198,25 @@ export function planPicks(
       (!state.stadium || CARD_DB[state.stadium].name !== 'Forest of Vitality') &&
       hand.some((id) => CARD_DB[id].name === 'Ivysaur') &&
       copies(hand, 'Forest of Vitality') === 1;
+    // Secret Box finds the deck's last card (Gladion's Final Battle, a Supporter) again, so that one pays ahead of the hand's only
+    // Energy while the Active needs it to attack this turn. (Festival Lead vs Starmie Froslass seed 230007, turn 4.)
+    const active = state.players[me].active;
+    const foundAgain = (cardId: string) =>
+      choice.handler === 'secretBoxDiscard' &&
+      CARD_DB[cardId].name === plan.lastCard &&
+      state.players[me].deck.includes(cardId) &&
+      hand.filter((id) => CARD_DB[id].supertype === 'Energy').length === 1 &&
+      !state.turnFlags.energyAttached &&
+      !!active &&
+      !hasEnergyToAttack(state, active);
     while (picks.length < choice.min && left.length > 0) {
       const scored = left.map((entry) =>
         entry.option.kind === 'hand'
           ? discardScore(without, me, plan, entry.option.cardId) -
             (keptForStack(without, me, entry.option.cardId) ? 1000 : 0) -
             (drawsLater(entry.option.cardId) ? 500 : 0) -
-            (evolvesUnderForest(entry.option.cardId) ? 30 : 0) -
+            (evolvesUnderForest(entry.option.cardId) ? 30 : 0) +
+            (foundAgain(entry.option.cardId) ? 75 : 0) -
             lineWeight(entry.option.cardId)
           : -Infinity,
       );
@@ -1777,7 +1789,39 @@ function recoverPicks(
     if (!next) break;
     picks.push(left[next[0]]);
   }
-  return picks;
+  return withLastEnergy(state, me, plan, choice, picks);
+}
+
+/**
+ * Those picks with a Basic Energy for the next attacker, in the last one's place when they are full: when the deck has none left
+ * and the hand's, if any, is the one for this turn. (Festival Lead vs Mega Lucario seed 230003, turn 20: Lana's Aid took an
+ * Applin, a Dipplin and a Grookey, and nothing could attack again.)
+ */
+function withLastEnergy(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  choice: PendingChoice,
+  picks: number[],
+): number[] {
+  const { active, bench, hand, deck, discard } = state.players[me];
+  const isEnergy = (id: string) => CARD_DB[id].supertype === 'Energy';
+  const cardAt = (index: number) => {
+    const option = choice.options[index];
+    return option.kind === 'discard' ? discard[option.index] : null;
+  };
+  const attackers = [active, ...bench].filter(
+    (p) => !!p && growsInto(plan, p.card.name) !== null && !hasEnergyToAttack(state, p),
+  );
+  const held = hand.filter(isEnergy).length;
+  if (attackers.length <= held || held > (state.turnFlags.energyAttached ? 0 : 1)) return picks;
+  if (deck.some(isEnergy) || picks.some((index) => cardAt(index) !== null && isEnergy(cardAt(index)!))) return picks;
+  const energy = choice.options.findIndex((_, index) => {
+    const id = cardAt(index);
+    return !!id && isBasicEnergy(id);
+  });
+  if (energy < 0) return picks;
+  return [...picks.slice(0, choice.max - 1), energy];
 }
 
 /**

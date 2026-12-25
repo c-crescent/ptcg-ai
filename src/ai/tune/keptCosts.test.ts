@@ -12,7 +12,7 @@ import {
 } from '../../engine/testUtils';
 import type { GameState } from '../../engine/types';
 import { drawsOnly } from '../abilityKind';
-import { evolvedIntoLoss, freeSearchPaid, healHeld, ruinedBench } from './keptCosts';
+import { evolvedIntoLoss, freeSearchPaid, healHeld, ruinedBench, uselessFind } from './keptCosts';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
 const id = (name: string) => named(name).id;
@@ -66,6 +66,23 @@ describe('misplay checks: costs the turn could have kept', () => {
     };
     expect(bench(['Snorunt', 'Battle Cage'])).toBe('Snorunt, with Battle Cage in hand');
     expect(bench(['Snorunt', 'Abra'])).toBeNull();
+  });
+
+  it('sees a search take a Stadium in play, or a Poffin with a full Bench', () => {
+    const take = (card: string, bench: number) => {
+      const start = { ...table('Buneary', []), stadium: id('Risky Ruins') };
+      const state = withBench(
+        start,
+        'bot',
+        Array.from({ length: bench }, () => makeMon(named('Dunsparce'))),
+      );
+      state.players.bot.deck = [id(card)];
+      return uselessFind(state, 'bot', [0]);
+    };
+    expect(take('Risky Ruins', 1)).toBe('Risky Ruins, already in play');
+    expect(take('Battle Cage', 1)).toBeNull();
+    expect(take('Buddy-Buddy Poffin', 5)).toBe('Buddy-Buddy Poffin, with a full Bench');
+    expect(take('Buddy-Buddy Poffin', 4)).toBeNull();
   });
 
   it('sees the Active evolved into their last Prizes', () => {

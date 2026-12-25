@@ -828,6 +828,63 @@ function withFreePicks(state: GameState, me: PlayerId, line: number[]): number[]
 }
 
 /**
+ * A search in the Knock Out line that ends with the deck's last card (Gladion's Final Battle): the find that goes from the hand
+ * into play at once, so that the last card is still alone and the line takes as much, in the plan's order. (Poké Pad took nothing
+ * with 2 places free on the Bench: Festival Lead vs Mega Excadrill seed 230000, turn 9.)
+ */
+function playedOutFind(state: GameState, me: PlayerId, lastCard: string): number[] | null {
+  const plan = planFor(state, me);
+  const search = state.pendingSearch!;
+  if (!plan || (search.deckOwner ?? me) !== me || inRollout()) return null;
+  const none = applyAction(state, { type: 'ResolveSearch', player: me, picks: [] });
+  const ends = (at: GameState) => {
+    const line = at === state ? null : bestLine(at, me);
+    return line?.steps.some(
+      (step) => step.type === 'UseTrainer' && CARD_DB[step.cardId].name === lastCard,
+    )
+      ? line
+      : null;
+  };
+  const line = ends(none);
+  if (!line) return null;
+  const seen = new Set<string>();
+  const finds = searchChoices(state, search).flatMap(({ cardId, index, valid }) => {
+    const { name, supertype } = CARD_DB[cardId];
+    if (!valid || supertype !== 'Pokemon' || seen.has(name)) return [];
+    seen.add(name);
+    return [{ cardId, index, score: searchScore(state, me, plan, cardId, true, 0, search.source) }];
+  });
+  finds.sort((a, b) => a.score - b.score);
+  for (const { cardId, index } of finds) {
+    const evolves = !!CARD_DB[cardId].evolvesFrom;
+    const taken = applyAction(state, { type: 'ResolveSearch', player: me, picks: [index] });
+    if (taken === state || taken.pendingSearch || taken.pendingChoice) continue;
+    const spots = taken.players[me].bench.map((_, i) => i);
+    const target = spots.find(
+      (spot) => canEvolve(taken, me, cardId, spot) && mayEvolve(taken, me, plan, cardId, spot),
+    );
+    if (evolves && target === undefined) continue;
+    const down = applyAction(
+      taken,
+      evolves
+        ? { type: 'Evolve', player: me, cardId, target: target! }
+        : { type: 'PlayBasicToBench', player: me, cardId },
+    );
+    if (down === taken || down.pendingSearch || down.pendingChoice) continue;
+    const after = ends(down);
+    const kept = ends(taken);
+    if (
+      after &&
+      kept &&
+      Math.min(after.prizes, kept.prizes) >= line.prizes &&
+      (!line.wins || (after.wins && kept.wins))
+    )
+      return [index];
+  }
+  return null;
+}
+
+/**
  * The bot's answer to a deck search it owes: as many valid cards as it may, the Trainers the situation calls
  * for first, and with a plan the Pokemon it wants (otherwise deck order). A liability is not searched onto
  * the Bench late in the game.
@@ -917,6 +974,16 @@ export function chooseSearchAction(
   // The deck's last card (Gladion's Final Battle) is the only one left in the hand: a find would stop it being played.
   const lastCard = planFor(state, me)?.lastCard;
   const hand = state.players[me].hand;
+  // (Unless the find goes into play at once: a Basic on the Bench is 20 more damage and the next attacker.)
+  if (lastCard && min === 0 && search.destination === 'hand') {
+    const played = playedOutFind(state, me, lastCard);
+    if (played)
+      return because(`search ${search.source}: goes into play before the last card`, {
+        type: 'ResolveSearch',
+        player: me,
+        picks: played,
+      } as Action);
+  }
   if (
     lastCard &&
     min === 0 &&
@@ -3178,7 +3245,10 @@ function playableTrainers(
       return !set && !!plan?.drawer && tranquilityTarget(state, me, plan) !== null;
     }
     if (CARD_DB[id].name === 'Night Stretcher' && plan?.recover) {
-      return recoverCard(state, me, plan) !== null;
+      return (
+        recoverCard(state, me, plan) !== null &&
+        !findShuffledAway(state, me, plan, { type: 'UseTrainer', player: me, cardId: id })
+      );
     }
     if (CARD_DB[id].name === 'Energy Switch') {
       return !!plan && energySwitchMove(state, me, plan) !== null;
@@ -3467,6 +3537,11 @@ function nextAbility(
         (!onlyActive || worksOnlyActive(ability)) &&
         mayUseAbility(state, me, rulesFor(plan), pokemon!) &&
         !drawsTooDeep(state, me, ability) &&
+        !(
+          gated &&
+          abilityUnavailableReason(state, me, target, index) === null &&
+          findShuffledAway(state, me, plan, { type: 'UseAbility', player: me, target, abilityIndex: index })
+        ) &&
         // (An Active that shuffles itself away with nothing on the Bench loses the game: Run Away Draw, Teleporter.)
         !(
           target === 'active' &&
@@ -3557,6 +3632,22 @@ function abilityLostByEvolving(
   const pokemon = target === 'active' ? active : bench[target];
   if (!pokemon?.card.abilities?.length) return null;
   return nextAbility(state, me, plan, { gated: false, only: target });
+}
+
+/** The Stadium of a Knock Out line, when its next move benches a Basic under Risky Ruins and the line stands without waiting. */
+function stadiumBeforeBench(state: GameState, me: PlayerId, move: Action): Action | null {
+  if (!state.stadium || CARD_DB[state.stadium].name !== 'Risky Ruins') return null;
+  const benches =
+    move.type === 'PlayBasicToBench' ||
+    (move.type === 'UseTrainer' && /onto your Bench/i.test(CARD_DB[move.cardId].text ?? ''));
+  const line = benches ? bestLine(state, me) : null;
+  const stadium = line?.steps.find(
+    (step) => step.type === 'UseTrainer' && trainerKind(CARD_DB[step.cardId]) === 'Stadium',
+  );
+  if (!line || !stadium) return null;
+  const after = applyAction(state, stadium);
+  const still = after === state ? null : bestLine(after, me);
+  return still && still.prizes >= line.prizes && (still.wins || !line.wins) ? stadium : null;
 }
 
 /** That Ability before a line's evolution (the line is found again after it), unless the line wins. */
@@ -3769,6 +3860,63 @@ function patchForActive(state: GameState, me: PlayerId, plan: DeckStrategy): boo
     !bench.some((p) => grows(p.card.name)) &&
     hand.some((id) => CARD_DB[id].name === 'Wondrous Patch' && canPlayTrainer(state, me, id))
   );
+}
+
+let tryingFind = false;
+const shuffledFinds = new WeakMap<GameState, Map<string, boolean>>();
+
+/**
+ * What this find brings (a tutor Ability such as Boom Boom Groove, or Night Stretcher) is still in the hand when the turn's
+ * Supporter shuffles it away: played on as the bot would. The Ability waits for the Supporter and then finds a card to keep; the
+ * Night Stretcher goes back into the deck unspent. (Festival Lead vs Mega Lucario seed 230004, turns 5 and 9: three Grooves and a
+ * Night Stretcher, then Lillie's Determination.)
+ */
+function findShuffledAway(state: GameState, me: PlayerId, plan: DeckStrategy | null, use: Action): boolean {
+  if (tryingFind || !plan || inRollout() || !shuffleFirst(state, me)) return false;
+  const known = shuffledFinds.get(state) ?? new Map<string, boolean>();
+  shuffledFinds.set(state, known);
+  const key = JSON.stringify(use);
+  if (known.has(key)) return known.get(key)!;
+  tryingFind = true;
+  try {
+    const lost = quiet(() => {
+      if (!shuffleToCome(state, me, plan)) return false;
+      const count = (ids: string[], id: string) => ids.filter((x) => x === id).length;
+      let at = applyAction(state, use);
+      const search = at.pendingSearch;
+      const single =
+        search?.player === me &&
+        search.destination === 'hand' &&
+        search.max === 1 &&
+        (search.deckOwner ?? me) === me &&
+        // (Not a look at the top of the deck, Recon Directive: what is there isn't known.)
+        search.scope.kind !== 'top';
+      if (at === state || !(single || at.pendingChoice?.handler === 'discardToHand')) return false;
+      const next = applyAction(at, greedyAction(at, me));
+      if (next === at || next.pendingSearch || next.pendingChoice) return false;
+      const found = next.players[me].hand.find(
+        (id) => count(next.players[me].hand, id) > count(at.players[me].hand, id),
+      );
+      // (The last copy goes back into the deck on purpose, where every search finds it.)
+      if (!found || (!single && !state.players[me].deck.includes(found))) return false;
+      at = next;
+      const held = count(state.players[me].hand, found);
+      for (let step = 0; step < 20; step += 1) {
+        const move = greedyAction(at, me);
+        if (move.type === 'Attack' || move.type === 'EndTurn') return false;
+        if (move.type === 'UseTrainer' && shufflesHand(move.cardId))
+          return count(at.players[me].hand, found) > held;
+        const after = applyAction(at, move);
+        if (after === at || after.phase !== 'main' || after.turn !== me) return false;
+        at = after;
+      }
+      return false;
+    });
+    known.set(key, lost);
+    return lost;
+  } finally {
+    tryingFind = false;
+  }
 }
 
 /** The Supporter the bot plays next this turn shuffles the hand away. */
@@ -4518,6 +4666,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
         if (after && after.prizes >= now.prizes) return because('Teal Dance before the gust is chosen', dance);
       }
     }
+    const ground = stadiumBeforeBench(state, me, toKnockOut);
+    if (ground) return because("the line's Stadium before a Basic goes into Risky Ruins", ground);
     const early = abilityBefore(state, me, plan, toKnockOut);
     if (early) return early;
     const free = plan && spendsBoost(toKnockOut) ? freeBeforeBoost(state, me, plan) : null;

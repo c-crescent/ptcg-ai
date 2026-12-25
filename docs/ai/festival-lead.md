@@ -279,8 +279,32 @@ From the misplay checks, both against Mega Lucario, seed 1000. Each turn was pla
 Smoke check, 20 paired games each: Mega Lucario 50% to 60%, Mega Excadrill 20% both, Dragapult 30% to 35% (4 lost games won, 1 won game lost). The
 win rate wasn't measured further.
 
-## Open, from the every-deck check after the Mega Excadrill review (2026-12-25)
+## Misplay review (2026-12-25)
 
-Against Mega Lucario (check seed 1000, game 14, turn 7) Poké Pad took a Seaking to attack this turn, then the Growing Grass Energy went to
-the Applin. `seakingAttacks` counts any Energy in hand, but the attach rule keeps that one for Dipplin and Applin: the two must agree. The
-game was lost either way (0 of 120 playouts).
+32 games on 9ec5610, 8 each against Mega Lucario, Dragapult, Starmie Froslass and Mega Excadrill (seeds 230000 to 230007), all read.
+The same games were played again after the fixes, and the first changed turn of each was read. Win rate not measured (10 of 32 before,
+13 of 32 after, which says nothing at this size). "Seen" counts what the checks or the changed turns show.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Poké Pad or Ultra Ball ahead of Gladion's took nothing, although a Basic or an evolution could have gone straight into play (7 games) | `playedOutFind` (bot.ts): the find that goes down at once, when the last card is still alone and the line takes as much | `fl-pad-benches-before-gladion`, `fl-pad-evolves-before-gladion` | yes |
+| Boom Boom Groove and Night Stretcher took cards that Lillie's Determination, already in hand, shuffled away (11 times) | `findShuffledAway` (bot.ts), every deck for tutor Abilities, plans with `recover` for Night Stretcher: Groove waits for the Supporter. Not for a card with no copy left in the deck, which goes back in on purpose | `fl-stretcher-before-shuffle`, `fl-groove-after-lillies-2`, check `findShuffled` | yes |
+| A Basic benched under Risky Ruins with Festival Grounds in hand (7 times) | `ruinsFirst` in the plan; inside a Knock Out line `stadiumBeforeBench` (bot.ts), every deck | `fl-grounds-before-poffin`, `fl-grounds-first-in-line`, check `ruinedBench` | yes |
+| Groove took a Buddy-Buddy Poffin with a full Bench | the fallback needs a Bench place | `fl-groove-no-poffin-full-bench`, check `uselessFind` | yes |
+| Secret Box paid with a Night Stretcher or a Basic that could be played first | `stretcherFirst`, `basicFirst` in `poorStart`; the Basic only with 6 cards in hand, or the Energy pays for it | `fl-box-pays-stretcher`, `fl-box-pays-grookey` | yes |
+| Secret Box paid with the only Energy, and the Active did not attack (caused by the fix above, found on replaying) | Gladion's pays instead when the Box finds it again (`foundAgain`, moves.ts) | `fl-box-keeps-energy` | yes |
+| Air Balloon on a Thwackey with a Goldeen in hand and room for it | the plan's Tool rule | `fl-balloon-waits-for-goldeen` | yes |
+| Groove took a second Gladion's with no Pokémon behind the attacker that could lead | Goldeen first, or the Night Stretcher that brings one back | `fl-groove-lead-behind` | yes |
+| Night Stretcher took a third Thwackey with no Festival Lead Pokémon in play | Goldeen first in `recover` | `fl-stretcher-lead` | yes |
+| Lana's Aid took 3 Pokémon with no Energy left in hand or deck | `withLastEnergy` (moves.ts), every deck | `fl-lana-energy` | yes |
+| Poké Pad took a Seaking to attack, then the Growing Grass Energy went to the Applin (every-deck check, Mega Lucario seed 1000, game 14, turn 7) | `seakingAttacks` counts only a Grass Energy | none | yes |
+| Secret Box takes no second Gladion's, and no Festival Grounds already in play or in hand | tried and taken out: they are free picks and pay for the next Ultra Ball. Without them a turn lost its Thwackey (Mega Lucario game 4, turn 3) | none | no |
+
+Suspects dropped: Poké Pad held while nothing it finds can go down (the owner's hold); Bug Catching Set held; a single Energy held off
+the Bench (the owner's default); Lillie's not played with the Knock Out covered (the owner's rule).
+
+Open:
+
+- Mega Lucario game 3, turn 20: a win needed Lana's Aid as the source of the Energy, which the tutor look-ahead doesn't see.
+- Mega Lucario game 4, turn 11: a win needed both Ultra Balls to empty the hand. The wide search that finds it was rejected before
+  (-1.7 ±1.6, 4.5 times slower).

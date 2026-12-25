@@ -93,3 +93,22 @@ export function healHeld(state: GameState, me: PlayerId): string | null {
   const healed = { ...active, damageCounters: 0 };
   return falls(reply(active), me, active) && !falls(reply(healed), me, healed) ? card : null;
 }
+
+/**
+ * A card just taken from the deck that does nothing on this board: the Stadium already in play, or an Item that benches Pokemon
+ * with no room for one. (Festival Lead review, 2026-12-25: Boom Boom Groove took a Buddy-Buddy Poffin with a full Bench.
+ * Only a search for one card: Secret Box's Stadium costs nothing and pays for the next Ultra Ball.)
+ */
+export function uselessFind(before: GameState, me: PlayerId, picks: number[]): string | null {
+  const { bench, benchLimit, deck } = before.players[me];
+  if ((before.pendingSearch?.max ?? 1) > 1) return null;
+  for (const index of picks) {
+    const card = CARD_DB[deck[index]];
+    if (!card) continue;
+    const stands = !!before.stadium && CARD_DB[before.stadium].name === card.name;
+    if (card.subtypes?.includes('Stadium') && stands) return `${card.name}, already in play`;
+    const benches = card.subtypes?.includes('Item') && /onto your Bench/i.test(card.text ?? '');
+    if (benches && bench.length >= benchLimit) return `${card.name}, with a full Bench`;
+  }
+  return null;
+}

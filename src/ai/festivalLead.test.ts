@@ -84,7 +84,7 @@ describe('Festival Lead bot', () => {
     ).toBe(true);
   });
 
-  it("empties the hand with Ultra Ball (taking nothing) so Gladion's Final Battle is the last card", () => {
+  it("empties the hand with Ultra Ball (its find benched) so Gladion's Final Battle is the last card", () => {
     // 120 HP: Do the Wave's 40 and Gladion's +80. Hand: Gladion's, Ultra Ball and two cards that can't be played.
     let state = game(120, 990);
     state.deckNames = { player: 'Festival Lead', bot: 'Mega Lucario' };
@@ -92,7 +92,7 @@ describe('Festival Lead bot', () => {
       (name) => cardNamed(name).id,
     );
     state = withHand(state, 'player', [gladion, ultra, boss, boss]);
-    const before = state.players.player.deck.length;
+    const before = state.players.player;
     let attacked = false;
     for (let i = 0; i < 12 && !attacked; i++) {
       const action = chooseAction(state, 'player');
@@ -101,7 +101,8 @@ describe('Festival Lead bot', () => {
     }
     expect(attacked).toBe(true);
     expect(state.log.some((line) => line.includes("Gladion's Final Battle"))).toBe(true);
-    expect(state.players.player.deck.length).toBe(before); // Ultra Ball found nothing
+    expect(state.players.player.deck.length).toBe(before.deck.length - 1); // Ultra Ball found a Basic
+    expect(state.players.player.bench.length).toBe(before.bench.length + 1); // which went into play
     expect(state.players.player.prizes.length).toBe(5); // the Knock Out
   });
 
