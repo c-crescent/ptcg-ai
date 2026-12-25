@@ -1004,6 +1004,18 @@ export function candyStep(state: GameState, me: PlayerId): Action | null {
   return (choice.handler === 'rareCandyCard' ? answers[answers.length - 1] : answers[0]) ?? null;
 }
 
+/** The last `positions` asked for: with no Knock Out in it, `hitLine` goes through the same ones as `bestLine` just did. */
+let lastPositions: { key: string; lists: unknown; found: ReturnType<typeof positions> } | null = null;
+
+function positionsOf(state: GameState, me: PlayerId, heaved: boolean): ReturnType<typeof positions> {
+  const key = `${switchEpoch}|${me}|${heaved}|${positionKey(state)}`;
+  if (state.deckLists && lastPositions?.key === key && lastPositions.lists === state.deckLists)
+    return lastPositions.found;
+  const found = positions(state, me, heaved);
+  lastPositions = { key, lists: state.deckLists, found };
+  return found;
+}
+
 /** Evolving (or not), then Energy (or not), then who is Active. */
 function positions(
   state: GameState,
@@ -2570,6 +2582,12 @@ export function hitLine(state: GameState, me: PlayerId): Action[] | null {
   if (!hits || state.phase !== 'main' || state.turn !== me || state.turnNumber === 1)
     return null;
   if (bestLine(state, me)) return null;
+  // (One decision asks it of the same position many times: `reachPicks` for each discard Ultra Ball could pay and again
+  // for each Trainer weighed. Basic Box thought for over a minute about one move against Crustle.)
+  return sameHit(state, String(me), () => searchHit(state, me, plan));
+}
+
+function searchHit(state: GameState, me: PlayerId, plan: DeckStrategy | null): Action[] | null {
   const clear = { ...state, pendingChoice: null, pendingConfirm: null, pendingSearch: null };
   const at = { ...clear, pendingAttach: null, log: [] };
   const damage = (from: GameState) =>
@@ -2587,12 +2605,16 @@ export function hitLine(state: GameState, me: PlayerId): Action[] | null {
       : 0;
   const stays = risk(at, before);
   let found: { steps: Action[]; damage: number; cost: number; risk: number; spends: boolean } | null = null;
-  for (const position of positions(at, me, false)) {
+  for (const position of positionsOf(at, me, false)) {
     if ((position.benched && !position.helper) || position.forWin || position.steps.length === 0) continue;
     if (position.fetcher && isLateGame(state) && !meowthFreely(plan)) continue;
     if (chargesUnfed(state, position.state, me, plan)) continue;
     const front = position.state.players[me].active;
     if (front?.instanceId !== before?.instanceId && loses(front) && !loses(before)) continue;
+    // (An Ultra Ball or a Meowth ex for a helper only when nothing hits without it, as `fetchPicks` takes one: both went for a
+    // Lillie's Determination never played, with Talon Hunt payable. Mega Rayquaza vs Mega Lucario seed 140005, turn 4.)
+    const spends = !!position.benched || !!position.fetcher;
+    if (found && spends && !found.spends) continue;
     const does = damage(position.state);
     if (does < HIT.least) continue;
     const lost = risk(position.state, front);
@@ -2601,10 +2623,6 @@ export function hitLine(state: GameState, me: PlayerId): Action[] | null {
     if (lost >= theirs && stays < theirs) continue;
     // A hurt Active that falls next turn makes way for a fresh one that hits nearly as hard.
     if (does < least && !(stays > lost && before?.damageCounters && does >= now * 0.75)) continue;
-    // (An Ultra Ball or a Meowth ex for a helper only when nothing hits without it, as `fetchPicks` takes one: both went for a
-    // Lillie's Determination never played, with Talon Hunt payable. Mega Rayquaza vs Mega Lucario seed 140005, turn 4.)
-    const spends = !!position.benched || !!position.fetcher;
-    if (found && spends && !found.spends) continue;
     if (
       !found ||
       (found.spends && !spends) ||
@@ -2633,20 +2651,26 @@ const remembered = new WeakMap<GameState, Map<string, Line | null>>();
  * in a Basic Box game. By the position's content, the log aside; kept per game (by its deck lists, made once for
  * it), so a switch read for a game is read in that game, and only while the switches stay as they were.
  */
-function sameLine(state: GameState, key: string, work: () => Line | null): Line | null {
-  const game = state.deckLists;
-  if (!game) return work();
-  let lines = byContent.get(game);
-  if (!lines || lines.size >= MAX_POSITIONS) byContent.set(game, (lines = new Map()));
-  const position = `${switchEpoch}|${key}|${positionKey(state)}`;
-  const known = lines.get(position);
-  if (known !== undefined) return known;
-  const line = work();
-  lines.set(position, line);
-  return line;
+const sameLine = keptByContent<Line>();
+/** The same for `hitLine`. */
+const sameHit = keptByContent<Action[]>();
+
+function keptByContent<T>() {
+  const byContent = new WeakMap<object, Map<string, T | null>>();
+  return (state: GameState, key: string, work: () => T | null): T | null => {
+    const game = state.deckLists;
+    if (!game) return work();
+    let lines = byContent.get(game);
+    if (!lines || lines.size >= MAX_POSITIONS) byContent.set(game, (lines = new Map()));
+    const position = `${switchEpoch}|${key}|${positionKey(state)}`;
+    const known = lines.get(position);
+    if (known !== undefined) return known;
+    const line = work();
+    lines.set(position, line);
+    return line;
+  };
 }
 
-const byContent = new WeakMap<object, Map<string, Line | null>>();
 /** (A game searches a few hundred positions; the map starts over past this.) */
 const MAX_POSITIONS = 2000;
 
@@ -2757,7 +2781,7 @@ function search(
   let plain = 0; // the most without gusting
   const gusting: Line[] = [];
   const switching: Line[] = []; // Team Rocket's Giovanni: our switch and the gust in one card
-  const starts = positions(clear, me, heaved).filter(
+  const starts = positionsOf(clear, me, heaved).filter(
     (position) => lastResort || !position.steps.some((step) => isLastResort(plan, step)),
   );
   for (const position of withEmptiedHand(starts, me)) {

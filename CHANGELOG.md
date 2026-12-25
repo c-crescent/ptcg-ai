@@ -4,6 +4,11 @@ What's new in each version of the game. Newest changes are at the top.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The bot playing Basic Box no longer stops to think.** With an Ultra Ball in hand it could take a minute over one move. It plays the
+  same moves, now in a few seconds at most.
+
 ## [0.6.0] - 2026-12-25
 
 ### New

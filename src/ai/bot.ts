@@ -124,6 +124,7 @@ import {
   isLateGame,
   isLiability,
   noMoreOf,
+  onePlanEach,
   planFor,
   rulesFor,
   reservations,
@@ -4288,7 +4289,7 @@ function chainsAction(state: GameState, me: PlayerId, benchIndex: number): Actio
  * the `replyLookahead` switch) a better one for a few decisions (lookahead.ts).
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
-  return afterReply(state, me, greedyAction(state, me));
+  return onePlanEach(() => afterReply(state, me, greedyAction(state, me)));
 }
 
 /**

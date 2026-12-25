@@ -125,7 +125,12 @@ Looked at and left alone:
 
 Shared code: `energySwitchMove`, `helped`, `unfed` and `meowthed`'s Crispin also reach Mega Rayquaza (`energySwitch`,
 `switchForKnockOut`); `spareAttachment` the `manualAttach` decks; `wantedSwap` the `hitLine` decks; the declined Ability every
-`benchForKnockOut` deck. Self-play with Basic Box takes about twice as long, for the Ultra Ball lines.
+`benchForKnockOut` deck.
+
+Thinking time (2026-12-26): the reviews had made it up to 5 times slower (eight Crustle games 38 s, then 242 s; one move 66 s), as the
+Ultra Ball lines and `searchReach.ts` asked `hitLine` of the same positions over and over. `hitLine` is now kept by position like
+`bestLine`, both share one list of positions, and a position's plan is worked out once per decision (`onePlanEach`). Same moves in 84
+games of 14 decks (9803 decisions), and as fast on the Crustle positions as before the reviews (61 s against 64 s).
 
 ## Open, from the check of every deck (2026-12-25)
 

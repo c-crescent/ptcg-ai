@@ -32,7 +32,32 @@ export function planFor(state: GameState, me: PlayerId): DeckStrategy | null {
   if (!strategy) return null;
   const written = (strategy.board?.length ?? 0) + (strategy.attackers?.main.length ?? 0);
   if (written === 0) return null;
-  return withDefaults(currentPlan(state, me, strategy));
+  if (!strategy.later) return withDefaults(strategy);
+  // (Not while a side's plan is being decided: see `currentPlan`.)
+  const asked = deciding.size === 0 ? plans : null;
+  const known = asked?.get(state)?.[me];
+  if (known) return known;
+  const plan = withDefaults(currentPlan(state, me, strategy));
+  if (asked) asked.set(state, { ...asked.get(state), [me]: plan });
+  return plan;
+}
+
+/** The plans of the positions one decision looks at (`onePlanEach`), or null outside of one. */
+let plans: WeakMap<GameState, Partial<Record<PlayerId, DeckStrategy>>> | null = null;
+
+/**
+ * One decision, for which each position's plan is worked out once: a Knock Out search asks for it about ten times per
+ * position, and the conditions of Basic Box's matchup plans were a third of its thinking. Nothing changes a position
+ * while a decision is made, and nothing is kept after it (a test may change the state it asked about).
+ */
+export function onePlanEach<T>(work: () => T): T {
+  if (plans) return work();
+  plans = new WeakMap();
+  try {
+    return work();
+  } finally {
+    plans = null;
+  }
 }
 
 const deciding = new Set<PlayerId>();

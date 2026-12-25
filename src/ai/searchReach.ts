@@ -57,9 +57,10 @@ function put(state: GameState, me: PlayerId, cards: string[]): GameState {
 /** (An Active that hits as hard as a line's least counts too: Ultra Ball and Crispin readied a second Talonflame ex beside a
  * charged one, whose Boss's Orders took a Prize. Mega Rayquaza vs Mega Lucario, check game 3, turn 6.) */
 const attacks = (state: GameState, me: PlayerId) =>
+  // (The cheap question first.)
+  usableAttacks(state, me).some((entry) => attackOutcome(state, me, entry).damage >= HIT.least) ||
   !!bestLine(state, me) ||
-  !!hitLine(state, me) ||
-  usableAttacks(state, me).some((entry) => attackOutcome(state, me, entry).damage >= HIT.least);
+  !!hitLine(state, me);
 
 /** The same, once what is in the hand is down: Ultra Ball had discarded the Latias ex that Cyrano found, for another. */
 const attacksFromHand = (state: GameState, me: PlayerId) => {
