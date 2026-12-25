@@ -100,7 +100,29 @@ Still open: Boss's Orders takes a fresh Ethan's Cyndaquil rather than a Quilava 
 (Typhlosion games 10 and 32); Night Stretcher played for a Grass took an Ogerpon (Lopunny game 20, turn 7); Items stay in
 hand under Resentful Refrain (Lopunny game 21); about a quarter of the turns start with no Supporter in hand.
 
-## Open, from the check of every deck (2026-12-25)
+## Misplay review (2026-12-25)
 
-- Ultra Ball discards Judge, the only Supporter, and keeps Mega Venusaur ex (check seed 1000, game 13, turn 4). Paying Mega Venusaur ex
-  instead: +15.0 ± 7.1 points in 120 playouts. For this deck's own review.
+32 games (seed 170000, 8 each: Mega Lucario, Dragapult, Alakazam Dudunsparce, Starmie Froslass), most of them read whole, all
+replayed after the fixes with the turns that changed read. Look-ahead off. Win rate not measured: these are clear mistakes.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| After a Knock Out, Bulbasaur or Celebi went up with a Benched Ogerpon that Knocks Out next turn (`ogerponPromotion` read the board with the opponent's turn flags, "already attacked", so it never fired) | `solar.ts`: fresh turn flags | `venusaur-ogerpon-up-for-ko`, `venusaur-ogerpon-up-not-celebi`, check `slowPromotion` | yes |
+| The Active Ivysaur took a Knock Out and stayed Ivysaur, though Solar Transfer keeps the Knock Out for Mega Venusaur ex | `solarKnocksOut` | `venusaur-evolves-with-solar-transfer` | yes |
+| Ultra Ball discarded Bug Catching Set, or went before it (shared) | `orderForNeed`: Bug Catching Set before a search that discards | `venusaur-bug-set-before-ball` | yes |
+| Teal Dances left unused, with Bug Catching Set or Night Stretcher in hand (shared) | `dance.ts`; `isDeadCard`, `searchScore` and `recoverPick` count the dances left | `venusaur-bug-set-for-dances`, `venusaur-bug-set-takes-grass`, `venusaur-stretcher-takes-grass`, check `danceLeft` | yes |
+| Night Stretcher took a Grass over the Bulbasaur whose Ivysaur was in hand | the next Stage in hand goes first (it lost a won turn, Starmie Froslass game 4, turn 9) | | no |
+| Scoop Up Cyclone on an undamaged Benched Mega Venusaur ex, evolved again the same turn | `endangered` leaves it alone | `venusaur-no-scoop-on-fresh-bench` | yes |
+| Ultra Ball paid with the Forest of Vitality that Dawn's line would have used this turn | `dawnUnderForest`; Forest stays in hand with an Ivysaur (`evolvesUnderForest`) | `venusaur-dawn-under-forest` | yes |
+| Boss's Orders for 1 Prize before the Teal Dances that reach a 2-Prize Knock Out | the dances first in a Knock Out line with a gust | `venusaur-dance-before-gust` | yes |
+| The turn's Grass on an Active Bulbasaur about to fall | `grassOffBulbasaur` | `venusaur-no-grass-on-falling-bulbasaur` | yes |
+| A lone Ivysaur fell for the last Prize with Mega Venusaur ex in reach (shared) | `savesTheGame` in `searchScore` | `venusaur-evolution-saves-the-game` | yes |
+| The only Air Balloon on an Active that retreats for 1 | `balloonFor` | `venusaur-balloon-for-venusaur` | yes |
+| Dawn took an Ogerpon, and Ivysaur and Mega Venusaur ex had no Bulbasaur | the plan's search list | `venusaur-dawn-takes-bulbasaur` | yes |
+
+Suspected and dropped: Fezandipiti ex retreating into Regigigas (it hides 2 Prizes); a Tera Orb shuffled away (no Ogerpon left in the deck);
+Lillie's Determination before evolving Ivysaur (evolving first left the Knock Out one Grass short).
+
+Still open, small: a turn passes without an attachment when both the Active and Fezandipiti ex are about to fall (Lucario game 0, turn 5);
+Traverse Time finds nothing where Solar Cutter would do 30 (Starmie Froslass game 7, turn 4); Ultra Ball discards Judge, the only Supporter, and
+keeps Mega Venusaur ex (check seed 1000, game 13, turn 4: paying Mega Venusaur ex +15.0 ± 7.1 points in 120 playouts). Judgement calls are with the owner.

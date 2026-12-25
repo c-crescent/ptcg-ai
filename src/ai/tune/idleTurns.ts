@@ -6,6 +6,7 @@ import { isBasicEnergy } from '../../engine/helpers';
 import { retreatCostOf } from '../../engine/passives';
 import type { GameState, PlayerId } from '../../engine/types';
 import { dancesLeft } from '../dance';
+import { planFor } from '../plan';
 
 const isGrass = (id: string) => CARD_DB[id].name === 'Grass Energy';
 
@@ -14,11 +15,15 @@ export function danceLeft(state: GameState, me: PlayerId): string | null {
   const { hand, discard, deck } = state.players[me];
   if (deck.length <= 5 || dancesLeft(state, me) === 0) return null;
   if (hand.some(isGrass)) return 'Grass Energy in hand';
+  const plan = planFor(state, me);
+  const heldByPlan = !!plan?.recover || !!plan?.uses?.some((rule) => rule.card === 'Night Stretcher');
+  // (Bug Catching Set looks at the top 7, and the bot leaves it for later when they hold nothing for this turn.)
   const finder = hand.find(
     (id) =>
       canPlayTrainer(state, me, id) &&
-      ((CARD_DB[id].name === 'Bug Catching Set' && deck.some(isGrass)) ||
-        (CARD_DB[id].name === 'Night Stretcher' && discard.some(isGrass))),
+      ((CARD_DB[id].name === 'Bug Catching Set' && deck.slice(0, 7).some(isGrass)) ||
+        // (Not one the deck's plan holds for something else: Hydrapple Meganium's, for a Pokemon.)
+        (CARD_DB[id].name === 'Night Stretcher' && !heldByPlan && discard.some(isGrass))),
   );
   return finder ? `${CARD_DB[finder].name} in hand` : null;
 }

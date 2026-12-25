@@ -120,7 +120,7 @@ Read again after the fixes: 16 of the 32 games (6 of them in part), and the card
 
 Then every deck, 20 games each against Mega Lucario (870cc74 against 91ba6c1): 24 of 380 games changed, 20 of them this deck's.
 16 of the changed turns were better, 4 the same, 2 unsure and 2 worse, and the worse ones are fixed: the empty Bench above, and
-Basic Box game 11. Left for the reviews of those decks: Mega Venusaur (Dawn with no Bulbasaur, game 17 turn 2), Ethan's
+Basic Box game 11. Left for the reviews of those decks: Mega Venusaur (Dawn with no Bulbasaur, game 17 turn 2: fixed), Ethan's
 Typhlosion (Adventure's Quilava with no Cyndaquil, game 12 turn 7), Hydrapple Meganium (Bug Catching Set's second Hydrapple ex, game 15
 turn 8). In Dragapult, reviewed already, Poké Pad took a Drakloak with no Dreepy left over a Dudunsparce (game 2, turn 7).
 

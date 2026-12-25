@@ -137,3 +137,14 @@ Shared rules from `mega-lucario.md`, "Misplay review". Win rate not measured.
 | Lunar Cycle keeps the only Energy when it pays for a bigger attack without a Knock Out | -9.2 ± 3.5 points on a Starmie Froslass turn, level on a Dragapult one (-4 ± 8) | no |
 
 New checks in `misplays.ts`: `lockedForNothing` and `uncurtained`.
+
+## From the Mega Venusaur review: free looks, Teal Dances, promotions (2026-12-25)
+
+| Rule | Measured | Kept |
+|---|---|---|
+| Bug Catching Set before a search that discards (`orderForNeed`). Not the rejected "free search only among the cost" (`mega-sharpedo.md`): it goes first because it may find what Ultra Ball would | Every-deck check: Hydrapple Meganium 3 turns better, 1 the same, 1 worse; Festival Lead 1 better (+14.0 ± 5.3 points in playouts), 1 the same | yes |
+| Bug Catching Set and Night Stretcher count the Teal Dances still to feed (`dance.ts`; a plan's own `recover` list still decides Night Stretcher) | seen in all 4 matchups | yes |
+| Teal Dances before the gust of a Knock Out line is chosen | 1 Prize → 2 in the puzzle | yes |
+| A lone Active evolves to survive the last Prize rather than bench a Basic (`savesTheGame`) | 1 of 32 games | yes |
+
+New checks in `misplays.ts`: `danceLeft` and `slowPromotion`.

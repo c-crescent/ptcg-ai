@@ -115,6 +115,8 @@ Excadrill 52 → 51 (-1.0 ± 1.0, 100). Rocket's Honchkrow, against row 4 above:
 
 - Ultra Ball discards the turn's only draw Supporter (Judge, Iris's Fighting Spirit) in check games 3, 13 and 19 (seed 1000, 2026-12-25). Keeping
   them without Lillie's in hand measured +0.2 ± 0.7 before. For this deck's own review.
+- The only Grass pays Meowth ex's retreat into a Celebi that then can't attack, and the Ogerpon found after it can't use Teal Dance (check
+  game 7, turn 2, 97281cf). Night Stretcher also waits for a Pokemon here with a dance to feed (games 0, 10, 17 and 19). For this deck's own review.
 
 - Alakazam Dudunsparce, Dragapult and Mega Lopunny. The losses are mostly Active Ogerpon ex Knocked Out one a turn before the
   Stage 2s are out.
