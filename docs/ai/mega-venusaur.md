@@ -125,4 +125,9 @@ Lillie's Determination before evolving Ivysaur (evolving first left the Knock Ou
 
 Still open, small: a turn passes without an attachment when both the Active and Fezandipiti ex are about to fall (Lucario game 0, turn 5);
 Traverse Time finds nothing where Solar Cutter would do 30 (Starmie Froslass game 7, turn 4); Ultra Ball discards Judge, the only Supporter, and
-keeps Mega Venusaur ex (check seed 1000, game 13, turn 4: paying Mega Venusaur ex +15.0 ± 7.1 points in 120 playouts). Judgement calls are with the owner.
+keeps Mega Venusaur ex (check seed 1000, game 13, turn 4: paying Mega Venusaur ex +15.0 ± 7.1 points in 120 playouts). Judgement calls are with the owner,
+among them Boss's Orders on a bare Riolu for the Prize the Active Solrock gives too (`denies` in `koPlan.ts`, an owner rule; check game 9,
+turn 6: Lillie's Determination instead +25.4 ± 6.5 points in 120 playouts).
+
+Every-deck check (97281cf against c23d368, 380 games): 23 games changed, 14 of them this deck's. 2 were worse: that gust, and Hydrapple
+Meganium game 7 (open in its notes). The 9 `danceLeft` flags were false alarms, and the check is narrower now.
