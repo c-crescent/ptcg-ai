@@ -28,7 +28,7 @@ import { handWinsNextTurn } from './keepHand';
 import { bestLine, lineMove } from './koPlan';
 import { planFor, shortfall } from './plan';
 import { prizeValue } from './prizeMap';
-import { usableAttacks, withAttachment } from './situation';
+import { leavesByItself, usableAttacks, withAttachment } from './situation';
 import { attackOutcome, compareOutcomes } from './outcome';
 import { estimateAttackDamage } from '../engine/effects';
 import { threatNextTurn, threatTo } from './threat';
@@ -67,9 +67,6 @@ const FESTIVAL = 'Festival Grounds';
 const LUMIOSE = 'Lumiose City';
 const PRISM = 'Prism Tower';
 const AZURILL = 'Azurill';
-
-/** Abilities that take their own Pokemon out of the Active Spot. */
-const LEAVES = ['Run Away Draw', 'Teleporter'];
 
 const CAPE_ID = Object.values(CARD_DB).find((card) => card.name === CAPE)!.id;
 
@@ -631,7 +628,7 @@ function trapSlot(board: Board): number | null {
         { activeOnly: true },
       ),
     }))
-    .filter(({ slot }) => !theirs.bench[slot].card.abilities?.some((a) => LEAVES.includes(a.name)))
+    .filter(({ slot }) => !leavesByItself(state, theirs.bench[slot]))
     .filter(({ stuck, hurts }) => stuck >= 1 && hurts < threatNow && hurts <= 30)
     .sort((a, b) => a.hurts - b.hurts || b.stuck - a.stuck);
   return found[0]?.slot ?? null;
@@ -777,7 +774,11 @@ function trainerValue(board: Board, name: string): number {
   }
 }
 
-/** Who wears Hero's Cape: the one that stands in front. `shuffledElse`: kept in hand it goes back into the deck this turn. */
+/**
+ * Who wears Hero's Cape: the one that stands in front. `shuffledElse`: kept in hand it goes back into the deck this turn.
+ * (That alone puts it only on a tank worth their last Prizes. On an early Mega Kangaskhan ex that held anyway it was
+ * 18.9 ± 3.2 points worse than letting it go back for a Crustle.)
+ */
 function capeTarget(board: Board, shuffledElse = false): Spot | null {
   const name = board.tankFirst ? board.tank : board.wall;
   const found = board.mine
@@ -793,13 +794,13 @@ function capeTarget(board: Board, shuffledElse = false): Spot | null {
     return null;
   // The Dwebble that becomes Crustle this turn; a tank it saves, with no Crustle to come or worth their last Prizes.
   if (board.ascends) return 'active';
+  if (active.card.name !== board.tank) return null;
+  const last = prizeValue(board.state, active) >= board.theirPrizes;
   const saved =
-    active.card.name === board.tank &&
-    (shuffledElse ||
-      (!board.holds(active) && board.hit(active) < remainingHp(active, board.state) + 100));
-  const needed =
-    board.inPlay(board.base) === 0 || prizeValue(board.state, active) >= board.theirPrizes;
-  return saved && needed ? 'active' : null;
+    !board.holds(active) && board.hit(active) < remainingHp(active, board.state) + 100;
+  return (saved && (last || board.inPlay(board.base) === 0)) || (shuffledElse && last)
+    ? 'active'
+    : null;
 }
 
 const trainer = (board: Board, name: string, rule: string): Action | null => {

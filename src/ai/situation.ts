@@ -15,6 +15,7 @@ import { unseenCards } from './knowledge';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
 import {
+  abilitiesOffReason,
   attackCostOf,
   borrowedAttacks,
   declaredAttack,
@@ -191,6 +192,11 @@ export function stallGust(state: GameState, me: PlayerId): number | null {
   return energyDenialGust(state, me) ?? lastStandGust(state, me);
 }
 
+/** An Ability that shuffles its own Pokemon away whenever its owner likes: brought up, it stalls nothing. */
+export const leavesByItself = (state: GameState, pokemon: PokemonInPlay): boolean =>
+  abilitiesOffReason(state, pokemon) === null &&
+  !!pokemon.card.abilities?.some(({ name }) => ['Run Away Draw', 'Teleporter'].includes(name));
+
 /**
  * A lone Active that their next attack Knocks Out loses the game: any Benched Pokemon that can't attack goes up in place
  * of an Active that can, the one furthest from attacking or leaving first.
@@ -213,7 +219,10 @@ function lastStandGust(state: GameState, me: PlayerId): number | null {
     );
   const found = side.bench
     .map((pokemon, benchSlot) => ({ pokemon, benchSlot }))
-    .filter(({ pokemon }) => !hasEnergyToAttack(state, pokemon) && unpaid(pokemon) > 0)
+    .filter(
+      ({ pokemon }) =>
+        !hasEnergyToAttack(state, pokemon) && unpaid(pokemon) > 0 && !leavesByItself(state, pokemon),
+    )
     .sort(
       (a, b) =>
         Math.min(2, short(b.pokemon)) - Math.min(2, short(a.pokemon)) ||
@@ -277,7 +286,8 @@ function energyDenialGust(state: GameState, me: PlayerId): number | null {
         cost >= 2 &&
         pokemon.energyCards.length < cost &&
         !hasEnergyToAttack(state, pokemon) &&
-        !attacksSoon(pokemon),
+        !attacksSoon(pokemon) &&
+        !leavesByItself(state, pokemon),
     )
     .sort((a, b) => b.cost - a.cost)[0];
   return found && allowed(plan.gustToStall) ? found.benchSlot : null;

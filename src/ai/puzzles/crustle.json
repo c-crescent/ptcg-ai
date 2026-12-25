@@ -1724,5 +1724,37 @@
     {"type":"Attack","player":"player","attackIndex":0},
     {"type":"Promote","player":"bot","benchIndex":0}
   ]
+},
+{
+  "id": "crustle-cape-not-on-an-early-kangaskhan",
+  "note": "Hero's Cape waits for a Crustle: Mega Kangaskhan ex isn't about to fall, and shuffled into the deck Petrel can find it again",
+  "deck": "Crustle",
+  "seed": 1007,
+  "decks": {
+    "player": "Mega Lucario",
+    "bot": "Crustle"
+  },
+  "scope": "turn",
+  "avoid": {
+    "type": "AttachTool",
+    "card": "Hero's Cape"
+  },
+  "added": "2026-12-25",
+  "source": "cr-chk game 7 move 13",
+  "moves": [
+    {"type":"ChooseFirst","player":"bot","first":"player"},
+    {"type":"SetActive","player":"player","cardId":"MEG-74"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"DrawMulliganBonus","player":"player","count":1},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"MEG-104"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-75"},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-75"},
+    {"type":"UseTrainer","player":"player","cardId":"MEG-116"},
+    {"type":"ResolveSearch","player":"player","picks":[37]},
+    {"type":"PlayBasicToBench","player":"player","cardId":"MEG-76"},
+    {"type":"EndTurn","player":"player"}
+  ]
 }
 ]
