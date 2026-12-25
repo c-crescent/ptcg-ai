@@ -490,11 +490,16 @@ export function damageBonus(
   // Postwick: Hop's Pokemon (both players') do 30 more to the opponent's Active Pokemon.
   const postwick =
     stadiumName(state) === 'Postwick' && attacker.card.name.startsWith("Hop's ") ? 30 : 0;
-  // Voltaic Lightning Energy: +20 from the [L] Pokemon it is attached to (each one attached).
+  // Voltaic Lightning Energy: +20 from the [L] Pokemon it is attached to (each one attached), also when this attack
+  // discards it (rulings.md).
+  const spentVoltaic =
+    state.spentVoltaic?.instanceId === attacker.instanceId ? state.spentVoltaic.count : 0;
   const voltaic =
     attacker.card.type === 'Lightning'
       ? 20 *
-        attacker.energyCards.filter((id) => CARD_DB[id]?.name === 'Voltaic Lightning Energy').length
+        (spentVoltaic +
+          attacker.energyCards.filter((id) => CARD_DB[id]?.name === 'Voltaic Lightning Energy')
+            .length)
       : 0;
   const standing =
     mochi +

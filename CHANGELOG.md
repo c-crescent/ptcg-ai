@@ -157,6 +157,8 @@ What's new in each version of the game. Newest changes are at the top.
 
 ### Fixed
 
+- **Voltaic Lightning Energy** keeps its 20 more damage when the attack discards it, such as Mega Manectric ex's Riotous
+  Blasting and Mega Eelektross ex's Disaster Shock.
 - **Your hand stays in order.** Playing one of several copies of a card no longer moves the other cards in your hand.
 - **Adrena-Brain** moves its damage counters to only 1 of your opponent's Pokémon, as the card says.
 - **Damage counters are not damage from an attack.** A Pokémon Knocked Out by counters an attack places, such as Powerful

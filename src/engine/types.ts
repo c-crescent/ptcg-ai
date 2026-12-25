@@ -653,6 +653,8 @@ export interface GameState {
   legacyUsed?: Partial<Record<PlayerId, boolean>>;
   /** Energy an attack discarded that comes back after it (Boomerang Energy, or to the hand: Nitro Fire Energy). */
   returningEnergy?: { instanceId: string; cardId: string; toHand?: PlayerId }[];
+  /** The Voltaic Lightning Energy the attack being used discarded from its Pokemon: it still adds to that attack's damage. */
+  spentVoltaic?: { instanceId: string; count: number } | null;
   /** A deck search waiting for its player to choose (see PendingSearch). */
   pendingSearch: PendingSearch | null;
   /** A choice of Pokemon / cards waiting for its player (see PendingChoice). */

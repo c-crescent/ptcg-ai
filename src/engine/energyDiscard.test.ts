@@ -416,4 +416,20 @@ describe('May discard Energy for more', () => {
     expect(dealt(yes) - dealt(no)).toBe(130);
     expect(yes.players.player.active!.energyCards).toEqual([]);
   });
+
+  it('Voltaic Lightning Energy the attack discards still adds 20 to its damage', () => {
+    const voltaic = named('Voltaic Lightning Energy').id;
+    const only =
+      (...ids: string[]): Tweak =>
+      (s) =>
+        (me(s).active!.energyCards = ids);
+    const basic = E('Lightning');
+    const riotous = 'Mega Manectric ex|Riotous Blasting';
+    const yes = attackWith(riotous, only(voltaic, voltaic, basic), { addon: true });
+    expect(dealt(yes)).toBe(200 + 130 + 40);
+    expect(yes.spentVoltaic).toBeNull(); // only for the attack that discarded it
+    expect(dealt(attackWith(riotous, only(voltaic, voltaic, basic), { addon: false }))).toBe(240);
+    const shock = 'Mega Eelektross ex|Disaster Shock';
+    expect(dealt(attackWith(shock, only(voltaic, voltaic, basic), { addon: true }))).toBe(230);
+  });
 });

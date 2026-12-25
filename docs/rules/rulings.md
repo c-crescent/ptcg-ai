@@ -345,7 +345,10 @@ without asking the owner.
 - Rocky Fighting Energy stops effects of the opponent's attacks (Special Conditions, switching, counters) on its [F]
   Pokémon, like Mist Energy; damage still applies. Shadowy Darkness Energy prevents attack damage to its [D] Pokémon on
   the Bench. Spiky Energy puts 2 counters on the Attacking Pokémon (each Spiky Energy), even if the holder was Knocked
-  Out. Voltaic Lightning Energy adds +20 for each one on the attacking [L] Pokémon. Magnetic Metal Energy: no Retreat
+  Out. Voltaic Lightning Energy adds +20 for each one on the attacking [L] Pokémon, also when that attack discards it
+  (Riotous Blasting, Disaster Shock): the Energy to discard is chosen first, then the damage is done, then it is
+  discarded. Source: TPCi Rules Team, 2024-07-11, on Mirage Barrage discarding a Double Turbo Energy (still 20 less),
+  [compendium](https://compendium.pokegym.net/category/6-energy/double-turbo-energy). Magnetic Metal Energy: no Retreat
   Cost for its [M] Pokémon.
 - The bot has none of these in its decks, so it has no rules for them.
 

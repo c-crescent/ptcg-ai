@@ -1199,7 +1199,10 @@ const metalEnergyIndices = (state: GameState, pokemon: PokemonInPlay): number[] 
     energyFrom(state, pokemon, id).some((energy) => isEnergyType(energy, 'Metal')) ? [index] : [],
   );
 
-/** Energy cards an attack of this Pokemon discarded from it: Boomerang Energy will come back. */
+/**
+ * Energy cards an attack of this Pokemon discarded from it: Boomerang Energy will come back, and Voltaic Lightning
+ * Energy still counts for this attack's damage (the discard is chosen first, but happens after the damage).
+ */
 export function noteAttackDiscard(
   state: GameState,
   pokemon: PokemonInPlay,
@@ -1207,7 +1210,11 @@ export function noteAttackDiscard(
 ): void {
   for (const cardId of cardIds) {
     const name = CARD_DB[cardId]?.name;
-    if (name === 'Boomerang Energy') {
+    if (name === 'Voltaic Lightning Energy') {
+      const before =
+        state.spentVoltaic?.instanceId === pokemon.instanceId ? state.spentVoltaic.count : 0;
+      state.spentVoltaic = { instanceId: pokemon.instanceId, count: before + 1 };
+    } else if (name === 'Boomerang Energy') {
       (state.returningEnergy ??= []).push({ instanceId: pokemon.instanceId, cardId });
     } else if (name === 'Nitro Fire Energy' && pokemon.card.type === 'Fire') {
       // Discarded by an effect of an attack of the [R] Pokemon it was on: back to its player's hand afterwards.

@@ -293,7 +293,12 @@ export function createInitialState(seed: number, options: NewGameOptions = {}): 
   state.rngState = nextRng;
   // (The flip is made even when the loser of the last game chooses, so the rest of the game's randomness is the same.)
   const coinWinner: PlayerId = options.firstChooser ?? (flip < 0.5 ? 'player' : 'bot');
-  log(state, options.firstChooser ? `${coinWinner} lost the last game and chooses who goes first.` : `${coinWinner} won the coin flip.`);
+  log(
+    state,
+    options.firstChooser
+      ? `${coinWinner} lost the last game and chooses who goes first.`
+      : `${coinWinner} won the coin flip.`,
+  );
 
   // 2) The decks are set down; the hands are drawn once the coin flip's winner has chosen who goes first
   //    (rulebook p.18: flip, choose, then shuffle and draw 7). See ChooseFirst and dealOpeningHands.
@@ -1074,6 +1079,7 @@ function concludeAttack(state: GameState, attackerId: PlayerId): void {
   // Boomerang Energy comes back after the attack's effects and before Tools look at the damage, so Handheld
   // Fan can move it.
   returnEnergy(state);
+  state.spentVoltaic = null;
   const hit = state.damagedByAttack;
   state.damagedByAttack = null;
   if (hit) {
