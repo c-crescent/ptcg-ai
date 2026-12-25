@@ -19,6 +19,7 @@ import {
   krowFinish,
   krowPick,
   factoryDraws,
+  feathersEnergy,
   waitsForAriana,
   benchedEnergy,
   deceitEnergy,
@@ -5066,6 +5067,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     }
     const deceit = deceitEnergy(state, me);
     if (deceit) return tagged('Energy for Deceit, no Supporter in hand (deceitEnergy)', deceit);
+    const feathers = feathersEnergy(state, me);
+    if (feathers) return tagged('Energy for Rocket Feathers before Ariana draws (feathersEnergy)', feathers);
     const safe = benchedEnergy(state, me);
     if (safe) return tagged('Energy to the Bench, safe (benchedEnergy)', safe);
     const toAttacker = plan
@@ -6074,6 +6077,8 @@ function ignitionPays(
   const { active } = state.players[me];
   if (attach.target !== 'active' || !active?.card.evolvesFrom || state.turnNumber === 1) return false;
   // (An attack that would do nothing: Rocket Feathers with no Supporter to discard.)
+  // (Ariana draws them next.)
+  if (feathersEnergy(state, me)?.type === 'AttachEnergy') return true;
   if (!hitsWith(state, me, attach)) return false;
   const best = rankedAttacks(applyAction(state, attach), me, plan)[0]?.entry;
   return (

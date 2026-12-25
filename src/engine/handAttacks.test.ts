@@ -167,6 +167,36 @@ describe('discarding from the hand', () => {
     expect(dealt(applyAction(asked, chooseAction(asked, 'player')))).toBe(0);
   });
 
+  it('Rocket Feathers without a Knock Out: the bot keeps an Ariana for next turn', () => {
+    const [ariana, proton, archer, petrel] = ['Ariana', 'Proton', 'Archer', 'Petrel'].map(
+      (n) => named(`Team Rocket's ${n}`).id,
+    );
+    const giovanni = named("Team Rocket's Giovanni").id;
+    let prizes = 6;
+    const left = (hp: number, prizeValue: number, ...ids: string[]) => {
+      const asked = attackWith("Team Rocket's Honchkrow|Rocket Feathers", (s) => {
+        hand(...ids)(s);
+        s.players.bot.active!.card = { ...wall({ hp }), prizeValue };
+        s.players.player.prizes = s.players.player.prizes.slice(0, prizes);
+      });
+      return me(applyAction(asked, chooseAction(asked, 'player'))).hand;
+    };
+    // 180 of 330 would take all three: 120, and she draws next turn.
+    expect(left(330, 3, ariana, proton, archer)).toEqual([ariana]);
+    // Another Supporter goes in her place, and a second Ariana too.
+    expect(left(330, 3, ariana, ariana, proton, archer)).toEqual([ariana]);
+    // Miracle Headset takes her back.
+    expect(left(330, 3, ariana, proton, archer, named('Miracle Headset').id)).toHaveLength(1);
+    // Giovanni goes in her place, but not near our last Prizes.
+    expect(left(330, 3, ariana, giovanni, proton, archer)).toEqual([ariana]);
+    prizes = 3;
+    expect(left(330, 3, ariana, giovanni, proton, archer)).toEqual([ariana, giovanni]);
+    prizes = 6;
+    // The only Supporter against a 1-Prize Pokemon stays, and a Knock Out still takes her.
+    expect(left(110, 1, ariana)).toEqual([ariana]);
+    expect(left(180, 3, ariana, proton, petrel)).not.toContain(ariana);
+  });
+
   it('the bot discards only what Knocks Out (Shooting Moons)', () => {
     const key = 'Mega Clefable ex|Shooting Moons';
     const asked = attackWith(key, (s) => {

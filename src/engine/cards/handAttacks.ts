@@ -99,7 +99,8 @@ function fewestToKnockOut(
  * nothing, except against a Pokemon worth 2+ Prizes: see `spare` below). More than 3 on a 1-Prize Pokemon only to
  * win. Given up first: Proton, Petrel, Archer, then Giovanni before
  * Ariana (Ariana before Giovanni once either player has 3 Prizes or fewer), keeping the last Ariana / Giovanni when
- * the deck holds no other.
+ * the deck holds no other. Without a Knock Out one Ariana stays for next turn (the owner, 2026-12-25), unless a
+ * Transceiver or Miracle Headset in hand gets her back, or the Supporters left Knock Out next turn without her.
  */
 function featherPicks(
   ctx: AttackContext,
@@ -140,12 +141,35 @@ function featherPicks(
   const ranked = options
     .map((option, index) => ({ index, rank: rank(option), option }))
     .sort((a, b) => a.rank - b.rank);
-  if (hits !== undefined) return ranked.slice(0, hits).map((entry) => entry.index);
+  const has = (ids: string[], name: string) => ids.some((id) => nameOf(id) === name);
+  const ariana = "Team Rocket's Ariana";
+  const isAriana = ({ option }: { option: ChoiceOption }) =>
+    option.kind === 'hand' && nameOf(option.cardId) === ariana;
+  if (hits !== undefined) {
+    const taken = ranked.slice(0, hits);
+    const rest = ranked.slice(hits);
+    if (
+      dealt(hits) >= left ||
+      !taken.some(isAriana) ||
+      rest.some(isAriana) ||
+      has(side.hand, 'Miracle Headset') ||
+      (has(side.hand, "Team Rocket's Transceiver") && has(side.deck, ariana)) ||
+      dealt(hits) + dealt(rest.length) >= left
+    )
+      return taken.map((entry) => entry.index);
+    // (Near our last Prizes one Giovanni stays as well, for the gust that takes them: +11 and +18 points in playouts.)
+    const giovanni = "Team Rocket's Giovanni";
+    const stays = new Set(side.prizes.length <= 3 ? [ariana, giovanni] : [ariana]);
+    const others = ranked.filter(
+      ({ option }) => !(option.kind === 'hand' && stays.delete(nameOf(option.cardId))),
+    );
+    if (others.length >= hits || prizes > 1)
+      return others.slice(0, hits).map((entry) => entry.index);
+    return [];
+  }
   // No Knock Out in two against a multi-Prize Pokemon: while an Ariana is in hand or still in the deck, the other
   // Supporters are dumped so that she draws more. One Ariana stays, and one Giovanni when it is
   // late or the deck holds no other.
-  const has = (ids: string[], name: string) => ids.some((id) => nameOf(id) === name);
-  const ariana = "Team Rocket's Ariana";
   const drawing = has(side.hand, ariana) || has(side.deck, ariana);
   if (prizes < 2 || !drawing) return [];
   const kept = new Set([ariana]);

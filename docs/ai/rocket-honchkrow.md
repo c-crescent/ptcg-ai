@@ -69,5 +69,18 @@ Suspected and dropped, each played out:
 Not misplays: Honchkrow kept in hand behind Articuno's Veil and shuffled away by Archer (owner rule); Hammer In "missed" with Ignition Energy (it
 needs a Darkness Energy).
 
-Still open, with the owner: Brave Bangle left in hand, or on the Bench, while the Active hits a Pokémon ex; every Supporter spent on a hit that takes no
-Knock Out; a bare Honchkrow brought up to free Articuno; Basics benched into Risky Ruins; Petrel or Ariana under Item lock.
+Still open, with the owner: Brave Bangle left in hand, or on the Bench, while the Active hits a Pokémon ex; a bare Honchkrow brought up to free Articuno; Basics benched into Risky Ruins; Petrel or Ariana under Item lock.
+
+## Rocket Feathers keeps an Ariana (the owner, 2026-12-25)
+
+The owner, on "spend every Supporter on a Rocket Feathers that takes no Knock Out?": "it should keep the ariana". Look-ahead off, win rate not
+measured. 128 games replayed (seeds 180000 and 181000, 4 opponents): 11 attacks changed, all read.
+
+| Rule | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Without a Knock Out one Ariana stays; the other Supporters still go, up to a Knock Out in two attacks. She goes when a Transceiver or Miracle Headset in hand gets her back, or the Supporters left Knock Out next turn without her. Starmie 5 T6 (180000): +39.4 ± 6.0 points in 80 playouts; Excadrill 5 T10: -7.5 ± 3.5; Excadrill 11 T4 (181000): +32.0 ± 6.8 | `featherPicks` in `engine/cards/handAttacks.ts` | `krow-feathers-keeps-ariana`, `handAttacks.test.ts` | yes |
+| Giovanni goes in her place even with 3 Prizes or fewer left | -11.0 ± 3.5 (Dragapult 1 T12) and -18.0 ± 5.6 (181000, Dragapult 6 T13) against keeping both | | no: near our last Prizes one Giovanni stays too |
+| Giovanni stays too when only the opponent is at 3 Prizes or fewer | -16.0 ± 3.9 (181000, Lucario 9 T8), -3.0 ± 5.0 (Lucario 22 T7) | | no |
+| With Ariana as the only Supporter, the turn's Energy still goes on Honchkrow before she draws (the attack does nothing until then, so no other rule attached it) | `feathersEnergy` in `rocket.ts` | `krow-energy-before-ariana` | yes |
+
+A turn with Ariana as the only Supporter in hand, already past the turn's Supporter, now passes instead of hitting for 60 (Excadrill 3 T10: no difference, 0.0 ± 1.8).

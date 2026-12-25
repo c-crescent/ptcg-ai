@@ -1,7 +1,7 @@
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { applyAction, canPlayTrainer, other, type Action } from '../engine/actions';
+import { applyAction, canPayCost, canPlayTrainer, other, type Action } from '../engine/actions';
 import { stadiumEffectUnavailableReason } from '../engine/abilities';
-import { energyOn, retreatCostOf } from '../engine/passives';
+import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
 import { holds } from './conditions';
@@ -757,6 +757,29 @@ export function arianaFirst(state: GameState, me: PlayerId): string | null {
     (step) => step.type === 'UseTrainer' && CARD_DB[step.cardId].name === GIOVANNI,
   );
   return gusts ? null : ariana;
+}
+
+/**
+ * Ariana goes next as the only Supporter in hand, and the Active Honchkrow has no Energy for Rocket Feathers: it goes on
+ * first, a card more for her to draw. (The attack does nothing until she has drawn, as Rocket Feathers keeps her, so no other
+ * rule attaches it: Mega Lucario seed 180002, turn 9.)
+ */
+export function feathersEnergy(state: GameState, me: PlayerId): Action | null {
+  const { active, hand } = state.players[me];
+  const feathers = active?.card.attacks?.find((attack) => attack.name === 'Rocket Feathers');
+  if (!active || !feathers || state.turnFlags.energyAttached) return null;
+  if (planFor(state, me)?.deck !== "Rocket's Honchkrow" || !arianaFirst(state, me)) return null;
+  if (hand.filter(isAmmo).length !== 1) return null;
+  const cost = attackCostOf(state, active, feathers);
+  const now = energyOn(state, active);
+  if (canPayCost(now, cost)) return null;
+  const cardId = ["Team Rocket's Energy", 'Ignition Energy']
+    .map((name) => hand.find((id) => CARD_DB[id].name === name))
+    .find((id) => !!id && canPayCost([...now, ...energyFrom(state, active, id)], cost));
+  const attach: Action | null = cardId
+    ? { type: 'AttachEnergy', player: me, cardId, target: 'active' }
+    : null;
+  return attach && after(state, attach) ? attach : null;
 }
 
 /** Whether this card is one that waits for Ariana (see `arianaFirst`). */
