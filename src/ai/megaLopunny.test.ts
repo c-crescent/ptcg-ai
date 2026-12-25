@@ -14,6 +14,7 @@ import {
 import type { GameState, PokemonInPlay } from '../engine/types';
 import { chooseAction, choosePromotion } from './bot';
 import { planFor } from './plan';
+import { DECK_STRATEGIES } from './strategy/decks';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
 const mon = (name: string, over: Partial<PokemonInPlay> = {}) =>
@@ -292,5 +293,13 @@ describe('Mega Lopunny: Gale Thrust pivots', () => {
     early.turnFlags.energyAttached = false;
     early.players.bot.hand = [named('Mist Energy')];
     expect(chooseAction(early, 'bot')).toMatchObject({ type: 'AttachEnergy', target: 1 });
+  });
+
+  it('finds a plan for every pair of decks, a deck against itself too', () => {
+    const state = game(mon('Buneary'), []);
+    const names = DECK_STRATEGIES.map((strategy) => strategy.deck);
+    for (const bot of names)
+      for (const player of names)
+        expect(() => planFor({ ...state, deckNames: { bot, player } }, 'bot'), player).not.toThrow();
   });
 });

@@ -142,6 +142,14 @@ class Board {
     return this.hit(pokemon) < remainingHp(pokemon, this.state);
   }
 
+  /** The Active falls next turn, and that is their last Prizes. */
+  get losing(): boolean {
+    const { active } = this.side;
+    return (
+      !!active && !this.holds(active) && prizeValue(this.state, active) >= this.theirPrizes
+    );
+  }
+
   /** Energy it is short of its cheapest attack that does damage (99: it has none). */
   short(pokemon: PokemonInPlay): number {
     const card = pokemon.card.name === this.base ? this.wallCard() : pokemon.card;
@@ -475,7 +483,7 @@ function heals(board: Board, name: string): number {
  * Healing, held until it counts: when what the hand can heal keeps the Active standing through the next hit, or when all
  * of the card's healing is used. Not spent on a tank in front only until the wall is up.
  */
-function heal(board: Board): Action | null {
+function heal(board: Board, onlySaving = false): Action | null {
   const { state, me, side } = board;
   const { active } = side;
   if (!active?.damageCounters) return null;
@@ -509,7 +517,15 @@ function heal(board: Board): Action | null {
     .filter(({ amount }) => left + Math.min(amount, damage) > hit)
     .sort((a, b) => a.amount - b.amount)[0];
   const full = ranked.find(({ amount }) => amount <= damage);
-  const pick = saves ? (enough ?? ranked[0]) : !temporary && hit < left ? full : undefined;
+  // (Falling for their last Prizes, held heals are worth nothing: `hit` is the worst they could do, not what they will.)
+  const pick = saves
+    ? (enough ?? ranked[0])
+    : board.losing
+      ? (full ?? ranked[0])
+      : !temporary && hit < left
+        ? full
+        : undefined;
+  if (onlySaving && !saves) return null;
   return pick
     ? because('wall: heal', { type: 'UseTrainer', player: me, cardId: pick.id } as Action)
     : null;
@@ -886,6 +902,11 @@ export function wallStep(state: GameState, me: PlayerId): Action {
   if (mayDraw && supporter(board)?.name !== LILLIES) return draw();
 
   const best = supporter(board);
+  // About to lose, Pokégear 3.0 looks for the Boss's Orders that stalls before another Supporter is played.
+  if (board.losing && !state.turnFlags.supporterPlayed && !board.held(BOSS)) {
+    const gear = trainer(board, POKEGEAR, 'Pokégear, about to lose');
+    if (gear) return gear;
+  }
   // Searches come before the Energy and the heals they may find; the hand goes away last (Lillie's).
   if (best && [PETREL, HILDA].includes(best.name) && best.score >= 45)
     return because(`wall: ${best.name}`, {
@@ -922,6 +943,12 @@ export function wallStep(state: GameState, me: PlayerId): Action {
       cardId: cape,
       target: wearer,
     } as Action);
+
+  // A Crustle ready to attack that healing keeps standing stays: leaving would cost its Energy and the attack.
+  if (active?.card.name === board.wall && board.short(active) <= 0) {
+    const kept = heal(board, true);
+    if (kept) return kept;
+  }
 
   const up = state.turnNumber > 1 && quiet(() => moveUp(board));
   if (up) return healLeaving(board) ?? (mayDraw ? draw() : moveUp(board)!);
@@ -996,13 +1023,12 @@ export function wallStep(state: GameState, me: PlayerId): Action {
       attackIndex: attack.index,
       benchSource: attack.benchSource,
     } as Action);
-  // (With no Dwebble left it would put a Mega Kangaskhan ex behind the Crustle: only for one that is alone.)
+  // (With no Dwebble left it would add a Mega Kangaskhan ex: only for one that is alone.)
   if (
     lumiose &&
     !board.lastStand &&
     (side.bench.length === 0 ||
-      (board.lineShort > 0 &&
-        (board.count(board.base, side.deck) > 0 || !board.lineFront || board.tankFirst)))
+      (board.lineShort > 0 && board.count(board.base, side.deck) > 0))
   )
     return because('wall: Lumiose City, the turn is over anyway', {
       type: 'UseStadium',
