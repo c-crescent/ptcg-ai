@@ -86,3 +86,6 @@ in the standings.
 - Not measured with the reply look-ahead that live games use.
 - Run Errand is used before a Lillie's Determination already in hand, which shuffles its 2 cards away (check `drawShuffled`, 3 in 20
   games, 2026-12-25). The shared fix doesn't reach the deck's own turn code (`wall.ts`).
+- Seen, not fixed (2026-12-25): Boss's Orders takes a 1-Prize Makuhita and leaves the charged Hariyama that Knocks Out Crustle next turn (check seed
+  1000 vs Mega Lucario, game 13, turn 12). Bringing up Hariyama: +21.3 ± 4.0 points in 160 playouts. Likely `gustValue` in `wall.ts`, which counts only
+  a target that falls this turn (not tested). For this deck's own review.

@@ -184,7 +184,8 @@ export const KINDS = {
   },
   aceSpecPaid: {
     weight: 2,
-    about: 'discarded an ACE SPEC card as a cost with another Item, Tool or Stadium in hand',
+    about:
+      'discarded an ACE SPEC card as a cost with another Item, Tool or Stadium in hand that the plan does not hold on to',
   },
 } as const;
 

@@ -33,3 +33,41 @@ Not measured with the reply look-ahead on, which live games use.
 
 **Seen, not fixed:** retreating a powered Honchkrow discards its Team Rocket's Energy (`rh-luc0` game 13, turn 6). With no
 attack, a Honchkrow goes to the Bench while Transceivers are held for Rocket Feathers (`rh-exc0` game 38, turn 9).
+
+## Misplay review (2026-12-25)
+
+32 games (seed 180000, 8 each: Mega Lucario, Dragapult, Starmie Froslass, Mega Excadrill), all read, all replayed after the fixes with the
+turns that changed read. Look-ahead off. Win rate not measured: these are clear mistakes. "Points" are the win rate gained from that
+one position, in 40 to 80 paired playouts on the same guesses at the hidden cards.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Miracle Headset took 2 Ariana and passed, where Giovanni alone won the game: Dragapult 6 T13, 100% against 0% | `headsetChoice` | `krow-headset-giovanni-only` | yes |
+| Ultra Ball paid with the only Ariana before a Supporter was played: Starmie 3 T6, +23.3 ± 7.3 | `priorities.keep` | `krow-ball-keeps-ariana`, check `supporterPaid` | yes |
+| Ultra Ball paid with Miracle Headset, with Roto-Stick or Poké Pad in hand: Starmie 2 T7 (+16.7 ± 7.6), Dragapult 2 T9 | `priorities.keep` | `krow-ball-keeps-headset`, check `aceSpecPaid` | yes |
+| Giovanni brought up a bare Makuhita, Lunatone or Metang and left a charged Riolu or Drilbur, for the same Prize: Lucario 0 T9 (+10.0 ± 4.6), 1 T6 (+1.3 ± 5.2), 7 T4 (0.0 ± 7.1), Excadrill 5 T4 (+18.3 ± 8.7) | `dearest`: most Energy, +2 when it evolves into a big one | `krow-gust-charged-riolu`, check `lesserGust` | yes |
+| `dearest` by Energy alone (Munkidori over Drakloak) | -40.0 ± 6.4 in Dragapult 6 T11, so the +2 was added | | no |
+| The turn passed with a win in the deck: Giovanni first, then the Factory draws for the missing Energy: Dragapult 2 T13, +16.7 ± 4.9 (17% against 0%) | `winningDraw` | `krow-giovanni-winning-draw` | yes |
+| Transceiver took Giovanni to free a Porygon2 that could attack: Lucario 6 T11, +12.3 ± 7.5 | the plan's search list | `krow-transceiver-porygon2-attacks` | yes |
+| An empty hand, and Team Rocket's Energy went on the Bench instead of the Active Murkrow for Deceit: Starmie 3 T8, +31.7 ± 8.7. (Not the rejected Ignition Energy idea above: this Energy stays, and nothing in hand finds a Supporter) | `deceitEnergy` | `krow-deceit-empty-hand`, check `fetchMissed` | yes |
+
+Suspected and dropped, each played out:
+
+| Idea | Points | Kept |
+|---|---|---|
+| Ariana before Ultra Ball for Articuno (Dragapult 7 T6) | -6.7 ± 4.7 | no |
+| Ariana before Miracle Headset in a Knock Out line (Dragapult 4 T7) | -8.3 ± 9.0 | no |
+| Giovanni before Ultra Ball for the Factory's draw (Lucario 6 T7) | -3.3 ± 4.1 | no |
+| Night Stretcher before Ultra Ball for the same Honchkrow (Lucario 3 T6) | -5.0 ± 8.0 | no |
+| Transceiver for Ariana / Archer instead of a second Proton on turn 2 | -1.7 ± 6.5 / +1.7 ± 7.3 | no: "Proton to set up" is an owner rule |
+| Transceiver for Petrel or Proton instead of Ariana (Excadrill 0 T7 / Lucario 5 T8) | -1.7 ± 5.0 / +6.7 ± 6.2 | no: unclear |
+| Ariana ahead of Petrel (Lucario 3 T2 / Dragapult 1 T4) | -25.0 ± 7.7 / -3.3 ± 8.2 | no: Petrel's Factory is worth it |
+| Ignition Energy, not Brave Bangle, as Ultra Ball's cost (Excadrill 0 T7) | -8.3 ± 6.4 | no |
+| Porygon benched before Archer shuffles it away (Lucario 5 T8) | +3.3 ± 4.7 | no: held back late on purpose (`handsOverTheGame`) |
+| Deceit for Ariana instead of Proton (Excadrill 0 T9) | -5.0 ± 6.0 | no: an owner rule |
+
+Not misplays: Honchkrow kept in hand behind Articuno's Veil and shuffled away by Archer (owner rule); Hammer In "missed" with Ignition Energy (it
+needs a Darkness Energy).
+
+Still open, with the owner: Brave Bangle left in hand, or on the Bench, while the Active hits a Pokémon ex; every Supporter spent on a hit that takes no
+Knock Out; a bare Honchkrow brought up to free Articuno; Basics benched into Risky Ruins; Petrel or Ariana under Item lock.

@@ -15,7 +15,9 @@ import { aceSpecPaid, fetchMissed, lesserGust, nothingHeld } from './lesserPicks
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
 const id = (name: string) => named(name).id;
-const FIGHTING = CARD_LIST.find((c) => c.name === 'Fighting Energy' && c.subtypes?.includes('Basic'))!.id;
+const FIGHTING = CARD_LIST.find(
+  (c) => c.name === 'Fighting Energy' && c.subtypes?.includes('Basic'),
+)!.id;
 
 function table(hand: string[]): GameState {
   let state = structuredClone(advanceTo(mainState('bot'), 5));
@@ -29,8 +31,8 @@ const played = (state: GameState, card: string) =>
 
 describe('misplay checks: the lesser of two picks', () => {
   it('sees the charged Riolu left on the Bench for a Makuhita', () => {
-    const left = (energy: number) => {
-      let state = table(["Boss's Orders"]);
+    const left = (energy: number, active = "Team Rocket's Murkrow") => {
+      let state = withActive(table(["Boss's Orders"]), 'bot', makeMon(named(active)));
       state = withActive(state, 'player', makeMon(named('Solrock')));
       state = withBench(state, 'player', [
         makeMon(named('Makuhita')),
@@ -40,6 +42,8 @@ describe('misplay checks: the lesser of two picks', () => {
     };
     expect(left(2)).toBe('Makuhita, not Riolu');
     expect(left(1)).toBeUndefined();
+    // Crustle is safe from Mega Lucario ex, not from Hariyama.
+    expect(left(2, 'Crustle')).toBeUndefined();
   });
 
   it('sees the Deceit missed by an Energy on the Bench', () => {
