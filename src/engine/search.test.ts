@@ -188,6 +188,28 @@ describe('resolving a search', () => {
   });
 });
 
+describe('conceding', () => {
+  it('ends the game with any prompt open, and a Knock Out still waiting for it changes nothing', () => {
+    const state = start(withDeck([energy.id]), search());
+    const [prompt, active] = [state.pendingSearch!, state.players.bot.active!];
+    active.damageCounters = 100; // Knocked Out once the search is answered, with nothing on the Bench
+    state.players.bot.bench = [];
+    const pending: Partial<GameState>[] = [
+      { pendingSearch: prompt },
+      { pendingChoice: {} as GameState['pendingChoice'] },
+      { pendingAttach: {} as GameState['pendingAttach'] },
+      { pendingConfirm: {} as GameState['pendingConfirm'] },
+    ];
+    for (const open of pending) {
+      const asked = { ...state, pendingSearch: null, ...open };
+      const after = applyAction(asked, { type: 'Concede', player: 'player', reason: 'time' });
+      expect(after).toMatchObject({ phase: 'game-over', winner: 'bot' });
+      expect([after.pendingSearch, after.pendingChoice, after.pendingAttach, after.pendingConfirm]).toEqual([null, null, null, null]);
+      expect(applyAction(after, { type: 'Concede', player: 'bot' })).toBe(after);
+    }
+  });
+});
+
 describe('the bot', () => {
   it('answers its own search at once, with valid cards only', () => {
     let state = structuredClone(mainState('player'));

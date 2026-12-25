@@ -57,6 +57,15 @@ async function play(done: () => boolean): Promise<void> {
   expect(done()).toBe(true);
 }
 const over = () => game().state.phase === 'game-over' && !game().state.tie;
+/** Plays until `done`, in a new game when one ends first: the games are random, and some are over in two turns. */
+async function playGames(start: () => void, done: () => boolean): Promise<void> {
+  for (let games = 0; games < 20; games += 1) {
+    start();
+    await play(() => over() || done());
+    if (!over()) return;
+  }
+  expect.unreachable('20 games ended too early');
+}
 const position = () => JSON.stringify(game().state);
 
 describe('the unfinished game', () => {
@@ -70,18 +79,17 @@ describe('the unfinished game', () => {
       if (state.phase === 'promotion') seen.promotion += 1;
       if (state.phase === 'main' && state.turn === 'bot') seen.botTurn += 1;
     });
-    game().startBattle(mine.cards, theirs.cards, theirs.name);
-    await play(() => over() || (!game().busy && Math.min(...Object.values(seen)) > 0));
+    await playGames(
+      () => game().startBattle(mine.cards, theirs.cards, theirs.name),
+      () => !game().busy && Math.min(...Object.values(seen)) > 0,
+    );
     stop();
-    expect(Math.min(...Object.values(seen))).toBeGreaterThan(0);
     game().dispatch({ type: 'Concede', player: 'player' });
     expect(stored.has(KEY)).toBe(false);
     expect(game().unfinished.battle).toBeNull();
   }, 60_000);
 
   it('goes on after a reload, in the middle of the bot turn too, and is one game in the history', async () => {
-    game().startBattle(mine.cards, theirs.cards, theirs.name, undefined, undefined, 'My deck');
-    game().setShowBotHand(true);
     // (The page closes between two of the bot's actions: what was stored then is what the reload finds.)
     let left = '';
     let kept = '';
@@ -91,7 +99,14 @@ describe('the unfinished game', () => {
       left = JSON.stringify(state);
       kept = stored.get(KEY)!;
     });
-    await play(() => left !== '' && !game().busy);
+    await playGames(
+      () => {
+        left = '';
+        game().startBattle(mine.cards, theirs.cards, theirs.name, undefined, undefined, 'My deck');
+        game().setShowBotHand(true);
+      },
+      () => left !== '' && !game().busy,
+    );
     stop();
     const id = currentReplay().id;
     stored.set(KEY, kept);

@@ -1877,7 +1877,23 @@ function resolveSearch(state: GameState, player: PlayerId, picks: number[]): boo
   return true;
 }
 
+function concede(state: GameState, player: PlayerId, reason?: 'time'): GameState {
+  if (state.phase === 'game-over') return state;
+  const next = cloneState(state);
+  next.pendingSearch = null;
+  next.pendingChoice = null;
+  next.pendingAttach = null;
+  next.pendingConfirm = null;
+  next.winner = other(player);
+  next.phase = 'game-over';
+  log(next, `${player} ${reason === 'time' ? 'ran out of time' : 'conceded'}.`);
+  return next;
+}
+
 export function applyAction(state: GameState, action: Action): GameState {
+  // A player may concede (or run out of time) at any moment, also with a search or a choice still open. Nothing
+  // is settled afterwards: a Knock Out that was waiting for the answer must not change who won.
+  if (action.type === 'Concede') return concede(state, action.player, action.reason);
   // A pending deck search or choice blocks everything except its answer.
   if (state.pendingSearch && action.type !== 'ResolveSearch') return state;
   if (state.pendingChoice && action.type !== 'ResolveChoice') return state;
@@ -2127,14 +2143,6 @@ export function applyAction(state: GameState, action: Action): GameState {
     case 'EndTurn': {
       if (next.phase !== 'main' || next.turn !== action.player) return state;
       finishTurn(next, action.player);
-      break;
-    }
-
-    case 'Concede': {
-      if (next.phase === 'game-over') return state;
-      next.winner = other(action.player);
-      next.phase = 'game-over';
-      log(next, `${action.player} ${action.reason === 'time' ? 'ran out of time' : 'conceded'}.`);
       break;
     }
 
