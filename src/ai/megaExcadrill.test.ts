@@ -256,6 +256,46 @@ describe('the Mega Excadrill plan', () => {
     });
   });
 
+  it('shuffles every Energy it may back with Energy Recycler, and waits for more than one', () => {
+    const recycler = named('Energy Recycler');
+    const facing = (discarded: number) => {
+      const state = game(mon('Metang'), [mon('Genesect ex')], [recycler]);
+      state.players.bot.discard = Array(discarded).fill(ENERGY);
+      state.players.bot.deck = [...state.players.bot.deck.filter((id) => id !== ENERGY), ...Array(9).fill(ENERGY)];
+      return state;
+    };
+    const played = (state: GameState) => {
+      let now = state;
+      for (let i = 0; i < 20 && now.turn === 'bot' && now.players.bot.hand.includes(recycler); i += 1)
+        now = applyAction(now, chooseAction(now, 'bot'));
+      while (now.pendingChoice) now = applyAction(now, chooseAction(now, 'bot'));
+      return now.players.bot;
+    };
+    expect(played(facing(6)).discard.filter((id) => id === ENERGY)).toHaveLength(1);
+    expect(played(facing(1)).hand).toContain(recycler);
+  });
+
+  it('keeps a Beldum in hand that Phantom Dive would make their last Prize, with the Active falling to it', () => {
+    const state = game(mon('Fezandipiti ex'), [mon('Metang')], [named('Beldum')], {
+      turn: 4,
+      theirs: makeMon(CARD_DB[named('Dragapult ex')], {
+        energyCards: [named('Fire Energy'), named('Psychic Energy')],
+      }),
+      against: 'Dragapult',
+    });
+    state.players.bot.active!.damageCounters = 5;
+    state.stadium = named('Risky Ruins');
+    state.stadiumOwner = 'player';
+    const benches = (prizes: number) => {
+      let now: GameState = structuredClone(state);
+      now.players.player.prizes = now.players.player.prizes.slice(0, prizes);
+      for (let i = 0; i < 20 && now.turn === 'bot'; i += 1) now = applyAction(now, chooseAction(now, 'bot'));
+      return now.players.bot.bench.some((p) => p.card.name === 'Beldum');
+    };
+    expect(benches(6)).toBe(true);
+    expect(benches(3)).toBe(false);
+  });
+
   it('takes the third Beldum before the second Drilbur', () => {
     // One place left on the Bench.
     const state = game(

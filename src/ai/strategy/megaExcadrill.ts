@@ -7,25 +7,44 @@ const petrel = ["Team Rocket's Petrel"];
  */
 const dreepyLine: Condition = { count: ['Dreepy', 'Drakloak'], in: 'remaining', of: 'opponent' };
 
-/** None of these cards is in the bot's hand, play, deck or discard pile: every copy is Prized. */
-const allPrized = (card: string): Condition => ({
-  all: ['hand', 'play', 'deck', 'discard'].map((zone) => ({
+/** None of these cards is in the bot's hand, play or deck: every copy is Prized or discarded (nothing recovers a Pokemon). */
+const allGone = (card: string): Condition => ({
+  all: ['hand', 'play', 'deck'].map((zone) => ({
     not: { count: card, in: zone as 'hand' },
   })),
 });
 /**
- * Mega Excadrill ex can't come into play until a Prize is taken: every copy of it, or every Drilbur, is Prized. Known
- * from the first search of the deck on, as for a player.
+ * Mega Excadrill ex can't come into play until a Prize brings it: every copy of it, or every Drilbur, is Prized or in the
+ * discard pile. Known from the first search of the deck on, as for a player.
  */
-const excadrillPrized: Condition = {
+const excadrillGone: Condition = {
   all: [
     { searchedDeck: true },
     {
       any: [
-        allPrized('Mega Excadrill ex'),
-        { all: [{ not: { count: 'Mega Excadrill ex', in: 'play' } }, allPrized('Drilbur')] },
+        allGone('Mega Excadrill ex'),
+        { all: [{ not: { count: 'Mega Excadrill ex', in: 'play' } }, allGone('Drilbur')] },
       ],
     },
+  ],
+};
+
+/** Metallic Signal still finds an evolution of a Pokemon in play (or early on, of one to come). */
+const signalFinds: Condition = {
+  any: [
+    { turn: { max: 3 } },
+    ...[
+      ['Beldum', 'Metang'],
+      ['Metang', 'Metagross'],
+      ['Drilbur', 'Mega Excadrill ex'],
+    ].map(
+      ([from, into]): Condition => ({
+        all: [
+          { count: from, in: 'play' },
+          { count: into, in: 'deck' },
+        ],
+      }),
+    ),
   ],
 };
 
@@ -158,7 +177,7 @@ const excadrillPlan: DeckStrategy = {
     { card: 'Mega Excadrill ex', note: 'from Drilbur' },
     {
       card: 'Genesect ex',
-      when: { threatened: 'Genesect ex' },
+      when: { all: [{ threatened: 'Genesect ex' }, signalFinds] },
       note: 'The opponent can Knock Out the first: a second takes over the search',
     },
     { card: 'Metang', note: 'the second Beldum' },
@@ -201,13 +220,13 @@ const excadrillPlan: DeckStrategy = {
   // "Fezandipiti ex: bench it only after a Knock Out (draw 3)."
   benchOnly: [
     // One Genesect ex on the board is enough; a second only when the opponent could Knock Out the first (or the
-    // Active would be alone).
+    // Active would be alone). Neither once Metallic Signal has nothing left to find: it was 2 Prizes for no card.
     {
       card: 'Genesect ex',
       when: {
         any: [
-          { not: { count: 'Genesect ex', in: 'play' } },
-          { threatened: 'Genesect ex' },
+          { all: [{ not: { count: 'Genesect ex', in: 'play' } }, signalFinds] },
+          { all: [{ threatened: 'Genesect ex' }, signalFinds] },
           { not: { count: { kind: 'Pokemon' }, in: 'bench' } },
         ],
       },
@@ -240,6 +259,18 @@ const excadrillPlan: DeckStrategy = {
       use: 'only',
       when: { count: { kind: 'Tool' }, in: 'play', of: 'opponent' },
       note: 'When their Tools matter',
+    },
+    // It shuffles up to 5 back, and was played for a single Energy with 13 still in the deck.
+    {
+      card: 'Energy Recycler',
+      use: 'only',
+      when: {
+        any: [
+          { count: 'Metal Energy', in: 'discard', min: 3 },
+          { count: 'Metal Energy', in: 'deck', max: 4 },
+        ],
+      },
+      note: 'With several Energy in the discard pile, or few left in the deck',
     },
     // Pokégear 3.0 after Buddy-Buddy Poffin and Metallic Signal: they thin the deck first, so it finds Petrel more often
     {
@@ -284,7 +315,7 @@ const excadrillPlan: DeckStrategy = {
 const notExcadrill = (name: string) => name !== 'Mega Excadrill ex';
 
 /**
- * Mega Excadrill ex is Prized (`excadrillPrized`): the other attackers take over until a Prize brings the line back.
+ * Mega Excadrill ex can't come (`excadrillGone`): the other attackers take over until a Prize brings the line back.
  * Genesect ex first: it is usually Active already, and Protect Charge does 150 for 3 Energy. Then Metagross, and
  * Fezandipiti ex on the Bench. Nothing is looked for that can't be played (owner's game 2243095236: Metallic Signal took
  * a Mega Excadrill ex with both Drilbur Prized, and the Energy was spread over three Metang). From that game's turn 1,
@@ -305,5 +336,5 @@ const withoutExcadrill: DeckStrategy = {
 
 export const megaExcadrill: DeckStrategy = {
   ...excadrillPlan,
-  later: { when: excadrillPrized, plan: withoutExcadrill },
+  later: { when: excadrillGone, plan: withoutExcadrill },
 };

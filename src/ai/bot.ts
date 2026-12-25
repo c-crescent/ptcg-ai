@@ -2589,7 +2589,20 @@ function basicToBench(state: GameState, me: PlayerId): string | undefined {
     // (Not with Telepathic Psychic Energy about to fill the Bench: Lillie's Clefairy ex went down beside the two Slowpokes
     // it then brought. Slowking vs Mega Lucario game 3, turn 2.)
     if (energyFillsBench(state, me, plan)) return undefined;
+    // (Nor a held-back one ahead of an Item that fills the Bench with the board's: Fezandipiti ex went down with Precious
+    // Trolley and a Poffin in hand, turn 1 vs Mega Lucario seed 210004.)
+    const filled = player.hand.some(
+      (id) =>
+        CARD_DB[id].subtypes?.includes('Item') &&
+        /onto your Bench/i.test(CARD_DB[id].text ?? '') &&
+        canPlayTrainer(state, me, id) &&
+        player.deck.some(
+          (found) =>
+            isBasicPokemon(CARD_DB[found]) && canFetch(id, found) && boardWant(slots, CARD_DB[found]) !== null,
+        ),
+    );
     return basics
+      .filter((id) => !filled || !heldBack(state, me, plan, CARD_DB[id]))
       .filter((id) => !silenced(id) && !boxHolds(state, me, plan, CARD_DB[id].name))
       .filter((id) => !lastPrizesCanWait(state, me, plan, id))
       // (Not a `strict` hold: Slowking's copy targets never reach the Bench, the owner 2026-12-18.)
@@ -3160,6 +3173,12 @@ function playableTrainers(
     if (CARD_DB[id].name === 'Energy Switch') {
       return !!plan && energySwitchMove(state, me, plan) !== null;
     }
+    // A second Special Red Card this turn swaps 3 unknown cards for 3 others, and into a hand of 2 or fewer it gives cards.
+    if (
+      CARD_DB[id].name === 'Special Red Card' &&
+      (state.turnFlags.redCard || state.players[other(me)].hand.length < 3)
+    )
+      return false;
     if (CARD_DB[id].name === "Janine's Secret Art" && !janineFinds(state, me)) return false;
     if (CARD_DB[id].name === "N's PP Up" && plan && !ppUpHelps(state, me, plan)) return false;
     if (CARD_DB[id].name === 'Kieran' && !kieranHelps(state, me, plan)) return false;
@@ -3374,7 +3393,7 @@ function nextAbility(
   state: GameState,
   me: PlayerId,
   plan: DeckStrategy | null,
-  { gated = true, onlyActive = false } = {},
+  { gated = true, onlyActive = false, only }: { gated?: boolean; onlyActive?: boolean; only?: 'active' | number } = {},
 ): Action | null {
   const player = state.players[me];
   const found: { action: Action; kind: AbilityKind; name: string }[] = [];
@@ -3397,6 +3416,7 @@ function nextAbility(
   if (plan?.grassEngine && spentActive(state, me)) targets.push(targets.shift()!);
   for (const target of targets) {
     if (onlyActive && target !== 'active') continue;
+    if (only !== undefined && target !== only) continue;
     const pokemon = target === 'active' ? player.active : player.bench[target];
     for (let index = 0; index < (pokemon?.card.abilities?.length ?? 0); index += 1) {
       const ability = pokemon!.card.abilities![index];
@@ -3493,6 +3513,26 @@ function nextAbility(
     return flip.action;
   }
   return !gated || !searching ? found[0].action : null;
+}
+
+/** The Ability this Pokemon can still use this turn, and the bot would before it attacks, lost if it evolves now. */
+function abilityLostByEvolving(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy | null,
+  target: 'active' | number,
+): Action | null {
+  const { active, bench } = state.players[me];
+  const pokemon = target === 'active' ? active : bench[target];
+  if (!pokemon?.card.abilities?.length) return null;
+  return nextAbility(state, me, plan, { gated: false, only: target });
+}
+
+/** That Ability before a line's evolution (the line is found again after it), unless the line wins. */
+function abilityBefore(state: GameState, me: PlayerId, plan: DeckStrategy | null, move: Action): Action | null {
+  if (move.type !== 'Evolve' || bestLine(state, me)?.wins) return null;
+  const lost = abilityLostByEvolving(state, me, plan, move.target);
+  return lost && because("its Ability before the line's evolution", lost);
 }
 
 /** An Ability only the Active can use, before a move takes that Pokemon out of the Active Spot. */
@@ -4447,6 +4487,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
         if (after && after.prizes >= now.prizes) return because('Teal Dance before the gust is chosen', dance);
       }
     }
+    const early = abilityBefore(state, me, plan, toKnockOut);
+    if (early) return early;
     const free = plan && spendsBoost(toKnockOut) ? freeBeforeBoost(state, me, plan) : null;
     if (free) return because('a free find or evolution before the boost (freeBeforeBoost)', free);
     const charge = chargeFirst(state, me, toKnockOut);
@@ -4494,6 +4536,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
       !(leavesGrass && breaks(draw))
     )
       return because('draw Ability before the big hit', draw);
+    const early = abilityBefore(state, me, plan, hit[0]);
+    if (early) return early;
     const charge = chargeFirst(state, me, hit[0]);
     if (charge) return charge;
     return because('big hit (hitLine)', beforeLeaving(state, me, hit[0]));
@@ -4532,6 +4576,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
 
   // No Knock Out, but a main attacker can hit this turn while the Active can't (see strike.ts).
   const strike = plan && !set && over !== true ? strikeStep(state, me, plan) : null;
+  const beforeStrike = strike && abilityBefore(state, me, plan, strike);
+  if (beforeStrike) return beforeStrike;
   if (strike)
     return because('an attacker for this turn (strikeStep)', beforeLeaving(state, me, strike));
 
@@ -4587,6 +4633,12 @@ function pickAction(state: GameState, me: PlayerId): Action {
           if (!knockOutNow(next, me) && !solarKnocksOut(next, me)) continue;
         }
         if (target === 'active' && handsOverByEvolving(state, me, evolve)) continue;
+        // Its Ability first, which the evolution doesn't have: Metang into Metagross ahead of its Metal Maker left Maximum
+        // Drilling at 200 on a Mega Starmie ex that fell to 330 (Mega Excadrill vs Starmie Froslass seed 210005, turn 6).
+        // It waits for the turn's searches as always, unless the hand is about to be shuffled away.
+        const lost = abilityLostByEvolving(state, me, plan, target);
+        if (lost && (shuffleToCome(state, me, plan) || handToGo(state, me, plan))) return because('its Ability before it evolves', lost);
+        if (lost) continue;
         return because('evolve (evolutionOrder)', evolve);
       }
     }

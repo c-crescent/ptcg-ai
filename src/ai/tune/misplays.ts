@@ -219,7 +219,24 @@ export const KINDS = {
   },
   fewReturned: {
     weight: 1,
-    about: 'played Sacred Ash (up to 5 Pokemon) for 1 or 2, and searched for none of them that turn',
+    about:
+      'played Sacred Ash (up to 5 Pokemon) for 1 or 2, and searched for none of them that turn, or took fewer Energy with Energy Recycler than it could',
+  },
+  abilityLost: {
+    weight: 3,
+    about: 'evolved a Pokemon with a draw, search or Energy Ability (Metal Maker) that it could still have used first',
+  },
+  redCardAgain: {
+    weight: 2,
+    about: 'played Special Red Card into the 3 cards another one had just left them, or into 2 or fewer',
+  },
+  emptySearcher: {
+    weight: 2,
+    about: 'benched a Pokemon worth 2 Prizes whose search Ability (Metallic Signal) had nothing to find',
+  },
+  attackUnpaid: {
+    weight: 4,
+    about: 'put an Energy on the Bench that would have paid for an attack by the Active, which made none that turn',
   },
   emptiedDeck: {
     weight: 4,

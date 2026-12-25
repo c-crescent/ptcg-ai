@@ -543,6 +543,8 @@ export interface TurnFlags {
   damageBoosts?: DamageBoost[];
   /** Pokémon that put 5 damage counters on themselves with Torrential Heart this turn (by instance id). */
   torrentialHeart?: string[];
+  /** Special Red Card was played: the opponent holds the 3 cards it left them. */
+  redCard?: boolean;
   /** Briar was played. */
   briar?: boolean;
   /** The Pokemon a Tera Pokemon's attack has just damaged in the Active Spot (Briar). */

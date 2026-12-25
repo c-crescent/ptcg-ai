@@ -75,4 +75,55 @@ describe('misplay checks: cards used for less than they do', () => {
     const drewAnother = (s: GameState) => withHand(benched(s), 'bot', [id('Dreepy')]);
     expect(kinds(choosing, take, { end: drewAnother })).toEqual([]);
   });
+
+  it('sees Energy Recycler take fewer Energy than it could', () => {
+    const energy = Array.from({ length: 6 }, () => 'Metal Energy');
+    const asked = applyAction(table(['Energy Recycler'], ['Dreepy'], energy), {
+      type: 'UseTrainer',
+      player: 'bot',
+      cardId: id('Energy Recycler'),
+    });
+    expect(kinds(asked, { type: 'ResolveChoice', player: 'bot', picks: [0] })).toEqual(['fewReturned']);
+    expect(kinds(asked, { type: 'ResolveChoice', player: 'bot', picks: [0, 1, 2, 3, 4] })).toEqual([]);
+  });
+
+  it('sees a Pokemon evolve with its Ability still to use', () => {
+    const deck = Array.from({ length: 10 }, () => 'Metal Energy');
+    const before = withBench(table(['Metagross'], deck), 'bot', [makeMon(named('Metang'), { turnPlayed: 0 })]);
+    const evolve: Action = { type: 'Evolve', player: 'bot', cardId: id('Metagross'), target: 0 };
+    expect(kinds(before, evolve)).toEqual(['abilityLost']);
+    let used = applyAction(before, { type: 'UseAbility', player: 'bot', target: 0, abilityIndex: 0 });
+    used = applyAction(used, { type: 'FinishAttach', player: 'bot' });
+    expect(kinds(used, evolve)).toEqual([]);
+  });
+
+  it('sees a second Special Red Card, and one into 2 cards', () => {
+    const red: Action = { type: 'UseTrainer', player: 'bot', cardId: id('Special Red Card') };
+    const before = table(['Special Red Card', 'Special Red Card'], ['Dreepy']);
+    before.players.player.prizes = before.players.player.prizes.slice(0, 2);
+    const facing = (n: number) => withHand(before, 'player', Array(n).fill(id('Dreepy')));
+    expect(kinds(facing(6), red)).toEqual([]);
+    expect(kinds(applyAction(facing(6), red), red)).toEqual(['redCardAgain']);
+    expect(kinds(facing(2), red)).toEqual(['redCardAgain']);
+  });
+
+  it('sees Genesect ex benched with no Evolution left to find', () => {
+    const bench: Action = { type: 'PlayBasicToBench', player: 'bot', cardId: id('Genesect ex') };
+    expect(kinds(table(['Genesect ex'], ['Dreepy', 'Metal Energy']), bench)).toEqual(['emptySearcher']);
+    expect(kinds(table(['Genesect ex'], ['Dreepy', 'Metang']), bench)).toEqual([]);
+  });
+
+  it('sees an Energy go to the Bench that the Active needed to attack', () => {
+    const metal = (n: number) => Array(n).fill(id('Metal Energy')) as string[];
+    const before = withActive(
+      table(['Metal Energy'], ['Dreepy']),
+      'bot',
+      makeMon(named('Mega Excadrill ex'), { energyCards: metal(1), turnPlayed: 0 }),
+    );
+    const attach: Action = { type: 'AttachEnergy', player: 'bot', cardId: id('Metal Energy'), target: 0 };
+    expect(kinds(before, attach)).toEqual(['attackUnpaid']);
+    const armed = (s: GameState) =>
+      withActive(s, 'bot', { ...s.players.bot.active!, energyCards: metal(2) });
+    expect(kinds(before, attach, { end: armed })).toEqual([]);
+  });
 });

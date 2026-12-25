@@ -537,6 +537,7 @@ export const TRAINER_EFFECTS: Record<string, TrainerEffect> = {
       opponent.deck.push(...hand);
       noteHandToDeck(state, other(player));
       log(state, `${other(player)} put their hand on the bottom of their deck.`);
+      state.turnFlags.redCard = true;
       if (hand.length > 0) {
         drawUpTo(state, other(player), 3);
         log(state, `${other(player)} drew 3 cards.`);
@@ -3516,6 +3517,7 @@ export const CHOICE_HANDLERS: Record<string, ChoiceHandler> = {
   },
 
   energyRecycler: {
+    bot: (_, choice) => choice.options.slice(0, choice.max).map((_option, index) => index),
     resolve: (state, choice, picks) => {
       const owner = state.players[choice.player];
       const indices = picks.flatMap((pick) => (pick.kind === 'discard' ? [pick.index] : []));

@@ -527,7 +527,9 @@ export function attackerEnergy(
         : enables
           ? 0
           : 1;
-      const first = leads ? Math.min(usual, 0.5) : usual;
+      // (Nor does the lead wait for this Energy while it is what lets the Active main attacker attack this turn: Metal Maker's
+      // went on a Benched Fezandipiti ex, and the turn passed. Mega Excadrill vs Dragapult seeds 210000 and 210002.)
+      const first = leads ? Math.min(usual, 0.5) : plan.lead && enables && goal.rank === 0 ? 0 : usual;
       // An Energy of the type an attack asks for before one that only fills its Colorless (Darkness is not Fire).
       const typed = (helped.length > 0 ? helped : goal.costs).some((cost) =>
         energyFrom(state, pokemon, cardId).some((type) => cost.includes(type as EnergyType)),

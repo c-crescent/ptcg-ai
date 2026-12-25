@@ -4,6 +4,7 @@ import { remainingHp } from '../engine/damage';
 import { estimateAttackDamage } from '../engine/effects';
 import type { GameState, PlayerId } from '../engine/types';
 import { isBasicPokemon } from '../engine/helpers';
+import { handLockReason } from '../engine/lasting';
 import { holds } from './conditions';
 import { benchCounterDamage } from './matchup';
 import { wantedSwap } from './moves';
@@ -71,6 +72,13 @@ function openingNeed(state: GameState, me: PlayerId, plan: DeckStrategy | null):
   const { opening } = plan;
   const heldItem = hand.some((id) => isItem(id) && opening.includes(CARD_DB[id].name));
   if (benchLimit - bench.length <= 2 && heldItem) return null;
+  // (Under Itchy Pollen no Item can be played, and one of its Supporters is in hand: Petrel took Precious Trolley instead of
+  // Brock's Scouting putting Genesect ex out. Mega Excadrill vs Dragapult seed 210000, turn 3.)
+  if (
+    handLockReason(state, me, 'Item') !== null &&
+    hand.some((id) => isSupporter(id) && opening.includes(CARD_DB[id].name))
+  )
+    return null;
   for (const name of opening) {
     if (hand.some((id) => CARD_DB[id].name === name)) return null;
     const wanted = deck.filter((id) => CARD_DB[id].name === name);
@@ -211,6 +219,17 @@ function loneBasic(state: GameState, me: PlayerId): Need | null {
   return { kind: 'basic', finds: basic };
 }
 
+/** This Supporter finds the opening's first card, an Item that puts any number of Basics onto the Bench. */
+const fillsBench = (state: GameState, me: PlayerId, plan: DeckStrategy | null, supporter: string): boolean =>
+  isSupporter(supporter) &&
+  state.players[me].deck.some(
+    (id) =>
+      CARD_DB[id].name === plan?.opening?.[0] &&
+      isItem(id) &&
+      /any number of [^.]*onto your Bench/i.test(CARD_DB[id].text ?? '') &&
+      canFetch(supporter, id),
+  );
+
 /**
  * The Trainers to play, in order, with the need in mind: those whose search could find the needed card come
  * first (Items, then Supporters), and a Supporter that throws the hand away for a new one (Judge, Lillie) is
@@ -238,6 +257,13 @@ export function orderForNeed(
   // what only it can find (games dpz-base 17 and 29: Poké Pad took a Dreepy, Poffin the next two, and no Pad was left
   // for the Drakloak). The paid ones still wait behind the free ones, as in `trainersToPlay`.
   const breadth = (id: string) => searchBreadth(id, state.players[me].deck);
+  // A Supporter that brings the opening's Item for a whole Bench, ahead of one that finds a Basic or two: Brock's Scouting was
+  // played with Petrel in hand and Precious Trolley in the deck (Mega Excadrill vs Mega Lucario seed 210005, turn 2).
+  const filler =
+    need.kind === 'basic' && !fetchers.some(isItem) && handLockReason(state, me, 'Item') === null
+      ? ordered.find((id) => !isItem(id) && fillsBench(state, me, plan, id))
+      : undefined;
+  if (filler) return [filler, ...ordered.filter((id) => id !== filler)];
   const items = fetchers
     .filter(isItem)
     .sort((a, b) => Number(costsDiscards(a)) - Number(costsDiscards(b)) || breadth(a) - breadth(b));

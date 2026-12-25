@@ -154,9 +154,14 @@ const winsByCounters = (state: GameState, me: PlayerId, card: CardDef): boolean 
   )
     return false;
   const ruins = !!state.stadium && CARD_DB[state.stadium].name === 'Risky Ruins' ? 20 : 0;
+  // (The Prizes of an Active that falls to the attack count: Fezandipiti ex and a Beldum benched under Risky Ruins were
+  // the last 3. Mega Excadrill vs Dragapult seed 210003, turn 8.)
+  const { active } = state.players[me];
+  const also =
+    active && threatTo(state, me, active) >= remainingHp(active, state) ? (active.card.prizeValue ?? 1) : 1;
   return (
     state.players[me].bench.length > 0 &&
-    state.players[other(me)].prizes.length <= worth + 1 &&
+    state.players[other(me)].prizes.length <= worth + also &&
     !(!!state.stadium && CARD_DB[state.stadium].name === 'Battle Cage') &&
     (card.hp ?? 0) - ruins <= reach
   );
