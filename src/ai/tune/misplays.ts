@@ -238,6 +238,10 @@ export const KINDS = {
     weight: 4,
     about: 'put an Energy on the Bench that would have paid for an attack by the Active, which made none that turn',
   },
+  gustUnneeded: {
+    weight: 2,
+    about: "Boss's Orders for a Pokemon that the attack picked and could Knock Out on the Bench (Cruel Arrow)",
+  },
   emptiedDeck: {
     weight: 4,
     about: "a draw Ability took the deck's last card, and the turn ended without winning",

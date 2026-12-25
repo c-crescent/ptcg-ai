@@ -1,9 +1,10 @@
-import { applyAction, type Action } from '../../engine/actions';
+import { applyAction, other, type Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
 import { isBasicEnergy } from '../../engine/helpers';
 import { searchChoices, searchLimits } from '../../engine/search';
 import { abilityUnavailableReason } from '../../engine/abilities';
-import { estimateAttackDamage } from '../../engine/effects';
+import { ATTACK_EFFECTS, estimateAttackDamage } from '../../engine/effects';
+import { remainingHp } from '../../engine/damage';
 import type { GameState, PlayerId } from '../../engine/types';
 import { abilityKind } from '../abilityKind';
 import { isBasicPokemon } from '../../engine/helpers';
@@ -23,7 +24,8 @@ export interface Suspect {
     | 'abilityLost'
     | 'redCardAgain'
     | 'emptySearcher'
-    | 'attackUnpaid';
+    | 'attackUnpaid'
+    | 'gustUnneeded';
   detail: string;
   /** Whether it still holds at the end of the turn. `searched`: what the turn's searches took to the hand since. */
   test: (end: GameState, searched: string[]) => boolean;
@@ -183,6 +185,32 @@ export function suspects(before: GameState, after: GameState, me: PlayerId, acti
   // Night Stretcher for a Basic that stayed in the hand. (Not when one of that name was benched after it: the copy left in the
   // hand was drawn or searched later. A deck that attacks with its hand wants the card there.)
   const choice = before.pendingChoice;
+  // Boss's Orders for a Pokemon that the attack, which picks its target (Cruel Arrow), Knocks Out on the Bench too.
+  if (action.type === 'ResolveChoice' && choice?.source === "Boss's Orders") {
+    const target = after.players[other(me)].active;
+    if (target)
+      found.push({
+        kind: 'gustUnneeded',
+        detail: target.card.name,
+        // (`end` is the position the attack is made from.)
+        test: (end) => {
+          const foe = end.players[other(me)].active;
+          const attacks = usableAttacks(end, me);
+          return (
+            foe?.instanceId === target.instanceId &&
+            attacks.length > 0 &&
+            attacks.every(({ attack, source }) => {
+              const chosen = ATTACK_EFFECTS[`${source.card.name}|${attack.name}`]?.chosen;
+              return (
+                typeof chosen?.damage === 'number' &&
+                (chosen.only?.(target) ?? true) &&
+                chosen.damage >= remainingHp(foe, end)
+              );
+            })
+          );
+        },
+      });
+  }
   if (
     action.type === 'ResolveChoice' &&
     choice?.source === 'Night Stretcher' &&

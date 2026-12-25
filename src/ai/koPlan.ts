@@ -27,6 +27,7 @@ import { DISCARD_COST, purposesOf, usableAttacks, withAttachment } from './situa
 import { switchEpoch } from './exp';
 import { holds, matches } from './conditions';
 import { remainingHp } from '../engine/damage';
+import { ATTACK_EFFECTS, rankTargets } from '../engine/effects';
 import { drawEnergyRank, drawsAttached } from './handAttack';
 import { threatCards } from './knowledge';
 import { feathersReach, threatNextTurn, threatTo } from './threat';
@@ -69,6 +70,8 @@ export interface Line {
   stake?: number;
   /** The Energy on the target: of two as easy, the charged one falls. */
   strips?: number;
+  /** The position the attack is made from (without the gust). */
+  from?: GameState;
 }
 
 const BOSS = "Boss's Orders";
@@ -2463,6 +2466,29 @@ function givesUp(state: GameState, me: PlayerId, slot: Target): number {
     : 0;
 }
 
+/**
+ * Whether an attack that picks its target (Cruel Arrow) Knocks Out this Benched Pokemon as it stands and would be aimed
+ * at it, by the plan's `targets` or as the best hit: then no gust is needed for it.
+ */
+function reachesBenched(state: GameState, me: PlayerId, slot: number): boolean {
+  const attacker = state.players[me].active;
+  const foe = state.players[other(me)];
+  const plan = planFor(state, me);
+  return !!attacker && usableAttacks(state, me).some(({ attack, source }) => {
+    const chosen = ATTACK_EFFECTS[`${source.card.name}|${attack.name}`]?.chosen;
+    if (!chosen || chosen.count !== 1) return false;
+    const slots = [...(chosen.from === 'any' ? ['active' as const] : []), ...foe.bench.map((_, i) => i)].filter(
+      (at) => chosen.only?.(at === 'active' ? foe.active! : foe.bench[at]) ?? true,
+    );
+    const damage = typeof chosen.damage === 'function' ? chosen.damage(state, attacker) : chosen.damage;
+    const hits = rankTargets(state, me, slots, damage, chosen.noWeakness);
+    const hit = hits.find((entry) => entry.slot === slot);
+    if (!hit?.knockOut) return false;
+    const aimed = plan?.attacks?.find((rule) => rule.pokemon === source.card.name && rule.attack === attack.name);
+    return hits[0].slot === slot || !!aimed?.targets?.some((rule) => matches(plan!, rule.card, hit.pokemon.card.id));
+  });
+}
+
 const COSTS: Record<GustSource, number> = { heave: 0.5, boss: 1, meowth: 2.5 };
 
 /**
@@ -2795,6 +2821,7 @@ function search(
             shaky: at.state.players[me].active?.status.includes('Confused'),
             stake: at.state.players[me].active?.card.prizeValue ?? 1,
             strips: energyAt(slot),
+            from: at.state,
           };
           if (source) gusting.push(line);
           else {
@@ -2823,6 +2850,10 @@ function search(
     return line1.includes((slot === 'active' ? side.active : side.bench[slot])?.card.name ?? '');
   };
   const dives = !!plan && keyAttackOverGust(state, me, plan);
+  // (The best line without a gust, and no other: a retreat to Fezandipiti ex would reach a charged Dreepy too, but Mega
+  // Excadrill ex then only took the Budew in front. Game 1, turn 8 of the same seed.)
+  const straight = found?.from;
+  const reached = (slot: number) => !!straight && reachesBenched(straight, me, slot);
   for (const line of gusting) {
     if (line.source === 'boss' && (bossRuled || dives) && !line.wins) continue;
     // The user: with one main attacker line, Knocking it Out comes first, for no fewer Prizes than the Active gives.
@@ -2831,7 +2862,10 @@ function search(
       line.gust !== null &&
       line.prizes >= plain &&
       onLine(line.gust) &&
-      !onLine('active');
+      !onLine('active') &&
+      // (Not for one the attack Knocks Out on the Bench: Boss's Orders brought up a Drakloak for Cruel Arrow. Mega
+      // Excadrill vs Dragapult seed 210000 game 4, turn 5.)
+      !reached(line.gust);
     const sameButEasier =
       // (Never past their one attacker line: the user.)
       !onLine('active') &&

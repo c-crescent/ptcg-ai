@@ -126,4 +126,21 @@ describe('misplay checks: cards used for less than they do', () => {
       withActive(s, 'bot', { ...s.players.bot.active!, energyCards: metal(2) });
     expect(kinds(before, attach, { end: armed })).toEqual([]);
   });
+
+  it("sees Boss's Orders for a Pokemon that Cruel Arrow Knocks Out on the Bench", () => {
+    const boss = (bench: string) => {
+      let state = withActive(
+        table(["Boss's Orders"], ['Dreepy']),
+        'bot',
+        makeMon(named('Fezandipiti ex'), { energyCards: Array(3).fill(id('Metal Energy')), turnPlayed: 0 }),
+      );
+      state = withBench(state, 'player', [makeMon(named(bench)), makeMon(named('Budew'))]);
+      return applyAction(state, { type: 'UseTrainer', player: 'bot', cardId: id("Boss's Orders") });
+    };
+    const pick: Action = { type: 'ResolveChoice', player: 'bot', picks: [0] };
+    expect(kinds(boss('Drakloak'), pick)).toEqual(['gustUnneeded']);
+    expect(kinds(boss('Dragapult ex'), pick)).toEqual([]);
+    const tired = (s: GameState) => withActive(s, 'bot', { ...s.players.bot.active!, energyCards: [] });
+    expect(kinds(boss('Drakloak'), pick, { end: tired })).toEqual([]);
+  });
 });
