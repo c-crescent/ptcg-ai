@@ -108,6 +108,13 @@ Found by the check on every deck (20 games against Mega Lucario) and the replaye
 | A third Energy on Clefairy, none on the Passimian just benched (game 3 turn 4) | `unwasted` asks `betterHome` first | `box-passimian-energy` | yes |
 | Meowth ex for a gust on a Benched Pokemon, with Iron Leaves ex in hand to Knock Out the ready Zoroark ex for as many Prizes (vs N Zoroark game 1 turn 8, new with `neverHeldBack`) | `vernierPlay` wins that tie | `box-vernier-over-meowth-gust` | yes |
 
+Open: in game 18 turn 5 the spare Lightning now waits on Meowth ex, so a Judge that takes the Energy Switch strands it. Benching the
+Wellspring Mask in hand for it would avoid that, but the plan benches it only for Torrential Pump's two Knock Outs or with Clefairy
+in play in its matchup (`benchOnly`, the owner's).
+
+The check on every deck, 20 games each against Mega Lucario, last on `91ba6c1`: no flag left that is a misplay, and of the 10 games
+that changed with these last fixes 7 were better, 3 no different and none worse.
+
 Looked at and left alone:
 
 | Suspect | Why | Kept |

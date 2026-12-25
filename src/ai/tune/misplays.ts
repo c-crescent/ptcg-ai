@@ -569,7 +569,10 @@ export function scanGame(
     if (mine && (action.type === 'AttachEnergy' || action.type === 'ResolveAttach')) {
       const card =
         action.type === 'AttachEnergy' ? action.cardId : state.pendingAttach?.cards[action.card];
-      const other = card && betterHome(state, p, action.target, card);
+      // (Nor Sinister Surge's, which goes on a Mega Sharpedo ex for its 2 damage counters.)
+      const surge =
+        action.type === 'ResolveAttach' && state.pendingAttach?.source === 'Sinister Surge';
+      const other = !surge && card && betterHome(state, p, action.target, card);
       const onto =
         action.target === 'active'
           ? state.players[p].active
