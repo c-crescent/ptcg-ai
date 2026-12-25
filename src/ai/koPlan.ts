@@ -13,7 +13,7 @@ import {
   canPayCost,
 } from '../engine/actions';
 import { abilityUnavailableReason } from '../engine/abilities';
-import { abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
+import { retreatCostOf, abilitiesActive, energyOn, attackCostOf } from '../engine/passives';
 import type { GameState, PendingChoice, PlayerId, PokemonInPlay } from '../engine/types';
 import { cloneState } from '../engine/clone';
 import { attackOutcome, compareOutcomes } from './outcome';
@@ -110,13 +110,36 @@ function reservedFirst(state: GameState, me: PlayerId, cardId: string): Target[]
 
 /** Where the turn's Energy is tried, in order: a `manualAttach` deck's attackers first (see `spare`), then the rest. */
 function preferred(state: GameState, me: PlayerId): Target[] {
-  const spare = planFor(state, me)?.manualAttach?.spare ?? [];
+  const plan = planFor(state, me);
+  const spare = plan?.manualAttach?.spare ?? [];
   const side = state.players[me];
   const rank = (target: Target) => {
     const name = (target === 'active' ? side.active : side.bench[target])?.card.name ?? '';
     return spare.includes(name) ? spare.indexOf(name) : spare.length;
   };
-  return spots(state, me).sort((a, b) => rank(a) - rank(b));
+  return spots(state, me)
+    .filter((target) => !unfed(state, me, plan, target))
+    .sort((a, b) => rank(a) - rank(b));
+}
+
+/** Energy left on a Pokemon that never attacks, in a deck that plans its attachments by hand (`manualAttach`): Meowth ex. */
+function strays(state: GameState, me: PlayerId, plan: DeckStrategy | null, target: Target): boolean {
+  if (!plan?.manualAttach || !plan.switchForKnockOut) return false;
+  const side = state.players[me];
+  const pokemon = target === 'active' ? side.active : side.bench[target];
+  return (
+    !!pokemon &&
+    !plan.manualAttach.spare.includes(pokemon.card.name) &&
+    attackerRank(plan, pokemon.card.name) === null
+  );
+}
+
+/** A Pokemon that a `switchForKnockOut` deck gives no Energy (`noEnergy`, Latias ex): no line charges it either. */
+function unfed(state: GameState, me: PlayerId, plan: DeckStrategy | null, target: Target): boolean {
+  if (!plan?.switchForKnockOut) return false;
+  const { active, bench } = state.players[me];
+  const pokemon = target === 'active' ? active : bench[target];
+  return !!pokemon && !!plan.noEnergy?.includes(pokemon.card.name);
 }
 
 /**
@@ -154,6 +177,8 @@ interface Position {
   filled?: boolean;
   /** Meowth ex was benched to fetch this line's Supporter (`meowthed`). */
   fetcher?: boolean;
+  /** Benched for what it does at once, not to attack: Latias ex for the free retreat, Meowth ex for Crispin. */
+  helper?: boolean;
 }
 
 /** One of the Basics a `filled` position benched. */
@@ -169,7 +194,8 @@ const WASTE = 0.03;
 function crispined<T extends Position>(position: T, me: PlayerId): T[] {
   const { state } = position;
   const card = find(state.players[me].hand, 'Crispin');
-  if (!planFor(state, me)?.energyForKnockOut || !card || !canPlayTrainer(state, me, card)) {
+  const plan = planFor(state, me);
+  if (!plan?.energyForKnockOut || !card || !canPlayTrainer(state, me, card)) {
     return [position];
   }
   const play: Action = { type: 'UseTrainer', player: me, cardId: card };
@@ -199,6 +225,7 @@ function crispined<T extends Position>(position: T, me: PlayerId): T[] {
     held.pendingAttach?.cards.forEach((id, index) => {
       for (const target of reservedFirst(held, me, id)) {
         if (filler(position, me, target)) continue;
+        if (unfed(held, me, plan, target)) continue;
         const key = `${id}|${target}`;
         if (state.turnFlags.energyAttached && tried.has(key)) continue;
         tried.add(key);
@@ -208,7 +235,8 @@ function crispined<T extends Position>(position: T, me: PlayerId): T[] {
         const steps = [...position.steps, play, pick, attach];
         // (Of lines that do the same, not the one with Crispin's Energy where it does nothing: a second Fire on a
         // Dragapult ex, vs Festival Lead seed 52000, turn 9.)
-        const idle = idleEnergy(held, me, target, id) ? WASTE : 0;
+        const wasted = idleEnergy(held, me, target, id) || strays(held, me, plan, target);
+        const idle = wasted ? WASTE : 0;
         found.push({ ...position, state: next, steps, cost: position.cost + 1.2 + idle });
       }
     });
@@ -381,9 +409,10 @@ function dancedIn<T extends Position>(position: T, me: PlayerId, order: Target[]
 function switched<T extends Position>(position: T, me: PlayerId): T[] {
   const { state } = position;
   const card = find(state.players[me].hand, 'Energy Switch');
+  const plan = planFor(state, me);
   if (
     position.filled ||
-    !planFor(state, me)?.switchForKnockOut ||
+    !plan?.switchForKnockOut ||
     !card ||
     !canPlayTrainer(state, me, card)
   ) {
@@ -406,6 +435,7 @@ function switched<T extends Position>(position: T, me: PlayerId): T[] {
     where?.pendingChoice?.options.forEach((target, j) => {
       if (target.kind !== 'pokemon') return;
       if (typeof position.charged === 'number' && position.charged !== target.slot) return;
+      if (unfed(where, me, plan, target.slot)) return;
       const pick: Action = { type: 'ResolveChoice', player: me, picks: [j] };
       const next = after(where, pick);
       if (!next || next.pendingChoice) return;
@@ -852,9 +882,15 @@ function positions(
             );
             if (!cardId || !canPlayBasicToBench(base.state, me, cardId)) continue;
             const action: Action = { type: 'PlayBasicToBench', player: me, cardId };
-            const next = after(base.state, action);
-            if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) continue;
+            let next = after(base.state, action);
             const steps = [...base.steps, action];
+            // (An Ability for being benched, Meowth ex's Last-Ditch Catch: the line doesn't count on it.)
+            if (next?.pendingConfirm) {
+              const no: Action = { type: 'ResolveConfirm', player: me, yes: false };
+              next = after(next, no);
+              steps.push(no);
+            }
+            if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) continue;
             evolved.push({
               state: next,
               steps,
@@ -880,6 +916,7 @@ function positions(
   evolved.push(...fetchedBenchers(state, me, heaved));
   evolved.push(...boxed(state, me, heaved));
   evolved.push(...meowthed(state, me, heaved));
+  evolved.push(...helped(state, me, heaved));
 
   const charged = evolved
     .flatMap((p) => stretched(p, me))
@@ -1382,6 +1419,14 @@ const lineSupporter = (cardId: string) =>
   (CARD_DB[cardId].name === "Janine's Secret Art" || purposesOf(cardId).includes('boost'));
 
 /**
+ * The same, with Crispin for a deck that plans its Energy to the turn's attack (`switchForKnockOut`): Cyrano was played
+ * and the turn passed with Meowth ex in hand, a Crispin away from 3 Prizes (Basic Box vs Mega Lucario seed 91002, turn 9).
+ */
+const fetchedSupporter = (state: GameState, me: PlayerId, cardId: string) =>
+  lineSupporter(cardId) ||
+  (CARD_DB[cardId].name === 'Crispin' && !!planFor(state, me)?.switchForKnockOut);
+
+/**
  * Meowth ex benched to fetch the Supporter the Knock Out needs (`lineSupporter`; Boss's Orders is a gust source, see
  * `gustSources`). Not late in the game for less than the win, as for the Boss. (zb-s0 game 9, turn 12, one Prize left:
  * Janine's Secret Art and the turn's Energy ready the Benched Zoroark ex, Chains brings it in, and Night Joker wins.)
@@ -1397,7 +1442,7 @@ function meowthed(
     !meowth ||
     state.turnFlags.supporterPlayed ||
     state.turnFlags.abilitiesUsed.includes('group:Last-Ditch') ||
-    !deck.some(lineSupporter) ||
+    !deck.some((id) => fetchedSupporter(state, me, id)) ||
     !canPlayBasicToBench(state, me, meowth) ||
     !abilitiesActive(state, { card: CARD_DB[meowth] } as PokemonInPlay)
   )
@@ -1411,14 +1456,112 @@ function meowthed(
   const seen = new Set(hand.map((id) => CARD_DB[id].name));
   return searchChoices(at, search).flatMap((choice) => {
     const { name } = CARD_DB[choice.cardId];
-    if (!choice.valid || !lineSupporter(choice.cardId) || seen.has(name)) return [];
+    if (!choice.valid || !fetchedSupporter(state, me, choice.cardId) || seen.has(name)) return [];
     seen.add(name);
     const take: Action = { type: 'ResolveSearch', player: me, picks: [choice.index] };
     const next = after(at, take);
     if (!next || next.pendingChoice || next.pendingSearch || next.pendingConfirm) return [];
     const steps = [bench, yes, take];
-    return [{ state: next, steps, cost: 2.5, heave: heaved, benched: true, fetcher: true }];
+    const helper = name === 'Crispin';
+    return [{ state: next, steps, cost: 2.5, heave: heaved, benched: true, fetcher: true, helper }];
   });
+}
+
+const SKYLINER = 'Latias ex';
+const MEOWTH_CARD = CARD_LIST.find((c) => c.name === 'Meowth ex')!;
+
+/** The Active has a Retreat Cost that Latias ex's Skyliner would take away: none is in play. */
+function skylinerFrees(state: GameState, me: PlayerId): boolean {
+  const { active, bench } = state.players[me];
+  return (
+    !!active &&
+    !active.card.evolvesFrom &&
+    !state.turnFlags.retreated &&
+    bench.length > 0 &&
+    ![active, ...bench].some((p) => p.card.name === SKYLINER) &&
+    retreatCostOf(state, me, active).cost > 0
+  );
+}
+
+/** Who Ultra Ball could find for `helped`: Latias ex to free the retreat, Meowth ex for a Crispin still in the deck. */
+function helpersFor(state: GameState, me: PlayerId): string[] {
+  const { hand, deck, bench, benchLimit } = state.players[me];
+  if (!planFor(state, me)?.switchForKnockOut || bench.length >= benchLimit) return [];
+  const crispin =
+    !state.turnFlags.supporterPlayed &&
+    !state.turnFlags.abilitiesUsed.includes('group:Last-Ditch') &&
+    !find(hand, 'Crispin') &&
+    !find(hand, 'Meowth ex') &&
+    !!find(deck, 'Crispin') &&
+    abilitiesActive(state, { card: MEOWTH_CARD } as PokemonInPlay);
+  return [
+    ...(!find(hand, SKYLINER) && find(deck, SKYLINER) && skylinerFrees(state, me) ? [SKYLINER] : []),
+    ...(crispin ? ['Meowth ex'] : []),
+  ];
+}
+
+/**
+ * For a `switchForKnockOut` deck (Basic Box): Latias ex benched so that the retreat is free, from the hand or found by
+ * Ultra Ball, and Ultra Ball for the Meowth ex that fetches Crispin (`meowthed`). (Seed 91006 vs Dragapult, turn 9: a
+ * Kangaskhan paid 3 Energy to retreat with Latias ex in hand. Seed 91007 vs N Zoroark, turn 10: Ultra Ball for Latias ex
+ * brought up a charged Teal Mask for 2 Prizes. Seed 91001 vs Mega Lucario, turn 8: the turn passed.)
+ */
+function helped(
+  state: GameState,
+  me: PlayerId,
+  heaved: boolean,
+): (Position & { heave: boolean })[] {
+  const plan = planFor(state, me);
+  if (!plan?.switchForKnockOut || state.players[me].bench.length >= state.players[me].benchLimit)
+    return [];
+  const frees = skylinerFrees(state, me);
+  const benchLatias = (from: GameState, steps: Action[], cost: number) => {
+    const latias = find(from.players[me].hand, SKYLINER);
+    if (!latias || !canPlayBasicToBench(from, me, latias)) return [];
+    const bench: Action = { type: 'PlayBasicToBench', player: me, cardId: latias };
+    const next = after(from, bench);
+    return next
+      ? [{ state: next, steps: [...steps, bench], cost, heave: heaved, helper: true }]
+      : [];
+  };
+  const found: (Position & { heave: boolean })[] = frees ? benchLatias(state, [], 0.3) : [];
+  const ball = find(state.players[me].hand, 'Ultra Ball');
+  if (!ball || !canPlayTrainer(state, me, ball)) return found;
+  const wanted = helpersFor(state, me);
+  if (wanted.length === 0) return found;
+  const play: Action = { type: 'UseTrainer', player: me, cardId: ball };
+  const asked = after(state, play);
+  if (!asked?.pendingChoice) return found;
+  const picks = planPicks(
+    { ...asked, pendingChoice: null },
+    me,
+    rulesFor(plan),
+    asked.pendingChoice,
+  );
+  if (!picks) return found;
+  const discard: Action = { type: 'ResolveChoice', player: me, picks };
+  const at = after(asked, discard);
+  if (!at?.pendingSearch) return found;
+  for (const name of wanted) {
+    const choice = searchChoices(at, at.pendingSearch).find(
+      (c) => c.valid && CARD_DB[c.cardId].name === name,
+    );
+    if (!choice) continue;
+    const take: Action = { type: 'ResolveSearch', player: me, picks: [choice.index] };
+    const next = after(at, take);
+    if (!next || next.pendingChoice || next.pendingSearch) continue;
+    const steps = [play, discard, take];
+    if (name === SKYLINER) {
+      found.push(...benchLatias(next, steps, 2).map((p) => ({ ...p, benched: true })));
+    } else {
+      found.push(
+        ...meowthed(next, me, heaved)
+          .filter((p) => p.helper)
+          .map((p) => ({ ...p, steps: [...steps, ...p.steps], cost: p.cost + 2 })),
+      );
+    }
+  }
+  return found;
 }
 
 /** The damage Tools a Knock Out line puts on the Active (see `extras`). */
@@ -1602,6 +1745,7 @@ export function fetchPicks(state: GameState, me: PlayerId): number[] | null {
   const benches = planFor(state, me)?.benchForKnockOut?.cards ?? [];
   const whose = copiesNothing(state, me);
   const evolves = recoversForLine(planFor(state, me)) ? attackerToFind(state, me) : null;
+  const ballHelpers = search.source === 'Ultra Ball' ? helpersFor(state, me) : [];
   const valid = searchChoices(state, search).filter(
     (c) =>
       c.valid &&
@@ -1609,18 +1753,26 @@ export function fetchPicks(state: GameState, me: PlayerId): number[] | null {
         (whose !== null && copySource(c.cardId, whose)) ||
         benches.includes(CARD_DB[c.cardId].name) ||
         CARD_DB[c.cardId].name === evolves ||
-        (search.source === 'Last-Ditch Catch' && lineSupporter(c.cardId))),
+        (search.source === 'Last-Ditch Catch' && fetchedSupporter(state, me, c.cardId)) ||
+        ballHelpers.includes(CARD_DB[c.cardId].name)),
   );
   const boxSets = boxPickSets(state, me);
   if (valid.length === 0 && boxSets.length === 0) return null;
   // (Without the pick, a line may still find the card another way, at more cost: Poffin played for a Victini that
   // the line could also get with Poké Pad took nothing, and the Poké Pad went too.)
+  const without0 = { ...state, pendingSearch: null, playZone: null };
   const without = bestLine({ ...state, pendingSearch: null }, me);
+  const hitsWith =
+    !!planFor(state, me)?.switchForKnockOut &&
+    ['Ultra Ball', 'Last-Ditch Catch'].includes(search.source);
+  let hits: boolean | null = null;
+  const hitsAlready = () => (hits ??= !!hitLine(without0, me));
   const makes = (picks: number[]) => {
     const next = applyAction(state, { type: 'ResolveSearch', player: me, picks });
     if (next === state || next.pendingChoice || next.pendingSearch) return false;
     const line = bestLine(next, me);
-    if (!line) return false;
+    // (A `switchForKnockOut` deck's helpers are fetched for a big hit too, when there is no Knock Out either way.)
+    if (!line) return !without && hitsWith && !hitsAlready() && !!hitLine(next, me);
     if (!without) return true;
     if (line.wins !== without.wins) return line.wins;
     return (
@@ -1636,11 +1788,21 @@ export function fetchPicks(state: GameState, me: PlayerId): number[] | null {
   }
   if (box) return box.set;
   const names = new Set<string>();
+  // (Between Latias ex and Meowth ex, the one whose line is best, not the first in the deck.)
+  let helper: { picks: number[]; line: Line | null } | null = null;
   for (const c of valid) {
     if (names.has(CARD_DB[c.cardId].name)) continue;
     names.add(CARD_DB[c.cardId].name);
-    if (makes([c.index])) return [c.index];
+    if (!makes([c.index])) continue;
+    if (!hitsWith) return [c.index];
+    const line = bestLine(
+      applyAction(state, { type: 'ResolveSearch', player: me, picks: [c.index] }),
+      me,
+    );
+    if (!helper || (line && (!helper.line || better(line, helper.line, false))))
+      helper = { picks: [c.index], line };
   }
+  if (helper) return helper.picks;
   for (const name of names) {
     const [first, second] = valid.filter((c) => CARD_DB[c.cardId].name === name);
     if (second && makes([first.index, second.index])) return [first.index, second.index];
@@ -2203,7 +2365,8 @@ export function hitLine(state: GameState, me: PlayerId): Action[] | null {
   const stays = risk(at, before);
   let found: { steps: Action[]; damage: number; cost: number; risk: number } | null = null;
   for (const position of positions(at, me, false)) {
-    if (position.benched || position.steps.length === 0) continue;
+    if ((position.benched && !position.helper) || position.steps.length === 0) continue;
+    if (position.fetcher && isLateGame(state)) continue;
     const front = position.state.players[me].active;
     if (front?.instanceId !== before?.instanceId && loses(front) && !loses(before)) continue;
     const does = damage(position.state);
@@ -2437,7 +2600,8 @@ function search(
       for (const { slot, prizes, wins } of results) {
         if (prizes === 0) continue;
         if (!wins && at.benched && prizes < minBenchedPrizes) continue;
-        if (!wins && at.fetcher && isLateGame(state)) continue;
+        // (Meowth ex for Crispin is worth 2 Prizes or more late too: vs Mega Lucario ex the turn passed instead.)
+        if (!wins && at.fetcher && isLateGame(state) && !(at.helper && prizes >= 2)) continue;
         if (!wins && (exposes(at.state) || misplaces(at.steps))) continue;
         // (A boost that took the turn's Supporter (Kieran) leaves no Boss's Orders: Cynthia's Garchomp game 284
         // turn 11 played Boss's Orders for Gravity Mountain + Kieran, then couldn't play Kieran.)

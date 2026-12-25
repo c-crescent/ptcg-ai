@@ -4,7 +4,7 @@ import { remainingHp } from '../engine/damage';
 import { inPlay, isBasicEnergy } from '../engine/helpers';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
 import type { CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } from '../engine/types';
-import { planFor, shortfall } from './plan';
+import { growsInto, planFor, shortfall } from './plan';
 import { threatTo } from './threat';
 
 /**
@@ -140,7 +140,10 @@ export function idleEnergy(
   const count = energyOn(state, pokemon).length;
   if (cost > count) return false;
   // Ignition Energy is gone at the end of the turn, and gives a Basic only 1.
-  if (CARD_DB[cardId].name === 'Ignition Energy' && (target !== 'active' || !pokemon.card.evolvesFrom))
+  if (
+    CARD_DB[cardId].name === 'Ignition Energy' &&
+    (target !== 'active' || !pokemon.card.evolvesFrom)
+  )
     return true;
   if (broughtCloser(state, pokemon, own, cardId)) return false;
   return !formsOf(pokemon, own).some((form) =>
@@ -155,6 +158,42 @@ export function idleEnergy(
       return OWN_ENERGY.test(text) && asksFor(text, provided);
     }),
   );
+}
+
+/**
+ * For the misplay check `strayEnergy`: the attacker in play this Energy would have brought closer to an attack, when it
+ * goes on a Pokemon no attack or Ability of which uses it (a fourth on a loaded Mega Kangaskhan ex, one on Meowth ex).
+ * Null when there is none, or when it goes toward the Active's retreat. Unlike `idleEnergy` it also judges decks that
+ * can move the Energy off again.
+ */
+export function betterHome(
+  state: GameState,
+  me: PlayerId,
+  target: 'active' | number,
+  cardId: string,
+): string | null {
+  const { active, bench } = state.players[me];
+  const pokemon = target === 'active' ? active : bench[target];
+  const plan = planFor(state, me);
+  if (!pokemon || !plan || plan.handAttack || plan.wall || !isBasicEnergy(cardId)) return null;
+  const own = ownOf(state, me);
+  // (A Pokemon the plan never attacks with has no use for it, whatever its own attack costs: Meowth ex. Unless it can
+  // attack with it now: Iron Leaves ex.)
+  const closer = broughtCloser(state, pokemon, own, cardId);
+  if (closer && (growsInto(plan, pokemon.card.name) || (target === 'active' && closer.left === 0)))
+    return null;
+  const count = energyOn(state, pokemon).length;
+  if (target === 'active' && bench.length > 0 && retreatCostOf(state, me, pokemon).cost > count)
+    return null;
+  const uses = (text: string) => ANY_ATTACHED.test(text) || OWN_ENERGY.test(text);
+  if (formsOf(pokemon, own).some((form) => textsOf(form.card).some(uses))) return null;
+  const wants = (other: PokemonInPlay | null) =>
+    !!other &&
+    other !== pokemon &&
+    !!growsInto(plan, other.card.name) &&
+    !plan.noEnergy?.includes(other.card.name) &&
+    !!broughtCloser(state, other, own, cardId);
+  return [active, ...bench].find(wants)?.card.name ?? null;
 }
 
 /**

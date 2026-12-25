@@ -193,6 +193,12 @@ function keyOverSecondary(
   return index < 0 ? null : index;
 }
 
+/** Every attack this Pokemon can pay for does 1 to 20 damage, with nothing that adds to it. */
+const onlyPokes = (state: GameState, pokemon: PokemonInPlay): boolean =>
+  (pokemon.card.attacks ?? [])
+    .filter((attack) => canPayCost(energyOn(state, pokemon), attackCostOf(state, pokemon, attack)))
+    .every((attack) => !attack.damageSuffix && !!attack.damage && attack.damage <= 20);
+
 /**
  * The Benched Pokemon the plan wants Active instead, or null: a ready attacker when the Active isn't one (or
  * should step back); something else when the Active is a liability late in the game, or `trapped`.
@@ -272,6 +278,9 @@ export function wantedSwap(
       if (stepBack) {
         return rank < 2 && pokemon.card.name === active.card.name && !isDamaged(state, pokemon);
       }
+      // (Not paying Energy only to do 20: Teal Mask discarded its Grass for Wellspring Mask's Sob. Basic Box vs Mega
+      // Excadrill seed 91001, turn 2. A Knock Out is the KO planner's.)
+      if (rank < 2 && plan.hitLine && !free && !mustLeave && onlyPokes(state, pokemon)) return false;
       if (rank < 2) return true;
       if (!mustLeave) return false;
       // An exposed liability doesn't hand the Knock Out to one that falls as well for as many Prizes: Budew stayed

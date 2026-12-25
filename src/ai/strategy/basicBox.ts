@@ -11,7 +11,7 @@ const theirEx = (weakness: 'Psychic' | 'Fire'): Condition => ({
   in: 'remaining',
   of: 'opponent',
 });
-const vsPsychicWeak = theirEx('Psychic'); // Mega Lucario ex: Clefairy and Latias ex do the attacking
+const vsPsychicWeak = theirEx('Psychic'); // Mega Lucario ex: Clefairy does the attacking
 const vsFireWeak = theirEx('Fire'); // Mega Excadrill ex, Hydrapple ex: Raging Bolt ex takes the big Knock Outs
 // Fairy Zone makes their Dragons (Dragapult ex) weak to Psychic, which no card prints.
 const vsDragon: Condition = {
@@ -30,6 +30,10 @@ const kangOk: Condition = {
   not: { all: [vsRayquaza, { not: kangSafe }] },
 };
 const clefairyMatchup: Condition = { any: [vsPsychicWeak, vsDragon] };
+/** The user (2026-12-25): with a Kangaskhan loaded, the next Energy is for the matchup's 2-Prize attacker, Clefairy by default. */
+const clefairyNext: Condition = {
+  any: [clefairyMatchup, { all: [{ energyOn: KANG, min: 3 }, { not: boltMatchup }] }],
+};
 const clefairyIn = (zone: 'play' | 'hand' | 'deck'): Condition => ({ count: CLEFAIRY, in: zone });
 const gone = (card: string): Condition => ({ count: card, in: 'discard' });
 /** The user: Clefairy's matchup with it out, where every Benched Pokemon adds damage to Full Moon Rondo. */
@@ -119,6 +123,7 @@ const pump: Condition = { pumpDoubleKnockOut: true };
 const kangShort: Condition = {
   all: [{ count: KANG, in: 'play' }, { not: { energyOn: KANG, min: 3 } }],
 };
+const watchtower: Condition = { stadium: "Team Rocket's Watchtower" };
 /** Meowth ex, benched now, would fetch the Crispin the Kangaskhan needs. */
 const catchCrispin: Condition = {
   all: [
@@ -129,7 +134,38 @@ const catchCrispin: Condition = {
     { count: 'Crispin', in: 'hand', max: 0 },
     { count: 'Meowth ex', in: 'hand', max: 0 },
     { count: 'Crispin', in: 'deck' },
+    { not: watchtower },
   ],
+};
+
+/** No attacker has its Energy, and no card in hand gets it any: Ultra Ball looks for Meowth ex, whatever it costs. */
+const stuck: Condition = {
+  all: [
+    { supporterPlayed: false },
+    { openingTurn: false },
+    { benchHasRoom: true },
+    { not: { energyOn: KANG, min: 3 } },
+    { not: { energyOn: CLEFAIRY, min: 2 } },
+    { not: { energyOn: WELLSPRING, min: 3 } },
+    { not: { energyOn: TEAL, min: 3 } },
+    { not: { energyOn: BOLT, min: 2 } },
+    ...['Crispin', 'Cyrano', 'Meowth ex'].map((card): Condition => ({ count: card, in: 'hand', max: 0 })),
+    { count: 'Meowth ex', in: 'deck' },
+    { any: [{ count: 'Crispin', in: 'deck' }, { count: 'Cyrano', in: 'deck' }] },
+    { not: watchtower },
+  ],
+};
+/** Watchtower switches off Run Errand, Last-Ditch Catch and Excited Dive: Chien-Pao's Snow Sink discards it. */
+const sinkTower: Condition = {
+  all: [
+    watchtower,
+    { stadiumOwner: 'opponent' },
+    { benchHasRoom: true },
+    { count: KANG, in: 'play' },
+  ],
+};
+const findChienPao: Condition = {
+  all: [sinkTower, { count: 'Chien-Pao', in: 'deck' }, { count: 'Chien-Pao', in: 'hand', max: 0 }],
 };
 
 const opening: DeckStrategy = {
@@ -140,18 +176,21 @@ const opening: DeckStrategy = {
   board: [
     { card: KANG, when: { all: [{ any: [{ not: vsPsychicWeak }, { not: gone(KANG) }] }, kangOk] } },
     { card: TEAL, when: grassLeft },
+    { card: 'Chien-Pao', when: sinkTower },
     { card: 'Talonflame ex', when: talonEarly },
     { card: 'Latias ex' },
     { card: KANG, when: { all: [kangHurt, { not: vsPsychicWeak }, kangOk] } },
-    { card: CLEFAIRY, when: clefairyMatchup },
+    { card: CLEFAIRY, when: clefairyNext },
     { card: WELLSPRING, when: pump },
     { card: BOLT, when: boltMatchup },
   ],
   swapWhenDamaged: [KANG],
   attackers: {
     main: [KANG, 'Talonflame ex'],
-    secondary: [BOLT, CLEFAIRY, WELLSPRING, 'Passimian', 'Latias ex'],
+    secondary: [BOLT, CLEFAIRY, WELLSPRING, 'Passimian'],
   },
+  // The user (2026-12-25): Latias ex is never the 2-Prize attacker, Clefairy is better for that. It is there for Skyliner.
+  noEnergy: ['Latias ex'],
   buildMainFirst: true,
   // (Entries don't rank against each other, so their conditions keep them apart.)
   lead: [
@@ -204,7 +243,7 @@ const opening: DeckStrategy = {
       when: { any: [{ all: [{ count: TEAL, in: 'play', max: 0 }, grassLeft] }, wide] },
     },
     { card: 'Latias ex', when: { any: [{ count: 'Latias ex', in: 'play', max: 0 }, wide] } },
-    { card: CLEFAIRY, when: { any: [clefairyMatchup, kangDown] } },
+    { card: CLEFAIRY, when: { any: [clefairyNext, kangDown] } },
     { card: WELLSPRING, when: { any: [pump, wide] } },
     { card: 'Talonflame ex', when: talonEarly },
     {
@@ -232,7 +271,8 @@ const opening: DeckStrategy = {
     cards: [BOLT],
     when: { any: [vsRayquaza, { count: CLEFAIRY, in: 'play' }] },
     upTo: 3,
-    fill: [TEAL, 'Latias ex', 'Passimian', WELLSPRING, KANG],
+    // (Meowth ex made the 3 Prizes on Mega Lucario ex that a gust for 1 was played over: seed 91006, turn 5.)
+    fill: [TEAL, 'Latias ex', 'Passimian', WELLSPRING, 'Chien-Pao', 'Meowth ex', 'Fezandipiti ex', KANG],
   },
   // Mega Froslass ex's Resentful Refrain took Kangaskhan at full HP with 6 or more cards in hand.
   playsHandDown: 'anyCard',
@@ -265,6 +305,8 @@ const opening: DeckStrategy = {
     { card: 'Cyrano', use: 'prefer', when: { count: { kind: 'Pokemon' }, in: 'play', max: 2 } },
     { card: 'Cyrano', use: 'prefer', when: twoMissing },
     { card: 'Ultra Ball', use: 'never', when: { all: [{ canPlay: 'Cyrano' }, twoMissing] } },
+    { card: 'Ultra Ball', use: 'prefer', when: stuck },
+    { card: 'Ultra Ball', use: 'prefer', first: true, when: findChienPao },
     { card: 'Crispin', use: 'prefer', when: { benchNeedsEnergy: true } },
   ],
   attacks: [
@@ -302,7 +344,8 @@ const opening: DeckStrategy = {
       },
       { card: 'Crispin', from: ['Last-Ditch Catch'], first: true },
       // Ultra Ball takes Meowth ex (for Crispin) while a Kangaskhan in play lacks Energy and no Crispin is held
-      { card: 'Meowth ex', from: ['Ultra Ball'], first: true, when: catchCrispin },
+      { card: 'Meowth ex', from: ['Ultra Ball'], first: true, when: { any: [catchCrispin, stuck] } },
+      { card: 'Chien-Pao', from: ['Ultra Ball'], first: true, when: findChienPao },
       // The user: Cyrano takes the board's Pokemon, not Meowth ex.
       { card: 'Meowth ex', from: ['Cyrano'], upTo: 0 },
       { card: WELLSPRING, upTo: 1, when: pump },
@@ -314,9 +357,10 @@ const opening: DeckStrategy = {
         card: "Lillie's Pearl",
         when: { any: (['play', 'hand', 'deck'] as const).map((zone) => clefairyIn(zone)) },
       },
-      { card: 'Area Zero Underdepths' },
+      { card: 'Area Zero Underdepths', when: { not: stuck } },
       // Ultra Ball gives up other cards before Crispin and Energy Switch (self-play vs N Zoroark: +1.0 +-1.7).
-      { card: ['Crispin', 'Energy Switch'] },
+      { card: 'Crispin' },
+      { card: 'Energy Switch', when: { not: stuck } },
     ],
     discard: [
       { card: 'Talonflame ex', when: { turn: { min: 3 } } },
@@ -329,7 +373,7 @@ const prizeMapped: DeckStrategy = {
   ...opening,
   attackers: {
     main: [CLEFAIRY],
-    secondary: [BOLT, WELLSPRING, 'Passimian', 'Latias ex'],
+    secondary: [BOLT, WELLSPRING, 'Passimian'],
   },
   liabilities: [KANG, 'Meowth ex', 'Fezandipiti ex'],
   board: [{ card: CLEFAIRY }, ...opening.board!],
@@ -394,7 +438,7 @@ const rayMapped: DeckStrategy = {
   ...prizeMapped,
   attackers: {
     main: [BOLT],
-    secondary: [TEAL, WELLSPRING, 'Passimian', 'Latias ex'],
+    secondary: [TEAL, WELLSPRING, 'Passimian'],
   },
   board: [{ card: BOLT }, { card: TEAL, when: grassLeft }, ...opening.board!],
   lead: [{ card: BOLT, when: { not: { energyOn: BOLT, min: 2 } } }],

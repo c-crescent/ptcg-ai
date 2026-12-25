@@ -82,6 +82,8 @@ What's new in each version of the game. Newest changes are at the top.
   Clefairy ex against Mega Lucario ex, or Dudunsparce to draw when no Alakazam is in hand.
 - **Basic Box.** The bot counts Teal Dance and a fuller Bench toward its Knock Outs, takes the Energy its attackers need with
   Crispin, and powers up a big attack instead of settling for Sob or Burst Roar.
+- **Basic Box, again.** The bot readies its next attacker while Mega Kangaskhan ex is fighting, finds Crispin or a free retreat
+  when that brings an attack, and no longer attacks with Latias ex or puts Energy on it.
 - **Dragapult.** The bot plays Rosa's Encouragement or Crispin before it retreats, so it no longer misses a Phantom Dive it
   could have used that turn. It also cuts down a big Alakazam hand with Unfair Stamp or Judge, and wastes less Energy.
 - **Ethan's Typhlosion.** The bot finds its Energy sooner, draws with Fezandipiti ex after each Knock Out, and no longer benches

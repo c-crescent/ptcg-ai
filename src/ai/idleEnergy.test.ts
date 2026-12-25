@@ -14,7 +14,7 @@ import type { GameState } from '../engine/types';
 import { OPPONENT_DECKS } from '../opponents';
 import { applyAction } from '../engine/actions';
 import { chooseAction } from './bot';
-import { idleEnergy } from './idleEnergy';
+import { betterHome, idleEnergy } from './idleEnergy';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!.id;
 const energy = (types: string[]) => types.map((type) => named(`${type} Energy`));
@@ -89,6 +89,29 @@ describe('Energy that does nothing where it goes (idleEnergy)', () => {
         const card = named(`${type} Energy`);
         const state = game(deck, active, [['Budew']], [card]);
         expect(idleEnergy(state, 'bot', 'active', card)).toBe(idle);
+      },
+    );
+  });
+});
+
+describe('Energy with a better home in play (betterHome, the strayEnergy check)', () => {
+  it('names the attacker that was short', () => {
+    const kang: Mon = ['Mega Kangaskhan ex', 'Grass', 'Psychic', 'Fighting'];
+    const clefairy = "Lillie's Clefairy ex";
+    eachRow(
+      [
+        // the Active, the Bench, where the Psychic goes, the one that was short
+        [kang, [[clefairy]], 'active', clefairy],
+        [['Mega Kangaskhan ex', 'Grass', 'Psychic'], [[clefairy]], 'active', null],
+        [kang, [['Latias ex']], 'active', null],
+        [kang, [['Meowth ex'], [clefairy]], 0, clefairy],
+        [kang, [['Latias ex'], [clefairy]], 0, clefairy],
+        [kang, [[clefairy]], 0, null],
+      ] as [active: Mon, bench: Mon[], target: 'active' | number, short: string | null][],
+      (active, bench, target, short) => {
+        const card = named('Psychic Energy');
+        const state = game('Basic Box', active, bench, [card]);
+        expect(betterHome(state, 'bot', target, card)).toBe(short);
       },
     );
   });

@@ -1319,7 +1319,10 @@ function attachTarget(state: GameState, me: PlayerId, cardId: string): 'active' 
   if (wanted) return wanted.target;
   // One no attack asks for (Darkness) goes where the plan's `attach` rules want it.
   const ruled = energyByRule(probe, me, plan);
-  return ruled?.type === 'AttachEnergy' ? ruled.target : useful();
+  if (ruled?.type === 'AttachEnergy') return ruled.target;
+  // (Crispin's spare Fighting went on Meowth ex, with two Teal Mask Benched: Basic Box vs Mega Lucario seed 91007, turn 4.)
+  const spare = plan.manualAttach ? spareAttachment(probe, me, plan.manualAttach) : null;
+  return spare?.type === 'AttachEnergy' ? spare.target : useful();
 }
 
 /**
@@ -3904,7 +3907,10 @@ function pickAction(state: GameState, me: PlayerId): Action {
       draw?.type === 'UseAbility' &&
       (draw.target === 'active' ? player.active : player.bench[draw.target]);
     // (Not a Teal Dance with the Grass that pays the hit's retreat: Mega Excadrill game 60, turn 7 of seed 5000, passed
-    // with a Chikorita in front of two charged Ogerpon ex.)
+    // with a Chikorita in front of two charged Ogerpon ex. Nor, once the turn's Supporter is spent on it, with the one
+    // Crispin fetched for Kangaskhan's third Energy: Basic Box vs Mega Excadrill seed 91001, turn 4.)
+    const leavesGrass =
+      plan?.grassEngine || (plan?.switchForKnockOut && state.turnFlags.supporterPlayed);
     const breaks = (move: Action) => {
       const next = applyAction(state, move);
       return !bestLine(next, me) && !hitLine(next, me);
@@ -3913,7 +3919,7 @@ function pickAction(state: GameState, me: PlayerId): Action {
       draw &&
       from &&
       abilityKind(from.card.abilities![draw.abilityIndex]) === 'draw' &&
-      !(plan?.grassEngine && breaks(draw))
+      !(leavesGrass && breaks(draw))
     )
       return because('draw Ability before the big hit', draw);
     return because('big hit (hitLine)', beforeLeaving(state, me, hit[0]));
@@ -4691,11 +4697,21 @@ function spareAttachment(
   const cardId = energy.find((id) => CARD_DB[id].name === first) ?? energy[0];
   if (!cardId) return null;
   const spots = [active, ...bench];
-  for (const name of spare) {
-    const index = spots.findIndex((p) => p?.card.name === name);
-    const target = index === 0 ? 'active' : index - 1;
-    if (index >= 0 && canAttachEnergy(state, me, cardId, target)) {
-      return { type: 'AttachEnergy', player: me, cardId, target };
+  // One that has all its attacks paid and does no more for another comes last: a fourth Energy went on the Active
+  // Kangaskhan, and fell with it, with an empty Teal Mask Benched (Basic Box vs N Zoroark seed 91004, turn 5).
+  const loaded = (p: PokemonInPlay) =>
+    (p.card.attacks ?? []).every(
+      (a) =>
+        shortfall(energyOn(state, p), attackCostOf(state, p, a)) === 0 &&
+        !/for each Energy attached to/i.test(a.text ?? ''),
+    );
+  for (const full of [false, true]) {
+    for (const name of spare) {
+      const index = spots.findIndex((p) => p?.card.name === name && loaded(p) === full);
+      const target = index === 0 ? 'active' : index - 1;
+      if (index >= 0 && canAttachEnergy(state, me, cardId, target)) {
+        return { type: 'AttachEnergy', player: me, cardId, target };
+      }
     }
   }
   return null;
@@ -4740,11 +4756,12 @@ export function energySwitchMove(state: GameState, me: PlayerId, plan: DeckStrat
     { pokemon: active, slot: 'active' as const },
     ...bench.map((pokemon, slot) => ({ pokemon, slot })),
   ];
+  // (Not toward an attack that does no damage: Teal Mask's Grass went to Raging Bolt ex, for Burst Roar.)
   const short = (pokemon: PokemonInPlay, energy: ProvidedEnergy[]) =>
     Math.min(
-      ...(pokemon.card.attacks ?? []).map((a) =>
-        shortfall(energy, attackCostOf(state, pokemon, a)),
-      ),
+      ...(pokemon.card.attacks ?? [])
+        .filter((a, _, all) => (a.damage ?? 0) > 0 || all.every((other) => !other.damage))
+        .map((a) => shortfall(energy, attackCostOf(state, pokemon, a))),
     );
   // (Not a second copy while one already has its attack.)
   const targets = spots

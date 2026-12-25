@@ -1,6 +1,7 @@
 import {
   applyAction,
   canAttachEnergy,
+  canPlayBasicToBench,
   canPlayTrainer,
   retreatUnavailableReason,
   type Action,
@@ -8,10 +9,11 @@ import {
 import { CARD_DB } from '../../cards/data';
 import { remainingHp } from '../../engine/damage';
 import { estimateAttackDamage } from '../../engine/effects';
+import { retreatCostOf } from '../../engine/passives';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, greedyAction } from '../bot';
 import { matches } from '../conditions';
-import { idleEnergy } from '../idleEnergy';
+import { betterHome, idleEnergy } from '../idleEnergy';
 import { planFor } from '../plan';
 import { purposesOf, usableAttacks } from '../situation';
 import { threatNextTurn } from '../threat';
@@ -83,6 +85,16 @@ export const KINDS = {
     about:
       'attached a Basic Energy, from the hand or from the deck by a card, that did nothing for the Pokemon it went on',
   },
+  strayEnergy: {
+    weight: 2,
+    about:
+      'put a Basic Energy, from the hand or by a card, on a Pokemon with no use for it while an attacker in play was short of one',
+  },
+  costlyRetreat: {
+    weight: 2,
+    about:
+      'paid Energy to retreat with a card in hand that would have made the retreat free (Latias ex, Air Balloon)',
+  },
   noAttachment: { weight: 1, about: 'ended the turn with no Energy attached while one could be' },
   supporterLeft: {
     weight: 1,
@@ -105,6 +117,24 @@ export interface Flag {
 
 const prizesTaken = (state: GameState, p: PlayerId) => 6 - state.players[p].prizes.length;
 const opponentOf = (p: PlayerId): PlayerId => (p === 'player' ? 'bot' : 'player');
+
+/** The card in hand that, played first, would have made this retreat free. */
+function freesRetreat(state: GameState, me: PlayerId): string | null {
+  const free = (action: Action) => {
+    const next = applyAction(state, action);
+    const { active } = next.players[me];
+    return next !== state && !!active && retreatCostOf(next, me, active).cost === 0;
+  };
+  for (const cardId of new Set(state.players[me].hand)) {
+    const card = CARD_DB[cardId];
+    const frees = card.subtypes?.includes('Tool')
+      ? free({ type: 'AttachTool', player: me, cardId, target: 'active' })
+      : canPlayBasicToBench(state, me, cardId) &&
+        free({ type: 'PlayBasicToBench', player: me, cardId });
+    if (frees) return card.name;
+  }
+  return null;
+}
 
 /** Plays `first` and then the bot for both sides until the opponent's turn starts: the Prizes it took, and the winner. */
 function playOut(
@@ -511,6 +541,12 @@ export function scanGame(
         )?.instanceId,
         ignition: CARD_DB[action.cardId].name === 'Ignition Energy',
       });
+    if (mine && (action.type === 'AttachEnergy' || action.type === 'ResolveAttach')) {
+      const card =
+        action.type === 'AttachEnergy' ? action.cardId : state.pendingAttach?.cards[action.card];
+      const other = card && betterHome(state, p, action.target, card);
+      if (other) flag('strayEnergy', m, p, `${actionText(state, action)}, ${other} was short`);
+    }
     if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('shuffleDraw'))
       takenBack = takenBack.filter((found) => found.boxItem);
     if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('gust'))
@@ -675,6 +711,8 @@ export function scanGame(
       const moved: PokemonInPlay | undefined = state.players[p].bench.find(
         (x) => x.instanceId === before.players[p].active?.instanceId,
       );
+      const frees = moved && moved.energyCards.length < was && freesRetreat(before, p);
+      if (frees) flag('costlyRetreat', m, p, `${frees} in hand`);
       if (moved && moved.energyCards.length < was) paidRetreat = { move: m, id: moved.instanceId };
     }
     if (mine && action.type === 'ResolveChoice') {

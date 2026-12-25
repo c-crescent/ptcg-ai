@@ -85,14 +85,14 @@ describe('Basic Box bot', () => {
 
   it('picks the Crispin type a Knock Out needs from four in the deck', () => {
     let state = board([]);
-    state = withActive(state, 'bot', mon('Latias ex', [id('Psychic Energy'), id('Water Energy')]));
+    state = withActive(state, 'bot', mon("Lillie's Clefairy ex", [id('Water Energy')]));
     state = withBench(state, 'bot', [mon(TEAL)]);
     const types = ['Fighting', 'Grass', 'Water', 'Psychic'].map((t) => id(`${t} Energy`));
     state.players.bot.deck.unshift(...types);
     state = withHand(state, 'bot', [id('Crispin')]);
     state = withActive(state, 'player', mon('Fezandipiti ex'));
     state = withBench(state, 'player', [mon('Riolu')]);
-    state.players.player.active!.damageCounters = 1;
+    state.players.player.active!.damageCounters = 16;
     expect(turn(state).players.player.discard.length).toBeGreaterThan(0);
   });
 
@@ -326,7 +326,8 @@ describe('Basic Box bot', () => {
     const { active } = turn(state).players.bot;
     expect(active!.card.name).toBe('Mega Kangaskhan ex');
     expect(active!.status).toEqual([]);
-    expect(active!.energyCards).toHaveLength(3);
+    // (An Energy drawn on the way may join them: nobody else in play takes one.)
+    expect(active!.energyCards.filter((card) => card === id('Grass Energy'))).toHaveLength(3);
   });
 
   it("recovers the matchup's attacker with Night Stretcher, and keeps it otherwise", () => {
@@ -346,13 +347,24 @@ describe('Basic Box bot', () => {
 
   it('takes back with Night Stretcher the Energy a Knock Out needs', () => {
     let state = board(['Night Stretcher']);
-    state = withActive(state, 'bot', mon('Latias ex', [id('Psychic Energy'), id('Water Energy')]));
+    state = withActive(state, 'bot', mon("Lillie's Clefairy ex", [id('Water Energy')]));
     state = withBench(state, 'bot', [mon(TEAL)]);
     state.players.bot.discard.push(id('Grass Energy'), id('Psychic Energy'));
     state = withActive(state, 'player', mon('Fezandipiti ex'));
     state = withBench(state, 'player', [mon('Riolu')]);
-    state.players.player.active!.damageCounters = 1;
+    state.players.player.active!.damageCounters = 16;
     expect(turn(state).players.player.discard.length).toBeGreaterThan(0);
+  });
+
+  it('gives Latias ex no Energy, not even for a Knock Out (the user)', () => {
+    let state = board(['Psychic Energy']);
+    state = withActive(state, 'bot', mon('Latias ex', [id('Psychic Energy'), id('Water Energy')]));
+    state = withBench(state, 'bot', [mon(TEAL)]);
+    state = withActive(state, 'player', mon('Fezandipiti ex'));
+    state.players.player.active!.damageCounters = 1;
+    const { active, bench } = turn(state).players.bot;
+    const latias = [active!, ...bench].find((p) => p.card.name === 'Latias ex');
+    expect(latias!.energyCards).toHaveLength(2);
   });
 
   it('keeps Cyrano that would find nothing to put into play', () => {

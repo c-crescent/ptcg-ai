@@ -65,3 +65,44 @@ Meganium's, Mega Rayquaza's, Mega Sharpedo's and N Zoroark alt's, `energySwitchM
 
 Seen and left alone: Latias ex can't attack the turn after Eon Blade and its Energy sits idle (vs Lopunny game 32 turn 5,
 vs Dhelmise game 32 turn 5); a ready Kangaskhan went back for Latias ex and passed (vs Dhelmise game 8 turn 11).
+
+## Misplay review: Energy for attackers across turns (2026-12-25)
+
+32 games, 8 each against Mega Excadrill, N Zoroark, Dragapult and Mega Lucario (seed 91000, commit `dea5165`), without the
+look-ahead. 16 read whole or nearly whole, 3 in part, all 32 counted with `card-uses.mjs`; after the fixes the same games were
+played again and 12 of them read. Win rate not measured: 14 wins before and 17 after on the same 32 games says nothing.
+
+What did change on those games: turns from turn 3 on without an attack that does damage, 36 of 127 before, 16 of 124 after;
+attached Energy that was used later, 64% before, 77% after.
+
+The owner's rulings (2026-12-25): with a Kangaskhan on its 3 Energy, the next Energy goes to the matchup's 2-Prize attacker
+(Clefairy, Raging Bolt ex or Wellspring Mask), and a second Kangaskhan still waits until the first has 150 damage. Latias ex
+is never an attacker, Clefairy is better for that: it gets no Energy (`noEnergy`), not even for a Knock Out.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Energy on Latias ex (25 attachments, 6 used later) | `noEnergy`, and no Knock Out or big-hit line charges it (`unfed`) | test in `basicBox.test.ts`; `strayEnergy` | yes, owner's rule |
+| A fourth Energy on a loaded Active Kangaskhan, lost with it (vs N Zoroark games 4 turn 5, 2 turn 9) | `spareAttachment` takes a Pokemon that isn't loaded first; Clefairy is benched once Kangaskhan has 3 (`clefairyNext`) | `box-spare-not-on-loaded-kang`; `strayEnergy` | yes |
+| Energy Switch from Teal Mask to Raging Bolt ex, where it only paid Burst Roar (vs Excadrill games 3 turn 6, 0 turn 11) | `energySwitchMove` ignores attacks that do no damage | `box-switch-not-for-burst-roar` | yes |
+| Crispin's spare Energy on Meowth ex (vs Lucario game 7 turn 4) | `strays` in `crispined`, `attachTarget` | `box-crispin-not-on-meowth`; `strayEnergy` | yes |
+| 3 Energy paid to retreat Kangaskhan with Latias ex in hand (vs Dragapult game 6 turn 9) | `helped` benches Latias ex first | `box-latias-before-paid-retreat`; `costlyRetreat` | yes |
+| Ultra Ball not used for Latias ex, whose free retreat brought up a loaded Teal Mask for 2 Prizes (vs N Zoroark game 7 turn 10) | `helped`, `helpersFor` | `box-ball-latias-to-retreat` | yes |
+| Turn passed with Meowth ex, or Ultra Ball for it, a Crispin away from an attack (vs Lucario game 2 turn 9, N Zoroark game 2 turn 5) | `meowthed` fetches Crispin for a `switchForKnockOut` deck, late in the game too for 2 Prizes or more | `box-meowth-crispin-knock-out`, `box-meowth-crispin-big-hit` | yes |
+| Turn passed with a playable Ultra Ball and nothing powered (vs Excadrill game 1 turns 2, 4 and 6, and 3 other games) | `stuck` in the plan | `box-ball-before-passing` | yes |
+| Watchtower left in play with Chien-Pao in the deck, Run Errand off; Ultra Ball looked for a Meowth ex that Watchtower also switches off (vs N Zoroark game 7 turn 4: 2 Prizes were there) | `findChienPao`, and `catchCrispin` not under Watchtower | `box-chien-pao-against-watchtower` | yes |
+| Bench not filled with Meowth ex for a 3-Prize Full Moon Rondo (vs Lucario game 6 turn 5) | `fill` widened; its Ability is declined in the line | `box-meowth-fills-the-bench` | yes |
+| Teal Mask's Grass discarded to bring up Wellspring Mask for Sob's 20 (vs Excadrill game 1 turn 2) | `wantedSwap` pays no Energy for an attack of 20 or less (`hitLine` decks) | `box-no-grass-for-sob` | yes |
+| Teal Dance took the Grass Crispin had just fetched for Kangaskhan's third Energy, and the turn passed (vs Excadrill game 1 turn 4, after the first fixes) | Teal Dance waits when it leaves no attack, once the turn's Supporter is spent. The wider rule was dropped on 2026-12-24 (table above, -0.5 on 40 games a deck, no puzzle): this one needs a spent Supporter and a turn that would end with no attack | `box-grass-for-the-hit` | yes |
+
+Looked at and left alone:
+
+| Suspect | Why | Kept |
+|---|---|---|
+| Glass Trumpet with only Meowth ex to take its Energy (3 of 32 games in each run) | Energy Switch moves it on (vs Excadrill game 4 turn 9 did, the same turn), and the card had no better turn coming | no change |
+| Wellspring Mask gets the turn 2 Water ahead of Kangaskhan (vs Excadrill game 7) | The plan leads with it when Torrential Pump can take two Knock Outs (`pump`); not leading with it was tried on 2026-12-24 | no change |
+| Teal Mask discards its Grass on turn 2 so that Kangaskhan can draw 2 (vs Excadrill game 7) | One Grass for two cards, no Latias ex in hand | no change |
+| Energy Switch from an empty-handed Teal Mask to Clefairy on turn 2 (vs Dragapult game 1, Lucario game 0) | Teal Dance refills Teal Mask next turn | no change |
+
+Shared code: `energySwitchMove`, `helped`, `unfed` and `meowthed`'s Crispin also reach Mega Rayquaza (`energySwitch`,
+`switchForKnockOut`); `spareAttachment` the `manualAttach` decks; `wantedSwap` the `hitLine` decks; the declined Ability every
+`benchForKnockOut` deck. Self-play with Basic Box takes about twice as long, for the Ultra Ball lines.
