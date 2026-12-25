@@ -75,3 +75,9 @@ points of win rate against Mega Excadrill / Mega Lucario.
 
 The first six together, 300 paired games: Mega Excadrill 54.0 to 55.3 (+1.3 ± 2.0), Mega Lucario 90.0 to 88.3 (-1.7 ± 1.0). The five
 kept have not been played in 300 games without the sixth.
+
+## Open, from the every-deck check after the Festival Lead review (2026-12-25)
+
+Against Mega Lucario (check seed 1000, game 7, turn 8) Night Stretcher took a Dudunsparce for a Dunsparce benched that turn, then Lillie's
+Determination, already in hand, shuffled it away (check `findShuffled`). `sneak.ts` plays its own turn, so the shared rule
+`findShuffledAway` in bot.ts doesn't reach it.

@@ -293,6 +293,7 @@ The same games were played again after the fixes, and the first changed turn of 
 | Groove took a Buddy-Buddy Poffin with a full Bench | the fallback needs a Bench place | `fl-groove-no-poffin-full-bench`, check `uselessFind` | yes |
 | Secret Box paid with a Night Stretcher or a Basic that could be played first | `stretcherFirst`, `basicFirst` in `poorStart`; the Basic only with 6 cards in hand, or the Energy pays for it | `fl-box-pays-stretcher`, `fl-box-pays-grookey` | yes |
 | Secret Box paid with the only Energy, and the Active did not attack (caused by the fix above, found on replaying) | Gladion's pays instead when the Box finds it again (`foundAgain`, moves.ts) | `fl-box-keeps-energy` | yes |
+| Secret Box took an Ultra Ball with 3 Bench places free, which was paid with the Festival Grounds and Kieran of the same Box for one Goldeen (every-deck check, Mega Lucario seed 1000, game 11, turn 2; -18.5 ±4.9 in playouts, with a Poffin +12.6 ±6.7) | Buddy-Buddy Poffin first from the Box with 3 places free | none | yes |
 | Air Balloon on a Thwackey with a Goldeen in hand and room for it | the plan's Tool rule | `fl-balloon-waits-for-goldeen` | yes |
 | Groove took a second Gladion's with no Pokémon behind the attacker that could lead | Goldeen first, or the Night Stretcher that brings one back | `fl-groove-lead-behind` | yes |
 | Night Stretcher took a third Thwackey with no Festival Lead Pokémon in play | Goldeen first in `recover` | `fl-stretcher-lead` | yes |
@@ -308,3 +309,5 @@ Open:
 - Mega Lucario game 3, turn 20: a win needed Lana's Aid as the source of the Energy, which the tutor look-ahead doesn't see.
 - Mega Lucario game 4, turn 11: a win needed both Ultra Balls to empty the hand. The wide search that finds it was rejected before
   (-1.7 ±1.6, 4.5 times slower).
+- Mega Lucario check seed 1000, game 3, turn 14: three Grooves for cards that did nothing (`releasedTutor`) left 1 card in the deck ahead
+  of Rapid Draw. No cost there. A guard on the deck size could miss a find that Knocks Out.

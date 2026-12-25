@@ -374,3 +374,8 @@ Fezandipiti ex benched on their last Prize when the Active falls anyway (`active
 | 6 | Two Boss's Orders in hand and never a gust on Gabite, with Mega Garchomp Z ex in the player's hand | Gabite is the only route to the deck's one attacker; target scoring doesn't count stopping an evolution line |
 | 6, 8, 10 | Knocked Out Gible, Gible and Tatsugiri | Dragon Avenger does 30 for each Dragon Pokemon in the player's own discard pile, so each of those feeds it (needs a switch: effect on win rate unclear) |
 | 12 | Buddy-Buddy Poffin played with nothing to find | Minor: a wasted card |
+
+## Open, from the every-deck check after the Festival Lead review (2026-12-25)
+
+Recon Directive took a Buddy-Buddy Poffin with a full Bench over a Boss's Orders and over a Risky Ruins with no Stadium in play (Mega
+Lucario, check seed 1000, game 18, turn 7 and game 17, turn 6). Small: +5 ±6 and -2 ±8 for the other card on 64 playouts. Not built.

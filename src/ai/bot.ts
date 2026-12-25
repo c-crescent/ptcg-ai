@@ -1963,7 +1963,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId, reach = true)
   if (plan?.vernier && choice.handler === 'vernierEnergy') {
     return { type: 'ResolveChoice', player: me, picks: vernierPicks(state, me, choice) };
   }
-  const planned = planPicks({ ...state, pendingChoice: null }, me, rulesFor(plan), choice);
+  const planned = planPicks({ ...state, pendingChoice: null }, me, rulesFor(plan), choice, true);
   return { type: 'ResolveChoice', player: me, picks: planned ?? botChoicePicks(state, choice) };
 }
 

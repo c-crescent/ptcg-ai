@@ -576,3 +576,8 @@ Looked at and left:
 
 Fixed on 2026-12-25 (found by the check on every deck, shared code): Energy moved off a doomed Active went on a Zoroark ex that had
 its 2 Darkness, with an empty Zorua beside it. `unwasted` now asks `betterHome` first (`zoro-energy-to-the-short-zorua`).
+
+## Open, from the every-deck check after the Festival Lead review (2026-12-25)
+
+Against Mega Lucario (check seed 1000, game 5, turn 4) Night Stretcher took a Darkness Energy after the turn's attachment, then Lillie's
+Determination shuffled it away. Small: -3.0 ±4.8 on 100 playouts. `findShuffledAway` holds the Night Stretcher only for plans with `recover`.

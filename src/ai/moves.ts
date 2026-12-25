@@ -1158,12 +1158,16 @@ function evolvesLineNow(
 
 const DISCARD_CHOICES = ['ultraBallDiscard', 'secretBoxDiscard', 'tradeDiscard'];
 
-/** The bot's picks where its plan has a say (discards, Aura Jab, Switch), or null. */
+/**
+ * The bot's picks where its plan has a say (discards, Aura Jab, Switch), or null. `played`: for the move itself, not for a Knock
+ * Out line that asks what a card would cost.
+ */
 export function planPicks(
   state: GameState,
   me: PlayerId,
   plan: DeckStrategy,
   choice: PendingChoice,
+  played = false,
 ): number[] | null {
   if (DISCARD_CHOICES.includes(choice.handler)) {
     // One at a time, so a second copy is judged after the first has gone.
@@ -1199,9 +1203,11 @@ export function planPicks(
       hand.some((id) => CARD_DB[id].name === 'Ivysaur') &&
       copies(hand, 'Forest of Vitality') === 1;
     // Secret Box finds the deck's last card (Gladion's Final Battle, a Supporter) again, so that one pays ahead of the hand's only
-    // Energy while the Active needs it to attack this turn. (Festival Lead vs Starmie Froslass seed 230007, turn 4.)
+    // Energy while the Active needs it to attack this turn. (Not in a Knock Out line: it spent the Box where a Grookey was
+    // enough. Festival Lead vs Starmie Froslass seeds 230007, turn 4, and 230006, turn 9.)
     const active = state.players[me].active;
     const foundAgain = (cardId: string) =>
+      played &&
       choice.handler === 'secretBoxDiscard' &&
       CARD_DB[cardId].name === plan.lastCard &&
       state.players[me].deck.includes(cardId) &&

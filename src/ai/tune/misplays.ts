@@ -1074,6 +1074,8 @@ export function scanGame(
       if (ability && drawsOnly(ability) && !lost && cards.length && held.length)
         drawn.push({ move: m, name: ability.name, cards, held });
     }
+    // (Played, or paid: another copy that comes to the hand later isn't this one.)
+    if (mine) finds = finds.filter((found) => state.players[p].hand.filter((id) => id === found.card).length >= found.copies);
     if (mine && (action.type === 'UseAbility' || action.type === 'UseTrainer')) {
       const search = state.pendingSearch;
       // (Not a look at the top of the deck, Recon Directive: what is there isn't known.)

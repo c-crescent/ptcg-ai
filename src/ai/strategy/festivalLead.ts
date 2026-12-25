@@ -834,6 +834,21 @@ export const festivalLead: DeckStrategy = {
         from: ['Secret Box'],
         when: { all: [{ count: GLADION, in: 'hand', max: 0 }, { supporterPlayed: true }] },
       },
+      {
+        // (Ultra Ball instead paid with the Festival Grounds and Kieran of the same Box, for one Goldeen: 19 points fewer in
+        // playouts, Mega Lucario check game 11, turn 2.)
+        card: 'Buddy-Buddy Poffin',
+        from: ['Secret Box'],
+        first: true,
+        when: {
+          all: [
+            { benchSpace: { min: 3 } },
+            { count: 'Buddy-Buddy Poffin', in: 'hand', max: 0 },
+            { count: ['Applin', 'Goldeen'], in: 'deck', min: 2 },
+            { not: { any: [gladionLine, fetching, grooveLacking] } },
+          ],
+        },
+      },
       // The user: with Gladion's in hand it is this turn's Supporter: Groove fetches no second one (Boss's Orders did nothing).
       {
         card: ["Boss's Orders", 'Kieran'],

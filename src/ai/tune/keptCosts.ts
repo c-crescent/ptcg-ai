@@ -101,7 +101,9 @@ export function healHeld(state: GameState, me: PlayerId): string | null {
  */
 export function uselessFind(before: GameState, me: PlayerId, picks: number[]): string | null {
   const { bench, benchLimit, deck } = before.players[me];
-  if ((before.pendingSearch?.max ?? 1) > 1) return null;
+  const search = before.pendingSearch;
+  // (Nor a look at the top of the deck: Recon Directive must take 1 of 2.)
+  if (search && (search.max > 1 || search.scope.kind === 'top')) return null;
   for (const index of picks) {
     const card = CARD_DB[deck[index]];
     if (!card) continue;
