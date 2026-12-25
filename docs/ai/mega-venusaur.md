@@ -64,8 +64,8 @@ their hand) instead of "in play or a Stage away" anywhere.
 Read 40 games against each of Dragapult, Starmie Froslass, Mega Lopunny, Mega Lucario and Ethan's Typhlosion (seed 1000).
 The main cause was a bug, not the plan: **the bot refused to evolve its last Bulbasaur into Ivysaur**. `spendsAttacker`
 (`strike.ts`, added in 5d6dfa7 so that Starmie Froslass keeps its last Snorunt for a Mega) counted any Stage 1 that isn't
-an attacker as a waste of the Basic, and Ivysaur is one. The deck's row in `tournament-standings.md` (19th, 32.5%) was
-played with that bug.
+an attacker as a waste of the Basic, and Ivysaur is one. The deck's row in the standings of 2026-12-24 (19th, 32.5%) was
+played with that bug; on 2026-12-25 it was 12th with 48.6%.
 
 Verify, 300 paired games each, no look-ahead, de4a4dc against the build with the kept rows below:
 

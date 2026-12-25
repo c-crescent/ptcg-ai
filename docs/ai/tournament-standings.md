@@ -1,39 +1,16 @@
 # Bot deck standings
 
-**Due for a rerun: see "To do: rerun this baseline" below.**
-
-Played 2026-12-24 at commit `2d9bf13`: every one of the 171 matchups between the 19 decks with their own bot plan (no
+Played 2026-12-25 at commit `4a1dfd3`: every one of the 171 matchups between the 19 decks with their own bot plan (no
 mirrors), 100 games each, 17,100 in all. Decks without their own plan are left out (`hasCustomPlan` in
 `src/ai/strategy/decks.ts`; at this commit only Mega Garchomp Z). Seeds 90000–90099 in every matchup, each deck going
 first in 50 of the 100. Bots played both sides, with no experiment switches and without the reply look-ahead that live
-games use. Games that ended without a winner, left out of the win rates: 1 in Crustle – Mega Lopunny.
+games use. Games that ended without a winner, left out of the win rates: 1 in Crustle – Mega
+Lopunny and 1 in Mega Venusaur – Rocket's Honchkrow.
 
 To replay a matchup at that commit: `WHY=0 PAR_DECK="<deck>" PAR_OPP="<opponent>" node scripts/tune-par.mjs 100 90000 4 <label>`.
 
-**Not comparable with the old standings.** Until 2026-12-24 this file held 100 single-elimination tournaments between 14
-decks (2026-12-22, commit `67d26a1`). Those win rates came from another field, with winners meeting winners, so a
-difference from them doesn't show that a deck got better or worse.
-
-## To do: rerun this baseline
-
-Noted 2026-12-24. Play it again once that day's tuning of the other decks is finished, not before: until then the bots keep
-changing. Use these numbers with care meanwhile:
-
-- **Mega Venusaur's row is too low, and every other deck's result against it is too high.** It was played with a bug from
-  `5d6dfa7` (the bot refused to evolve its last Bulbasaur into Ivysaur), fixed in `d2a3d58`. Over 300 paired games each, the
-  fix and two smaller changes took it from 17.7% to 50.0% against Dragapult, and up 12 to 28 points against Starmie
-  Froslass, Mega Lopunny, Mega Lucario and Ethan's Typhlosion (`mega-venusaur.md`).
-- **The bots have changed since `2d9bf13`**, so other rows are out of date too.
-
-How to rerun it:
-
-1. Take the latest `main` with the tuning merged, and stay on that one commit for the whole run.
-2. List the decks with their own bot plan (`hasCustomPlan` in `src/ai/strategy/decks.ts`). Decks without one stay out, on
-   both sides.
-3. Play every pair of those decks once, no mirrors, 100 games each, with no switches and no look-ahead (19 decks: 171
-   matchups, roughly 80 minutes on 4 threads):
-   `WHY=0 PAR_DECK="<deck>" PAR_OPP="<opponent>" node scripts/tune-par.mjs 100 90000 4 <label>`
-4. Replace the date, the commit and both tables below, and delete this section.
+To rerun it all: stay on one commit of `main`, take every pair of decks with a plan once (no mirrors), and play each with the
+command above, without switches or look-ahead. On 2026-12-25 it took 10 cloud threads of 4 cores about 12 minutes.
 
 **Win rates in the deck notes are older.** A before/after table there compares two builds on the same deals, which stays true, but
 its win rates belong to the bots of that day. Take a deck's or matchup's current win rate from this file only.
@@ -46,25 +23,46 @@ those won or lost at 60% or more.
 
 | # | Deck | Won–lost | Win % | Margin | Good | Bad | Best matchup | Worst matchup |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Dhelmise | 1224–576 | 68.0 | ±2.0 | 11 | 1 | Mega Lucario (95%) | Mega Sharpedo (38%) |
-| 2 | Starmie Froslass | 1155–645 | 64.2 | ±2.1 | 12 | 1 | Mega Venusaur (88%) | Mega Excadrill (27%) |
-| 3 | Crustle | 1145–654 | 63.6 | ±1.8 | 10 | 5 | Mega Venusaur (99%) | Dhelmise (14%) |
-| 4 | Mega Excadrill | 991–809 | 55.1 | ±2.1 | 9 | 3 | Basic Box (77%) | Crustle (14%) |
-| 5 | Mega Lopunny | 973–826 | 54.1 | ±2.2 | 8 | 4 | Mega Venusaur (85%) | Mega Excadrill (28%) |
-| 6 | Hydrapple Meganium | 965–835 | 53.6 | ±2.1 | 8 | 5 | Cynthia's Garchomp (81%) | Crustle (3%) |
-| 7 | Dragapult | 953–847 | 52.9 | ±2.2 | 5 | 2 | Mega Venusaur (88%) | Crustle (11%) |
-| 8 | Rocket's Honchkrow | 938–862 | 52.1 | ±2.2 | 6 | 3 | Mega Venusaur (70%) | Dragapult (28%) |
-| 9 | Mega Lucario | 907–893 | 50.4 | ±2.2 | 5 | 4 | Mega Venusaur (76%) | Dhelmise (5%) |
-| 10 | Ethan's Typhlosion | 879–921 | 48.8 | ±2.1 | 5 | 8 | Mega Excadrill (85%) | Dhelmise (17%) |
-| 11 | Mega Sharpedo | 871–929 | 48.4 | ±2.2 | 5 | 7 | Mega Rayquaza (74%) | Hydrapple Meganium (24%) |
-| 12 | Cynthia's Garchomp | 843–957 | 46.8 | ±2.2 | 5 | 6 | N Zoroark (69%) | Crustle (15%) |
-| 13 | Alakazam Dudunsparce | 841–959 | 46.7 | ±2.1 | 6 | 7 | Mega Venusaur (73%) | Crustle (6%) |
-| 14 | Mega Rayquaza | 823–977 | 45.7 | ±2.2 | 3 | 7 | Mega Venusaur (76%) | Mega Sharpedo (26%) |
-| 15 | Festival Lead | 819–981 | 45.5 | ±2.2 | 4 | 7 | N Zoroark (70%) | Starmie Froslass (21%) |
-| 16 | Slowking | 792–1008 | 44.0 | ±2.2 | 1 | 6 | Festival Lead (67%) | Dhelmise (21%) |
-| 17 | N Zoroark | 723–1077 | 40.2 | ±2.2 | 2 | 10 | Slowking (65%) | Crustle (18%) |
-| 18 | Basic Box | 672–1128 | 37.3 | ±2.1 | 1 | 9 | Mega Venusaur (65%) | Crustle (3%) |
-| 19 | Mega Venusaur | 585–1215 | 32.5 | ±2.0 | 2 | 13 | Mega Sharpedo (72%) | Crustle (1%) |
+| 1 | Crustle | 1135–664 | 63.1 | ±1.8 | 10 | 6 | Basic Box (98%) | Dhelmise (14%) |
+| 2 | Dhelmise | 1128–672 | 62.7 | ±2.1 | 11 | 2 | Mega Lucario (95%) | Mega Sharpedo (39%) |
+| 3 | Starmie Froslass | 1099–701 | 61.1 | ±2.2 | 10 | 0 | Ethan's Typhlosion (82%) | Mega Excadrill (43%) |
+| 4 | Hydrapple Meganium | 949–851 | 52.7 | ±2.1 | 8 | 4 | Cynthia's Garchomp (81%) | Crustle (3%) |
+| 5 | Festival Lead | 931–869 | 51.7 | ±2.2 | 7 | 4 | N Zoroark (68%) | Starmie Froslass (24%) |
+| 6 | Alakazam Dudunsparce | 919–881 | 51.1 | ±2.2 | 7 | 4 | Basic Box (69%) | Crustle (10%) |
+| 7 | Mega Excadrill | 907–893 | 50.4 | ±2.2 | 6 | 5 | N Zoroark (77%) | Crustle (12%) |
+| 8 | Ethan's Typhlosion | 900–900 | 50.0 | ±2.1 | 6 | 7 | Mega Excadrill (84%) | Dhelmise (18%) |
+| 9 | Dragapult | 888–912 | 49.3 | ±2.2 | 3 | 4 | Rocket's Honchkrow (70%) | Crustle (11%) |
+| 10 | Mega Lopunny | 882–917 | 49.0 | ±2.2 | 2 | 5 | Basic Box (71%) | Mega Excadrill (27%) |
+| 11 | Rocket's Honchkrow | 879–920 | 48.9 | ±2.3 | 3 | 5 | Crustle (65%) | Dhelmise (29%) |
+| 12 | Mega Venusaur | 874–925 | 48.6 | ±2.1 | 5 | 6 | Cynthia's Garchomp (85%) | Crustle (5%) |
+| 13 | Mega Lucario | 870–930 | 48.3 | ±2.2 | 4 | 4 | Mega Excadrill (72%) | Dhelmise (5%) |
+| 14 | Mega Rayquaza | 848–952 | 47.1 | ±2.2 | 3 | 7 | Basic Box (64%) | Mega Sharpedo (27%) |
+| 15 | Mega Sharpedo | 846–954 | 47.0 | ±2.2 | 7 | 7 | Mega Rayquaza (73%) | Mega Venusaur (16%) |
+| 16 | Cynthia's Garchomp | 834–966 | 46.3 | ±2.2 | 7 | 6 | Rocket's Honchkrow (67%) | Mega Venusaur (15%) |
+| 17 | N Zoroark | 786–1014 | 43.7 | ±2.2 | 4 | 8 | Mega Rayquaza (67%) | Crustle (13%) |
+| 18 | Slowking | 758–1042 | 42.1 | ±2.2 | 0 | 8 | Dragapult (57%) | Dhelmise (24%) |
+| 19 | Basic Box | 665–1135 | 36.9 | ±2.2 | 0 | 11 | Slowking (58%) | Crustle (2%) |
+
+## Changes since 2026-12-24
+
+The run before this one was played at `2d9bf13` with the same decks, seeds and number of games. These six decks moved by more
+than chance explains (5% false discovery rate over the 19 decks). The margin is 95%.
+
+| Deck | Before | Now | Change | Without Mega Venusaur |
+|---|---|---|---|---|
+| Mega Venusaur | 32.5 | 48.6 | +16.1 ±2.9 | – |
+| Festival Lead | 45.5 | 51.7 | +6.2 ±3.1 | +6.0 |
+| Alakazam Dudunsparce | 46.7 | 51.1 | +4.3 ±3.1 | +5.1 |
+| Mega Excadrill | 55.1 | 50.4 | −4.7 ±3.0 | −2.9 |
+| Mega Lopunny | 54.1 | 49.0 | −5.1 ±3.1 | −3.8 |
+| Dhelmise | 68.0 | 62.7 | −5.3 ±2.9 | −4.8 |
+
+- Mega Venusaur was played with a bug before (`mega-venusaur.md`), so every deck's old result against it was too high. The last
+  column leaves its matchups out. Without them the drops of Mega Excadrill and Mega Lopunny are too small to be sure of.
+- A deck can also fall because its opponents were tuned, so a drop doesn't show that its own bot got worse.
+- Of the 171 matchups, 10 moved by more than chance explains. Eight are Mega Venusaur's: against Dragapult, Mega Rayquaza, Mega
+  Excadrill, Starmie Froslass, Mega Lopunny, Mega Lucario, Basic Box and Cynthia's Garchomp. The other two are Festival Lead
+  against Slowking (33% to 64%) and Alakazam Dudunsparce against Dhelmise (16% to 40%).
 
 ## Matchups
 
@@ -74,22 +72,22 @@ land outside that by chance, so replay a surprising one near 60 on fresh seeds b
 
 | # | Deck | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Dhelmise | – | 44 | 86 | 56 | 53 | 48 | 77 | 71 | 95 | 83 | 38 | 66 | 84 | 58 | 77 | 79 | 56 | 78 | 75 |
-| 2 | Starmie Froslass | 56 | – | 65 | 27 | 70 | 52 | 54 | 59 | 65 | 83 | 66 | 62 | 60 | 73 | 79 | 59 | 61 | 76 | 88 |
-| 3 | Crustle | 14 | 35 | – | 86 | 37 | 97 | 89 | 35 | 65 | 22 | 71 | 85 | 94 | 42 | 46 | 49 | 82 | 97 | 99 |
-| 4 | Mega Excadrill | 44 | 73 | 14 | – | 72 | 41 | 46 | 50 | 28 | 15 | 64 | 58 | 56 | 62 | 73 | 68 | 77 | 77 | 73 |
-| 5 | Mega Lopunny | 47 | 30 | 63 | 28 | – | 63 | 53 | 45 | 34 | 63 | 44 | 39 | 70 | 65 | 48 | 60 | 55 | 82 | 85 |
-| 6 | Hydrapple Meganium | 52 | 48 | 3 | 59 | 37 | – | 39 | 47 | 51 | 34 | 76 | 81 | 35 | 69 | 60 | 69 | 66 | 70 | 69 |
-| 7 | Dragapult | 23 | 46 | 11 | 54 | 47 | 61 | – | 72 | 54 | 64 | 57 | 57 | 49 | 53 | 67 | 43 | 48 | 59 | 88 |
-| 8 | Rocket's Honchkrow | 29 | 41 | 65 | 50 | 55 | 53 | 28 | – | 59 | 41 | 60 | 35 | 66 | 57 | 44 | 60 | 70 | 55 | 70 |
-| 9 | Mega Lucario | 5 | 35 | 35 | 72 | 66 | 49 | 46 | 41 | – | 68 | 47 | 53 | 35 | 59 | 58 | 42 | 71 | 49 | 76 |
-| 10 | Ethan's Typhlosion | 17 | 17 | 78 | 85 | 37 | 66 | 36 | 59 | 32 | – | 46 | 39 | 39 | 60 | 36 | 49 | 53 | 54 | 76 |
-| 11 | Mega Sharpedo | 62 | 34 | 29 | 36 | 56 | 24 | 43 | 40 | 53 | 54 | – | 45 | 71 | 74 | 31 | 59 | 66 | 66 | 28 |
-| 12 | Cynthia's Garchomp | 34 | 38 | 15 | 42 | 61 | 19 | 43 | 65 | 47 | 61 | 55 | – | 67 | 42 | 37 | 58 | 69 | 57 | 33 |
-| 13 | Alakazam Dudunsparce | 16 | 40 | 6 | 44 | 30 | 65 | 51 | 34 | 65 | 61 | 29 | 33 | – | 57 | 56 | 52 | 62 | 67 | 73 |
-| 14 | Mega Rayquaza | 42 | 27 | 58 | 38 | 35 | 31 | 47 | 43 | 41 | 40 | 26 | 58 | 43 | – | 61 | 58 | 37 | 62 | 76 |
-| 15 | Festival Lead | 23 | 21 | 54 | 27 | 52 | 40 | 33 | 56 | 42 | 64 | 69 | 63 | 44 | 39 | – | 33 | 70 | 43 | 46 |
-| 16 | Slowking | 21 | 41 | 51 | 32 | 40 | 31 | 57 | 40 | 58 | 51 | 41 | 42 | 48 | 42 | 67 | – | 35 | 46 | 49 |
-| 17 | N Zoroark | 44 | 39 | 18 | 23 | 45 | 34 | 52 | 30 | 29 | 47 | 34 | 31 | 38 | 63 | 30 | 65 | – | 55 | 46 |
-| 18 | Basic Box | 22 | 24 | 3 | 23 | 18 | 30 | 41 | 45 | 51 | 46 | 34 | 43 | 33 | 38 | 57 | 54 | 45 | – | 65 |
-| 19 | Mega Venusaur | 25 | 12 | 1 | 27 | 15 | 31 | 12 | 30 | 24 | 24 | 72 | 67 | 27 | 24 | 54 | 51 | 54 | 35 | – |
+| 1 | Crustle | – | 14 | 35 | 97 | 36 | 90 | 88 | 20 | 89 | 34 | 35 | 95 | 61 | 42 | 76 | 84 | 87 | 54 | 98 |
+| 2 | Dhelmise | 86 | – | 39 | 45 | 66 | 60 | 57 | 82 | 70 | 55 | 71 | 60 | 95 | 48 | 39 | 63 | 42 | 76 | 74 |
+| 3 | Starmie Froslass | 65 | 61 | – | 58 | 76 | 56 | 43 | 82 | 53 | 62 | 53 | 59 | 67 | 70 | 60 | 61 | 54 | 51 | 68 |
+| 4 | Hydrapple Meganium | 3 | 55 | 42 | – | 57 | 37 | 63 | 28 | 37 | 41 | 46 | 62 | 51 | 61 | 77 | 81 | 66 | 75 | 67 |
+| 5 | Festival Lead | 64 | 34 | 24 | 43 | – | 56 | 38 | 60 | 41 | 53 | 60 | 56 | 51 | 36 | 66 | 67 | 68 | 64 | 50 |
+| 6 | Alakazam Dudunsparce | 10 | 40 | 44 | 63 | 44 | – | 56 | 69 | 62 | 42 | 48 | 65 | 65 | 62 | 32 | 40 | 55 | 53 | 69 |
+| 7 | Mega Excadrill | 12 | 43 | 57 | 37 | 62 | 44 | – | 16 | 56 | 73 | 50 | 38 | 28 | 55 | 64 | 59 | 77 | 64 | 72 |
+| 8 | Ethan's Typhlosion | 80 | 18 | 18 | 72 | 40 | 31 | 84 | – | 36 | 44 | 67 | 73 | 31 | 63 | 50 | 38 | 56 | 44 | 55 |
+| 9 | Dragapult | 11 | 30 | 47 | 63 | 59 | 38 | 44 | 64 | – | 55 | 70 | 53 | 52 | 45 | 57 | 59 | 40 | 43 | 58 |
+| 10 | Mega Lopunny | 66 | 45 | 38 | 59 | 47 | 58 | 27 | 56 | 45 | – | 45 | 59 | 37 | 58 | 35 | 37 | 46 | 54 | 71 |
+| 11 | Rocket's Honchkrow | 65 | 29 | 47 | 54 | 40 | 52 | 50 | 33 | 30 | 55 | – | 61 | 56 | 46 | 57 | 33 | 52 | 63 | 57 |
+| 12 | Mega Venusaur | 5 | 40 | 41 | 38 | 44 | 35 | 62 | 27 | 47 | 41 | 39 | – | 50 | 60 | 84 | 85 | 62 | 57 | 57 |
+| 13 | Mega Lucario | 39 | 5 | 33 | 49 | 49 | 35 | 72 | 69 | 48 | 63 | 44 | 50 | – | 49 | 49 | 49 | 72 | 46 | 49 |
+| 14 | Mega Rayquaza | 58 | 52 | 30 | 39 | 64 | 38 | 45 | 37 | 55 | 42 | 54 | 40 | 51 | – | 27 | 57 | 33 | 62 | 64 |
+| 15 | Mega Sharpedo | 24 | 61 | 40 | 23 | 34 | 68 | 36 | 50 | 43 | 65 | 43 | 16 | 51 | 73 | – | 37 | 61 | 60 | 61 |
+| 16 | Cynthia's Garchomp | 16 | 37 | 39 | 19 | 33 | 60 | 41 | 62 | 41 | 63 | 67 | 15 | 51 | 43 | 63 | – | 63 | 58 | 63 |
+| 17 | N Zoroark | 13 | 58 | 46 | 34 | 32 | 45 | 23 | 44 | 60 | 54 | 48 | 38 | 28 | 67 | 39 | 37 | – | 60 | 60 |
+| 18 | Slowking | 46 | 24 | 49 | 25 | 36 | 47 | 36 | 56 | 57 | 46 | 37 | 43 | 54 | 38 | 40 | 42 | 40 | – | 42 |
+| 19 | Basic Box | 2 | 26 | 32 | 33 | 50 | 31 | 28 | 45 | 42 | 29 | 43 | 43 | 51 | 36 | 39 | 37 | 40 | 58 | – |
