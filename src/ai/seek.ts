@@ -32,6 +32,7 @@ import {
 import { holds } from './conditions';
 import { growsInto, planFor, preEvolutions } from './plan';
 import { usableAttacks } from './situation';
+import { threatTo } from './threat';
 
 /**
  * Slowking's Seek Inspiration with a stacked top card (the user, docs/ai/slowking.md): pick the copy target, reach
@@ -960,39 +961,49 @@ export function idleSurfer(state: GameState, me: PlayerId, played = false): numb
     return slot >= 0 ? slot : null;
   }
   if (attacks.length > 0 && !poke) return null;
-  // (A Slowking ready to Seek comes up itself when Kangaskhan couldn't step back out for it: game 35 of slk22-drg-base,
-  // turn 10, brought Kangaskhan in with no Latias ex, drew Metagross and had to end the turn.)
-  // (With Academy at Night at hand Surfer's draw can still find what to stack; otherwise the Seek would be blind.)
-  const blind = (slot: number) => !academy(free, me) && blindSeekUp(free, me, slot);
+  const seats = side.bench.map((p, slot) => ({ p, slot }));
+  const blindUp = seats.filter(({ slot }) => blindSeekUp(free, me, slot)).map(({ slot }) => slot);
   const stays = state.turnFlags.retreated || !side.bench.some((p) => p.card.name === 'Latias ex');
-  const king = side.bench.findIndex(
-    (p, slot) =>
-      p.card.name === 'Slowking' &&
-      !!seekIndex(swapIn(free, me, slot), me) &&
-      !blind(slot),
-  );
-  if (stays && king >= 0) return king;
-  if (!state.turnFlags.abilitiesUsed.includes('name:Run Errand')) {
-    const slot = side.bench.findIndex((p) => p.card.name === 'Mega Kangaskhan ex');
-    if (slot >= 0) return slot;
-  }
-  const ready = side.bench
-    .map((p, slot) => ({ p, slot }))
-    .filter(
-      ({ slot }) =>
-        usableAttacks(swapIn(free, me, slot), me).length > 0 && !blind(slot),
-    )
-    .sort((a, b) => Number(b.p.card.name === 'Slowking') - Number(a.p.card.name === 'Slowking'));
-  if (ready.length > 0) return ready[0].slot;
-  const left = (p: PokemonInPlay) => remainingHp(p);
-  return side.bench
-    .map((p, slot) => ({ p, slot }))
-    .sort(
+  const pick = (blind: number[]): number => {
+    // (A Slowking ready to Seek comes up itself when Kangaskhan couldn't step back out for it: game 35 of slk22-drg-base,
+    // turn 10, brought Kangaskhan in with no Latias ex, drew Metagross and had to end the turn.)
+    const king = seats.find(
+      ({ p, slot }) =>
+        p.card.name === 'Slowking' &&
+        !!seekIndex(swapIn(free, me, slot), me) &&
+        !blind.includes(slot),
+    );
+    if (stays && king) return king.slot;
+    if (!state.turnFlags.abilitiesUsed.includes('name:Run Errand')) {
+      const drawer = seats.find(({ p }) => p.card.name === 'Mega Kangaskhan ex');
+      if (drawer) return drawer.slot;
+    }
+    const ready = seats
+      .filter(
+        ({ slot }) =>
+          usableAttacks(swapIn(free, me, slot), me).length > 0 && !blind.includes(slot),
+      )
+      .sort((a, b) => Number(b.p.card.name === 'Slowking') - Number(a.p.card.name === 'Slowking'));
+    if (ready.length > 0) return ready[0].slot;
+    return [...seats].sort(
       (a, b) =>
-        Number(blind(a.slot)) - Number(blind(b.slot)) ||
+        Number(blind.includes(a.slot)) - Number(blind.includes(b.slot)) ||
         (a.p.card.prizeValue ?? 1) - (b.p.card.prizeValue ?? 1) ||
-        left(b.p) - left(a.p),
+        remainingHp(b.p) - remainingHp(a.p),
     )[0].slot;
+  };
+  const instead = pick(blindUp);
+  // With Academy at Night at hand Surfer's draw can still find what to stack. The owner (2026-12-25): a Slowking comes up
+  // on that chance only when desperate, when they would win on the board otherwise: their attack takes their last Prizes
+  // from whoever Surfer brings instead, and with a free retreat (Latias ex) from every other Pokemon that could stand there.
+  if (blindUp.length === 0 || blindUp.includes(instead) || !academy(free, me)) return instead;
+  const fronts = stays
+    ? [side.bench[instead]]
+    : [side.active, ...seats.filter(({ slot }) => !blindUp.includes(slot)).map(({ p }) => p)];
+  const theirs = state.players[other(me)].prizes.length;
+  const loses = (p: PokemonInPlay) =>
+    knockOutPrizes(free, p) >= theirs && threatTo(free, me, p) >= remainingHp(p, free);
+  return fronts.every(loses) ? blindUp[0] : instead;
 }
 
 /**

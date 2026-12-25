@@ -517,6 +517,31 @@ describe('Slowking stacks the top card for Seek Inspiration', () => {
     expect(idleSurfer(poke, 'bot')).toBe(1);
   });
 
+  it('Surfer brings up a charged Slowking with Academy at Night only when they win on the board otherwise', () => {
+    const king = cardNamed('Slowking', 'Seek Inspiration');
+    const fighting = named('Fighting Energy').id;
+    const brought = (prizes: number, attacks: boolean) => {
+      let state = game([named('Surfer').id]);
+      state = withActive(state, 'bot', makeMon(named('Meowth ex')));
+      state = withBench(state, 'bot', [
+        makeMon(cardNamed('Slowpoke')),
+        makeMon(king, { energyCards: [psychic, psychic] }),
+      ]);
+      const lucario = makeMon(named('Mega Lucario ex'), { energyCards: [fighting, fighting] });
+      if (attacks) state = withActive(state, 'player', lucario);
+      state.stadium = named('Academy at Night').id;
+      state.players.bot.deck = Array(12).fill(psychic);
+      state.players.player.prizes = Array(prizes).fill(psychic);
+      const slot = idleSurfer(state, 'bot');
+      return slot === null ? null : state.players.bot.bench[slot].card.name;
+    };
+    // On their last Prize whoever comes up loses the game: the Slowking, on the chance of the draw.
+    expect(brought(1, true)).toBe('Slowking');
+    // The Slowpoke gives up 1 of their 2 last Prizes, or nothing on their board can attack: it comes up instead.
+    expect(brought(2, true)).toBe('Slowpoke');
+    expect(brought(1, false)).toBe('Slowpoke');
+  });
+
   it('never copies Destined Fight into a Pokemon with Mist Energy', () => {
     const fight = cardNamed('Annihilape', 'Destined Fight').id;
     const state = withBench(game([fight]), 'bot', [makeMon(cardNamed('Slowpoke'))]);
