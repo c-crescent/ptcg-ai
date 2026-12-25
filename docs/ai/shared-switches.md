@@ -105,3 +105,14 @@ Mega Lucario, seed 1000): 39 of 380 games differ, and the first changed turn of 
 
 New checks in `misplays.ts`: `drawShuffled` and `splitEnergy`. Real cases left open: Crustle's own turn code (`wall.ts`) plays Run
 Errand before Lillie's Determination (3 in 20 games), and Dragapult splits Energy over two Drakloak (game 17, turn 4).
+
+## From the Mega Rayquaza review: searches that attack, and what they cost (2026-12-25)
+
+Shared rules from `mega-rayquaza.md`, "Misplay review". Checked on every deck with a plan (20 games each against Mega Lucario, seed
+1000): only Mega Rayquaza, Basic Box, N Zoroark and one opponent turn changed. Win rate not measured.
+
+| Change | Result | Kept |
+|---|---|---|
+| Cyrano or Ultra Ball is played first when its find attacks this turn (`searchReach.ts`, `switchForKnockOut` decks) | Basic Box and Mega Rayquaza attack on turn 2 more often | yes |
+| The same without looking whether the Active hits already, whether Meowth ex fetches Cyrano, or whether the plan benches the find | 4 of 16 changed turns worse | no |
+| No Meowth ex for a Supporter when the Boss's Orders in hand has a Knock Out (`gustInstead`) | N Zoroark game 14, turn 7: +18.7 ± 5.6 points in playouts of that turn | yes |

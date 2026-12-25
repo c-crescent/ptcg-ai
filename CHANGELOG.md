@@ -98,6 +98,8 @@ What's new in each version of the game. Newest changes are at the top.
 - **Festival Lead.** The bot gets Shaymin out early against decks that hit the Bench, such as Slowking and Starmie Froslass, and
   keeps filling its Bench when Rabsca shields it from Dragapult ex. It takes up to 3 cards back with Lana's Aid, and no longer
   discards its Buddy-Buddy Poffin or Poké Pad for Secret Box.
+- **Mega Rayquaza, again.** The bot plays Cyrano or Ultra Ball first when what it finds can attack that same turn, gets more out of
+  Ethan's Ho-Oh ex's Golden Flame, and no longer pulls back a Mega Kangaskhan ex that is ready to hit.
 - **Mega Rayquaza.** The bot attacks on many more turns: it draws with Mega Kangaskhan ex before it retreats, holds its Energy
   until Talonflame ex is found, and moves Energy with Energy Switch to turn an attack on. It also keeps a smaller hand against
   Mega Froslass ex.

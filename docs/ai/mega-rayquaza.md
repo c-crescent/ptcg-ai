@@ -94,6 +94,34 @@ Tried, with the 40-game results (Lucario / Excadrill, won→lost and lost→won)
 | A free retreater (Talonflame ex) may be promoted without Energy                                                                                                                                                 | no result changed; audit before 5d6dfa7: 0.0 ± 0.4 / -0.6 ± 0.4  | no                |
 | Ultra Ball gives up any card when no Mega is in play or in hand                                                                                                                                                 | no game changed                                                  | no                |
 
+## Misplay review (2026-12-25)
+
+32 games, 8 each against Mega Lucario, Mega Sharpedo, Starmie Froslass and N Zoroark (seed 140000, commit `9fd2f30`), without the
+look-ahead, and 32 more on seed 141000 after the first fixes. After each round the first changed turn of every game was read. Win
+rate not measured: the few games won more or less here say nothing.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Cyrano, or Ultra Ball, that finds this turn's attack was discarded, or played after the Energy it needed was spent | `searchReach.ts`: it is played first and takes what attacks; Ultra Ball doesn't pay with Crispin, Energy Switch, Switch or Ho-Oh | `ray-cyrano-reaches-talon-hunt`, `ray-cyrano-before-ultra-ball`, `ray-cyrano-before-the-energy`, `ray-ball-before-crispin` | yes |
+| ... and then Ultra Ball went before Run Errand, for a second attacker beside a charged one, or although Meowth ex could fetch Cyrano (checks, games 0, 3, 19) | a free draw first; an Active that hits for 150 counts; `cyranoByMeowth` | `ray-run-errand-before-the-ball`, `ray-charged-talonflame-needs-no-ball`, `ray-meowth-cyrano-before-the-ball` | yes |
+| Active Ethan's Ho-Oh ex, or one in hand, not used for Golden Flame in a line | `steppedBack`, `flamerBenched` (`koPlan.ts`) | `ray-active-hooh-golden-flame`, `ray-hooh-from-hand-wins` | yes |
+| Energy Switch between two Talonflame ex, or for an attack that stays out of reach | `energySwitchMove` needs progress on the source and enough Energy to finish | `ray-no-energy-switch-between-twins`, `ray-no-energy-switch-for-nothing`; `twinEnergy` | yes |
+| A big hit's line spent the turn's Energy before Flip the Script drew | Fezandipiti ex is benched first | `ray-flip-before-the-energy` | yes |
+| Meowth ex benched under Team Rocket's Watchtower | `silenced` in `basicToBench` | `ray-no-meowth-under-watchtower`; `mutedAbility` | yes |
+| Ultra Ball and Meowth ex for a Supporter that waits, with a Knock Out for the Boss's Orders in hand; or for a bigger hit with one payable | `gustInstead`, `spends` in `hitLine` | `ray-no-ball-for-a-lillies-not-played` | yes |
+| Kangaskhan readied for 200, then retreated or switched out for less | `drawerStays` | `ray-energy-for-kangaskhan-used`, `ray-no-switch-off-ready-kangaskhan`; `readiedThenLeft` | yes |
+| Talon Hunt took two of one Supporter | `secondSupporter` | `ray-one-supporter-of-a-kind`, `ray-one-judge-from-talon-hunt`; `secondSupporter` | yes |
+| Talon Hunt took no cards under Resentful Refrain, though the Prizes made the hand too big anyway | `roomInHand` counts the Prizes | `refrain.test.ts` | yes |
+| Turn passed with Ultra Ball and two dead cards, Meowth ex stuck Active | Ultra Ball's `prefer` rule and `searchReach.ts` | `ray-ball-with-two-dead-cards` | yes |
+| Five Fire Energy in hand and no attachment | `manualAttach.flood`: spare Fire on Ho-Oh | `ray-flood-on-hooh` | yes |
+
+Looked at and left: Boss's Orders and Cyrano over Energy Switch from Talon Hunt (seed 140000 game 0, turn 9), hiding behind Meowth ex
+(the two-hit rule), a second Energy on Kangaskhan as spare, Ho-Oh paying 2 Fire to retreat (the only line), Talon Hunt taking no
+cards against Mega Froslass ex when that keeps the hand safe, Meowth ex taking an Energy late with no attacker in reach.
+
+Open, for the owner: `ray-hurt-kangaskhan-leaves` (the bot counts Night Joker as 0 damage, in every deck), passing with Basics in
+hand once the opponent needs 1 Prize, and a 3-Prize Mega benched when they need 3.
+
 ## Game-by-game tuning vs its five worst matchups (2026-12-24)
 
 Base 26d2597, self-play without the reply look-ahead, so the gain can be smaller live. 40 games per opponent read, then one
