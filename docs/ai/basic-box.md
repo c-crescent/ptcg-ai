@@ -126,3 +126,8 @@ Looked at and left alone:
 Shared code: `energySwitchMove`, `helped`, `unfed` and `meowthed`'s Crispin also reach Mega Rayquaza (`energySwitch`,
 `switchForKnockOut`); `spareAttachment` the `manualAttach` decks; `wantedSwap` the `hitLine` decks; the declined Ability every
 `benchForKnockOut` deck. Self-play with Basic Box takes about twice as long, for the Ultra Ball lines.
+
+## Open, from the check of every deck (2026-12-25)
+
+- Two Night Stretchers in hand, a Grass Energy in the discard pile and Teal Dance unused before the attack (check seed 1000, game 14, turn 5): one could
+  have fed the dance, +3 ± 3 points in 34 playouts. Old behaviour: the plan's `recover` list keeps Night Stretcher for an attacker or key Energy.

@@ -130,4 +130,5 @@ among them Boss's Orders on a bare Riolu for the Prize the Active Solrock gives 
 turn 6: Lillie's Determination instead +25.4 ± 6.5 points in 120 playouts).
 
 Every-deck check (97281cf against c23d368, 380 games): 23 games changed, 14 of them this deck's. 2 were worse: that gust, and Hydrapple
-Meganium game 7 (open in its notes). The 9 `danceLeft` flags were false alarms, and the check is narrower now.
+Meganium game 7 (open in its notes). Of the 9 `danceLeft` flags 8 were false alarms, and the check is narrower now; the ninth is small and
+open in `basic-box.md`.
