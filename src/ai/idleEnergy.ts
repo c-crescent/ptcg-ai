@@ -116,7 +116,7 @@ function broughtCloser(state: GameState, pokemon: PokemonInPlay, own: Own, cardI
 /**
  * Whether this Energy does nothing on this Pokemon: no attack of it, or of what it evolves into in this deck, gets
  * closer, no attack or Ability makes use of more, and it doesn't go toward the Active's retreat. (A Special Energy has
- * its own effect and isn't judged, but for Ignition, which only pays.)
+ * its own effect and isn't judged, but for Ignition and Neo Upper, which only pay.)
  */
 export function idleEnergy(
   state: GameState,
@@ -126,7 +126,8 @@ export function idleEnergy(
 ): boolean {
   const { active, bench } = state.players[me];
   const pokemon = target === 'active' ? active : bench[target];
-  const plain = isBasicEnergy(cardId) || CARD_DB[cardId].name === 'Ignition Energy';
+  const plain =
+    isBasicEnergy(cardId) || ['Ignition Energy', 'Neo Upper Energy'].includes(CARD_DB[cardId].name);
   if (!pokemon || !plain) return false;
   // (A hand-attack deck has its own rule, with a spare against a deck that discards Energy: `idleOnLine`.)
   if (planFor(state, me)?.handAttack) return false;

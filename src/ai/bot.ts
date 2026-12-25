@@ -53,7 +53,7 @@ import {
   type Action,
 } from '../engine/actions';
 import { ABILITY_NAMES, CARD_DB, CARD_LIST } from '../cards/data';
-import { tutorPick, tutorStep, tutors } from './tutorLine';
+import { allowedTutors, lineValue, tutoredWorth, tutorPick, tutorStep, tutors } from './tutorLine';
 import { because, note, quiet, whyOn } from './why';
 import { benchCounterDamage, benchHealSaves, disarmer, mistGuard } from './matchup';
 import {
@@ -159,6 +159,7 @@ import {
   bestLine,
   crispinStep,
   switchStep,
+  candyStep,
   stretchStep,
   supporterStep,
   boxStep,
@@ -434,6 +435,8 @@ function searchScore(
   // A search by an Ability (Genesect ex's) follows `evolutionSearch` to the letter: ahead of the card the turn is
   // waiting on, and whether or not there is anything to evolve yet.
   const byAbility = ABILITY_NAMES.has(source);
+  // (Champion's Call could take the Basic too; Metal Signal takes evolutions only.)
+  const basicsToo = source === "Champion's Call";
   const preferredAt = () =>
     (plan.priorities?.search ?? []).findIndex(
       (entry) =>
@@ -463,10 +466,15 @@ function searchScore(
   const side = state.players[me];
   const base = card.evolvesFrom;
   // (One Gible takes one Gabite: with a Gabite already held, the next find is a second Gible.)
-  const bases = !base
-    ? 0
-    : side.hand.filter((id) => CARD_DB[id].name === base).length +
-      [side.active, ...side.bench].filter((p) => p?.card.name === base).length;
+  // (A Gabite held with no Gible in play or hand for it is no base: Hilda took Garchomp ex for one, not the Roserade that
+  // the Roselia in play evolves into, Mega Lucario game 5 of seed 11000, turn 4.)
+  const basesOf = (name: string): number => {
+    const inHand = side.hand.filter((id) => CARD_DB[id].name === name).length;
+    const inPlay = [side.active, ...side.bench].filter((p) => p?.card.name === name).length;
+    const below = CARD_LIST.find((c) => c.name === name)?.evolvesFrom;
+    return inPlay + (below ? Math.min(inHand, basesOf(below)) : inHand);
+  };
+  const bases = base ? basesOf(base) : 0;
   const hasBase = bases > side.hand.filter((id) => CARD_DB[id].name === card.name).length + copy;
   if (toHand && (hasBase || (byAbility && base)) && plan.evolutionSearch) {
     const have =
@@ -481,7 +489,10 @@ function searchScore(
     const place = plan.evolutionSearch.findIndex(
       (name) => name === card.name && ++seen > have + copy,
     );
-    if (place >= 0) return place - 200;
+    // (An Ability that could take the Basic too, Champion's Call, leaves an evolution with nothing to go on for last: a
+    // Gabite came with no Gible in play or hand, over a Gible or the Roserade for a Roselia in play, Alakazam Dudunsparce
+    // game 4 of seed 11000, turn 11.)
+    if (place >= 0) return place - (hasBase || !basicsToo ? 200 : 150);
   }
   // One more copy than there are Pokemon for it to evolve from (a 3rd Quilava for 2 Cyndaquil): a spare, behind the
   // turn's Energy (Mega Lucario game 20 turn 3).
@@ -505,6 +516,21 @@ function searchScore(
       return waiting > bases || (!byAbility && waiting > 0 && waiting === bases);
     });
     if (place >= 0) return place - 200;
+    // The first evolution still missing that has nothing to go on: its Basic, just behind that place.
+    if (basicsToo && copy === 0 && bases === 0) {
+      const evolution = plan.evolutionSearch.findIndex(
+        (name, i, all) =>
+          preEvolutions(name)[0] === card.name &&
+          CARD_LIST.find((c) => c.name === name)?.evolvesFrom === card.name &&
+          all.slice(0, i + 1).filter((other) => other === name).length >
+            count(name) +
+              [side.active, ...side.bench].filter(
+                (p) =>
+                  p?.card.name === name || p?.evolvedFrom.some((id) => CARD_DB[id].name === name),
+              ).length,
+      );
+      if (evolution >= 0 && mayBench(state, me, plan, card)) return evolution - 199.5;
+    }
   }
   // An Energy for the turn's attachment, with none in hand, just behind the first board pieces (`energyAfterBoard`).
   if (
@@ -835,13 +861,25 @@ export function chooseSearchAction(
       } as Action);
   }
   // A tutor's find that makes this turn's best Knock Out (see tutorLine.ts).
-  const tutored = tutorPick(state, me);
-  if (tutored !== null)
-    return because(`search ${search.source}: tutor find for the Knock Out`, {
-      type: 'ResolveSearch',
-      player: me,
-      picks: [tutored],
-    } as Action);
+  const tutored =
+    forLines || !planFor(state, me)?.findersForKnockOut
+      ? tutorPick(state, me, () => chooseSearchAction(state, me, false))
+      : null;
+  if (tutored !== null) {
+    // (Hilda takes an evolution and an Energy: the kind the Knock Out leaves free, as the search otherwise would.)
+    const { deck } = state.players[me];
+    const kind = (index: number) => CARD_DB[deck[index]].supertype;
+    const usual = max > tutored.length ? chooseSearchAction(state, me, false) : null;
+    const rest =
+      usual?.type === 'ResolveSearch'
+        ? usual.picks.filter((i) => !tutored.some((taken) => kind(taken) === kind(i)))
+        : [];
+    const all: Action = { type: 'ResolveSearch', player: me, picks: [...tutored, ...rest] };
+    return because(
+      `search ${search.source}: tutor find for the Knock Out`,
+      applyAction(state, all) === state ? { ...all, picks: tutored } : all,
+    );
+  }
   // A dead search played onto the Bench takes nothing. One to the hand (burned before a shuffle) still takes
   // the best card it finds: a card in hand is never worse than one left in the deck (a Hariyama for a Benched
   // Makuhita, a spare Energy), and a shuffle of the hand only puts it back.
@@ -1517,6 +1555,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId): Action | nul
   const switching =
     switchStep(state, me) ??
     stretchStep(state, me) ??
+    candyStep(state, me) ??
     supporterStep(state, me) ??
     boxStep(state, me) ??
     patchStep(state, me) ??
@@ -1787,6 +1826,21 @@ function sacrifice(state: GameState, me: PlayerId, plan: DeckStrategy, pokemon: 
   );
 }
 
+/** The Energy in the deck that Hilda, Fighting Gong or Petrel (for the Gong) in hand finds next turn (`findersForKnockOut`). */
+function energyToFind(state: GameState, me: PlayerId, plan: DeckStrategy): string[] {
+  const { hand, deck } = state.players[me];
+  const held = (name: string) =>
+    !!plan.findersForKnockOut?.includes(name) && hand.some((id) => CARD_DB[id].name === name);
+  const gong =
+    held('Fighting Gong') ||
+    (held("Team Rocket's Petrel") && deck.some((id) => CARD_DB[id].name === 'Fighting Gong'));
+  if (!held('Hilda') && !gong) return [];
+  return [...new Set(deck)].filter(
+    (id) =>
+      CARD_DB[id].supertype === 'Energy' && (held('Hilda') || CARD_DB[id].name === 'Fighting Energy'),
+  );
+}
+
 /**
  * The attacks this Benched Pokemon could use on the bot's next turn, promoted: `sure` with what is attached plus
  * one Energy from the hand, otherwise counting on 1 more from each of the plan's `chargers` left on the Bench.
@@ -1800,6 +1854,8 @@ function nextAttacks(state: GameState, me: PlayerId, plan: DeckStrategy, index: 
     ...hand
       .filter((id) => CARD_DB[id].supertype === 'Energy')
       .map((id) => energyFrom(state, pokemon, id)),
+    // (And one that a finder in hand brings, for a plan that counts on them: Hilda.)
+    ...energyToFind(state, me, plan).map((id) => energyFrom(state, pokemon, id)),
   ];
   // shortcut: a Beldum that could evolve first isn't counted, nor is how much Energy is left to find.
   // (Counting it: one play in 20 games, -10 ±8, docs/ai/mega-excadrill.md.)
@@ -3962,6 +4018,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
           return because("draw Ability before the line's search", draw);
       }
     }
+    const free = plan && spendsBoost(toKnockOut) ? freeBeforeBoost(state, me, plan) : null;
+    if (free) return because('a free find or evolution before the boost (freeBeforeBoost)', free);
     return because('Knock Out line (lineMove)', beforeLeaving(state, me, toKnockOut));
   }
   const hit = over || routed ? null : hitLine(state, me);
@@ -4573,6 +4631,35 @@ function pickAction(state: GameState, me: PlayerId): Action {
   return finalAttack(state, me, plan);
 }
 
+const spendsBoost = (action: Action): boolean =>
+  action.type === 'UseTrainer' &&
+  !!CARD_DB[action.cardId].subtypes?.includes('Item') &&
+  purposesOf(action.cardId).includes('boost');
+
+/**
+ * What costs no card and may make a Knock Out line's boost unnecessary, before the boost is played: an evolution from the
+ * hand that makes the line cheaper (Roserade's 30 more), then a tutor Ability. (Premium Power Pro was played, and
+ * Champion's Call then brought the two Roserade that Knocked Out without it: Alakazam Dudunsparce game 6 of seed 11000,
+ * turn 5.) Not for a hand that has to stay as it is (Gladion's last card, Powerful Hand).
+ */
+function freeBeforeBoost(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
+  if (plan.lastCard || plan.handAttack || inRollout()) return null;
+  const line = bestLine(state, me);
+  if (!line) return null;
+  const side = state.players[me];
+  for (const cardId of new Set(side.hand)) {
+    for (const target of ['active' as const, ...side.bench.map((_, i) => i)]) {
+      if (!canEvolve(state, me, cardId, target)) continue;
+      if (!mayEvolve(state, me, plan, cardId, target)) continue;
+      const evolve: Action = { type: 'Evolve', player: me, cardId, target };
+      const next = bestLine(applyAction(state, evolve), me);
+      if (next && next.prizes >= line.prizes && (next.wins || !line.wins) && next.cost < line.cost)
+        return evolve;
+    }
+  }
+  return allowedTutors(state, me)[0] ?? null;
+}
+
 /**
  * The Active evolves into an `evolveLastResort` card (Dudunsparce ex) with the turn otherwise played and no real attack in
  * it, when that one hits for real with the Energy already there. Not when losing it would lose the game. (The owner: when
@@ -4599,6 +4686,12 @@ const LAST_RESORT_HIT = 120;
 function tutorEvolution(state: GameState, me: PlayerId, plan: DeckStrategy): Action | null {
   const side = state.players[me];
   const count = tutors(state, me).length;
+  // (Not one that loses this turn's Knock Out: the Gible with the Energy evolved, whose Rock Hurl ignores the Resistance
+  // that saves an Abra from Dragonslice, with Rare Candy and Garchomp ex in hand too. Alakazam Dudunsparce game 2 of seed
+  // 11000, turn 5.)
+  const line = bestLine(state, me);
+  const breaks = (evolve: Action) =>
+    !!line && tutoredWorth(applyAction(state, evolve), me) < lineValue(line);
   for (const cardId of side.hand) {
     if (!CARD_DB[cardId].evolvesFrom || !CARD_DB[cardId].abilities?.length) continue;
     // The Active too, ordered as the general evolve loop does (it holds the Energy; a Drakloak there is not lost to a
@@ -4608,7 +4701,7 @@ function tutorEvolution(state: GameState, me: PlayerId, plan: DeckStrategy): Act
       if (!canEvolve(state, me, cardId, target) || !mayEvolve(state, me, plan, cardId, target)) continue;
       if (!maySpend(state, me, plan, cardId)) continue;
       const evolve: Action = { type: 'Evolve', player: me, cardId, target };
-      if (tutors(applyAction(state, evolve), me).length > count) return evolve;
+      if (tutors(applyAction(state, evolve), me).length > count && !breaks(evolve)) return evolve;
     }
   }
   return null;
@@ -4797,6 +4890,14 @@ function unwasted(
   // A key attack's Energy on a Pokemon that never uses it is lost for good: better shuffled back.
   const holder = target === 'active' ? active : bench[target];
   if (!toRetreat && offType(state, plan, holder, cardId)) return null;
+  // Nor onto an Active that falls next turn and still couldn't attack: it is lost with it, and what the shuffle draws may
+  // be a better home this turn (Spiritomb against Mega Lucario ex, Judge then drew a Gible: game 5 of seed 11000, turn 6).
+  if (
+    target === 'active' &&
+    threatTo(state, me, active) >= remainingHp(active, state) &&
+    !strongerAttack(state, me, cardId)
+  )
+    return null;
   // Nor one the plan reserves (Darkness) onto a Pokemon it isn't for: shuffled back, it can still reach its user.
   const reserved = reservations(plan).some((rule) => matches(plan, rule.card!, cardId));
   if (!toRetreat && reserved && !keptFor(plan, cardId, holder.card.id)) return null;

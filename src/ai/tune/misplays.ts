@@ -21,6 +21,7 @@ import { purposesOf, usableAttacks } from '../situation';
 import { threatNextTurn } from '../threat';
 import { actionText, inPlayOf, type StartOptions } from './gameReplay';
 import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
+import { deadFind, evolvedAway } from './lostValue';
 import { createInitialState } from '../../engine/actions';
 
 /**
@@ -85,7 +86,7 @@ export const KINDS = {
   idleEnergy: {
     weight: 1,
     about:
-      'attached a Basic Energy, from the hand or from the deck by a card, that did nothing for the Pokemon it went on',
+      'attached an Energy that only pays (Basic, Neo Upper, Ignition), from the hand or from the deck by a card, that did nothing for the Pokemon it went on',
   },
   strayEnergy: {
     weight: 2,
@@ -106,6 +107,15 @@ export const KINDS = {
     weight: 2,
     about:
       "the turn's Energy left a Pokemon short of its evolution's attack, with a copy of it in play that it would have made ready",
+  },
+  deadFind: {
+    weight: 2,
+    about:
+      'searched the deck for an evolution with nothing to evolve, while the search could have taken one that had, or its Basic',
+  },
+  evolvedAway: {
+    weight: 4,
+    about: "evolved a Pokemon whose attack was the turn's Knock Out, and took fewer Prizes",
   },
   noAttachment: { weight: 1, about: 'ended the turn with no Energy attached while one could be' },
   supporterLeft: {
@@ -352,6 +362,13 @@ export function scanGame(
       flags.push({ kind: 'gustNoPrize', detail: gust.card, ...gust.at });
     gust = null;
   };
+  // An evolution that took the turn's Knock Out out of reach: flagged when the turn takes fewer Prizes than that.
+  let evolved: { at: Omit<Flag, 'kind'>; prizes: number } | null = null;
+  const settleEvolved = () => {
+    if (evolved && prizesTaken(state, evolved.at.player) < evolved.prizes)
+      flags.push({ kind: 'evolvedAway', ...evolved.at });
+    evolved = null;
+  };
   // Damage counters an Ability put on their Active this turn, before the attack: on whom, how many, the first move.
   let moved: { id: string; counters: number; move: number } | null = null;
   // The attack of this turn, while a copy on the Bench could have made it (see `wornAttacker`): judged by the reply.
@@ -402,6 +419,7 @@ export function scanGame(
       energised = null;
       attacker = null;
       settleGust();
+      settleEvolved();
       if (idle && state.turn === idle.player) settleIdle();
     }
     const p = action.player;
@@ -625,6 +643,24 @@ export function scanGame(
         card: CARD_DB[action.cardId].name,
         prizes: prizesTaken(state, p),
       };
+    if (mine && action.type === 'Evolve' && !evolved) {
+      const prizes = evolvedAway(state, p, action);
+      if (prizes)
+        evolved = {
+          at: {
+            move: m,
+            turnStart,
+            turn: state.turnNumber,
+            player: p,
+            detail: `${actionText(state, action)}, ${prizes} Prize${prizes > 1 ? 's' : ''} in reach`,
+          },
+          prizes: Math.min(6, prizesTaken(state, p) + prizes),
+        };
+    }
+    if (mine && action.type === 'ResolveSearch' && state.pendingSearch?.destination === 'hand') {
+      const dead = deadFind(state, p, action.picks);
+      if (dead) flag('deadFind', m, p, `${dead.took}, not ${dead.over}`);
+    }
     if (mine && action.type === 'ResolveSearch' && state.pendingSearch?.destination === 'hand')
       for (const i of action.picks) {
         const name = CARD_DB[state.players[p].deck[i]]?.name ?? '?';
@@ -739,6 +775,8 @@ export function scanGame(
           if (at >= 0) kept.splice(at, 1);
           return at < 0;
         });
+        // (Sinister Surge's goes on a Mega Sharpedo ex for its 2 damage counters.)
+        if (before.pendingAttach?.source === 'Sinister Surge') return;
         if (!added || !idleEnergy(before, p, index === 0 ? 'active' : index - 1, added)) return;
         // (From the discard pile it is free: Mega Lucario ex's Aura Jab puts up to 3 wherever there is room.)
         if (state.players[p].discard.length >= before.players[p].discard.length)
@@ -827,6 +865,7 @@ export function scanGame(
     }
   }
   settleGust();
+  settleEvolved();
   settleTurn();
   settleIdles(state.phase === 'game-over' ? state.winner : null);
   if (state.phase !== 'game-over') settleIdle();

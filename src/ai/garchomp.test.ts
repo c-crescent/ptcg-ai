@@ -326,3 +326,24 @@ describe("Cynthia's Garchomp: who takes the Knock Out", () => {
     expect(target(0)).toBe('active');
   });
 });
+
+describe("Cynthia's Garchomp: Neo Upper Energy", () => {
+  it('goes to the Benched Garchomp ex with none, not onto the Active that has both its Energy', () => {
+    const state = game(
+      "Cynthia's Garchomp ex",
+      ["Cynthia's Garchomp ex", "Cynthia's Roserade"],
+      ['Neo Upper Energy', 'Judge'],
+    );
+    state.players.bot.active!.energyCards = [named('Fighting Energy'), named('Fighting Energy')];
+    let at = state;
+    const onto: unknown[] = [];
+    for (let i = 0; i < 6 && at.turn === 'bot' && at.phase === 'main'; i += 1) {
+      const action = chooseAction(at, 'bot');
+      if (action.type === 'AttachEnergy') onto.push(action.target);
+      if (action.type === 'Attack' || action.type === 'EndTurn') break;
+      at = applyAction(at, action);
+    }
+    expect(onto).not.toContain('active');
+    expect(onto[0]).toBe(0);
+  });
+});

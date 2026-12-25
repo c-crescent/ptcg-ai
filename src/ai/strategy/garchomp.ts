@@ -4,6 +4,7 @@ const GIBLE = "Cynthia's Gible";
 const GABITE = "Cynthia's Gabite";
 const GARCHOMP = "Cynthia's Garchomp ex";
 const ROSERADE = "Cynthia's Roserade";
+const SPIRITOMB = "Cynthia's Spiritomb";
 const PETREL = "Team Rocket's Petrel";
 
 /** Cynthia's Garchomp, as the user described it (2026-12-08). Tuning log: docs/ai/garchomp.md. */
@@ -30,14 +31,28 @@ export const garchomp: DeckStrategy = {
   // A Garchomp ex goes up with its Energy still in hand: a Roserade was sent up instead, which can neither attack nor
   // retreat for free (Hydrapple Meganium game 0, turn 10: at 1 Prize to 5, the turn passed and the game was lost).
   promoteUnreadyMain: true,
+  // What Hilda, Petrel (Fighting Gong, Switch), Fighting Gong and Poké Pad find counts for the turn's Knock Out, and Rare
+  // Candy too: Boss's Orders took 1 Prize with the Petrel in hand that made Draconic Buster 2 (Dragapult game 1 of seed
+  // 11000, turn 10), and Rare Candy with Garchomp ex was shuffled away (Alakazam Dudunsparce game 2, turn 5).
+  findersForKnockOut: ['Hilda', PETREL, 'Fighting Gong', 'Poké Pad'],
+  candyForKnockOut: true,
   // Of equal Knock Outs, and of who goes up for one, the attacker that gives up the fewest Prizes to the reply.
   weighsReply: true,
   // The user: 0 retreat, so a damaged Garchomp steps back for a fresh one with Energy.
   swapWhenDamaged: [GARCHOMP],
   // The user: Neo Upper Energy only for a Garchomp that needs both Energy this turn; a basic Fighting when either does.
   manualAttach: { first: 'Fighting Energy', spare: [] },
+  benchOnly: [
+    // Raging Curse is only for late, with damage on the Bench: before that Spiritomb is a Prize for Boss's Orders (it was
+    // the last one: Alakazam Dudunsparce game 6 of seed 11000, turn 9). A lone Active still gets it as a Bench.
+    { card: SPIRITOMB, when: { all: [{ late: true }, { damageOn: { kind: 'Pokemon' }, min: 60 }] } },
+    // Risky Ruins puts 2 counters on it, and Phantom Dive's spread takes the Prize (Dragapult game 1, turn 7).
+    { card: 'Budew', when: { not: { stadium: 'Risky Ruins' } } },
+  ],
   attach: [
-    { card: 'Neo Upper Energy', to: GARCHOMP, spot: 'active' },
+    // (`upTo`: not onto one that has Energy already. A third went on top of its two, 3 times in 32 games. A Knock Out
+    // line still attaches it as the second.)
+    { card: 'Neo Upper Energy', to: GARCHOMP, spot: 'active', upTo: 1 },
     // The user: Power Weight on the Garchomp line only (Gible and Gabite too), never Roserade.
     { card: "Cynthia's Power Weight", to: GARCHOMP, upTo: 1 },
     // On a Benched one: a Weight on the Active Gible or Gabite was lost with it about 100 times in 300 games
@@ -69,6 +84,24 @@ export const garchomp: DeckStrategy = {
     // up has nothing to attack with and no way back (game 9).
     promote: [{ card: 'Budew' }, { card: GABITE, when: { not: { count: GARCHOMP, in: 'bench' } } }],
     search: [
+      // Hilda's Energy when any will do: a basic Fighting for the Garchomp ex that already has one, or for the Bench.
+      // Neo Upper then had nowhere to go (Mega Lucario game 7 of seed 11000, turn 10).
+      { card: 'Fighting Energy', from: ['Hilda'], when: { energyOn: GARCHOMP, min: 1 } },
+      // Fighting Gong takes the turn's Energy when a Poffin in hand finds the Gible (Mega Venusaur game 3, turn 2).
+      {
+        card: 'Fighting Energy',
+        from: ['Fighting Gong'],
+        first: true,
+        when: {
+          all: [
+            { energyAttached: false },
+            { count: ['Fighting Energy', 'Rocky Fighting Energy'], in: 'hand', max: 0 },
+            { canPlay: 'Buddy-Buddy Poffin' },
+            { count: GIBLE, in: 'deck' },
+            { count: [GIBLE, GABITE, GARCHOMP], in: 'play' },
+          ],
+        },
+      },
       // A lone Basic with an empty Bench takes Poffin before anything (Petrel took Rare Candy, the Gible was KO'd).
       {
         card: 'Buddy-Buddy Poffin',
@@ -247,6 +280,6 @@ export const garchomp: DeckStrategy = {
     // Dive leaves Buster for the turns only it takes the Prize.
     { pokemon: GARCHOMP, attack: 'Corkscrew Dive', use: 'prefer' },
     // The user: Spiritomb attacks only late, once the Bench holds damage.
-    { pokemon: "Cynthia's Spiritomb", attack: 'Raging Curse', use: 'only', when: { late: true } },
+    { pokemon: SPIRITOMB, attack: 'Raging Curse', use: 'only', when: { late: true } },
   ],
 };

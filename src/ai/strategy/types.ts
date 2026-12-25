@@ -663,6 +663,14 @@ export interface DeckStrategy {
    * Adventure: Buddy Blast does 60 more for each one in the discard pile). Tried one at a time, like Kieran.
    */
   knockOutSupporters?: CardName[];
+  /**
+   * Trainers whose finds the Knock Out search tries, as it does a tutor Ability's (Hilda, Petrel, Fighting Gong): one is
+   * played when what it finds takes more Prizes than the hand does (see `tutorLine.ts`). Also for who is promoted
+   * (`linePromotion`).
+   */
+  findersForKnockOut?: CardName[];
+  /** The Knock Out search also plays Rare Candy with a Stage 2 card in hand. */
+  candyForKnockOut?: boolean;
   /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
   /** On unless set to false (`withDefaults` in plan.ts). */
   retreatLastPrizes?: boolean;

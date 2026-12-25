@@ -80,3 +80,36 @@ The three kept, together, 300 paired games each (seeds 1000-1299, no look-ahead)
 On the 260 seeds not used to choose the fixes: +2.4 ± 0.7. `spareEnergyBenched` is on for this deck only; the other
 `spreadEnergy` decks weren't measured. Against the two Grass decks most losses are Weakness: a Garchomp ex that attacks
 without a Knock Out nearly always falls to the next Myriad Leaf Shower.
+
+## Misplay review (2026-12-25)
+
+32 games (8 each against Mega Lucario, Mega Venusaur, Dragapult and Alakazam Dudunsparce, seed 11000), read move by move for
+obvious misplays, fixed and played again. The fixes are not measured on win rate. Puzzles are in
+`src/ai/puzzles/cynthia-s-garchomp.json`.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Champion's Call took an evolution with nothing to go on (a second Gabite with no Gible left to evolve) over a Roserade for the Roselia in play, or the Gible itself. About 100 times per 100 games | `searchScore`: a held Gabite with no Gible is no base; for Champion's Call an evolution without a base comes last, its Basic just before it | `gc-call-playable`, `gc-call-gible`, check `deadFind` | yes |
+| Hilda took Garchomp ex for a Gabite that couldn't be played, not the Roserade a Roselia in play evolves into | the same rule | `gc-hilda-basic`, `gc-hilda-roserade` | yes |
+| A Knock Out was there with Hilda, Petrel, Fighting Gong or Poké Pad in hand, and the bot attacked for less or passed | `findersForKnockOut` in the plan: the tutor search (`tutorLine.ts`) also tries these Trainers, Supporters last | `gc-petrel-gong-buster` | yes |
+| Rare Candy and Garchomp ex stayed in hand with a charged Gible on the Bench | `candyForKnockOut` in the plan: Rare Candy is part of a Knock Out line (`koPlan.ts`) | `gc-candy-tempo` | yes |
+| The Gible with the Energy evolved and lost the turn's Knock Out (Rock Hurl ignores Resistance, Dragonslice doesn't) | `tutorEvolution` skips an evolution that lowers the turn's best Knock Out, for every deck | `gc-candy-tempo`, check `evolvedAway` | yes |
+| Premium Power Pro played for a Knock Out that a free Champion's Call and Roserade made without it | `freeBeforeBoost`: free evolutions and Abilities first, for every deck | `gc-boost-early` | yes |
+| Fighting Gong took a Gible with Poffin in hand and no Energy | a search entry: Energy first when Poffin can bring the Gible | `gc-gong-energy` | yes |
+| An Energy put on a doomed Spiritomb, then Judge drew a Gible | `unwasted`: no Energy before a shuffle on an Active that falls next turn, unless it gets a stronger attack, for every deck | `gc-energy-lost` | yes |
+| Neo Upper Energy on an Active Garchomp ex that had both its Energy | the attach rule stops at one Energy; `idleEnergy` judges Neo Upper too | `garchomp.test.ts` | yes |
+| The Pokemon sent up couldn't Knock Out next turn while another could, with the evolution or the Energy found by Champion's Call or Hilda | the promotion counts what the finders reach (`reachedLines`, `energyToFind`) | `gc-promote-gabite`, `gc-promote-hilda` | yes |
+| Spiritomb benched for nothing, a free Prize; Budew benched under Risky Ruins | `benchOnly` conditions | `gc-spiritomb-prize`, `gc-budew-ruins` | yes |
+
+Seen and left alone:
+
+| Suspect | Why | Kept |
+|---|---|---|
+| Energy on an Active Gible that falls next turn, for Rock Hurl's 20 | tried for every deck before and rejected (`shared-switches.md`) | no |
+| Gabite evolves into a Garchomp ex whose Knock Out then loses the game | not evolving an Active Gabite was measured and rejected above; the bot didn't foresee the hit | no |
+| Retreat between two identical Garchomp ex | harmless: same attack, same damage left | no |
+| Petrel for a Judge or a Poffin it then holds late in a lost game | nothing better in the deck, or the Bench is held back on purpose | no |
+| Poffin or Poké Pad that finds nothing useful just before Corkscrew Dive | right: it empties the hand for the draw | no |
+| Champion's Call takes Spiritomb late | nothing else left to take | no |
+
+Read again after the fixes: 16 of the 32 games (6 of them in part), and the card uses of all 32.

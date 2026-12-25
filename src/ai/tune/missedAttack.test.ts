@@ -10,6 +10,8 @@ import {
   withHand,
 } from '../../engine/testUtils';
 import type { GameState, PokemonInPlay } from '../../engine/types';
+import { applyAction } from '../../engine/actions';
+import { deadFind, evolvedAway } from './lostValue';
 import { crowdedOut, moverKnockOut, thrownAway } from './missedAttack';
 
 const named = (name: string) => CARD_LIST.find((c) => c.name === name)!;
@@ -64,5 +66,58 @@ describe('misplay checks: a Prize or an attack that was there', () => {
       from: ["N's Zekrom"],
     });
     expect(crowdedOut(state, 'bot', [])).toBeNull();
+  });
+
+  it('sees an evolution searched with nothing to evolve', () => {
+    const finds = (bench: string[], hand: string[], pick: number) => {
+      const board = ending(
+        mon('Budew'),
+        bench.map((name) => mon(name)),
+        ['Poké Pad', ...hand],
+      );
+      board.players.bot.deck = ["Cynthia's Gabite", "Cynthia's Roserade", 'Budew'].map(
+        (name) => named(name).id,
+      );
+      const search = applyAction(board, {
+        type: 'UseTrainer',
+        player: 'bot',
+        cardId: named('Poké Pad').id,
+      });
+      expect(search.pendingSearch).toBeTruthy();
+      return deadFind(search, 'bot', [pick]);
+    };
+    expect(finds(["Cynthia's Roselia"], [], 0)).toEqual({
+      took: "Cynthia's Gabite",
+      over: "Cynthia's Roserade",
+    });
+    expect(finds(["Cynthia's Roselia"], ["Cynthia's Gible"], 0)).toBeNull();
+    expect(finds(["Cynthia's Roselia"], ["Cynthia's Roserade"], 0)).toBeNull();
+    expect(finds(["Cynthia's Roselia"], [], 1)).toBeNull();
+  });
+
+  it("sees the evolution that loses the turn's Knock Out", () => {
+    const fighting = CARD_LIST.find(
+      (c) => c.name === 'Fighting Energy' && c.subtypes?.includes('Basic'),
+    )!.id;
+    // (Rock Hurl ignores Resistance; Dragonslice doesn't. Without Energy there is nothing to lose.)
+    const lost = (energy: string[], left = 2) => {
+      const board = ending(
+        makeMon(named("Cynthia's Gible"), { energyCards: energy }),
+        [mon('Budew')],
+        ["Cynthia's Gabite"],
+      );
+      board.deckNames = { bot: "Cynthia's Garchomp", player: 'Alakazam Dudunsparce' };
+      const abra = named('Abra');
+      board.players.player.active = makeMon(abra, { damageCounters: Number(abra.hp) / 10 - left });
+      return evolvedAway(board, 'bot', {
+        type: 'Evolve',
+        player: 'bot',
+        cardId: named("Cynthia's Gabite").id,
+        target: 'active',
+      });
+    };
+    expect(lost([])).toBe(0);
+    expect(lost([fighting])).toBe(1);
+    expect(lost([fighting], 1)).toBe(0);
   });
 });

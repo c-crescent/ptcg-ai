@@ -853,6 +853,52 @@ export function stretchStep(state: GameState, me: PlayerId): Action | null {
   return at < 0 ? null : steps[at + 1];
 }
 
+/** Rare Candy played onto a Basic for a Stage 2 card in hand (`candyForKnockOut`). */
+function candied(state: GameState, me: PlayerId, heaved: boolean): (Position & { heave: boolean })[] {
+  if (!planFor(state, me)?.candyForKnockOut) return [];
+  const candy = find(state.players[me].hand, 'Rare Candy');
+  if (!candy || !canPlayTrainer(state, me, candy)) return [];
+  const play: Action = { type: 'UseTrainer', player: me, cardId: candy };
+  const found: (Position & { heave: boolean })[] = [];
+  // (Which Basic, then which Stage 2 card: a question with one answer isn't asked.)
+  const answer = (at: GameState | null, steps: Action[]): void => {
+    if (!at || at.pendingSearch || at.pendingConfirm) return;
+    if (!at.pendingChoice) {
+      found.push({ state: at, steps, cost: 1, heave: heaved });
+      return;
+    }
+    if (at.pendingChoice.source !== 'Rare Candy') return;
+    at.pendingChoice.options.forEach((_, k) => {
+      const pick: Action = { type: 'ResolveChoice', player: me, picks: [k] };
+      answer(after(at, pick), [...steps, pick]);
+    });
+  };
+  answer(after(state, play), [play]);
+  return found;
+}
+
+/** Rare Candy's Basic and Stage 2 card, when a Knock Out line plays it (as `stretchStep` does). */
+export function candyStep(state: GameState, me: PlayerId): Action | null {
+  const choice = state.pendingChoice;
+  if (choice?.source !== 'Rare Candy' || !planFor(state, me)?.candyForKnockOut) return null;
+  const card = CARD_LIST.find((c) => c.name === 'Rare Candy')!.id;
+  const side = state.players[me];
+  const before: GameState = {
+    ...state,
+    pendingChoice: null,
+    playZone: null,
+    players: { ...state.players, [me]: { ...side, hand: [...side.hand, card] } },
+  };
+  const steps = turnLine(before, me)?.steps ?? [];
+  const at = steps.findIndex(
+    (s) => s.type === 'UseTrainer' && CARD_DB[s.cardId].name === 'Rare Candy',
+  );
+  if (at < 0) return null;
+  // (The Stage 2 card is the last of the answers.)
+  const answers = steps.slice(at + 1, at + 3).filter((s) => s.type === 'ResolveChoice');
+  return (choice.handler === 'rareCandyCard' ? answers[answers.length - 1] : answers[0]) ?? null;
+}
+
 /** Evolving (or not), then Energy (or not), then who is Active. */
 function positions(
   state: GameState,
@@ -878,6 +924,7 @@ function positions(
   evolved.push(...stretchedEvolutions(state, me, heaved));
   evolved.push(...aided(state, me, heaved));
   evolved.push(...evolvedFromDeck(state, me, heaved));
+  evolved.push(...candied(state, me, heaved));
   // A Basic from the hand benched to come up and attack (`benchForKnockOut`): only for 2 or more Prizes.
   const plan = planFor(state, me);
   const benching = plan?.benchForKnockOut;
