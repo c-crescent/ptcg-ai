@@ -190,12 +190,14 @@ export function betterHome(
     OWN_ENERGY.test(text) ||
     /attached to all of your Pokémon/i.test(text);
   if (formsOf(pokemon, own).some((form) => textsOf(form.card).some(uses))) return null;
-  const wants = (other: PokemonInPlay | null) =>
-    !!other &&
-    other !== pokemon &&
-    !!growsInto(plan, other.card.name) &&
-    !plan.noEnergy?.includes(other.card.name) &&
-    !!broughtCloser(state, other, own, cardId);
+  const wants = (other: PokemonInPlay | null) => {
+    if (!other || other === pokemon || !growsInto(plan, other.card.name)) return false;
+    if (plan.noEnergy?.includes(other.card.name)) return false;
+    const gain = broughtCloser(state, other, own, cardId);
+    // (Nor for an Active that falls before it attacks: a Kangaskhan ex with 40 HP left and no Energy.)
+    const falls = other === active && threatTo(state, me, other) >= remainingHp(other, state);
+    return !!gain && !(falls && gain.left > 0);
+  };
   return [active, ...bench].find(wants)?.card.name ?? null;
 }
 

@@ -573,3 +573,6 @@ Looked at and left:
 | N's PP Up given to Trade (Hydrapple game 4, turn 7) | Everything else in hand was kept too: Ultra Ball for Zekrom, Gravity Mountain against a Stage 2 deck | no |
 | Ultra Ball for a Munkidori or a spare Zoroark ex, paid with the last cards (Starmie game 1, turns 4 and 10) | The Knock Out was set and an Item lock was possible: cards nothing else would use | no |
 | A Zorua took the last space with Pecharunt ex drawn later in the turn (Alakazam game 0, turn 9) | Not known when it was benched. `crowdedOut` still flags it | no |
+
+Fixed on 2026-12-25 (found by the check on every deck, shared code): Energy moved off a doomed Active went on a Zoroark ex that had
+its 2 Darkness, with an empty Zorua beside it. `unwasted` now asks `betterHome` first (`zoro-energy-to-the-short-zorua`).

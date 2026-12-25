@@ -70,7 +70,7 @@ import {
   stepAside,
 } from './handAttack';
 import { oneShotNext, savedByHealing, threatNextTurn, threatTo } from './threat';
-import { idleEnergy, plainAttachment } from './idleEnergy';
+import { betterHome, idleEnergy, plainAttachment } from './idleEnergy';
 import { refrainDump, roomInHand } from './refrain';
 import { isSneakDeck, sneakChoice, sneakPromotion, sneakSearch, sneakStep } from './sneak';
 import { isWallDeck, wallChoice, wallHeld, wallPromotion, wallSearch, wallStep } from './wall';
@@ -530,7 +530,13 @@ function searchScore(
   // Taken to the hand, so that playing it gets the Ability the plan needs.
   const inHand = state.players[me].hand.some((id) => CARD_DB[id].name === card.name);
   if (toHand && !inHand && abilityNeeded(state, me, plan, card.name)) return 50;
-  if (isLateGame(state) && isLiability(plan, card) && givesUpTheGame(state, me, card)) return 1000;
+  if (
+    isLateGame(state) &&
+    isLiability(plan, card) &&
+    !plan.neverHeldBack?.includes(card.name) &&
+    givesUpTheGame(state, me, card)
+  )
+    return 1000;
   // A copy already in hand does the job.
   if (inHand) return 250;
   const heldCopies = toHand
@@ -1155,9 +1161,12 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
       others.length < attachable.length &&
       grassForDance(state, me);
     const best = (forDance ? wanted(others) : null) ?? wanted(attachable);
-    const at = best
-      ? held.cards.findIndex((id, i) => id === best.cardId && heldAttachable(held, i))
-      : -1;
+    // (Nor on the Pokemon that would dance, or with no attacker to want it: Basic Box vs Mega Lucario game 19 of the
+    // checks on every deck, turn 8.)
+    const onto = best && best.target !== 'active' ? side.bench[best.target] : side.active;
+    const dances = !best || onto?.card.abilities?.some((ability) => ability.name === 'Teal Dance');
+    const chosen = forDance && dances ? others[0] : best?.cardId;
+    const at = held.cards.findIndex((id, i) => id === chosen && heldAttachable(held, i));
     if (at >= 0) index = at;
   }
   if (index >= 0 && held.allToOne) {
@@ -3880,7 +3889,13 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const stick = arianaPlanned(state, me, plan) ? null : rotoStickFirst(state, me);
   if (stick) return because('Roto-Stick first (rotoStickFirst)', stick);
 
-  const leaves = vernierPlay(state, me, plan, () => bestLine(state, me)?.prizes ?? 0);
+  // (Between as many Prizes, it Knocks Out the Active in front and saves the Meowth ex that would fetch Boss's Orders:
+  // the ready Zoroark ex stayed in play for a Benched Meowth ex. Basic Box vs N Zoroark seed 91001, turn 8.)
+  const lineWorth = () => {
+    const line = bestLine(state, me);
+    return line ? line.prizes - (line.source === 'meowth' && !line.wins ? 0.5 : 0) : 0;
+  };
+  const leaves = vernierPlay(state, me, plan, lineWorth);
   if (leaves) return because('Vernier play (vernierPlay)', leaves);
 
   const tree = treeFirst(state, me);
@@ -3965,6 +3980,17 @@ function pickAction(state: GameState, me: PlayerId): Action {
       const next = applyAction(state, move);
       return !bestLine(next, me) && !hitLine(next, me);
     };
+    // The Basics in hand the plan benches anyway come down before the line spends an Ultra Ball or a Meowth ex: they may
+    // bring a cheaper line (Teal Dance's Grass and an Energy Switch: Basic Box vs Mega Lucario game 7 of the checks,
+    // turn 4) or a Knock Out (a Clefairy ex, vs Dragapult seed 91002, turn 9).
+    const spends =
+      (hit[0].type === 'UseTrainer' && CARD_DB[hit[0].cardId].name === 'Ultra Ball') ||
+      (hit[0].type === 'PlayBasicToBench' && CARD_DB[hit[0].cardId].name === 'Meowth ex');
+    const basic = spends ? basicToBench(state, me) : undefined;
+    if (basic && CARD_DB[basic].name !== 'Meowth ex') {
+      const bench: Action = { type: 'PlayBasicToBench', player: me, cardId: basic };
+      if (!breaks(bench)) return because('bench a Basic before the big hit', bench);
+    }
     if (
       draw &&
       from &&
@@ -4041,6 +4067,18 @@ function pickAction(state: GameState, me: PlayerId): Action {
     const waiting = typeof saved === 'number' ? state.players[me].bench[saved] : null;
     const heal = waiting && waiting.energyCards.length <= 1 ? forWally(state, me) : null;
     if (heal) return because('heal the Benched Mega before it comes up (forWally)', heal);
+  }
+  // (The Tool that makes that retreat cheaper first: Mega Lopunny ex paid its only Mist Energy with the Air Balloon in
+  // hand, and got it on the Bench. Mega Lopunny game 5 of the checks on every deck, turn 4.)
+  if (pivot?.type === 'Retreat') {
+    const tool = toolToAttach(state, me, plan!);
+    const cost = (view: GameState) => retreatCostOf(view, me, view.players[me].active!).cost;
+    if (
+      tool?.type === 'AttachTool' &&
+      tool.target === 'active' &&
+      cost(applyAction(state, tool)) < cost(state)
+    )
+      return because('the Tool that frees the pivot (toolToAttach)', tool);
   }
   if (pivot)
     return because('pivot to a harder hitter (pivotStep)', beforeLeaving(state, me, pivot));
@@ -4716,6 +4754,8 @@ function unwasted(
     // first (it went onto a Benched Mega Kangaskhan ex ahead of the Slowking that attacks next), then one that
     // evolves into it, most HP left first (a Benched Slowpoke: held, the Energy left the next Slowking a turn short of
     // Seek Inspiration, game 79).
+    const { cardId } = found;
+    const stray = (index: number) => Number(betterHome(state, me, index, cardId) !== null);
     const attacker =
       bench
         .map((p, index) => ({ index, p, line: growsInto(plan, p.card.name) }))
@@ -4727,6 +4767,9 @@ function unwasted(
         )
         .sort(
           (a, b) =>
+            // (One with no use for it last, while another is short: a Zoroark ex ready for Night Joker got a 3rd Darkness
+            // beside a Zorua with none. N Zoroark game 9 of the checks on every deck, turn 6.)
+            stray(a.index) - stray(b.index) ||
             a.line!.rank - b.line!.rank ||
             Number(b.line!.name === b.p.card.name) - Number(a.line!.name === a.p.card.name) ||
             remainingHp(b.p, state) - remainingHp(a.p, state),
@@ -4787,11 +4830,29 @@ function spareAttachment(
       const index = spots.findIndex((p) => p?.card.name === name && loaded(p) === full);
       const target = index === 0 ? 'active' : index - 1;
       if (index >= 0 && canAttachEnergy(state, me, cardId, target)) {
-        return { type: 'AttachEnergy', player: me, cardId, target };
+        // (Off an Active that has all it needs and falls next turn, where an Energy Switch in hand can still move it on.
+        // Basic Box vs Mega Lucario game 18 of the checks on every deck, turn 5: Torrential Pump was one short later.)
+        const kept =
+          full && index === 0 && threatTo(state, me, active!) >= remainingHp(active!, state)
+            ? shelteredEnergy(state, me, cardId)
+            : null;
+        return { type: 'AttachEnergy', player: me, cardId, target: kept ?? target };
       }
     }
   }
   return null;
+}
+
+/** With an Energy Switch in hand, the Benched Pokemon with the most HP left that may hold this Energy until it is moved. */
+function shelteredEnergy(state: GameState, me: PlayerId, cardId: string): number | null {
+  const { bench, hand } = state.players[me];
+  if (!hand.some((id) => CARD_DB[id].name === 'Energy Switch')) return null;
+  const noEnergy = planFor(state, me)?.noEnergy ?? [];
+  const homes = bench
+    .map((p, index) => ({ index, name: p.card.name, hp: remainingHp(p, state) }))
+    .filter(({ index, name }) => !noEnergy.includes(name) && canAttachEnergy(state, me, cardId, index))
+    .sort((a, b) => b.hp - a.hp);
+  return homes[0]?.index ?? null;
 }
 
 /** Whether the Active's best attack this turn takes fewer Prizes or does less without this Energy of its. */

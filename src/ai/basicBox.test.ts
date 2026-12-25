@@ -356,15 +356,44 @@ describe('Basic Box bot', () => {
     expect(turn(state).players.player.discard.length).toBeGreaterThan(0);
   });
 
-  it('gives Latias ex no Energy, not even for a Knock Out (the user)', () => {
-    let state = board(['Psychic Energy']);
-    state = withActive(state, 'bot', mon('Latias ex', [id('Psychic Energy'), id('Water Energy')]));
-    state = withBench(state, 'bot', [mon(TEAL)]);
-    state = withActive(state, 'player', mon('Fezandipiti ex'));
-    state.players.player.active!.damageCounters = 1;
-    const { active, bench } = turn(state).players.bot;
-    const latias = [active!, ...bench].find((p) => p.card.name === 'Latias ex');
-    expect(latias!.energyCards).toHaveLength(2);
+  it('benches Meowth ex late in the game too, for the Supporter it finds (the user)', () => {
+    let state = board(['Meowth ex']);
+    state = withActive(state, 'bot', mon('Passimian'));
+    state = withBench(state, 'bot', [mon('Passimian')]);
+    state = withActive(
+      state,
+      'player',
+      mon('Mega Lucario ex', [id('Fighting Energy'), id('Fighting Energy')]),
+    );
+    state.players.bot.deck.push(id('Cyrano'));
+    state.players.bot.prizes = state.players.bot.prizes.slice(0, 5);
+    state.players.player.prizes = state.players.player.prizes.slice(0, 2);
+    expect(turn(state).players.bot.bench.map((p) => p.card.name)).toContain('Meowth ex');
+  });
+
+  it('gives Latias ex Energy only for an attack that wins the game (the user)', () => {
+    for (const [prizes, energy] of [
+      [6, 2],
+      [3, 2],
+      [2, 3],
+    ]) {
+      let state = board(['Psychic Energy']);
+      state = withActive(
+        state,
+        'bot',
+        mon('Latias ex', [id('Psychic Energy'), id('Water Energy')]),
+      );
+      state = withBench(state, 'bot', [mon(TEAL)]);
+      state = withActive(state, 'player', mon('Fezandipiti ex'));
+      state = withBench(state, 'player', [mon('Riolu')]);
+      state.players.bot.prizes = state.players.bot.prizes.slice(0, prizes);
+      state.players.player.active!.damageCounters = 1;
+      const after = turn(state);
+      const { active, bench } = after.players.bot;
+      const latias = [active!, ...bench].find((p) => p.card.name === 'Latias ex');
+      expect(latias!.energyCards).toHaveLength(energy);
+      expect(after.phase === 'game-over').toBe(prizes === 2);
+    }
   });
 
   it('keeps Cyrano that would find nothing to put into play', () => {

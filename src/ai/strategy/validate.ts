@@ -121,6 +121,7 @@ export function deckProblems(strategy: DeckStrategy, deckCards: Iterable<string>
   card(scope, strategy.attackers?.main, 'attackers.main');
   card(scope, strategy.attackers?.secondary, 'attackers.secondary');
   card(scope, strategy.liabilities, 'liabilities');
+  card(scope, strategy.neverHeldBack, 'neverHeldBack');
   card(scope, strategy.swapWhenDamaged, 'swapWhenDamaged');
   card(scope, strategy.opening, 'opening');
   card(scope, strategy.searcher && [strategy.searcher.card, strategy.searcher.until], 'searcher');

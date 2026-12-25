@@ -502,6 +502,11 @@ export interface DeckStrategy {
    * not (becoming) an attacker, and 2 or more Prizes or 80 HP or less. An empty list means none.
    */
   liabilities?: CardName[];
+  /**
+   * Liabilities the deck runs on: benched for their Ability late in the game as early on, whatever Prizes they give up
+   * (Meowth ex in Basic Box, most of which gives up 2 anyway). Still a liability for who is promoted or gets Energy.
+   */
+  neverHeldBack?: CardName[];
   /** Attackers to get out of the way once badly damaged, when a healthy copy can take over. */
   swapWhenDamaged?: CardName[];
   /** "Don't bother with a third": no more of these are set up once this many are or have been Knocked Out. */

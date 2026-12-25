@@ -75,3 +75,4 @@ Later fixes, each too small to measure alone:
 - Lucian as a dead-hand fix counts 2 cards besides itself.
 - A cheaper attacker (Fan Rotom) that already Knocks Out stays; Lopunny's preference is between Megas.
 - Run Away Draw outside the pivot needs 3 Pokémon in play, so one never stands alone.
+- Air Balloon goes on the Active before a pivot that would pay Energy to retreat (`lopunny-balloon-before-pivot`, 2026-12-25).

@@ -157,6 +157,7 @@ const winsByCounters = (state: GameState, me: PlayerId, card: CardDef): boolean 
 const mayExpose = (state: GameState, me: PlayerId, plan: DeckStrategy, card: CardDef): boolean =>
   !isLateGame(state) ||
   !isLiability(plan, card) ||
+  !!plan.neverHeldBack?.includes(card.name) ||
   // A deck that sets up all game (`keepBenching`) still benches these late while the opponent is far enough from
   // their last Prizes (`keepBenchingLate`), unless that loses the game.
   (!!plan.keepBenching?.includes(card.name) &&

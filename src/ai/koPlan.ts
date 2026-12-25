@@ -137,9 +137,31 @@ function strays(state: GameState, me: PlayerId, plan: DeckStrategy | null, targe
 /** A Pokemon that a `switchForKnockOut` deck gives no Energy (`noEnergy`, Latias ex): no line charges it either. */
 function unfed(state: GameState, me: PlayerId, plan: DeckStrategy | null, target: Target): boolean {
   if (!plan?.switchForKnockOut) return false;
+  // (The user, 2026-12-25: only for the win. `chargesUnfed` drops the other lines.)
+  if (canWinNow(state, me)) return false;
   const { active, bench } = state.players[me];
   const pokemon = target === 'active' ? active : bench[target];
   return !!pokemon && !!plan.noEnergy?.includes(pokemon.card.name);
+}
+
+/** The deck benches Meowth ex late in the game too (`neverHeldBack`). */
+const meowthFreely = (plan: DeckStrategy | null): boolean => !!plan?.neverHeldBack?.includes('Meowth ex');
+
+/** One attack may end the game: a Knock Out takes the last Prizes, or leaves the opponent no Pokemon. */
+const canWinNow = (state: GameState, me: PlayerId): boolean =>
+  state.players[me].prizes.length <= 3 || state.players[other(me)].bench.length === 0;
+
+/** The moves from `from` to `to` put Energy on a Pokemon that a `switchForKnockOut` deck gives none (Latias ex). */
+function chargesUnfed(from: GameState, to: GameState, me: PlayerId, plan: DeckStrategy | null): boolean {
+  if (!plan?.switchForKnockOut || !plan.noEnergy) return false;
+  const count = (state: GameState) => {
+    const { active, bench } = state.players[me];
+    return [active, ...bench].reduce(
+      (sum, p) => sum + (p && plan.noEnergy!.includes(p.card.name) ? p.energyCards.length : 0),
+      0,
+    );
+  };
+  return count(to) > count(from);
 }
 
 /**
@@ -2366,7 +2388,8 @@ export function hitLine(state: GameState, me: PlayerId): Action[] | null {
   let found: { steps: Action[]; damage: number; cost: number; risk: number } | null = null;
   for (const position of positions(at, me, false)) {
     if ((position.benched && !position.helper) || position.steps.length === 0) continue;
-    if (position.fetcher && isLateGame(state)) continue;
+    if (position.fetcher && isLateGame(state) && !meowthFreely(plan)) continue;
+    if (chargesUnfed(state, position.state, me, plan)) continue;
     const front = position.state.players[me].active;
     if (front?.instanceId !== before?.instanceId && loses(front) && !loses(before)) continue;
     const does = damage(position.state);
@@ -2600,8 +2623,9 @@ function search(
       for (const { slot, prizes, wins } of results) {
         if (prizes === 0) continue;
         if (!wins && at.benched && prizes < minBenchedPrizes) continue;
-        // (Meowth ex for Crispin is worth 2 Prizes or more late too: vs Mega Lucario ex the turn passed instead.)
-        if (!wins && at.fetcher && isLateGame(state) && !(at.helper && prizes >= 2)) continue;
+        if (!wins && chargesUnfed(state, at.state, me, plan)) continue;
+        // (Late, Meowth ex is only for the win, unless the deck runs on it: `neverHeldBack`.)
+        if (!wins && at.fetcher && isLateGame(state) && !meowthFreely(plan)) continue;
         if (!wins && (exposes(at.state) || misplaces(at.steps))) continue;
         // (A boost that took the turn's Supporter (Kieran) leaves no Boss's Orders: Cynthia's Garchomp game 284
         // turn 11 played Boss's Orders for Gravity Mountain + Kieran, then couldn't play Kieran.)
@@ -2677,7 +2701,7 @@ function search(
       line.ease < OFF_ROUTE &&
       line.source !== 'meowth';
     const worth = line.wins || (line.prizes >= 2 && line.prizes > plain) || sameButEasier || denies;
-    if (!worth || (line.source === 'meowth' && late && !line.wins)) continue;
+    if (!worth || (line.source === 'meowth' && late && !line.wins && !meowthFreely(plan))) continue;
     // (A denial replaces the line on the Active for the same Prizes, whatever the Prize map says.)
     if (better(line, found, plan?.weighsReply) || (denies && !!found && found.gust === null && !found.wins)) {
       // (Set in place: a spread would read the lazy `ease`.)

@@ -155,6 +155,9 @@ const stuck: Condition = {
     { not: watchtower },
   ],
 };
+const danceToClefairy: Condition = {
+  all: [{ count: TEAL, in: 'play' }, { count: CLEFAIRY, in: 'play' }],
+};
 /** Watchtower switches off Run Errand, Last-Ditch Catch and Excited Dive: Chien-Pao's Snow Sink discards it. */
 const sinkTower: Condition = {
   all: [
@@ -189,7 +192,8 @@ const opening: DeckStrategy = {
     main: [KANG, 'Talonflame ex'],
     secondary: [BOLT, CLEFAIRY, WELLSPRING, 'Passimian'],
   },
-  // The user (2026-12-25): Latias ex is never the 2-Prize attacker, Clefairy is better for that. It is there for Skyliner.
+  // The user (2026-12-25): Latias ex is never the 2-Prize attacker, Clefairy is better for that. It is there for Skyliner, and
+  // gets Energy only for an attack that wins the game (`chargesUnfed`).
   noEnergy: ['Latias ex'],
   buildMainFirst: true,
   // (Entries don't rank against each other, so their conditions keep them apart.)
@@ -255,6 +259,8 @@ const opening: DeckStrategy = {
   manualAttach: { first: 'Grass Energy', spare: [KANG, TEAL, CLEFAIRY] },
   // The user: Teal Mask (3 Grass for little) isn't built up, and isn't a liability for that.
   liabilities: ['Meowth ex', 'Fezandipiti ex'],
+  // The user (2026-12-25): Meowth ex is a core engine piece here, never held back: most of the deck gives up 2 Prizes.
+  neverHeldBack: ['Meowth ex'],
   // The user: Night Stretcher recovers the matchup's attacker, or key Energy.
   recover: [
     { card: BOLT, when: boltMatchup },
@@ -360,7 +366,8 @@ const opening: DeckStrategy = {
       { card: 'Area Zero Underdepths', when: { not: stuck } },
       // Ultra Ball gives up other cards before Crispin and Energy Switch (self-play vs N Zoroark: +1.0 +-1.7).
       { card: 'Crispin' },
-      { card: 'Energy Switch', when: { not: stuck } },
+      // (Teal Dance's Grass goes on to Clefairy with it: vs Mega Lucario game 6 of the checks on every deck, turn 3.)
+      { card: 'Energy Switch', when: { any: [{ not: stuck }, danceToClefairy] } },
     ],
     discard: [
       { card: 'Talonflame ex', when: { turn: { min: 3 } } },
