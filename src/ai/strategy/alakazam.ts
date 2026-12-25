@@ -24,10 +24,10 @@ const weakToClefairy: Condition = {
   }),
 };
 /**
- * No Genesect of theirs, whose ACE Nullifier stops our ACE SPEC: Hilda fetched Enriching Energy in front of one, and it
- * stayed in hand (vs Mega Lucario seed 220003, turn 4).
+ * No Genesect of theirs with a Tool, whose ACE Nullifier stops our ACE SPEC: Hilda fetched Enriching Energy in front of one,
+ * and it stayed in hand (vs Mega Lucario seed 220003, turn 4).
  */
-const noAceNullifier: Condition = { count: 'Genesect', in: 'play', of: 'opponent', max: 0 };
+const noAceNullifier: Condition = { aceSpecBlocked: false };
 /** Abra lines in play (Abra, Kadabra, Alakazam). */
 const abraLine = ['Abra', 'Kadabra', 'Alakazam'];
 /** Enough Abra are out: 3, or fewer when the deck has no more to make 3. */

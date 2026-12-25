@@ -180,3 +180,37 @@ Every idea. "Won / lost": the same 200 games (40 per opponent, seeds 50000+) wit
 - Other decks: every change is behind `handAttack`, which only this deck has. 40 games each of Mega Lucario against Mega
   Excadrill, Mega Sharpedo against Rocket's Honchkrow and N Zoroark against Dhelmise came out identical.
 - Puzzles: `alk-blocked-gust`, `alk-no-step-aside-from-knock-out`, `alk-no-trading-places`, `alk-promote-ready-alakazam`.
+
+## Misplay review (2026-12-25)
+
+32 games (seed 220000, 8 each: Mega Lucario, Dragapult, Starmie Froslass, Mega Excadrill), all read, all replayed after the fixes with
+the changed turns read. Look-ahead off. Win rate not measured: these are clear mistakes. (The same games were won before and after.)
+Every puzzle fails on 310b674. Playouts are 100 games of the turn, new play against old.
+
+| Misplay | Fix | Puzzle or check | Kept |
+|---|---|---|---|
+| Basics benched under Risky Ruins (2 damage counters each) with Battle Cage in hand (11 Pokémon in 32 games) | plan: Battle Cage goes first against Risky Ruins | `alk-cage-before-basics`; the check `ruinedBench` went from 11 to 0 | yes |
+| Dawn or Hilda played with nothing to take (6) | `emptySearch` in `bot.ts`, only for these two | `alk-no-empty-dawn`, check `emptySupporter` | yes |
+| Fezandipiti ex benched next to a lone Active although Dawn in hand finds an Abra or Dunsparce | `basicToBench` | `alk-dawn-before-fezandipiti` | yes |
+| After Run Away Draw a Kadabra or Alakazam came up, then the turn's Energy paid its retreat to a Dunsparce that could have come up at once (2) | `handPromotion` promotes the pivot when nobody attacks this turn. Playouts 71 to 58, 80 to 59 | `alk-promote-the-pivot`, check `promotedThenPaid` | yes |
+| ... also with a Kadabra whose Alakazam a search in hand finds this turn | | the attack was gone: now an exception, `alk-promote-kadabra-with-hilda` | no |
+| Run Away Draw with a Dunsparce still in hand and none on the Bench, so no pivot could come up | `pivotToBench` | `alk-dunsparce-before-the-draw` | yes |
+| The retreat into shelter before the turn's draws and searches, which then found the Knock Out or a better use of the Energy | `shelter` is the last thing before the turn's Energy | `alk-shelter-last` | yes |
+| Sacred Ash for a lone Active: it fills the deck, not the Bench | the "stranded" shortcut in `situation.ts` only for cards that go into the hand, or with no Basic left in the deck, every deck | `alk-no-ash-for-a-lone-active` | yes |
+| Hilda took Enriching Energy under ACE Nullifier, where it can't be attached | plan condition `aceSpecBlocked` (their Genesect with a Tool) | `alk-hilda-under-ace-nullifier` | yes |
+| ... for any Genesect in play | | without a Tool it blocks nothing, and Hilda missed Enriching Energy | no |
+
+Suspects played out and dropped (points of win rate for the other play):
+
+| Suspect | Result | Kept |
+|---|---|---|
+| Don't spend the turn's Energy on an Active Kadabra only to retreat to Dunsparce | ending the turn -5 ± 9, Energy on Abra -3 ± 9 | no: level |
+| Boss's Orders for 2 Prizes while still setting up | +2.5 ± 4.4, -12 ± 7, +4 ± 4, 0 | no: "only once set up" stays |
+| Run Away Draw to bring up a ready Dudunsparce ex for a Knock Out | -18 ± 5.5, 0 | no: also flat before |
+| Run Away Draw before Dawn at the last Prize | -28 ± 8 | no |
+| Energy on a Benched Alakazam while Dudunsparce ex attacks | -12 ± 6 | no |
+| Hilda takes [P] for an uncharged Active Alakazam instead of Enriching Energy | 44 to 56 | no: the owner's Enriching rule stays |
+
+Harmless: an Active Dunsparce not evolved under Team Rocket's Watchtower, and Boss's Orders for a big Pokémon when 1 Prize wins.
+Not tested: Wondrous Patch on Clefairy ex before Run Away Draw (Mega Lucario game 1, turn 14). The turns that need the owner's judgement
+are in the review's list for the owner.

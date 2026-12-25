@@ -231,6 +231,8 @@ export type Condition =
   | { handShortOfKnockOut: boolean }
   /** The opponent's Active prevents the effects of attacks (Mist Energy, Repelling Veil): the `handAttack` does nothing to it. */
   | { handAttackBlocked: boolean }
+  /** Their Genesect with a Tool (ACE Nullifier) stops the bot's ACE SPEC cards. */
+  | { aceSpecBlocked: boolean }
   /** The opponent has a Pokemon whose attack damages Benched Pokemon without a Rule Box (see `matchup.ts`). */
   | { benchSnipers: boolean }
   /** Torrential Pump would Knock Out their Active and a Benched Pokemon (see `box.ts`). */

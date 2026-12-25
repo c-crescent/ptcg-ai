@@ -76,7 +76,7 @@ export const KINDS = {
   },
   emptySupporter: {
     weight: 2,
-    about: 'played a Supporter that searches the deck and took nothing',
+    about: 'played a Supporter that searches the deck and took nothing (not one the deck wants in its discard pile, nor with a Stadium used that turn, like Team Rocket\'s Factory)',
   },
   passWithAttack: { weight: 1, about: 'ended the turn with an attack available' },
   wornAttacker: {
@@ -1165,10 +1165,15 @@ export function scanGame(
         });
       chosen = null;
     }
+    // (Team Rocket's Factory draws after a Team Rocket's Supporter, empty or not: Proton is played for that.)
+    if (mine && action.type === 'UseStadium') swapped = swapped.filter((x) => x.kind !== 'emptySupporter');
     if (mine && action.type === 'ResolveSearch' && action.picks.length === 0) {
       const played = moves[m - 1];
       const source =
-        played?.type === 'UseTrainer' && CARD_DB[played.cardId].subtypes?.includes('Supporter')
+        played?.type === 'UseTrainer' &&
+        CARD_DB[played.cardId].subtypes?.includes('Supporter') &&
+        // (Ethan's Adventure counts for Buddy Blast in the discard pile.)
+        !paidOnPurpose(before, p, played.cardId)
           ? CARD_DB[played.cardId].name
           : undefined;
       if (source && before.pendingSearch?.destination === 'hand')

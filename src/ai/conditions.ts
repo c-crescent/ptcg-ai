@@ -29,7 +29,7 @@ import {
   disarms,
   opponentAceSpecUsed,
 } from './matchup';
-import { isTera } from '../engine/passives';
+import { aceSpecLocked, isTera } from '../engine/passives';
 import { isBasicPokemon } from '../engine/helpers';
 import { couldKnockOut, savedByHealing, threatTo } from './threat';
 import { remainingHp } from '../engine/damage';
@@ -135,6 +135,7 @@ export const SUPPORTED = [
   'disarms',
   'handShortOfKnockOut',
   'handAttackBlocked',
+  'aceSpecBlocked',
   'abilityReady',
   'healWouldSave',
   'threatened',
@@ -370,6 +371,7 @@ export function holds(
   if ('handShortOfKnockOut' in when) return handShort(state, me, plan) === when.handShortOfKnockOut;
   if ('handAttackBlocked' in when)
     return handAttackBlocked(state, me, plan) === when.handAttackBlocked;
+  if ('aceSpecBlocked' in when) return aceSpecLocked(state, me) === when.aceSpecBlocked;
   if ('attackTakes' in when) {
     // The Prizes the Active's best attack takes now, with the Energy already attached (nothing from the hand).
     const prizes = Math.max(
