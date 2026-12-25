@@ -48,7 +48,7 @@ import {
   keySwapAllowed,
 } from './keyAttack';
 import { attackOutcome } from './outcome';
-import { keptForStack, switchUnstick } from './seek';
+import { blindSeekUp, keptForStack, switchUnstick } from './seek';
 import { ATTACK_EFFECTS, estimateAttackDamage } from '../engine/effects';
 import {
   movableCounters,
@@ -244,8 +244,9 @@ export function wantedSwap(
             ? attackerRank(plan, pokemon.card.name)! + 0.5
             : 2,
     }))
-    .filter(({ pokemon, rank }) => {
+    .filter(({ index, pokemon, rank }) => {
       if (isExposed(state, me, plan, pokemon)) return false;
+      if (blindSeekUp(state, me, index)) return false;
       if (!keySwapAllowed(state, me, plan, pokemon)) return false;
       if (
         active.card.name === plan.earlyLead?.card &&
@@ -441,7 +442,7 @@ export function drawerSlot(
   };
   const mayAttack =
     !(plan.drawerPays && state.turnNumber === 1) &&
-    [active, ...bench].map(asAttacker).some(
+    [active, ...bench.filter((_, slot) => !blindSeekUp(state, me, slot))].map(asAttacker).some(
       (pokemon) =>
         attackerRank(plan, pokemon.card.name) !== null &&
         (pokemon.card.attacks ?? []).some((attack) =>
@@ -650,6 +651,28 @@ function freeingTool(state: GameState, me: PlayerId, plan: DeckStrategy): Action
   return cardId ? { type: 'AttachTool', player: me, cardId, target: 'active' } : null;
 }
 
+/** This Energy is the last one the main attacker that evolves from this Pokemon (one still in the hand or deck) needs. */
+export function readiesEvolution(
+  state: GameState,
+  me: PlayerId,
+  plan: DeckStrategy,
+  pokemon: PokemonInPlay,
+  cardId: string,
+): boolean {
+  if (attackerRank(plan, pokemon.card.name) !== null) return false;
+  const { hand, deck } = state.players[me];
+  const evolution = [...hand, ...deck].find(
+    (id) =>
+      CARD_DB[id].evolvesFrom === pokemon.card.name && attackerRank(plan, CARD_DB[id].name) === 0,
+  );
+  if (!evolution) return false;
+  const evolved = { ...pokemon, card: CARD_DB[evolution] };
+  return (
+    !hasEnergyToAttack(state, evolved) &&
+    hasEnergyToAttack(state, { ...evolved, energyCards: [...evolved.energyCards, cardId] })
+  );
+}
+
 /**
  * An Energy from hand onto the first Pokemon the plan's attach rules name, for a Pokemon that uses its Energy for
  * something other than attacking (Munkidori's Adrena-Brain wants a Darkness Energy). `upTo` is the most Energy
@@ -664,6 +687,9 @@ export function energyByRule(state: GameState, me: PlayerId, plan: DeckStrategy)
       if (CARD_DB[cardId].supertype !== 'Energy') continue;
       if (rule.card && !matches(plan, rule.card, cardId)) continue;
       let first: Action | null = null;
+      let ready: Action | null = null;
+      let evolving: Action | null = null;
+      let mainReady = false;
       for (const [index, pokemon] of spots.entries()) {
         if (!pokemon || !matches(plan, rule.to, pokemon.card.id)) continue;
         if (rule.spot && (index === 0) !== (rule.spot === 'active')) continue;
@@ -679,10 +705,17 @@ export function energyByRule(state: GameState, me: PlayerId, plan: DeckStrategy)
         // Of the Pokemon the rule names, one this Energy readies comes before one it leaves short (zb-s0 game 9, turn 6:
         // the Active Zoroark ex went to 1 of 2 Energy beside a Benched one with 1, and neither could attack).
         const action: Action = { type: 'AttachEnergy', player: me, cardId, target };
-        if (firstAttack()) return action;
+        if (firstAttack()) {
+          ready ??= action;
+          mainReady ||= attackerRank(plan, pokemon.card.name) === 0;
+        } else if (readiesEvolution(state, me, plan, pokemon, cardId)) evolving ??= action;
         first ??= action;
       }
-      if (first) return first;
+      // One it readies for the attacker it evolves into comes before one that only gets its own attack: a second Slowpoke
+      // went to 1 Energy next to one that already had 1, and neither could Seek Inspiration once evolved (Slowking vs
+      // Dhelmise, turn 3). Not before a main attacker it readies.
+      const best = (mainReady ? ready : evolving) ?? ready ?? first;
+      if (best) return best;
     }
   }
   return null;
@@ -1218,15 +1251,18 @@ export function planPicks(
       for (const rule of plan.attach ?? []) {
         if (rule.spot === 'active' || (rule.card && !matches(plan, rule.card, psychic))) continue;
         if (!holds(state, me, plan, rule.when)) continue;
-        const index = choice.options.findIndex((option) => {
-          if (option.kind !== 'pokemon' || typeof option.slot !== 'number') return false;
+        const open = choice.options.flatMap((option, index) => {
+          if (option.kind !== 'pokemon' || typeof option.slot !== 'number') return [];
           const pokemon = state.players[me].bench[option.slot];
-          return (
-            matches(plan, rule.to, pokemon.card.id) &&
+          return matches(plan, rule.to, pokemon.card.id) &&
             (rule.upTo === undefined || pokemon.energyCards.length < rule.upTo)
-          );
+            ? [{ index, pokemon }]
+            : [];
         });
-        if (index >= 0) return [index];
+        // (The one it readies first, as in `energyByRule`.)
+        const fits =
+          open.find(({ pokemon }) => readiesEvolution(state, me, plan, pokemon, psychic)) ?? open[0];
+        if (fits) return [fits.index];
       }
     }
   }

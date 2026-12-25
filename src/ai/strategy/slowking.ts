@@ -262,6 +262,10 @@ export const slowking: DeckStrategy = {
     { card: 'Psychic Energy', to: 'Slowpoke', spot: 'bench', upTo: 2 },
     { card: 'Psychic Energy', to: 'Slowpoke', upTo: 2 },
     // The user: Powerglass on the Active Slowking, to refill after Trifrost or Thunder Raid.
+    // Boomerang with nothing better: the line's second Energy, not a third onto a Slowpoke that has its 2 next to a bare
+    // one (rt-luc game 6, turn 5).
+    { card: 'Boomerang Energy', to: SLOWKING, upTo: 2 },
+    { card: 'Boomerang Energy', to: 'Slowpoke', upTo: 2 },
     { card: 'Powerglass', to: SLOWKING, spot: 'active', upTo: 1 },
   ],
   uses: [

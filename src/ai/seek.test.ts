@@ -1,3 +1,4 @@
+import { ethansTyphlosion } from './strategy/ethansTyphlosion';
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { CARD_DB, CARD_LIST } from '../cards/data';
@@ -16,6 +17,8 @@ import {
 import type { CardDef, GameState } from '../engine/types';
 import { chooseAction, chooseSetupAction } from './bot';
 import { copyTargetPicks, glassFirst, idleSurfer, keptForStack, switchUnstick } from './seek';
+import { energyByRule } from './moves';
+import { planFor } from './plan';
 import { seekLine } from './seekLine';
 import { threatTo, threatNextTurn } from './threat';
 
@@ -62,6 +65,37 @@ function movesToAttack(state: GameState): { moves: Action[]; state: GameState } 
   }
   return { moves, state };
 }
+
+describe('Slowking gets a second Energy onto one Slowpoke before a first onto another', () => {
+  it('the bare Slowpoke listed first waits', () => {
+    const telepathic = named('Telepathic Psychic Energy').id;
+    const target = (hand: string, charged: string[]) => {
+      const poke = CARD_DB['SCR-57'];
+      const state = withBench(withActive(game([hand]), 'bot', makeMon(named('Latias ex'))), 'bot', [
+        makeMon(poke),
+        makeMon(poke, { energyCards: charged }),
+      ]);
+      state.turnFlags.energyAttached = false;
+      state.players.bot.deck.push(cardNamed('Slowking', 'Seek Inspiration').id);
+      const action = energyByRule(state, 'bot', planFor(state, 'bot')!);
+      return action?.type === 'AttachEnergy' ? action.target : null;
+    };
+    expect(target(psychic, [telepathic])).toBe(1);
+    // With 2 already on it, the bare one gets the next, a Boomerang Energy too.
+    expect(target(named('Boomerang Energy').id, [telepathic, psychic])).toBe(0);
+  });
+
+  it("a finished attacker still comes before the Quilava next to it (Ethan's Typhlosion game 12, turn 5)", () => {
+    const fire = named('Fire Energy').id;
+    const state = withBench(withActive(game([fire]), 'bot', makeMon(named('Latias ex'))), 'bot', [
+      makeMon(named("Ethan's Typhlosion")),
+      makeMon(named("Ethan's Quilava")),
+    ]);
+    state.turnFlags.energyAttached = false;
+    state.players.bot.deck.push(named("Ethan's Typhlosion").id);
+    expect(energyByRule(state, 'bot', ethansTyphlosion)).toMatchObject({ type: 'AttachEnergy', target: 0 });
+  });
+});
 
 describe('Slowking stacks the top card for Seek Inspiration', () => {
   it('puts Kyurem on top with Academy at Night, then copies it', () => {

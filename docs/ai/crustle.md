@@ -84,3 +84,5 @@ in the standings.
   turns; more than half of the losses to Festival Lead and Honchkrow are from having no Pokémon left in play.
 - Mega Lopunny's Spiky Hopper ignores the Ability, and Mega Froslass ex Knocks Out a benched Kangaskhan through Boss's Orders.
 - Not measured with the reply look-ahead that live games use.
+- Run Errand is used before a Lillie's Determination already in hand, which shuffles its 2 cards away (check `drawShuffled`, 3 in 20
+  games, 2026-12-25). The shared fix doesn't reach the deck's own turn code (`wall.ts`).

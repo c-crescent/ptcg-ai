@@ -11,7 +11,9 @@ import { estimateAttackDamage } from '../../engine/effects';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { actingPlayer, greedyAction } from '../bot';
 import { matches } from '../conditions';
+import { drawsOnly } from '../abilityKind';
 import { idleEnergy } from '../idleEnergy';
+import { readiesEvolution } from '../moves';
 import { planFor } from '../plan';
 import { purposesOf, usableAttacks } from '../situation';
 import { threatNextTurn } from '../threat';
@@ -83,6 +85,16 @@ export const KINDS = {
     about:
       'attached a Basic Energy, from the hand or from the deck by a card, that did nothing for the Pokemon it went on',
   },
+  drawShuffled: {
+    weight: 2,
+    about:
+      'drew with an Ability that does nothing else, then shuffled every card it drew back with a draw Supporter that was already in hand',
+  },
+  splitEnergy: {
+    weight: 2,
+    about:
+      "the turn's Energy left a Pokemon short of its evolution's attack, with a copy of it in play that it would have made ready",
+  },
   noAttachment: { weight: 1, about: 'ended the turn with no Energy attached while one could be' },
   supporterLeft: {
     weight: 1,
@@ -132,6 +144,16 @@ function attackOptions(state: GameState, me: PlayerId) {
     if (result) out.push({ name: attack.name, ...result });
   });
   return out;
+}
+
+/** Every one of these cards is still there (copies counted). */
+function hasAll(hand: string[], cards: string[]): boolean {
+  const left = hand.slice();
+  return cards.every((id) => {
+    const at = left.indexOf(id);
+    if (at >= 0) left.splice(at, 1);
+    return at >= 0;
+  });
 }
 
 /** The board with this Benched Pokemon as the Active, and the Active in its place. */
@@ -279,6 +301,8 @@ export function scanGame(
   };
   let benchedNow: string[] = [];
   let broughtUp: string | null = null;
+  // What free Abilities drew this turn with a hand-shuffling Supporter already held (see `drawShuffled`).
+  let drawn: { move: number; name: string; cards: string[]; held: string[] }[] = [];
   // The Knock Out by moved counters seen this turn: the first move it was there at.
   let energised: string | null = null; // the Pokemon the turn's Energy went on
   let mover: {
@@ -342,6 +366,7 @@ export function scanGame(
       paid = [];
       benchedNow = [];
       broughtUp = null;
+      drawn = [];
       settleMover();
       settleIdles(null);
       energised = null;
@@ -511,8 +536,32 @@ export function scanGame(
         )?.instanceId,
         ignition: CARD_DB[action.cardId].name === 'Ignition Energy',
       });
-    if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('shuffleDraw'))
+    if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('shuffleDraw')) {
       takenBack = takenBack.filter((found) => found.boxItem);
+      for (const draw of drawn)
+        if (draw.held.includes(action.cardId) && hasAll(state.players[p].hand, draw.cards))
+          flag('drawShuffled', draw.move, p, `${draw.name}, then ${CARD_DB[action.cardId].name}`);
+      drawn = [];
+    }
+    if (mine && action.type === 'AttachEnergy') {
+      const { active, bench } = state.players[p];
+      const onto = action.target === 'active' ? active : bench[action.target];
+      const plan = planFor(state, p);
+      const readies = (x: PokemonInPlay) => !!plan && readiesEvolution(state, p, plan, x, action.cardId);
+      if (
+        onto &&
+        !readies(onto) &&
+        [active, ...bench].some(
+          (x, i) =>
+            !!x &&
+            x !== onto &&
+            x.card.name === onto.card.name &&
+            readies(x) &&
+            canAttachEnergy(state, p, action.cardId, i === 0 ? 'active' : i - 1),
+        )
+      )
+        flag('splitEnergy', m, p, actionText(state, action));
+    }
     if (mine && action.type === 'UseTrainer' && purposesOf(action.cardId).includes('gust'))
       gust ??= {
         at: { player: p, move: m, turnStart, turn: state.turnNumber },
@@ -603,6 +652,23 @@ export function scanGame(
         `move ${m} (${actionText(state, action)}) is rejected: the engine has changed`,
       );
     state = next;
+
+    if (mine && action.type === 'UseAbility') {
+      const was = before.players[p];
+      const user = action.target === 'active' ? was.active : was.bench[action.target];
+      const ability = user?.card.abilities?.[action.abilityIndex];
+      const cards = state.players[p].hand.slice();
+      const lost = was.hand.some((id) => {
+        const at = cards.indexOf(id);
+        if (at >= 0) cards.splice(at, 1);
+        return at < 0;
+      });
+      const held = was.hand.filter(
+        (id) => purposesOf(id).includes('shuffleDraw') && canPlayTrainer(before, p, id),
+      );
+      if (ability && drawsOnly(ability) && !lost && cards.length && held.length)
+        drawn.push({ move: m, name: ability.name, cards, held });
+    }
 
     if (mine && action.type !== 'AttachEnergy' && action.type !== 'Attack') {
       // Energy attached by a card, an Ability or an attack, judged on the Pokemon as it was.
