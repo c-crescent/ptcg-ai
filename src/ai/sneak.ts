@@ -1143,8 +1143,15 @@ function* developments(board: Board, plan: Turn): Generator<{ rule: string; acti
   }
   const attach = spareEnergy(board);
   if (attach) yield move('Energy for the next attacker', attach);
+  // (The turn already brings a one-Prize body for the empty Bench: no Pokemon ex goes down in its place.)
+  const bodyPlanned =
+    side.bench.length === 0 &&
+    plan.steps.some(
+      (step) => step.type === 'PlayBasicToBench' && (CARD_DB[step.cardId].prizeValue ?? 1) === 1,
+    );
   for (const { id } of basics)
-    yield move('bench', { type: 'PlayBasicToBench', player: me, cardId: id });
+    if (!bodyPlanned || (CARD_DB[id].prizeValue ?? 1) === 1)
+      yield move('bench', { type: 'PlayBasicToBench', player: me, cardId: id });
 }
 
 /** What Night Stretcher would take back: never a Hide 'n' Sneak Pokemon the attacks still count on. */
