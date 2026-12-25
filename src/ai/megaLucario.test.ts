@@ -96,6 +96,28 @@ const attackName = (state: GameState) => {
     : action.type;
 };
 
+describe('Judge or Lillie\'s Determination', () => {
+  const played = (theirHand: number, theirDeck?: string, theirs = dummy(990)) => {
+    const state = game({ active: mon(LUCARIO, 2), bench: [mon(RIOLU)], hand: [LILLIE, JUDGE], theirs });
+    state.turnFlags.energyAttached = true;
+    if (theirDeck) state.deckNames!.player = theirDeck;
+    state.players.player.hand = Array(theirHand).fill(ENERGY);
+    const action = chooseAction(state, 'bot');
+    return action.type === 'UseTrainer' ? CARD_DB[action.cardId].name : action.type;
+  };
+
+  it('is Judge into 10 cards or more', () => {
+    expect(played(10)).toBe('Judge');
+    expect(played(9)).toBe("Lillie's Determination");
+  });
+
+  it("is Judge into 7 that an Alakazam's Powerful Hand counts", () => {
+    const alakazam = makeMon(cardNamed('Alakazam'));
+    expect(played(7, 'Alakazam Dudunsparce', alakazam)).toBe('Judge');
+    expect(played(6, 'Alakazam Dudunsparce', alakazam)).toBe("Lillie's Determination");
+  });
+});
+
 describe('setting up', () => {
   it('goes first, and starts Riolu with Mega Lucario in hand, Solrock with Lunatone', () => {
     const setup = (hand: string[]) => {

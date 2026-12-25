@@ -221,7 +221,7 @@ const LOADED_HAND = 7;
  * The opponent's hand attack (their plan's `handAttack`: Alakazam's Powerful Hand) is in play or a Stage away (Kadabra
  * in play), and their hand holds `LOADED_HAND` cards or more.
  */
-function handAttackLoaded(state: GameState, me: PlayerId): boolean {
+export function handAttackLoaded(state: GameState, me: PlayerId): boolean {
   const name = planFor(state, other(me))?.handAttack?.pokemon;
   if (!name) return false;
   const side = state.players[other(me)];

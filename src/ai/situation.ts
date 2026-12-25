@@ -9,7 +9,7 @@ import {
   canPlayTrainer,
   other,
 } from '../engine/actions';
-import { holds, matches } from './conditions';
+import { handAttackLoaded, holds, matches } from './conditions';
 import { savedByHealing } from './threat';
 import { unseenCards } from './knowledge';
 import { remainingHp } from '../engine/damage';
@@ -384,6 +384,36 @@ export function trainerPriority(
   cardId: string,
   inHand: boolean,
 ): number | null {
+  const priority = usualPriority(state, me, cardId, inHand);
+  if (priority === null || CARD_DB[cardId].name !== 'Judge') return priority;
+  // (With a lone Active the deeper dig for a Basic stays first.)
+  if (stranded(state, me)) return priority;
+  // Before every other Supporter when Powerful Hand counts their cards (`handAttackerFed` in general.ts tied with "Lillie's
+  // while setting up", and the order in the hand decided).
+  if (priority === PREFERRED && handAttackLoaded(state, me)) return PREFERRED - 0.05;
+  // Else just before Lillie's Determination, when that would be played.
+  if (state.players[other(me)].hand.length < HUGE_HAND) return priority;
+  const lillies = usualPriority(state, me, LILLIES, inHand);
+  return lillies === null ? priority : Math.min(priority, lillies - 0.05);
+}
+
+/** Where a card with a 'prefer' rule that holds ranks. */
+const PREFERRED = 0.9;
+
+/**
+ * Judge into a hand this big goes before Lillie's Determination: it takes 6 or more cards off the opponent, against the 2 to 4
+ * more that Lillie's draws. (The owner, 2026-12-25: Judge into a big hand should be a rule. From 6 cards on it is allowed, but
+ * first at 6 measured flat or worse: `basic-box-vs-mega-rayquaza.md`, `mega-sharpedo.md`.)
+ */
+const HUGE_HAND = 10;
+const LILLIES = CARD_LIST.find((card) => card.name === "Lillie's Determination")!.id;
+
+function usualPriority(
+  state: GameState,
+  me: PlayerId,
+  cardId: string,
+  inHand: boolean,
+): number | null {
   const player = state.players[me];
   const purposes = purposesOf(cardId);
   // Stranded (a lone Active, no Basic in hand): whatever may find a Basic comes first, whatever the rules say.
@@ -426,7 +456,7 @@ export function trainerPriority(
         (rule.use !== 'never' || !holds(state, me, all, rule.when)),
     )
   ) {
-    return 0.9;
+    return PREFERRED;
   }
   const rules = (all.uses ?? []).filter((rule) => matches(all, rule.card, cardId));
   for (const rule of rules) {
@@ -438,7 +468,7 @@ export function trainerPriority(
   }
   // 'prefer': ahead of the usual order (after a gust and a saving heal), while its condition holds. A deck's
   // own 'prefer' comes before a general 'fallback' for the same card.
-  if (rules.some((rule) => rule.use === 'prefer' && holds(state, me, all, rule.when))) return 0.9;
+  if (rules.some((rule) => rule.use === 'prefer' && holds(state, me, all, rule.when))) return PREFERRED;
   if (rules.some((rule) => rule.use === 'fallback' && holds(state, me, all, rule.when))) return 8;
   // A heal that saves an attacker comes before anything else.
   if (plan && purposes.includes('heal') && savedByHealing(state, me)) return 0.5;

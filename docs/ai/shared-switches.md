@@ -253,3 +253,15 @@ The learned eval's `activeSafe` feature uses `threatTo` and changes with it; the
 Open, from the check on 013c63d (N Zoroark vs Starmie Froslass seed 1003, turn 3): N Zoroark passes with Ultra Ball, N's PP Up and
 Janine's Secret Art in hand, because Cyrano goes first and takes no N's Zekrom. Ultra Ball for N's Zekrom would Knock Out the Active
 Munkidori. It used to find it only because `placedNext` counted Munkidori with nothing to move, so N's Zorua looked in danger.
+
+## Judge into a big hand (the owner, 2026-12-25)
+
+The owner: this should already be a rule. It was, but it tied. "Judge first when Powerful Hand counts their cards" (`handAttackLoaded`,
+7 or more) and "Lillie's Determination while setting up" ranked the same, so the order in the hand decided (Mega Lucario vs Alakazam
+Dudunsparce seed 150004, turn 7: Lillie's into 20 cards). Now in `trainerPriority`, for every deck with Judge. Win rate not measured.
+In 40 games of Mega Lucario (seed 150000, Alakazam Dudunsparce and N Zoroark) it changed 5, all against Alakazam and all read as right.
+
+| Change | Result | Kept |
+|---|---|---|
+| Against Alakazam with 7 or more cards in hand, Judge before every other Supporter | the tie above | yes, puzzle `lucario-judge-into-powerful-hand` |
+| Against any deck with 10 or more cards in hand, Judge just before Lillie's Determination, played or searched for. A deck's own `only` rule for Judge still holds (N Zoroark and Mega Sharpedo keep theirs) | wider than the rule it replaces, narrower than the "first at 6" rejected for Basic Box and Mega Sharpedo | yes, owner rule |
