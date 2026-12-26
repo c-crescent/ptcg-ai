@@ -2781,5 +2781,42 @@
     {"type":"UseAbility","player":"bot","target":0,"abilityIndex":0},
     {"type":"UseTrainer","player":"bot","cardId":"SVI-196"}
   ]
+},
+{
+  "id": "box-energy-pays-into-drawer",
+  "note": "Passimian is Active and alone: the Grass goes on it before Ultra Ball, to pay the retreat into the Mega Kangaskhan ex that draws 2",
+  "deck": "Basic Box",
+  "seed": 1017,
+  "decks": {
+    "player": "Basic Box",
+    "bot": "Mega Lucario"
+  },
+  "scope": "move",
+  "expect": {
+    "type": "AttachEnergy",
+    "card": "Grass Energy",
+    "to": "Passimian"
+  },
+  "added": "2026-12-26",
+  "source": "deck checks 11f41b0 game 17 move 17",
+  "moves": [
+    {"type":"ChooseFirst","player":"player","first":"bot"},
+    {"type":"ConfirmSetup","player":"player"},
+    {"type":"SetActive","player":"bot","cardId":"MEG-74"},
+    {"type":"ConfirmSetup","player":"bot"},
+    {"type":"UseTrainer","player":"bot","cardId":"TWM-163"},
+    {"type":"ResolveChoice","player":"bot","picks":[1,2,4]},
+    {"type":"ResolveSearch","player":"bot","picks":[0,10,33,17]},
+    {"type":"UseTrainer","player":"bot","cardId":"ASC-198"},
+    {"type":"ResolveSearch","player":"bot","picks":[1]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-75"},
+    {"type":"UseAbility","player":"bot","target":"active","abilityIndex":0},
+    {"type":"AttachTool","player":"bot","cardId":"BLK-79","target":0},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-72"},
+    {"type":"UseTrainer","player":"bot","cardId":"MEG-116"},
+    {"type":"ResolveSearch","player":"bot","picks":[10]},
+    {"type":"PlayBasicToBench","player":"bot","cardId":"MEG-76"},
+    {"type":"EndTurn","player":"bot"}
+  ]
 }
 ]

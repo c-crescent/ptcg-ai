@@ -5318,12 +5318,16 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // Nor, for a deck with big hits to set up, ahead of a paid search when it gives no attack and more Energy stays in hand: two
   // Ultra Balls found Latias ex and Talonflame ex after the Grass had gone on Mega Kangaskhan ex, and Crispin alone didn't
   // pay for Talon Hunt (Basic Box vs Mega Sharpedo seed 92005, turn 4).
-  // (Not when it saves an Energy from being discarded.)
+  // (Not when it saves an Energy from being discarded, nor when it can pay the Active's retreat into the drawer: Passimian
+  // stayed in front of the Mega Kangaskhan ex that Ultra Ball found, and its 2 cards weren't drawn. Basic Box vs Mega
+  // Lucario check game 17, turn 2.)
+  const paysDrawer = soon?.type === 'AttachEnergy' && soon.target === 'active' && active?.card.name !== plan?.drawer;
   const energies = (ids: string[]) => ids.filter((id) => CARD_DB[id].supertype === 'Energy').length;
   const beforeHit =
     !!soon &&
     soon.type === 'AttachEnergy' &&
     !!plan?.hitLine &&
+    !(plan.drawerPays && paysDrawer) &&
     !!next &&
     CARD_DB[next].name in DISCARD_COST &&
     !strongerAttack(state, me, soon.cardId) &&

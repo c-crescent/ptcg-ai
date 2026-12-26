@@ -153,6 +153,10 @@ went from 16 won to 15; every first turn that changed there was read, and none w
 | Talon Hunt took Wellspring Mask and Unfair Stamp on turn 3, and no Boss's Orders with one Prize left (vs Mega Venusaur game 7) | Search rules for Talon Hunt: Boss's Orders for the last 2 Prizes, Crispin and Energy Switch for the next attack | `box-talon-hunt-takes-boss` | yes |
 | Passimian as the main attacker against Crustle, benched early | Boss's Orders took it off the Bench and Kangaskhan lost its Energy: 0 of 8 won | | no |
 
+The check on every deck (380 games against Mega Lucario, 10 changed, all read): 3 better, 6 no different, 1 worse. The worse one is
+corrected: the Energy no longer waits for Ultra Ball when it can pay the Active's retreat into Mega Kangaskhan ex
+(`box-energy-pays-into-drawer`). The waiting Energy also reaches Hydrapple Meganium, Mega Rayquaza and Mega Sharpedo (`hitLine`).
+
 Looked at and left alone:
 
 - Night Stretcher for an Energy when the turn's attachment is open and none is in hand (vs Mega Lopunny game 5, turn 6): the same
