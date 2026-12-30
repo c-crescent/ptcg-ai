@@ -27,3 +27,6 @@ data/*.db-wal
 data/*.failures.json
 logs/*
 .tune
+
+# Python cache (skill scripts)
+__pycache__
