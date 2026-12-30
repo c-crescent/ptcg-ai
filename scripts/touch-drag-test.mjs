@@ -51,13 +51,22 @@ const count = () =>
     return { energy: p.active?.energyCards.length, hand: p.hand.length };
   });
 const before = await count();
-const from = await page.evaluate(() => {
-  const { CARD_DB } = window.__ptcg;
-  const slots = [...document.querySelectorAll('[data-hand-mode] [data-card]')];
-  const energy = slots.find((el) => /Energy/.test(el.getAttribute('data-name') || ''));
-  const r = energy.getBoundingClientRect();
-  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-});
+// The hand is a carousel, so the card may be off the screen: scroll it to the middle, then say where it is.
+const handCardCentre = async (cardId) => {
+  const card = page.locator(`[data-hand-mode] [data-card="${cardId}"]`).first();
+  await card.evaluate((el) => el.scrollIntoView({ inline: 'center', block: 'nearest' }));
+  await page.waitForTimeout(400);
+  return card.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+};
+const energyId = await page.evaluate(() =>
+  [...document.querySelectorAll('[data-hand-mode] [data-card]')]
+    .find((el) => /Energy/.test(el.getAttribute('data-name') || ''))
+    .getAttribute('data-card'),
+);
+const from = await handCardCentre(energyId);
 const to = await page.evaluate(() => {
   const r = document.querySelector('[data-active-spot="player"]').getBoundingClientRect();
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
@@ -103,12 +112,7 @@ if (trainer) {
   const seqOf = () =>
     page.evaluate(() => window.__ptcg.store.getState().state.lastPlayed?.seq ?? 0);
   const seqBefore = await seqOf();
-  const from2 = await page.evaluate((id) => {
-    const r = document
-      .querySelector(`[data-hand-mode] [data-card="${id}"]`)
-      .getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  }, trainer);
+  const from2 = await handCardCentre(trainer);
   const mid = { x: 180, y: 330 };
   await touch('touchStart', from2.x, from2.y);
   for (let i = 1; i <= steps; i += 1) {
