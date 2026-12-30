@@ -4,8 +4,19 @@ What's new in each version of the game. Newest changes are at the top.
 
 ## [Unreleased]
 
+### Changed
+
+- **Everything is easier to read.** Small and faint text is larger and brighter on every screen. In a Pokémon's popup, attacks and
+  Abilities you can't use right now are no longer dimmed, so you can read your opponent's cards as easily as your own.
+- **One look on every screen.** Headings, buttons, tabs, menus, lists and close buttons are now the same everywhere, the Tournament
+  screen included. The control you are on with the keyboard has a gold outline.
+
 ### Fixed
 
+- **Phones held sideways:** a Pokémon's popup shows its Abilities and attacks (they had no room), and End Turn fits its button.
+- **Attaching several Energy:** the prompt no longer runs off the top of the screen.
+- **Deck editor:** the card counter no longer covers Undo while you rename a deck.
+- **Log:** "Each player shuffled their hand" no longer reads "Each You".
 - **The bot playing Basic Box no longer stops to think.** With an Ultra Ball in hand it could take a minute over one move. It plays the
   same moves, now in a few seconds at most.
 - **Basic Box makes fewer silly moves.** It uses Passimian to get through Crustle, where its other attackers do no damage, keeps Cyrano

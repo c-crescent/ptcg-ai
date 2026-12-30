@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
-import { exportLogText, splitLogByTurn } from './historyLog';
+import { exportLogText, formatLogLine, splitLogByTurn } from './historyLog';
 
 const LOG = [
   'player won the coin flip.',
@@ -21,6 +21,15 @@ describe('history log', () => {
       [3, 'bot', 0],
     ]);
     expect(turns[2].lines[0].index).toBe(4);
+  });
+
+  it('reads as sentences', () => {
+    const text = (line: string) => formatLogLine(line).text;
+    expect(text('player drew 1 card(s) (Run Errand).')).toBe('You drew 1 card (Run Errand).');
+    expect(text('bot drew 3 card(s).')).toBe('Opponent drew 3 cards.');
+    expect(text('Each player shuffled their hand into their deck. player drew 5, the other 2.')).toBe(
+      'Each player shuffled their hand into their deck. You drew 5, the other 2.',
+    );
   });
 
   it('exports text with turn headers', () => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_COPIES, MAX_DECK_SIZE, useGameStore } from '../store/gameStore';
+import { CloseButton } from '../ui/CloseButton';
 import { checkDeckRules } from '../cards/deckRules';
 import { CARD_LIST, CARD_DB, damageLabel } from '../cards/data';
 import { cardImageUrl } from '../cards/images';
@@ -312,7 +313,7 @@ function CardTile({
           />
           {!centerBadge && (
             <div className="pointer-events-none absolute left-1 right-6 top-1.5 hidden rounded bg-black/55 px-1 py-0.5 backdrop-blur-sm group-hover:block">
-              <div className="line-clamp-2 text-[10px] font-semibold leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_6px_rgba(0,0,0,0.9)]">
+              <div className="line-clamp-2 text-[11px] font-semibold leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_6px_rgba(0,0,0,0.9)]">
                 <CardName name={card.name} />
               </div>
             </div>
@@ -322,10 +323,10 @@ function CardTile({
         <>
           <div className={`h-1 w-full ${barColor(card)}`} />
           <div className="p-1.5">
-            <div className="line-clamp-2 text-[10px] font-semibold leading-tight">
+            <div className="line-clamp-2 text-[11px] font-semibold leading-tight">
               <CardName name={card.name} />
             </div>
-            <div className="mt-0.5 flex items-center gap-1 text-[9px] text-slate-400">
+            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
               {card.supertype === 'Energy' && card.provides ? (
                 <TypeBadge type={card.provides} />
               ) : (
@@ -389,7 +390,7 @@ function CardTile({
       {count !== undefined && count > 0 && !centerBadge && (
         <span
           className={`absolute right-1 top-1.5 rounded bg-black/70 px-1 font-bold text-white ${
-            touch ? 'text-xs' : 'text-[9px]'
+            touch ? 'text-xs' : 'text-[11px]'
           }`}
         >
           {count}
@@ -513,23 +514,23 @@ function CardFace({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-lg font-black leading-tight">
+          <h3 className="text-lg font-bold leading-tight">
             <CardName name={card.name} />
           </h3>
           {card.supertype === 'Pokemon' && (
             <span className="shrink-0 text-sm font-bold text-slate-300">{card.hp} HP</span>
           )}
         </div>
-        <p className="mt-0.5 flex items-center gap-1 text-[11px] uppercase tracking-wide text-slate-500">
+        <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
           <span>
-            {card.supertype}
+            {card.supertype === 'Pokemon' ? 'Pokémon' : card.supertype}
             {card.subtypes?.length ? ` · ${card.subtypes.join(' ')}` : ''}
           </span>
           {card.type && <TypeBadge type={card.type} />}
         </p>
 
         {card.text && (
-          <p className="mt-3 whitespace-pre-line rounded-lg border border-white/10 bg-black/30 p-2 text-xs text-slate-300">
+          <p className="mt-3 whitespace-pre-line rounded-lg border border-white/10 bg-black/30 p-2.5 text-sm leading-snug text-slate-300">
             {renderEffectText(card.text, card.supertype === 'Pokemon')}
           </p>
         )}
@@ -542,7 +543,7 @@ function CardFace({
                   <span className="font-semibold">{attack.name}</span>
                   <span className="font-bold">{damageLabel(attack) ?? 0}</span>
                 </div>
-                <div className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400">
+                <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
                   <span>Cost</span>
                   {attack.cost.length > 0 ? (
                     attack.cost.map((type, index) => (
@@ -553,7 +554,7 @@ function CardFace({
                   )}
                 </div>
                 {attack.text && (
-                  <p className="mt-1 whitespace-pre-line text-xs text-slate-300">
+                  <p className="mt-1 whitespace-pre-line text-sm leading-snug text-slate-300">
                     {renderEffectText(attack.text)}
                   </p>
                 )}
@@ -563,7 +564,7 @@ function CardFace({
         ) : null}
 
         {card.supertype === 'Pokemon' && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
             <span className="flex items-center gap-1">
               Weakness {card.weakness ? <TypeBadge type={card.weakness} /> : '—'}
             </span>
@@ -575,7 +576,7 @@ function CardFace({
         )}
 
         {card.supertype === 'Energy' && (
-          <div className="mt-3 flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 p-2 text-xs text-slate-300">
+          <div className="mt-3 flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 p-2.5 text-sm text-slate-300">
             <span>Provides</span>
             <TypeBadge type={card.provides ?? 'Colorless'} />
             <span>Energy.</span>
@@ -844,13 +845,7 @@ export function DeckView() {
           type="button"
           onClick={() => toggleFilter(option)}
           aria-pressed={active}
-          className={`touch-manipulation rounded-md border transition-colors ${
-            portrait ? 'h-10 px-4 text-sm' : 'px-2 py-1 text-[11px]'
-          } ${
-            active
-              ? 'border-amber-400/60 bg-amber-400/10 text-amber-300'
-              : 'border-white/10 text-slate-400 hover:text-white'
-          }`}
+          className={`ui-chip touch-manipulation ${portrait ? 'h-10 px-4 text-sm' : ''}`}
         >
           {FILTER_LABEL[option] ?? option}
         </button>
@@ -894,7 +889,7 @@ export function DeckView() {
               >
                 {id === 'deck' ? 'Deck' : 'Cards'}
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
+                  className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
                     id === 'deck' && deckBad
                       ? 'bg-red-500/20 text-red-300'
                       : id === 'deck' && ready
@@ -914,7 +909,7 @@ export function DeckView() {
 
       {/* Left: focused card (a bottom sheet on a phone) */}
       {showSheet && (
-        <div className="fixed inset-0 z-40 flex items-end bg-black/60" onClick={closeSheet}>
+        <div className="fixed inset-0 z-40 flex items-end bg-black/70" onClick={closeSheet}>
           <div
             role="dialog"
             aria-label="Card detail"
@@ -957,7 +952,7 @@ export function DeckView() {
             <button
               type="button"
               onClick={closeSheet}
-              className="ui-field mt-2 h-11 shrink-0 touch-manipulation text-center font-bold"
+              className="ui-btn-secondary mt-2 h-11 w-full shrink-0 touch-manipulation"
             >
               Done
             </button>
@@ -981,7 +976,7 @@ export function DeckView() {
               readOnly={readOnly}
             />
           ) : (
-            <div className="rounded-lg border border-dashed border-white/15 p-6 text-center text-xs text-slate-500">
+            <div className="rounded-lg border border-dashed border-white/15 p-6 text-center text-sm text-slate-400">
               Select a card to see its details.
             </div>
           )}
@@ -995,7 +990,7 @@ export function DeckView() {
         }`}
       >
         <div
-          className={`grid items-center gap-2 pb-2 ${portrait ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[1fr_auto_1fr]'}`}
+          className={`grid items-center gap-2 pb-2 ${portrait ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,280px)_minmax(0,1fr)_auto]'}`}
         >
           <div
             className={`flex min-w-0 items-center gap-2 ${
@@ -1007,7 +1002,7 @@ export function DeckView() {
             {botDeck ? (
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-sm font-bold text-slate-200">{botDeck.name}</span>
-                <span className="whitespace-nowrap rounded-full border border-amber-400/50 bg-amber-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                <span className="ui-tag-amber">
                   Bot · read-only
                 </span>
               </span>
@@ -1036,7 +1031,7 @@ export function DeckView() {
                 }}
                 maxLength={40}
                 aria-label="Deck name"
-                className="w-44 rounded-md border border-amber-400/60 bg-black/30 px-2 py-1 text-sm font-bold text-white outline-none"
+                className="w-44 min-w-0 rounded-lg border border-amber-400/70 bg-black/40 px-2 py-1 text-sm font-bold text-white outline-none"
               />
             ) : (
               <button
@@ -1059,7 +1054,7 @@ export function DeckView() {
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="h-3.5 w-3.5 shrink-0 text-slate-500 group-hover:text-amber-300"
+                  className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-amber-300"
                   aria-hidden
                 >
                   <path d="M12 20h9" />
@@ -1069,7 +1064,7 @@ export function DeckView() {
             )}
             <span
               tabIndex={ruleIssues.length > 0 ? 0 : undefined}
-              className={`group/limit relative whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+              className={`group/limit relative shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
                 overBy > 0 || ruleIssues.length > 0
                   ? 'bg-red-500/20 text-red-300'
                   : ready
@@ -1105,7 +1100,7 @@ export function DeckView() {
               }}
               aria-haspopup="listbox"
               aria-expanded={deckMenuOpen}
-              className={`flex ${portrait ? 'w-full' : 'w-[280px]'} max-w-full items-center justify-between gap-2 rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-slate-200 outline-none transition-colors hover:border-white/30 focus:border-amber-400/70`}
+              className={`flex ${portrait ? 'w-full' : 'w-[280px]'} max-w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-surface px-3 py-2 text-sm text-slate-100 outline-none transition-colors hover:border-white/30 focus:border-amber-400/70`}
             >
               <span className="truncate">{currentDeckLabel}</span>
               <svg
@@ -1136,8 +1131,8 @@ export function DeckView() {
                     role="option"
                     aria-selected={!readOnly && currentDeckId === saved.id}
                     onClick={() => selectDeck(saved.id)}
-                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-white/10 hover:text-white ${
-                      !readOnly && currentDeckId === saved.id ? 'text-amber-300' : 'text-slate-300'
+                    className={`ui-menu-item ${
+                      !readOnly && currentDeckId === saved.id ? 'text-amber-300' : ''
                     }`}
                   >
                     <span className="truncate">
@@ -1152,8 +1147,8 @@ export function DeckView() {
                   role="option"
                   aria-selected={!readOnly && currentDeckId === null}
                   onClick={() => selectDeck(null)}
-                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-white/10 hover:text-white ${
-                    !readOnly && currentDeckId === null ? 'text-amber-300' : 'text-slate-300'
+                  className={`ui-menu-item ${
+                    !readOnly && currentDeckId === null ? 'text-amber-300' : ''
                   }`}
                 >
                   <span className="truncate">New Deck</span>
@@ -1161,7 +1156,7 @@ export function DeckView() {
                 </button>
                 {OPPONENT_DECKS.length > 0 && (
                   <>
-                    <div className="ui-eyebrow mt-1 border-t border-white/10 px-3 pb-1 pt-2 text-[10px]">
+                    <div className="ui-eyebrow mt-1 border-t border-white/10 px-3 pb-1 pt-2">
                       Bot decks · read-only
                     </div>
                     <div className="max-h-64 overflow-y-auto">
@@ -1172,8 +1167,8 @@ export function DeckView() {
                           role="option"
                           aria-selected={botDeckId === bot.id}
                           onClick={() => viewBotDeck(bot.id)}
-                          className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-white/10 hover:text-white ${
-                            botDeckId === bot.id ? 'text-amber-300' : 'text-slate-400'
+                          className={`ui-menu-item ${
+                            botDeckId === bot.id ? 'text-amber-300' : ''
                           }`}
                         >
                           <span className="truncate">
@@ -1206,7 +1201,7 @@ export function DeckView() {
                   type="button"
                   onClick={copyBotDeck}
                   title="Save a copy as one of your decks, to edit"
-                  className={`ui-btn-primary py-1 text-[11px] ${portrait ? 'h-10 px-3' : ''}`}
+                  className={`ui-btn-primary py-1.5 ${portrait ? 'h-10 px-3' : ''}`}
                 >
                   Copy to my decks
                 </button>
@@ -1216,7 +1211,7 @@ export function DeckView() {
                     type="button"
                     onClick={undoDeck}
                     disabled={!canUndo}
-                    className={`ui-btn-secondary px-2 py-1 text-[11px] normal-case tracking-normal shadow-none disabled:opacity-40 ${
+                    className={`ui-btn-secondary py-1.5 shadow-none ${
                       portrait ? 'h-10 touch-manipulation px-3' : ''
                     }`}
                   >
@@ -1226,7 +1221,7 @@ export function DeckView() {
                     type="button"
                     onClick={saveDeck}
                     disabled={!dirty}
-                    className={`ui-btn-primary py-1 text-[11px] ${
+                    className={`ui-btn-primary py-1.5 ${
                       portrait ? 'h-10 touch-manipulation px-4' : ''
                     }`}
                   >
@@ -1245,8 +1240,8 @@ export function DeckView() {
                 aria-label="Deck options"
                 aria-haspopup="menu"
                 aria-expanded={optionsOpen}
-                className={`ui-icon-btn rounded-md shadow-none ${
-                  portrait ? 'h-11 w-11 touch-manipulation' : 'h-[26px] w-8'
+                className={`ui-icon-btn shadow-none ${
+                  portrait ? 'h-11 w-11 touch-manipulation' : 'h-7 w-8'
                 }`}
               >
                 <BurgerIcon />
@@ -1268,7 +1263,7 @@ export function DeckView() {
                         setDraftName(deckName);
                         setEditingName(true);
                       }}
-                      className={`flex w-full items-center px-3 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white ${portrait ? 'py-3' : 'py-2'}`}
+                      className={`ui-menu-item ${portrait ? 'py-3' : ''}`}
                     >
                       Rename deck
                     </button>
@@ -1281,7 +1276,7 @@ export function DeckView() {
                         clearDeck();
                         setOptionsOpen(false);
                       }}
-                      className={`flex w-full items-center px-3 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white ${portrait ? 'py-3' : 'py-2'}`}
+                      className={`ui-menu-item ${portrait ? 'py-3' : ''}`}
                     >
                       Clear deck
                     </button>
@@ -1290,7 +1285,7 @@ export function DeckView() {
                     type="button"
                     role="menuitem"
                     onClick={openExport}
-                    className={`flex w-full items-center px-3 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white ${portrait ? 'py-3' : 'py-2'}`}
+                    className={`ui-menu-item ${portrait ? 'py-3' : ''}`}
                   >
                     Export deck
                   </button>
@@ -1300,7 +1295,7 @@ export function DeckView() {
                         type="button"
                         role="menuitem"
                         onClick={openImport}
-                        className={`flex w-full items-center px-3 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 hover:text-white ${portrait ? 'py-3' : 'py-2'}`}
+                        className={`ui-menu-item ${portrait ? 'py-3' : ''}`}
                       >
                         Import deck
                       </button>
@@ -1321,7 +1316,7 @@ export function DeckView() {
                           deleteDeck(currentDeckId);
                         }}
                         disabled={currentDeckId === null}
-                        className={`flex w-full items-center border-t border-white/10 px-3  text-left text-sm text-red-400 transition-colors hover:bg-red-500/20 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 ${portrait ? 'py-3' : 'py-2'}`}
+                        className={`ui-menu-item border-t border-white/10 enabled:text-red-300 enabled:hover:bg-red-500/20 enabled:hover:text-red-200 ${portrait ? 'py-3' : ''}`}
                       >
                         Delete deck
                       </button>
@@ -1359,7 +1354,7 @@ export function DeckView() {
               />
             ))}
             {deckEntries.length === 0 && (
-              <p className="col-span-full py-6 text-center text-xs text-slate-500">
+              <p className="col-span-full py-6 text-center text-sm text-slate-400">
                 Add cards from the list on the right.
               </p>
             )}
@@ -1376,7 +1371,7 @@ export function DeckView() {
         {!portrait && (
           <div className="flex items-center justify-between px-1 pb-2">
             <h2 className="ui-eyebrow">Card List</h2>
-            <span className="text-[11px] text-slate-500">{results.length} results</span>
+            <span className="text-xs text-slate-400">{results.length} results</span>
           </div>
         )}
 
@@ -1388,11 +1383,25 @@ export function DeckView() {
             enterKeyHint="search"
             className={`ui-field min-w-0 ${portrait ? 'h-11 flex-1' : 'py-1.5'}`}
           />
+          {!portrait && (
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value as SortKey)}
+              aria-label="Sort by"
+              className="ui-select shrink-0 py-1.5"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option} value={option} className="bg-surface">
+                  {option}
+                </option>
+              ))}
+            </select>
+          )}
           {portrait && (
             <button
               type="button"
               onClick={() => setFiltersOpen(true)}
-              className="relative h-11 shrink-0 touch-manipulation rounded-md border border-white/10 bg-black/30 px-3 text-sm font-semibold text-slate-200"
+              className="relative h-11 shrink-0 touch-manipulation rounded-lg border border-white/15 bg-black/30 px-3 text-sm font-semibold text-slate-200"
             >
               Filters
               {(sort !== 'Name' || filters.length > 0) && (
@@ -1405,19 +1414,6 @@ export function DeckView() {
         {!portrait && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {renderFilterChips()}
-            {!portrait && (
-              <select
-                value={sort}
-                onChange={(event) => setSort(event.target.value as SortKey)}
-                className="ml-auto rounded-md border border-white/10 bg-black/30 px-2 py-1 text-[11px] text-slate-300 outline-none focus:border-amber-400/70"
-              >
-                {SORT_OPTIONS.map((option) => (
-                  <option key={option} value={option} className="bg-surface">
-                    {option}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
         )}
 
@@ -1447,7 +1443,7 @@ export function DeckView() {
               />
             ))}
             {results.length === 0 && (
-              <p className="col-span-full py-4 text-center text-xs text-slate-500">
+              <p className="col-span-full py-4 text-center text-sm text-slate-400">
                 No cards match.
               </p>
             )}
@@ -1457,7 +1453,7 @@ export function DeckView() {
 
       {portrait && filtersOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end bg-black/60"
+          className="fixed inset-0 z-40 flex items-end bg-black/70"
           onClick={() => setFiltersOpen(false)}
         >
           <div
@@ -1486,11 +1482,8 @@ export function DeckView() {
                   key={option}
                   type="button"
                   onClick={() => setSort(option)}
-                  className={`h-11 touch-manipulation rounded-md border text-sm font-semibold ${
-                    sort === option
-                      ? 'border-amber-400/60 bg-amber-400/10 text-amber-300'
-                      : 'border-white/10 text-slate-300'
-                  }`}
+                  aria-pressed={sort === option}
+                  className="ui-chip h-11 touch-manipulation text-sm"
                 >
                   {option}
                 </button>
@@ -1499,7 +1492,7 @@ export function DeckView() {
             <button
               type="button"
               onClick={() => setFiltersOpen(false)}
-              className="ui-field mt-3 h-11 w-full touch-manipulation text-center font-bold"
+              className="ui-btn-primary mt-3 h-11 w-full touch-manipulation"
             >
               Show {results.length} cards
             </button>
@@ -1517,22 +1510,15 @@ export function DeckView() {
             onPointerDown={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="ui-eyebrow text-slate-300">
+              <h2 className="text-lg font-bold text-slate-100">
                 {dialog === 'import' ? 'Import deck' : 'Export deck'}
               </h2>
-              <button
-                type="button"
-                onClick={() => setDialog(null)}
-                aria-label="Close"
-                className="text-slate-400 transition-colors hover:text-white"
-              >
-                ✕
-              </button>
+              <CloseButton onClick={() => setDialog(null)} />
             </div>
 
             {dialog === 'import' ? (
               <>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-sm text-slate-400">
                   Paste a standard deck list — one card per line: quantity, name, SET, number.
                 </p>
                 <textarea
@@ -1547,7 +1533,7 @@ export function DeckView() {
                   placeholder="4 Abra TWM 80"
                   className="ui-field mt-3 resize-none p-2 font-mono text-xs"
                 />
-                {importError && <p className="mt-1 text-xs text-red-400">{importError}</p>}
+                {importError && <p className="mt-1 text-sm text-red-300">{importError}</p>}
                 <div className="mt-3 flex justify-end gap-2">
                   <button
                     type="button"
@@ -1563,7 +1549,7 @@ export function DeckView() {
               </>
             ) : (
               <>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-sm text-slate-400">
                   Standard deck list for the current deck.
                 </p>
                 <textarea

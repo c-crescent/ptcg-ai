@@ -60,10 +60,13 @@ export function formatLogLine(line: string): { who: 'player' | 'bot' | null; tex
       )
       .replace(/\btheir\b/g, 'your');
   }
-  text = text.replace(/\bplayer\b/g, 'You').replace(/\bbot\b/g, 'Opponent');
+  // ("Each player" means both of them.)
+  text = text
+    .replace(/(?<!\bEach )\bplayer\b/g, 'You')
+    .replace(/\bbot\b/g, 'Opponent')
+    .replace(/\b(\d+) card\(s\)/g, (_, n: string) => `${n} card${n === '1' ? '' : 's'}`);
   return { who: who ?? null, text: text.charAt(0).toUpperCase() + text.slice(1) };
 }
-
 
 export function turnTitle(turn: LogTurn, names: Record<LogPlayer, string>): string {
   return turn.player ? `Turn ${turn.number} — ${names[turn.player]}` : 'Setup';

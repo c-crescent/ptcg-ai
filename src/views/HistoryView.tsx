@@ -15,16 +15,17 @@ import {
 import { useHistoryStore } from '../history/historyStore';
 import { ROUND_NAMES } from '../tournament/bracket';
 import { buildTimeline } from '../ui/replaySession';
+import { CloseIcon } from '../ui/CloseButton';
+import { PageHeader } from '../ui/PageHeader';
 import { ReplayView } from './ReplayView';
 
-const HEADING = 'text-[11px] font-bold uppercase tracking-[0.2em]';
 const PAGE = 50;
 
 const RESULT: Record<GameResult, { label: string; className: string }> = {
   win: { label: 'Win', className: 'bg-emerald-400/15 text-emerald-300' },
   loss: { label: 'Loss', className: 'bg-red-500/20 text-red-300' },
   tie: { label: 'Tie', className: 'bg-white/10 text-slate-300' },
-  unfinished: { label: 'Unfinished', className: 'bg-white/5 text-slate-500' },
+  unfinished: { label: 'Unfinished', className: 'bg-white/5 text-slate-400' },
 };
 
 /** Why the game ended, from the player's side. */
@@ -45,7 +46,7 @@ function Rate({ tally }: { tally: Tally }) {
   return (
     <span className="whitespace-nowrap tabular-nums">
       <span className="font-bold text-slate-100">{percent(tally)}</span>
-      {played(tally) > 0 && <span className="text-xs text-slate-500"> of {played(tally)}</span>}
+      {played(tally) > 0 && <span className="text-xs text-slate-400"> of {played(tally)}</span>}
     </span>
   );
 }
@@ -55,7 +56,7 @@ function RateTile({ label, tally }: { label: string; tally: Tally }) {
     <div className="ui-panel px-4 py-3">
       <div className="text-xs text-slate-400">{label}</div>
       <div className="text-2xl font-black tabular-nums text-slate-100">{percent(tally)}</div>
-      <div className="text-xs tabular-nums text-slate-500">
+      <div className="text-xs tabular-nums text-slate-400">
         {tally.wins}–{tally.losses}
       </div>
     </div>
@@ -66,10 +67,10 @@ function RateTable({ title, rows }: { title: string; rows: { name: string; rates
   if (rows.length === 0) return null;
   return (
     <section className="ui-panel min-w-0 p-3">
-      <h2 className={`${HEADING} mb-2 px-1 text-slate-400`}>{title}</h2>
+      <h2 className="ui-eyebrow mb-2 px-1">{title}</h2>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm text-slate-300">
-          <thead className="text-xs text-slate-500">
+          <thead className="text-xs text-slate-400">
             <tr>
               <th className="px-1 py-1 font-normal">Deck</th>
               <th className="px-1 py-1 font-normal">Win rate</th>
@@ -122,21 +123,21 @@ function GameRow({ game, onWatch, onDelete }: { game: GameSummary; onWatch: () =
       </span>
       <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto">
         <div className="text-sm font-bold text-slate-100">
-          {game.deck.name} <span className="font-normal text-slate-500">vs</span> {game.opponent.name}
+          {game.deck.name} <span className="font-normal text-slate-400">vs</span> {game.opponent.name}
         </div>
-        <div className="text-xs text-slate-400">{details(game)}</div>
+        <div className="text-xs leading-relaxed text-slate-400">{details(game)}</div>
       </div>
-      <button type="button" className="ui-btn-option ml-auto px-2.5 py-1 text-xs" onClick={onWatch}>
+      <button type="button" className="ui-btn-option ml-auto py-1.5" onClick={onWatch}>
         Watch
       </button>
       <button
         type="button"
-        className="ui-icon-btn h-7 w-7 shadow-none"
+        className="ui-icon-btn shadow-none"
         aria-label={`Delete the game against ${game.opponent.name} from ${moment(game.date)}`}
         title="Delete"
         onClick={onDelete}
       >
-        ✕
+        <CloseIcon />
       </button>
     </li>
   );
@@ -159,7 +160,7 @@ function Select({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="max-w-full rounded border border-white/15 bg-slate-900 p-2 text-sm text-slate-100"
+        className="ui-select"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -320,6 +321,7 @@ function Games() {
               <label className="flex items-center gap-2 py-2 text-sm text-slate-300">
                 <input
                   type="checkbox"
+                  className="h-4 w-4 accent-amber-400"
                   checked={skipPeeked}
                   onChange={(event) => setSkipPeeked(event.target.checked)}
                 />
@@ -378,7 +380,7 @@ function Games() {
             {!opponent && <RateTable title="By opponent" rows={ratesBy(filtered, 'opponent')} />}
           </div>
           <section>
-            <h2 className={`${HEADING} mb-2 text-slate-400`}>Games ({filtered.length})</h2>
+            <h2 className="ui-eyebrow mb-2">Games ({filtered.length})</h2>
             <ul className="flex flex-col gap-2">
               {filtered.slice(0, shown).map((game) => (
                 <GameRow
@@ -405,12 +407,8 @@ function Games() {
 export function HistoryView() {
   const [tab, setTab] = useState<'games' | 'log'>('games');
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="ui-eyebrow text-amber-300">History</div>
-          <h1 className="text-xl font-bold text-slate-100">Your games</h1>
-        </div>
+    <div className="mx-auto flex max-w-6xl flex-col gap-4">
+      <PageHeader name="History" title="Your games">
         <div role="tablist" aria-label="History" className="flex h-8 gap-4">
           {(
             [
@@ -424,17 +422,13 @@ export function HistoryView() {
               role="tab"
               aria-selected={tab === id}
               onClick={() => setTab(id)}
-              className={`whitespace-nowrap border-b-2 transition-colors ${HEADING} ${
-                tab === id
-                  ? 'border-amber-400 text-slate-100'
-                  : 'border-transparent text-slate-500 hover:text-slate-300'
-              }`}
+              className="ui-tab"
             >
               {label}
             </button>
           ))}
         </div>
-      </header>
+      </PageHeader>
       {tab === 'games' ? <Games /> : <ReplayView />}
     </div>
   );

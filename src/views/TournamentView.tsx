@@ -9,6 +9,7 @@ import {
 } from '../tournament/bracket';
 import { isNextGame, useTournamentStore } from '../tournament/tournamentStore';
 import { DeckListModal } from '../ui/DeckListModal';
+import { PageHeader } from '../ui/PageHeader';
 import { UnfinishedGame } from '../ui/UnfinishedGame';
 import { MyMatches, Pairings, PlayerName, Standings, roundProgress, swissEnding, swissLine } from './SwissEvent';
 
@@ -37,23 +38,23 @@ export function MiniBracket({ t, round, simulating }: { t: Tournament; round: nu
       {knockout(t).map(({ round: r, slots }) => {
         return (
           <div key={r} className="flex flex-col">
-            <div className={`mb-1 text-center text-[9px] font-black uppercase tracking-[0.2em] ${r === round ? 'text-amber-300' : 'text-slate-500'}`}>
+            <div className={`mb-1 text-center text-[11px] font-bold uppercase tracking-wide ${r === round ? 'text-amber-300' : 'text-slate-400'}`}>
               {roundName(t, r)}
             </div>
             <div className="flex flex-1 flex-col justify-around gap-1">
               {slots.map((m, i) =>
                 m === null ? (
-                  <div key={i} className="h-[30px] w-32 rounded border border-dashed border-white/10" />
+                  <div key={i} className="h-[34px] w-32 rounded border border-dashed border-white/10" />
                 ) : (
                   <div
                     key={i}
-                    className={`w-32 overflow-hidden rounded border bg-black/40 text-[10px] leading-[14px] ${r === round ? 'border-amber-400/50' : 'border-white/10'}`}
+                    className={`w-32 overflow-hidden rounded border bg-black/40 text-[11px] leading-4 ${r === round ? 'border-amber-400/50' : 'border-white/10'}`}
                   >
                     {([m.a, m.b] as const).map((id, side) => {
                       const e = t.entrants[id];
                       const won = m.winner === id;
                       return (
-                        <div key={id} className={`flex items-center gap-1 px-1.5 ${won ? 'bg-amber-400/20 font-bold text-amber-200' : m.winner !== null ? 'text-slate-600 line-through' : 'text-slate-200'}`}>
+                        <div key={id} className={`flex items-center gap-1 px-1.5 ${won ? 'bg-amber-400/20 font-bold text-amber-200' : m.winner !== null ? 'text-slate-400 line-through' : 'text-slate-200'}`}>
                           <span className={`min-w-0 flex-1 truncate ${e.isPlayer ? 'underline decoration-sky-400' : ''}`}>{displayName(t, id)}</span>
                           {series && m.wins ? <span className="tabular-nums">{m.wins[side]}</span> : m.winner === null && simulating && r === round ? <span>…</span> : null}
                         </div>
@@ -121,30 +122,30 @@ function MatchTile({ t, round, index, simulating, mine }: { t: Tournament; round
         <span className={`h-4 w-0.5 rounded-full ${won ? 'bg-amber-300' : e.isPlayer ? 'bg-sky-400' : 'bg-transparent'}`} />
         <span
           className={`min-w-0 flex-1 truncate text-sm ${
-            won ? 'font-bold text-amber-200' : lost ? 'text-slate-600 line-through' : 'font-semibold text-slate-100'
+            won ? 'font-bold text-amber-200' : lost ? 'text-slate-400 line-through' : 'font-semibold text-slate-100'
           }`}
         >
           <PlayerName t={t} id={id} stacked />
         </span>
         {e.isPlayer && (
-          <span className="rounded bg-sky-400/20 px-1.5 text-[9px] font-black uppercase tracking-wider text-sky-300">You</span>
+          <span className="ui-tag-sky">You</span>
         )}
         {series && m.wins && (
-          <span className={`w-4 text-right text-sm font-black tabular-nums ${won ? 'text-amber-300' : 'text-slate-500'}`}>{m.wins[side]}</span>
+          <span className={`w-4 text-right text-sm font-bold tabular-nums ${won ? 'text-amber-300' : 'text-slate-400'}`}>{m.wins[side]}</span>
         )}
       </div>
     );
   };
   return (
     <div
-      className={`relative w-60 overflow-hidden rounded-lg border bg-gradient-to-b from-slate-800/80 to-slate-950/90 shadow-lg ${
-        mine ? 'border-amber-400/70 shadow-[0_0_22px_rgba(251,191,36,0.25)]' : 'border-white/10'
+      className={`relative w-60 overflow-hidden rounded-lg border bg-black/40 shadow-lg ${
+        mine ? 'border-amber-400/70' : 'border-white/15'
       } ${round > t.rounds.length - rounds ? 'before:absolute before:-left-6 before:top-1/2 before:h-px before:w-6 before:bg-amber-400/30' : ''}`}
     >
       {row(m.a, 0)}
       <div className="flex items-center gap-2 px-3">
         <span className="h-px flex-1 bg-white/10" />
-        <span className="text-[9px] font-bold uppercase tracking-[0.25em] text-slate-600">
+        <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
           {m.winner === null && simulating ? '…' : 'vs'}
         </span>
         <span className="h-px flex-1 bg-white/10" />
@@ -168,7 +169,7 @@ function Bracket({ t, simulating }: { t: Tournament; simulating: boolean }) {
         {rounds.map(({ round, slots }) => {
           return (
             <div key={round} className="flex flex-col">
-              <div className={`mb-3 text-center text-[11px] font-black uppercase tracking-[0.3em] ${round === now ? 'text-amber-300' : round === final ? 'text-amber-500/70' : 'text-slate-500'}`}>
+              <div className={`mb-3 ui-eyebrow text-center ${round === now ? 'text-amber-300' : ''}`}>
                 {roundName(t, round)}
               </div>
               <div className="flex flex-1 flex-col justify-around gap-4">
@@ -176,7 +177,7 @@ function Bracket({ t, simulating }: { t: Tournament; simulating: boolean }) {
                   const tile = m ? (
                     <MatchTile t={t} round={round} index={i} simulating={simulating && round === now} mine={next?.round === round && next.index === i} />
                   ) : (
-                    <div className={`flex h-[4.5rem] w-60 items-center justify-center rounded-lg border border-dashed border-white/10 text-xs uppercase tracking-widest text-slate-700 ${round > first ? 'relative before:absolute before:-left-6 before:top-1/2 before:h-px before:w-6 before:bg-white/10' : ''}`}>
+                    <div className={`flex h-[4.5rem] w-60 items-center justify-center rounded-lg border border-dashed border-white/15 text-sm text-slate-400 ${round > first ? 'relative before:absolute before:-left-6 before:top-1/2 before:h-px before:w-6 before:bg-white/10' : ''}`}>
                       To be decided
                     </div>
                   );
@@ -187,7 +188,7 @@ function Bracket({ t, simulating }: { t: Tournament; simulating: boolean }) {
                       {slots[i + 1] ? (
                         <MatchTile t={t} round={round} index={i + 1} simulating={simulating && round === now} mine={next?.round === round && next.index === i + 1} />
                       ) : (
-                        <div className="flex h-[4.5rem] w-60 items-center justify-center rounded-lg border border-dashed border-white/10 text-xs uppercase tracking-widest text-slate-700">To be decided</div>
+                        <div className="flex h-[4.5rem] w-60 items-center justify-center rounded-lg border border-dashed border-white/15 text-sm text-slate-400">To be decided</div>
                       )}
                       <div className="pointer-events-none absolute -right-6 top-[25%] h-1/2 w-6 rounded-r border-y border-r border-amber-400/30" />
                     </div>
@@ -195,7 +196,7 @@ function Bracket({ t, simulating }: { t: Tournament; simulating: boolean }) {
                     <div key={i} className="relative">
                       <div className="absolute inset-x-0 bottom-full mb-4 flex flex-col items-center gap-1 text-amber-300">
                         <Trophy className="h-14 w-14 drop-shadow-[0_0_14px_rgba(251,191,36,0.6)]" />
-                        {champ && <div className="text-center text-sm font-black"><PlayerName t={t} id={champ.id} stacked /></div>}
+                        {champ && <div className="text-center text-sm font-bold"><PlayerName t={t} id={champ.id} stacked /></div>}
                       </div>
                       {tile}
                     </div>
@@ -240,27 +241,27 @@ export function TournamentView() {
   const winner = t ? champion(t) : null;
   /** "TopdeckTofu (Dragapult)" */
   const named = (id: number) => (t ? [displayName(t, id), deckBeside(t, id) && `(${deckBeside(t, id)})`].filter(Boolean).join(' ') : '');
-  const button = 'rounded-lg bg-gradient-to-b from-amber-300 to-amber-500 px-6 py-2.5 text-sm font-black uppercase tracking-widest text-slate-950 shadow-[0_0_22px_rgba(251,191,36,0.35)] transition hover:from-amber-200 hover:to-amber-400 disabled:opacity-40 disabled:shadow-none';
+  const button = 'ui-btn-primary px-5 py-2.5 text-sm';
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
-      <header className="flex items-center gap-4">
-        <Trophy className="h-12 w-12 shrink-0 text-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.5)]" />
-        <div>
-          <div className="ui-eyebrow text-amber-300">Tournament</div>
-          <h1 className="bg-gradient-to-r from-amber-200 via-amber-300 to-amber-500 bg-clip-text text-2xl font-black uppercase tracking-[0.15em] text-transparent">
-            {t?.swiss ? 'Swiss Championship' : t ? 'Championship Bracket' : 'Championship'}
-          </h1>
-          {t && (
-            <div className="text-xs text-slate-500">
-              {t.swiss
-                ? `${t.entrants.length} players · ${t.swiss.rounds} Swiss rounds${t.swiss.cut ? ` · top ${t.swiss.cut}` : ''}`
-                : 'Eight decks · single elimination'}
-              {(t.bestOf ?? 1) > 1 ? ' · best of 3' : ''}
-            </div>
-          )}
-        </div>
-      </header>
+      <PageHeader
+        name="Tournament"
+        title={t?.swiss ? 'Swiss championship' : t ? 'Championship bracket' : 'Set up a tournament'}
+        detail={
+          t
+            ? [
+                t.swiss
+                  ? `${t.entrants.length} players · ${t.swiss.rounds} Swiss rounds${t.swiss.cut ? ` · top ${t.swiss.cut}` : ''}`
+                  : 'Eight decks · single elimination',
+                (t.bestOf ?? 1) > 1 && 'best of 3',
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : undefined
+        }
+        icon={<Trophy className="h-10 w-10 shrink-0 text-amber-300" />}
+      />
 
       {!t ? (
         <section className="ui-panel flex max-w-md flex-col gap-3 p-4">
@@ -269,7 +270,7 @@ export function TournamentView() {
             <select
               value={chosen?.key ?? ''}
               onChange={(e) => setPick(e.target.value)}
-              className="mt-1 w-full rounded border border-white/15 bg-slate-900 p-2 text-slate-100"
+              className="ui-select mt-1 w-full"
             >
               {['My decks', 'Bot decks'].map((group) => (
                 <optgroup key={group} label={group}>
@@ -285,7 +286,7 @@ export function TournamentView() {
             <select
               value={format}
               onChange={(e) => setFormat(e.target.value === 'knockout' ? 'knockout' : Number(e.target.value))}
-              className="mt-1 w-full rounded border border-white/15 bg-slate-900 p-2 text-slate-100"
+              className="ui-select mt-1 w-full"
             >
               {SWISS_EVENTS.map((e) => (
                 <option key={e.players} value={e.players}>
@@ -303,7 +304,7 @@ export function TournamentView() {
                 type="button"
                 aria-pressed={bestOf === n}
                 onClick={() => setBestOf(n)}
-                className={`rounded border px-3 py-1 ${bestOf === n ? 'border-amber-400/60 bg-amber-400/10 text-amber-300' : 'border-white/15 text-slate-400 hover:bg-white/5'}`}
+                className="ui-chip px-3 py-1.5"
               >
                 {n === 1 ? 'Single game' : 'Best of 3'}
               </button>
@@ -315,7 +316,7 @@ export function TournamentView() {
               Clock: {MATCH_CLOCK[bestOf] / 60_000} minutes per match
             </label>
           )}
-          <p className="text-xs text-slate-500">
+          <p className="text-sm leading-relaxed text-slate-400">
             {event ? (
               <>
                 {event.players > POOL.length
@@ -337,16 +338,16 @@ export function TournamentView() {
             Start tournament
           </button>
           {problem && (
-            <p role="status" className="text-xs text-red-300">This deck can&apos;t be played. {problem}</p>
+            <p role="status" className="text-sm text-red-300">This deck can&apos;t be played. {problem}</p>
           )}
         </section>
       ) : (
         <>
           <UnfinishedGame slot="match" />
-          <section className="relative flex flex-wrap items-center gap-4 overflow-hidden rounded-xl border border-amber-400/30 bg-gradient-to-r from-amber-400/10 via-slate-900/60 to-slate-950/80 p-5 shadow-[0_0_40px_rgba(251,191,36,0.08)]">
+          <section className="ui-panel relative flex flex-wrap items-center gap-3 border-amber-400/40 p-4">
             <div className="min-w-0 flex-1 basis-64">
               <div className="text-sm text-slate-400">You play <b className="text-slate-100">{me?.name}</b></div>
-              <div className="text-xl font-black text-slate-50">
+              <div className="text-lg font-bold text-slate-100">
                 {status === 'champion'
                   ? 'You won the tournament!'
                   : status === 'eliminated'
@@ -362,20 +363,20 @@ export function TournamentView() {
                 </div>
               )}
             </div>
-            {opponent && (
-              <button type="button" className="rounded-lg border border-white/15 px-4 py-2 text-sm text-slate-300 hover:bg-white/5" onClick={() => setListOpen(true)}>
-                Opponent&apos;s deck list
-              </button>
-            )}
             {status === 'playing' && !started && (
               <button type="button" className={button} disabled={!next || (!t.swiss && simulating)} onClick={playNext}>
                 {!next || (!t.swiss && simulating) ? 'Playing other matches…' : played > 0 ? `Play game ${played + 1}` : 'Play match'}
               </button>
             )}
+            {opponent && (
+              <button type="button" className="ui-btn-secondary py-2.5" onClick={() => setListOpen(true)}>
+                Opponent&apos;s deck list
+              </button>
+            )}
             {t.swiss && status === 'playing' && (
               <button
                 type="button"
-                className="rounded-lg border border-white/15 px-4 py-2 text-sm text-slate-300 hover:bg-white/5"
+                className="ui-btn-secondary py-2.5"
                 onClick={() => {
                   if (window.confirm('Drop out? Your remaining rounds count as losses, and the event is played to its end.')) drop();
                 }}
@@ -385,7 +386,7 @@ export function TournamentView() {
             )}
             <button
               type="button"
-              className={status === 'playing' ? 'rounded-lg border border-white/15 px-4 py-2 text-sm text-slate-300 hover:bg-white/5' : button}
+              className={status === 'playing' ? 'ui-btn-secondary py-2.5' : button}
               onClick={() => {
                 if (status !== 'playing' || window.confirm('Abandon this tournament?')) abandon();
               }}
@@ -394,7 +395,7 @@ export function TournamentView() {
             </button>
           </section>
           {(!t.swiss || t.rounds[t.swiss.rounds]?.length > 0) && (
-            <section className="rounded-xl border border-white/10 bg-gradient-to-b from-slate-900/70 to-slate-950/80 p-6">
+            <section className="ui-panel p-4">
               <Bracket t={t} simulating={simulating} />
             </section>
           )}

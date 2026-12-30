@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CARD_DB } from '../cards/data';
+import { CloseButton } from './CloseButton';
 
 const GROUPS = [
   { supertype: 'Pokemon', title: 'Pokémon' },
@@ -22,7 +23,7 @@ export function DeckListModal({ name, cards, onClose }: { name: string; cards: r
   // (On the page itself: inside the board it would open under the hand and the prompts.)
   return createPortal(
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/60 p-3"
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-3"
       onClick={(event) => event.target === event.currentTarget && onClose()}
       role="dialog"
       aria-modal="true"
@@ -32,18 +33,16 @@ export function DeckListModal({ name, cards, onClose }: { name: string; cards: r
         <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
           <div className="min-w-0">
             <div className="ui-eyebrow text-amber-300">Deck list</div>
-            <h2 className="truncate text-lg font-black text-slate-50">{name}</h2>
+            <h2 className="truncate text-lg font-bold text-slate-100">{name}</h2>
           </div>
-          <button type="button" onClick={onClose} className="ui-btn-secondary shrink-0">
-            Close
-          </button>
+          <CloseButton onClick={onClose} />
         </div>
         <div className="grid gap-x-6 gap-y-4 overflow-y-auto p-4 sm:grid-cols-3">
           {GROUPS.map(({ supertype, title }) => {
             const rows = [...counts].filter(([id]) => CARD_DB[id]?.supertype === supertype);
             return (
               <section key={supertype}>
-                <h3 className="mb-1 text-xs font-bold uppercase tracking-widest text-slate-400">
+                <h3 className="ui-eyebrow mb-1">
                   {title} ({rows.reduce((sum, [, n]) => sum + n, 0)})
                 </h3>
                 <ul className="text-sm text-slate-200">

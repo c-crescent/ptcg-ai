@@ -64,6 +64,7 @@ import {
 } from '../engine/abilities';
 import { heldAttachable, paysChoiceCost } from '../engine/choice';
 import { energyFrom } from '../engine/passives';
+import { CloseButton } from '../ui/CloseButton';
 import { usePortrait, useShort } from '../ui/usePortrait';
 import type {
   ChoiceOption,
@@ -299,7 +300,7 @@ function CardFace({ cardId }: { cardId: string }) {
   const src = cardImageUrl(card?.imageUrl, 'MD');
   if (!src) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-md bg-slate-800 p-1 text-center text-[10px] text-slate-300">
+      <div className="flex h-full w-full items-center justify-center rounded-md bg-slate-800 p-1 text-center text-[11px] text-slate-300">
         {card?.name ?? cardId}
       </div>
     );
@@ -713,23 +714,16 @@ function DiscardPanel({
     <aside
       role="dialog"
       aria-label={`${owner === 'player' ? 'Your' : "Opponent's"} ${noun}`}
-      className="fixed left-2 top-12 z-40 flex max-h-[calc(100vh-4rem)] flex-col rounded-xl border border-white/10 bg-surface/95 shadow-2xl"
+      className="fixed left-2 top-12 z-40 flex max-h-[calc(100vh-4rem)] flex-col ui-panel bg-surface/95"
       style={{ width: 'calc(3 * var(--cw) + 2 * 0.5rem + 1.5rem + 0.5rem)' }}
     >
       <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
         <h2 className="ui-eyebrow text-slate-300">
           {owner === 'player' ? 'Your' : "Opponent's"} {zone}
         </h2>
-        <span className="text-xs text-slate-500">{cards.length}</span>
+        <span className="text-xs text-slate-400">{cards.length}</span>
         {choosing ? null : (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={`Close ${noun}`}
-            className="ml-auto flex h-6 w-6 items-center justify-center rounded-md border border-white/15 text-slate-300 hover:bg-white/10"
-          >
-            ×
-          </button>
+          <CloseButton onClick={onClose} label={`Close ${noun}`} className="ml-auto h-7 w-7" />
         )}
       </div>
       {choosing && choice ? (
@@ -755,7 +749,7 @@ function DiscardPanel({
           })}
         </div>
       ) : groups.length === 0 ? (
-        <p className="px-3 py-4 text-center text-xs text-slate-500">The {noun} is empty.</p>
+        <p className="px-3 py-4 text-center text-sm text-slate-400">The {noun} is empty.</p>
       ) : (
         <div className="flex min-h-0 flex-wrap content-start gap-2 overflow-y-auto p-3">
           {groups.map(([cardId, count]) => (
@@ -792,13 +786,31 @@ function SideStack({
   );
 }
 
+/** A small fan of cards: the hand. */
+function HandIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+      className="h-4 w-4"
+      aria-hidden
+    >
+      <rect x="3" y="7" width="8" height="12" rx="1.5" transform="rotate(-14 7 13)" />
+      <rect x="12" y="6" width="8" height="12" rx="1.5" transform="rotate(12 16 12)" fill="#0b0e14" />
+    </svg>
+  );
+}
+
 function HandCount({ n }: { n: number }) {
   return (
     <div
       className="flex flex-col items-center text-xs font-semibold text-slate-300"
       title="Cards in hand"
     >
-      <span aria-hidden>✋</span>
+      <HandIcon />
       <span key={n} className="anim-bump">
         {n}
       </span>
@@ -1337,7 +1349,7 @@ function PokemonUnit({
               <span
                 key={`status-label-${statusFx.id}`}
                 aria-hidden
-                className="anim-ability-label pointer-events-none absolute left-1/2 top-0 z-50 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-lg"
+                className="anim-ability-label pointer-events-none absolute left-1/2 top-0 z-50 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-white shadow-lg"
                 style={{
                   background: STATUS_COLOR[statusFx.names[0]],
                   animationDelay: `${statusFx.delay}ms`,
@@ -1359,7 +1371,7 @@ function PokemonUnit({
                 key={`label-${abilityFx.id}`}
                 aria-hidden
                 // (The opponent's Bench is at the top of the screen: its labels rise from a little lower.)
-                className={`anim-ability-label pointer-events-none absolute left-1/2 ${owner === 'bot' && target !== 'active' ? 'top-3' : 'top-0'} z-50 whitespace-nowrap rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow-lg`}
+                className={`anim-ability-label pointer-events-none absolute left-1/2 ${owner === 'bot' && target !== 'active' ? 'top-3' : 'top-0'} z-50 whitespace-nowrap rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-slate-950 shadow-lg`}
                 style={{ animationDelay: `${abilityFx.delay}ms` }}
               >
                 {abilityFx.name}
@@ -1709,7 +1721,7 @@ function GameEnd() {
               useTournamentStore.getState().clearFinished();
               setView('tournament');
             }}
-            className="rounded-lg bg-amber-400 px-5 py-2 text-sm font-bold uppercase tracking-wide text-slate-950 shadow transition-colors hover:bg-amber-300"
+            className="ui-btn-primary px-5 text-sm"
           >
             Continue
           </button>
@@ -1719,7 +1731,7 @@ function GameEnd() {
         <button
           type="button"
           onClick={playAgain}
-          className="rounded-lg bg-amber-400 px-5 py-2 text-sm font-bold uppercase tracking-wide text-slate-950 shadow transition-colors hover:bg-amber-300"
+          className="ui-btn-primary px-5 text-sm"
         >
           Play again
         </button>
@@ -1988,6 +2000,7 @@ function AttachBar() {
   const { setDragging } = useContext(DragContext);
   const { setHovered } = useContext(PreviewContext);
   const portrait = usePortrait();
+  const short = useShort();
   if (!held) return <Presence>{null}</Presence>;
   const any = held.count === 'any';
   const usable = held.cards.flatMap((_, index) => (heldAttachable(held, index) ? [index] : []));
@@ -2010,13 +2023,12 @@ function AttachBar() {
     <Presence>
       <div
         role="status"
-        className={`pointer-events-none flex w-full rounded-xl border border-amber-400/60 bg-surface/90 px-4 py-2 shadow-2xl ${
-          portrait ? 'flex-col items-stretch gap-2' : 'items-center gap-4'
-        }`}
+        // (The cards go under the text: beside it, 4 Energy left it a column so narrow that it ran off the screen.)
+        className="pointer-events-none flex w-full flex-col items-stretch gap-2 rounded-xl border border-amber-400/60 bg-surface/90 px-4 py-2 shadow-2xl"
       >
         <div className="min-w-0">
           <div className="ui-eyebrow text-amber-300">{held.source}</div>
-          <div className="text-xs leading-snug text-slate-200">
+          <div className={`${short ? 'text-xs' : 'text-sm'} leading-snug text-slate-100`}>
             {targetName
               ? anyLeft
                 ? `Click an Energy you can attach to attach it to ${targetName} right away${several ? ', or Attach all' : ''}; the other cards are shuffled and put on the bottom of your deck. Done takes nothing.`
@@ -2033,8 +2045,8 @@ function AttachBar() {
           </div>
         </div>
         <div
-          className={`pointer-events-auto flex items-center gap-2 ${
-            portrait ? 'flex-wrap justify-center' : 'shrink-0'
+          className={`pointer-events-auto flex flex-wrap items-center gap-2 ${
+            portrait ? 'justify-center' : 'justify-end self-end'
           }`}
         >
           {held.cards.map((cardId, index) => {
@@ -2075,7 +2087,7 @@ function AttachBar() {
                   <CardFace cardId={cardId} />
                 </div>
                 {used && (
-                  <span className="pointer-events-none absolute inset-x-0 bottom-1 mx-auto w-fit rounded bg-black/80 px-1 text-[10px] font-bold text-amber-300">
+                  <span className="pointer-events-none absolute inset-x-0 bottom-1 mx-auto w-fit rounded bg-black/80 px-1 text-[11px] font-bold text-amber-300">
                     attached
                   </span>
                 )}
@@ -2137,7 +2149,7 @@ function ConfirmBar() {
     >
       <div className="min-w-0">
         <div className="ui-eyebrow text-amber-300">{title}</div>
-        <div className="text-xs leading-snug text-slate-200">
+        <div className="text-sm leading-snug text-slate-100">
           {confirm.prompt.replace(/\[([A-Z])\]/g, (_, code: string) => BRACKET_TYPES[code] ?? code)}
         </div>
       </div>
@@ -2214,8 +2226,8 @@ function BarAttached() {
             >
               <CardFace cardId={option.cardId} />
             </Slot>
-            <span className="mt-1 w-full truncate text-[10px] text-slate-300">{label}</span>
-            <span className="w-full truncate text-[10px] text-slate-400">{holder?.card.name}</span>
+            <span className="mt-1 w-full truncate text-[11px] text-slate-300">{label}</span>
+            <span className="w-full truncate text-[11px] text-slate-400">{holder?.card.name}</span>
           </button>
         );
       })}
@@ -2327,7 +2339,7 @@ function ChoiceBar({ beside = false }: { beside?: boolean }) {
       >
         <div className="min-w-0">
           <div className="ui-eyebrow text-amber-300">{choice.source}</div>
-          <div className={`${beside ? 'text-[11px]' : 'text-xs'} leading-snug text-slate-200`}>{choice.prompt}</div>
+          <div className={`${beside ? 'text-xs' : 'text-sm'} leading-snug text-slate-100`}>{choice.prompt}</div>
         </div>
         {choice.max > 1 && !choice.energyCost && (
           <span className="shrink-0 text-xs text-slate-400">{count}</span>
@@ -2371,7 +2383,7 @@ function MatchClock() {
       role="timer"
       aria-label="Your time left in this match"
       title="Your time left in this match. It runs only while you have a decision to make."
-      className={`rounded border px-0.5 text-center text-[10px] font-bold leading-4 tabular-nums ${colour}`}
+      className={`rounded border px-0.5 text-center text-[11px] font-bold leading-4 tabular-nums ${colour}`}
     >
       {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
     </div>
@@ -2464,7 +2476,7 @@ function GameMenu() {
                   }
                 : onPlayAgain
             }
-            className="block w-full px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
+            className="ui-menu-item"
           >
             {replaying ? 'Exit replay' : inMatch ? "Opponent's deck list" : 'Play again'}
           </button>
@@ -2473,7 +2485,7 @@ function GameMenu() {
               type="button"
               role="menuitem"
               onClick={onConcede}
-              className="block w-full border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
+              className="ui-menu-item border-t border-white/10"
             >
               Concede
             </button>
@@ -2483,7 +2495,7 @@ function GameMenu() {
             role="menuitemcheckbox"
             aria-checked={!animations}
             onClick={() => setAnimations(!animations)}
-            className="flex w-full items-center justify-between gap-2 border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
+            className="ui-menu-item border-t border-white/10"
           >
             No animations
             <span aria-hidden className="text-amber-300">
@@ -2496,7 +2508,7 @@ function GameMenu() {
               role="menuitemcheckbox"
               aria-checked={showBotHand}
               onClick={() => setShowBotHand(!showBotHand)}
-              className="flex w-full items-center justify-between gap-2 border-t border-white/10 px-3 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-white/10"
+              className="ui-menu-item border-t border-white/10"
             >
               Show bot's hand and Prizes
               <span aria-hidden className="text-amber-300">
@@ -2832,7 +2844,7 @@ function PlayedCardFx({ setHold }: { setHold: (hold: boolean) => void }) {
       className="pointer-events-none absolute z-[60] flex flex-col items-center justify-center"
       style={{ left: gap.left, right: gap.right, top: '36%', bottom: 0 }}
     >
-      <span className="mb-1 text-[11px] font-bold uppercase tracking-wide text-transparent">.</span>
+      <span className="mb-1 text-xs font-bold uppercase tracking-wide text-transparent">.</span>
       <div
         ref={cardRef}
         className={fx.instant ? 'anim-play-instant' : 'anim-play'}
@@ -2878,7 +2890,7 @@ function StagedCard({ hold }: { hold: boolean }) {
         visibility: hold ? 'hidden' : 'visible',
       }}
     >
-      <span className="text-[11px] font-bold uppercase tracking-wide text-amber-300">
+      <span className="text-xs font-bold uppercase tracking-wide text-amber-300">
         {zone.player === 'player' ? 'Playing' : 'Opponent plays'}
       </span>
       <div className="pointer-events-auto">
@@ -2905,10 +2917,10 @@ function StagedCard({ hold }: { hold: boolean }) {
 /** The look of a zone that a Trainer card is being carried to: why not, or brighter under the pointer. */
 const playTone = (reason: string | null, over: boolean) =>
   reason
-    ? 'border-white/20 bg-white/[0.03] text-slate-500'
+    ? 'border-white/20 bg-white/[0.03] text-slate-300'
     : over
       ? 'border-amber-400 bg-amber-400/15 text-amber-200'
-      : 'border-amber-400/50 bg-amber-400/5 text-amber-300/80';
+      : 'border-amber-400/50 bg-amber-400/5 text-amber-300';
 
 function PlayZone() {
   const { dragging } = useContext(DragContext);
@@ -2963,7 +2975,7 @@ function StadiumDropZone({ children }: { children: ReactNode }) {
             <span className="text-xs font-bold uppercase tracking-wide">
               {reason ? "Can't play it now" : 'Drop to play'}
             </span>
-            <span className="text-[11px] leading-tight">{reason ?? CARD_DB[carried].name}</span>
+            <span className="text-xs leading-tight">{reason ?? CARD_DB[carried].name}</span>
           </div>
         </div>
       ) : null}
@@ -2997,6 +3009,8 @@ function TurnControls() {
   const endTurn = useGameStore((s) => s.endTurn);
   const dispatch = useGameStore((s) => s.dispatch);
   const replaying = useGameStore((s) => s.replaySession !== null);
+  // Phones held sideways: the side column is narrower still.
+  const short = useShort();
   // Upright phones: the side column is narrow, so the controls get their own width and the labels wrap.
   const portrait = usePortrait();
 
@@ -3093,13 +3107,13 @@ function TurnControls() {
     <div
       data-turn-controls
       className={`absolute right-0 top-1/2 flex -translate-y-1/2 flex-col items-end gap-2 ${
-        portrait ? '[&_button]:whitespace-normal [&_button]:px-2' : ''
+        portrait ? '[&_button]:whitespace-normal [&_button]:px-2' : short ? '[&_button]:whitespace-normal [&_button]:px-1 [&_button]:py-1' : ''
       }`}
       style={{ width: portrait ? '4.5rem' : 'var(--side)' }}
     >
       {status && (
         <div
-          className={`${portrait ? 'self-end' : 'self-center'} whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${status.tone}`}
+          className={`${portrait ? 'self-end' : 'self-center'} ui-tag py-0.5 ${status.tone}`}
         >
           {portrait
             ? turn === 'player' && phase !== 'setup'
@@ -3110,7 +3124,7 @@ function TurnControls() {
       )}
       {/* The captions grow to the left, into the empty space beside the Actives, rather than wrap to the column. */}
       {captions.length > 0 && (
-        <div className="ui-panel w-max max-w-[15rem] space-y-0.5 px-3 py-2 text-right text-[11px] leading-snug text-slate-300">
+        <div className="ui-panel w-max max-w-[15rem] space-y-0.5 px-3 py-2 text-right text-xs leading-snug text-slate-200">
           {captions.map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -3139,20 +3153,20 @@ function FirstPlayerChoice() {
     <div className="ui-panel absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 border-amber-400/60 px-6 py-4">
       <div className="text-center">
         <div className="ui-eyebrow text-amber-300">{loserChooses ? 'You lost the last game' : 'Coin flip won'}</div>
-        <p className="mt-0.5 text-xs text-slate-200">Do you want to go first or second?</p>
+        <p className="mt-0.5 text-sm text-slate-100">Do you want to go first or second?</p>
       </div>
       <div className="flex gap-3">
         <button
           className={BUTTON}
           onClick={() => dispatch({ type: 'ChooseFirst', player: 'player', first: 'player' })}
         >
-          GO 1ST
+          Go first
         </button>
         <button
           className={BUTTON}
           onClick={() => dispatch({ type: 'ChooseFirst', player: 'player', first: 'bot' })}
         >
-          GO 2ND
+          Go second
         </button>
       </div>
     </div>
@@ -3287,7 +3301,7 @@ function StadiumFrame({ stadiumId, children }: { stadiumId: string; children: Re
           <span
             key={`label-${fx.id}`}
             aria-hidden
-            className="anim-ability-label pointer-events-none absolute left-1/2 top-0 z-50 whitespace-nowrap rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow-lg"
+            className="anim-ability-label pointer-events-none absolute left-1/2 top-0 z-50 whitespace-nowrap rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-slate-950 shadow-lg"
             style={{ animationDelay: `${fx.delay}ms` }}
           >
             {fx.name}
@@ -3328,7 +3342,11 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
   // Kept while the answered prompt fades out, so it doesn't jump to the other place.
   const lastBeside = useRef(false);
   if (choice) lastBeside.current = promptFitsBeside(choice);
-  const phone = useShort() || portrait;
+  const short = useShort();
+  const phone = short || portrait;
+  // Held sideways, the Energy prompt is taller than the space over the Actives: it comes down over the opponent's.
+  const attaching = useGameStore((s) => s.state.pendingAttach?.player === 'player');
+  const promptBottom = short && attaching ? 'calc(50% + 0.25rem)' : 'calc(50% + 2.75rem)';
   const beside = phone && lastBeside.current;
   const room = useRoomBesideActives(sectionRef, phone);
   return (
@@ -3384,8 +3402,9 @@ function MiddleSection({ onHeight }: { onHeight: (height: number) => void }) {
         className="pointer-events-none absolute z-[100] flex flex-col items-end gap-2"
         style={
           portrait
-            ? { left: 0, right: 0, bottom: 'calc(50% + 2.75rem)' }
-            : { right: 0, bottom: 'calc(50% + 2.75rem)', width: 'min(42rem, 92vw)' }
+            ? { left: 0, right: 0, bottom: promptBottom }
+            : // (The board is centred: half the screen and half the board is what there is up to the left edge.)
+              { right: 0, bottom: promptBottom, width: 'min(42rem, calc(50vw + 50% - 0.5rem))' }
         }
       >
         {peeking ? null : (
@@ -3900,7 +3919,7 @@ function GameLog({ className }: { className: string }) {
             type="button"
             onClick={exportHistory}
             title="Download the history as a text file"
-            className="text-[11px] font-bold uppercase tracking-wide text-slate-300 hover:text-amber-300"
+            className="text-xs font-bold uppercase tracking-wide text-slate-300 hover:text-amber-300"
           >
             Export
           </button>
@@ -3913,7 +3932,7 @@ function GameLog({ className }: { className: string }) {
           {turns.map((turn) => (
             <li key={turn.number}>
               <h3
-                className={`mb-1 border-b border-white/10 pb-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                className={`mb-1 border-b border-white/10 pb-0.5 text-xs font-bold uppercase tracking-wide ${
                   turn.player === 'player'
                     ? 'text-sky-400'
                     : turn.player === 'bot'
@@ -3990,7 +4009,7 @@ function LogDock() {
         aria-label={open ? 'Hide history' : 'Show history'}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className={`${topRow ? 'fixed right-2 top-1' : 'absolute right-0 top-0'} ui-icon-btn z-50 w-auto px-2.5 text-[11px] font-bold uppercase tracking-wide ${open ? 'border-amber-400/60 text-amber-300' : ''}`}
+        className={`${topRow ? 'fixed right-2 top-1' : 'absolute right-0 top-0'} ui-icon-btn z-50 w-auto px-2.5 text-xs font-bold uppercase tracking-wide ${open ? 'border-amber-400/60 text-amber-300' : ''}`}
       >
         {open ? 'Close' : 'Log'}
       </button>

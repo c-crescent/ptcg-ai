@@ -3,8 +3,6 @@ import { buildTimeline, parseReplay, type ReplayTimeline } from '../ui/replaySes
 import { useGameStore } from '../store/gameStore';
 import type { PlayerId } from '../engine/types';
 
-const HEADING = 'text-[11px] font-bold uppercase tracking-[0.2em]';
-
 /** The history screen's log tab: feed it an exported game log, choose the side to watch from, and open it on the board. */
 export function ReplayView() {
   const [text, setText] = useState('');
@@ -41,7 +39,7 @@ export function ReplayView() {
       </p>
 
       <section className="flex flex-col gap-2">
-        <h2 className={`${HEADING} text-slate-400`}>Game log</h2>
+        <h2 className="ui-eyebrow">Game log</h2>
         <textarea
           value={text}
           onChange={(e) => load(e.target.value)}
@@ -49,7 +47,7 @@ export function ReplayView() {
           spellCheck={false}
           placeholder="PTCG game log …&#10;Replay: {…}"
           aria-label="Replay log"
-          className="w-full resize-y rounded-lg border border-white/10 bg-black/30 p-2 font-mono text-xs text-slate-200 outline-none focus:border-amber-400/60"
+          className="ui-field resize-y p-2 font-mono text-xs"
         />
         <div className="flex items-center gap-2">
           <input
@@ -68,7 +66,7 @@ export function ReplayView() {
           </button>
         </div>
         {error && (
-          <p role="alert" className={`text-sm ${timeline ? 'text-amber-300' : 'text-rose-300'}`}>
+          <p role="alert" className={`text-sm ${timeline ? 'text-amber-300' : 'text-red-300'}`}>
             {error}
           </p>
         )}
@@ -76,7 +74,7 @@ export function ReplayView() {
 
       {timeline && (
         <section className="flex flex-col gap-3">
-          <h2 className={`${HEADING} text-slate-400`}>View from</h2>
+          <h2 className="ui-eyebrow">View from</h2>
           <p className="text-sm text-slate-300">
             {timeline.states.length - 1} actions
             {last && last.turnNumber ? `, ${timeline.turnAt[timeline.turnAt.length - 1]} turns` : ''}

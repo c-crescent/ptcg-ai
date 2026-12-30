@@ -99,7 +99,8 @@ const other = (id: string) => (id === 'player' ? 'bot' : id === 'bot' ? 'player'
 
 /** A log line with the two players' names swapped. */
 export const flipLine = (line: string): string =>
-  line.replace(/\b(player|bot)\b/g, (word) => other(word));
+  // ("Each player" means both of them.)
+  line.replace(/(?<!\bEach )\b(player|bot)\b/g, (word) => other(word));
 
 /**
  * The game seen from the other side: the two players swap places everywhere (their state, whose turn it is, who

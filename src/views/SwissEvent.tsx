@@ -38,13 +38,13 @@ export function PlayerName({ t, id, stacked = false }: { t: Tournament; id: numb
     <>
       {displayName(t, id)}
       {deck && (
-        <span className={`block truncate text-xs font-normal text-slate-500 ${stacked ? '' : 'sm:ml-2 sm:inline'}`}>{deck}</span>
+        <span className={`block truncate text-xs font-normal text-slate-400 ${stacked ? '' : 'sm:ml-2 sm:inline'}`}>{deck}</span>
       )}
     </>
   );
 }
 
-const HEADING = 'mb-2 text-xs font-bold uppercase tracking-[0.2em] text-slate-400';
+const HEADING = 'ui-eyebrow mb-2';
 
 /** Games won, seen from side `id`; a match lost on time or by leaving can end below the games needed. */
 function score(match: Match, id: number): string {
@@ -70,7 +70,7 @@ export function MyMatches({ t }: { t: Tournament }) {
               <span className="w-28 shrink-0 text-slate-400">{roundName(t, round)}</span>
               <span className="min-w-0 flex-1 truncate font-semibold text-slate-100"><PlayerName t={t} id={match.a === me ? match.b : match.a} /></span>
               {match.wins && bestOfIn(t, round) > 1 && <span className="tabular-nums text-slate-400">{score(match, me)}</span>}
-              <span className={`w-10 shrink-0 text-right text-xs font-bold ${open ? 'text-slate-500' : won ? 'text-emerald-300' : 'text-red-300'}`}>
+              <span className={`w-10 shrink-0 text-right text-xs font-bold ${open ? 'text-slate-400' : won ? 'text-emerald-300' : 'text-red-300'}`}>
                 {open ? (next ? 'Next' : '') : won ? 'Win' : 'Loss'}
               </span>
             </li>
@@ -88,7 +88,7 @@ export function Pairings({ t }: { t: Tournament }) {
   const side = (match: Match, id: number) => (
     <span
       className={`min-w-0 flex-1 truncate ${
-        match.winner === id ? 'font-bold text-amber-200' : match.winner === null ? 'text-slate-200' : 'text-slate-500'
+        match.winner === id ? 'font-bold text-amber-200' : match.winner === null ? 'text-slate-200' : 'text-slate-400'
       } ${id === me ? 'underline decoration-sky-400' : ''} ${id === match.b ? 'text-right' : ''}`}
     >
       <PlayerName t={t} id={id} stacked />
@@ -103,9 +103,9 @@ export function Pairings({ t }: { t: Tournament }) {
             <summary className="cursor-pointer text-sm font-semibold text-slate-200">{roundName(t, round)}</summary>
             <ul className="mt-1 flex flex-col">
               {matches.map((match, i) => (
-                <li key={i} className="flex items-center gap-2 py-0.5 text-xs">
+                <li key={i} className="flex items-center gap-2 border-t border-white/5 py-1.5 text-sm first:border-t-0">
                   {side(match, match.a)}
-                  <span className="w-10 shrink-0 text-center tabular-nums text-slate-500">{match.wins ? score(match, match.a) : 'vs'}</span>
+                  <span className="w-10 shrink-0 text-center tabular-nums text-slate-400">{match.wins ? score(match, match.a) : 'vs'}</span>
                   {side(match, match.b)}
                 </li>
               ))}
@@ -127,7 +127,7 @@ export function Standings({ t }: { t: Tournament }) {
       <h2 className={HEADING}>Standings</h2>
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-xs text-slate-500">
+          <tr className="text-left text-xs text-slate-400">
             <th className="w-8 font-normal">#</th>
             <th className="font-normal">Player</th>
             <th className="w-12 text-right font-normal">Record</th>
@@ -144,14 +144,14 @@ export function Standings({ t }: { t: Tournament }) {
           {rows.map((row, i) => (
             <tr
               key={row.id}
-              className={`tabular-nums ${row.id === me ? 'bg-sky-400/10 font-bold text-slate-50' : 'text-slate-300'} ${
+              className={`tabular-nums ${row.id === me ? 'bg-sky-400/10 font-bold text-slate-100' : 'text-slate-300'} ${
                 cut > 0 && i === cut - 1 ? 'border-b-2 border-amber-400/50' : 'border-b border-white/5'
               }`}
             >
-              <td className="py-1 text-slate-500">{i + 1}</td>
+              <td className="py-1 text-slate-400">{i + 1}</td>
               <td className="max-w-0 truncate py-1">
                 <PlayerName t={t} id={row.id} />
-                {row.id === me && <span className="ml-2 rounded bg-sky-400/20 px-1.5 text-[9px] font-black uppercase tracking-wider text-sky-300">You</span>}
+                {row.id === me && <span className="ui-tag-sky ml-2">You</span>}
               </td>
               <td className="text-right">{row.wins}–{row.losses}</td>
               <td className="hidden text-right sm:table-cell">{row.points}</td>
@@ -161,7 +161,7 @@ export function Standings({ t }: { t: Tournament }) {
           ))}
         </tbody>
       </table>
-      {cut > 0 && <p className="mt-2 text-xs text-slate-500">The top {cut} go on to the knockout.</p>}
+      {cut > 0 && <p className="mt-2 text-xs text-slate-400">The top {cut} go on to the knockout.</p>}
     </section>
   );
 }

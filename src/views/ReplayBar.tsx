@@ -203,7 +203,7 @@ export function ReplayBar() {
                 aria-label="Action"
                 className="mx-1 min-w-0 flex-1 accent-amber-400"
               />
-              <span className="shrink-0 text-[11px] tabular-nums text-slate-300">
+              <span className="shrink-0 text-xs tabular-nums text-slate-300">
                 <span className="font-bold uppercase text-amber-300">
                   {turnNo === 0 ? 'Setup' : `T${turnNo}`}
                 </span>{' '}
@@ -240,7 +240,7 @@ export function ReplayBar() {
               className="w-full accent-amber-400"
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-slate-400">
+              <span className="text-xs text-slate-400">
                 Seen from {session.side === 'player' ? 'player 1' : 'player 2'}
               </span>
               <button
@@ -252,7 +252,7 @@ export function ReplayBar() {
                 Switch side
               </button>
             </div>
-            <div className="text-[11px] leading-snug text-slate-400">
+            <div className="text-xs leading-snug text-slate-400">
               {lines.slice(-2).map(({ who, text }, i) => (
                 <div
                   key={i}
@@ -263,7 +263,7 @@ export function ReplayBar() {
                   {text}
                 </div>
               ))}
-              {stopped && <div className="text-rose-300">{stopped}</div>}
+              {stopped && <div className="text-red-300">{stopped}</div>}
             </div>
           </div>
         )}
@@ -315,7 +315,7 @@ export function ReplayActions() {
       {rows.map((row, i) => (
         <li key={row.step} ref={row.step === step ? current : undefined}>
           {(i === 0 || rows[i - 1].turn !== row.turn) && (
-            <h3 className="mt-1 border-b border-white/10 px-2 pb-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+            <h3 className="mt-1 border-b border-white/10 px-2 pb-0.5 text-xs font-bold uppercase tracking-wide text-slate-400">
               {row.turn === 0 ? 'Setup' : `Turn ${row.turn}`}
             </h3>
           )}
@@ -330,7 +330,7 @@ export function ReplayActions() {
               row.step === step ? 'bg-amber-400/15 ring-1 ring-amber-400/50' : ''
             } ${row.who === 'player' ? 'text-sky-300' : row.who === 'bot' ? 'text-amber-300' : 'text-slate-400'}`}
           >
-            <span className="w-7 shrink-0 text-right tabular-nums text-slate-500">{row.step}</span>
+            <span className="w-7 shrink-0 text-right tabular-nums text-slate-400">{row.step}</span>
             <span className="min-w-0">{row.text}</span>
           </button>
         </li>

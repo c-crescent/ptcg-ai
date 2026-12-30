@@ -5,6 +5,8 @@ import { deckProblem } from '../cards/deckRules';
 import { OPPONENT_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import { UnfinishedGame } from '../ui/UnfinishedGame';
+import { CloseButton } from '../ui/CloseButton';
+import { PageHeader } from '../ui/PageHeader';
 import { useNarrow } from '../ui/usePortrait';
 
 /** Which decks the left column offers the player: their saved ones, or the bot decks. */
@@ -14,8 +16,6 @@ type DeckTab = 'mine' | 'bot';
 const OPPONENT_LIST = [...OPPONENT_DECKS].sort(
   (a, b) => Number(hasCustomPlan(b.name)) - Number(hasCustomPlan(a.name)),
 );
-
-const HEADING = 'text-[11px] font-bold uppercase tracking-[0.2em]';
 
 /** A selectable deck in one of the lists, with a button that shows its deck list. */
 function DeckTile({
@@ -53,7 +53,7 @@ function DeckTile({
               {customAi && (
                 <span
                   title="The bot has a game plan written for this deck"
-                  className="shrink-0 rounded-full border border-sky-400/50 bg-sky-400/10 px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-sky-200"
+                  className="ui-tag-sky"
                 >
                   Custom AI
                 </span>
@@ -198,10 +198,7 @@ export function PlayView() {
           </h1>
         </header>
       ) : (
-        <header>
-          <div className="ui-eyebrow text-amber-300">Play</div>
-          <h1 className="text-lg font-bold text-slate-100">Pick your deck and an opponent</h1>
-        </header>
+        <PageHeader name="Play" title="Pick your deck and an opponent" />
       )}
 
       <UnfinishedGame slot="match" />
@@ -228,11 +225,7 @@ export function PlayView() {
                   role="tab"
                   aria-selected={tab === id}
                   onClick={() => setTab(id)}
-                  className={`whitespace-nowrap border-b-2 transition-colors ${HEADING} ${
-                    tab === id
-                      ? 'border-amber-400 text-slate-100'
-                      : 'border-transparent text-slate-500 hover:text-slate-300'
-                  }`}
+                  className="ui-tab"
                 >
                   {label}
                   <span className="hidden xl:inline">&nbsp;({count})</span>
@@ -243,7 +236,7 @@ export function PlayView() {
               <button
                 type="button"
                 onClick={openImport}
-                className="ui-btn-option ml-auto px-2.5 py-1 text-[11px] uppercase tracking-wide"
+                className="ui-btn-secondary ml-auto py-1.5"
               >
                 Import
               </button>
@@ -320,7 +313,7 @@ export function PlayView() {
             Battle
           </button>
           {playerDeckProblem && (
-            <p role="status" className="text-center text-xs text-red-300 lg:max-w-32">
+            <p role="status" className="text-center text-sm text-red-300 lg:max-w-32">
               This deck can&apos;t be played. {playerDeckProblem}
             </p>
           )}
@@ -329,7 +322,7 @@ export function PlayView() {
         {/* Right: bot deck selection */}
         <section className="ui-panel flex min-h-0 flex-col p-3">
           <div className="mb-3 flex h-8 items-center px-1">
-            <h2 className={`${HEADING} text-slate-300`}>Opponent ({OPPONENT_DECKS.length})</h2>
+            <h2 className="ui-eyebrow text-slate-300">Opponent ({OPPONENT_DECKS.length})</h2>
           </div>
 
           <div className="max-h-[28dvh] min-h-0 flex-1 overflow-y-auto pr-1 scroll-autohide lg:max-h-none">
@@ -365,17 +358,10 @@ export function PlayView() {
             onPointerDown={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="ui-eyebrow text-slate-300">
-                {viewing ? 'Deck list' : 'Quick import'}
+              <h2 className="text-lg font-bold text-slate-100">
+                {viewing ? 'Deck list' : 'Import deck'}
               </h2>
-              <button
-                type="button"
-                onClick={closeModal}
-                aria-label="Close"
-                className="ui-icon-btn h-7 w-7 shadow-none"
-              >
-                ✕
-              </button>
+              <CloseButton onClick={closeModal} />
             </div>
 
             <label className="ui-eyebrow mt-3 block">Deck name</label>
@@ -386,7 +372,7 @@ export function PlayView() {
               placeholder="Deck name"
               maxLength={60}
               className={`ui-field mt-1 ${
-                viewing ? 'cursor-default opacity-80 focus:border-white/10' : ''
+                viewing ? 'cursor-default text-slate-300 focus:border-white/10' : ''
               }`}
             />
 
@@ -403,10 +389,10 @@ export function PlayView() {
               spellCheck={false}
               placeholder="4 Abra TWM 80"
               className={`ui-field mt-1 resize-none p-2 font-mono text-xs ${
-                viewing ? 'cursor-default opacity-80 focus:border-white/10' : ''
+                viewing ? 'cursor-default text-slate-300 focus:border-white/10' : ''
               }`}
             />
-            {!viewing && importError && <p className="mt-1 text-xs text-red-400">{importError}</p>}
+            {!viewing && importError && <p className="mt-1 text-sm text-red-300">{importError}</p>}
 
             <div className="mt-3 flex items-center gap-2">
               {viewing ? (

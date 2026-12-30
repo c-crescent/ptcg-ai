@@ -20,6 +20,7 @@ import {
 } from '../engine/passives';
 import { describeEffects } from '../engine/lasting';
 import { PeekModal } from '../ui/PeekModal';
+import { CloseButton } from '../ui/CloseButton';
 import { usePortrait } from '../ui/usePortrait';
 import { attackCostOf } from '../engine/passives';
 import { toolsActive } from '../engine/tools';
@@ -96,26 +97,23 @@ function ActionRow({
       className={`w-full rounded-lg border px-3 py-2 text-left transition-colors ${
         enabled
           ? 'border-amber-400/60 bg-amber-400/10 hover:bg-amber-400/20'
-          : 'cursor-not-allowed border-white/10 bg-white/[0.02] opacity-60'
+          : 'cursor-not-allowed border-white/10 bg-white/[0.02]'
       }`}
     >
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        <span className="text-xs font-bold uppercase tracking-wide text-slate-400">
           {label}
         </span>
-        <span className={`text-sm font-semibold ${enabled ? 'text-amber-300' : 'text-slate-300'}`}>
+        <span className={`text-sm font-semibold ${enabled ? 'text-amber-300' : 'text-slate-200'}`}>
           {title}
         </span>
         {right ? <span className="ml-auto text-sm font-bold text-slate-100">{right}</span> : null}
       </div>
-      {children ? <div className="mt-1 text-xs leading-snug text-slate-400">{children}</div> : null}
-      {reason ? <div className="mt-1 text-[11px] text-slate-500">{reason}</div> : null}
+      {children ? <div className="mt-1 text-sm leading-snug text-slate-300">{children}</div> : null}
+      {reason ? <div className="mt-1 text-xs text-slate-400">{reason}</div> : null}
     </button>
   );
 }
-
-const BUTTON =
-  'rounded-lg bg-amber-400 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-950 shadow transition-colors enabled:hover:bg-amber-300 disabled:bg-white/10 disabled:text-slate-500';
 
 /**
  * Retreat the Active Pokemon (rulebook p.12): when more Energy is attached than the retreat cost, pick which
@@ -132,6 +130,7 @@ function RetreatPanel({
   active: PokemonInPlay;
   onRetreat: (discardEnergy: number[] | undefined) => void;
 }) {
+  const portrait = usePortrait();
   const cost = retreatCostOf(state, 'player', active).cost;
   const attached = active.energyCards;
   const sizeOf = (index: number) => energyFrom(state, active, attached[index]).length;
@@ -156,12 +155,12 @@ function RetreatPanel({
 
   let hint: string | null = blocked;
   if (!hint && !energyReady) hint = `Choose ${cost} Energy to discard`;
-  else if (!hint) hint = 'Then choose the Pokémon to switch in on the board';
+  else if (!hint) hint = `${cost > 0 && !mustChoose ? `Discards ${cost} Energy. ` : ''}Then choose the Pokémon to switch in.`;
 
   return (
-    <div className="shrink-0 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+    <div className="shrink-0 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        <span className="text-xs font-bold uppercase tracking-wide text-slate-400">
           Retreat
         </span>
         {cost > 0 ? (
@@ -173,16 +172,24 @@ function RetreatPanel({
         ) : (
           <span className="text-xs text-slate-400">Free</span>
         )}
-        <span className="text-xs text-slate-500">
-          {cost > 0 && !mustChoose ? 'Discards the Energy needed' : null}
-        </span>
+        {hint && !portrait ? <span className="ml-auto text-right text-xs text-slate-400">{hint}</span> : null}
+        <button
+          type="button"
+          className={`ui-btn-primary shrink-0 ${hint && !portrait ? '' : 'ml-auto'}`}
+          disabled={!ready}
+          onClick={() => onRetreat(mustChoose ? energyChoice : undefined)}
+        >
+          Retreat
+        </button>
       </div>
+      {/* Upright phones: no room for it beside the button. */}
+      {hint && portrait ? <p className="mt-1 text-xs text-slate-400">{hint}</p> : null}
 
       {mustChoose ? (
         <div className="mt-2">
           <div className="mb-1 flex items-center gap-2 text-xs">
             <span className="text-slate-400">Discard {cost} Energy</span>
-            <span className={tooMuch ? 'font-semibold text-red-400' : 'text-slate-500'}>
+            <span className={tooMuch ? 'font-semibold text-red-300' : 'text-slate-400'}>
               {chosenEnergy}/{cost} chosen
             </span>
           </div>
@@ -210,18 +217,6 @@ function RetreatPanel({
           </div>
         </div>
       ) : null}
-
-      <div className="mt-3 flex items-center justify-end gap-3">
-        {hint ? <span className="text-[11px] text-slate-500">{hint}</span> : null}
-        <button
-          type="button"
-          className={BUTTON}
-          disabled={!ready}
-          onClick={() => onRetreat(mustChoose ? energyChoice : undefined)}
-        >
-          Retreat
-        </button>
-      </div>
     </div>
   );
 }
@@ -271,6 +266,15 @@ function PopupShell({
   );
 }
 
+/**
+ * The details beside the art: as tall as it, and taller when the text needs it, as far as the screen allows (short
+ * screens draw the art so small that the attacks had no room at its height).
+ */
+const detailsHeight = (imageHeight: number) => ({
+  minHeight: imageHeight,
+  maxHeight: `max(${imageHeight}px, calc(100dvh - 6.5rem))`,
+});
+
 /** Details of an attached Energy or Pokemon Tool: just its card, no attacks or retreat. */
 function AttachmentDetails({
   card,
@@ -293,7 +297,7 @@ function AttachmentDetails({
   return (
     <div
       className={`flex flex-col gap-2 ${portrait ? 'w-full' : 'w-[min(28rem,60vw)]'}`}
-      style={portrait ? undefined : { height: imageHeight }}
+      style={portrait ? undefined : detailsHeight(imageHeight)}
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0">
@@ -308,14 +312,7 @@ function AttachmentDetails({
             </span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/15 text-slate-300 hover:bg-white/10"
-        >
-          ×
-        </button>
+        <CloseButton onClick={onClose} className="ml-auto" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-sm leading-snug text-slate-300">
         {kind === 'energy' && card.provides ? (
@@ -378,7 +375,7 @@ export function CardPopup({
     >
       <div
         className={`flex flex-col gap-2 ${portrait ? 'w-full' : 'w-[min(28rem,60vw)]'}`}
-        style={portrait ? undefined : { height: imageHeight }}
+        style={portrait ? undefined : detailsHeight(imageHeight)}
       >
         <div className="flex items-start gap-2">
           <div className="min-w-0">
@@ -389,17 +386,10 @@ export function CardPopup({
               <span>{cardKind(card)}</span>
               {isPokemon && card.hp ? <span>HP {card.hp}</span> : null}
               {isPokemon && card.retreat !== undefined ? <span>Retreat {card.retreat}</span> : null}
-              {note ? <span className="text-slate-500">{note}</span> : null}
+              {note ? <span className="text-slate-400">{note}</span> : null}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/15 text-slate-300 hover:bg-white/10"
-          >
-            ×
-          </button>
+          <CloseButton onClick={onClose} className="ml-auto" />
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
           {(card.abilities ?? []).map((ability) => (
@@ -554,7 +544,7 @@ export function PokemonPopup({
     >
       <div
         className={`flex flex-col gap-2 ${portrait ? 'w-full' : 'w-[min(28rem,60vw)]'}`}
-        style={portrait ? undefined : { height: imageHeight }}
+        style={portrait ? undefined : detailsHeight(imageHeight)}
       >
         <div className="flex items-start gap-2">
           <div className="min-w-0">
@@ -604,17 +594,10 @@ export function PokemonPopup({
                   {line}
                 </span>
               ))}
-              {!mine ? <span className="text-slate-500">Opponent’s Pokémon</span> : null}
+              {!mine ? <span className="text-slate-400">Opponent’s Pokémon</span> : null}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/15 text-slate-300 hover:bg-white/10"
-          >
-            ×
-          </button>
+          <CloseButton onClick={onClose} className="ml-auto" />
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
@@ -680,7 +663,7 @@ export function PokemonPopup({
                     ))}
                   </span>
                   {attack.name}
-                  <span className="text-xs font-normal text-slate-500">
+                  <span className="text-xs font-normal text-slate-400">
                     <CardName name={source.card.name} />
                   </span>
                 </span>

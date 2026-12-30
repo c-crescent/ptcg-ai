@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { version } from '../../package.json';
 import { useNarrow } from './usePortrait';
 import { useGameStore, type View } from '../store/gameStore';
 
@@ -96,7 +97,7 @@ function Nav({
       <span className={`text-left ${fade}`}>
         <span className="ui-eyebrow block text-amber-300">Pokémon TCG</span>
         <span className="block text-sm font-bold leading-tight text-slate-100">
-          Sim <span className="text-slate-500">/ AI</span>
+          Sim <span className="text-slate-400">/ AI</span>
         </span>
       </span>
     </>
@@ -141,7 +142,7 @@ function Nav({
               <span className="flex h-8 w-8 shrink-0 items-center justify-center">{item.icon}</span>
               <span className={`min-w-0 ${fade}`}>
                 <span className="block text-sm font-bold uppercase tracking-wide">{item.label}</span>
-                <span className={`block text-[11px] ${active ? 'text-amber-200/70' : 'text-slate-500'}`}>
+                <span className={`block text-xs ${active ? 'text-amber-200' : 'text-slate-400'}`}>
                   {item.hint}
                 </span>
               </span>
@@ -150,7 +151,7 @@ function Nav({
         })}
       </nav>
 
-      <div className={`mt-auto px-1 text-[10px] uppercase tracking-wider text-slate-600 ${fade}`}>v0.1 · local</div>
+      <div className={`mt-auto px-1 text-xs text-slate-400 ${fade}`}>Version {version}</div>
     </aside>
   );
 }
