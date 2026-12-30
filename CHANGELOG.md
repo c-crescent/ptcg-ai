@@ -14,7 +14,8 @@ What's new in each version of the game. Newest changes are at the top.
 ### Fixed
 
 - **Phones held sideways:** a Pokémon's popup shows its Abilities and attacks (they had no room), and End Turn fits its button.
-- **Attaching several Energy:** the prompt no longer runs off the top of the screen.
+- **Attaching several Energy:** the prompt's text is no longer squeezed into a narrow column, and on a phone held sideways it no
+  longer runs off the left of the screen.
 - **Deck editor:** the card counter no longer covers Undo while you rename a deck.
 - **Log:** "Each player shuffled their hand" no longer reads "Each You".
 - **The bot playing Basic Box no longer stops to think.** With an Ultra Ball in hand it could take a minute over one move. It plays the

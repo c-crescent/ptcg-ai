@@ -2023,7 +2023,7 @@ function AttachBar() {
     <Presence>
       <div
         role="status"
-        // (The cards go under the text: beside it, 4 Energy left it a column so narrow that it ran off the screen.)
+        // (The cards go under the text: beside it, 4 Energy left it only a narrow, very tall column.)
         className="pointer-events-none flex w-full flex-col items-stretch gap-2 rounded-xl border border-amber-400/60 bg-surface/90 px-4 py-2 shadow-2xl"
       >
         <div className="min-w-0">
