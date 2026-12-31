@@ -94,7 +94,7 @@ Agents do the rest: adding switches, keeping their comments accurate, reading re
 
 - `docs/roadmap.md`: the features the owner wants next, in order.
 - `docs/ai/n-zoroark-alt.md`: a second N Zoroark plan, off by default (`zoroAltPlan`), and what was tried for it.
-- `docs/ai/pilot.md`: the self-taught pilot (Dragapult): how it plays, how to train one, what was tried.
+- `docs/ai/pilot.md`: the self-taught pilot (Dragapult): how it plays, what was measured and tried. `docs/ai/pilot-new-deck.md`: how to train one for another deck, step by step.
 - `docs/effects-cookbook.md`: how to add an effect with the existing pieces.
 - `docs/missing-effects-checklist.md`: the cards still without code, by group (generated; none left as of 2026-12-22).
 - `docs/card-effects.md`: how effects with several steps behave (prompts, lasting effects, triggers), and the features still missing (none now).

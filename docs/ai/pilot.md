@@ -4,6 +4,8 @@ It plays its own deck, `Dragapult (New)`: the same cards and plan as `Dragapult`
 (owner, 2026-12-31). It stays out of tournaments and of runs over all decks (`trialOf`, `SETTLED_DECKS`) until one of the two is retired. The owner asked for a novel way to build a
 deck's behaviour that beats the old one's win rate by a real margin.
 
+To give another deck one, follow [pilot-new-deck.md](pilot-new-deck.md).
+
 ## How it plays
 
 Most of the bot is rules. The pilot has none about the deck: it knows the legal moves (`src/ai/pilot/expand.ts`), and a small net
