@@ -28,7 +28,7 @@ The plan is `src/ai/strategy/dhelmise.ts`; its turns are decided in `src/ai/snea
 - Against Alakazam, a rule for Banette and Sinistcha in front. Against Mega Excadrill, an earlier stop to optional draws: they stop
   at 7 cards left in every matchup.
 - Latias ex goes down ahead of time only for a stuck Shuppet or Bloodmoon Ursaluna ex, as the owner said. For a stuck Dhelmise it
-  comes only when it makes an attack possible that same turn.
+  comes only when it makes an attack possible that same turn, or when her free retreat keeps the turn's Energy on the next Dhelmise.
 
 ## Win rates
 
@@ -108,3 +108,15 @@ Team Rocket's Watchtower; a Dudunsparce kept as the only Pokemon on the Bench; a
 The every-deck check (20 games a deck against Mega Lucario): only Dhelmise's games changed, 12 of 20, and none of the changed turns was
 worse. Judgement calls wait for the owner in the project's `misplay-review/for-tom.md`. Not looked at: games
 against the other opponents.
+
+## A game log from the owner (2026-12-30, against Mega Venusaur, lost)
+
+The log's seed is 3508093712. "Played out" is 200 to 280 games from the position, the bot on both sides, look-ahead off: points of win rate.
+
+| Idea | Played out | Kept |
+|---|---|---|
+| Telepathic Psychic Energy went on a stuck Clefairy ex and was discarded to retreat (turn 5). On the Benched Dhelmise it finds Latias ex: free retreat, the same attack, and the Energy stays (`energyKept` in `sneak.ts`, puzzle `dh-latias-keeps-the-energy`) | +13.4 ± 4.2 there. It changed 3 of 60 other games: Mega Venusaur -7.5 ± 5.0, Mega Lucario 0.0 ± 0.0, Mega Excadrill 0.0 ± 4.6 | yes: the owner's rule for Latias ex. No 300-game batch played |
+| The same credit whenever the turn's Energy stays on a Benched Dhelmise, with the attack there anyway | not played out | no: the Energy went before Gwynn's draw (Mega Venusaur, seed 3015, turn 6) |
+| Prism Tower keeps Night Stretcher and discards Boss's Orders (turn 5) | +0.7 ± 3.4 | no |
+| Latias ex to swap a hurt Dhelmise for a fresh one, with no attack (turn 9) | -6.4 ± 2.4 | no |
+| Run Away Draw although only a Pokemon ex can come up and they need 2 Prizes (turn 15) | +1.1 ± 0.6 (0 to 1.1% won) | no: not built, the game was lost by then |

@@ -770,6 +770,32 @@ const withCard = (state: GameState, me: PlayerId, id: string): GameState => ({
   },
 });
 
+/**
+ * Latias ex frees the retreat, so the turn's Energy stays on a Benched Dhelmise: the next attacker is ready. (Worth what
+ * `exposure` counts for an Energy lost. Without it, Telepathic Psychic Energy paid a stuck Active's retreat instead of
+ * finding her: puzzle `dh-latias-keeps-the-energy`. Only for that: when the attack is there anyway, `spareEnergy` attaches
+ * after the draws, and counting it here made it go before Gwynn.)
+ */
+function energyKept(before: GameState, next: GameState, me: PlayerId, turn: Turn): number {
+  if (turn.steps[turn.steps.length - 1]?.type !== 'Attack') return 0;
+  if (before.turnFlags.energyAttached || !next.turnFlags.energyAttached) return 0;
+  const latias = (state: GameState) => state.players[me].bench.some((p) => p.card.name === LATIAS);
+  if (latias(before) || !latias(next)) return 0;
+  const retreat = turn.steps.find((step) => step.type === 'Retreat');
+  if (retreat?.type !== 'Retreat') return 0;
+  const had = new Map(
+    before.players[me].bench.map((p) => [p.instanceId, p.energyCards.length] as const),
+  );
+  return next.players[me].bench.some(
+    (p, index) =>
+      index !== retreat.benchIndex &&
+      p.card.name === DHELMISE &&
+      p.energyCards.length > (had.get(p.instanceId) ?? 0),
+  )
+    ? 12
+    : 0;
+}
+
 /** The best attack the turn can come to, over what is known: a search over `enablers`, breadth first. */
 function bestTurn(
   state: GameState,
@@ -794,7 +820,7 @@ function bestTurn(
         root.nodes += 1;
         const at = { state: next, steps: [...node.steps, ...steps], cost: node.cost + cost };
         const turn = attackNow(root, next);
-        const value = turn.value - at.cost;
+        const value = turn.value - at.cost + energyKept(state, next, me, turn);
         if (value > best.value + 0.5)
           best = { ...turn, value, steps: [...at.steps, ...turn.steps] };
         reached.push(at);
