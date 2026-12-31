@@ -1,6 +1,7 @@
 # The self-taught pilot (Dragapult, 2026-12-31)
 
-Off by default: the `dragapultPilot` switch. The deck list and the plan are unchanged. The owner asked for a novel way to build a
+It plays its own deck, `Dragapult (New)`: the same cards and plan as `Dragapult`, next to it in the Play menu for testers to compare
+(owner, 2026-12-31). It stays out of tournaments and of runs over all decks (`trialOf`, `SETTLED_DECKS`) until one of the two is retired. The owner asked for a novel way to build a
 deck's behaviour that beats the old one's win rate by a real margin.
 
 ## How it plays
@@ -16,6 +17,9 @@ Most of the bot is rules. The pilot has none about the deck: it knows the legal 
 
 About 5 lines a game are changed (of about 43 decisions). It never sees hidden cards. So it is *not* a bot from the ground up:
 setup, the opponent's questions and most moves are still the plan's. The pure pilot (`net=` without `worth=`) wins 23 %.
+
+In a live game a decision has 2 seconds at most (`LIVE_MS`), after which the plan's move stands. Where the pilot has nothing better, the
+reply look-ahead (`lookahead.md`) has its say as usual; a line of the pilot's isn't checked by it.
 
 ## How it learned
 
@@ -36,11 +40,11 @@ python3 scripts/pilot-compare.py <old labels> <new labels>                      
 ```
 
 Batches are 486 games (at most 500 each), against the 18 other decks with a plan. `quick=1` leaves out the opponent's slowest checks:
-for training only. Another deck needs its own batches and net, and its name in `TRAINED` (`pilot/lead.ts`) with a switch.
+for training only. Another deck needs its own batches and net, and its name in `TRAINED` (`pilot/lead.ts`).
 
 ## What was measured
 
-The bot as shipped (`EXP=dragapultPilot`) against the old one, on seeds used neither for training nor for choosing the settings, with
+The bot as shipped (then behind a switch, now `Dragapult (New)`) against the old one, on seeds used neither for training nor for choosing the settings, with
 full-strength opponents. Without the reply look-ahead on either side, so the gain in live games is not known.
 
 | Seeds | Games | Old | New | Paired difference |

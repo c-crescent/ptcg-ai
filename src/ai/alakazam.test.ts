@@ -4,7 +4,7 @@ import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { applyAction } from '../engine/actions';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { OPPONENT_DECKS } from '../opponents';
+import { OPPONENT_DECKS, SETTLED_DECKS } from '../opponents';
 import {
   advanceTo,
   mainState,
@@ -275,7 +275,7 @@ describe('matchup checks (Alakazam Dudunsparce)', () => {
   };
   const benchRule = (card: string) => alakazam.benchOnly!.find((r) => r.card === card)!.when;
   const useRule = (card: string) => alakazam.uses!.find((r) => r.card === card)!.when;
-  const decks = OPPONENT_DECKS.map((d) => d.name).filter((d) => d !== DECK);
+  const decks = SETTLED_DECKS.map((d) => d.name).filter((d) => d !== DECK);
   const where = (when: Parameters<typeof holds>[3]) =>
     decks.filter((deck) => holds(against(deck), 'bot', alakazam, when));
 

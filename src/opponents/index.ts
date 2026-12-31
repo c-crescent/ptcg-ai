@@ -1,4 +1,5 @@
 import { parseDeckList } from '../cards/decklist';
+import { isTrial } from '../ai/strategy/decks';
 import aiProfilesJson from './ai-profiles.json';
 
 /**
@@ -72,3 +73,6 @@ export const OPPONENT_DECKS: OpponentDeck[] = Object.entries(deckFiles)
     };
   })
   .sort((a, b) => a.name.localeCompare(b.name));
+
+/** The decks without the ones that only try out a new bot for another deck: what tournaments and runs over all decks use. */
+export const SETTLED_DECKS: OpponentDeck[] = OPPONENT_DECKS.filter((deck) => !isTrial(deck.name));

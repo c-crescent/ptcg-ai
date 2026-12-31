@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { actingPlayer, chooseAction, chooseSetupAction } from '../ai/bot';
 import { applyAction, createInitialState } from '../engine/actions';
-import { OPPONENT_DECKS } from '../opponents';
+import { SETTLED_DECKS } from '../opponents';
 import { useGameStore } from '../store/gameStore';
 import { useTournamentStore } from '../tournament/tournamentStore';
 import { buildTimeline } from '../ui/replaySession';
 import { endReason, historyFile, listKey, rates, ratesBy, readHistoryFile, type GameSummary } from './gameRecord';
 import { useHistoryStore } from './historyStore';
 
-const [mine, theirs] = OPPONENT_DECKS;
+const [mine, theirs] = SETTLED_DECKS;
 const game = () => useGameStore.getState();
 const history = () => useHistoryStore.getState();
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -77,7 +77,7 @@ describe('match history', () => {
   }, 60_000);
 
   it('keeps a game given up as unfinished, with its tournament match, and drops one still in setup', async () => {
-    useTournamentStore.getState().start(mine, OPPONENT_DECKS.slice(0, 9), 3);
+    useTournamentStore.getState().start(mine, SETTLED_DECKS.slice(0, 9), 3);
     useTournamentStore.getState().playNext();
     game().setShowBotHand(true);
     await play(() => game().state.phase !== 'setup' && !game().busy);

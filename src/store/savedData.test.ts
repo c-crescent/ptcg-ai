@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAction, createInitialState } from '../engine/actions';
 import { runBotSetup } from '../ai/bot';
-import { OPPONENT_DECKS } from '../opponents';
+import { SETTLED_DECKS } from '../opponents';
 import { champion, createTournament, playerMatch, recordResult } from '../tournament/bracket';
 import { useTournamentStore } from '../tournament/tournamentStore';
 import { buildTimeline } from '../ui/replaySession';
 import { playBotAction, useGameStore } from './gameStore';
 
 const KEY = 'ptcg.savedDecks.v1';
-const [mine, theirs] = OPPONENT_DECKS;
-const POOL = OPPONENT_DECKS.slice(0, 9);
+const [mine, theirs] = SETTLED_DECKS;
+const POOL = SETTLED_DECKS.slice(0, 9);
 
 let stored: Map<string, string>;
 let full = false;

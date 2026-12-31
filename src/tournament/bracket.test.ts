@@ -1,12 +1,12 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
-import { OPPONENT_DECKS } from '../opponents';
+import { SETTLED_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import {
   champion, createTournament, currentRound, firstChooser, owedGame, playerMatch, recordGame, recordOwed, recordResult, standing, type Tournament,
 } from './bracket';
 
-const pool = OPPONENT_DECKS.filter((d) => hasCustomPlan(d.name)).map((d) => ({ name: d.name, cards: d.cards }));
+const pool = SETTLED_DECKS.filter((d) => hasCustomPlan(d.name)).map((d) => ({ name: d.name, cards: d.cards }));
 
 /** Decides the games the other matches owe, for side `a` each time. */
 function playOwed(t: Tournament, most = 100): Tournament {

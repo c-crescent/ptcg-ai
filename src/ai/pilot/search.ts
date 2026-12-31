@@ -126,9 +126,9 @@ const keyOf = (state: GameState, { at, x }: Inputs): string => {
 /**
  * Thinks one decision of my turn through to the turn's end, on several guesses at the hidden cards: from every first
  * move the turn is played on in all ways that look best to the net (a beam), and the move whose best turn ends are
- * worth most on average is chosen.
+ * worth most on average is chosen. At `stop` (`performance.now()`) it makes do with what it has found.
  */
-export function think(state: GameState, me: PlayerId, mind: Mind): Thought | null {
+export function think(state: GameState, me: PlayerId, mind: Mind, stop = Infinity): Thought | null {
   const { net, reader } = mind;
   const roots: { action: Action; sum: number; line: Action[]; shows: boolean }[] = [];
   const index = new Map<string, number>();
@@ -209,9 +209,9 @@ export function think(state: GameState, me: PlayerId, mind: Mind): Thought | nul
       }
     };
     visit(null, start, beam);
-    for (let depth = 0; depth < 40 && beam.length > 0; depth += 1) {
+    for (let depth = 0; depth < 40 && beam.length > 0 && performance.now() < stop; depth += 1) {
       const grown: Node[] = [];
-      for (const node of beam) visit(node, node.state, grown);
+      for (const node of beam) if (performance.now() < stop) visit(node, node.state, grown);
       grown.sort((a, b) => b.value - a.value);
       const kept = new Set<number>();
       const tight = nodes > mind.nodes;

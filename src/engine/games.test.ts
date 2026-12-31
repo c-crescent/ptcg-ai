@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { parseDeckList } from '../cards/decklist';
-import { OPPONENT_DECKS } from '../opponents';
+import { SETTLED_DECKS } from '../opponents';
 import { playBotGame } from './testUtils';
 import sampleDeck from '../../docs/test-decks/sample.txt?raw';
 
@@ -12,7 +12,7 @@ describe('bot-vs-bot games without deck plans (the generic bot)', () => {
   it('always finish without a rejected action, and use evolution', () => {
     const sample = parseDeckList(sampleDeck);
     let evolutions = 0;
-    OPPONENT_DECKS.forEach((deck, number) => {
+    SETTLED_DECKS.forEach((deck, number) => {
       // Every third deck (the plan tests play the others), the sample deck on alternate sides.
       if (number % 3 !== 0) return;
       for (const seed of [1 + (number % 2)]) {

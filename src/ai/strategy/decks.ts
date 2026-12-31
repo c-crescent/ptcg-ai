@@ -2,7 +2,7 @@ import { alakazam } from './alakazam';
 import { basicBox } from './basicBox';
 import { crustle } from './crustle';
 import { dhelmise } from './dhelmise';
-import { dragapult } from './dragapult';
+import { dragapult, dragapultNew } from './dragapult';
 import { ethansTyphlosion } from './ethansTyphlosion';
 import { festivalLead } from './festivalLead';
 import { garchomp } from './garchomp';
@@ -35,6 +35,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   crustle,
   dhelmise,
   dragapult,
+  dragapultNew,
   festivalLead,
   ethansTyphlosion,
   {
@@ -60,6 +61,10 @@ export const strategyFor = (deck: string): DeckStrategy | undefined =>
   deck === nZoroarkAlt.deck && exp('zoroAltPlan')
     ? nZoroarkAlt
     : DECK_STRATEGIES.find((strategy) => strategy.deck === deck);
+
+/** True for a deck that tries out a new bot for another deck (`trialOf`): not in tournaments, nor in runs over all decks. */
+export const isTrial = (deck: string): boolean =>
+  DECK_STRATEGIES.find((s) => s.deck === deck)?.trialOf !== undefined;
 
 /**
  * True when the deck has its own plan, not one of the empty placeholders above that play the general strategy.

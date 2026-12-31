@@ -28,7 +28,7 @@ if (!isMainThread) {
   const options = { ...Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, Number(v)])), net, worth };
   const file = await bundleEntry('src/ai/tune/pilotGames.ts', 'build-pilot');
   const { PLANNED, vocabularyFor } = await import(pathToFileURL(file).href);
-  const list = opps ? opps.split(',') : PLANNED.filter((d) => d !== deck);
+  const list = opps ? opps.split(',') : PLANNED.filter((d) => d !== deck && `${d} (New)` !== deck);
   const t0 = Date.now();
   const played = [];
   const rate = (gs) => ((100 * gs.filter((g) => g.won).length) / Math.max(1, gs.length)).toFixed(1);

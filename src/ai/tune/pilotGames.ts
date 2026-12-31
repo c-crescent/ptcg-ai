@@ -1,7 +1,7 @@
 import { applyAction, createInitialState, type Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId } from '../../engine/types';
-import { OPPONENT_DECKS } from '../../opponents';
+import { OPPONENT_DECKS, SETTLED_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
 import { Reader, type Inputs, type Vocabulary } from '../pilot/board';
 import { expand } from '../pilot/expand';
@@ -14,11 +14,11 @@ import { gameDecks, optionsFor, seating } from './gameReplay';
 
 /** Training games of the pilot (scripts/pilot-train.mjs): the subject's positions, and who won. */
 
-export const PLANNED = OPPONENT_DECKS.map((d) => d.name).filter(hasCustomPlan);
+export const PLANNED = SETTLED_DECKS.map((d) => d.name).filter(hasCustomPlan);
 
 export function vocabularyFor(deck: string): Vocabulary {
   const names = (cards: string[]) => [...new Set(cards.map((id) => CARD_DB[id].name))].sort();
-  const all = OPPONENT_DECKS.filter((d) => hasCustomPlan(d.name)).flatMap((d) => d.cards);
+  const all = SETTLED_DECKS.filter((d) => hasCustomPlan(d.name)).flatMap((d) => d.cards);
   return {
     own: names(OPPONENT_DECKS.find((d) => d.name === deck)!.cards),
     foes: names(all.filter((id) => CARD_DB[id].hp !== undefined)),

@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { actingPlayer, chooseAction, chooseSetupAction } from '../ai/bot';
 import { createInitialState } from '../engine/actions';
 import { useHistoryStore } from '../history/historyStore';
-import { OPPONENT_DECKS } from '../opponents';
+import { SETTLED_DECKS } from '../opponents';
 import { playerMatch } from '../tournament/bracket';
 import { useTournamentStore } from '../tournament/tournamentStore';
 import { buildTimeline } from '../ui/replaySession';
 import { currentReplay, useGameStore } from './gameStore';
 import { readSavedGame, rebuildGame } from './savedGame';
 
-const [mine, theirs] = OPPONENT_DECKS;
+const [mine, theirs] = SETTLED_DECKS;
 const game = () => useGameStore.getState();
 const cup = () => useTournamentStore.getState();
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -167,7 +167,7 @@ describe('the unfinished game', () => {
 
 describe('an unfinished tournament game', () => {
   it('still counts after a reload, whatever else was played, and only once', async () => {
-    cup().start(mine, OPPONENT_DECKS.slice(0, 9), 3);
+    cup().start(mine, SETTLED_DECKS.slice(0, 9), 3);
     cup().playNext();
     const seed = game().state.seed;
     reload();
@@ -185,7 +185,7 @@ describe('an unfinished tournament game', () => {
   });
 
   it('goes with its tournament', () => {
-    cup().start(mine, OPPONENT_DECKS.slice(0, 9));
+    cup().start(mine, SETTLED_DECKS.slice(0, 9));
     cup().playNext();
     expect(game().unfinished.match).not.toBeNull();
     cup().abandon();

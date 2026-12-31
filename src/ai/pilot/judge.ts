@@ -22,7 +22,7 @@ export interface Court {
   margin: number;
   /** and this many standard errors of the difference. */
   sure: number;
-  /** Time for one decision (ms); without it, no limit. */
+  /** Time for one decision (ms), half of it for finding lines; without it, no limit. */
   limit?: number;
 }
 
@@ -99,7 +99,7 @@ export function judge(state: GameState, me: PlayerId, court: Court): Verdict {
   };
   if (state.phase === 'promotion') for (const { action } of expand(state, me)) offer([action]);
   else {
-    const thought = think(state, me, mind);
+    const thought = think(state, me, mind, started + (court.limit ?? Infinity) / 2);
     if (!thought) return verdict(0);
     for (const root of [...thought.roots].sort((a, b) => b.value - a.value))
       if (lines.length <= court.lines) offer(root.line);

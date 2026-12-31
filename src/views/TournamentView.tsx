@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { deckProblem } from '../cards/deckRules';
-import { OPPONENT_DECKS } from '../opponents';
+import { SETTLED_DECKS } from '../opponents';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import {
   MATCH_CLOCK, SWISS_EVENTS, bestOfIn, champion, currentRound, deckBeside, displayName, isSwissRound, playerMatch, roundName, standing,
@@ -13,8 +13,8 @@ import { PageHeader } from '../ui/PageHeader';
 import { UnfinishedGame } from '../ui/UnfinishedGame';
 import { MyMatches, Pairings, PlayerName, Standings, roundProgress, swissEnding, swissLine } from './SwissEvent';
 
-/** The opponents in every tournament: only decks with a game plan of their own (owner, 2026-12-24). */
-const POOL = OPPONENT_DECKS.filter((deck) => hasCustomPlan(deck.name)).map((deck) => ({
+/** The opponents in every tournament: only decks with a game plan of their own (owner, 2026-12-24), none on trial (2026-12-31). */
+const POOL = SETTLED_DECKS.filter((deck) => hasCustomPlan(deck.name)).map((deck) => ({
   name: deck.name,
   cards: deck.cards,
 }));
@@ -220,7 +220,7 @@ export function TournamentView() {
   const choices = useMemo(
     () => [
       ...[...savedDecks].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ key: `s:${d.id}`, name: d.name, cards: d.cards, group: 'My decks' })),
-      ...OPPONENT_DECKS.map((d) => ({ key: `b:${d.id}`, name: d.name, cards: d.cards, group: 'Bot decks' })),
+      ...SETTLED_DECKS.map((d) => ({ key: `b:${d.id}`, name: d.name, cards: d.cards, group: 'Bot decks' })),
     ],
     [savedDecks],
   );

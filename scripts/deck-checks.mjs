@@ -63,8 +63,8 @@ if (!isMainThread) {
 async function run([which, folder], kinds) {
   const [share, shares] = (which ?? '').split('/').map(Number);
   if (!folder || !kinds.length || !(share >= 1 && share <= shares)) usage();
-  const { DECK_STRATEGIES, hasCustomPlan } = await deckPlans();
-  const all = [...new Set(DECK_STRATEGIES.map((s) => s.deck))].filter(hasCustomPlan).sort();
+  const { DECK_STRATEGIES, hasCustomPlan, isTrial } = await deckPlans();
+  const all = [...new Set(DECK_STRATEGIES.map((s) => s.deck))].filter((d) => hasCustomPlan(d) && !isTrial(d)).sort();
   const decks = all.filter((_, k) => k % shares === share - 1);
   await requirePlans(OPPONENT, ...decks);
   const bundle = await bundleEntry('src/ai/tune/deckCheck.ts', 'build-checks');

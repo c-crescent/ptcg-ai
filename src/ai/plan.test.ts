@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deckSearch } from '../engine/effects';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { OPPONENT_DECKS } from '../opponents';
+import { SETTLED_DECKS } from '../opponents';
 import {
   advanceTo,
   basicEnergyOf,
@@ -218,7 +218,7 @@ describe('a liability whose Ability is needed (Meowth ex fetches a Supporter)', 
 describe('whole games with a plan for every deck', () => {
   it('finish without a rejected action', () => {
     // Stand-in plans: each deck's highest-HP Pokémon attack, and make up its board.
-    const plans = OPPONENT_DECKS.map((deck) => {
+    const plans = SETTLED_DECKS.map((deck) => {
       const names = [...new Set(deck.cards.map((card) => CARD_DB[card]))]
         .filter((card) => card.supertype === 'Pokemon')
         .sort((a, b) => (b.hp ?? 0) - (a.hp ?? 0))
@@ -230,11 +230,11 @@ describe('whole games with a plan for every deck', () => {
       };
     });
     DECK_STRATEGIES.splice(0, DECK_STRATEGIES.length, ...plans);
-    OPPONENT_DECKS.forEach((deck, number) => {
+    SETTLED_DECKS.forEach((deck, number) => {
       // A few decks are enough: the stand-in plans take the same code path in each.
       if (number % 3 !== 1) return;
       for (const seed of [1]) {
-        const other = OPPONENT_DECKS[(number + seed) % OPPONENT_DECKS.length];
+        const other = SETTLED_DECKS[(number + seed) % SETTLED_DECKS.length];
         playBotGame(
           seed * 131 + number,
           {

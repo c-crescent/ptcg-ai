@@ -8,7 +8,7 @@ import {
 import { expect } from 'vitest';
 import { actingPlayer, chooseAction, runBotSetup } from '../ai/bot';
 import { CARD_LIST } from '../cards/data';
-import { OPPONENT_DECKS } from '../opponents';
+import { SETTLED_DECKS } from '../opponents';
 import { mulberry32Step } from './rng';
 import type { CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } from './types';
 
@@ -147,9 +147,9 @@ export function playBotGame(seed: number, options: NewGameOptions, label: string
  * played on both sides. Six files, so that they run in parallel.
  */
 export function playPlanGames(first: number): void {
-  OPPONENT_DECKS.forEach((deck, number) => {
+  SETTLED_DECKS.forEach((deck, number) => {
     if (number % 6 !== first) return;
-    const other = OPPONENT_DECKS[(number + 1) % OPPONENT_DECKS.length];
+    const other = SETTLED_DECKS[(number + 1) % SETTLED_DECKS.length];
     playBotGame(
       101 + number,
       {

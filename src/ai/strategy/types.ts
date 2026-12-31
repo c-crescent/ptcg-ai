@@ -431,6 +431,8 @@ export interface Lead {
 
 /** What one deck adds. Its entries come before the general ones. */
 export interface DeckStrategy {
+  /** The deck this one tries out a new bot for: same cards and plan. It stays out of tournaments (`isTrial`). */
+  trialOf?: string;
   /** The deck's name: its file name in `src/opponents/decks/`. */
   deck: string;
   /** The game plan in a sentence or two (for readers; the bot doesn't use it). */

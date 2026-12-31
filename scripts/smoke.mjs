@@ -176,13 +176,13 @@ async function resume(browser, url, { name, tournament }) {
     await page.goto(url);
     await page.waitForFunction(() => window.__ptcg);
     await page.evaluate(async (inTournament) => {
-      const { OPPONENT_DECKS } = await import('/src/opponents/index.ts');
+      const { SETTLED_DECKS } = await import('/src/opponents/index.ts');
       const { chooseAction, chooseSetupAction, actingPlayer } = await import('/src/ai/bot.ts');
       const { useTournamentStore } = await import('/src/tournament/tournamentStore.ts');
       const { store } = window.__ptcg;
-      const [mine, theirs] = [OPPONENT_DECKS[2], OPPONENT_DECKS[3]];
+      const [mine, theirs] = [SETTLED_DECKS[2], SETTLED_DECKS[3]];
       if (inTournament) {
-        useTournamentStore.getState().start(mine, OPPONENT_DECKS.slice(0, 9));
+        useTournamentStore.getState().start(mine, SETTLED_DECKS.slice(0, 9));
         useTournamentStore.getState().playNext();
       } else store.getState().startBattle(mine.cards, theirs.cards, theirs.name, mine.name);
       // Animations are on, so the bot pauses between its actions and the reload lands inside its turn.

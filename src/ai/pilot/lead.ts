@@ -1,9 +1,8 @@
 import type { Action } from '../../engine/actions';
 import type { GameState, PlayerId } from '../../engine/types';
 import { actingPlayer, greedyAction } from '../bot';
-import { exp } from '../exp';
 import { onePlanEach, planFor } from '../plan';
-import { asRollout, inRollout } from '../rollout';
+import { asRollout, inLiveGame, inRollout, outOfTime } from '../rollout';
 import { because, note, quiet } from '../why';
 import { Reader } from './board';
 import dragapult from './dragapult.json';
@@ -12,7 +11,9 @@ import { Net, unpack } from './net';
 import { judgedMove } from './pilot';
 
 /** The decks whose pilot has been trained (docs/ai/pilot.md), with its net. */
-const TRAINED = { Dragapult: dragapult };
+const TRAINED = { 'Dragapult (New)': dragapult };
+/** What one decision may take in a live game (ms); the rest of its time is the look-ahead's (`LOOKAHEAD_MS`). */
+const LIVE_MS = 2000;
 const courts = new Map<string, Court>();
 
 const isTrained = (deck: string): deck is keyof typeof TRAINED => Object.hasOwn(TRAINED, deck);
@@ -53,9 +54,9 @@ export function pilotLead(state: GameState, me: PlayerId): Action | null {
   if (inRollout() || (state.phase !== 'main' && state.phase !== 'promotion')) return null;
   const deck = planFor(state, me)?.deck;
   if (deck === undefined || !isTrained(deck)) return null;
-  // Dragapult only: the self-taught pilot looks for a better line than the plan's (about 20 times slower)
-  if (!exp('dragapultPilot')) return null;
-  const court = courtFor(deck);
+  // (No time at all: the page's own thread is choosing, botClient.ts.)
+  if (outOfTime()) return null;
+  const court = { ...courtFor(deck), limit: inLiveGame() ? LIVE_MS : undefined };
   let text = '';
   const action = quiet(() =>
     judgedMove(state, me, court, ({ gain, error, usual }) => {
