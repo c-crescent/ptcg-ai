@@ -50,7 +50,33 @@ full-strength opponents. Without the reply look-ahead on either side, so the gai
 | Seeds | Games | Old | New | Paired difference |
 |---|---|---|---|---|
 | 670000 | 486 | 46.3 % | 58.0 % | +11.7 ± 2.4 |
-| 680000 | 486 | 46.7 % | still running | |
+| 680000 | 486 | 46.7 % | 57.0 % | +10.3 ± 2.6 |
+| **Both** | **972** | **46.5 %** | **57.5 %** | **+11.0 ± 1.8** |
+
+By opponent, both batches (48 to 56 games each, so any one row is rough):
+
+| Opponent | Old | New | Paired difference |
+|---|---|---|---|
+| Alakazam Dudunsparce | 53.6 % | 64.3 % | +10.7 ± 8.3 |
+| Basic Box | 50.0 % | 69.6 % | +19.6 ± 7.8 |
+| Crustle | 10.7 % | 14.3 % | +3.6 ± 4.4 |
+| Cynthia's Garchomp | 39.3 % | 46.4 % | +7.1 ± 7.1 |
+| Dhelmise | 17.9 % | 33.9 % | +16.1 ± 6.6 |
+| Ethan's Typhlosion | 67.9 % | 76.8 % | +8.9 ± 7.8 |
+| Festival Lead | 62.5 % | 73.2 % | +10.7 ± 7.5 |
+| Hydrapple Meganium | 46.4 % | 62.5 % | +16.1 ± 7.5 |
+| Mega Excadrill | 39.3 % | 48.2 % | +8.9 ± 7.3 |
+| Mega Lopunny | 44.6 % | 62.5 % | +17.9 ± 7.3 |
+| Mega Lucario | 50.0 % | 67.9 % | +17.9 ± 7.7 |
+| Mega Rayquaza | 46.4 % | 64.3 % | +17.9 ± 7.3 |
+| Mega Sharpedo | 62.5 % | 42.9 % | -19.6 ± 7.8 |
+| Mega Venusaur | 38.5 % | 55.8 % | +17.3 ± 8.6 |
+| N Zoroark | 43.8 % | 66.7 % | +22.9 ± 7.4 |
+| Rocket's Honchkrow | 79.2 % | 83.3 % | +4.2 ± 6.6 |
+| Slowking | 45.8 % | 52.1 % | +6.2 ± 8.6 |
+| Starmie Froslass | 41.7 % | 54.2 % | +12.5 ± 7.7 |
+
+Mega Sharpedo is the one matchup that got worse, and the first to look into.
 
 It thinks for about 25 s a game (4 games at a time on 4 cores), the old bot for under 1 s.
 
