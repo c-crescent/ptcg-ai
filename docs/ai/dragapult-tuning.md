@@ -382,3 +382,8 @@ Lucario, check seed 1000, game 18, turn 7 and game 17, turn 6). Small: +5 ±6 an
 
 From the same check after the Hydrapple Meganium review: Unfair Stamp, no longer paid to Ultra Ball, is played after Meowth ex and shuffles away
 the Lillie's Determination it just fetched (game 1, turn 4). Better than before all the same (+17 ± 7 in 96 playouts). Not built.
+
+## The self-taught pilot (2026-12-31)
+
+A net trained on self-play looks for better lines than this plan's and overrules it where one is worth clearly more. Off by default
+(`dragapultPilot`). How it works, the results and what was tried on the way, kept or not, are in [pilot.md](pilot.md).

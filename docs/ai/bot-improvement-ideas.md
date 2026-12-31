@@ -8,6 +8,7 @@ ideas were cut down to what is still worth knowing; their full text is in git hi
 - **10. A better learned eval.** Now a logistic regression with 14 features (below). Try more games (10k games is a few
   minutes), features for which deck or matchup is played, outs to the key piece (needs a per-deck key piece), and a small
   tree model or 2-layer net, judged by held-out log-loss as now.
+  Done in another form for Dragapult only (2026-12-31): a net of its own, `pilot.md`.
 - **9. A turn planner on top of the greedy rules** (after 10). Many logged fixes are about ordering within a turn:
   Crushing Hammer before the rest, play the hand out before Gladion's, keep the attachment for a retreat. `pickAction` is a
   chain of about 45 rules in a fixed order, many named after cards, in code every deck shares, so each new deck adds rules
@@ -16,6 +17,7 @@ ideas were cut down to what is still worth knowing; their full text is in git hi
   margin, behind an `exp` switch. Partly built (2026-12-22): the reply look-ahead is such a veto at four points of the turn
   (`lookahead.md` says what it can and can't judge). Asking at every move measured nothing for Abilities, evolutions and
   retreats. A one-move version is in git history: `git show 9ce7283:src/ai/evalSearch.ts`.
+  Built for Dragapult (2026-12-31, `pilot.md`, off by default): whole lines found by a search and judged by a trained net.
 - **8. The standings after each round of tuning.** `tournament-standings.md` has the full matchup matrix since 2026-12-24 (171
   matchups, 100 games each, roughly 80 minutes on 4 threads), with how to rerun it. Still open: one script that plays it and rewrites
   the tables (owner-run), and a comparison with the matrix before it, which shows when a shared-code fix for one deck costs another.
