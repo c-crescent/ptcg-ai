@@ -22,6 +22,37 @@ export interface JourneyPlan {
   hand?: Record<string, number>;
 }
 
+/** What kind of deck it is: what the attackers named first, second, third (and after) are worth, and everybody else. */
+export const ARCHETYPES = {
+  /** Attacks from the first turns on, with one attacker after another. */
+  fast: { attackers: [1.2, 1.15, 1], others: 0.7 },
+  /** Holds on with small attackers until the big Evolution is there. */
+  evolution: { attackers: [1.3, 1.1, 1], others: 0.75 },
+} as const;
+
+/** A plan that leaves the numbers to the deck's archetype. */
+export interface ShortPlan extends Omit<JourneyPlan, 'attackers' | 'others'> {
+  archetype: keyof typeof ARCHETYPES;
+  /** The 3 or 4 Pokemon that attack, the best first. */
+  attackers: readonly string[];
+}
+
+/**
+ * The short way to write a new deck's plan, which plays as well as a full one: 49.1% ± 1.4 against the plans below
+ * (docs/ai/journey-bot.md). `pieces`, `goFirst` and `hand` can still be given where the deck needs them.
+ */
+export function planFrom({ archetype, attackers, ...rest }: ShortPlan): JourneyPlan {
+  const { attackers: worth, others } = ARCHETYPES[archetype];
+  return {
+    ...rest,
+    attackers: Object.fromEntries(
+      attackers.map((name, i) => [name, worth[Math.min(i, worth.length - 1)]]),
+    ),
+    others,
+  };
+}
+
+/** Every deck's plan. A new deck's can be a `planFrom({ ... })`. */
 export const JOURNEY_PLANS: readonly JourneyPlan[] = [
   {
     deck: 'battle-lucario',

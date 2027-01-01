@@ -5,6 +5,24 @@ has no rules for single decks. It shares the engine, the list of legal moves (`s
 cards (`deal` in `src/ai/pilot/search.ts`). Every deck has a short game plan in `plans.ts`: who attacks, which Pokemon are worth
 having in play, who starts. The player's own decks have none.
 
+## A plan for a new deck
+
+Start with the short form in `plans.ts`: the archetype, the 3 or 4 attackers from best to worst, and who starts.
+
+```ts
+planFrom({
+  deck: 'rival-…',
+  plan: 'What the deck does, in a sentence.',
+  archetype: 'fast', // or 'evolution': small attackers hold on until the big Evolution is there
+  attackers: ['…', '…', '…'],
+  start: ['…', '…'],
+}),
+```
+
+Name an attacker with a single copy only if the deck is fine without it. Then play test games and read a few. Add `pieces`, `goFirst` or
+`hand` only for a misplay seen there. The 7 decks of Chapter 1 keep their own numbers. There is no archetype yet for stall, spread damage or
+attacks that grow with the discard pile or hand: see "Archetypes and flow goals" below.
+
 ## How it plays
 
 1. **It plays its turn on** (`think.ts`) in every way that looks good, on 3 to 6 guesses at the hidden cards.
@@ -79,7 +97,7 @@ first five rows are on the same seeds (210001), so their errors are not independ
 | The plan with the flow goals on top | 44.0% ± 2.4; attacked in 69% of its turns against 73% | no: some attacks discard Energy, and that undid "attacker ready" |
 | ... only the goals about who is in play, none about being ready | 47.0% ± 2.4 | no |
 | ... half the worth, fading with the Prizes, one Energy short counts as ready, and no goal resting on a card with one copy | 47.6% ± 2.8 | no |
-| The archetype alone instead of the plan | 47.6% ± 1.9, then 50.6% ± 2.0 on new seeds (220001); 49.1% ± 1.4 together | no change to the bot: level, so it is enough for a new deck |
+| The archetype alone instead of the plan | 47.6% ± 1.9, then 50.6% ± 2.0 on new seeds (220001); 49.1% ± 1.4 together | yes, for new decks (`planFrom`, owner): level. The 7 decks keep their plans |
 
 The goals add nothing the bot doesn't already count: the best four attackers, with their evolutions and the Energy they lack
 (`attacker1` to `attacker4`), are the flow. These 7 decks all set up and hit. A deck that wins another way (stall, spread damage, an attack

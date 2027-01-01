@@ -9,7 +9,7 @@ import { BATTLE_DECKS } from '../battleDecks';
 import { journeyCard } from '../pool';
 import { RIVALS } from '../rivals';
 import { journeyAction, setupAction } from './bot';
-import { JOURNEY_PLANS } from './plans';
+import { JOURNEY_PLANS, planFrom } from './plans';
 import { PLANNED, plannedDeck, playGame } from './selfPlay';
 import type { Effort } from './think';
 
@@ -77,6 +77,21 @@ describe('Journey rivals and their game plans', () => {
       ).toEqual([]);
     }
     expect(() => plannedDeck('no such deck')).toThrow();
+  });
+  it("fills in a short plan's numbers from its archetype", () => {
+    const short = {
+      deck: 'rival-new',
+      plan: 'Attack early.',
+      attackers: ['Pawmot', 'Miraidon ex', 'Miraidon', 'Rotom'],
+      start: ['Miraidon'],
+      goFirst: false,
+    };
+    expect(planFrom({ ...short, archetype: 'fast' })).toEqual({
+      ...short,
+      attackers: { Pawmot: 1.2, 'Miraidon ex': 1.15, Miraidon: 1, Rotom: 1 },
+      others: 0.7,
+    });
+    expect(planFrom({ ...short, archetype: 'evolution' }).attackers.Pawmot).toBe(1.3);
   });
 });
 
