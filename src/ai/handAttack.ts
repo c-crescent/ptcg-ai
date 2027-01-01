@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
 import {
   applyAction,
@@ -361,10 +361,10 @@ function escape(
 /** The hand attack's Stage 2 card, its Stage 1 and the attack's Energy cost. */
 function line(plan: DeckStrategy) {
   const attack = plan.handAttack!;
-  const stage2 = CARD_LIST.find(
+  const stage2 = BOT_CARDS.find(
     (card) => card.name === attack.pokemon && card.subtypes?.includes('Stage 2'),
   );
-  const stage1 = stage2 && CARD_LIST.find((card) => card.name === stage2.evolvesFrom);
+  const stage1 = stage2 && BOT_CARDS.find((card) => card.name === stage2.evolvesFrom);
   const cost = stage2?.attacks?.find((a) => a.name === attack.attack)?.cost.length ?? 1;
   return { stage2, stage1, cost };
 }

@@ -1,8 +1,8 @@
 import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
-import { CARD_DB, CARD_LIST } from './data';
+import { ASC_ONLY_CARDS, BOT_CARDS, CARD_DB, CARD_LIST, isMainGameCard } from './data';
 import { deckListText, parseDeckList, readDeckList } from './decklist';
-import { OPPONENT_DECKS } from '../opponents';
+import { ASC_DECKS, OPPONENT_DECKS } from '../opponents';
 import { eachRow } from '../eachRow';
 
 const names = (text: string) => parseDeckList(text).map((id) => CARD_DB[id].name);
@@ -91,4 +91,21 @@ describe('deck list import', () => {
         expect(result.cards).toHaveLength(60);
       },
     ));
+
+  it('imports the ten ASC decks card for card, and keeps their own cards out of the main game', () => {
+    expect(ASC_DECKS).toHaveLength(10);
+    for (const { name, deckList, cards } of ASC_DECKS) {
+      const result = readDeckList(deckList, BOT_CARDS);
+      expect(result.unmatched, name).toEqual([]);
+      expect(result.substitutions.filter((one) => one.guessed), name).toEqual([]);
+      expect(cards, name).toHaveLength(60);
+    }
+    for (const card of ASC_ONLY_CARDS) expect(isMainGameCard(card.id), card.id).toBe(false);
+    expect(CARD_LIST.some((card) => card.ascOnly)).toBe(false);
+  });
+
+  it('has no deck name in both formats: the name finds the plan and the format', () => {
+    const names = [...OPPONENT_DECKS, ...ASC_DECKS].map((deck) => deck.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
 });

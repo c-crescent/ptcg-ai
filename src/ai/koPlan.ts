@@ -1,5 +1,5 @@
 import { giovanniPlays, headsetPicks, TRANSCEIVER, transceive } from './rocket';
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import {
   applyAction,
   canAttachEnergy,
@@ -324,7 +324,7 @@ export function crispinStep(state: GameState, me: PlayerId): Action | null {
   const { pendingSearch, pendingAttach } = state;
   if ((pendingSearch ?? pendingAttach)?.source !== 'Crispin') return null;
   if (!planFor(state, me)?.energyForKnockOut) return null;
-  const crispin = CARD_LIST.find((c) => c.name === 'Crispin')!.id;
+  const crispin = BOT_CARDS.find((c) => c.name === 'Crispin')!.id;
   const side = state.players[me];
   const before: GameState = {
     ...state,
@@ -393,7 +393,7 @@ function flamed<T extends Position>(position: T, me: PlayerId): T[] {
 }
 
 const FLAMER = "Ethan's Ho-Oh ex";
-const FLAMERS = CARD_LIST.filter((c) => c.abilities?.some((a) => a.name === 'Golden Flame'));
+const FLAMERS = BOT_CARDS.filter((c) => c.abilities?.some((a) => a.name === 'Golden Flame'));
 
 /**
  * This position, and the one with an Ethan's Ho-Oh ex from the hand on the Bench, when none is there to take Golden Flame's
@@ -587,7 +587,7 @@ function switched<T extends Position>(position: T, me: PlayerId): T[] {
 export function switchStep(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
   if (choice?.source !== 'Energy Switch' || !planFor(state, me)?.switchForKnockOut) return null;
-  const card = CARD_LIST.find((c) => c.name === 'Energy Switch')!.id;
+  const card = BOT_CARDS.find((c) => c.name === 'Energy Switch')!.id;
   const side = state.players[me];
   const before: GameState = {
     ...state,
@@ -753,7 +753,7 @@ export function patchStep(state: GameState, me: PlayerId): Action | null {
   if (choice?.source !== 'Wondrous Patch') return null;
   if (choice.handler !== 'wondrousPatchEnergy' && choice.handler !== 'attachFromDiscard')
     return null;
-  const card = CARD_LIST.find((c) => c.name === 'Wondrous Patch')!.id;
+  const card = BOT_CARDS.find((c) => c.name === 'Wondrous Patch')!.id;
   const side = state.players[me];
   const before: GameState = {
     ...state,
@@ -822,7 +822,7 @@ function attackerToFind(state: GameState, me: PlayerId): string | null {
   const side = state.players[me];
   const ready = spots(state, me).map((t) => (t === 'active' ? side.active! : side.bench[t]));
   const name = attackersOf(state, me).find((attacker) => {
-    const from = CARD_LIST.find((c) => c.name === attacker)?.evolvesFrom;
+    const from = BOT_CARDS.find((c) => c.name === attacker)?.evolvesFrom;
     return !!from && ready.some((p) => p.card.name === from && p.turnPlayed < state.turnNumber);
   });
   return name && !find(side.hand, name) ? name : null;
@@ -901,7 +901,7 @@ export function supporterStep(state: GameState, me: PlayerId): Action | null {
   if (!choice || (source !== "Lana's Aid" && source !== 'Kieran')) return null;
   const plan = planFor(state, me);
   if (plan?.deck !== "Ethan's Typhlosion") return null;
-  const card = CARD_LIST.find((c) => c.name === source)!.id;
+  const card = BOT_CARDS.find((c) => c.name === source)!.id;
   const side = state.players[me];
   const before: GameState = {
     ...state,
@@ -922,7 +922,7 @@ export function boxStep(state: GameState, me: PlayerId): Action | null {
   if (state.pendingChoice?.handler !== 'secretBoxDiscard') return null;
   const plan = planFor(state, me);
   if (!recoversForLine(plan) && !plan?.lastCard) return null;
-  const card = CARD_LIST.find((c) => c.name === 'Secret Box')!.id;
+  const card = BOT_CARDS.find((c) => c.name === 'Secret Box')!.id;
   const side = state.players[me];
   const before: GameState = {
     ...state,
@@ -943,7 +943,7 @@ export function stretchStep(state: GameState, me: PlayerId): Action | null {
   if (choice?.source !== 'Night Stretcher') return null;
   const plan = planFor(state, me);
   if (!plan?.recover && !recoversForLine(plan)) return null;
-  const card = CARD_LIST.find((c) => c.name === 'Night Stretcher')!.id;
+  const card = BOT_CARDS.find((c) => c.name === 'Night Stretcher')!.id;
   const side = state.players[me];
   const before: GameState = {
     ...state,
@@ -986,7 +986,7 @@ function candied(state: GameState, me: PlayerId, heaved: boolean): (Position & {
 export function candyStep(state: GameState, me: PlayerId): Action | null {
   const choice = state.pendingChoice;
   if (choice?.source !== 'Rare Candy' || !planFor(state, me)?.candyForKnockOut) return null;
-  const card = CARD_LIST.find((c) => c.name === 'Rare Candy')!.id;
+  const card = BOT_CARDS.find((c) => c.name === 'Rare Candy')!.id;
   const side = state.players[me];
   const before: GameState = {
     ...state,
@@ -1660,7 +1660,7 @@ function meowthed(
 }
 
 const SKYLINER = 'Latias ex';
-const MEOWTH_CARD = CARD_LIST.find((c) => c.name === 'Meowth ex')!;
+const MEOWTH_CARD = BOT_CARDS.find((c) => c.name === 'Meowth ex')!;
 
 /** The Active has a Retreat Cost that Latias ex's Skyliner would take away: none is in play. */
 function skylinerFrees(state: GameState, me: PlayerId): boolean {

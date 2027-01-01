@@ -32,6 +32,8 @@ selector. **One `.txt` file per deck.**
   and a deck that ends up short of 60 cards is replaced by the starter deck in
   a game. `npm test` fails if a deck here doesn't import all 60 cards, or if a
   substitute had to be guessed between different cards of one name.
+- `asc/` has the ten decks of the ASC format, the owner's list. Both players pick from them, and a deck's name
+  may not be used in both folders.
 - Add or remove files to curate the list. No code changes needed.
 
 ## AI configuration (optional)

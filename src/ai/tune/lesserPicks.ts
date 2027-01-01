@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../../cards/data';
+import { CARD_DB, BOT_CARDS } from '../../cards/data';
 import { applyAction, other, type Action } from '../../engine/actions';
 import { remainingHp } from '../../engine/damage';
 import { hasTag, isBasicPokemon } from '../../engine/helpers';
@@ -12,7 +12,7 @@ import { DISCARD_COST, usableAttacks } from '../situation';
 
 /** On its way to a Pokemon worth 2 Prizes or more. */
 const growsBig = (name: string): boolean =>
-  CARD_LIST.some((c) => c.evolvesFrom === name && ((c.prizeValue ?? 1) > 1 || growsBig(c.name)));
+  BOT_CARDS.some((c) => c.evolvesFrom === name && ((c.prizeValue ?? 1) > 1 || growsBig(c.name)));
 
 /**
  * The Pokemon a gust brings up and the one it left: no harder to Knock Out, worth as many Prizes, on its way to a big
@@ -36,7 +36,7 @@ export function lesserGust(
   if (!up || growsBig(up.card.name)) return null;
   // Behind a wall that Pokemon ex can't damage, the small attacker is the one to bring up (Crustle: Makuhita).
   const wall = state.players[me].active;
-  const big = CARD_LIST.find((c) => hasTag(c, 'ex'));
+  const big = BOT_CARDS.find((c) => hasTag(c, 'ex'));
   if (wall && big && abilityDamagePrevention(state, wall, { ...up, card: big })) return null;
   const left = choice.options
     .map((_, index) => at(index))
@@ -81,7 +81,7 @@ export const nothingHeld = (state: GameState, me: PlayerId): boolean => {
  */
 export function aceSpecPaid(before: GameState, me: PlayerId, paid: string[]): string | null {
   if (!((before.pendingChoice?.source ?? '') in DISCARD_COST)) return null;
-  const ace = paid.find((name) => CARD_LIST.some((c) => c.name === name && hasTag(c, 'ACE SPEC')));
+  const ace = paid.find((name) => BOT_CARDS.some((c) => c.name === name && hasTag(c, 'ACE SPEC')));
   if (!ace) return null;
   const kept = before.players[me].hand.map((id) => CARD_DB[id]);
   for (const name of paid)

@@ -2,21 +2,18 @@ import { useMemo, useState } from 'react';
 import { useGameStore, type SavedDeck } from '../store/gameStore';
 import { deckListText, readDeckList, unmatchedText } from '../cards/decklist';
 import { deckProblem } from '../cards/deckRules';
-import { OPPONENT_DECKS } from '../opponents';
+import { decksOf } from '../opponents/formats';
+import { useFormatStore } from '../store/formatStore';
 import { TRAINED } from '../ai/pilot/lead';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import { UnfinishedGame } from '../ui/UnfinishedGame';
+import { FormatSwitch } from '../ui/FormatSwitch';
 import { CloseButton } from '../ui/CloseButton';
 import { PageHeader } from '../ui/PageHeader';
 import { useNarrow } from '../ui/usePortrait';
 
 /** Which decks the left column offers the player: their saved ones, or the bot decks. */
 type DeckTab = 'mine' | 'bot';
-
-/** The opponent list: decks with their own AI first, each group still by name. */
-const OPPONENT_LIST = [...OPPONENT_DECKS].sort(
-  (a, b) => Number(hasCustomPlan(b.name)) - Number(hasCustomPlan(a.name)),
-);
 
 /** How the bot plays a deck, for its label; none for a deck it plays with the general strategy alone. */
 const AI_LABELS = {
@@ -102,6 +99,15 @@ export function PlayView() {
   const createDeck = useGameStore((s) => s.createDeck);
   const startBattle = useGameStore((s) => s.startBattle);
 
+  const format = useFormatStore((s) => s.format);
+  const botDecks = decksOf(format);
+  /** The opponent list: decks with their own AI first, each group still by name. */
+  const opponents = useMemo(
+    () =>
+      [...botDecks].sort((a, b) => Number(hasCustomPlan(b.name)) - Number(hasCustomPlan(a.name))),
+    [botDecks],
+  );
+
   const decks = useMemo(
     () => [...savedDecks].sort((a, b) => a.name.localeCompare(b.name)),
     [savedDecks],
@@ -115,20 +121,25 @@ export function PlayView() {
 
   const [selectedOpponentId, setSelectedOpponentId] = useState<string | null>(null);
   const activeOpponentId =
-    selectedOpponentId && OPPONENT_DECKS.some((deck) => deck.id === selectedOpponentId)
+    selectedOpponentId && botDecks.some((deck) => deck.id === selectedOpponentId)
       ? selectedOpponentId
-      : (OPPONENT_LIST[0]?.id ?? null);
+      : (opponents[0]?.id ?? null);
 
   // The left column's bot decks keep their own selection: the deck highlighted on the open tab is played.
-  const [tab, setTab] = useState<DeckTab>('mine');
+  const [openTab, setTab] = useState<DeckTab>('mine');
+  // ASC is played with its ten decks only, on both sides.
+  const tab: DeckTab = format === 'asc' ? 'bot' : openTab;
   const [selectedBorrowedId, setSelectedBorrowedId] = useState<string | null>(null);
-  const activeBorrowedId = selectedBorrowedId ?? OPPONENT_DECKS[0]?.id ?? null;
+  const activeBorrowedId =
+    selectedBorrowedId && botDecks.some((deck) => deck.id === selectedBorrowedId)
+      ? selectedBorrowedId
+      : (botDecks[0]?.id ?? null);
 
   const selectedPlayerDeck =
     (tab === 'mine'
       ? decks.find((deck) => deck.id === activeId)
-      : OPPONENT_DECKS.find((deck) => deck.id === activeBorrowedId)) ?? null;
-  const selectedBotDeck = OPPONENT_DECKS.find((deck) => deck.id === activeOpponentId) ?? null;
+      : botDecks.find((deck) => deck.id === activeBorrowedId)) ?? null;
+  const selectedBotDeck = botDecks.find((deck) => deck.id === activeOpponentId) ?? null;
 
   const playerDeckProblem = selectedPlayerDeck && deckProblem(selectedPlayerDeck.cards);
 
@@ -207,8 +218,11 @@ export function PlayView() {
           </h1>
         </header>
       ) : (
-        <PageHeader name="Play" title="Pick your deck and an opponent" />
+        <PageHeader name="Play" title="Pick your deck and an opponent">
+          <FormatSwitch />
+        </PageHeader>
       )}
+      {narrow && <FormatSwitch />}
 
       <UnfinishedGame slot="match" />
       <UnfinishedGame slot="battle" />
@@ -217,30 +231,34 @@ export function PlayView() {
         {/* Left: the player's deck, one of their own or a bot deck */}
         <section className="ui-panel flex min-h-0 flex-col p-3">
           <div className="mb-3 flex h-8 items-center gap-2 px-1">
-            <div
-              role="tablist"
-              aria-label="Your deck"
-              className="flex h-full min-w-0 gap-3 2xl:gap-4"
-            >
-              {(
-                [
-                  ['mine', 'My decks', decks.length],
-                  ['bot', 'Bot decks', OPPONENT_DECKS.length],
-                ] as const
-              ).map(([id, label, count]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === id}
-                  onClick={() => setTab(id)}
-                  className="ui-tab"
-                >
-                  {label}
-                  <span className="hidden xl:inline">&nbsp;({count})</span>
-                </button>
-              ))}
-            </div>
+            {format === 'asc' ? (
+              <h2 className="ui-eyebrow text-slate-300">Your deck ({botDecks.length})</h2>
+            ) : (
+              <div
+                role="tablist"
+                aria-label="Your deck"
+                className="flex h-full min-w-0 gap-3 2xl:gap-4"
+              >
+                {(
+                  [
+                    ['mine', 'My decks', decks.length],
+                    ['bot', 'Bot decks', botDecks.length],
+                  ] as const
+                ).map(([id, label, count]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === id}
+                    onClick={() => setTab(id)}
+                    className="ui-tab"
+                  >
+                    {label}
+                    <span className="hidden xl:inline">&nbsp;({count})</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {tab === 'mine' && (
               <button
                 type="button"
@@ -253,12 +271,12 @@ export function PlayView() {
           </div>
 
           <div
-            role="tabpanel"
+            role={format === 'asc' ? undefined : 'tabpanel'}
             className="h-[28dvh] min-h-0 flex-none overflow-y-auto pr-1 scroll-autohide lg:h-auto lg:flex-1"
           >
             {tab === 'bot' ? (
               <ul className="space-y-2">
-                {OPPONENT_DECKS.map((deck) => (
+                {botDecks.map((deck) => (
                   <DeckTile
                     key={deck.id}
                     name={deck.name}
@@ -331,17 +349,17 @@ export function PlayView() {
         {/* Right: bot deck selection */}
         <section className="ui-panel flex min-h-0 flex-col p-3">
           <div className="mb-3 flex h-8 items-center px-1">
-            <h2 className="ui-eyebrow text-slate-300">Opponent ({OPPONENT_DECKS.length})</h2>
+            <h2 className="ui-eyebrow text-slate-300">Opponent ({botDecks.length})</h2>
           </div>
 
           <div className="max-h-[28dvh] min-h-0 flex-1 overflow-y-auto pr-1 scroll-autohide lg:max-h-none">
-            {OPPONENT_DECKS.length === 0 ? (
+            {botDecks.length === 0 ? (
               <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-white/15 p-6 text-center text-sm text-slate-400">
                 No bot decks found.
               </div>
             ) : (
               <ul className="space-y-2">
-                {OPPONENT_LIST.map((deck) => (
+                {opponents.map((deck) => (
                   <DeckTile
                     key={deck.id}
                     name={deck.name}

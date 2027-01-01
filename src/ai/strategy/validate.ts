@@ -1,4 +1,4 @@
-import { CARD_LIST } from '../../cards/data';
+import { BOT_CARDS } from '../../cards/data';
 import { SUPPORTED } from '../conditions';
 import type {
   AttachRule,
@@ -18,7 +18,12 @@ import type {
  * only need to exist.
  */
 
-const ALL_NAMES = new Set(CARD_LIST.map((card) => card.name));
+/** A card of the deck, or an Ability of one. */
+const knownTry = (name: string, mine: Set<string>): boolean =>
+  mine.has(name) ||
+  BOT_CARDS.some((one) => mine.has(one.name) && one.abilities?.some((ability) => ability.name === name));
+
+const ALL_NAMES = new Set(BOT_CARDS.map((card) => card.name));
 
 interface Scope {
   /** The bot's own cards: its deck, or every card for the general strategy. */
@@ -146,6 +151,9 @@ export function deckProblems(strategy: DeckStrategy, deckCards: Iterable<string>
   });
   steps(scope, strategy.sequence, 'sequence');
   card(scope, strategy.evolutionSearch, 'evolutionSearch');
+  strategy.tries?.forEach((name) => {
+    if (!knownTry(name, scope.mine)) scope.problems.push(`tries: the deck has no card or Ability "${name}"`);
+  });
   priorities(scope, strategy.priorities);
   attach(scope, strategy.attach);
   uses(scope, strategy.uses);
@@ -153,7 +161,7 @@ export function deckProblems(strategy: DeckStrategy, deckCards: Iterable<string>
     const at = `attacks[${i}]`;
     card(scope, rule.pokemon, at);
     // (Any printing of that name: a deck may use one, and a copied attack comes from elsewhere.)
-    const known = CARD_LIST.some(
+    const known = BOT_CARDS.some(
       (c) => c.name === rule.pokemon && c.attacks?.some((a) => a.name === rule.attack),
     );
     if (!known) scope.problems.push(`${at}: ${rule.pokemon} has no attack "${rule.attack}"`);

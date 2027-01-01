@@ -3,6 +3,8 @@
 // scripts/fetch-card-extras.mjs) when present.
 // data/journey-cards.json (the cards only Journey Mode has, see scripts/fetch-journey-cards.mjs) goes into
 // src/cards/journey-cards.json the same way, with every card marked `journeyOnly`.
+// data/asc-cards.json (the cards only the ASC format has, same script) goes into src/cards/asc-cards.json, with every card
+// marked `ascOnly`.
 // Run: node scripts/build-card-data.mjs
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,8 +14,10 @@ const SRC = path.join(ROOT, 'data/cards.json');
 const UNRELEASED = path.join(ROOT, 'data/unreleased-jp.json');
 const EXTRAS = path.join(ROOT, 'data/card-extras.json');
 const JOURNEY = path.join(ROOT, 'data/journey-cards.json');
+const ASC = path.join(ROOT, 'data/asc-cards.json');
 const OUT = path.join(ROOT, 'src/cards/cards.json');
 const JOURNEY_OUT = path.join(ROOT, 'src/cards/journey-cards.json');
+const ASC_OUT = path.join(ROOT, 'src/cards/asc-cards.json');
 
 const TYPE_MAP = {
   colorless: 'Colorless',
@@ -260,15 +264,20 @@ function buildCard(card) {
 
 const cards = raw.map(buildCard);
 
-const journeyRaw = JSON.parse(await readFile(JOURNEY, 'utf8'));
-for (const { set, number, evolveFrom } of journeyRaw) {
-  const key = `${set}-${number}`;
-  if (cards.some((card) => card.id === key)) throw new Error(`${key} is already in cards.json`);
-  if (evolveFrom) extras[key] = { evolveFrom };
+/** The cards of a file fetch-journey-cards.mjs writes, each marked as belonging to one part of the game only. */
+async function buildSeparate(file, mark) {
+  const own = JSON.parse(await readFile(file, 'utf8'));
+  for (const { set, number, evolveFrom } of own) {
+    const key = `${set}-${number}`;
+    if (cards.some((card) => card.id === key)) throw new Error(`${key} is already in cards.json`);
+    if (evolveFrom) extras[key] = { evolveFrom };
+  }
+  return own.map((card) => ({ ...buildCard(card), [mark]: true }));
 }
-const journeyCards = journeyRaw.map((card) => ({ ...buildCard(card), journeyOnly: true }));
+const journeyCards = await buildSeparate(JOURNEY, 'journeyOnly');
+const ascCards = await buildSeparate(ASC, 'ascOnly');
 
-const missingEvolvesFrom = [...cards, ...journeyCards].filter(
+const missingEvolvesFrom = [...cards, ...journeyCards, ...ascCards].filter(
   (card) =>
     card.supertype === 'Pokemon' &&
     (card.subtypes?.includes('Stage 1') || card.subtypes?.includes('Stage 2')) &&
@@ -283,5 +292,7 @@ if (missingEvolvesFrom.length > 0) {
 
 await writeFile(OUT, JSON.stringify(cards));
 await writeFile(JOURNEY_OUT, JSON.stringify(journeyCards));
+await writeFile(ASC_OUT, JSON.stringify(ascCards));
 console.log(`Wrote ${cards.length} cards to ${path.relative(ROOT, OUT)}`);
 console.log(`Wrote ${journeyCards.length} cards to ${path.relative(ROOT, JOURNEY_OUT)}`);
+console.log(`Wrote ${ascCards.length} cards to ${path.relative(ROOT, ASC_OUT)}`);

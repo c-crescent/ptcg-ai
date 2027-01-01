@@ -4,6 +4,13 @@ What's new in each version of the game. Newest changes are at the top.
 
 ## [Unreleased]
 
+### New
+
+- **The ASC format.** A switch on the Play and Tournament screens goes back to the format before Delta Reign, last played at Regional
+  Orlando 2026. You and the bot each play one of ten decks from that event: Charizard Pidgeot, Dragapult Dusknoir, Froslass Munkidori,
+  Gardevoir, Gholdengo Lunatone, Grimmsnarl Froslass, Joltik Box, Mega Absol Box, N's Zoroark and Raging Bolt Ogerpon. The bot has a
+  game plan of its own for each. Your own decks stay in Delta Reign.
+
 ### Changed
 
 - **Everything is easier to read.** Small and faint text is larger and brighter on every screen. In a Pokémon's popup, attacks and

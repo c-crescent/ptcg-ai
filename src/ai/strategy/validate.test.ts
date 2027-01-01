@@ -1,14 +1,14 @@
 import { expect } from 'vitest';
 import { describe, it } from '../../testGroup';
 import { CARD_DB } from '../../cards/data';
-import { OPPONENT_DECKS } from '../../opponents';
+import { ASC_DECKS, OPPONENT_DECKS, botDeck } from '../../opponents';
 import { DECK_STRATEGIES } from './decks';
 import { GENERAL_STRATEGY } from './general';
 import type { DeckStrategy } from './types';
 import { deckProblems, generalProblems } from './validate';
 
 const namesIn = (deck: string) =>
-  OPPONENT_DECKS.find((d) => d.name === deck)!.cards.map((id) => CARD_DB[id].name);
+  botDeck(deck)!.cards.map((id) => CARD_DB[id].name);
 
 describe('the strategies written so far', () => {
   it('name only real cards in the general strategy', () => {
@@ -17,7 +17,7 @@ describe('the strategies written so far', () => {
 
   it('are one for each opponent deck, and name only its cards', () => {
     const decks = DECK_STRATEGIES.map((strategy) => strategy.deck);
-    expect(decks.slice().sort()).toEqual(OPPONENT_DECKS.map((d) => d.name).sort());
+    expect(decks.slice().sort()).toEqual([...OPPONENT_DECKS, ...ASC_DECKS].map((d) => d.name).sort());
     for (const strategy of DECK_STRATEGIES) {
       expect(deckProblems(strategy, namesIn(strategy.deck))).toEqual([]);
     }

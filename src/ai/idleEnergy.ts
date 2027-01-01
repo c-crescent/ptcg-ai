@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import { canAttachEnergy, canPayCost } from '../engine/actions';
 import { remainingHp } from '../engine/damage';
 import { inPlay, isBasicEnergy } from '../engine/helpers';
@@ -84,7 +84,7 @@ function formsOf(pokemon: PokemonInPlay, own: Own): PokemonInPlay[] {
   for (const form of forms) {
     for (const card of own.cards) {
       // (A Stage 2 is reached through a Stage 1 the deck may not play: Rare Candy.)
-      const through = CARD_LIST.find((other) => other.name === card.evolvesFrom)?.evolvesFrom;
+      const through = BOT_CARDS.find((other) => other.name === card.evolvesFrom)?.evolvesFrom;
       if (!card.evolvesFrom || ![card.evolvesFrom, through].includes(form.card.name)) continue;
       if (!forms.some((other) => other.card.name === card.name)) forms.push({ ...pokemon, card });
     }

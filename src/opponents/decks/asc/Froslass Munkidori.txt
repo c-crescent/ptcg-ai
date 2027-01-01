@@ -1,0 +1,36 @@
+Pokémon: 18
+4 Snorunt ASC 46
+3 Froslass TWM 53
+1 Mega Froslass ex ASC 47
+4 Munkidori ASC 99
+3 Budew ASC 16
+1 Ethan's Sudowoodo DRI 93
+1 Shaymin DRI 10
+1 Ting-Lu TWM 110
+
+Trainer: 34
+4 Lillie's Determination MEG 119
+4 Iono PAL 185
+3 Arven OBF 186
+1 Hilda WHT 84
+1 Xerosic's Machinations SFA 64
+1 Colress's Tenacity SFA 57
+3 Poké Pad ASC 198
+2 Counter Catcher PAR 160
+1 Pokégear 3.0 SVI 186
+1 Buddy-Buddy Poffin ASC 184
+1 Night Stretcher ASC 196
+1 Super Rod PAL 188
+1 Secret Box TWM 163
+1 Ultra Ball MEG 131
+2 Bravery Charm PAL 173
+2 Air Balloon ASC 181
+2 Technical Machine: Devolution PAR 177
+3 Artazon PAL 171
+
+Energy: 8
+4 Luminous Energy PAL 191
+2 Prism Energy ASC 216
+2 Darkness Energy MEE 7
+
+Total Cards: 60

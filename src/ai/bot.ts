@@ -56,7 +56,7 @@ import {
   retreatUnavailableReason,
   type Action,
 } from '../engine/actions';
-import { ABILITY_NAMES, CARD_DB, CARD_LIST } from '../cards/data';
+import { ABILITY_NAMES, CARD_DB, BOT_CARDS } from '../cards/data';
 import { allowedTutors, lineValue, tutoredWorth, tutorPick, tutorStep, tutors } from './tutorLine';
 import { because, note, quiet, whyOn } from './why';
 import { benchCounterDamage, benchHealSaves, disarmer, mistGuard, snipeFalls } from './matchup';
@@ -74,6 +74,7 @@ import {
   stepAside,
 } from './handAttack';
 import { oneShotNext, savedByHealing, threatNextTurn, threatTo } from './threat';
+import { beforeTheEnd, scoopChoice, tryChoice, tryForPrizes } from './tryPlays';
 import { betterHome, idleEnergy, plainAttachment } from './idleEnergy';
 import { reachPay, reachPicks, searchReaches } from './searchReach';
 import { refrainDump, roomInHand } from './refrain';
@@ -291,6 +292,10 @@ const BOT_HOLDS = new Set([
   // Switching and gusting cards: the bot has no plan for them yet (like Switch and Surfer).
   'Pokémon Catcher',
   'Prime Catcher',
+  // Played by tryPlays.ts alone, when they bring a Prize or save a Pokémon.
+  'Counter Catcher',
+  "Professor Turo's Scenario",
+  'Penny',
   'Repel',
   'Scramble Switch',
   'Scoop Up Cyclone',
@@ -499,7 +504,7 @@ function searchScore(
   const basesOf = (name: string): number => {
     const inHand = side.hand.filter((id) => CARD_DB[id].name === name).length;
     const inPlay = [side.active, ...side.bench].filter((p) => p?.card.name === name).length;
-    const below = CARD_LIST.find((c) => c.name === name)?.evolvesFrom;
+    const below = BOT_CARDS.find((c) => c.name === name)?.evolvesFrom;
     return inPlay + (below ? Math.min(inHand, basesOf(below)) : inHand + poffin(name));
   };
   const bases = base ? basesOf(base) : 0;
@@ -551,7 +556,7 @@ function searchScore(
       const evolution = plan.evolutionSearch.findIndex(
         (name, i, all) =>
           preEvolutions(name)[0] === card.name &&
-          CARD_LIST.find((c) => c.name === name)?.evolvesFrom === card.name &&
+          BOT_CARDS.find((c) => c.name === name)?.evolvesFrom === card.name &&
           all.slice(0, i + 1).filter((other) => other === name).length >
             count(name) +
               [side.active, ...side.bench].filter(
@@ -1453,6 +1458,10 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
     const side = state.players[me];
     const fits = (pokemon: PokemonInPlay | null | undefined) =>
       !!pokemon && heldTargetFits(held, pokemon) && !(held.benchOnly && pokemon === side.active);
+    // (Punk Up, for Marnie's Pokémon only: toward an attack first, so it isn't all on one that has enough.)
+    const planned = plan && held.targetPrefix ? attachTarget(state, me, held.cards[index]) : null;
+    if (planned !== null && fits(planned === 'active' ? side.active : side.bench[planned]))
+      return { type: 'ResolveAttach', player: me, card: index, target: planned };
     if (fits(side.active))
       return { type: 'ResolveAttach', player: me, card: index, target: 'active' };
     let best = -1;
@@ -1621,7 +1630,7 @@ function botUsesAbility(state: GameState, me: PlayerId, key: string): boolean {
   if (key === 'Whimsicott|Wafting Heal') return false;
   // An on-play Ability follows the plan's `uses` rules too (Psychic Draw not into a deck-out).
   const plan = planFor(state, me);
-  const card = CARD_LIST.find((found) => found.name === key.split('|')[0]);
+  const card = BOT_CARDS.find((found) => found.name === key.split('|')[0]);
   if (plan && card) {
     const rules = (plan.uses ?? []).filter((rule) => matches(plan, rule.card, card.id));
     const allowed = rules.every((rule) =>
@@ -1784,6 +1793,8 @@ export function chooseChoiceAction(state: GameState, me: PlayerId, reach = true)
   if (walled) return { type: 'ResolveChoice', player: me, picks: walled };
   const sneaked = isSneakDeck(state, me) ? sneakChoice(state, me, choice) : null;
   if (sneaked) return { type: 'ResolveChoice', player: me, picks: sneaked };
+  const aimed = tryChoice(state, me, answered(me)) ?? scoopChoice(state, me);
+  if (aimed) return { type: 'ResolveChoice', player: me, picks: aimed };
   const stacking = stackChoice(state, me, choice);
   if (stacking) return stacking;
   const switching =
@@ -1821,7 +1832,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId, reach = true)
       ? bestLine(state, me, { heaved })
       : bestLine(before, me, { fetching: true });
     // A Boss's Orders played for the faster way to the win (see `routeChoice`), read as before it was played.
-    const bossId = CARD_LIST.find((card) => card.name === "Boss's Orders")?.id;
+    const bossId = BOT_CARDS.find((card) => card.name === "Boss's Orders")?.id;
     const side = before.players[me];
     const routed =
       choice.source === "Boss's Orders" && bossId
@@ -1957,7 +1968,7 @@ export function chooseChoiceAction(state: GameState, me: PlayerId, reach = true)
   // Rare Candy for a hand attack goes on the Basic it was played for (see `candyTarget`).
   if (choice.handler === 'rareCandyTarget' && plan?.handAttack) {
     // (The Candy has left the hand: asked as if it were still there.)
-    const candy = CARD_LIST.find((card) => card.name === 'Rare Candy')!.id;
+    const candy = BOT_CARDS.find((card) => card.name === 'Rare Candy')!.id;
     const side = state.players[me];
     const before = {
       ...state,
@@ -4429,7 +4440,7 @@ function treeWastes(state: GameState, me: PlayerId, slot: 'active' | number): bo
     stage1.every(
       (card) =>
         card.abilities?.some((a) => /from your hand to evolve/i.test(a.effect)) &&
-        !CARD_LIST.some((next) => next.evolvesFrom === card.name),
+        !BOT_CARDS.some((next) => next.evolvesFrom === card.name),
     ) &&
     !treeKnocksOut(state, me, slot, basic)
   );
@@ -4586,6 +4597,18 @@ const freeFirst = (state: GameState, me: PlayerId, plan: DeckStrategy | null): b
     (id) => CARD_DB[id].subtypes?.includes('Item') && !(CARD_DB[id].name in DISCARD_COST),
   );
 
+/** How either side answers on a copy: promotions and questions, for `tryPlays.ts`. */
+const answered =
+  (me: PlayerId) =>
+  (state: GameState): Action | null =>
+    quiet(() => {
+      const who = actingPlayer(state) ?? other(me);
+      if (state.phase === 'promotion') return choosePromotion(state, who);
+      if (!state.pendingChoice && !state.pendingSearch && !state.pendingAttach && !state.pendingConfirm)
+        return null;
+      return pickAction(state, who);
+    });
+
 function pickAction(state: GameState, me: PlayerId): Action {
   if (state.pendingSearch || state.pendingChoice || state.pendingAttach || state.pendingConfirm) {
     return (
@@ -4615,6 +4638,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // Next turn's copy target is stacked under the card drawn next turn: nothing draws or shuffles it away.
   if (stackGuard(state, me))
     return because('copy target stacked: attack now (stackGuard)', finalAttack(state, me, plan));
+
+  const tried = tryForPrizes(state, me, answered(me));
+  if (tried) return because('takes more Prizes when tried out (tryForPrizes)', tried);
 
   // Mega Venusaur ex moves the Energy to the turn's attacker before anything reads the board (see solar.ts).
   const solar = solarStep(state, me);
@@ -5537,7 +5563,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   const idleStack = idleCipher(state, me);
   if (idleStack) return because('idle Cipher stack (idleCipher)', idleStack);
 
-  return finalAttack(state, me, plan);
+  const final = finalAttack(state, me, plan);
+  const before = plan?.tries ? quiet(() => beforeTheEnd(state, me, final, answered(me))) : null;
+  return before ? because('before the turn ends (beforeTheEnd)', before) : final;
 }
 
 const isTealDance = (state: GameState, me: PlayerId, action: Action & { type: 'UseAbility' }): boolean => {

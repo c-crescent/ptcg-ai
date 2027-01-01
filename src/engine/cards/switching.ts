@@ -126,8 +126,13 @@ function condition(state: GameState, player: PlayerId, status: StatusCondition):
 const lacks = (pokemon: PokemonInPlay | null, status: StatusCondition) =>
   !!pokemon && !pokemon.status.includes(status);
 
-/** Put a Pokémon and everything attached to it into its owner's hand. */
-function scoopUp(state: GameState, player: PlayerId, slot: 'active' | number): void {
+/** Put a Pokémon into its owner's hand, with everything attached to it or (`attached: 'discard'`) discarding that. */
+export function scoopUp(
+  state: GameState,
+  player: PlayerId,
+  slot: 'active' | number,
+  attached: 'hand' | 'discard' = 'hand',
+): void {
   const owner = state.players[player];
   const pokemon = pokemonAt(state, player, slot);
   if (!pokemon) return;
@@ -135,12 +140,8 @@ function scoopUp(state: GameState, player: PlayerId, slot: 'active' | number): v
     log(state, `${pokemon.card.name} can't be put into ${player}'s hand (Mentally Calm).`);
     return;
   }
-  owner.hand.push(
-    pokemon.card.id,
-    ...pokemon.evolvedFrom,
-    ...pokemon.energyCards,
-    ...pokemon.tools,
-  );
+  owner.hand.push(pokemon.card.id, ...pokemon.evolvedFrom);
+  owner[attached].push(...pokemon.energyCards, ...pokemon.tools);
   if (slot === 'active') {
     owner.active = null;
     // The owner chooses a new Active from the Bench (with none left, the game is lost).
@@ -150,7 +151,12 @@ function scoopUp(state: GameState, player: PlayerId, slot: 'active' | number): v
   } else {
     owner.bench.splice(slot, 1);
   }
-  log(state, `${player} put ${pokemon.card.name} and all attached cards into their hand.`);
+  log(
+    state,
+    attached === 'hand'
+      ? `${player} put ${pokemon.card.name} and all attached cards into their hand.`
+      : `${player} put ${pokemon.card.name} into their hand and discarded all cards attached to it.`,
+  );
 }
 
 // ---- Attacks that switch in the opponent's Benched Pokémon (Follow Me, Drag Off) ----

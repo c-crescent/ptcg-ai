@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import {
   applyAction,
   canEvolve,
@@ -21,7 +21,7 @@ import type { DeckStrategy } from './strategy/types';
  */
 
 const keyCard = (plan: DeckStrategy) =>
-  plan.keyAttack ? CARD_LIST.find((card) => card.name === plan.keyAttack!.pokemon) : undefined;
+  plan.keyAttack ? BOT_CARDS.find((card) => card.name === plan.keyAttack!.pokemon) : undefined;
 
 /** The key attack's cost on this Pokemon (as the key attacker). */
 function keyCost(

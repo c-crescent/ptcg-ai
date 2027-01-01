@@ -1507,6 +1507,12 @@ const ENERGY_ATTACH_EFFECTS: Record<
     );
   },
 
+  // Jet Energy: attached to a Benched Pokemon, it switches that Pokemon with the Active one.
+  'Jet Energy': (state, player, target) => {
+    const slot = state.players[player].bench.indexOf(target);
+    if (slot >= 0) swapWithActive(state, player, slot);
+  },
+
   // Enriching Energy: draw 4 cards.
   'Enriching Energy': (state, player) => {
     drawUpTo(state, player, 4);

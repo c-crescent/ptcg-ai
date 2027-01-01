@@ -8,6 +8,7 @@ export function matchesFilter(card: CardDef | undefined, filter: CardFilter): bo
   if (filter.supertype && card.supertype !== filter.supertype) return false;
   if (filter.subtype && !(card.subtypes ?? []).includes(filter.subtype)) return false;
   if (filter.name && card.name !== filter.name) return false;
+  if (filter.notName && card.name === filter.notName) return false;
   if (filter.type && card.type !== filter.type && card.provides !== filter.type) return false;
   if (filter.maxHp !== undefined && (card.hp === undefined || card.hp > filter.maxHp)) return false;
   if (filter.nameIncludes && !card.name.includes(filter.nameIncludes)) return false;

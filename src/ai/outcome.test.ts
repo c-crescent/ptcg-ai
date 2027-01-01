@@ -106,6 +106,7 @@ describe('chosen damage', () => {
       'Piercing Drill',
       'Psyspear',
       'Quick Dive',
+      'Roaring Scream',
       'Severe Squall',
       'Shadow Bullet',
       'Skill Dive',
@@ -129,6 +130,7 @@ describe('chosen damage', () => {
 
   // These only reach a target under a condition the board here doesn't meet (extra Energy, [W] Energy, a small
   // deck, a Benched Pokémon with damage counters, a Stadium, Prize cards taken): targets.test.ts plays them.
+  // (Roaring Scream counts the damage counters on Scream Tail: engine/cards/asc.test.ts.)
   const conditional = [
     'Ground Crasher',
     'Blizzard Burst',
@@ -138,6 +140,7 @@ describe('chosen damage', () => {
     'Hydro Jet',
     'Piercing Drill',
     'Magical Bullet',
+    'Roaring Scream',
   ];
 
   it('for each chosen-target attack, the estimate is what happens when it is used', () =>

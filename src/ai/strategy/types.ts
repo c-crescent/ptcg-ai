@@ -591,6 +591,7 @@ export interface DeckStrategy {
    * `whenIdle`: also later in the game, as the turn's last move (see `idleSwap`).
    * `untilKeyReady`: past `turns` too, while nothing in play can use the key attack this turn (see `keyWithinReach`).
    * `bench`: benched from the hand even when the board's slots leave no spare space, while the lead would be wanted.
+   * `needsEnergy`: its attack costs an Energy (Jolting Charge), so only while that can be paid this turn.
    * `holdsLock`: the lead isn't retreated out of for a key attacker that can't use the key attack this turn (Budew
    * stays in front of a Dragapult ex that could only Jet Headbutt or soak the hit).
    */
@@ -602,6 +603,7 @@ export interface DeckStrategy {
     whenIdle?: boolean;
     bench?: boolean;
     untilKeyReady?: boolean;
+    needsEnergy?: boolean;
     holdsLock?: boolean;
   };
   /**
@@ -828,6 +830,12 @@ export interface DeckStrategy {
    * unless it brings a Knock Out (`spareForBench` in plan.ts).
    */
   spareEnergyBenched?: boolean;
+  /**
+   * Cards and Abilities the Knock Out search doesn't know: tried out on a copy and used when the turn then takes more
+   * Prizes (`tryPlays.ts`). Psychic Embrace, the Technical Machines, Professor Turo's Scenario and Penny also have steps of
+   * their own there.
+   */
+  tries?: string[];
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */
   roles?: Record<string, CardName[]>;
   lines?: Line[];

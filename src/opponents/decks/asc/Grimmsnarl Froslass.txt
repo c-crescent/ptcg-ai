@@ -1,0 +1,34 @@
+Pokémon: 20
+4 Munkidori ASC 99
+3 Marnie's Impidimp DRI 134
+2 Marnie's Morgrem DRI 135
+2 Marnie's Grimmsnarl ex DRI 136
+3 Snorunt ASC 46
+2 Froslass TWM 53
+2 Budew ASC 16
+1 Tatsugiri TWM 131
+1 Iron Bundle PAR 56
+
+Trainer: 32
+4 Lillie's Determination MEG 119
+4 Arven OBF 186
+3 Iono PAL 185
+3 Boss's Orders MEG 114
+3 Poké Pad ASC 198
+2 Night Stretcher ASC 196
+1 Buddy-Buddy Poffin ASC 184
+1 Rare Candy MEG 125
+1 Super Rod PAL 188
+1 Counter Catcher PAR 160
+1 Secret Box TWM 163
+1 Technical Machine: Evolution PAR 178
+1 Technical Machine: Devolution PAR 177
+1 Air Balloon ASC 181
+1 Bravery Charm PAL 173
+3 Spikemuth Gym DRI 169
+1 Artazon PAL 171
+
+Energy: 8
+8 Darkness Energy MEE 7
+
+Total Cards: 60

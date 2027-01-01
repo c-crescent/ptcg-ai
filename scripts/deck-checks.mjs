@@ -63,8 +63,11 @@ if (!isMainThread) {
 async function run([which, folder], kinds) {
   const [share, shares] = (which ?? '').split('/').map(Number);
   if (!folder || !kinds.length || !(share >= 1 && share <= shares)) usage();
-  const { DECK_STRATEGIES, hasCustomPlan, isTrial } = await deckPlans();
-  const all = [...new Set(DECK_STRATEGIES.map((s) => s.deck))].filter((d) => hasCustomPlan(d) && !isTrial(d)).sort();
+  const { DECK_STRATEGIES, hasCustomPlan, isAscDeck, isTrial } = await deckPlans();
+  // (The decks of the opponent's format: CHECK_OPP="Raging Bolt Ogerpon" checks the ASC decks.)
+  const all = [...new Set(DECK_STRATEGIES.map((s) => s.deck))]
+    .filter((d) => hasCustomPlan(d) && !isTrial(d) && isAscDeck(d) === isAscDeck(OPPONENT))
+    .sort();
   const decks = all.filter((_, k) => k % shares === share - 1);
   await requirePlans(OPPONENT, ...decks);
   const bundle = await bundleEntry('src/ai/tune/deckCheck.ts', 'build-checks');

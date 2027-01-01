@@ -48,7 +48,7 @@ export function stripDefenderTools({
  * "Choose 1 of your opponent's Active Pokémon's attacks and use it as this attack." The copying attack itself (and an
  * attack of the same name, which would only ask again) is not offered. `only` limits the Defending Pokémon.
  */
-const copyDefenderAttack =
+export const copyDefenderAttack =
   (only: (defender: PokemonInPlay) => boolean = () => true) =>
   ({ state, player, defender, attack }: AttackContext): void => {
     if (!only(defender)) return;

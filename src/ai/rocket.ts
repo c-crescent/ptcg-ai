@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import { applyAction, canPayCost, canPlayTrainer, other, type Action } from '../engine/actions';
 import { stadiumEffectUnavailableReason } from '../engine/abilities';
 import { attackCostOf, energyFrom, energyOn, retreatCostOf } from '../engine/passives';
@@ -527,7 +527,7 @@ function dearest(
 
 /** Whether this Pokemon is on its way to one worth 2 Prizes or more (Riolu, Dreepy). */
 const growsBig = (name: string): boolean =>
-  CARD_LIST.some((c) => c.evolvesFrom === name && ((c.prizeValue ?? 1) > 1 || growsBig(c.name)));
+  BOT_CARDS.some((c) => c.evolvesFrom === name && ((c.prizeValue ?? 1) > 1 || growsBig(c.name)));
 
 /** The Factory's 2 cards are still to be drawn, and an Energy or a Brave Bangle among them would win this turn. */
 function winsWithDraw(state: GameState, me: PlayerId): boolean {

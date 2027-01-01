@@ -1,3 +1,4 @@
+import { ASC_STRATEGIES } from './asc';
 import { alakazam } from './alakazam';
 import { basicBox } from './basicBox';
 import { crustle } from './crustle';
@@ -53,6 +54,7 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   rocketHonchkrow,
   slowking,
   starmieFroslass,
+  ...ASC_STRATEGIES,
 ];
 
 /** A game saved against a deck that was on trial then, such as `Dragapult (New)`: the deck it became. */
@@ -68,6 +70,9 @@ export const strategyFor = (deck: string): DeckStrategy | undefined =>
 /** True for a deck that tries out a new bot for another deck (`trialOf`): not in tournaments, nor in runs over all decks. */
 export const isTrial = (deck: string): boolean =>
   DECK_STRATEGIES.find((s) => s.deck === deck)?.trialOf !== undefined;
+
+/** True for a deck of the ASC format (`src/opponents/decks/asc/`): runs over all decks keep the formats apart. */
+export const isAscDeck = (deck: string): boolean => ASC_STRATEGIES.some((s) => s.deck === deck);
 
 /**
  * True when the deck has its own plan, not one of the empty placeholders above that play the general strategy.

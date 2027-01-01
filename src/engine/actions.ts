@@ -22,7 +22,7 @@ import {
   retreatBlock,
   namedAttackBlock,
 } from './lasting';
-import { legacyReduction, prizeReduction, workingTools } from './tools';
+import { isTechnicalMachine, legacyReduction, prizeReduction, toolsActive, workingTools } from './tools';
 import { halvesOf, isLegendaryStadium } from './legendary';
 import {
   aceSpecLocked,
@@ -1399,6 +1399,16 @@ function finishTurn(state: GameState, player: PlayerId): void {
     pokemon.energyCards = pokemon.energyCards.filter((id) => !gone.includes(id));
     state.players[player].discard.push(...gone);
     log(state, `${gone.length} Ignition Energy was discarded from ${pokemon.card.name}.`);
+  }
+  // The Technical Machines: "discard it at the end of your turn" (not while Jamming Tower switches Tools off).
+  if (toolsActive(state)) {
+    for (const pokemon of inPlay(state, player)) {
+      const used = pokemon.tools.filter(isTechnicalMachine);
+      if (used.length === 0) continue;
+      pokemon.tools = pokemon.tools.filter((id) => !isTechnicalMachine(id));
+      state.players[player].discard.push(...used);
+      log(state, `${used.map((id) => CARD_DB[id].name).join(', ')} was discarded from ${pokemon.card.name}.`);
+    }
   }
   // Intense Kiss, Corrosive Sludge: "At the end of your opponent's next turn, discard the Defending Pokémon".
   for (const pokemon of inPlay(state, player)) {

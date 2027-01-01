@@ -44,7 +44,7 @@ const isSupporter = (id: string): boolean =>
 const isPokemonCard = (id: string): boolean => CARD_DB[id]?.supertype === 'Pokemon';
 
 /** "Shuffle up to `max` <cards> from your discard pile into your deck", then maybe draw. */
-const shuffleBack = (
+export const shuffleBack = (
   test: (cardId: string) => boolean,
   max: number,
   what: string,

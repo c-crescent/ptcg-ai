@@ -20,6 +20,7 @@ import {
 import {
   gravityGemstoneAddition,
   hpToolBonus,
+  braveryCharmBonus,
   hpToolBonusCynthia,
   rescueBoardReduction,
   retreatToolReduction,
@@ -228,6 +229,14 @@ export function energyFrom(
     // Legacy Energy: every type, 1 at a time.
     case 'Legacy Energy':
       return ['Any'];
+    // Luminous Energy: every type, 1 at a time; [C] while the Pokemon has any other Special Energy attached.
+    case 'Luminous Energy': {
+      const special = pokemon.energyCards.filter((id) =>
+        CARD_DB[id]?.subtypes?.includes('Special'),
+      ).length;
+      const attached = pokemon.energyCards.includes(cardId) ? 1 : 0;
+      return special > attached ? ['Colorless'] : ['Any'];
+    }
     // Neo Upper Energy: [C], or 2 of every type on a Stage 2 Pokemon.
     case 'Neo Upper Energy':
       return (pokemon.card.subtypes ?? []).includes('Stage 2') ? ['Any', 'Any'] : ['Colorless'];
@@ -318,6 +327,9 @@ export interface DeclaredAttack {
 const TOOL_ATTACK_HOLDERS: Record<string, (pokemon: PokemonInPlay) => boolean> = {
   'Core Memory': (pokemon) => pokemon.card.name === 'Mega Zygarde ex',
   'Mega Rayquaza Cap': () => true,
+  'Technical Machine: Devolution': () => true,
+  'Technical Machine: Evolution': () => true,
+  'Technical Machine: Turbo Energize': () => true,
 };
 
 /**
@@ -614,6 +626,8 @@ export function hpModifiers(state: GameState, pokemon: PokemonInPlay): Modifier[
   }
   const cape = hpToolBonus(state, pokemon);
   if (cape > 0) modifiers.push({ amount: cape, source: "Hero's Cape" });
+  const charm = braveryCharmBonus(state, pokemon);
+  if (charm > 0) modifiers.push({ amount: charm, source: 'Bravery Charm' });
   const weight = hpToolBonusCynthia(state, pokemon);
   if (weight > 0) modifiers.push({ amount: weight, source: "Cynthia's Power Weight" });
   return modifiers;

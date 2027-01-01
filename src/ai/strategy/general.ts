@@ -226,6 +226,23 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
     Surfer: ['switch', 'draw'],
     "Ethan's Adventure": ['search', 'energy'],
     'Redeemable Ticket': ['prizes'],
+    // Only in the ASC format's decks.
+    Iono: ['shuffleDraw', 'disruption'],
+    Arven: ['search'],
+    "Professor Sada's Vitality": ['energy', 'draw'],
+    'Nest Ball': ['search'],
+    'Earthen Vessel': ['search'],
+    'Superior Energy Retrieval': ['recovery'],
+    'Super Rod': ['recovery'],
+    'Picnic Basket': ['heal'],
+    'Pal Pad': ['recovery'],
+    "Colress's Tenacity": ['search'],
+    // Played by their own steps (tryPlays.ts), never as a Trainer like the others.
+    'Counter Catcher': [],
+    'Prime Catcher': [],
+    "Professor Turo's Scenario": [],
+    Penny: [],
+    'Tool Scrapper': [],
   },
   defaults: {
     uses: [
@@ -255,6 +272,57 @@ export const GENERAL_STRATEGY: GeneralStrategy = {
       },
       { card: "Lillie's Determination", use: 'prefer', when: { settingUp: true } },
       { card: 'Cyrano', use: 'prefer', when: { settingUp: true } },
+      {
+        card: 'Iono',
+        use: 'only',
+        when: {
+          any: [
+            {
+              all: [
+                { prizesLeft: { min: 4 } },
+                {
+                  any: [
+                    { handSize: { max: 4 } },
+                    { all: [{ itemsLocked: true }, { settingUp: true }] },
+                    { newHandBetter: true },
+                  ],
+                },
+              ],
+            },
+            {
+              all: [
+                { prizesLeft: { max: 3 }, of: 'opponent' },
+                { handSize: { min: 4 }, of: 'opponent' },
+                { any: [{ handSize: { max: 5 } }, { canKnockOut: 'any' }] },
+              ],
+            },
+          ],
+        },
+        note: 'Early for a new hand, late to leave the opponent with few cards',
+      },
+      {
+        card: 'Super Rod',
+        use: 'only',
+        when: {
+          any: [
+            { count: { kind: 'Pokemon' }, in: 'discard', min: 3 },
+            { count: { kind: 'Basic Energy' }, in: 'discard', min: 3 },
+            {
+              all: [
+                { count: { kind: 'Pokemon' }, in: 'discard' },
+                { count: { kind: 'Basic Energy' }, in: 'discard', min: 2 },
+              ],
+            },
+            {
+              all: [
+                { count: { kind: 'Pokemon' }, in: 'discard', min: 2 },
+                { count: { kind: 'Basic Energy' }, in: 'discard' },
+              ],
+            },
+          ],
+        },
+        note: 'For all three of the cards it may shuffle in',
+      },
       {
         card: 'Battle Cage',
         use: 'only',

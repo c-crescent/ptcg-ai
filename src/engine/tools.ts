@@ -1,5 +1,5 @@
 import { CARD_DB } from '../cards/data';
-import { stadiumName } from './helpers';
+import { isBasicPokemon, stadiumName } from './helpers';
 import type { EnergyType, GameState, PlayerId, PokemonInPlay } from './types';
 
 /**
@@ -22,6 +22,14 @@ export function workingTools(state: GameState, pokemon: PokemonInPlay): string[]
 
 const countTool = (state: GameState, pokemon: PokemonInPlay, name: string): number =>
   workingTools(state, pokemon).filter((tool) => tool === name).length;
+
+/** Bravery Charm: a Basic Pokemon gets +50 HP. */
+export const braveryCharmBonus = (state: GameState, pokemon: PokemonInPlay): number =>
+  isBasicPokemon(pokemon.card) ? 50 * countTool(state, pokemon, 'Bravery Charm') : 0;
+
+/** "If this card is attached to 1 of your Pokémon, discard it at the end of your turn": the Technical Machines. */
+export const isTechnicalMachine = (cardId: string): boolean =>
+  !!CARD_DB[cardId]?.name.startsWith('Technical Machine: ');
 
 /** Hero's Cape: the Pokemon gets +100 HP. */
 export const hpToolBonus = (state: GameState, pokemon: PokemonInPlay): number =>

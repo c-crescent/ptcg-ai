@@ -63,6 +63,8 @@ export interface CardDef {
   rarity?: 'Common' | 'Uncommon' | 'Rare' | 'Double Rare';
   /** Only in Journey Mode: the main game's deck builder and imports leave it out. */
   journeyOnly?: boolean;
+  /** Only in the main game's ASC format: its decks have it, the deck builder and imports leave it out. */
+  ascOnly?: boolean;
   imageUrl?: string;
 }
 
@@ -82,6 +84,8 @@ export interface CardFilter {
   subtype?: string;
   /** Exact card name. */
   name?: string;
+  /** Any card but the one with this name (Transformative Start: "except any Ditto"). */
+  notName?: string;
   /** A Pokemon's type, or the type an Energy card provides. */
   type?: EnergyType;
   /** A Pokemon with at most this much HP. */

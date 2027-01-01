@@ -55,6 +55,7 @@ import { effects as counterAbilities } from './counterAbilities';
 import { effects as sviAttacks } from './sviAttacks';
 import { effects as sviAbilities } from './sviAbilities';
 import { effects as sviTrainers } from './sviTrainers';
+import { effects as asc } from './asc';
 
 /**
  * Card effects live in small files next to this one (`src/engine/cards/<group>.ts`), one per group of similar
@@ -120,6 +121,7 @@ const MODULES: EffectModule[] = [
   sviAttacks,
   sviAbilities,
   sviTrainers,
+  asc,
 ];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {

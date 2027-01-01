@@ -913,3 +913,15 @@ Our readings of the card texts, unless a source is named. No official ruling was
 - **Exp. Share**: each holder on the Bench may move one Basic Energy from the same Knocked Out Pokémon.
 - **Expert Nurturer** evolves the same Pokémon as Salvatore can.
 - **Katy** ends the turn, also when it is the last thing in the hand.
+
+## ASC format cards
+
+Our readings of the card texts. No official ruling was looked up for these.
+
+- **Technical Machine: Evolution** evolves Pokémon that were just put into play, and works on a player's first turn: the card names no
+  limit, and the attack does the evolving.
+- **Technical Machines** are discarded at the end of the turn of the player they are attached for, used or not. While Jamming Tower
+  switches Tools off, they stay.
+- **Professor Turo's Scenario** returns the Pokémon with the cards it evolved from to the hand, and discards everything attached.
+- **Luminous Energy** provides Colorless only while any other Special Energy is attached, a second Luminous Energy included.
+- **Bravery Charm** stops counting when the Basic Pokémon evolves.

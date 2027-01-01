@@ -1,0 +1,35 @@
+Pokémon: 16
+3 Ralts MEG 58
+2 Kirlia MEG 59
+2 Gardevoir ex SVI 86
+3 Munkidori ASC 99
+1 Mew ex MEW 151
+1 Lillie's Clefairy ex ASC 76
+1 Scream Tail PAR 86
+1 Fezandipiti ex ASC 142
+1 Frillish WHT 44
+1 Mega Diancie ex PFL 41
+
+Trainer: 34
+4 Lillie's Determination MEG 119
+4 Iono PAL 185
+2 Arven OBF 186
+1 Professor Turo's Scenario PAR 171
+4 Ultra Ball MEG 131
+3 Earthen Vessel PAR 163
+2 Night Stretcher ASC 196
+2 Nest Ball SVI 181
+2 Counter Catcher PAR 160
+2 Rare Candy MEG 125
+1 Super Rod PAL 188
+1 Secret Box TWM 163
+2 Technical Machine: Evolution PAR 178
+1 Bravery Charm PAL 173
+1 Technical Machine: Devolution PAR 177
+2 Artazon PAL 171
+
+Energy: 10
+7 Psychic Energy MEE 5
+3 Darkness Energy MEE 7
+
+Total Cards: 60

@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
 import type { GameState, PlayerId } from '../engine/types';
 
@@ -11,7 +11,7 @@ export function dancesLeft(state: GameState, me: PlayerId): number {
   const named = (p: (typeof mine)[number]) =>
     p?.card.abilities?.findIndex((a) => a.name === 'Teal Dance') ?? -1;
   if (mine.every((p) => named(p) < 0)) return 0;
-  const grass = CARD_LIST.find((card) => card.name === 'Grass Energy')!.id;
+  const grass = BOT_CARDS.find((card) => card.name === 'Grass Energy')!.id;
   const at: GameState = {
     ...state,
     phase: 'main',

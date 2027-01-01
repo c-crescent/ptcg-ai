@@ -1,0 +1,525 @@
+[
+  {
+    "id": "PAL-171",
+    "name": "Artazon",
+    "supertype": "Trainer",
+    "subtypes": ["Stadium"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_171_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Once during each player's turn, that player may search their deck for a Basic Pokémon that doesn't have a Rule Box and put it onto their Bench. Then, that player shuffles their deck. (Pokémon ex, Pokémon V, etc. have Rule Boxes.)",
+    "ascOnly": true
+  },
+  {
+    "id": "PAL-173",
+    "name": "Bravery Charm",
+    "supertype": "Trainer",
+    "subtypes": ["Tool"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_173_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "The Basic Pokémon this card is attached to gets +50 HP.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAL-185",
+    "name": "Iono",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_185_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Each player shuffles their hand and puts it on the bottom of their deck. If either player put any cards on the bottom of their deck in this way, each player draws a card for each of their remaining Prize cards.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAL-188",
+    "name": "Super Rod",
+    "supertype": "Trainer",
+    "subtypes": ["Item"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_188_R_EN.png",
+    "rarity": "Common",
+    "text": "Shuffle up to 3 in any combination of Pokémon and Basic Energy cards from your discard pile into your deck.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAL-189",
+    "name": "Superior Energy Retrieval",
+    "supertype": "Trainer",
+    "subtypes": ["Item"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_189_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "You can use this card only if you discard 2 other cards from your hand.\n\nPut up to 4 Basic Energy cards from your discard pile into your hand. (You can't choose a card you discarded with the effect of this card.)",
+    "ascOnly": true
+  },
+  {
+    "id": "PAL-190",
+    "name": "Jet Energy",
+    "supertype": "Energy",
+    "subtypes": ["Special"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_190_R_EN.png",
+    "provides": "Colorless",
+    "rarity": "Uncommon",
+    "text": "As long as this card is attached to a Pokémon, it provides [C] Energy.\n\nWhen you attach this card from your hand to 1 of your Benched Pokémon, switch that Pokémon with your Active Pokémon.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAL-191",
+    "name": "Luminous Energy",
+    "supertype": "Energy",
+    "subtypes": ["Special"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_191_R_EN.png",
+    "provides": "Colorless",
+    "rarity": "Uncommon",
+    "text": "As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time.\n\nIf the Pokémon this card is attached to has any other Special Energy attached, this card provides [C] Energy instead.",
+    "ascOnly": true
+  },
+  {
+    "id": "OBF-125",
+    "name": "Charizard ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/OBF/OBF_125_R_EN.png",
+    "hp": 330,
+    "type": "Darkness",
+    "weakness": "Grass",
+    "retreat": 2,
+    "evolvesFrom": "Charmeleon",
+    "prizeValue": 2,
+    "abilities": [
+      {
+        "name": "Infernal Reign",
+        "effect": "When you play this Pokémon from your hand to evolve 1 of your Pokémon during your turn, you may search your deck for up to 3 Basic [R] Energy cards and attach them to your Pokémon in any way you like. Then, shuffle your deck."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Burning Darkness",
+        "cost": ["Fire", "Fire"],
+        "damage": 180,
+        "damageSuffix": "+",
+        "text": "This attack does 30 more damage for each Prize card your opponent has taken."
+      }
+    ],
+    "tags": ["ex", "Tera"],
+    "rarity": "Double Rare",
+    "text": "Infernal Reign: When you play this Pokémon from your hand to evolve 1 of your Pokémon during your turn, you may search your deck for up to 3 Basic [R] Energy cards and attach them to your Pokémon in any way you like. Then, shuffle your deck.\n\nTera: As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent’s).",
+    "ascOnly": true
+  },
+  {
+    "id": "OBF-162",
+    "name": "Pidgey",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/OBF/OBF_162_R_EN.png",
+    "hp": 60,
+    "type": "Colorless",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Gust", "cost": ["Colorless"], "damage": 20 }],
+    "rarity": "Common",
+    "ascOnly": true
+  },
+  {
+    "id": "OBF-163",
+    "name": "Pidgeotto",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/OBF/OBF_163_R_EN.png",
+    "hp": 90,
+    "type": "Colorless",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "evolvesFrom": "Pidgey",
+    "prizeValue": 1,
+    "attacks": [{ "name": "Wing Attack", "cost": ["Colorless", "Colorless"], "damage": 40 }],
+    "rarity": "Uncommon",
+    "ascOnly": true
+  },
+  {
+    "id": "OBF-164",
+    "name": "Pidgeot ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/OBF/OBF_164_R_EN.png",
+    "hp": 280,
+    "type": "Colorless",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 0,
+    "evolvesFrom": "Pidgeotto",
+    "prizeValue": 2,
+    "abilities": [
+      {
+        "name": "Quick Search",
+        "effect": "Once during your turn, you may search your deck for a card and put it into your hand. Then, shuffle your deck. You can't use more than 1 Quick Search Ability each turn."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Blustery Wind",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 120,
+        "text": "You may discard a Stadium in play."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "text": "Quick Search: Once during your turn, you may search your deck for a card and put it into your hand. Then, shuffle your deck. You can't use more than 1 Quick Search Ability each turn.",
+    "ascOnly": true
+  },
+  {
+    "id": "OBF-196",
+    "name": "Town Store",
+    "supertype": "Trainer",
+    "subtypes": ["Stadium"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/OBF/OBF_196_R_EN.png",
+    "rarity": "Common",
+    "text": "Once during each player's turn, that player may search their deck for a Pokémon Tool card, reveal it, and put it into their hand. Then, that player shuffles their deck.",
+    "ascOnly": true
+  },
+  {
+    "id": "MEW-16",
+    "name": "Pidgey",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEW/MEW_016_R_EN.png",
+    "hp": 50,
+    "type": "Colorless",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Call for Family",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Search your deck for up to 2 Basic Pokémon and put them onto your Bench. Then, shuffle your deck."
+      },
+      { "name": "Tackle", "cost": ["Colorless", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "ascOnly": true
+  },
+  {
+    "id": "MEW-17",
+    "name": "Pidgeotto",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEW/MEW_017_R_EN.png",
+    "hp": 80,
+    "type": "Colorless",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 0,
+    "evolvesFrom": "Pidgey",
+    "prizeValue": 1,
+    "attacks": [{ "name": "Flap", "cost": ["Colorless"], "damage": 20 }],
+    "rarity": "Common",
+    "ascOnly": true
+  },
+  {
+    "id": "MEW-132",
+    "name": "Ditto",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEW/MEW_132_R_EN.png",
+    "hp": 60,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Transformative Start",
+        "effect": "Once during your first turn, if this Pokémon is in the Active Spot, you may search your deck and choose a Basic Pokémon you find there, except any Ditto. If you do, discard this Pokémon and all attached cards, and put the chosen Pokémon in its place. Then, shuffle your deck."
+      }
+    ],
+    "attacks": [{ "name": "Splup", "cost": ["Colorless"], "damage": 10 }],
+    "rarity": "Rare",
+    "text": "Transformative Start: Once during your first turn, if this Pokémon is in the Active Spot, you may search your deck and choose a Basic Pokémon you find there, except any Ditto. If you do, discard this Pokémon and all attached cards, and put the chosen Pokémon in its place. Then, shuffle your deck.",
+    "ascOnly": true
+  },
+  {
+    "id": "MEW-151",
+    "name": "Mew ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEW/MEW_151_R_EN.png",
+    "hp": 180,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 0,
+    "prizeValue": 2,
+    "abilities": [
+      {
+        "name": "Restart",
+        "effect": "Once during your turn, you may draw cards until you have 3 cards in your hand."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Genome Hacking",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 0,
+        "text": "Choose 1 of your opponent's Active Pokémon's attacks and use it as this attack."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "text": "Restart: Once during your turn, you may draw cards until you have 3 cards in your hand.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-29",
+    "name": "Chi-Yu",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_029_R_EN.png",
+    "hp": 110,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Flare Bringer",
+        "cost": ["Fire"],
+        "damage": 0,
+        "text": "Attach up to 2 Basic [R] Energy cards from your discard pile to 1 of your Pokémon."
+      },
+      {
+        "name": "Megafire of Envy",
+        "cost": ["Fire", "Fire"],
+        "damage": 50,
+        "damageSuffix": "+",
+        "text": "If any of your Pokémon were Knocked Out by damage from an attack during your opponent's last turn, this attack does 90 more damage."
+      }
+    ],
+    "rarity": "Rare",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-56",
+    "name": "Iron Bundle",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_056_R_EN.png",
+    "hp": 100,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Hyper Blower",
+        "effect": "Once during your turn, if this Pokémon is on your Bench, you may switch out your opponent's Active Pokémon to the Bench. (Your opponent chooses the new Active Pokémon.) If you do, discard this Pokémon and all attached cards."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Refrigerated Stream",
+        "cost": ["Water", "Colorless", "Colorless"],
+        "damage": 80,
+        "text": "If the Defending Pokémon is an Evolution Pokémon, it can't attack during your opponent's next turn."
+      }
+    ],
+    "rarity": "Uncommon",
+    "text": "Hyper Blower: Once during your turn, if this Pokémon is on your Bench, you may switch out your opponent's Active Pokémon to the Bench. (Your opponent chooses the new Active Pokémon.) If you do, discard this Pokémon and all attached cards.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-70",
+    "name": "Iron Hands ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_070_R_EN.png",
+    "hp": 230,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 4,
+    "prizeValue": 2,
+    "attacks": [
+      { "name": "Arm Press", "cost": ["Lightning", "Lightning", "Colorless"], "damage": 160 },
+      {
+        "name": "Amp You Very Much",
+        "cost": ["Lightning", "Colorless", "Colorless", "Colorless"],
+        "damage": 120,
+        "text": "If your opponent's Pokémon is Knocked Out by damage from this attack, take 1 more Prize card."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-86",
+    "name": "Scream Tail",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_086_R_EN.png",
+    "hp": 90,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Slap", "cost": ["Psychic"], "damage": 30 },
+      {
+        "name": "Roaring Scream",
+        "cost": ["Psychic", "Colorless"],
+        "damage": 0,
+        "text": "This attack does 20 damage to 1 of your opponent's Pokémon for each damage counter on this Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+      }
+    ],
+    "rarity": "Uncommon",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-139",
+    "name": "Gholdengo ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_139_R_EN.png",
+    "hp": 260,
+    "type": "Metal",
+    "weakness": "Fire",
+    "resistance": "Grass",
+    "retreat": 2,
+    "evolvesFrom": "Gimmighoul",
+    "prizeValue": 2,
+    "abilities": [
+      {
+        "name": "Coin Bonus",
+        "effect": "Once during your turn, you may draw a card. If this Pokémon is in the Active Spot, draw 1 more card."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Make It Rain",
+        "cost": ["Metal"],
+        "damage": 50,
+        "damageSuffix": "×",
+        "text": "Discard any number of Basic Energy cards from your hand. This attack does 50 damage for each card you discarded in this way."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "text": "Coin Bonus: Once during your turn, you may draw a card. If this Pokémon is in the Active Spot, draw 1 more card.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-160",
+    "name": "Counter Catcher",
+    "supertype": "Trainer",
+    "subtypes": ["Item"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_160_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "You can use this card only if you have more Prize cards remaining than your opponent.\n\nSwitch in 1 of your opponent's Benched Pokémon to the Active Spot.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-163",
+    "name": "Earthen Vessel",
+    "supertype": "Trainer",
+    "subtypes": ["Item"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_163_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "You can use this card only if you discard another card from your hand.\n\nSearch your deck for up to 2 Basic Energy cards, reveal them, and put them into your hand. Then, shuffle your deck.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-170",
+    "name": "Professor Sada's Vitality",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_170_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Choose up to 2 of your Ancient Pokémon and attach a Basic Energy card from your discard pile to each of them. If you attached any Energy in this way, draw 3 cards.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-171",
+    "name": "Professor Turo's Scenario",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_171_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Put 1 of your Pokémon in play into your hand. (Discard all cards attached to that Pokémon.)",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-177",
+    "name": "Technical Machine: Devolution",
+    "supertype": "Trainer",
+    "subtypes": ["Tool"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_177_R_EN.png",
+    "grantedAttack": {
+      "name": "Devolution",
+      "cost": ["Colorless"],
+      "damage": 0,
+      "text": "Devolve each of your opponent's evolved Pokémon by putting the highest Stage Evolution card on it into your opponent's hand."
+    },
+    "rarity": "Uncommon",
+    "text": "The Pokémon this card is attached to can use the attack on this card. (You still need the necessary Energy to use this attack.) If this card is attached to 1 of your Pokémon, discard it at the end of your turn.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-178",
+    "name": "Technical Machine: Evolution",
+    "supertype": "Trainer",
+    "subtypes": ["Tool"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_178_R_EN.png",
+    "grantedAttack": {
+      "name": "Evolution",
+      "cost": ["Colorless"],
+      "damage": 0,
+      "text": "Choose up to 2 of your Benched Pokémon. For each of those Pokémon, search your deck for a card that evolves from that Pokémon and put it onto that Pokémon to evolve it. Then, shuffle your deck."
+    },
+    "rarity": "Uncommon",
+    "text": "The Pokémon this card is attached to can use the attack on this card. (You still need the necessary Energy to use this attack.) If this card is attached to 1 of your Pokémon, discard it at the end of your turn.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAR-179",
+    "name": "Technical Machine: Turbo Energize",
+    "supertype": "Trainer",
+    "subtypes": ["Tool"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_179_R_EN.png",
+    "grantedAttack": {
+      "name": "Turbo Energize",
+      "cost": ["Colorless"],
+      "damage": 0,
+      "text": "Search your deck for up to 2 Basic Energy cards and attach them to your Benched Pokémon in any way you like. Then, shuffle your deck."
+    },
+    "rarity": "Uncommon",
+    "text": "The Pokémon this card is attached to can use the attack on this card. (You still need the necessary Energy to use this attack.) If this card is attached to 1 of your Pokémon, discard it at the end of your turn.",
+    "ascOnly": true
+  },
+  {
+    "id": "PAF-7",
+    "name": "Charmander",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAF/PAF_007_R_EN.png",
+    "hp": 70,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Blazing Destruction",
+        "cost": ["Fire"],
+        "damage": 0,
+        "text": "Discard a Stadium in play."
+      },
+      { "name": "Steady Firebreathing", "cost": ["Fire", "Fire"], "damage": 30 }
+    ],
+    "rarity": "Common",
+    "ascOnly": true
+  }
+]

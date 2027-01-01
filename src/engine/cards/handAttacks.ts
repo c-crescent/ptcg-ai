@@ -183,7 +183,7 @@ function featherPicks(
  * "You may discard up to `limit` <cards> from your hand, and this attack does `per` (more) damage for each." The
  * player picks the cards before the attack (AttackEffect.picks).
  */
-const discardForDamage = (
+export const discardForDamage = (
   test: (id: string) => boolean,
   limit: number,
   per: number,

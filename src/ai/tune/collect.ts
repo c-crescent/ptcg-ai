@@ -1,6 +1,6 @@
 import { applyAction, createInitialState } from '../../engine/actions';
 import type { GameState, PlayerId } from '../../engine/types';
-import { OPPONENT_DECKS } from '../../opponents';
+import { botDeck } from '../../opponents';
 import { hasCustomPlan } from '../strategy/decks';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
 import { features } from '../evalModel';
@@ -28,7 +28,7 @@ export interface Sample {
   y: 0 | 1;
 }
 
-const cards = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
+const cards = (name: string) => botDeck(name)!.cards;
 
 export function collectGame(index: number, baseSeed: number): Sample[] {
   const [a, b] = MATCHUPS[index % MATCHUPS.length];

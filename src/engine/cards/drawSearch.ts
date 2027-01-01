@@ -112,7 +112,7 @@ export const attachToSelf = (filter: CardFilter, max: number, hook?: string) =>
   search({ filter, max, destination: 'attach', attachTo: 'active', ...(hook ? { hook } : {}) });
 
 /** "... and attach them to your Pokémon in any way you like": the cards are held and placed one by one. */
-const attachAnyWay = (
+export const attachAnyWay = (
   filter: CardFilter,
   max: number | ((ctx: AttackContext) => number),
   options: { distinct?: 'type'; rule?: AttachRule; bench?: boolean } = {},
@@ -204,17 +204,29 @@ const forEachBenched =
       const options = make(pokemon, slot, state);
       return options ? [options] : [];
     });
-    let next: PendingSearch | undefined;
-    for (let index = searches.length - 1; index >= 0; index -= 1) {
-      next = deckSearch(player, attack.name, {
-        ...searches[index],
-        rest: index === searches.length - 1 ? 'shuffle' : 'keep',
-        ...(index > 0 ? { skipIfNone: true } : {}),
-        ...(next ? { then: { kind: 'search' as const, search: next } } : {}),
-      });
-    }
-    if (next) beginSearch(state, next);
+    searchInTurn(state, player, attack.name, searches);
   };
+
+/** One search after another, for cards of the same deck: it is shuffled once, after the last (then `then` happens). */
+export function searchInTurn(
+  state: GameState,
+  player: PlayerId,
+  source: string,
+  searches: SearchOptions[],
+  then?: PendingSearch['then'],
+): void {
+  let next: PendingSearch | undefined;
+  for (let index = searches.length - 1; index >= 0; index -= 1) {
+    const follow = next ? { kind: 'search' as const, search: next } : then;
+    next = deckSearch(player, source, {
+      ...searches[index],
+      rest: index === searches.length - 1 ? 'shuffle' : 'keep',
+      ...(index > 0 ? { skipIfNone: true } : {}),
+      ...(follow ? { then: follow } : {}),
+    });
+  }
+  if (next) beginSearch(state, next);
+}
 
 const draws: [string, number][] = [
   ['Binacle|Double Draw', 2],

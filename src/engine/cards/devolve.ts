@@ -64,7 +64,7 @@ export function devolve(
  * "Devolve each of your opponent's evolved Pokémon by <taking> the highest Stage Evolution card on it": the top card
  * of each, the Active Pokémon and the Benched ones, unless an effect stops an attack's effects on that Pokémon.
  */
-const devolveEach =
+export const devolveEach =
   (to: 'hand' | 'deck') =>
   ({ state, player, opponent, attacker, attack }: AttackContext): void => {
     for (const pokemon of inPlay(state, opponent).filter((one) => one.evolvedFrom.length > 0)) {

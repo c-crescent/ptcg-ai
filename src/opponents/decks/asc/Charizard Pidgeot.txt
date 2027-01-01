@@ -1,0 +1,39 @@
+Pokémon: 18
+3 Charmander PAF 7
+2 Charmeleon PFL 12
+2 Charizard ex OBF 125
+1 Mega Charizard Y ex ASC 22
+1 Pidgey OBF 162
+1 Pidgey MEW 16
+1 Pidgeotto MEW 17
+1 Pidgeotto OBF 163
+2 Pidgeot ex OBF 164
+1 Tatsugiri TWM 131
+1 Psyduck ASC 39
+1 Chi-Yu PAR 29
+1 Fezandipiti ex ASC 142
+
+Trainer: 32
+3 Arven OBF 186
+3 Boss's Orders MEG 114
+3 Lillie's Determination MEG 119
+2 Iono PAL 185
+1 Hilda WHT 84
+1 Dawn PFL 87
+1 Professor Turo's Scenario PAR 171
+4 Buddy-Buddy Poffin ASC 184
+3 Rare Candy MEG 125
+3 Ultra Ball MEG 131
+2 Super Rod PAL 188
+1 Counter Catcher PAR 160
+2 Technical Machine: Evolution PAR 178
+1 Maximum Belt TEF 154
+2 Battle Cage PFL 85
+
+Energy: 10
+6 Fire Energy MEE 2
+2 Ignition Energy WHT 86
+1 Jet Energy PAL 190
+1 Mist Energy TEF 161
+
+Total Cards: 60

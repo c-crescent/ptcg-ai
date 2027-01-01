@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyAction } from '../engine/actions';
 import { deckSearch, estimateAttackDamage } from '../engine/effects';
 import { CARD_DB, CARD_LIST } from '../cards/data';
-import { OPPONENT_DECKS } from '../opponents';
+import { ASC_DECKS, OPPONENT_DECKS } from '../opponents';
 import {
   advanceTo,
   basicEnergyOf,
@@ -252,7 +252,7 @@ describe('other liabilities whose Ability is needed late', () => {
 
 describe('card purposes', () => {
   it('are given for every Item and Supporter in the opponent decks', () => {
-    const missing = OPPONENT_DECKS.flatMap((deck) => deck.cards.map((card) => CARD_DB[card]))
+    const missing = [...OPPONENT_DECKS, ...ASC_DECKS].flatMap((deck) => deck.cards.map((card) => CARD_DB[card]))
       .filter((card) => card.subtypes?.some((s) => s === 'Item' || s === 'Supporter'))
       .filter((card) => !GENERAL_STRATEGY.purposes[card.name])
       .map((card) => card.name);

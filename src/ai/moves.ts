@@ -498,7 +498,17 @@ export function earlyLead(
   const cost = retreatCostOf(state, me, active).cost;
   if (cost > lead.maxRetreat) return null;
   if (cost > 0 && plan.keyAttack && !spareRetreat(state, me, plan, active, cost)) return null;
-  const index = state.players[me].bench.findIndex((pokemon) => pokemon.card.name === lead.card);
+  const { bench, hand } = state.players[me];
+  const index = bench.findIndex((pokemon) => pokemon.card.name === lead.card);
+  if (index >= 0 && lead.needsEnergy && !hasEnergyToAttack(state, bench[index])) {
+    // (Its one Energy is still to come: from the hand, with the retreat already paid for by what the Active has.)
+    const comes =
+      state.turnNumber > 1 &&
+      !state.turnFlags.energyAttached &&
+      hand.some((id) => CARD_DB[id].supertype === 'Energy') &&
+      cost <= active.energyCards.length;
+    if (!comes) return null;
+  }
   return index >= 0 ? index : null;
 }
 
@@ -1219,7 +1229,13 @@ function evolvesLineNow(
   return held < waiting && deck.some((id) => evolves(id) && canFetch(cardId, id));
 }
 
-const DISCARD_CHOICES = ['ultraBallDiscard', 'secretBoxDiscard', 'tradeDiscard'];
+const DISCARD_CHOICES = [
+  'ultraBallDiscard',
+  'secretBoxDiscard',
+  'tradeDiscard',
+  'vesselDiscard',
+  'superiorDiscard',
+];
 
 /**
  * The bot's picks where its plan has a say (discards, Aura Jab, Switch), or null. `played`: for the move itself, not for a Knock

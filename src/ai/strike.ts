@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import { isBasicEnergy } from '../engine/helpers';
 import { abilitiesActive } from '../engine/passives';
 import type { CardDef, PokemonInPlay } from '../engine/types';
@@ -190,7 +190,7 @@ function hildaStrike(
   return found ?? null;
 }
 
-const MEOWTH = CARD_LIST.find((c) => c.name === 'Meowth ex')!;
+const MEOWTH = BOT_CARDS.find((c) => c.name === 'Meowth ex')!;
 
 /**
  * For a `meowthForEnergy` deck, the Supporter Last-Ditch Catch finds so that a main attacker attacks this turn: Crispin or

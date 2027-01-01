@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import {
   canAttachEnergy,
   canPayCost,
@@ -106,7 +106,7 @@ export function meowthFindsSalvatore(state: GameState, me: PlayerId): boolean {
   if (state.turnFlags.supporterPlayed || side.bench.length >= side.benchLimit) return false;
   if (state.turnFlags.abilitiesUsed.includes('group:Last-Ditch') || named(SALVATORE)) return false;
   if (!side.deck.some((id) => CARD_DB[id].name === SALVATORE)) return false;
-  const salvatore = CARD_LIST.find((card) => card.name === SALVATORE)!.id;
+  const salvatore = BOT_CARDS.find((card) => card.name === SALVATORE)!.id;
   const holding = {
     ...state,
     pendingSearch: null,
@@ -137,4 +137,4 @@ export function meowthFindsSalvatore(state: GameState, me: PlayerId): boolean {
 }
 
 const evolvesInto = (pokemon: PokemonInPlay | null, name: string): boolean =>
-  CARD_LIST.some((card) => card.name === name && card.evolvesFrom === pokemon?.card.name);
+  BOT_CARDS.some((card) => card.name === name && card.evolvesFrom === pokemon?.card.name);

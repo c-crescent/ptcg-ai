@@ -1,0 +1,33 @@
+Pokémon: 23
+4 Dreepy ASC 158
+4 Drakloak ASC 159
+3 Dragapult ex ASC 160
+2 Duskull PRE 35
+2 Dusclops PRE 36
+1 Dusknoir PRE 37
+2 Budew ASC 16
+1 Bloodmoon Ursaluna ex TWM 141
+1 Fezandipiti ex ASC 142
+1 Munkidori ASC 99
+1 Hawlucha SVI 118
+1 Latias ex SSP 76
+
+Trainer: 30
+4 Iono PAL 185
+4 Lillie's Determination MEG 119
+3 Boss's Orders MEG 114
+1 Hilda WHT 84
+4 Buddy-Buddy Poffin ASC 184
+4 Poké Pad ASC 198
+3 Ultra Ball MEG 131
+3 Counter Catcher PAR 160
+2 Night Stretcher ASC 196
+2 Jamming Tower TWM 153
+
+Energy: 7
+3 Luminous Energy PAL 191
+2 Psychic Energy MEE 5
+1 Neo Upper Energy TEF 162
+1 Fire Energy MEE 2
+
+Total Cards: 60

@@ -16,6 +16,7 @@ import { useHistoryStore } from '../history/historyStore';
 import { ROUND_NAMES } from '../tournament/bracket';
 import { buildTimeline } from '../ui/replaySession';
 import { CloseIcon } from '../ui/CloseButton';
+import { formatOf } from '../opponents/formats';
 import { PageHeader } from '../ui/PageHeader';
 import { ReplayView } from './ReplayView';
 
@@ -106,6 +107,7 @@ function details(game: GameSummary): string {
     `${game.turns} ${game.turns === 1 ? 'turn' : 'turns'}`,
     game.wentFirst ? 'went first' : 'went second',
     tournament ? `Tournament ${(tournament.stage ?? ROUND_NAMES[tournament.round] ?? '').toLowerCase()}`.trim() : null,
+    formatOf(game.opponent.name) === 'asc' ? 'ASC format' : null,
     game.tiebreaker ? 'tiebreaker' : null,
     game.peeked ? "bot's hand shown" : null,
     moment(game.date),

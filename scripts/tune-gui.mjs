@@ -5,7 +5,7 @@
 //      node scripts/tune-gui.mjs          then open http://localhost:5179
 //
 //  The options are read from the code each time the page loads:
-//    - decks from src/opponents/decks/*.txt (decks without their own bot plan can't be picked)
+//    - decks from src/opponents/decks/*.txt and decks/asc/*.txt (decks without their own bot plan can't be picked)
 //    - switches from every exp('name') in src/ (see src/ai/exp.ts), with the file and line they are in
 //  A run logs to .tune/auto.log. Closing the page does not stop it (open the page again to see how it is going),
 //  but stopping this server does:
@@ -48,7 +48,8 @@ function sourceFiles(dir) {
 /** The decks, and whether each has its own bot plan. */
 async function readDecks() {
   const { hasCustomPlan } = await deckPlans();
-  return readdirSync('src/opponents/decks')
+  return ['src/opponents/decks', 'src/opponents/decks/asc']
+    .flatMap((dir) => readdirSync(dir))
     .filter((name) => name.endsWith('.txt'))
     .map((name) => name.slice(0, -4))
     .sort()

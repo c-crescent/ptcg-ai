@@ -3,7 +3,7 @@ import { it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { applyAction, createInitialState, type Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
-import { OPPONENT_DECKS } from '../../opponents';
+import { botDeck } from '../../opponents';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
 import { env } from './env';
 
@@ -53,7 +53,7 @@ it.skipIf(!env.DUMP)('dump games', () => {
   const label = env.DUMP!;
   const lines = readFileSync(`.tune/${label}.trace.jsonl`, 'utf8').trim().split('\n');
   const head = JSON.parse(lines[0]);
-  const deckOf = (n: string) => OPPONENT_DECKS.find((d) => d.name === n)!.cards;
+  const deckOf = (n: string) => botDeck(n)!.cards;
   const wanted = env.DUMP_GAMES!.split(',').map(Number);
   for (const line of lines.slice(1)) {
     const { i, moves, why } = JSON.parse(line) as {

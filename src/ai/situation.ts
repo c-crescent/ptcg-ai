@@ -1,5 +1,5 @@
 import { keyAttacker, keyAttackOverGust, keyAttackThisTurn, supporterAttacks } from './keyAttack';
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import { isBasicEnergy, isBasicPokemon } from '../engine/helpers';
 import { searchBreadth, stacksDeck } from './canFetch';
 import {
@@ -156,7 +156,7 @@ export function gustTarget(
     return (
       now === 0 &&
       !!benched.card.subtypes?.some((t) => t === 'Basic' || t === 'Stage 1') &&
-      CARD_LIST.some((c) => c.evolvesFrom === benched.card.name)
+      BOT_CARDS.some((c) => c.evolvesFrom === benched.card.name)
     );
   };
   const worthy = slots.filter(worth);
@@ -415,7 +415,7 @@ export function judgeFirst(state: GameState, me: PlayerId): boolean {
   return state.players[other(me)].hand.length >= HUGE_HAND || handAttackLoaded(state, me);
 }
 const HUGE_HAND = 10;
-const LILLIES = CARD_LIST.find((card) => card.name === "Lillie's Determination")!.id;
+const LILLIES = BOT_CARDS.find((card) => card.name === "Lillie's Determination")!.id;
 
 function usualPriority(
   state: GameState,
@@ -545,7 +545,12 @@ function idleHand(state: GameState, me: PlayerId): boolean {
 const STALL_GUST = 2.5;
 
 /** How many other cards a card makes its player discard. */
-export const DISCARD_COST: Record<string, number> = { 'Ultra Ball': 2, 'Secret Box': 3 };
+export const DISCARD_COST: Record<string, number> = {
+  'Ultra Ball': 2,
+  'Secret Box': 3,
+  'Earthen Vessel': 1,
+  'Superior Energy Retrieval': 2,
+};
 const costsDiscards = (cardId: string) => CARD_DB[cardId].name in DISCARD_COST;
 
 /** Where a card goes by what it does to the hand: other Items, then one that shuffles it (Unfair Stamp), then Supporters. */

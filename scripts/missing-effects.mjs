@@ -124,7 +124,7 @@ const GROUPS = [
 
 /** Every effect with no code: { kind, card, id, key, text, group }, one per card name and Ability / attack. */
 export function scanMissing() {
-  const cards = ['cards.json', 'journey-cards.json'].flatMap((file) =>
+  const cards = ['cards.json', 'journey-cards.json', 'asc-cards.json'].flatMap((file) =>
     JSON.parse(fs.readFileSync(path.join(root, 'src/cards', file), 'utf8')),
   );
   const src = sourceText();

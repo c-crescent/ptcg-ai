@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import { abilityUnavailableReason } from '../engine/abilities';
 import { applyAction, canAttachEnergy, canPlayTrainer, other } from '../engine/actions';
 import { handLockReason } from '../engine/lasting';
@@ -226,7 +226,7 @@ export function handAttackLoaded(state: GameState, me: PlayerId): boolean {
   if (!name) return false;
   const side = state.players[other(me)];
   if (side.hand.length < LOADED_HAND) return false;
-  const from = CARD_LIST.find((card) => card.name === name)?.evolvesFrom;
+  const from = BOT_CARDS.find((card) => card.name === name)?.evolvesFrom;
   return [side.active, ...side.bench].some(
     (pokemon) => !!pokemon && (pokemon.card.name === name || pokemon.card.name === from),
   );
@@ -291,7 +291,7 @@ export function holds(
     );
   }
   if ('opponentKnocksOut' in when) {
-    const card = CARD_LIST.find(
+    const card = BOT_CARDS.find(
       (c) => c.name === when.opponentKnocksOut && c.supertype === 'Pokemon',
     );
     return !!card && couldKnockOut(state, me, card);
@@ -404,7 +404,7 @@ export function holds(
     const attackers = planFor(state, other(me))?.attackers;
     const names = [...(attackers?.main ?? []), ...(attackers?.secondary ?? [])];
     if (names.length === 0) return true;
-    return CARD_LIST.some(
+    return BOT_CARDS.some(
       (card) =>
         card.supertype === 'Pokemon' &&
         names.includes(card.name) &&
@@ -414,7 +414,7 @@ export function holds(
   if ('opponentMainType' in when) {
     // One of the opponent's main attackers, by their deck's plan, is of this type. No plan: not known, so false.
     const main = planFor(state, other(me))?.attackers?.main ?? [];
-    return CARD_LIST.some(
+    return BOT_CARDS.some(
       (card) =>
         card.supertype === 'Pokemon' && main.includes(card.name) && card.type === when.opponentMainType,
     );

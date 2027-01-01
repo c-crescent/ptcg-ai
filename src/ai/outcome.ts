@@ -217,7 +217,15 @@ export function attackOutcome(
   if (name === 'Slowking' && entry.attack.name === 'Seek Inspiration') {
     return seekOutcome(board, me);
   }
-  return directOutcome(board, me, name, entry.attack);
+  if (name === 'Mew ex' && entry.attack.name === 'Genome Hacking') {
+    const defender = board.players[other(me)].active;
+    return defender ? best(ofCard(board, me, defender.card.id, entry.attack.name)) : NOTHING;
+  }
+  const outcome = directOutcome(board, me, name, entry.attack);
+  // "If your opponent's Pokémon is Knocked Out by damage from this attack, take 1 more Prize card."
+  return entry.attack.name === 'Amp You Very Much' && outcome.prizes > 0
+    ? { ...outcome, prizes: outcome.prizes + 1 }
+    : outcome;
 }
 
 /** Of the attacks a copying attack may use, the one that gets the most (as an index into them). */

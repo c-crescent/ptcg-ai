@@ -1,7 +1,7 @@
 import { applyAction, createInitialState, type Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
-import { OPPONENT_DECKS } from '../../opponents';
+import { botDeck } from '../../opponents';
 
 /**
  * Plays a recorded game back (a self-play trace, a puzzle, an exported log's `Replay:` line) and says what its moves
@@ -15,7 +15,7 @@ export function seating(index: number): { seat: PlayerId; other: PlayerId; first
 }
 
 const deckCards = (name: string): string[] => {
-  const deck = OPPONENT_DECKS.find((d) => d.name === name);
+  const deck = botDeck(name);
   if (!deck) throw new Error(`no deck named ${name}`);
   return deck.cards;
 };

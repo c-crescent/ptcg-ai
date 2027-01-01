@@ -1,23 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { deckProblem } from '../cards/deckRules';
-import { SETTLED_DECKS } from '../opponents';
+import { SETTLED_DECKS, ASC_DECKS, type OpponentDeck } from '../opponents';
+import { formatOf, type Format } from '../opponents/formats';
+import { useFormatStore } from '../store/formatStore';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import {
   MATCH_CLOCK, SWISS_EVENTS, bestOfIn, champion, currentRound, deckBeside, displayName, isSwissRound, playerMatch, roundName, standing,
   type BestOf, type Match, type Tournament,
 } from '../tournament/bracket';
 import { isNextGame, useTournamentStore } from '../tournament/tournamentStore';
+import { FormatSwitch } from '../ui/FormatSwitch';
 import { DeckListModal } from '../ui/DeckListModal';
 import { PageHeader } from '../ui/PageHeader';
 import { UnfinishedGame } from '../ui/UnfinishedGame';
 import { MyMatches, Pairings, PlayerName, Standings, roundProgress, swissEnding, swissLine } from './SwissEvent';
 
 /** The opponents in every tournament: only decks with a game plan of their own (owner, 2026-12-24), none on trial (2026-12-31). */
-const POOL = SETTLED_DECKS.filter((deck) => hasCustomPlan(deck.name)).map((deck) => ({
-  name: deck.name,
-  cards: deck.cards,
-}));
+const poolOf = (decks: OpponentDeck[]) =>
+  decks.filter((deck) => hasCustomPlan(deck.name)).map((deck) => ({ name: deck.name, cards: deck.cards }));
+const POOLS: Record<Format, ReturnType<typeof poolOf>> = { 'delta-reign': poolOf(SETTLED_DECKS), asc: poolOf(ASC_DECKS) };
 
 /** The knockout's rounds with their number in the event; a round not reached yet has empty places. */
 const knockout = (t: Tournament): { round: number; slots: (Match | null)[] }[] =>
@@ -217,12 +219,17 @@ export function TournamentView() {
   useEffect(resume, [resume, t]);
   // The next game was started and left: it is resumed (or discarded) before it can be played anew.
   const started = useGameStore((s) => isNextGame(t, s.unfinished.match?.decks.match));
+  const cardFormat = useFormatStore((s) => s.format);
+  const pool = POOLS[cardFormat];
+  // (ASC is played with its ten decks only, by the player too.)
   const choices = useMemo(
     () => [
-      ...[...savedDecks].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ key: `s:${d.id}`, name: d.name, cards: d.cards, group: 'My decks' })),
-      ...SETTLED_DECKS.map((d) => ({ key: `b:${d.id}`, name: d.name, cards: d.cards, group: 'Bot decks' })),
+      ...(cardFormat === 'asc' ? [] : [...savedDecks])
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((d) => ({ key: `s:${d.id}`, name: d.name, cards: d.cards, group: 'My decks' })),
+      ...(cardFormat === 'asc' ? ASC_DECKS : SETTLED_DECKS).map((d) => ({ key: `b:${d.id}`, name: d.name, cards: d.cards, group: 'Bot decks' })),
     ],
-    [savedDecks],
+    [savedDecks, cardFormat],
   );
   const [pick, setPick] = useState('');
   /** Players in the Swiss event, or the 8-deck knockout. */
@@ -251,6 +258,7 @@ export function TournamentView() {
         detail={
           t
             ? [
+                formatOf(t.entrants.find((e) => !e.isPlayer)!.name) === 'asc' && 'ASC format',
                 t.swiss
                   ? `${t.entrants.length} players · ${t.swiss.rounds} Swiss rounds${t.swiss.cut ? ` · top ${t.swiss.cut}` : ''}`
                   : 'Eight decks · single elimination',
@@ -265,6 +273,7 @@ export function TournamentView() {
 
       {!t ? (
         <section className="ui-panel flex max-w-md flex-col gap-3 p-4">
+          <FormatSwitch />
           <label className="text-sm text-slate-300">
             Your deck
             <select
@@ -272,7 +281,7 @@ export function TournamentView() {
               onChange={(e) => setPick(e.target.value)}
               className="ui-select mt-1 w-full"
             >
-              {['My decks', 'Bot decks'].map((group) => (
+              {['My decks', 'Bot decks'].filter((group) => choices.some((c) => c.group === group)).map((group) => (
                 <optgroup key={group} label={group}>
                   {choices.filter((c) => c.group === group).map((c) => (
                     <option key={c.key} value={c.key}>{c.name}</option>
@@ -319,7 +328,7 @@ export function TournamentView() {
           <p className="text-sm leading-relaxed text-slate-400">
             {event ? (
               <>
-                {event.players > POOL.length
+                {event.players > pool.length
                   ? 'Every bot deck with its own AI is in the field at least once.'
                   : 'The other players all bring different bot decks, each with its own AI.'}
                 {event.cut > 0 && ` The top ${event.cut} play a best-of-3 knockout${clock ? `, ${MATCH_CLOCK[3] / 60_000} minutes per match` : ''}.`}
@@ -332,8 +341,8 @@ export function TournamentView() {
           <button type="button" className={button} disabled={!chosen || problem !== null} onClick={() => {
               if (!chosen) return;
               const deck = { name: chosen.name, cards: chosen.cards };
-              if (event) startSwiss(deck, POOL, { players: event.players, bestOf, clock });
-              else start(deck, POOL, bestOf);
+              if (event) startSwiss(deck, pool, { players: event.players, bestOf, clock });
+              else start(deck, pool, bestOf);
             }}>
             Start tournament
           </button>

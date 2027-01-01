@@ -3,7 +3,7 @@ import type { Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
 import { handLockReason } from '../../engine/lasting';
 import type { GameState, PlayerId } from '../../engine/types';
-import { OPPONENT_DECKS } from '../../opponents';
+import { botDeck } from '../../opponents';
 import { actingPlayer, chooseAction, chooseSetupAction } from '../bot';
 import { AT_LOAD, beginReads, endReads, muteSwitches, readingMove } from '../exp';
 import { requireCustomPlans } from '../strategy/decks';
@@ -15,7 +15,7 @@ import { env } from './env';
  * and the seat (player/bot) alternates independently. Played by scripts/tune-par.mjs (through scripts/par-worker.mjs,
  * on a build of this file).
  */
-const deckOf = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
+const deckOf = (name: string) => botDeck(name)!.cards;
 
 export interface Record_ {
   i: number;

@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import {
   applyAction,
   canAttachTool,
@@ -141,7 +141,7 @@ function oneShotLooms(state: GameState, me: PlayerId, venusaurs: PokemonInPlay[]
     .flatMap((p) => energyOn(state, p))
     .filter((energy) => isEnergyType(energy, 'Fire') || isEnergyType(energy, 'Lightning')).length;
   const hand = planFor(state, other(me))?.handAttack;
-  const from = hand && CARD_LIST.find((card) => card.name === hand.pokemon)?.evolvesFrom;
+  const from = hand && BOT_CARDS.find((card) => card.name === hand.pokemon)?.evolvesFrom;
   const handAttacker =
     !!hand && theirs.some((p) => p.card.name === hand.pokemon || p.card.name === from);
   const reach = Math.max(

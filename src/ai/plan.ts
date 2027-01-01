@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import { attackCostOf, effectiveHp, energyFrom, energyOn, ownerOf } from '../engine/passives';
 import { remainingHp } from '../engine/damage';
 import { attackBlock } from '../engine/lasting';
@@ -182,7 +182,7 @@ export const isLateGame = (state: GameState): boolean =>
   Object.values(state.players).some((player) => player.prizes.length <= LATE_GAME_PRIZES);
 
 const EVOLVES_FROM = new Map(
-  CARD_LIST.flatMap((card) =>
+  BOT_CARDS.flatMap((card) =>
     card.evolvesFrom ? [[card.name, card.evolvesFrom] as const] : ([] as const),
   ),
 );
@@ -412,7 +412,7 @@ export function energyGoal(state: GameState, plan: DeckStrategy, pokemon: Pokemo
   if (!evolved && owner && noMoreOf(state, owner, plan, goal.name)) return null;
   const attacks = evolved
     ? (pokemon.card.attacks ?? [])
-    : (CARD_LIST.find((card) => card.name === goal.name && card.attacks?.length)?.attacks ?? []);
+    : (BOT_CARDS.find((card) => card.name === goal.name && card.attacks?.length)?.attacks ?? []);
   const costs = attacks.map((attack) => attackCostOf(state, pokemon, attack));
   const now = energyOn(state, pokemon);
   // What the deck asks beyond the attack costs (Excadrill's 5, against decks with something big to Knock Out).
@@ -547,7 +547,13 @@ export function attackerEnergy(
         !reservedFor.some((rule) => matches(plan, rule.to, pokemon.card.id))
       )
         return [];
-      const then = [...now, ...energyFrom(state, pokemon, cardId)];
+      // (Luminous Energy gives only Colorless beside another Special Energy, so it is counted with the rest.)
+      const luminous = [cardId, ...pokemon.energyCards].some(
+        (id) => CARD_DB[id].name === 'Luminous Energy',
+      );
+      const then = luminous
+        ? energyOn(state, { ...pokemon, energyCards: [...pokemon.energyCards, cardId] })
+        : [...now, ...energyFrom(state, pokemon, cardId)];
       const helped = goal.costs.filter((cost) => shortfall(then, cost) < shortfall(now, cost));
       const toBenchmark = goal.evolved && goal.extra && now.length < goal.benchmark;
       if (helped.length === 0 && !toBenchmark) return [];

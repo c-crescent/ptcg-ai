@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB, BOT_CARDS } from '../cards/data';
 import { canPlayTrainer } from '../engine/actions';
 import '../engine/cards/registry';
 import { TRAINER_EFFECTS } from '../engine/effects';
@@ -89,7 +89,7 @@ export function deadSource(
   plan: DeckStrategy | null,
   source: string,
 ): boolean {
-  const card = CARD_LIST.find((c) => c.name === source && c.supertype === 'Trainer');
+  const card = BOT_CARDS.find((c) => c.name === source && c.supertype === 'Trainer');
   return !!card && isDeadCard(state, me, plan, card);
 }
 
