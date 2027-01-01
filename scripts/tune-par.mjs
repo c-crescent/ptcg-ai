@@ -63,7 +63,7 @@ async function bundle() {
     configFile: false,
     publicDir: false,
     logLevel: 'warn',
-    build: { ssr: 'src/ai/tune/record.ts', outDir: temp, emptyOutDir: true, minify: false },
+    build: { ssr: 'src/ai/tune/record.ts', target: 'node20', outDir: temp, emptyOutDir: true, minify: false },
   });
   rmSync(dir, { recursive: true, force: true });
   renameSync(temp, dir);

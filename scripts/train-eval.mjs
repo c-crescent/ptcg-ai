@@ -13,7 +13,7 @@ await build({
   configFile: false,
   publicDir: false,
   logLevel: 'warn',
-  build: { ssr: 'src/ai/tune/collect.ts', outDir: out, emptyOutDir: true, minify: false },
+  build: { ssr: 'src/ai/tune/collect.ts', target: 'node20', outDir: out, emptyOutDir: true, minify: false },
 });
 const samples = [];
 let next = 0;

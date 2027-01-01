@@ -65,7 +65,9 @@ describe('the self-taught pilot', () => {
 
   it('is on trial: the same cards as the old deck, and not in tournaments', () => {
     const cards = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
-    expect(cards('Dragapult (New)')).toEqual(cards('Dragapult'));
-    expect(SETTLED_DECKS.some((d) => d.name === 'Dragapult (New)')).toBe(false);
+    for (const old of ['Alakazam Dudunsparce', 'Dragapult']) {
+      expect(cards(`${old} (New)`)).toEqual(cards(old));
+      expect(SETTLED_DECKS.some((d) => d.name === `${old} (New)`)).toBe(false);
+    }
   });
 });

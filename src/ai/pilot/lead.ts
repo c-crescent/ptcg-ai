@@ -5,34 +5,42 @@ import { onePlanEach, planFor } from '../plan';
 import { asRollout, inLiveGame, inRollout, outOfTime } from '../rollout';
 import { because, note, quiet } from '../why';
 import { Reader } from './board';
-import dragapult from './dragapult.json';
 import type { Court } from './judge';
-import { Net, unpack } from './net';
+import { Net, unpack, type PackedNet } from './net';
 import { judgedMove } from './pilot';
 
-/** The decks whose pilot has been trained (docs/ai/pilot.md), with its net. */
-const TRAINED = { 'Dragapult (New)': dragapult };
+/** The decks whose pilot has been trained (docs/ai/pilot.md), with its net: each a file of its own, loaded when needed. */
+const TRAINED: Record<string, () => Promise<{ default: PackedNet }>> = {
+  'Alakazam Dudunsparce (New)': () => import('./alakazam.json'),
+  'Dragapult (New)': () => import('./dragapult.json'),
+};
 /** What one decision may take in a live game (ms); the rest of its time is the look-ahead's (`LOOKAHEAD_MS`). */
 const LIVE_MS = 2000;
+/** The decks whose net is loaded. */
 const courts = new Map<string, Court>();
 
-const isTrained = (deck: string): deck is keyof typeof TRAINED => Object.hasOwn(TRAINED, deck);
+/** Loads the deck's net; null when it has none or it is there already. Until then the deck plays by its plan alone. */
+export function loadPilot(deck: string | undefined): Promise<void> | null {
+  if (deck === undefined || courts.has(deck) || !Object.hasOwn(TRAINED, deck)) return null;
+  return TRAINED[deck]().then(({ default: packed }) => {
+    courts.set(deck, courtOf(packed));
+  });
+}
 
-function courtFor(deck: keyof typeof TRAINED): Court {
-  const known = courts.get(deck);
-  if (known) return known;
-  const net = new Net(unpack(TRAINED[deck]));
+function courtOf(packed: PackedNet): Court {
+  const net = new Net(unpack(packed));
   const policy: Court['policy'] = (state, who) =>
     asRollout(() => onePlanEach(() => greedyAction(state, who)));
-  const court: Court = {
+  return {
     mind: {
       net,
-      reader: new Reader(TRAINED[deck].vocabulary),
+      reader: new Reader(packed.vocabulary),
       worlds: 1,
       width: 6,
       nodes: 300,
       answer: policy,
-      actor: actingPlayer,
+      // (Looked up when called: bot.ts imports this file, so it may not be loaded yet.)
+      actor: (state) => actingPlayer(state),
     },
     worth: net,
     policy,
@@ -42,9 +50,10 @@ function courtFor(deck: keyof typeof TRAINED): Court {
     margin: 0.01,
     sure: 1.5,
   };
-  courts.set(deck, court);
-  return court;
 }
+
+// Self-play and the tests (Node) have every net from the start; in the browser the bot's worker loads the one it needs.
+if (import.meta.env.SSR) await Promise.all(Object.keys(TRAINED).map(loadPilot));
 
 /**
  * The self-taught pilot's move for a deck that has one, where a line it found is worth more than the usual play; null
@@ -52,11 +61,11 @@ function courtFor(deck: keyof typeof TRAINED): Court {
  */
 export function pilotLead(state: GameState, me: PlayerId): Action | null {
   if (inRollout() || (state.phase !== 'main' && state.phase !== 'promotion')) return null;
-  const deck = planFor(state, me)?.deck;
-  if (deck === undefined || !isTrained(deck)) return null;
+  const trained = courts.get(planFor(state, me)?.deck ?? '');
+  if (!trained) return null;
   // (No time at all: the page's own thread is choosing, botClient.ts.)
   if (outOfTime()) return null;
-  const court = { ...courtFor(deck), limit: inLiveGame() ? LIVE_MS : undefined };
+  const court = { ...trained, limit: inLiveGame() ? LIVE_MS : undefined };
   let text = '';
   const action = quiet(() =>
     judgedMove(state, me, court, ({ gain, error, usual }) => {

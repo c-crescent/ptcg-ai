@@ -581,3 +581,13 @@ export const alakazam: DeckStrategy = {
     },
   ],
 };
+
+/**
+ * The same deck and plan, led by the self-taught pilot (src/ai/pilot/lead.ts, docs/ai/pilot.md). For testers to play next to
+ * the old one until one of them is retired.
+ */
+export const alakazamNew: DeckStrategy = {
+  ...alakazam,
+  deck: 'Alakazam Dudunsparce (New)',
+  trialOf: 'Alakazam Dudunsparce',
+};

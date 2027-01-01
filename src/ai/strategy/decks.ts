@@ -1,4 +1,4 @@
-import { alakazam } from './alakazam';
+import { alakazam, alakazamNew } from './alakazam';
 import { basicBox } from './basicBox';
 import { crustle } from './crustle';
 import { dhelmise } from './dhelmise';
@@ -30,6 +30,7 @@ import type { DeckStrategy } from './types';
  */
 export const DECK_STRATEGIES: DeckStrategy[] = [
   alakazam,
+  alakazamNew,
   basicBox,
   garchomp,
   crustle,

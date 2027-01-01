@@ -5,6 +5,8 @@ export default defineConfig({
   // GitHub Pages serves the site from /<repo>/; the deploy workflow sets BASE_PATH.
   base: (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.BASE_PATH ?? '/',
   plugins: [react()],
+  // Module workers, so that the bot's worker can load a deck's net when it needs it (src/ai/pilot/lead.ts).
+  worker: { format: 'es' },
   server: {
     // Quick Cloudflare tunnels (`npx cloudflared tunnel --url http://localhost:5173`) for testing on a phone.
     // The leading dot allows every subdomain, as the tunnel's name changes each run.
