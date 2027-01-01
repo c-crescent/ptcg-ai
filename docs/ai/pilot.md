@@ -128,4 +128,8 @@ By opponent (24 to 28 games each, so any one row is very rough):
 | ... second net, 4 graded batches, one from the pilot's own games | +8.8 ± 2.5; against the first net -1.2 ± 2.3 | yes (more data, level) |
 | ... a line needs 1 point and 1.5 errors, not 2 points and 2 errors | +10.1 ± 2.5; against the row above +1.2 ± 2.2 | yes (level, changes more) |
 
-The last three rows are on the same seeds (660000), with `quick=1` opponents, on which the setting was chosen: the fresh-seed table above is the one to quote.
+The pilot with the reply look-ahead against the pilot without it (`Alakazam Dudunsparce (New)` on both sides, 400 games, seeds 690000 to 690399,
+2027-01-01, asked for by the owner): **50.0 ± 2.5 %**. Where the pilot has nothing better the look-ahead is still asked, but it changed a move in only 67 of the 400
+games (72 moves), so it has little left to gain there. One deck against itself; the plain bots still gain from it (`lookahead.md`).
+
+The last three rows of ideas are on the same seeds (660000), with `quick=1` opponents, on which the setting was chosen: the fresh-seed table above is the one to quote.
