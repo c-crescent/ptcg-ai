@@ -7,6 +7,8 @@ which is what the tables below call it). The owner asked for a novel way to buil
 thinks 13 to 25 s a game), unless the `selfTaughtPilot` switch is on, or `pilot=1` in `pilot-train.mjs`. So a win rate measured for these decks, or
 against them, is the plan's unless it says otherwise.
 
+The Play menu labels these decks "Advanced AI" instead of "Custom AI".
+
 **The old bot is kept:** it is the deck's plan, which the pilot needs anyway (the usual line). To go back, delete the deck's line in `TRAINED`
 (`pilot/lead.ts`). Nothing else changes.
 
@@ -29,8 +31,9 @@ setup, the opponent's questions and most moves are still the plan's. The pure pi
 Each net is a file of its own: the bot's worker loads the ones it needs before its first answer (`loadPilot`), and without it the deck plays
 by its plan. Node (tests, self-play) loads them all at the start.
 
-In a live game a decision has 2 seconds at most (`LIVE_MS`), after which the plan's move stands. Where the pilot has nothing better, the
-reply look-ahead (`lookahead.md`) has its say as usual; a line of the pilot's isn't checked by it.
+In a live game a decision has 2 seconds at most (`LIVE_MS`), after which the plan's move stands. The reply look-ahead
+(`lookahead.md`) is off for a deck its pilot plays (owner, 2027-01-01: it added nothing to Alakazam's, see "What was tried"; not measured for
+Dragapult). It comes back where the net could not be loaded.
 
 ## How it learned
 
@@ -134,8 +137,8 @@ By opponent (24 to 28 games each, so any one row is very rough):
 | ... second net, 4 graded batches, one from the pilot's own games | +8.8 ± 2.5; against the first net -1.2 ± 2.3 | yes (more data, level) |
 | ... a line needs 1 point and 1.5 errors, not 2 points and 2 errors | +10.1 ± 2.5; against the row above +1.2 ± 2.2 | yes (level, changes more) |
 
-The pilot with the reply look-ahead against the pilot without it (`Alakazam Dudunsparce (New)` on both sides, 400 games, seeds 690000 to 690399,
-2027-01-01, asked for by the owner): **50.0 ± 2.5 %**. Where the pilot has nothing better the look-ahead is still asked, but it changed a move in only 67 of the 400
+Dropped for the pilots: the pilot with the reply look-ahead against the pilot without it (`Alakazam Dudunsparce (New)` on both sides, 400 games, seeds 690000 to 690399,
+2027-01-01, asked for by the owner): **50.0 ± 2.5 %**. Where the pilot had nothing better the look-ahead was still asked, but it changed a move in only 67 of the 400
 games (72 moves), so it has little left to gain there. One deck against itself; the plain bots still gain from it (`lookahead.md`).
 
 The last three rows of ideas are on the same seeds (660000), with `quick=1` opponents, on which the setting was chosen: the fresh-seed table above is the one to quote.

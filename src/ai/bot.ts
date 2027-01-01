@@ -144,7 +144,7 @@ import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { dancesLeft, grassForDances } from './dance';
 import { itemLockLooms } from './knowledge';
 import { afterReply } from './lookahead';
-import { pilotLead } from './pilot/lead';
+import { hasPilot, pilotLead } from './pilot/lead';
 import { linePromotion } from './linePromotion';
 import { inRollout } from './rollout';
 import { keepSeekLine } from './seekLine';
@@ -4288,12 +4288,15 @@ function chainsAction(state: GameState, me: PlayerId, benchIndex: number): Actio
  * bench Basics, play Trainers), then attacks with the affordable attack that does the most, otherwise passes.
  * Deterministic given the state. `chooseAction` is what plays: the greedy move, or in a live game (and in self-play with
  * the `replyLookahead` switch) a better one for a few decisions (lookahead.ts). In a live game the self-taught pilot of a
- * deck that has one goes first (pilot/lead.ts).
+ * deck that has one goes first (pilot/lead.ts), and the look-ahead is left out.
  */
 export function chooseAction(state: GameState, me: PlayerId): Action {
-  return (
-    pilotLead(state, me) ?? onePlanEach(() => afterReply(state, me, greedyAction(state, me)))
-  );
+  const led = pilotLead(state, me);
+  if (led) return led;
+  return onePlanEach(() => {
+    const usual = greedyAction(state, me);
+    return hasPilot(state, me) ? usual : afterReply(state, me, usual);
+  });
 }
 
 /**

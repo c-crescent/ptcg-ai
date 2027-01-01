@@ -3,6 +3,7 @@ import { useGameStore, type SavedDeck } from '../store/gameStore';
 import { deckListText, readDeckList, unmatchedText } from '../cards/decklist';
 import { deckProblem } from '../cards/deckRules';
 import { OPPONENT_DECKS } from '../opponents';
+import { TRAINED } from '../ai/pilot/lead';
 import { hasCustomPlan } from '../ai/strategy/decks';
 import { UnfinishedGame } from '../ui/UnfinishedGame';
 import { CloseButton } from '../ui/CloseButton';
@@ -17,20 +18,31 @@ const OPPONENT_LIST = [...OPPONENT_DECKS].sort(
   (a, b) => Number(hasCustomPlan(b.name)) - Number(hasCustomPlan(a.name)),
 );
 
+/** How the bot plays a deck, for its label; none for a deck it plays with the general strategy alone. */
+const AI_LABELS = {
+  advanced: {
+    text: 'Advanced AI',
+    title: 'The bot has learned this deck by playing thousands of games',
+  },
+  custom: { text: 'Custom AI', title: 'The bot has a game plan written for this deck' },
+};
+const aiOf = (deck: string): keyof typeof AI_LABELS | undefined =>
+  Object.hasOwn(TRAINED, deck) ? 'advanced' : hasCustomPlan(deck) ? 'custom' : undefined;
+
 /** A selectable deck in one of the lists, with a button that shows its deck list. */
 function DeckTile({
   name,
   detail,
   active,
-  customAi = false,
+  ai,
   onSelect,
   onView,
 }: {
   name: string;
   detail?: string;
   active: boolean;
-  /** The bot plays this deck with its own plan, not just the general strategy. */
-  customAi?: boolean;
+  /** How the bot plays this deck. */
+  ai?: keyof typeof AI_LABELS;
   onSelect: () => void;
   onView: () => void;
 }) {
@@ -50,12 +62,9 @@ function DeckTile({
               >
                 {name}
               </span>
-              {customAi && (
-                <span
-                  title="The bot has a game plan written for this deck"
-                  className="ui-tag-sky"
-                >
-                  Custom AI
+              {ai && (
+                <span title={AI_LABELS[ai].title} className="ui-tag-sky">
+                  {AI_LABELS[ai].text}
                 </span>
               )}
             </div>
@@ -337,7 +346,7 @@ export function PlayView() {
                     key={deck.id}
                     name={deck.name}
                     active={deck.id === activeOpponentId}
-                    customAi={hasCustomPlan(deck.name)}
+                    ai={aiOf(deck.name)}
                     onSelect={() => setSelectedOpponentId(deck.id)}
                     onView={() => openViewDeck(deck)}
                   />

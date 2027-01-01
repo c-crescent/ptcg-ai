@@ -2,10 +2,12 @@ import { expect } from 'vitest';
 import { describe, it } from '../../testGroup';
 import { applyAction, createInitialState } from '../../engine/actions';
 import type { GameState } from '../../engine/types';
-import { actingPlayer, chooseAction, runBotSetup } from '../bot';
+import { actingPlayer, chooseAction, greedyAction, runBotSetup } from '../bot';
 import { OPPONENT_DECKS } from '../../opponents';
+import { setSwitches } from '../exp';
 import { asLiveGame } from '../rollout';
 import { gameDecks, optionsFor } from '../tune/gameReplay';
+import { keepWhy, takeWhy } from '../why';
 import { expand } from './expand';
 import { loadPilot, TRAINED, withPilot } from './lead';
 import { deal } from './search';
@@ -61,6 +63,34 @@ describe('the self-taught pilot', () => {
     expect(now(state)).toEqual(chooseAction(state, 'player'));
     // (A game saved while the deck was on trial plays on as the deck it became.)
     expect(now(unknown)).toEqual(now(state));
+  });
+
+  it('leaves out the reply look-ahead, which the plan alone keeps', () => {
+    const before = setSwitches(['replyLookahead']);
+    try {
+      keepWhy(true);
+      const asks = (choose: () => unknown) => {
+        takeWhy();
+        choose();
+        return takeWhy() ?? '';
+      };
+      let state = begin(8000);
+      // (Up to a move the look-ahead is asked about, and the pilot has nothing better for.)
+      for (;;) {
+        expect(state.phase).not.toBe('game-over');
+        const who = actingPlayer(state);
+        const plain = () => chooseAction(state, who);
+        if (who === 'player' && asks(plain).includes('look-ahead')) {
+          const why = asks(() => withPilot(plain));
+          expect(why).not.toContain('look-ahead');
+          if (!why.includes('pilot:')) break;
+        }
+        state = applyAction(state, greedyAction(state, who));
+      }
+    } finally {
+      keepWhy(false);
+      setSwitches(before);
+    }
   });
 
   it('has a net for decks that exist, loaded from the start outside the browser', () => {

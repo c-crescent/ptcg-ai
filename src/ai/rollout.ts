@@ -46,8 +46,9 @@ let stopAt = Infinity;
 
 /**
  * Runs `fn` as the bot of a live game: it uses the reply look-ahead (lookahead.ts) whatever the `replyLookahead` switch
- * says, for `ms` at most; when they are over the usual play stands. Self-play leaves the look-ahead to the switch (it
- * makes a batch about 6 times slower), and has no limit, so a run plays the same on every machine.
+ * says, or the deck's pilot instead (pilot/lead.ts), for `ms` at most; when they are over the usual play stands. Self-play
+ * leaves the look-ahead to the switch (it makes a batch about 6 times slower), and has no limit, so a run plays the same
+ * on every machine.
  */
 export function asLiveGame<T>(ms: number, fn: () => T): T {
   const before = { live, stopAt };

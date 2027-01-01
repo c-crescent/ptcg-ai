@@ -72,6 +72,20 @@ export function withPilot<T>(fn: () => T): T {
   }
 }
 
+/** The pilot that plays this deck now; null for a deck without one, before its net is there, and where pilots are off. */
+function pilotOf(state: GameState, me: PlayerId): Court | null {
+  const trained = courts.get(planFor(state, me)?.deck ?? '');
+  if (!trained) return null;
+  // The self-taught pilots of Dragapult and Alakazam Dudunsparce, as in live games (13 to 25 s a game)
+  return inLiveGame() || flying || exp('selfTaughtPilot') ? trained : null;
+}
+
+/**
+ * Whether a pilot plays this deck now: the reply look-ahead is left out then (owner, 2027-01-01), as it adds nothing to
+ * one (docs/ai/pilot.md).
+ */
+export const hasPilot = (state: GameState, me: PlayerId): boolean => pilotOf(state, me) !== null;
+
 /**
  * The self-taught pilot's move for a deck that has one, where a line it found is worth more than the usual play; null
  * where the usual play stands (docs/ai/pilot.md). Never inside a rollout: it is made of them.
@@ -79,10 +93,8 @@ export function withPilot<T>(fn: () => T): T {
  */
 export function pilotLead(state: GameState, me: PlayerId): Action | null {
   if (inRollout() || (state.phase !== 'main' && state.phase !== 'promotion')) return null;
-  const trained = courts.get(planFor(state, me)?.deck ?? '');
+  const trained = pilotOf(state, me);
   if (!trained) return null;
-  // The self-taught pilots of Dragapult and Alakazam Dudunsparce, as in live games (13 to 25 s a game)
-  if (!inLiveGame() && !flying && !exp('selfTaughtPilot')) return null;
   // (No time at all: the page's own thread is choosing, botClient.ts.)
   if (outOfTime()) return null;
   const court = { ...trained, limit: inLiveGame() ? LIVE_MS : undefined };
