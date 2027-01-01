@@ -1,0 +1,4171 @@
+[
+  {
+    "id": "SVI-1",
+    "name": "Pineco",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_001_R_EN.png",
+    "hp": 60,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Guard Press",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 10,
+        "text": "During your opponent's next turn, this Pokémon takes 30 less damage from attacks (after applying Weakness and Resistance)."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-2",
+    "name": "Heracross",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_002_R_EN.png",
+    "hp": 120,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Superpowered Throw",
+        "cost": ["Grass", "Colorless"],
+        "damage": 10,
+        "damageSuffix": "+",
+        "text": "This attack does 30 more damage for each [C] in your opponent's Active Pokémon's Retreat Cost."
+      },
+      { "name": "Horn Attack", "cost": ["Grass", "Grass", "Colorless"], "damage": 90 }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-3",
+    "name": "Shroomish",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_003_R_EN.png",
+    "hp": 60,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Absorb",
+        "cost": ["Grass"],
+        "damage": 10,
+        "text": "Heal 10 damage from this Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-4",
+    "name": "Breloom",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_004_R_EN.png",
+    "hp": 110,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "evolvesFrom": "Shroomish",
+    "prizeValue": 1,
+    "attacks": [{ "name": "Mach Cross", "cost": ["Grass"], "damage": 60 }],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-5",
+    "name": "Cacnea",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_005_R_EN.png",
+    "hp": 60,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Counterattack Quills",
+        "effect": "If this Pokémon is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), put 3 damage counters on the Attacking Pokémon."
+      }
+    ],
+    "attacks": [{ "name": "Light Punch", "cost": ["Colorless", "Colorless"], "damage": 30 }],
+    "rarity": "Common",
+    "text": "Counterattack Quills: If this Pokémon is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), put 3 damage counters on the Attacking Pokémon.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-6",
+    "name": "Cacturne",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_006_R_EN.png",
+    "hp": 130,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 2,
+    "evolvesFrom": "Cacnea",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Counterattack Quills",
+        "effect": "If this Pokémon is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), put 3 damage counters on the Attacking Pokémon."
+      }
+    ],
+    "attacks": [
+      { "name": "Spike Shot", "cost": ["Colorless", "Colorless", "Colorless"], "damage": 110 }
+    ],
+    "rarity": "Uncommon",
+    "text": "Counterattack Quills: If this Pokémon is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), put 3 damage counters on the Attacking Pokémon.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-7",
+    "name": "Tropius",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_007_R_EN.png",
+    "hp": 100,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Fresh-Picked Fruit",
+        "cost": ["Grass"],
+        "damage": 0,
+        "text": "Heal 60 damage from 1 of your Benched Pokémon."
+      },
+      { "name": "Razor Leaf", "cost": ["Grass", "Colorless"], "damage": 50 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-8",
+    "name": "Scatterbug",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_008_R_EN.png",
+    "hp": 30,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Adaptive Evolution",
+        "effect": "This Pokémon can evolve during your first turn or the turn you play it."
+      }
+    ],
+    "attacks": [{ "name": "Tackle", "cost": ["Grass", "Colorless"], "damage": 20 }],
+    "rarity": "Common",
+    "text": "Adaptive Evolution: This Pokémon can evolve during your first turn or the turn you play it.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-9",
+    "name": "Spewpa",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_009_R_EN.png",
+    "hp": 70,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 3,
+    "evolvesFrom": "Scatterbug",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Adaptive Evolution",
+        "effect": "This Pokémon can evolve during your first turn or the turn you play it."
+      }
+    ],
+    "attacks": [{ "name": "Bug Bite", "cost": ["Grass", "Colorless"], "damage": 30 }],
+    "rarity": "Common",
+    "text": "Adaptive Evolution: This Pokémon can evolve during your first turn or the turn you play it.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-10",
+    "name": "Vivillon",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_010_R_EN.png",
+    "hp": 120,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "evolvesFrom": "Spewpa",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Miracle Powder",
+        "cost": ["Grass"],
+        "damage": 50,
+        "text": "Flip a coin. If heads, choose a Special Condition. Your opponent's Active Pokémon is now affected by that Special Condition."
+      },
+      { "name": "Bug Buzz", "cost": ["Grass", "Colorless"], "damage": 110 }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-11",
+    "name": "Skiddo",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_011_R_EN.png",
+    "hp": 60,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Vine Whip", "cost": ["Grass"], "damage": 10 },
+      { "name": "Smash Kick", "cost": ["Colorless", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-12",
+    "name": "Gogoat",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_012_R_EN.png",
+    "hp": 130,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 2,
+    "evolvesFrom": "Skiddo",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Rising Lunge",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 30,
+        "damageSuffix": "+",
+        "text": "Flip a coin. If heads, this attack does 30 more damage."
+      },
+      { "name": "Solar Beam", "cost": ["Grass", "Colorless", "Colorless"], "damage": 110 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-13",
+    "name": "Sprigatito",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_013_R_EN.png",
+    "hp": 70,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Scratch", "cost": ["Colorless"], "damage": 10 },
+      { "name": "Leafage", "cost": ["Grass", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-14",
+    "name": "Floragato",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_014_R_EN.png",
+    "hp": 90,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "evolvesFrom": "Sprigatito",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Slash", "cost": ["Colorless"], "damage": 20 },
+      { "name": "Leaf Step", "cost": ["Grass", "Colorless"], "damage": 60 }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-15",
+    "name": "Meowscarada",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_015_R_EN.png",
+    "hp": 160,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "evolvesFrom": "Floragato",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Trick Cape",
+        "cost": ["Colorless"],
+        "damage": 40,
+        "text": "You may put an Energy attached to your opponent's Active Pokémon into their hand."
+      },
+      { "name": "Flower Blast", "cost": ["Grass", "Colorless"], "damage": 130 }
+    ],
+    "rarity": "Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-16",
+    "name": "Tarountula",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_016_R_EN.png",
+    "hp": 40,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "String Haul",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Flip a coin. If heads, switch in 1 of your opponent's Benched Pokémon to the Active Spot."
+      },
+      { "name": "Bug Bite", "cost": ["Grass"], "damage": 10 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-17",
+    "name": "Tarountula",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_017_R_EN.png",
+    "hp": 40,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "String Shot",
+        "cost": ["Grass", "Colorless"],
+        "damage": 20,
+        "text": "Flip a coin. If heads, your opponent's Active Pokémon is now Paralyzed."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-18",
+    "name": "Tarountula",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_018_R_EN.png",
+    "hp": 60,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Surprise Attack",
+        "cost": ["Grass"],
+        "damage": 30,
+        "text": "Flip a coin. If tails, this attack does nothing."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-19",
+    "name": "Spidops ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_019_R_EN.png",
+    "hp": 260,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 2,
+    "evolvesFrom": "Tarountula",
+    "prizeValue": 2,
+    "abilities": [
+      {
+        "name": "Trap Territory",
+        "effect": "Your opponent's Active Pokémon's Retreat Cost is [C] more."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Wire Hang",
+        "cost": ["Grass", "Colorless"],
+        "damage": 90,
+        "damageSuffix": "+",
+        "text": "This attack does 30 more damage for each [C] in your opponent's Active Pokémon's Retreat Cost."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "text": "Trap Territory: Your opponent's Active Pokémon's Retreat Cost is [C] more.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-20",
+    "name": "Smoliv",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_020_R_EN.png",
+    "hp": 50,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Tackle", "cost": ["Colorless", "Colorless"], "damage": 30 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-21",
+    "name": "Smoliv",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_021_R_EN.png",
+    "hp": 60,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Nutrients",
+        "cost": ["Grass"],
+        "damage": 0,
+        "text": "Heal 30 damage from 1 of your Pokémon."
+      },
+      { "name": "Spray Fluid", "cost": ["Grass", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-22",
+    "name": "Dolliv",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_022_R_EN.png",
+    "hp": 90,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "evolvesFrom": "Smoliv",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Slap", "cost": ["Colorless"], "damage": 20 },
+      {
+        "name": "Apply Oil",
+        "cost": ["Grass", "Colorless"],
+        "damage": 40,
+        "text": "During your opponent's next turn, if the Defending Pokémon tries to attack, your opponent flips a coin. If tails, that attack doesn't happen."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-23",
+    "name": "Arboliva",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_023_R_EN.png",
+    "hp": 150,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 2,
+    "evolvesFrom": "Dolliv",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Enriching Oil",
+        "effect": "When you play this Pokémon from your hand to evolve 1 of your Pokémon during your turn, you may heal all damage from 1 of your Pokémon."
+      }
+    ],
+    "attacks": [{ "name": "Solar Beam", "cost": ["Grass", "Grass", "Colorless"], "damage": 150 }],
+    "rarity": "Rare",
+    "text": "Enriching Oil: When you play this Pokémon from your hand to evolve 1 of your Pokémon during your turn, you may heal all damage from 1 of your Pokémon.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-24",
+    "name": "Toedscool",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_024_R_EN.png",
+    "hp": 50,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Furious Kicks",
+        "cost": ["Grass"],
+        "damage": 10,
+        "damageSuffix": "×",
+        "text": "Flip 3 coins. This attack does 10 damage for each heads."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-25",
+    "name": "Toedscool",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_025_R_EN.png",
+    "hp": 60,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Spore",
+        "cost": ["Grass"],
+        "damage": 0,
+        "text": "Your opponent's Active Pokémon is now Asleep."
+      },
+      { "name": "Ram", "cost": ["Colorless", "Colorless"], "damage": 10 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-26",
+    "name": "Toedscruel",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_026_R_EN.png",
+    "hp": 120,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 2,
+    "evolvesFrom": "Toedscool",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Eerie Tentacles",
+        "cost": ["Grass"],
+        "damage": 30,
+        "text": "You may move an Energy from your opponent's Active Pokémon to 1 of their Benched Pokémon."
+      },
+      {
+        "name": "Triple Smash",
+        "cost": ["Grass", "Colorless", "Colorless"],
+        "damage": 80,
+        "damageSuffix": "×",
+        "text": "Flip 3 coins. This attack does 80 damage for each heads."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-27",
+    "name": "Capsakid",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_027_R_EN.png",
+    "hp": 60,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Slightly Spicy",
+        "cost": ["Colorless"],
+        "damage": 10,
+        "text": "Flip a coin. If heads, your opponent's Active Pokémon is now Burned."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-28",
+    "name": "Capsakid",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_028_R_EN.png",
+    "hp": 70,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Increasing Spice",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Search your deck for a Basic [R] Energy card and attach it to this Pokémon. Then, shuffle your deck."
+      },
+      { "name": "Playful Kick", "cost": ["Grass", "Colorless", "Colorless"], "damage": 50 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-29",
+    "name": "Scovillain",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_029_R_EN.png",
+    "hp": 110,
+    "type": "Grass",
+    "weakness": "Fire",
+    "retreat": 1,
+    "evolvesFrom": "Capsakid",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Hot Bite",
+        "cost": ["Colorless"],
+        "damage": 20,
+        "text": "Your opponent's Active Pokémon is now Burned."
+      },
+      {
+        "name": "Super Spicy Breath",
+        "cost": ["Grass", "Colorless", "Colorless"],
+        "damage": 90,
+        "damageSuffix": "+",
+        "text": "If this Pokémon has any [R] Energy attached, this attack does 90 more damage."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-30",
+    "name": "Growlithe",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_030_R_EN.png",
+    "hp": 70,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Relentless Flames",
+        "cost": ["Fire"],
+        "damage": 30,
+        "damageSuffix": "×",
+        "text": "Flip a coin until you get tails. This attack does 30 damage for each heads."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-31",
+    "name": "Growlithe",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_031_R_EN.png",
+    "hp": 90,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 3,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Stoke",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Search your deck for up to 2 Basic [R] Energy cards and attach them to this Pokémon. Then, shuffle your deck."
+      },
+      { "name": "Fire Claws", "cost": ["Fire", "Fire", "Fire"], "damage": 70 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-32",
+    "name": "Arcanine ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_032_R_EN.png",
+    "hp": 280,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 3,
+    "evolvesFrom": "Growlithe",
+    "prizeValue": 2,
+    "attacks": [
+      {
+        "name": "Raging Claws",
+        "cost": ["Fire", "Fire"],
+        "damage": 30,
+        "damageSuffix": "+",
+        "text": "This attack does 10 more damage for each damage counter on this Pokémon."
+      },
+      {
+        "name": "Bright Flame",
+        "cost": ["Fire", "Fire", "Fire"],
+        "damage": 250,
+        "text": "Discard 2 [R] Energy from this Pokémon."
+      }
+    ],
+    "tags": ["ex", "Tera"],
+    "rarity": "Double Rare",
+    "text": "Tera: As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent’s).",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-33",
+    "name": "Houndour",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_033_R_EN.png",
+    "hp": 70,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Bite", "cost": ["Colorless"], "damage": 10 },
+      { "name": "Flare", "cost": ["Fire", "Colorless"], "damage": 30 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-34",
+    "name": "Houndoom",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_034_R_EN.png",
+    "hp": 120,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 2,
+    "evolvesFrom": "Houndour",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Sharp Fang", "cost": ["Colorless"], "damage": 30 },
+      {
+        "name": "Fire Blast",
+        "cost": ["Fire", "Fire", "Colorless"],
+        "damage": 150,
+        "text": "Discard an Energy from this Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-35",
+    "name": "Torkoal",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_035_R_EN.png",
+    "hp": 130,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 3,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Stampede", "cost": ["Colorless", "Colorless"], "damage": 30 },
+      {
+        "name": "Concentrated Fire",
+        "cost": ["Fire", "Colorless", "Colorless"],
+        "damage": 80,
+        "damageSuffix": "×",
+        "text": "Flip a coin for each [R] Energy attached to this Pokémon. This attack does 80 damage for each heads."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-36",
+    "name": "Fuecoco",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_036_R_EN.png",
+    "hp": 80,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Gnaw", "cost": ["Colorless"], "damage": 10 },
+      { "name": "Combustion", "cost": ["Fire", "Fire", "Colorless"], "damage": 50 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-37",
+    "name": "Crocalor",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_037_R_EN.png",
+    "hp": 100,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 3,
+    "evolvesFrom": "Fuecoco",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Bite", "cost": ["Fire", "Colorless"], "damage": 50 },
+      { "name": "Rolling Tackle", "cost": ["Fire", "Fire", "Colorless"], "damage": 100 }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-38",
+    "name": "Skeledirge",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_038_R_EN.png",
+    "hp": 180,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 3,
+    "evolvesFrom": "Crocalor",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Passionate Singing",
+        "cost": ["Fire"],
+        "damage": 50,
+        "text": "Attach up to 2 Basic Energy cards from your discard pile to your Pokémon in any way you like."
+      },
+      {
+        "name": "Blazing Shout",
+        "cost": ["Fire", "Fire", "Colorless"],
+        "damage": 190,
+        "text": "This Pokémon also does 30 damage to itself."
+      }
+    ],
+    "rarity": "Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-39",
+    "name": "Charcadet",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_039_R_EN.png",
+    "hp": 60,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Ember",
+        "cost": ["Fire"],
+        "damage": 30,
+        "text": "Discard an Energy from this Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-40",
+    "name": "Charcadet",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_040_R_EN.png",
+    "hp": 70,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Heat Blast", "cost": ["Fire", "Fire", "Colorless"], "damage": 60 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-41",
+    "name": "Armarouge",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_041_R_EN.png",
+    "hp": 130,
+    "type": "Fire",
+    "weakness": "Water",
+    "retreat": 2,
+    "evolvesFrom": "Charcadet",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Fire Off",
+        "effect": "As often as you like during your turn, you may move a [R] Energy from 1 of your Benched Pokémon to your Active Pokémon."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Flame Cannon",
+        "cost": ["Fire", "Fire", "Colorless"],
+        "damage": 90,
+        "text": "Your opponent's Active Pokémon is now Burned."
+      }
+    ],
+    "rarity": "Rare",
+    "text": "Fire Off: As often as you like during your turn, you may move a [R] Energy from 1 of your Benched Pokémon to your Active Pokémon.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-42",
+    "name": "Slowpoke",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_042_R_EN.png",
+    "hp": 70,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Rest",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "This Pokémon is now Asleep. Heal 30 damage from it."
+      },
+      { "name": "Headbutt", "cost": ["Water", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-43",
+    "name": "Slowbro",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_043_R_EN.png",
+    "hp": 100,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 3,
+    "evolvesFrom": "Slowpoke",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Strange Behavior",
+        "effect": "As often as you like during your turn, you may move 1 damage counter from 1 of your other Pokémon to this Pokémon."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Bubble Drain",
+        "cost": ["Water", "Colorless"],
+        "damage": 60,
+        "text": "Heal 30 damage from this Pokémon."
+      }
+    ],
+    "rarity": "Rare",
+    "text": "Strange Behavior: As often as you like during your turn, you may move 1 damage counter from 1 of your other Pokémon to this Pokémon.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-44",
+    "name": "Magikarp",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_044_R_EN.png",
+    "hp": 30,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Jump",
+        "cost": ["Water"],
+        "damage": 0,
+        "text": "Flip a coin. If heads, this attack does 10 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-45",
+    "name": "Gyarados ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_045_R_EN.png",
+    "hp": 300,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 4,
+    "evolvesFrom": "Magikarp",
+    "prizeValue": 2,
+    "attacks": [
+      { "name": "Waterfall", "cost": ["Water", "Water", "Water"], "damage": 100 },
+      {
+        "name": "Tyrannical Tail",
+        "cost": ["Water", "Water", "Water", "Colorless", "Colorless"],
+        "damage": 180,
+        "damageSuffix": "+",
+        "text": "If your opponent's Active Pokémon already has any damage counters on it, this attack does 180 more damage."
+      }
+    ],
+    "tags": ["ex", "Tera"],
+    "rarity": "Double Rare",
+    "text": "Tera: As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent’s).",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-46",
+    "name": "Buizel",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_046_R_EN.png",
+    "hp": 70,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Rain Splash", "cost": ["Water"], "damage": 10 },
+      { "name": "Razor Fin", "cost": ["Colorless", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-47",
+    "name": "Floatzel",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_047_R_EN.png",
+    "hp": 120,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "evolvesFrom": "Buizel",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Hydro Pump",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 50,
+        "damageSuffix": "+",
+        "text": "This attack does 20 more damage for each [W] Energy attached to this Pokémon."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-48",
+    "name": "Alomomola",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_048_R_EN.png",
+    "hp": 120,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Surf", "cost": ["Water", "Colorless"], "damage": 30 },
+      {
+        "name": "Aqua Slash",
+        "cost": ["Water", "Water", "Colorless"],
+        "damage": 120,
+        "text": "During your next turn, this Pokémon can't attack."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-49",
+    "name": "Clauncher",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_049_R_EN.png",
+    "hp": 70,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Vise Grip", "cost": ["Water"], "damage": 10 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-50",
+    "name": "Clawitzer",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_050_R_EN.png",
+    "hp": 120,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 2,
+    "evolvesFrom": "Clauncher",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Water Gun", "cost": ["Water", "Colorless"], "damage": 50 },
+      {
+        "name": "Aqua Cannon",
+        "cost": ["Water", "Water", "Colorless"],
+        "damage": 160,
+        "text": "During your next turn, this Pokémon can't attack."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-51",
+    "name": "Bruxish",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_051_R_EN.png",
+    "hp": 100,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Vivid Charge",
+        "cost": ["Water"],
+        "damage": 0,
+        "text": "Search your deck for up to 3 Basic Energy cards, reveal them, and put them into your hand. Then, shuffle your deck."
+      },
+      { "name": "Wave Splash", "cost": ["Water", "Colorless"], "damage": 60 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-52",
+    "name": "Quaxly",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_052_R_EN.png",
+    "hp": 70,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Pound", "cost": ["Colorless"], "damage": 10 },
+      { "name": "Kick", "cost": ["Water", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-53",
+    "name": "Quaxwell",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_053_R_EN.png",
+    "hp": 100,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "evolvesFrom": "Quaxly",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Rain Splash", "cost": ["Water"], "damage": 20 },
+      { "name": "Spiral Kick", "cost": ["Water", "Colorless", "Colorless"], "damage": 70 }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-54",
+    "name": "Quaquaval",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_054_R_EN.png",
+    "hp": 170,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 2,
+    "evolvesFrom": "Quaxwell",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Energy Carnival",
+        "effect": "Once during your turn, you may attach a Basic Energy card from your hand to 1 of your Pokémon."
+      }
+    ],
+    "attacks": [
+      { "name": "Hydro Kick", "cost": ["Water", "Colorless", "Colorless"], "damage": 140 }
+    ],
+    "rarity": "Rare",
+    "text": "Energy Carnival: Once during your turn, you may attach a Basic Energy card from your hand to 1 of your Pokémon.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-55",
+    "name": "Wiglett",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_055_R_EN.png",
+    "hp": 50,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Twisting Strike",
+        "cost": ["Water"],
+        "damage": 10,
+        "text": "Flip a coin. If heads, during your opponent's next turn, prevent all damage from and effects of attacks done to this Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-56",
+    "name": "Wiglett",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_056_R_EN.png",
+    "hp": 60,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Dig a Little",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Flip a coin. If heads, discard the top card of your opponent's deck."
+      },
+      { "name": "Ram", "cost": ["Colorless", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-57",
+    "name": "Wugtrio",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_057_R_EN.png",
+    "hp": 90,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 2,
+    "evolvesFrom": "Wiglett",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Headbutt", "cost": ["Water"], "damage": 30 },
+      {
+        "name": "Undersea Tunnel",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 0,
+        "text": "Flip 3 coins. For each heads, discard the top 3 cards of your opponent's deck."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-58",
+    "name": "Cetoddle",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_058_R_EN.png",
+    "hp": 80,
+    "type": "Water",
+    "weakness": "Metal",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Tackle", "cost": ["Colorless", "Colorless"], "damage": 30 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-59",
+    "name": "Cetoddle",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_059_R_EN.png",
+    "hp": 100,
+    "type": "Water",
+    "weakness": "Metal",
+    "retreat": 3,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Icicle", "cost": ["Water"], "damage": 10 },
+      { "name": "Sharp Fin", "cost": ["Water", "Colorless", "Colorless"], "damage": 60 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-60",
+    "name": "Cetitan",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_060_R_EN.png",
+    "hp": 180,
+    "type": "Water",
+    "weakness": "Metal",
+    "retreat": 3,
+    "evolvesFrom": "Cetoddle",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Hammer In", "cost": ["Colorless", "Colorless"], "damage": 50 },
+      {
+        "name": "Sweeping Tackle",
+        "cost": ["Water", "Colorless", "Colorless"],
+        "damage": 200,
+        "damageSuffix": "-",
+        "text": "This attack does 20 less damage for each damage counter on this Pokémon."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-61",
+    "name": "Dondozo",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_061_R_EN.png",
+    "hp": 160,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 4,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Release Rage",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 50,
+        "damageSuffix": "×",
+        "text": "This attack does 50 damage for each Tatsugiri in your discard pile."
+      },
+      {
+        "name": "Heavy Splash",
+        "cost": ["Water", "Water", "Colorless", "Colorless"],
+        "damage": 120
+      }
+    ],
+    "rarity": "Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-62",
+    "name": "Tatsugiri",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_062_R_EN.png",
+    "hp": 70,
+    "type": "Water",
+    "weakness": "Lightning",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Mise en Place",
+        "cost": ["Water"],
+        "damage": 0,
+        "text": "Search your deck for up to 2 Basic [W] Energy cards and attach them to 1 of your Basic Pokémon. Then, shuffle your deck."
+      },
+      {
+        "name": "Curl Up",
+        "cost": ["Water"],
+        "damage": 30,
+        "text": "Put this Pokémon and all attached cards into your hand."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-63",
+    "name": "Magnemite",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_063_R_EN.png",
+    "hp": 60,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Magnetic Switch",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Switch this Pokémon with 1 of your Benched Pokémon."
+      },
+      { "name": "Electro Ball", "cost": ["Lightning"], "damage": 10 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-64",
+    "name": "Magneton",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_064_R_EN.png",
+    "hp": 90,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Magnemite",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Lightning Ball", "cost": ["Lightning"], "damage": 20 },
+      {
+        "name": "Explosion",
+        "cost": ["Lightning", "Lightning"],
+        "damage": 90,
+        "text": "This Pokémon also does 90 damage to itself."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-65",
+    "name": "Magnezone ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_065_R_EN.png",
+    "hp": 330,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 3,
+    "evolvesFrom": "Magneton",
+    "prizeValue": 2,
+    "attacks": [
+      {
+        "name": "Energy Crush",
+        "cost": ["Lightning"],
+        "damage": 50,
+        "damageSuffix": "×",
+        "text": "This attack does 50 damage for each Energy attached to all of your opponent's Pokémon."
+      },
+      {
+        "name": "Pulse Launcher",
+        "cost": ["Lightning", "Lightning"],
+        "damage": 220,
+        "text": "This Pokémon also does 30 damage to itself."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-66",
+    "name": "Mareep",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_066_R_EN.png",
+    "hp": 60,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Static Shock", "cost": ["Lightning"], "damage": 10 },
+      { "name": "Electro Ball", "cost": ["Lightning", "Colorless", "Colorless"], "damage": 40 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-67",
+    "name": "Flaaffy",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_067_R_EN.png",
+    "hp": 90,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Mareep",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Thunder Shock",
+        "cost": ["Lightning"],
+        "damage": 20,
+        "text": "Flip a coin. If heads, your opponent's Active Pokémon is now Paralyzed."
+      },
+      { "name": "Electro Ball", "cost": ["Lightning", "Colorless", "Colorless"], "damage": 60 }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-68",
+    "name": "Pachirisu",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_068_R_EN.png",
+    "hp": 70,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "abilities": [{ "name": "Electricity Pouches", "effect": "This Pokémon can't be Paralyzed." }],
+    "attacks": [
+      {
+        "name": "Everyone Discharge",
+        "cost": ["Lightning", "Colorless"],
+        "damage": 10,
+        "damageSuffix": "+",
+        "text": "This attack does 20 more damage for each of your Benched [L] Pokémon. This attack's damage isn't affected by Weakness."
+      }
+    ],
+    "rarity": "Uncommon",
+    "text": "Electricity Pouches: This Pokémon can't be Paralyzed.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-69",
+    "name": "Rotom",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_069_R_EN.png",
+    "hp": 60,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Linear Attack",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "This attack does 20 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-70",
+    "name": "Rotom",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_070_R_EN.png",
+    "hp": 80,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Junk Hunt",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Put an Item card from your discard pile into your hand."
+      },
+      {
+        "name": "Thunder Shock",
+        "cost": ["Lightning"],
+        "damage": 20,
+        "text": "Flip a coin. If heads, your opponent's Active Pokémon is now Paralyzed."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-71",
+    "name": "Toxel",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_071_R_EN.png",
+    "hp": 70,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Gnaw", "cost": ["Colorless", "Colorless"], "damage": 20 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-72",
+    "name": "Toxtricity",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_072_R_EN.png",
+    "hp": 130,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Toxel",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Yank Away",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 0,
+        "text": "Choose 2 random cards from your opponent's hand. Your opponent reveals those cards and shuffles them into their deck."
+      },
+      {
+        "name": "Thunder",
+        "cost": ["Lightning", "Colorless", "Colorless"],
+        "damage": 120,
+        "text": "This Pokémon also does 20 damage to itself."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-73",
+    "name": "Pawmi",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_073_R_EN.png",
+    "hp": 50,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Jolt",
+        "cost": ["Lightning"],
+        "damage": 0,
+        "text": "Flip a coin. If heads, your opponent's Active Pokémon is now Paralyzed."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-74",
+    "name": "Pawmi",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_074_R_EN.png",
+    "hp": 60,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Light Punch", "cost": ["Colorless"], "damage": 10 },
+      { "name": "Zap Kick", "cost": ["Lightning", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-75",
+    "name": "Pawmo",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_075_R_EN.png",
+    "hp": 90,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "evolvesFrom": "Pawmi",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Thunder Shock",
+        "cost": ["Lightning"],
+        "damage": 30,
+        "text": "Flip a coin. If heads, your opponent's Active Pokémon is now Paralyzed."
+      },
+      { "name": "Head Bolt", "cost": ["Lightning", "Lightning", "Colorless"], "damage": 70 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-76",
+    "name": "Pawmot",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_076_R_EN.png",
+    "hp": 130,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 0,
+    "evolvesFrom": "Pawmo",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Electrogenesis",
+        "effect": "Once during your turn, you may search your deck for a Basic [L] Energy card and attach it to this Pokémon. Then, shuffle your deck."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Electro Paws",
+        "cost": ["Lightning", "Lightning", "Colorless"],
+        "damage": 230,
+        "text": "Discard all Energy from this Pokémon."
+      }
+    ],
+    "rarity": "Rare",
+    "text": "Electrogenesis: Once during your turn, you may search your deck for a Basic [L] Energy card and attach it to this Pokémon. Then, shuffle your deck.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-77",
+    "name": "Wattrel",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_077_R_EN.png",
+    "hp": 50,
+    "type": "Lightning",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Collect", "cost": ["Colorless"], "damage": 0, "text": "Draw a card." },
+      { "name": "Glide", "cost": ["Lightning", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-78",
+    "name": "Wattrel",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_078_R_EN.png",
+    "hp": 60,
+    "type": "Lightning",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Static Shock", "cost": ["Lightning"], "damage": 20 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-79",
+    "name": "Kilowattrel",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_079_R_EN.png",
+    "hp": 120,
+    "type": "Lightning",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "evolvesFrom": "Wattrel",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Skill Dive",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 0,
+        "text": "This attack does 50 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+      },
+      {
+        "name": "Thunder Blast",
+        "cost": ["Lightning", "Colorless", "Colorless"],
+        "damage": 140,
+        "text": "Discard a [L] Energy from this Pokémon."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-80",
+    "name": "Miraidon",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_080_R_EN.png",
+    "hp": 120,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Sharp Fang", "cost": ["Colorless", "Colorless"], "damage": 30 },
+      {
+        "name": "Lightning Laser",
+        "cost": ["Lightning", "Lightning", "Colorless"],
+        "damage": 90,
+        "text": "This attack also does 30 damage to 1 of your opponent's Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+      }
+    ],
+    "rarity": "Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-81",
+    "name": "Miraidon ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_081_R_EN.png",
+    "hp": 220,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 2,
+    "abilities": [
+      {
+        "name": "Tandem Unit",
+        "effect": "Once during your turn, you may search your deck for up to 2 Basic [L] Pokémon and put them onto your Bench. Then, shuffle your deck."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Photon Blaster",
+        "cost": ["Lightning", "Lightning", "Colorless"],
+        "damage": 220,
+        "text": "During your next turn, this Pokémon can't attack."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "text": "Tandem Unit: Once during your turn, you may search your deck for up to 2 Basic [L] Pokémon and put them onto your Bench. Then, shuffle your deck.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-82",
+    "name": "Drowzee",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_082_R_EN.png",
+    "hp": 70,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Forced Sleep",
+        "cost": ["Psychic"],
+        "damage": 0,
+        "text": "Your opponent chooses 1 of their Benched Pokémon and switches it with their Active Pokémon. The new Active Pokémon is now Asleep."
+      },
+      { "name": "Gentle Slap", "cost": ["Psychic", "Colorless", "Colorless"], "damage": 30 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-83",
+    "name": "Hypno",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_083_R_EN.png",
+    "hp": 110,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Drowzee",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Pendulum Influence",
+        "cost": ["Psychic"],
+        "damage": 0,
+        "text": "Flip a coin. If heads, choose an attack from 1 of your opponent's Pokémon in play and use it as this attack."
+      },
+      { "name": "Psychic Sphere", "cost": ["Psychic", "Colorless", "Colorless"], "damage": 100 }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-84",
+    "name": "Ralts",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_084_R_EN.png",
+    "hp": 70,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Psyshot", "cost": ["Psychic", "Colorless"], "damage": 30 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-85",
+    "name": "Kirlia",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_085_R_EN.png",
+    "hp": 90,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "evolvesFrom": "Ralts",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Magical Shot", "cost": ["Psychic", "Colorless"], "damage": 30 },
+      {
+        "name": "Psychic",
+        "cost": ["Psychic", "Psychic", "Colorless"],
+        "damage": 60,
+        "damageSuffix": "+",
+        "text": "This attack does 20 more damage for each Energy attached to your opponent's Active Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-86",
+    "name": "Gardevoir ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_086_R_EN.png",
+    "hp": 310,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Kirlia",
+    "prizeValue": 2,
+    "abilities": [
+      {
+        "name": "Psychic Embrace",
+        "effect": "As often as you like during your turn, you may attach a Basic [P] Energy card from your discard pile to 1 of your [P] Pokémon. If you attached Energy to a Pokémon in this way, put 2 damage counters on that Pokémon. You can't use this Ability on a Pokémon that would be Knocked Out."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Miracle Force",
+        "cost": ["Psychic", "Psychic", "Colorless"],
+        "damage": 190,
+        "text": "This Pokémon recovers from all Special Conditions."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "text": "Psychic Embrace: As often as you like during your turn, you may attach a Basic [P] Energy card from your discard pile to 1 of your [P] Pokémon. If you attached Energy to a Pokémon in this way, put 2 damage counters on that Pokémon. You can't use this Ability on a Pokémon that would be Knocked Out.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-87",
+    "name": "Shuppet",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_087_R_EN.png",
+    "hp": 60,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Enveloping Shadow",
+        "cost": ["Psychic"],
+        "damage": 10,
+        "text": "Flip a coin. If heads, during your opponent's next turn, they can't play any Item cards from their hand."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-88",
+    "name": "Banette ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_088_R_EN.png",
+    "hp": 250,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Shuppet",
+    "prizeValue": 2,
+    "attacks": [
+      {
+        "name": "Everlasting Darkness",
+        "cost": ["Psychic"],
+        "damage": 30,
+        "text": "During your opponent's next turn, they can't play any Item cards from their hand."
+      },
+      {
+        "name": "Poltergeist",
+        "cost": ["Psychic", "Colorless"],
+        "damage": 60,
+        "damageSuffix": "×",
+        "text": "Your opponent reveals their hand. This attack does 60 damage for each Trainer card you find there."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-89",
+    "name": "Drifloon",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_089_R_EN.png",
+    "hp": 70,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Gust", "cost": ["Colorless", "Colorless"], "damage": 10 },
+      {
+        "name": "Balloon Blast",
+        "cost": ["Psychic", "Psychic"],
+        "damage": 30,
+        "damageSuffix": "×",
+        "text": "This attack does 30 damage for each damage counter on this Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-90",
+    "name": "Drifblim",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_090_R_EN.png",
+    "hp": 110,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "evolvesFrom": "Drifloon",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Gust", "cost": ["Colorless", "Colorless"], "damage": 30 },
+      {
+        "name": "Curse Spreading",
+        "cost": ["Psychic", "Psychic", "Psychic"],
+        "damage": 0,
+        "text": "Put 8 damage counters on your opponent's Pokémon in any way you like."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-91",
+    "name": "Flabébé",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_091_R_EN.png",
+    "hp": 40,
+    "type": "Psychic",
+    "weakness": "Metal",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Pollen Shot", "cost": ["Psychic"], "damage": 20 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-92",
+    "name": "Floette",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_092_R_EN.png",
+    "hp": 70,
+    "type": "Psychic",
+    "weakness": "Metal",
+    "retreat": 1,
+    "evolvesFrom": "Flabébé",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Magical Leaf",
+        "cost": ["Psychic", "Colorless"],
+        "damage": 30,
+        "damageSuffix": "+",
+        "text": "Flip a coin. If heads, this attack does 30 more damage, and heal 30 damage from this Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-93",
+    "name": "Florges",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_093_R_EN.png",
+    "hp": 140,
+    "type": "Psychic",
+    "weakness": "Metal",
+    "retreat": 2,
+    "evolvesFrom": "Floette",
+    "prizeValue": 1,
+    "abilities": [
+      { "name": "Blooming Garden", "effect": "Your Pokémon in play have no Weakness." }
+    ],
+    "attacks": [
+      {
+        "name": "Moonblast",
+        "cost": ["Psychic", "Colorless", "Colorless"],
+        "damage": 120,
+        "text": "During your opponent's next turn, the Defending Pokémon's attacks do 30 less damage (before applying Weakness and Resistance)."
+      }
+    ],
+    "rarity": "Uncommon",
+    "text": "Blooming Garden: Your Pokémon in play have no Weakness.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-94",
+    "name": "Dedenne",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_094_R_EN.png",
+    "hp": 70,
+    "type": "Psychic",
+    "weakness": "Metal",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Energy Munch",
+        "cost": ["Psychic"],
+        "damage": 30,
+        "text": "Flip a coin. If heads, discard an Energy from your opponent's Active Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-95",
+    "name": "Dedenne",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_095_R_EN.png",
+    "hp": 70,
+    "type": "Psychic",
+    "weakness": "Metal",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Second Bite",
+        "cost": ["Psychic", "Colorless"],
+        "damage": 30,
+        "damageSuffix": "+",
+        "text": "This attack does 10 more damage for each damage counter on your opponent's Active Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-96",
+    "name": "Klefki",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_096_R_EN.png",
+    "hp": 70,
+    "type": "Psychic",
+    "weakness": "Metal",
+    "retreat": 1,
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Mischievous Lock",
+        "effect": "As long as this Pokémon is in the Active Spot, Basic Pokémon in play (both yours and your opponent's) have no Abilities, except for Mischievous Lock."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Joust",
+        "cost": ["Colorless"],
+        "damage": 10,
+        "text": "Before doing damage, discard all Pokémon Tools from your opponent's Active Pokémon."
+      }
+    ],
+    "rarity": "Rare",
+    "text": "Mischievous Lock: As long as this Pokémon is in the Active Spot, Basic Pokémon in play (both yours and your opponent's) have no Abilities, except for Mischievous Lock.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-97",
+    "name": "Fidough",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_097_R_EN.png",
+    "hp": 50,
+    "type": "Psychic",
+    "weakness": "Metal",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Rear Kick", "cost": ["Colorless", "Colorless"], "damage": 20 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-98",
+    "name": "Fidough",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_098_R_EN.png",
+    "hp": 60,
+    "type": "Psychic",
+    "weakness": "Metal",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Springy",
+        "cost": ["Psychic"],
+        "damage": 0,
+        "text": "During your opponent's next turn, this Pokémon takes 30 less damage from attacks (after applying Weakness and Resistance)."
+      },
+      { "name": "Flop", "cost": ["Psychic", "Colorless", "Colorless"], "damage": 30 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-99",
+    "name": "Dachsbun",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_099_R_EN.png",
+    "hp": 90,
+    "type": "Psychic",
+    "weakness": "Metal",
+    "retreat": 1,
+    "evolvesFrom": "Fidough",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Well-Baked Body",
+        "effect": "This Pokémon can't be Burned. Prevent all damage done to this Pokémon by attacks from your opponent's [R] Pokémon."
+      }
+    ],
+    "attacks": [
+      { "name": "Headbutt Bounce", "cost": ["Psychic", "Colorless", "Colorless"], "damage": 100 }
+    ],
+    "rarity": "Uncommon",
+    "text": "Well-Baked Body: This Pokémon can't be Burned. Prevent all damage done to this Pokémon by attacks from your opponent's [R] Pokémon.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-100",
+    "name": "Flittle",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_100_R_EN.png",
+    "hp": 30,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 0,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Ram", "cost": ["Psychic"], "damage": 10 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-101",
+    "name": "Flittle",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_101_R_EN.png",
+    "hp": 40,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Spinning Attack", "cost": ["Colorless"], "damage": 20 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-102",
+    "name": "Flittle",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_102_R_EN.png",
+    "hp": 40,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Dash Off",
+        "cost": ["Psychic"],
+        "damage": 10,
+        "text": "Switch this Pokémon with 1 of your Benched Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-103",
+    "name": "Espathra",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_103_R_EN.png",
+    "hp": 110,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 0,
+    "evolvesFrom": "Flittle",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Eye Strength",
+        "cost": ["Psychic"],
+        "damage": 20,
+        "text": "During your opponent's next turn, the Defending Pokémon can't retreat."
+      },
+      {
+        "name": "Psychic",
+        "cost": ["Psychic", "Colorless", "Colorless"],
+        "damage": 30,
+        "damageSuffix": "+",
+        "text": "This attack does 50 more damage for each Energy attached to your opponent's Active Pokémon."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-104",
+    "name": "Greavard",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_104_R_EN.png",
+    "hp": 70,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Graveyard Gamboling",
+        "cost": ["Psychic"],
+        "damage": 10,
+        "damageSuffix": "×",
+        "text": "This attack does 10 damage for each [P] Pokémon in your discard pile."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-105",
+    "name": "Greavard",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_105_R_EN.png",
+    "hp": 80,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 3,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Underworld Stroll",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 0,
+        "text": "Your opponent reveals their hand. Choose a Supporter card you find there and put it on the bottom of their deck."
+      },
+      { "name": "Sharp Fang", "cost": ["Psychic", "Colorless", "Colorless"], "damage": 30 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-106",
+    "name": "Houndstone",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_106_R_EN.png",
+    "hp": 140,
+    "type": "Psychic",
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 3,
+    "evolvesFrom": "Greavard",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Last Respects",
+        "cost": ["Psychic", "Psychic"],
+        "damage": 80,
+        "damageSuffix": "+",
+        "text": "This attack does 10 more damage for each [P] Pokémon in your discard pile."
+      }
+    ],
+    "rarity": "Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-107",
+    "name": "Mankey",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_107_R_EN.png",
+    "hp": 60,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Monkey Beatdown",
+        "cost": ["Fighting"],
+        "damage": 30,
+        "text": "This Pokémon also does 10 damage to itself."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-108",
+    "name": "Primeape",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_108_R_EN.png",
+    "hp": 90,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 1,
+    "evolvesFrom": "Mankey",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Raging Punch",
+        "cost": ["Fighting"],
+        "damage": 70,
+        "text": "This Pokémon also does 20 damage to itself."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-109",
+    "name": "Annihilape",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_109_R_EN.png",
+    "hp": 140,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 2,
+    "evolvesFrom": "Primeape",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Rage Fist",
+        "cost": ["Fighting"],
+        "damage": 70,
+        "damageSuffix": "×",
+        "text": "This attack does 70 damage for each Prize card your opponent has taken."
+      },
+      {
+        "name": "Dynamite Punch",
+        "cost": ["Fighting", "Fighting"],
+        "damage": 170,
+        "text": "This Pokémon also does 50 damage to itself."
+      }
+    ],
+    "rarity": "Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-110",
+    "name": "Meditite",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_110_R_EN.png",
+    "hp": 60,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Feint",
+        "cost": ["Fighting"],
+        "damage": 10,
+        "text": "This attack's damage isn't affected by Resistance."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-111",
+    "name": "Medicham",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_111_R_EN.png",
+    "hp": 90,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 1,
+    "evolvesFrom": "Meditite",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Acu-Punch-Ture",
+        "cost": ["Fighting"],
+        "damage": 30,
+        "text": "Choose 1 of your opponent's Active Pokémon's attacks. During your opponent's next turn, that Pokémon can't use that attack."
+      },
+      {
+        "name": "Kick Shot",
+        "cost": ["Fighting"],
+        "damage": 90,
+        "text": "Flip a coin. If tails, this attack does nothing."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-112",
+    "name": "Riolu",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_112_R_EN.png",
+    "hp": 70,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Jab", "cost": ["Colorless"], "damage": 10 },
+      { "name": "Low Kick", "cost": ["Fighting", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-113",
+    "name": "Riolu",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_113_R_EN.png",
+    "hp": 70,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Punch", "cost": ["Fighting"], "damage": 10 },
+      {
+        "name": "Reckless Charge",
+        "cost": ["Fighting", "Colorless"],
+        "damage": 50,
+        "text": "This Pokémon also does 20 damage to itself."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-114",
+    "name": "Lucario",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_114_R_EN.png",
+    "hp": 130,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 2,
+    "evolvesFrom": "Riolu",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Avenging Knuckle",
+        "cost": ["Fighting"],
+        "damage": 30,
+        "damageSuffix": "+",
+        "text": "If any of your [F] Pokémon were Knocked Out by damage from an attack during your opponent's last turn, this attack does 120 more damage."
+      },
+      {
+        "name": "Accelerating Stab",
+        "cost": ["Fighting", "Colorless", "Colorless"],
+        "damage": 120,
+        "text": "During your next turn, this Pokémon can't use Accelerating Stab."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-115",
+    "name": "Sandile",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_115_R_EN.png",
+    "hp": 70,
+    "type": "Fighting",
+    "weakness": "Grass",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Gnaw", "cost": ["Fighting"], "damage": 10 },
+      { "name": "Ram", "cost": ["Fighting", "Fighting"], "damage": 30 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-116",
+    "name": "Krokorok",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_116_R_EN.png",
+    "hp": 100,
+    "type": "Fighting",
+    "weakness": "Grass",
+    "retreat": 2,
+    "evolvesFrom": "Sandile",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Payback",
+        "cost": ["Fighting"],
+        "damage": 30,
+        "damageSuffix": "+",
+        "text": "If your opponent has exactly 1 Prize card remaining, this attack does 90 more damage."
+      },
+      { "name": "Corkscrew Punch", "cost": ["Fighting", "Fighting"], "damage": 60 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-117",
+    "name": "Krookodile",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_117_R_EN.png",
+    "hp": 170,
+    "type": "Fighting",
+    "weakness": "Grass",
+    "retreat": 3,
+    "evolvesFrom": "Krokorok",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Chomp Chomp Bite",
+        "cost": ["Fighting"],
+        "damage": 50,
+        "text": "Flip a coin until you get tails. For each heads, discard an Energy from your opponent's Active Pokémon."
+      },
+      {
+        "name": "Earthquake",
+        "cost": ["Fighting", "Fighting"],
+        "damage": 180,
+        "text": "This attack also does 30 damage to each of your Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-118",
+    "name": "Hawlucha",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_118_R_EN.png",
+    "hp": 70,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 1,
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Flying Entry",
+        "effect": "When you play this Pokémon from your hand onto your Bench during your turn, you may choose 2 of your opponent's Benched Pokémon and put 1 damage counter on each of them."
+      }
+    ],
+    "attacks": [
+      { "name": "Wing Attack", "cost": ["Fighting", "Colorless", "Colorless"], "damage": 70 }
+    ],
+    "rarity": "Rare",
+    "text": "Flying Entry: When you play this Pokémon from your hand onto your Bench during your turn, you may choose 2 of your opponent's Benched Pokémon and put 1 damage counter on each of them.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-119",
+    "name": "Silicobra",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_119_R_EN.png",
+    "hp": 80,
+    "type": "Fighting",
+    "weakness": "Grass",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Mud-Slap", "cost": ["Fighting", "Colorless"], "damage": 30 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-120",
+    "name": "Sandaconda",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_120_R_EN.png",
+    "hp": 140,
+    "type": "Fighting",
+    "weakness": "Grass",
+    "retreat": 3,
+    "evolvesFrom": "Silicobra",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Skull Bash", "cost": ["Fighting", "Fighting", "Colorless"], "damage": 120 },
+      {
+        "name": "Sandstorm Spray",
+        "cost": ["Fighting", "Fighting", "Fighting", "Colorless"],
+        "damage": 0,
+        "text": "Discard 2 Energy from this Pokémon. If you discarded any Energy in this way, your opponent shuffles their Active Pokémon and all attached cards into their deck."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-121",
+    "name": "Stonjourner",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_121_R_EN.png",
+    "hp": 130,
+    "type": "Fighting",
+    "weakness": "Grass",
+    "retreat": 2,
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Exoskeleton",
+        "effect": "This Pokémon takes 20 less damage from attacks (after applying Weakness and Resistance)."
+      }
+    ],
+    "attacks": [
+      { "name": "Mega Kick", "cost": ["Fighting", "Colorless", "Colorless"], "damage": 100 }
+    ],
+    "rarity": "Uncommon",
+    "text": "Exoskeleton: This Pokémon takes 20 less damage from attacks (after applying Weakness and Resistance).",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-122",
+    "name": "Klawf",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_122_R_EN.png",
+    "hp": 130,
+    "type": "Fighting",
+    "weakness": "Grass",
+    "retreat": 3,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Vise Grip", "cost": ["Fighting", "Fighting"], "damage": 50 },
+      {
+        "name": "Adrenaline Hammer",
+        "cost": ["Fighting", "Fighting", "Fighting"],
+        "damage": 130,
+        "text": "This Pokémon is now Confused."
+      }
+    ],
+    "rarity": "Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-123",
+    "name": "Great Tusk ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_123_R_EN.png",
+    "hp": 250,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 4,
+    "prizeValue": 2,
+    "attacks": [
+      {
+        "name": "Bedrock Breaker",
+        "cost": ["Fighting"],
+        "damage": 40,
+        "text": "Discard a Stadium in play."
+      },
+      {
+        "name": "Gigantic Tusks",
+        "cost": ["Fighting", "Fighting", "Fighting"],
+        "damage": 250,
+        "text": "This Pokémon also does 50 damage to itself."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-124",
+    "name": "Koraidon",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_124_R_EN.png",
+    "hp": 130,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Claw Slash", "cost": ["Colorless", "Colorless", "Colorless"], "damage": 70 },
+      {
+        "name": "Rampaging Fang",
+        "cost": ["Fighting", "Fighting", "Fighting", "Colorless"],
+        "damage": 190,
+        "text": "Discard 3 Energy from this Pokémon."
+      }
+    ],
+    "rarity": "Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-125",
+    "name": "Koraidon ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_125_R_EN.png",
+    "hp": 230,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 2,
+    "prizeValue": 2,
+    "abilities": [
+      {
+        "name": "Dino Cry",
+        "effect": "Once during your turn, you may attach up to 2 Basic [F] Energy cards from your discard pile to your Basic [F] Pokémon in any way you like. If you use this Ability, your turn ends."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Wild Impact",
+        "cost": ["Fighting", "Fighting", "Colorless"],
+        "damage": 220,
+        "text": "During your next turn, this Pokémon can't attack."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "text": "Dino Cry: Once during your turn, you may attach up to 2 Basic [F] Energy cards from your discard pile to your Basic [F] Pokémon in any way you like. If you use this Ability, your turn ends.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-126",
+    "name": "Grimer",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_126_R_EN.png",
+    "hp": 80,
+    "type": "Darkness",
+    "weakness": "Fighting",
+    "retreat": 3,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Super Poison Breath",
+        "cost": ["Darkness", "Colorless", "Colorless"],
+        "damage": 50,
+        "text": "Your opponent's Active Pokémon is now Poisoned."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-127",
+    "name": "Muk",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_127_R_EN.png",
+    "hp": 140,
+    "type": "Darkness",
+    "weakness": "Fighting",
+    "retreat": 4,
+    "evolvesFrom": "Grimer",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Poison Sacs",
+        "effect": "Your opponent's Poisoned Pokémon don't recover from that Special Condition when they evolve or devolve."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Toxic Strike",
+        "cost": ["Darkness", "Colorless", "Colorless", "Colorless"],
+        "damage": 100,
+        "text": "Your opponent's Active Pokémon is now Poisoned."
+      }
+    ],
+    "rarity": "Uncommon",
+    "text": "Poison Sacs: Your opponent's Poisoned Pokémon don't recover from that Special Condition when they evolve or devolve.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-128",
+    "name": "Seviper",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_128_R_EN.png",
+    "hp": 120,
+    "type": "Darkness",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Spit Poison",
+        "cost": ["Darkness"],
+        "damage": 0,
+        "text": "Your opponent's Active Pokémon is now Poisoned."
+      },
+      {
+        "name": "Venoshock",
+        "cost": ["Darkness", "Colorless", "Colorless"],
+        "damage": 60,
+        "damageSuffix": "+",
+        "text": "If your opponent's Active Pokémon is Poisoned, this attack does 120 more damage."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-129",
+    "name": "Spiritomb",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_129_R_EN.png",
+    "hp": 70,
+    "type": "Darkness",
+    "weakness": "Grass",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Taunt",
+        "cost": ["Darkness"],
+        "damage": 0,
+        "text": "Switch in 1 of your opponent's Benched Pokémon to the Active Spot."
+      },
+      {
+        "name": "Doom Decree",
+        "cost": ["Darkness", "Darkness"],
+        "damage": 0,
+        "text": "Flip 2 coins. If both of them are heads, your opponent's Active Pokémon is Knocked Out."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-130",
+    "name": "Croagunk",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_130_R_EN.png",
+    "hp": 70,
+    "type": "Darkness",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Beat", "cost": ["Darkness"], "damage": 10 },
+      { "name": "Whap Down", "cost": ["Darkness", "Colorless", "Colorless"], "damage": 40 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-131",
+    "name": "Toxicroak ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_131_R_EN.png",
+    "hp": 250,
+    "type": "Darkness",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Croagunk",
+    "prizeValue": 2,
+    "attacks": [
+      {
+        "name": "Nasty Plot",
+        "cost": ["Darkness"],
+        "damage": 0,
+        "text": "Search your deck for up to 2 cards and put them into your hand. Then, shuffle your deck."
+      },
+      {
+        "name": "Toxic Ripper",
+        "cost": ["Darkness", "Colorless", "Colorless"],
+        "damage": 120,
+        "text": "Your opponent's Active Pokémon is now Poisoned. During Pokémon Checkup, put 6 damage counters on that Pokémon instead of 1."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-132",
+    "name": "Pawniard",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_132_R_EN.png",
+    "hp": 70,
+    "type": "Darkness",
+    "weakness": "Grass",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Scratch", "cost": ["Colorless"], "damage": 10 },
+      { "name": "Pierce", "cost": ["Darkness", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-133",
+    "name": "Bisharp",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_133_R_EN.png",
+    "hp": 120,
+    "type": "Darkness",
+    "weakness": "Grass",
+    "retreat": 1,
+    "evolvesFrom": "Pawniard",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Dark Cutter", "cost": ["Darkness"], "damage": 40 },
+      {
+        "name": "Double-Edged Slash",
+        "cost": ["Darkness", "Colorless"],
+        "damage": 120,
+        "text": "This Pokémon also does 30 damage to itself."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-134",
+    "name": "Kingambit",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_134_R_EN.png",
+    "hp": 170,
+    "type": "Darkness",
+    "weakness": "Grass",
+    "retreat": 3,
+    "evolvesFrom": "Bisharp",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Leadership",
+        "effect": "Your Basic Pokémon's attacks do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."
+      }
+    ],
+    "attacks": [
+      { "name": "Hack At", "cost": ["Darkness", "Colorless", "Colorless"], "damage": 160 }
+    ],
+    "rarity": "Rare",
+    "text": "Leadership: Your Basic Pokémon's attacks do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-135",
+    "name": "Maschiff",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_135_R_EN.png",
+    "hp": 70,
+    "type": "Darkness",
+    "weakness": "Grass",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Rear Kick", "cost": ["Darkness"], "damage": 10 },
+      { "name": "Darkness Fang", "cost": ["Darkness", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-136",
+    "name": "Maschiff",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_136_R_EN.png",
+    "hp": 80,
+    "type": "Darkness",
+    "weakness": "Grass",
+    "retreat": 3,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Crunch",
+        "cost": ["Darkness", "Darkness"],
+        "damage": 30,
+        "text": "Flip a coin. If heads, discard an Energy from your opponent's Active Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-137",
+    "name": "Mabosstiff",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_137_R_EN.png",
+    "hp": 130,
+    "type": "Darkness",
+    "weakness": "Grass",
+    "retreat": 3,
+    "evolvesFrom": "Maschiff",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Intimidating Howl",
+        "effect": "Once during your turn, you may switch out your opponent's Active Pokémon to the Bench. (Your opponent chooses the new Active Pokémon.)"
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Wild Tackle",
+        "cost": ["Darkness", "Darkness", "Colorless"],
+        "damage": 160,
+        "text": "This Pokémon also does 30 damage to itself."
+      }
+    ],
+    "rarity": "Uncommon",
+    "text": "Intimidating Howl: Once during your turn, you may switch out your opponent's Active Pokémon to the Bench. (Your opponent chooses the new Active Pokémon.)",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-138",
+    "name": "Bombirdier",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_138_R_EN.png",
+    "hp": 110,
+    "type": "Darkness",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Knickknack Carrying",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Search your deck for up to 3 Pokémon Tool cards, reveal them, and put them into your hand. Then, shuffle your deck."
+      },
+      {
+        "name": "Clutch",
+        "cost": ["Darkness", "Colorless"],
+        "damage": 60,
+        "text": "During your opponent's next turn, the Defending Pokémon can't retreat."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-139",
+    "name": "Forretress",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_139_R_EN.png",
+    "hp": 120,
+    "type": "Metal",
+    "weakness": "Fire",
+    "resistance": "Grass",
+    "retreat": 3,
+    "evolvesFrom": "Pineco",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Continuous Spin",
+        "cost": ["Metal"],
+        "damage": 50,
+        "damageSuffix": "×",
+        "text": "Flip a coin until you get tails. This attack does 50 damage for each heads."
+      },
+      {
+        "name": "Rolling Shell",
+        "cost": ["Metal", "Colorless", "Colorless"],
+        "damage": 90,
+        "text": "During your opponent's next turn, this Pokémon takes 50 less damage from attacks (after applying Weakness and Resistance)."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-140",
+    "name": "Varoom",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_140_R_EN.png",
+    "hp": 60,
+    "type": "Metal",
+    "weakness": "Fire",
+    "resistance": "Grass",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Poison Gas",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Your opponent's Active Pokémon is now Poisoned."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-141",
+    "name": "Varoom",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_141_R_EN.png",
+    "hp": 80,
+    "type": "Metal",
+    "weakness": "Fire",
+    "resistance": "Grass",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Hammer In", "cost": ["Metal", "Colorless", "Colorless"], "damage": 60 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-142",
+    "name": "Revavroom",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_142_R_EN.png",
+    "hp": 140,
+    "type": "Metal",
+    "weakness": "Fire",
+    "resistance": "Grass",
+    "retreat": 2,
+    "evolvesFrom": "Varoom",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Rumbling Engine",
+        "effect": "You must discard an Energy card from your hand in order to use this Ability. Once during your turn, you may draw cards until you have 6 cards in your hand."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Knock Away",
+        "cost": ["Metal", "Colorless", "Colorless", "Colorless"],
+        "damage": 90,
+        "damageSuffix": "+",
+        "text": "Flip a coin. If heads, this attack does 90 more damage."
+      }
+    ],
+    "rarity": "Rare",
+    "text": "Rumbling Engine: You must discard an Energy card from your hand in order to use this Ability. Once during your turn, you may draw cards until you have 6 cards in your hand.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-143",
+    "name": "Iron Treads ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_143_R_EN.png",
+    "hp": 220,
+    "type": "Metal",
+    "weakness": "Fire",
+    "resistance": "Grass",
+    "retreat": 3,
+    "prizeValue": 2,
+    "attacks": [
+      {
+        "name": "Triple Laser",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 0,
+        "text": "This attack does 30 damage to 3 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+      },
+      {
+        "name": "Cybernetic Wheels",
+        "cost": ["Metal", "Metal", "Metal", "Colorless"],
+        "damage": 160,
+        "text": "Switch this Pokémon with 1 of your Benched Pokémon."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-144",
+    "name": "Chansey",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_144_R_EN.png",
+    "hp": 110,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Pound", "cost": ["Colorless", "Colorless"], "damage": 40 },
+      {
+        "name": "Egg Rolling",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 60,
+        "damageSuffix": "×",
+        "text": "Flip a coin until you get tails. This attack does 60 damage for each heads."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-145",
+    "name": "Blissey",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_145_R_EN.png",
+    "hp": 150,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Chansey",
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Busybody Nurse",
+        "effect": "Once during your turn, you may use this Ability. Your Active Pokémon recovers from all Special Conditions."
+      }
+    ],
+    "attacks": [
+      {
+        "name": "Happy Cyclone",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 150,
+        "text": "Move all Energy from this Pokémon to 1 of your Benched Pokémon."
+      }
+    ],
+    "rarity": "Uncommon",
+    "text": "Busybody Nurse: Once during your turn, you may use this Ability. Your Active Pokémon recovers from all Special Conditions.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-146",
+    "name": "Zangoose",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_146_R_EN.png",
+    "hp": 90,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Slash", "cost": ["Colorless"], "damage": 40 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-147",
+    "name": "Zangoose",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_147_R_EN.png",
+    "hp": 110,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Drag Off",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 0,
+        "text": "Switch in 1 of your opponent's Benched Pokémon to the Active Spot. This attack does 30 damage to the new Active Pokémon."
+      },
+      { "name": "Slashing Claw", "cost": ["Colorless", "Colorless", "Colorless"], "damage": 80 }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-148",
+    "name": "Starly",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_148_R_EN.png",
+    "hp": 60,
+    "type": "Colorless",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Flap", "cost": ["Colorless"], "damage": 20 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-149",
+    "name": "Staravia",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_149_R_EN.png",
+    "hp": 80,
+    "type": "Colorless",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "evolvesFrom": "Starly",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Wing Attack", "cost": ["Colorless", "Colorless"], "damage": 40 },
+      { "name": "Speed Dive", "cost": ["Colorless", "Colorless", "Colorless"], "damage": 80 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-150",
+    "name": "Staraptor",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_150_R_EN.png",
+    "hp": 150,
+    "type": "Colorless",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "evolvesFrom": "Staravia",
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Tailspin Away",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 60,
+        "text": "During your opponent's next turn, prevent all damage done to this Pokémon by attacks from Basic Pokémon."
+      },
+      {
+        "name": "Power Blast",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 180,
+        "text": "Discard an Energy from this Pokémon."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-151",
+    "name": "Skwovet",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_151_R_EN.png",
+    "hp": 60,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "abilities": [
+      {
+        "name": "Nest Stash",
+        "effect": "Once during your turn, you may shuffle your hand and put it on the bottom of your deck. If you put any cards on the bottom of your deck in this way, draw a card."
+      }
+    ],
+    "attacks": [{ "name": "Bite", "cost": ["Colorless", "Colorless"], "damage": 20 }],
+    "rarity": "Common",
+    "text": "Nest Stash: Once during your turn, you may shuffle your hand and put it on the bottom of your deck. If you put any cards on the bottom of your deck in this way, draw a card.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-152",
+    "name": "Greedent",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_152_R_EN.png",
+    "hp": 120,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Skwovet",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Bite", "cost": ["Colorless", "Colorless"], "damage": 50 },
+      {
+        "name": "Enhanced Fang",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 80,
+        "damageSuffix": "+",
+        "text": "If this Pokémon has a Pokémon Tool attached, this attack does 80 more damage."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-153",
+    "name": "Indeedee",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_153_R_EN.png",
+    "hp": 90,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Expert Nurturer",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Search your deck for a card that evolves from 1 of your Pokémon and put it onto that Pokémon to evolve it. Then, shuffle your deck."
+      },
+      {
+        "name": "Hypnoblast",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 30,
+        "text": "Your opponent's Active Pokémon is now Asleep."
+      }
+    ],
+    "rarity": "Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-154",
+    "name": "Lechonk",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_154_R_EN.png",
+    "hp": 60,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Repelling Odor",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Switch out your opponent's Active Pokémon to the Bench. (Your opponent chooses the new Active Pokémon.)"
+      },
+      { "name": "Stampede", "cost": ["Colorless", "Colorless"], "damage": 20 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-155",
+    "name": "Lechonk",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_155_R_EN.png",
+    "hp": 60,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Collect", "cost": ["Colorless"], "damage": 0, "text": "Draw a card." },
+      { "name": "Tackle", "cost": ["Colorless", "Colorless", "Colorless"], "damage": 30 }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-156",
+    "name": "Lechonk",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_156_R_EN.png",
+    "hp": 70,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Whimsy Tackle",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 70,
+        "text": "Flip a coin. If tails, this attack does nothing."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-157",
+    "name": "Oinkologne",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_157_R_EN.png",
+    "hp": 120,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Lechonk",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Ram", "cost": ["Colorless", "Colorless"], "damage": 50 },
+      {
+        "name": "Leg Stomp",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 130,
+        "text": "Flip a coin. If tails, during your next turn, this Pokémon can't attack."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-158",
+    "name": "Oinkologne ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_158_R_EN.png",
+    "hp": 260,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Lechonk",
+    "prizeValue": 2,
+    "attacks": [
+      {
+        "name": "Maddening Scent",
+        "cost": ["Colorless"],
+        "damage": 10,
+        "damageSuffix": "+",
+        "text": "This attack does 30 more damage for each of your opponent's Benched Pokémon."
+      },
+      {
+        "name": "Heavy Stomp",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 210,
+        "text": "Flip a coin. If tails, during your next turn, this Pokémon can't attack."
+      }
+    ],
+    "tags": ["ex"],
+    "rarity": "Double Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-159",
+    "name": "Tandemaus",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_159_R_EN.png",
+    "hp": 30,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [{ "name": "Gnaw", "cost": ["Colorless"], "damage": 20 }],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-160",
+    "name": "Tandemaus",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_160_R_EN.png",
+    "hp": 40,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Double Hit",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 30,
+        "damageSuffix": "×",
+        "text": "Flip 2 coins. This attack does 30 damage for each heads."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-161",
+    "name": "Maushold",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_161_R_EN.png",
+    "hp": 70,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "evolvesFrom": "Tandemaus",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Slap", "cost": ["Colorless"], "damage": 40 },
+      {
+        "name": "Family Attack",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 70,
+        "damageSuffix": "×",
+        "text": "This attack does 70 damage for each of your Maushold in play."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-162",
+    "name": "Squawkabilly",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_162_R_EN.png",
+    "hp": 70,
+    "type": "Colorless",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Call for Family",
+        "cost": ["Colorless"],
+        "damage": 0,
+        "text": "Search your deck for up to 2 Basic Pokémon and put them onto your Bench. Then, shuffle your deck."
+      },
+      {
+        "name": "Fly",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 60,
+        "text": "Flip a coin. If tails, this attack does nothing. If heads, during your opponent's next turn, prevent all damage from and effects of attacks done to this Pokémon."
+      }
+    ],
+    "rarity": "Common",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-163",
+    "name": "Cyclizar",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_163_R_EN.png",
+    "hp": 110,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      {
+        "name": "Reckless Charge",
+        "cost": ["Colorless", "Colorless"],
+        "damage": 70,
+        "text": "This Pokémon also does 10 damage to itself."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-164",
+    "name": "Cyclizar",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_164_R_EN.png",
+    "hp": 110,
+    "type": "Colorless",
+    "weakness": "Fighting",
+    "retreat": 0,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Touring", "cost": ["Colorless"], "damage": 0, "text": "Draw 2 cards." },
+      { "name": "Speed Attack", "cost": ["Colorless", "Colorless", "Colorless"], "damage": 100 }
+    ],
+    "rarity": "Rare",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-165",
+    "name": "Flamigo",
+    "supertype": "Pokemon",
+    "subtypes": ["Basic"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_165_R_EN.png",
+    "hp": 110,
+    "type": "Colorless",
+    "weakness": "Lightning",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Flap", "cost": ["Colorless"], "damage": 30 },
+      {
+        "name": "Nosedive",
+        "cost": ["Colorless", "Colorless", "Colorless"],
+        "damage": 110,
+        "text": "This Pokémon also does 20 damage to itself."
+      }
+    ],
+    "rarity": "Uncommon",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-166",
+    "name": "Arven",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_166_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Search your deck for an Item card and a Pokémon Tool card, reveal them, and put them into your hand. Then, shuffle your deck.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-167",
+    "name": "Beach Court",
+    "supertype": "Trainer",
+    "subtypes": ["Stadium"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_167_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "The Retreat Cost of each Basic Pokémon in play (both yours and your opponent's) is [C] less.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-169",
+    "name": "Defiance Band",
+    "supertype": "Trainer",
+    "subtypes": ["Tool"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_169_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "If you have more Prize cards remaining than your opponent, the attacks of the Pokémon this card is attached to do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-170",
+    "name": "Electric Generator",
+    "supertype": "Trainer",
+    "subtypes": ["Item"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_170_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Look at the top 5 cards of your deck and attach up to 2 Basic [L] Energy cards you find there to your Benched [L] Pokémon in any way you like. Shuffle the other cards back into your deck.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-174",
+    "name": "Exp. Share",
+    "supertype": "Trainer",
+    "subtypes": ["Tool"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_174_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "When your Active Pokémon is Knocked Out by damage from an attack from your opponent's Pokémon, you may move a Basic Energy from that Pokémon to the Pokémon this card is attached to.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-175",
+    "name": "Jacq",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_175_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Search your deck for up to 2 Evolution Pokémon, reveal them, and put them into your hand. Then, shuffle your deck.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-177",
+    "name": "Katy",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_177_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Shuffle your hand into your deck. Then, draw 8 cards. Your turn ends.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-178",
+    "name": "Mesagoza",
+    "supertype": "Trainer",
+    "subtypes": ["Stadium"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_178_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Once during each player's turn, that player may flip a coin. If heads, that player searches their deck for a Pokémon, reveals it, and puts it into their hand. Then, that player shuffles their deck.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-179",
+    "name": "Miriam",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_179_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Shuffle up to 5 Pokémon from your discard pile into your deck. If you shuffled any cards into your deck in this way, draw 3 cards.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-180",
+    "name": "Nemona",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_180_R_EN.png",
+    "rarity": "Common",
+    "text": "Draw 3 cards.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-181",
+    "name": "Nest Ball",
+    "supertype": "Trainer",
+    "subtypes": ["Item"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_181_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Search your deck for a Basic Pokémon and put it onto your Bench. Then, shuffle your deck.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-182",
+    "name": "Pal Pad",
+    "supertype": "Trainer",
+    "subtypes": ["Item"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_182_R_EN.png",
+    "rarity": "Common",
+    "text": "Shuffle up to 2 Supporter cards from your discard pile into your deck.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-183",
+    "name": "Penny",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_183_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Put 1 of your Basic Pokémon and all attached cards into your hand.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-184",
+    "name": "Picnic Basket",
+    "supertype": "Trainer",
+    "subtypes": ["Item"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_184_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Heal 30 damage from each Pokémon (both yours and your opponent's).",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-188",
+    "name": "Potion",
+    "supertype": "Trainer",
+    "subtypes": ["Item"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_188_R_EN.png",
+    "rarity": "Common",
+    "text": "Heal 30 damage from 1 of your Pokémon.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-189",
+    "name": "Professor's Research",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_189_R_EN.png",
+    "rarity": "Rare",
+    "text": "Discard your hand and draw 7 cards.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-190",
+    "name": "Professor's Research",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_190_R_EN.png",
+    "rarity": "Rare",
+    "text": "Discard your hand and draw 7 cards.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-192",
+    "name": "Rock Chestplate",
+    "supertype": "Trainer",
+    "subtypes": ["Tool"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_192_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "The [F] Pokémon this card is attached to takes 30 less damage from attacks from your opponent's Pokémon (after applying Weakness and Resistance).",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-193",
+    "name": "Rocky Helmet",
+    "supertype": "Trainer",
+    "subtypes": ["Tool"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_193_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "If the Pokémon this card is attached to is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if it is Knocked Out), put 2 damage counters on the Attacking Pokémon.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-195",
+    "name": "Team Star Grunt",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_195_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Put an Energy attached to your opponent's Active Pokémon on top of their deck.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-197",
+    "name": "Vitality Band",
+    "supertype": "Trainer",
+    "subtypes": ["Tool"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_197_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "The attacks of the Pokémon this card is attached to do 10 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVI-198",
+    "name": "Youngster",
+    "supertype": "Trainer",
+    "subtypes": ["Supporter"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_198_R_EN.png",
+    "rarity": "Uncommon",
+    "text": "Shuffle your hand into your deck. Then, draw 5 cards.",
+    "journeyOnly": true
+  },
+  {
+    "id": "SVP-15",
+    "name": "Flaaffy",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVP/SVP_015_R_EN.png",
+    "hp": 90,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Mareep",
+    "prizeValue": 1,
+    "attacks": [
+      { "name": "Static Shock", "cost": ["Lightning"], "damage": 30 },
+      {
+        "name": "Extreme Current",
+        "cost": ["Lightning", "Colorless", "Colorless"],
+        "damage": 80,
+        "text": "Discard an Energy from this Pokémon."
+      }
+    ],
+    "journeyOnly": true
+  },
+  {
+    "id": "SVP-16",
+    "name": "Ampharos ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 2"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVP/SVP_016_R_EN.png",
+    "hp": 330,
+    "type": "Lightning",
+    "weakness": "Fighting",
+    "retreat": 2,
+    "evolvesFrom": "Flaaffy",
+    "prizeValue": 2,
+    "attacks": [
+      { "name": "Electro Ball", "cost": ["Lightning"], "damage": 60 },
+      {
+        "name": "Thunderstrike Tail",
+        "cost": ["Lightning", "Colorless", "Colorless"],
+        "damage": 140,
+        "damageSuffix": "+",
+        "text": "You may discard 2 Energy from this Pokémon to have this attack do 100 more damage."
+      }
+    ],
+    "tags": ["ex"],
+    "journeyOnly": true
+  },
+  {
+    "id": "SVP-17",
+    "name": "Lucario ex",
+    "supertype": "Pokemon",
+    "subtypes": ["Stage 1"],
+    "imageUrl": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVP/SVP_017_R_EN.png",
+    "hp": 260,
+    "type": "Fighting",
+    "weakness": "Psychic",
+    "retreat": 2,
+    "evolvesFrom": "Riolu",
+    "prizeValue": 2,
+    "attacks": [
+      { "name": "Low Sweep", "cost": ["Fighting", "Colorless"], "damage": 60 },
+      {
+        "name": "Aura Sphere",
+        "cost": ["Fighting", "Fighting", "Colorless"],
+        "damage": 160,
+        "text": "This attack also does 50 damage to 1 of your opponent's Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+      }
+    ],
+    "tags": ["ex"],
+    "journeyOnly": true
+  }
+]

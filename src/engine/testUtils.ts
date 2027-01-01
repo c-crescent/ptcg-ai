@@ -7,7 +7,7 @@ import {
 } from './actions';
 import { expect } from 'vitest';
 import { actingPlayer, chooseAction, runBotSetup } from '../ai/bot';
-import { CARD_LIST } from '../cards/data';
+import { CARD_DB, CARD_LIST } from '../cards/data';
 import { SETTLED_DECKS } from '../opponents';
 import { mulberry32Step } from './rng';
 import type { CardDef, EnergyType, GameState, PlayerId, PokemonInPlay } from './types';
@@ -112,7 +112,8 @@ export { isBasicPokemon };
  * printing that has that attack. Throws when there is none, so a typo fails the test loudly.
  */
 export function cardNamed(name: string, attackName?: string): CardDef {
-  const found = CARD_LIST.find(
+  // (The main game's cards first, then the Journey-only ones.)
+  const found = Object.values(CARD_DB).find(
     (card) =>
       card.name === name &&
       (!attackName || (card.attacks ?? []).some((a) => a.name === attackName)),

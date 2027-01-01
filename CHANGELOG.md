@@ -24,6 +24,7 @@ What's new in each version of the game. Newest changes are at the top.
   for turn 2, looks for its attackers before it attaches Energy, and doesn't offer a weaker Pokémon for the last Prize.
 - **Dhelmise wastes less Energy.** With the wrong Pokémon stuck in front, the bot finds Latias ex for a free retreat instead of
   discarding the Energy it just attached.
+- **Vibrava:** Sand Spray costs 1 Grass and 1 Fighting Energy, as printed.
 
 ## [0.6.0] - 2026-12-25
 

@@ -40,20 +40,20 @@ const either = (...checks: (string | null)[]): string | null =>
 
 interface MoveSpec {
   /** Which Energy attached to which Pokémon may be moved. */
-  energy: (cardId: string, holder: PokemonInPlay) => boolean;
+  energy: (cardId: string, holder: PokemonInPlay, state: GameState) => boolean;
   /** Where it goes: this Pokémon, the Active Pokémon, or another Pokémon of yours chosen after the Energy. */
   to: 'self' | 'active' | 'other';
 }
 
 const movable = (state: GameState, player: PlayerId, spec: MoveSpec, user: PokemonInPlay) =>
   energyOptions(state, player, (id, holder) => {
-    if (!spec.energy(id, holder)) return false;
+    if (!spec.energy(id, holder, state)) return false;
     if (spec.to === 'self') return holder.instanceId !== user.instanceId;
     if (spec.to === 'active') return holder !== state.players[player].active;
     return inPlay(state, player).length > 1;
   });
 
-const moveEnergyAbility = (name: string, spec: MoveSpec): AbilityImplementation => ({
+export const moveEnergyAbility = (name: string, spec: MoveSpec): AbilityImplementation => ({
   unavailable: (state, ctx) =>
     movable(state, ctx.player, spec, ctx.pokemon).length > 0
       ? null

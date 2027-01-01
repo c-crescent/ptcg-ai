@@ -1,4 +1,4 @@
-import { CARD_DB, CARD_LIST } from '../../cards/data';
+import { CARD_DB } from '../../cards/data';
 import { discardOptions, handOptions, optionPokemon, pokemonOptions } from '../choice';
 import { deckSearch, startChoice, swapWithActive } from '../effects';
 import { drawUpTo, healDamage, inPlay, isBasicEnergyOfType, log } from '../helpers';
@@ -271,9 +271,11 @@ export const effects: EffectModule = {
         const basic = pokemon.card.name;
         const stage1Names = [
           ...new Set(
-            CARD_LIST.filter(
-              (card) => card.evolvesFrom === basic && (card.subtypes ?? []).includes('Stage 1'),
-            ).map((card) => card.name),
+            Object.values(CARD_DB)
+              .filter(
+                (card) => card.evolvesFrom === basic && (card.subtypes ?? []).includes('Stage 1'),
+              )
+              .map((card) => card.name),
           ),
         ];
         const stage2: PendingSearch = {

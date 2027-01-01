@@ -29,7 +29,7 @@ const needsDeck = (state: GameState, player: PlayerId): string | null =>
 const ACTIVE_ONLY = 'Only while this Pokémon is in the Active Spot';
 
 /** An Ability that searches the deck for cards ("reveal it" when `reveal`), with an optional extra condition. */
-const searchAbility = (
+export const searchAbility = (
   source: string,
   filter: CardFilter,
   options: {

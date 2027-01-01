@@ -32,7 +32,7 @@ const table = (keys: string[], effect: AttackEffect): Record<string, AttackEffec
   Object.fromEntries(keys.map((key) => [key, effect]));
 
 /** "During your opponent's next turn, this Pokémon takes `amount` less damage from attacks." */
-const takesLess = (amount: number): AttackEffect => ({
+export const takesLess = (amount: number): AttackEffect => ({
   after: ({ state, attacker, attack }) =>
     addEffect(state, attacker, {
       kind: 'damageReduction',
@@ -43,7 +43,7 @@ const takesLess = (amount: number): AttackEffect => ({
 });
 
 /** "During your opponent's next turn, attacks used by the Defending Pokémon do `amount` less damage." */
-const weakenDefender = (amount: number): AttackEffect => ({
+export const weakenDefender = (amount: number): AttackEffect => ({
   after: (context) => onDefenderNextTurn(context, { kind: 'weakened', amount }),
 });
 
@@ -58,7 +58,7 @@ const retaliates = (counters: number | 'damageDone'): AttackEffect => ({
 });
 
 /** "During your opponent's next turn, prevent all damage done to this Pokémon by attacks from Basic Pokémon." */
-const preventFromBasic: AttackEffect = {
+export const preventFromBasic: AttackEffect = {
   after: ({ state, attacker, attack }) =>
     addEffect(state, attacker, {
       kind: 'preventDamageFrom',
@@ -69,7 +69,7 @@ const preventFromBasic: AttackEffect = {
 };
 
 /** "If heads, during your opponent's next turn, prevent all damage from and effects of attacks done to this Pokémon." */
-const preventOnHeads: AttackEffect = {
+export const preventOnHeads: AttackEffect = {
   after: ({ state, attacker, attack }) => {
     if (flipCoinLogged(state) === 'heads') {
       addEffect(state, attacker, { kind: 'preventAll', source: attack.name, inTurns: 1 });
@@ -114,7 +114,7 @@ const boostNextTurn = (amount: number, only?: string): AttackEffect => ({
  * "Choose 1 of your opponent's Active Pokémon's attacks. During your opponent's next turn, that Pokémon can't use that
  * attack." The attacking player picks (handler `lockAttack`); the bot takes the one with the most printed damage.
  */
-const lockAnAttack: AttackEffect = {
+export const lockAnAttack: AttackEffect = {
   after: ({ state, player, defender, attack }) =>
     startChoice(state, {
       player,
@@ -130,6 +130,25 @@ const lockAnAttack: AttackEffect = {
 
 /** Trumbeak's flip is made with the damage; `after` reads what it was. */
 const flyFlip = new WeakMap<PokemonInPlay, 'heads' | 'tails'>();
+
+/**
+ * "Flip a coin. If tails, this attack does nothing. If heads, during your opponent's next turn, prevent all damage from
+ * and effects of attacks done to this Pokémon."
+ */
+export const fly: AttackEffect = {
+  damage: ({ state, attacker, attack }) => {
+    const flip = flipCoinLogged(state);
+    flyFlip.set(attacker, flip);
+    return flip === 'heads' ? attack.damage : 0;
+  },
+  after: ({ state, attacker, attack }) => {
+    const flip = flyFlip.get(attacker);
+    flyFlip.delete(attacker);
+    if (flip === 'heads') {
+      addEffect(state, attacker, { kind: 'preventAll', source: attack.name, inTurns: 1 });
+    }
+  },
+};
 
 export const effects: EffectModule = {
   choices: {
@@ -274,22 +293,7 @@ export const effects: EffectModule = {
       preventOnHeads,
     ),
 
-    // "Flip a coin. If tails, this attack does nothing. If heads, during your opponent's next turn, prevent all
-    // damage from and effects of attacks done to this Pokémon."
-    'Trumbeak|Fly': {
-      damage: ({ state, attacker, attack }) => {
-        const flip = flipCoinLogged(state);
-        flyFlip.set(attacker, flip);
-        return flip === 'heads' ? attack.damage : 0;
-      },
-      after: ({ state, attacker, attack }) => {
-        const flip = flyFlip.get(attacker);
-        flyFlip.delete(attacker);
-        if (flip === 'heads') {
-          addEffect(state, attacker, { kind: 'preventAll', source: attack.name, inTurns: 1 });
-        }
-      },
-    },
+    'Trumbeak|Fly': fly,
 
     // "Flip a coin. If tails, during your next turn, this Pokémon can't use attacks."
     'Raikou ex|Power Rush': {

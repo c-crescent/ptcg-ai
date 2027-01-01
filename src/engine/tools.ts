@@ -61,6 +61,20 @@ export function legacyReduction(state: GameState, victim: PokemonInPlay, given?:
   return victim.energyCards.some((id) => CARD_DB[id]?.name === 'Legacy Energy') ? 1 : 0;
 }
 
+/** "If you have more Prize cards remaining than your opponent", for this Pokémon's player. */
+function behind(state: GameState, pokemon: PokemonInPlay): boolean {
+  const owner = (['player', 'bot'] as const).find((id) =>
+    [state.players[id].active, ...state.players[id].bench].some(
+      (found) => found?.instanceId === pokemon.instanceId,
+    ),
+  );
+  if (!owner) return false;
+  return (
+    state.players[owner].prizes.length >
+    state.players[owner === 'player' ? 'bot' : 'player'].prizes.length
+  );
+}
+
 /** Whether `defender` is an Active Pokémon ex (the tag the Tools below look at). */
 const isEx = (pokemon: PokemonInPlay): boolean => (pokemon.card.tags ?? []).includes('ex');
 
@@ -69,6 +83,8 @@ const isEx = (pokemon: PokemonInPlay): boolean => (pokemon.card.tags ?? []).incl
  *  - Hop's Choice Band: +30 for a Hop's Pokémon.
  *  - Light Ball: +50 for a Pikachu ex against an ex.
  *  - Maximum Belt: +50 against an ex.
+ *  - Vitality Band: +10.
+ *  - Defiance Band: +30 while its player has more Prize cards remaining than the opponent.
  */
 export function toolDamageBonus(
   state: GameState,
@@ -83,7 +99,9 @@ export function toolDamageBonus(
       ? 50 * countTool(state, attacker, 'Light Ball')
       : 0;
   const belt = isEx(defender) ? 50 * countTool(state, attacker, 'Maximum Belt') : 0;
-  return hop + ball + belt;
+  const vitality = 10 * countTool(state, attacker, 'Vitality Band');
+  const defiance = 30 * countTool(state, attacker, 'Defiance Band');
+  return hop + ball + belt + vitality + (defiance > 0 && behind(state, attacker) ? defiance : 0);
 }
 
 /** Take one [C] out of an attack cost (nothing happens when there is none). */
@@ -142,6 +160,7 @@ export function toolAttackCost(
  * Less damage from the Tools on a defender, after Weakness and Resistance:
  *  - Sacred Charm: 30 less from attackers that have an Ability.
  *  - Custom Vest: 60 less from a Mega Evolution Pokémon ex, unless the holder is one itself.
+ *  - Rock Chestplate: 30 less for a [F] Pokémon.
  *  - Thick Scale: 50 less for a [N] Pokémon from [G], [R], [W] and [L] attackers.
  */
 export function toolReduction(
@@ -161,6 +180,7 @@ export function toolReduction(
   return (
     berryNames(state, attacker, defender).length * 60 +
     charm * countTool(state, defender, 'Sacred Charm') +
+    (defender.card.type === 'Fighting' ? 30 * countTool(state, defender, 'Rock Chestplate') : 0) +
     vest * countTool(state, defender, 'Custom Vest') +
     scale * countTool(state, defender, 'Thick Scale')
   );

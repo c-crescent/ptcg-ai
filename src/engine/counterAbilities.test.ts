@@ -297,7 +297,11 @@ describe('Passive Abilities in Batch U', () => {
       expect(state.players.bot.active!.card.name).toBe('Fezandipiti ex');
       expect(script(state)).toMatch(/None of your Pokémon were Knocked Out/);
       expect(state.knockedOutTurn.bot).toBeNull();
-      expect(state.knockedOutNames!.at(-1)).toEqual({ player: 'bot', name: 'Shuckle' });
+      expect(state.knockedOutNames!.at(-1)).toEqual({
+        player: 'bot',
+        name: 'Shuckle',
+        type: 'Grass',
+      });
       // Prize cards are taken before the next player draws.
       expect(state.log.indexOf('Shuckle was knocked out!')).toBeLessThan(
         state.log.lastIndexOf("bot's turn."),

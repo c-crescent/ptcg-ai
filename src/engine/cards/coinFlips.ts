@@ -15,14 +15,14 @@ import type { EffectModule } from './registry';
 /** Batch G: attacks that flip coins ("Flip 2 coins. This attack does 40 damage for each heads", "If tails, nothing"). */
 
 /** Flip `coins` coins and count the heads. */
-function flipHeads(state: GameState, coins: number): number {
+export function flipHeads(state: GameState, coins: number): number {
   let heads = 0;
   for (let i = 0; i < coins; i++) if (flipCoinLogged(state) === 'heads') heads += 1;
   return heads;
 }
 
 /** "Flip N coins. This attack does `per` damage for each heads." (printed `10×`) */
-const perHeads =
+export const perHeads =
   (coins: number, per: number) =>
   ({ state }: AttackContext): number =>
     per * flipHeads(state, coins);
@@ -34,13 +34,13 @@ const morePerHeads =
     attack.damage + per * flipHeads(state, coins);
 
 /** "Flip a coin. If heads, this attack does `amount` more damage." */
-const headsMore =
+export const headsMore =
   (amount: number) =>
   ({ state, attack }: AttackContext): number =>
     attack.damage + (flipCoinLogged(state) === 'heads' ? amount : 0);
 
 /** "Flip a coin. If tails, this attack does nothing." */
-const tailsNothing = ({ state, attack }: AttackContext): number =>
+export const tailsNothing = ({ state, attack }: AttackContext): number =>
   flipCoinLogged(state) === 'heads' ? attack.damage : 0;
 
 /** Knock Out a Pokémon by an effect (not damage: no Lillie's Pearl, Amulet of Hope and the like). */

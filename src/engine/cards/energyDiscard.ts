@@ -102,7 +102,7 @@ export const discardOwn = (count: number, type?: EnergyType) => (ctx: AttackCont
     attacker,
   );
 };
-const discardAll = ({ state, player, attacker }: AttackContext) =>
+export const discardAll = ({ state, player, attacker }: AttackContext) =>
   discardAllEnergy(state, player, attacker);
 
 /** Run these steps one after another. */
@@ -125,7 +125,11 @@ const paralyze = ({ state, player, opponent }: AttackContext) => {
  * "Discard N Energy from your opponent's Active Pokémon" (Special Energy only, when said). The attacking player picks
  * which. Nothing happens when an effect prevents the attack's effects on it.
  */
-function discardDefenders(ctx: AttackContext, count: number, test?: (id: string) => boolean): void {
+export function discardDefenders(
+  ctx: AttackContext,
+  count: number,
+  test?: (id: string) => boolean,
+): void {
   const { state, player, opponent, attacker, defender, attack } = ctx;
   if (count <= 0) return;
   const prevented = attackEffectsPreventedReason(state, player, opponent, defender, attacker);
@@ -142,7 +146,7 @@ function discardDefenders(ctx: AttackContext, count: number, test?: (id: string)
     `Choose ${count === 1 ? 'an Energy' : `${count} Energy`} attached to your opponent's Active Pokémon to discard.`,
   );
 }
-const discardDefender = (ctx: AttackContext) => discardDefenders(ctx, 1);
+export const discardDefender = (ctx: AttackContext) => discardDefenders(ctx, 1);
 const onHeads = (ctx: AttackContext) => {
   if (flipCoinLogged(ctx.state) === 'heads') discardDefender(ctx);
 };
@@ -272,7 +276,10 @@ function discardAllForDamage(per: number, type: EnergyType): AttackEffect {
       state.players[player].discard.push(...gone);
       noteAttackDiscard(state, attacker, gone);
       discardedCount.set(attacker, gone.length);
-      log(state, `${player} discarded ${gone.map((id) => CARD_DB[id].name).join(', ')} from ${attacker.card.name}.`);
+      log(
+        state,
+        `${player} discarded ${gone.map((id) => CARD_DB[id].name).join(', ')} from ${attacker.card.name}.`,
+      );
     },
     damage: (ctx) => per * (discardedCount.get(ctx.attacker) ?? cards(ctx).length),
     after: ({ attacker }) => {
@@ -471,7 +478,10 @@ export const effects: EffectModule = {
           const gone = at.map((index) => attacker.energyCards.splice(index, 1)[0]);
           state.players[player].discard.push(...gone);
           noteAttackDiscard(state, attacker, gone);
-          log(state, `${player} discarded ${gone.map((id) => CARD_DB[id].name).join(', ')} from ${attacker.card.name}.`);
+          log(
+            state,
+            `${player} discarded ${gone.map((id) => CARD_DB[id].name).join(', ')} from ${attacker.card.name}.`,
+          );
         },
       },
       after: (ctx) => {

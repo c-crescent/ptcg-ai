@@ -1,5 +1,5 @@
 import { CARD_DB } from '../cards/data';
-import { isItemPokemon, log, stadiumName } from './helpers';
+import { inPlay, isItemPokemon, log, other, stadiumName } from './helpers';
 import { abilityShield, abilityWorking, attackEffectsPreventedReason } from './passives';
 import type { GameState, PlayerId, PokemonInPlay, StatusCondition } from './types';
 
@@ -79,6 +79,9 @@ export function inflictStatus(
   if (status === 'Confused' && abilityWorking(state, active, 'Dopey Face')) return false;
   // Insomnia (Hoothoot): this Pokémon can't be Asleep.
   if (status === 'Asleep' && abilityWorking(state, active, 'Insomnia')) return false;
+  // Electricity Pouches (Pachirisu) and Well-Baked Body (Dachsbun).
+  if (status === 'Paralyzed' && abilityWorking(state, active, 'Electricity Pouches')) return false;
+  if (status === 'Burned' && abilityWorking(state, active, 'Well-Baked Body')) return false;
   if (
     attackerOwner !== undefined &&
     attackEffectsPreventedReason(
@@ -121,11 +124,24 @@ export function clearBenchStatus(state: GameState): void {
  * Moving to the Bench or evolving ends the Special Conditions and the lasting effects of attacks
  * (rulebook p.11-12, p.15). Effects of Trainer cards (`keeps`) stay.
  */
-export function clearStatus(pokemon: PokemonInPlay, keepConfused = false): void {
-  // Dizzying Valley: a Confused Pokemon does not recover from Confusion when it evolves or devolves.
-  pokemon.status = keepConfused ? pokemon.status.filter((status) => status === 'Confused') : [];
-  delete pokemon.poisonCounters;
+export function clearStatus(pokemon: PokemonInPlay, keep: readonly StatusCondition[] = []): void {
+  pokemon.status = pokemon.status.filter((status) => keep.includes(status));
+  if (!pokemon.status.includes('Poisoned')) delete pokemon.poisonCounters;
   pokemon.effects = (pokemon.effects ?? []).filter((effect) => effect.keeps);
+}
+
+/**
+ * The Special Conditions that `owner`'s Pokemon keep when they evolve or devolve: Confused under Dizzying Valley, and
+ * Poisoned while the opponent has a Muk with Poison Sacs in play.
+ */
+export function keptWhenEvolving(state: GameState, owner: PlayerId): StatusCondition[] {
+  const sacs = inPlay(state, other(owner)).some((found) =>
+    abilityWorking(state, found, 'Poison Sacs'),
+  );
+  return [
+    ...(stadiumName(state) === 'Dizzying Valley' ? (['Confused'] as const) : []),
+    ...(sacs ? (['Poisoned'] as const) : []),
+  ];
 }
 
 export function removeStatus(pokemon: PokemonInPlay, status: StatusCondition): void {

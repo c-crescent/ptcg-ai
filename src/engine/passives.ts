@@ -76,6 +76,10 @@ const initializing = (state: GameState): boolean =>
  *  - Initialization: Pokemon with a Rule Box, except Future Pokemon (Iron Thorns ex is one itself).
  */
 export function abilitiesOffReason(state: GameState, pokemon: PokemonInPlay): string | null {
+  return stadiumOffReason(state, pokemon) ?? abilitiesLockedByAbility(state, pokemon);
+}
+
+function stadiumOffReason(state: GameState, pokemon: PokemonInPlay): string | null {
   const stadium = stadiumName(state);
   if (pokemon.card.evolvesFrom && stadium === 'Legendary Pyroduct') {
     return 'Evolution Pokémon have no Abilities (Legendary Pyroduct)';
@@ -86,7 +90,7 @@ export function abilitiesOffReason(state: GameState, pokemon: PokemonInPlay): st
   if (hasRuleBox(pokemon.card) && !isFuture(pokemon.card) && initializing(state)) {
     return 'Pokémon with a Rule Box have no Abilities (Initialization)';
   }
-  return abilitiesLockedByAbility(state, pokemon);
+  return null;
 }
 
 /**
@@ -102,12 +106,22 @@ export const abilityShield = (state: GameState, target: PokemonInPlay): string |
 /**
  * Midnight Fluttering (Flutter Mane): while it is Active, the opponent's Active Pokémon has no Abilities (its own
  * Midnight Fluttering is the exception). Sticky Bind (Gastrodon): while it is on a Bench, Benched Stage 2 Pokémon of both
- * players have no Abilities.
+ * players have no Abilities. Mischievous Lock (Klefki): while it is Active, no Basic Pokémon in play has an Ability.
  */
 function abilitiesLockedByAbility(state: GameState, pokemon: PokemonInPlay): string | null {
   if (!state.players) return null;
   const owner = ownerOf(state, pokemon);
   if (!owner) return null;
+  const locker = mischievousLock(state);
+  if (
+    locker &&
+    isBasicPokemon(pokemon.card) &&
+    !hasAbility(pokemon, 'Mischievous Lock') &&
+    // (An Ability shield stops only the opponent's Abilities.)
+    (locker === owner || !ABILITY_SHIELDS.some((name) => hasAbility(pokemon, name)))
+  ) {
+    return 'Basic Pokémon have no Abilities (Mischievous Lock)';
+  }
   const foe = state.players[other(owner)].active;
   if (
     foe &&
@@ -126,6 +140,23 @@ function abilitiesLockedByAbility(state: GameState, pokemon: PokemonInPlay): str
     )
   ) {
     return 'Benched Stage 2 Pokémon have no Abilities (Sticky Bind)';
+  }
+  return null;
+}
+
+/**
+ * Whose Active Klefki's Mischievous Lock is at work, or null. Against Midnight Fluttering the Lock wins (see
+ * rulings.md), so this looks only at what a Stadium switches off: asking about Abilities here would go round in circles.
+ */
+function mischievousLock(state: GameState): PlayerId | null {
+  for (const id of ['player', 'bot'] as const) {
+    const active = state.players[id].active;
+    if (
+      active &&
+      hasAbility(active, 'Mischievous Lock') &&
+      stadiumOffReason(state, active) === null
+    )
+      return id;
   }
   return null;
 }
@@ -443,6 +474,7 @@ function abilityDamageBonus(
     bonus += 20 * passiveCount(state, owner, 'Sunny Day');
   if (own('Adrena-Power') && hasEnergyType(state, attacker, 'Darkness')) bonus += 100;
   bonus += 20 * passiveCount(state, owner, 'Regal Cheer');
+  if (isBasicPokemon(attacker.card)) bonus += 30 * passiveCount(state, owner, 'Leadership');
   if (
     own('Excited Power') &&
     inPlay(state, owner).some(
@@ -618,13 +650,14 @@ function freeRetreatAbility(
   return null;
 }
 
-/** Big Net and Binding Flame: the opponent's Active Pokémon's Retreat Cost is [C] more. */
+/** Big Net, Binding Flame and Trap Territory: the opponent's Active Pokémon's Retreat Cost is [C] more. */
 function retreatAbilityIncrease(state: GameState, owner: PlayerId, pokemon: PokemonInPlay): number {
   if (abilityShield(state, pokemon)) return 0;
   const against = other(owner);
   return (
     (pokemon.card.evolvesFrom ? passiveCount(state, against, 'Big Net') : 0) +
-    passiveCount(state, against, 'Binding Flame')
+    passiveCount(state, against, 'Binding Flame') +
+    passiveCount(state, against, 'Trap Territory')
   );
 }
 
@@ -660,8 +693,13 @@ export function retreatCostOf(
   const balloon = retreatToolReduction(state, pokemon);
   const remaining = effectiveHp(state, pokemon) - pokemon.damageCounters * 10;
   const board = rescueBoardReduction(state, pokemon, remaining, printed + gem + heavier);
-  const cost = Math.max(0, printed + gem + heavier - balloon - board);
+  // Beach Court: the Retreat Cost of each Basic Pokémon in play is [C] less.
+  const beach = stadiumName(state) === 'Beach Court' && isBasicPokemon(pokemon.card) ? 1 : 0;
+  const cost = Math.max(0, printed + gem + heavier - balloon - board - beach);
   if (cost === printed) return { cost, source: null };
+  if (beach > 0 && cost < printed && balloon === 0 && board === 0) {
+    return { cost, source: 'Beach Court' };
+  }
   return {
     cost,
     source:
@@ -830,8 +868,11 @@ export function weaknessOf(
   ignoreEffects = false,
 ): EnergyType | undefined {
   if (!ignoreEffects && hasNoWeakness(state, pokemon)) return undefined;
+  const { weakness, type } = pokemon.card;
+  const owner = (weakness || type === 'Dragon') && state.players ? ownerOf(state, pokemon) : null;
+  // Blooming Garden (Florges): "Your Pokémon in play have no Weakness."
+  if (!ignoreEffects && owner && hasPassive(state, owner, 'Blooming Garden')) return undefined;
   if (pokemon.card.type !== 'Dragon') return pokemon.card.weakness;
-  const owner = ownerOf(state, pokemon);
   if (owner && hasPassive(state, owner === 'player' ? 'bot' : 'player', 'Fairy Zone')) {
     return 'Psychic';
   }
@@ -1091,6 +1132,12 @@ export function abilityDamagePrevention(
   ) {
     return 'Cornerstone Stance';
   }
+  if (
+    typesOf(state, attacker).includes('Fire') &&
+    abilityWorking(state, target, 'Well-Baked Body')
+  ) {
+    return 'Well-Baked Body';
+  }
   const owner = ownerOf(state, target);
   if (
     owner &&
@@ -1175,6 +1222,7 @@ export function heldTargetFits(
   if (held.targetPrefix && !pokemon.card.name.startsWith(held.targetPrefix)) return false;
   if (held.targetRule === 'future' && !isFuture(pokemon.card)) return false;
   if (held.targetRule === 'tera' && !isTera(pokemon.card)) return false;
+  if (held.targetRule === 'basic' && !isBasicPokemon(pokemon.card)) return false;
   return true;
 }
 
@@ -1289,6 +1337,8 @@ export function evolvesEarly(state: GameState, owner: PlayerId, pokemon: Pokemon
   if (abilityWorking(state, pokemon, 'Boosted Evolution')) {
     return state.players[owner].active === pokemon;
   }
+  // Adaptive Evolution (Scatterbug, Spewpa): during its player's first turn or the turn it is played, wherever it is.
+  if (abilityWorking(state, pokemon, 'Adaptive Evolution')) return true;
   const foe = state.players[other(owner)].active;
   return abilityWorking(state, pokemon, 'Fighting Roar') && !!foe && hasTag(foe.card, 'ex');
 }

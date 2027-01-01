@@ -27,7 +27,7 @@ export const afflict =
  * "Your opponent's Active Pokémon is now Poisoned. During Pokémon Checkup, put N damage counters on that Pokémon instead
  * of 1." The amount is kept on the Pokémon (`poisonCounters`) while it is Poisoned.
  */
-const poisonWith =
+export const poisonWith =
   (counters: number): Step =>
   ({ state, player, opponent }) => {
     if (inflictStatus(state, opponent, 'Poisoned', player, counters)) {
@@ -39,7 +39,7 @@ const poisonWith =
   };
 
 /** "This Pokémon is now <condition>." */
-const afflictSelf =
+export const afflictSelf =
   (status: StatusCondition): Step =>
   ({ state, player, attacker }) => {
     if (inflictStatus(state, player, status, player)) {
@@ -48,14 +48,14 @@ const afflictSelf =
   };
 
 /** "Flip a coin. If heads, <step>." */
-const onHeads =
+export const onHeads =
   (step: Step): Step =>
   (ctx) => {
     if (flipCoinLogged(ctx.state) === 'heads') step(ctx);
   };
 
 /** Do each step in order. */
-const all =
+export const all =
   (...steps: Step[]): Step =>
   (ctx) => {
     for (const step of steps) step(ctx);

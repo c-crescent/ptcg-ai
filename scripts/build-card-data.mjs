@@ -1,6 +1,8 @@
 // Transforms data/cards.json (Limitless shape) into src/cards/cards.json (CardDef shape).
 // Optionally merges data/card-extras.json (TCGdex: evolves-from, abilities; see
 // scripts/fetch-card-extras.mjs) when present.
+// data/journey-cards.json (the cards only Journey Mode has, see scripts/fetch-journey-cards.mjs) goes into
+// src/cards/journey-cards.json the same way, with every card marked `journeyOnly`.
 // Run: node scripts/build-card-data.mjs
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -9,7 +11,9 @@ const ROOT = process.cwd();
 const SRC = path.join(ROOT, 'data/cards.json');
 const UNRELEASED = path.join(ROOT, 'data/unreleased-jp.json');
 const EXTRAS = path.join(ROOT, 'data/card-extras.json');
+const JOURNEY = path.join(ROOT, 'data/journey-cards.json');
 const OUT = path.join(ROOT, 'src/cards/cards.json');
+const JOURNEY_OUT = path.join(ROOT, 'src/cards/journey-cards.json');
 
 const TYPE_MAP = {
   colorless: 'Colorless',
@@ -187,7 +191,10 @@ try {
   if (error.code !== 'ENOENT') throw error;
 }
 
-const cards = raw.map((card) => {
+/** Rarity as Journey Mode's packs use it. Promos, and cards with a secret rarity only, have none. */
+const RARITY = { c: 'Common', u: 'Uncommon', r: 'Rare', rr: 'Double Rare' };
+
+function buildCard(card) {
   const supertype =
     card.card_type === 'pokemon' ? 'Pokemon' : card.card_type === 'trainer' ? 'Trainer' : 'Energy';
 
@@ -243,14 +250,25 @@ const cards = raw.map((card) => {
 
   const tags = tagsFor(card, extra);
   if (tags.length > 0) out.tags = tags;
+  if (RARITY[card.rarity]) out.rarity = RARITY[card.rarity];
 
   const text = textFor(card, abilities);
   if (text) out.text = text;
 
   return out;
-});
+}
 
-const missingEvolvesFrom = cards.filter(
+const cards = raw.map(buildCard);
+
+const journeyRaw = JSON.parse(await readFile(JOURNEY, 'utf8'));
+for (const { set, number, evolveFrom } of journeyRaw) {
+  const key = `${set}-${number}`;
+  if (cards.some((card) => card.id === key)) throw new Error(`${key} is already in cards.json`);
+  if (evolveFrom) extras[key] = { evolveFrom };
+}
+const journeyCards = journeyRaw.map((card) => ({ ...buildCard(card), journeyOnly: true }));
+
+const missingEvolvesFrom = [...cards, ...journeyCards].filter(
   (card) =>
     card.supertype === 'Pokemon' &&
     (card.subtypes?.includes('Stage 1') || card.subtypes?.includes('Stage 2')) &&
@@ -264,4 +282,6 @@ if (missingEvolvesFrom.length > 0) {
 }
 
 await writeFile(OUT, JSON.stringify(cards));
+await writeFile(JOURNEY_OUT, JSON.stringify(journeyCards));
 console.log(`Wrote ${cards.length} cards to ${path.relative(ROOT, OUT)}`);
+console.log(`Wrote ${journeyCards.length} cards to ${path.relative(ROOT, JOURNEY_OUT)}`);

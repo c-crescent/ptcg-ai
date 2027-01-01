@@ -9,7 +9,7 @@ import type { EffectModule } from './registry';
  */
 
 /** "Heal `amount` damage from this Pokémon." */
-const healSelf =
+export const healSelf =
   (amount: number) =>
   ({ state, player, attacker, attack }: AttackContext): void => {
     const healed = healDamage(state, attacker, amount);
@@ -28,7 +28,7 @@ const healAll =
   };
 
 /** "Heal `amount` damage from 1 of your Pokémon." (a choice among the damaged ones) */
-const healOne =
+export const healOne =
   (amount: number) =>
   ({ state, player, attack }: AttackContext): void => {
     const options = pokemonOptions(state, player, (pokemon) => pokemon.damageCounters > 0);

@@ -18,7 +18,7 @@ const TOTAL_PRIZES = 6;
 
 const own = ({ state, player }: AttackContext) => state.players[player];
 const theirs = ({ state, opponent }: AttackContext) => state.players[opponent];
-const taken = (prizes: string[]): number => TOTAL_PRIZES - prizes.length;
+export const taken = (prizes: string[]): number => TOTAL_PRIZES - prizes.length;
 const hasSubtype = (pokemon: PokemonInPlay, subtype: string): boolean =>
   (pokemon.card.subtypes ?? []).includes(subtype);
 const isEx = (pokemon: PokemonInPlay): boolean => hasTag(pokemon.card, 'ex');
@@ -27,7 +27,8 @@ const isPokemonV = (pokemon: PokemonInPlay): boolean =>
 const isEvolution = (pokemon: PokemonInPlay): boolean =>
   hasSubtype(pokemon, 'Stage 1') || hasSubtype(pokemon, 'Stage 2');
 /** "For each Energy" counts the Energy provided, not the cards (Ignition Energy on an Evolution Pokémon is 3). */
-const defendingEnergy = (ctx: AttackContext): number => energyOn(ctx.state, ctx.defender).length;
+export const defendingEnergy = (ctx: AttackContext): number =>
+  energyOn(ctx.state, ctx.defender).length;
 const stadiumInPlay = ({ state }: AttackContext): boolean => state.stadium !== null;
 const benched = (ctx: AttackContext, player: PlayerId = ctx.player): PokemonInPlay[] =>
   ctx.state.players[player].bench;
@@ -61,13 +62,13 @@ const defenderAffected = (ctx: AttackContext): boolean => conditions(ctx) > 0;
 const defenderIs = (test: (pokemon: PokemonInPlay) => boolean) => (ctx: AttackContext) =>
   test(ctx.defender);
 const ownInPlay = (ctx: AttackContext): PokemonInPlay[] => inPlay(ctx.state, ctx.player);
-const countOwn = (test: (pokemon: PokemonInPlay) => boolean) => (ctx: AttackContext) =>
+export const countOwn = (test: (pokemon: PokemonInPlay) => boolean) => (ctx: AttackContext) =>
   ownInPlay(ctx).filter(test).length;
-const countBench = (test: (pokemon: PokemonInPlay) => boolean) => (ctx: AttackContext) =>
+export const countBench = (test: (pokemon: PokemonInPlay) => boolean) => (ctx: AttackContext) =>
   benched(ctx).filter(test).length;
 const anyBench = (test: (pokemon: PokemonInPlay) => boolean) => (ctx: AttackContext) =>
   benched(ctx).some(test);
-const colorlessInRetreat = ({ state, opponent, defender }: AttackContext): number =>
+export const colorlessInRetreat = ({ state, opponent, defender }: AttackContext): number =>
   retreatCostOf(state, opponent, defender).cost;
 const movedToActive = ({ state, attacker }: AttackContext): boolean =>
   attacker.movedActiveTurn === state.turnNumber;

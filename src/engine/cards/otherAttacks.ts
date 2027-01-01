@@ -20,14 +20,20 @@ const table = (keys: string[], effect: AttackEffect): Record<string, AttackEffec
   Object.fromEntries(keys.map((key) => [key, effect]));
 
 /** "Discard a Stadium in play." Nothing happens without one. */
-function discardTheStadium({ state, attack }: AttackContext): void {
+export function discardTheStadium({ state, attack }: AttackContext): void {
   if (state.stadium === null) return;
   log(state, `${attack.name}: ${CARD_DB[state.stadium]?.name ?? 'the Stadium'} was discarded.`);
   discardStadium(state);
 }
 
 /** "Before doing damage, discard all Pokémon Tools from your opponent's Active Pokémon." Effect prevention stops it. */
-function stripDefenderTools({ state, player, opponent, attacker, defender }: AttackContext): void {
+export function stripDefenderTools({
+  state,
+  player,
+  opponent,
+  attacker,
+  defender,
+}: AttackContext): void {
   if (defender.tools.length === 0) return;
   if (attackEffectsPreventedReason(state, player, opponent, defender, attacker) !== null) return;
   state.players[opponent].discard.push(...defender.tools);

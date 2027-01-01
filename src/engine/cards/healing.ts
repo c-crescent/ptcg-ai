@@ -37,7 +37,7 @@ function healOne(
 }
 
 /** "Heal `amount` from each of your Pokémon that passes `test`" (or each Pokémon of both players). */
-function healEach(
+export function healEach(
   amount: number,
   test: (pokemon: PokemonInPlay) => boolean,
   none: string,

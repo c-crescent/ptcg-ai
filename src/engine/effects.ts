@@ -1,5 +1,5 @@
 import { cloneState } from './clone';
-import { CARD_DB, CARD_LIST } from '../cards/data';
+import { CARD_DB } from '../cards/data';
 import {
   attackDamageDetail,
   chosenHitDamage,
@@ -49,7 +49,6 @@ import {
   hasTag,
   healDamage,
   inPlay,
-  stadiumName,
   isBasicEnergy,
   isBasicEnergyOfType,
   isBasicPokemon,
@@ -60,7 +59,7 @@ import {
 } from './helpers';
 import { shuffle } from './rng';
 import { beginSearch } from './search';
-import { clearStatus, inflictStatus, inflictByAbility } from './status';
+import { clearStatus, inflictStatus, inflictByAbility, keptWhenEvolving } from './status';
 import type {
   Attack,
   CardFilter,
@@ -268,6 +267,8 @@ export interface TrainerEffect {
   firstTurnSupporter?: boolean;
   /** The effect; the card is already in the discard pile. */
   play: (state: GameState, player: PlayerId, source: string) => void;
+  /** "Your turn ends" straight after an effect that asks nothing (Katy). One that asks uses `then: endTurn`. */
+  endsTurn?: boolean;
 }
 
 /**
@@ -2632,6 +2633,7 @@ export function onActivePokemonDamaged(
         discardTools(state, defenderOwner, defender, [tool]);
       }
       if (tool === 'Punk Helmet' && defender.card.type === 'Darkness') put(tool, 4);
+      if (tool === 'Rocky Helmet') put(tool, 2);
     }
   }
   if (tools.includes('Handheld Fan')) {
@@ -2949,7 +2951,7 @@ export function evolveInPlay(
   pokemon.card = card;
   pokemon.turnPlayed = state.turnNumber;
   pokemon.movedActiveTurn = undefined;
-  clearStatus(pokemon, stadiumName(state) === 'Dizzying Valley');
+  clearStatus(pokemon, keptWhenEvolving(state, player));
 }
 
 /**
@@ -3037,7 +3039,7 @@ function rareCandyCards(state: GameState, player: PlayerId, pokemon: PokemonInPl
       card?.supertype === 'Pokemon' &&
       (card.subtypes ?? []).includes('Stage 2') &&
       playLockReason(state, player, card) === null &&
-      CARD_LIST.some(
+      Object.values(CARD_DB).some(
         (stage1) => stage1.name === card.evolvesFrom && stage1.evolvesFrom === pokemon.card.name,
       )
     );

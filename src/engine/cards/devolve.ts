@@ -1,10 +1,10 @@
 import { optionPokemon, pokemonOptions } from '../choice';
 import { CARD_DB } from '../../cards/data';
 import { type AttackContext, startChoice } from '../effects';
-import { inPlay, log, stadiumName } from '../helpers';
+import { inPlay, log } from '../helpers';
 import { attackEffectsPreventedReason, handReturnBlocked } from '../passives';
 import { shuffle } from '../rng';
-import { clearStatus } from '../status';
+import { clearStatus, keptWhenEvolving } from '../status';
 import type { CardDef, GameState, PlayerId, PokemonInPlay } from '../types';
 import { fossilForm } from './fossils';
 import type { EffectModule } from './registry';
@@ -50,7 +50,7 @@ export function devolve(
   pokemon.card = asInPlay(top);
   pokemon.turnPlayed = state.turnNumber;
   pokemon.movedActiveTurn = undefined;
-  clearStatus(pokemon, stadiumName(state) === 'Dizzying Valley');
+  clearStatus(pokemon, keptWhenEvolving(state, player));
   const side = state.players[player];
   if (to === 'deck') side.deck = shuffle([...side.deck, ...removed], state);
   else side.hand.push(...removed.reverse());

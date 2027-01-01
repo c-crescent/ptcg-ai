@@ -31,14 +31,14 @@ import type { EffectModule } from './registry';
  * place them one by one, as Metal Maker and Heavy Baton do.
  */
 
-const basic = (type?: EnergyType): CardFilter => ({
+export const basic = (type?: EnergyType): CardFilter => ({
   supertype: 'Energy',
   subtype: 'Basic',
   ...(type ? { type } : {}),
 });
 
 /** At most `n` cards of each name: Basic Energy of one type are the same card, so a few are enough to choose from. */
-const perName =
+export const perName =
   (n: number) =>
   (ids: string[]): string[] => {
     const seen: Record<string, number> = {};
@@ -61,7 +61,7 @@ interface AttachSpec {
   limit?: number;
   count: 'one' | 'any';
   /** "To your [L] Pokémon", "your Iono's Pokémon". */
-  targets?: Pick<PendingAttach, 'targetType' | 'targetTypes' | 'targetPrefix'>;
+  targets?: Pick<PendingAttach, 'targetType' | 'targetTypes' | 'targetPrefix' | 'targetRule'>;
   benchOnly?: boolean;
   /** "To this Pokémon": no question about where. */
   self?: boolean;
@@ -130,7 +130,7 @@ function launchAttach(
 }
 
 /** An activated Ability that attaches cards from the hand or the discard pile. */
-const attachAbility = (
+export const attachAbility = (
   source: string,
   spec: AttachSpec,
   condition?: (state: GameState, player: PlayerId, pokemon: PokemonInPlay) => string | null,

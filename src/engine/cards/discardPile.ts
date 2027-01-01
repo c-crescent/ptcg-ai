@@ -36,11 +36,12 @@ const countOwn = (test: (card: CardDef) => boolean) => (ctx: AttackContext) =>
   discardOf(ctx.state, ctx.player).filter(test).length;
 
 /** "This attack does `per` more damage for each <card> in your discard pile." (printed `N+`) */
-const morePerCard = (per: number, test: (card: CardDef) => boolean) => (ctx: AttackContext) =>
-  ctx.attack.damage + per * countOwn(test)(ctx);
+export const morePerCard =
+  (per: number, test: (card: CardDef) => boolean) => (ctx: AttackContext) =>
+    ctx.attack.damage + per * countOwn(test)(ctx);
 
 /** "This attack does `per` damage for each <card> in your discard pile." (printed `N×`) */
-const perCard = (per: number, test: (card: CardDef) => boolean) => (ctx: AttackContext) =>
+export const perCard = (per: number, test: (card: CardDef) => boolean) => (ctx: AttackContext) =>
   per * countOwn(test)(ctx);
 
 /** A Pokémon in play for a card put there by an effect (it was played this turn). */
@@ -93,7 +94,7 @@ const benchFromDiscard =
   };
 
 /** "Attach up to `max` Basic Energy cards from your discard pile": to the attacker, or to Pokémon the player picks. */
-const attachFromDiscard =
+export const attachFromDiscard =
   (
     max: number,
     options: {

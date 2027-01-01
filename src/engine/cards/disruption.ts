@@ -32,7 +32,7 @@ import type { EffectModule } from './registry';
  */
 
 const card = (id: string) => CARD_DB[id];
-const isTrainer = (id: string) => card(id)?.supertype === 'Trainer';
+export const isTrainer = (id: string) => card(id)?.supertype === 'Trainer';
 const hasSubtype = (id: string, subtype: string) => (card(id)?.subtypes ?? []).includes(subtype);
 const isSupporter = (id: string) => isTrainer(id) && hasSubtype(id, 'Supporter');
 const isBasicPokemonCard = (id: string) =>
@@ -66,7 +66,7 @@ function mill(ctx: AttackContext, count: number, whose: 'theirs' | 'mine'): stri
   }
   return gone;
 }
-const millTheirs = (count: number) => (ctx: AttackContext) => {
+export const millTheirs = (count: number) => (ctx: AttackContext) => {
   mill(ctx, count, 'theirs');
 };
 const millMine = (count: number) => (ctx: AttackContext) => {
@@ -74,7 +74,7 @@ const millMine = (count: number) => (ctx: AttackContext) => {
 };
 
 /** Flip coins (or until tails) and return the heads. */
-function heads(ctx: AttackContext, coins: number | 'untilTails'): number {
+export function heads(ctx: AttackContext, coins: number | 'untilTails'): number {
   let count = 0;
   if (coins === 'untilTails') {
     while (flipCoinLogged(ctx.state) === 'heads') count += 1;
@@ -117,7 +117,7 @@ function discardRandom(ctx: AttackContext, count = 1): void {
 }
 
 /** "Choose a random card from your opponent's hand. Your opponent reveals that card and shuffles it into their deck." */
-function randomIntoDeck({ state, opponent }: AttackContext): void {
+export function randomIntoDeck({ state, opponent }: AttackContext): void {
   const side = state.players[opponent];
   if (side.hand.length === 0) return;
   const [id] = shuffle(side.hand, state);
@@ -157,7 +157,7 @@ const reveal = ({ state, opponent }: AttackContext) => revealHand(state, opponen
 // ---- Next turn ----
 
 /** "During your opponent's next turn, they can't play any <cards> from their hand." */
-const lock =
+export const lock =
   (kind: HandLock) =>
   ({ state, opponent, attack }: AttackContext) => {
     addSideEffect(state, {

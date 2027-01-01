@@ -8,7 +8,8 @@ import {
 } from '../engine/actions';
 import { requestBotAction } from '../ai/botClient';
 import { actingPlayer, runBotPromotions, runBotSearch, runBotSetup } from '../ai/bot';
-import { CARD_DB } from '../cards/data';
+import { CARD_DB, isMainGameCard } from '../cards/data';
+import { MAX_COPIES } from '../cards/deckRules';
 import type { GameState, PlayerId } from '../engine/types';
 import { viewFrom, type ReplayTimeline } from '../ui/replaySession';
 import {
@@ -26,8 +27,6 @@ import {
 
 export type View = 'play' | 'decks' | 'board' | 'history' | 'tournament';
 
-export const MAX_DECK_SIZE = 60;
-export const MAX_COPIES = 4;
 
 const STORAGE_KEY = 'ptcg.savedDecks.v1';
 const HISTORY_LIMIT = 100;
@@ -665,7 +664,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     addCard: (cardId) =>
       set((current) => {
         const card = CARD_DB[cardId];
-        if (!card) return current;
+        if (!card || !isMainGameCard(cardId)) return current;
         const isBasicEnergy =
           card.supertype === 'Energy' && (card.subtypes ?? []).includes('Basic');
         const copies = current.deck.filter((id) => CARD_DB[id]?.name === card.name).length;
@@ -693,13 +692,13 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     importDeckCards: (cards) =>
       set((current) => {
-        const valid = cards.filter((id) => id in CARD_DB);
+        const valid = cards.filter(isMainGameCard);
         if (valid.length === 0) return current;
         return { deck: valid, deckHistory: pushHistory(current.deckHistory, current.deck) };
       }),
 
     createDeck: (name, cards) => {
-      const valid = cards.filter((id) => id in CARD_DB);
+      const valid = cards.filter(isMainGameCard);
       if (valid.length === 0) return null;
       const saved: SavedDeck = {
         id: newId(),

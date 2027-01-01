@@ -3,8 +3,16 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   // GitHub Pages serves the site from /<repo>/; the deploy workflow sets BASE_PATH.
-  base: (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.BASE_PATH ?? '/',
+  base:
+    (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env
+      .BASE_PATH ?? '/',
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      // Journey Mode is a page of its own at /journey/. Nothing in the main game links to it.
+      input: { main: 'index.html', journey: 'journey/index.html' },
+    },
+  },
   server: {
     // Quick Cloudflare tunnels (`npx cloudflared tunnel --url http://localhost:5173`) for testing on a phone.
     // The leading dot allows every subdomain, as the tunnel's name changes each run.

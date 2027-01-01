@@ -282,7 +282,7 @@ function spreadCounter(state: GameState, player: PlayerId, source: string, left:
 }
 
 /** "Put N damage counters on your opponent's Pokémon in any way you like": one at a time. */
-const counterSpread =
+export const counterSpread =
   (count: number): Step =>
   ({ state, player, attack }) =>
     spreadCounter(state, player, attack.name, count);
@@ -292,18 +292,18 @@ const counterSpread =
 const counters = (pokemon: PokemonInPlay): number => pokemon.damageCounters;
 const sum = (pokemon: PokemonInPlay[], value: (pokemon: PokemonInPlay) => number): number =>
   pokemon.reduce((total, one) => total + value(one), 0);
-const selfCounters = ({ attacker }: AttackContext): number => attacker.damageCounters;
-const defenderCounters = ({ defender }: AttackContext): number => defender.damageCounters;
+export const selfCounters = ({ attacker }: AttackContext): number => attacker.damageCounters;
+export const defenderCounters = ({ defender }: AttackContext): number => defender.damageCounters;
 const theirCounters = ({ state, opponent }: AttackContext): number =>
   sum(inPlay(state, opponent), counters);
 const own = ({ state, player }: AttackContext): PokemonInPlay[] => inPlay(state, player);
 const ownBench = ({ state, player }: AttackContext): PokemonInPlay[] => state.players[player].bench;
-const theirBench = ({ state, opponent }: AttackContext): PokemonInPlay[] =>
+export const theirBench = ({ state, opponent }: AttackContext): PokemonInPlay[] =>
   state.players[opponent].bench;
 const benchCount = (ctx: AttackContext): number => ownBench(ctx).length;
 const bothBenches = (ctx: AttackContext): number => ownBench(ctx).length + theirBench(ctx).length;
 const benchedHurt = (ctx: AttackContext): boolean => ownBench(ctx).some(hasCounters);
-const defenderHurt = ({ defender }: AttackContext): boolean => defender.damageCounters > 0;
+export const defenderHurt = ({ defender }: AttackContext): boolean => defender.damageCounters > 0;
 const selfHurt = ({ attacker }: AttackContext): boolean => attacker.damageCounters > 0;
 const isEx = (pokemon: PokemonInPlay): boolean => (pokemon.card.tags ?? []).includes('ex');
 const isPokemonV = (pokemon: PokemonInPlay): boolean =>
@@ -731,7 +731,7 @@ function counterTargetBot(state: GameState, choice: PendingChoice, count: number
 // ---- Batch P2: shuffling the opponent's Benched Pokémon into their deck ----
 
 /** Shuffle each of these Benched Pokémon and all attached cards into their owner's deck (unless an effect stops it). */
-function shuffleAway(ctx: AttackContext, pokemon: PokemonInPlay[]): void {
+export function shuffleAway(ctx: AttackContext, pokemon: PokemonInPlay[]): void {
   const { state, opponent, attack } = ctx;
   for (const one of pokemon) {
     if (!touchable(ctx, one)) {

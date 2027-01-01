@@ -3,6 +3,8 @@ import { isBasicPokemon } from '../engine/helpers';
 import type { CardDef } from '../engine/types';
 
 export const DECK_SIZE = 60;
+/** Copies of one name in a deck, Basic Energy aside. */
+export const MAX_COPIES = 4;
 
 /** Why no game can be played with this deck, or null when one can (cards missing from the data don't count). */
 export function deckProblem(deck: readonly string[]): string | null {

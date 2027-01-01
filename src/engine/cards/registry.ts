@@ -52,6 +52,9 @@ import { effects as passiveAbilities } from './passiveAbilities';
 import { effects as otherAbilities } from './otherAbilities';
 import { effects as energyAbilities } from './energyAbilities';
 import { effects as counterAbilities } from './counterAbilities';
+import { effects as sviAttacks } from './sviAttacks';
+import { effects as sviAbilities } from './sviAbilities';
+import { effects as sviTrainers } from './sviTrainers';
 
 /**
  * Card effects live in small files next to this one (`src/engine/cards/<group>.ts`), one per group of similar
@@ -114,6 +117,9 @@ const MODULES: EffectModule[] = [
   otherAbilities,
   energyAbilities,
   counterAbilities,
+  sviAttacks,
+  sviAbilities,
+  sviTrainers,
 ];
 
 function merge<T>(target: Record<string, T>, entries: Record<string, T> | undefined, kind: string) {

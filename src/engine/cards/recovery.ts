@@ -23,7 +23,7 @@ const recoveryValue = (option: ChoiceOption): number => {
   if (card?.supertype === 'Pokemon') return 10 + (card.prizeValue ?? 1);
   return card?.supertype === 'Trainer' ? 5 : 1;
 };
-const takeBest = (_state: GameState, choice: PendingChoice): number[] =>
+export const takeBest = (_state: GameState, choice: PendingChoice): number[] =>
   choice.options
     .map((option, index) => ({ index, value: recoveryValue(option) }))
     .sort((a, b) => b.value - a.value)

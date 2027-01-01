@@ -21,12 +21,12 @@ const basicEnergy = (type?: EnergyType): CardFilter => ({
   subtype: 'Basic',
   ...(type ? { type } : {}),
 });
-const trainer = (subtype: string): CardFilter => ({ supertype: 'Trainer', subtype });
+export const trainer = (subtype: string): CardFilter => ({ supertype: 'Trainer', subtype });
 
 type Options = Parameters<typeof deckSearch>[2];
 
 /** A Trainer that searches the deck once, revealing what it takes (unless `reveal: false`). */
-const search = (
+export const search = (
   options: Options & { reveal?: boolean },
   extra: Partial<TrainerEffect> = {},
 ): TrainerEffect => ({
@@ -47,7 +47,7 @@ const coinSearch = (heads: Options, tails?: Options): TrainerEffect => ({
   },
 });
 
-const oneEach = (...filters: CardFilter[]): Options => ({
+export const oneEach = (...filters: CardFilter[]): Options => ({
   filter: { anyOf: filters },
   max: filters.length,
   destination: 'hand',

@@ -76,6 +76,7 @@ describe('chosen damage', () => {
     expect(chosen.map((key) => key.split('|')[1]).sort()).toEqual([
       'Aqua Split',
       'Aura Sphere',
+      'Aura Sphere',
       'Blizzard',
       'Blizzard Burst',
       "Bug's Cannon",
@@ -96,6 +97,8 @@ describe('chosen damage', () => {
       'Inferno Kick Flurry',
       'Insta-Strike',
       'Jetting Blow',
+      'Lightning Laser',
+      'Linear Attack',
       'Linear Attack',
       'Magical Bullet',
       'Mirage Barrage',
@@ -105,6 +108,7 @@ describe('chosen damage', () => {
       'Quick Dive',
       'Severe Squall',
       'Shadow Bullet',
+      'Skill Dive',
       'Sky Wave',
       'Sonic Peridot',
       'Sonic Ripper',
@@ -117,6 +121,7 @@ describe('chosen damage', () => {
       'Thunderburst Storm',
       'Torrential Pump',
       'Trifrost',
+      'Triple Laser',
       'Twin Shotels',
       'Wide Blast',
     ]);

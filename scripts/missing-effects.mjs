@@ -124,7 +124,9 @@ const GROUPS = [
 
 /** Every effect with no code: { kind, card, id, key, text, group }, one per card name and Ability / attack. */
 export function scanMissing() {
-  const cards = JSON.parse(fs.readFileSync(path.join(root, 'src/cards/cards.json'), 'utf8'));
+  const cards = ['cards.json', 'journey-cards.json'].flatMap((file) =>
+    JSON.parse(fs.readFileSync(path.join(root, 'src/cards', file), 'utf8')),
+  );
   const src = sourceText();
   // A name is "used" when it appears as a string, or (one-word names, which Prettier leaves unquoted) as a key.
   const has = (name) =>

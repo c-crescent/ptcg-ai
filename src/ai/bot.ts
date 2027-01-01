@@ -334,10 +334,16 @@ const BOT_HOLDS_ABILITIES = new Set([
   'Evidence Gathering',
   'Sky Transport',
   'Torrential Whirlpool',
+  // Scarlet & Violet (Journey Mode only, until its bot is built): damage on its own Pokémon, a hand put away, a turn ended.
+  'Strange Behavior',
+  'Psychic Embrace',
+  'Nest Stash',
+  'Dino Cry',
   // Puts counters on the user for a damage boost the bot's attack choice doesn't plan around.
   'Torrential Heart',
   // Move Energy around with no plan for it; Torrid Scales costs a card and Look for Prey needs a choice of card.
   'Bubble Gathering',
+  'Fire Off',
   'Wash Out',
   'Happy Switch',
   'Solar Transfer',

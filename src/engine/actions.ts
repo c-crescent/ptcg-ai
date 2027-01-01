@@ -78,6 +78,7 @@ import {
 import {
   clearBenchStatus,
   clearStatus,
+  keptWhenEvolving,
   isImmobilized,
   removeStatus,
   recoverUnderFestival,
@@ -119,6 +120,7 @@ import type {
   CardDef,
   EnergyType,
   GameState,
+  KoTrigger,
   PendingAttach,
   PendingChoice,
   PlayerId,
@@ -473,6 +475,7 @@ function noteKnockOut(
     {
       player: owner,
       name: pokemon.card.name,
+      ...(pokemon.card.type ? { type: pokemon.card.type } : {}),
       ...(inCheckup ? {} : { turn: state.turnNumber }),
       ...(byDamage ? { byAttack: true } : {}),
     },
@@ -562,7 +565,56 @@ function queueKoTriggers(
       // They stay with the Pokémon's owner until moved: the held cards, not the discard pile.
     }
   }
+  // Exp. Share: a Basic Energy of the Knocked Out Active Pokémon may move to each Benched holder.
+  const basics = pokemon.energyCards.filter(isBasicEnergy);
+  const holders = own.bench.filter((benched) =>
+    workingTools(state, benched).includes('Exp. Share'),
+  );
+  if (active && state.turn !== victimId && basics.length > 0 && holders.length > 0) {
+    (state.koTriggers ??= []).push({
+      kind: 'expShare',
+      player: victimId,
+      cards: basics,
+      holders: holders.map((holder) => holder.instanceId),
+    });
+  }
   return { cardToHand };
+}
+
+/** Exp. Share of the next holder: its player may take one of the Energy out of the discard pile onto it. */
+function beginExpShare(
+  state: GameState,
+  trigger: Extract<KoTrigger, { kind: 'expShare' }>,
+  then: PendingAttach['then'],
+): void {
+  const owner = state.players[trigger.player];
+  const [holder, ...rest] = trigger.holders;
+  // What an earlier holder (or Heavy Baton) took is no longer in the discard pile.
+  const cards: string[] = [];
+  for (const id of trigger.cards) {
+    const at = owner.discard.lastIndexOf(id);
+    if (at < 0) continue;
+    owner.discard.splice(at, 1);
+    cards.push(id);
+  }
+  const slot = owner.bench.findIndex((benched) => benched.instanceId === holder);
+  if (rest.length > 0) (state.koTriggers ??= []).unshift({ ...trigger, holders: rest });
+  if (slot < 0 || cards.length === 0) {
+    owner.discard.push(...cards);
+    return;
+  }
+  state.pendingAttach = {
+    player: trigger.player,
+    source: 'Exp. Share',
+    cards,
+    filter: { supertype: 'Energy', subtype: 'Basic' },
+    count: 'one',
+    leftover: 'discard',
+    used: [],
+    fixedTarget: slot,
+    optional: true,
+    then,
+  };
 }
 
 /** Start the next queued Knock Out Tool effect, if any; true while one is waiting for an answer. */
@@ -590,6 +642,8 @@ function runKoTrigger(state: GameState, attackerId: PlayerId): boolean {
           then,
         }),
       );
+    } else if (trigger.kind === 'expShare') {
+      beginExpShare(state, trigger, then);
     } else {
       state.pendingAttach = {
         player: trigger.player,
@@ -782,6 +836,10 @@ function finishAttach(state: GameState, held: PendingAttach): void {
     log(state, `${held.player} put ${others.length} cards on the bottom of their deck.`);
   }
   state.pendingAttach = null;
+  const next = state.koTriggers?.[0];
+  if (held.source === 'Exp. Share' && next?.kind === 'expShare' && next.player === held.player) {
+    next.cards = others;
+  }
   continueAfter(state, held.then);
 }
 
@@ -1978,6 +2036,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       if (effect) {
         log(next, `${action.player} played ${card.name}.`);
         effect.play(next, action.player, card.name);
+        if (effect.endsTurn) finishTurn(next, action.player);
       } else if (card.effect === 'heal30' && player.active) {
         healDamage(next, player.active, 30);
         log(next, `${action.player} used ${card.name}.`);
@@ -2192,7 +2251,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       pokemon.turnPlayed = next.turnNumber;
       // The new card didn't move to the Active Spot, even if the one under it did.
       pokemon.movedActiveTurn = undefined;
-      clearStatus(pokemon, stadiumName(next) === 'Dizzying Valley');
+      clearStatus(pokemon, keptWhenEvolving(next, action.player));
       darkestImpulse(next, action.player, pokemon);
       offerOnPlayAbility(next, action.player, action.target, 'evolve');
       break;

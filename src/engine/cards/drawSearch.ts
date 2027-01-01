@@ -25,7 +25,7 @@ import type { EffectModule } from './registry';
 // ---- drawing ----
 
 /** "Draw N cards." */
-const draw =
+export const draw =
   (count: number) =>
   ({ state, player, attack }: AttackContext): void => {
     const before = state.players[player].hand.length;
@@ -83,7 +83,7 @@ type SearchOptions = Partial<Omit<PendingSearch, 'player' | 'source' | 'scope' |
 };
 
 /** Begin a search of the attacker's player's deck. */
-const search =
+export const search =
   (options: SearchOptions | ((ctx: AttackContext) => SearchOptions | null)) =>
   (ctx: AttackContext): void => {
     const resolved = typeof options === 'function' ? options(ctx) : options;
@@ -92,11 +92,12 @@ const search =
   };
 
 /** "Search your deck for <cards>, reveal them, and put them into your hand." */
-const toHand = (filter: CardFilter, max: number, reveal = true) =>
+export const toHand = (filter: CardFilter, max: number, reveal = true) =>
   search({ filter, max, destination: 'hand', reveal });
 
 /** "Search your deck for up to N <name> and put them onto your Bench." */
-const toBench = (filter: CardFilter, max: number) => search({ filter, max, destination: 'bench' });
+export const toBench = (filter: CardFilter, max: number) =>
+  search({ filter, max, destination: 'bench' });
 
 /** "Search your deck for a card that evolves from this Pokémon and put it onto this Pokémon to evolve it." */
 const evolveSelf = search(({ attacker }) => ({
@@ -107,7 +108,7 @@ const evolveSelf = search(({ attacker }) => ({
 }));
 
 /** "Search your deck for <Energy> and attach it to this Pokémon." */
-const attachToSelf = (filter: CardFilter, max: number, hook?: string) =>
+export const attachToSelf = (filter: CardFilter, max: number, hook?: string) =>
   search({ filter, max, destination: 'attach', attachTo: 'active', ...(hook ? { hook } : {}) });
 
 /** "... and attach them to your Pokémon in any way you like": the cards are held and placed one by one. */
@@ -238,8 +239,8 @@ const draws: [string, number][] = [
 ];
 
 const findAFriend = toHand(POKEMON, 1);
-const gatherStrength = toHand(BASIC_ENERGY, 2);
-const anyCard = (max: number) => toHand({}, max, false);
+export const gatherStrength = toHand(BASIC_ENERGY, 2);
+export const anyCard = (max: number) => toHand({}, max, false);
 
 export const effects: EffectModule = {
   attacks: {

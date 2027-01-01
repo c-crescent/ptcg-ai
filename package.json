@@ -19,6 +19,7 @@
     "format": "prettier --write .",
     "fetch-cards": "node scripts/fetch-cards.mjs",
     "fetch-card-extras": "node scripts/fetch-card-extras.mjs",
+    "fetch-journey-cards": "node scripts/fetch-journey-cards.mjs",
     "build-cards": "node scripts/build-card-data.mjs",
     "sync": "node scripts/sync-opponent-profiles.mjs"
   },

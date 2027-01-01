@@ -59,6 +59,10 @@ export interface CardDef {
   abilities?: { name: string; effect: string }[];
   /** Rule-box and deck markers: 'ex', 'EX', 'Mega', 'Tera', 'ACE SPEC'. */
   tags?: string[];
+  /** What Journey Mode's packs go by; promos have none. */
+  rarity?: 'Common' | 'Uncommon' | 'Rare' | 'Double Rare';
+  /** Only in Journey Mode: the main game's deck builder and imports leave it out. */
+  journeyOnly?: boolean;
   imageUrl?: string;
 }
 
@@ -277,7 +281,7 @@ export interface PendingAttach {
   benchOnly?: boolean;
   /** Only Pokemon of this type may be chosen (Tail Generator: "your [L] Pokémon"). */
   targetType?: EnergyType;
-  /** Only Future Pokemon (Peak Acceleration) or Tera Pokemon (Prism Charge) may be chosen. */
+  /** Only Future Pokemon (Peak Acceleration), Tera Pokemon (Prism Charge) or Basic Pokemon (Dino Cry) may be chosen. */
   targetRule?: AttachRule;
   /** Only Pokemon of one of these types (X-Boot: "your [P] Pokémon and [M] Pokémon"). */
   targetTypes?: EnergyType[];
@@ -293,7 +297,7 @@ export interface PendingAttach {
 }
 
 /** A restriction on the Pokemon an Energy card may be attached to by an effect. */
-export type AttachRule = 'future' | 'tera';
+export type AttachRule = 'future' | 'tera' | 'basic';
 
 /** What a Tool does when its holder is Knocked Out by damage from an attack; it waits for the attack to finish. */
 export type KoTrigger =
@@ -302,7 +306,12 @@ export type KoTrigger =
   /** Final Chain (Pecharunt): search the deck for a card. */
   | { kind: 'finalChain'; player: PlayerId }
   /** Heavy Baton: these Basic Energy (taken off the Knocked Out Pokemon) can move to the Bench, up to 3. */
-  | { kind: 'baton'; player: PlayerId; cards: string[] };
+  | { kind: 'baton'; player: PlayerId; cards: string[] }
+  /**
+   * Exp. Share: one of these Basic Energy (already in the discard pile) can move to each of these Benched holders
+   * (by `instanceId`), one holder after another.
+   */
+  | { kind: 'expShare'; player: PlayerId; cards: string[]; holders: string[] };
 
 /**
  * An optional effect waiting for a yes / no (an Ability that triggers when a Pokemon is played: "you
@@ -586,6 +595,8 @@ export interface GameState {
     name: string;
     turn?: number;
     byAttack?: boolean;
+    /** Its type (Avenging Knuckle: "your [F] Pokémon"). */
+    type?: EnergyType;
   }>[];
   /** The attacks that were used lately (the last few turns only), for "used X during your last turn" (Chaos Crawler). */
   attackLog?: readonly Readonly<{ player: PlayerId; name: string; turn: number }>[];

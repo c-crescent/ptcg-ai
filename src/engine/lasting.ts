@@ -3,6 +3,7 @@ import { isFuture } from './passives';
 import type {
   Attack,
   DamageSource,
+  EnergyType,
   GameState,
   HandLock,
   PlayerId,
@@ -232,13 +233,15 @@ export function knockedOutByAttackLastTurn(
   state: GameState,
   player: PlayerId,
   prefix = '',
+  type?: EnergyType,
 ): boolean {
   return (state.knockedOutNames ?? []).some(
     (gone) =>
       gone.player === player &&
       gone.byAttack === true &&
       gone.turn === state.turnNumber - 1 &&
-      gone.name.startsWith(prefix),
+      gone.name.startsWith(prefix) &&
+      (type === undefined || gone.type === type),
   );
 }
 

@@ -22,7 +22,7 @@ const isBasicEnergyCard = (id: string) =>
 const named = (name: string) => (id: string) => CARD_DB[id]?.name === name;
 
 /** Energy provided to one Pokémon, of a type when given. */
-const energyIn = (state: GameState, pokemon: PokemonInPlay, type?: EnergyType): number =>
+export const energyIn = (state: GameState, pokemon: PokemonInPlay, type?: EnergyType): number =>
   energyOn(state, pokemon).filter((energy) => type === undefined || isEnergyType(energy, type))
     .length;
 /** Energy provided to all of a player's Pokémon that pass `test`. */
@@ -37,7 +37,7 @@ const energyOnSide = (
     .reduce((sum, pokemon) => sum + energyIn(state, pokemon, type), 0);
 
 type Count = (ctx: AttackContext) => number;
-const onSelf =
+export const onSelf =
   (type?: EnergyType): Count =>
   ({ state, attacker }) =>
     energyIn(state, attacker, type);
@@ -46,7 +46,7 @@ const onYours =
   (type?: EnergyType): Count =>
   ({ state, player }) =>
     energyOnSide(state, player, type);
-const onTheirs: Count = ({ state, opponent }) => energyOnSide(state, opponent);
+export const onTheirs: Count = ({ state, opponent }) => energyOnSide(state, opponent);
 
 const perEach = (per: number, count: Count) => (ctx: AttackContext) => per * count(ctx);
 const morePerEach = (per: number, count: Count) => (ctx: AttackContext) =>
@@ -60,7 +60,7 @@ const hasCard = (test: (id: string) => boolean) => (ctx: AttackContext) =>
   ctx.attacker.energyCards.some(test);
 
 /** "Flip a coin for each <Energy> attached to this Pokémon. This attack does `per` damage for each heads." */
-const flipPerEnergy = (per: number, type?: EnergyType) => (ctx: AttackContext) => {
+export const flipPerEnergy = (per: number, type?: EnergyType) => (ctx: AttackContext) => {
   let heads = 0;
   for (let i = 0; i < energyIn(ctx.state, ctx.attacker, type); i++)
     if (flipCoinLogged(ctx.state) === 'heads') heads += 1;

@@ -84,14 +84,29 @@ function nameKey(name: string): string {
     .trim();
 }
 
-const CARDS_BY_NAME = new Map<string, CardDef[]>();
-for (const card of CARD_LIST) {
-  const key = nameKey(card.name);
-  CARDS_BY_NAME.set(key, [...(CARDS_BY_NAME.get(key) ?? []), card]);
+/** The cards a list may name, by id and by name. */
+interface CardPool {
+  byId: Map<string, CardDef>;
+  byName: Map<string, CardDef[]>;
+}
+
+const pools = new WeakMap<CardDef[], CardPool>();
+
+function poolOf(cards: CardDef[]): CardPool {
+  const known = pools.get(cards);
+  if (known) return known;
+  const pool: CardPool = { byId: new Map(), byName: new Map() };
+  for (const card of cards) {
+    const key = nameKey(card.name);
+    pool.byId.set(card.id, card);
+    pool.byName.set(key, [...(pool.byName.get(key) ?? []), card]);
+  }
+  pools.set(cards, pool);
+  return pool;
 }
 
 /** Everything that matters in play: printings that agree on it are the same card. */
-function playSignature(card: CardDef): string {
+export function playSignature(card: CardDef): string {
   const { supertype, subtypes, hp, type, weakness, resistance, retreat } = card;
   const { attacks, abilities, provides, text } = card;
   return JSON.stringify([
@@ -121,14 +136,14 @@ interface Match {
 const SET_ALIASES: Record<string, string> = { 'PR-SV': 'SVP', PRSV: 'SVP' };
 
 /** The card a name (and printing, when the line gives one) stands for. */
-function findCard(name: string, listedSet?: string, number?: string): Match | null {
+function findCard(pool: CardPool, name: string, listedSet?: string, number?: string): Match | null {
   const set = listedSet && (SET_ALIASES[listedSet] ?? listedSet);
   const key = nameKey(name);
-  const printing = set && number ? CARD_DB[`${set}-${number}`] : undefined;
+  const printing = set && number ? pool.byId.get(`${set}-${number}`) : undefined;
   if (printing && nameKey(printing.name) === key) {
     return { card: printing, substituted: false, guessed: false };
   }
-  const named = CARDS_BY_NAME.get(key);
+  const named = pool.byName.get(key);
   if (!named) {
     // An unknown spelling of a printing that does exist.
     return printing ? { card: printing, substituted: true, guessed: true } : null;
@@ -146,8 +161,12 @@ function findCard(name: string, listedSet?: string, number?: string): Match | nu
 const PRINTING_LINE =
   /^(.+?)\s+([A-Za-z0-9]{2,6}(?:-[A-Za-z]{2,4})?)\s+([A-Za-z]{0,3}\d{1,4}[a-z]?)$/;
 
-/** Parse a standard deck-list string, reporting the cards that had to be substituted or left out. */
-export function readDeckList(text: string): DeckListResult {
+/**
+ * Parse a standard deck-list string, reporting the cards that had to be substituted or left out. Only `cards` are looked
+ * through: the main game's by default, so a Journey-only card is never imported there.
+ */
+export function readDeckList(text: string, cards: CardDef[] = CARD_LIST): DeckListResult {
+  const pool = poolOf(cards);
   const result: DeckListResult = { cards: [], substitutions: [], unmatched: [] };
   for (const rawLine of text.split(/\r\n|\r|\n/)) {
     // Section headers, totals and comments have no quantity in front.
@@ -166,7 +185,8 @@ export function readDeckList(text: string): DeckListResult {
     const number = full?.[3].replace(/^0+(?=\d)/, '');
     // The whole rest of the line is tried last: a name can itself look like it ends in a printing.
     const match =
-      (full && findCard(full[1], full[2].toUpperCase(), number?.toUpperCase())) ?? findCard(rest);
+      (full && findCard(pool, full[1], full[2].toUpperCase(), number?.toUpperCase())) ??
+      findCard(pool, rest);
     if (!match) {
       result.unmatched.push(line);
       continue;

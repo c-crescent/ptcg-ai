@@ -900,3 +900,16 @@ Tests: `src/engine/interactions.test.ts`.
 - **Attacks borrowed** with Memory Helix keep their "you can't use this attack" conditions.
 - **Cleaning Up and Slight Shift** don't touch a Pokémon that is protected from the attack's effects.
 - **Assassin's Return into Mentally Calm:** Crobat ex stays in play with its cards (our reading of the card text).
+
+## Journey Mode: Scarlet & Violet (SVI)
+
+Our readings of the card texts, unless a source is named. No official ruling was looked up for these.
+
+- **Mischievous Lock (Klefki)** against **Midnight Fluttering**: Mischievous Lock wins. A simplification, for two Abilities that
+  would each switch the other off.
+- **Psychic Embrace (Gardevoir ex)** can't be used on a Pokémon that the 2 damage counters would Knock Out, as the card says: one
+  with 20 HP left can't take the Energy.
+- **Poison Sacs** and **Dizzying Valley** keep a Special Condition when the Pokémon evolves or devolves. The others go away as usual.
+- **Exp. Share**: each holder on the Bench may move one Basic Energy from the same Knocked Out Pokémon.
+- **Expert Nurturer** evolves the same Pokémon as Salvatore can.
+- **Katy** ends the turn, also when it is the last thing in the hand.
