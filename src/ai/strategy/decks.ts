@@ -1,4 +1,4 @@
-import { ASC_STRATEGIES } from './asc';
+import { ASC_STRATEGIES, UNTUNED } from './asc';
 import { alakazam } from './alakazam';
 import { basicBox } from './basicBox';
 import { crustle } from './crustle';
@@ -85,6 +85,9 @@ export const hasCustomPlan = (deck: string): boolean => {
     ((strategy.board?.length ?? 0) > 0 || (strategy.attackers?.main.length ?? 0) > 0)
   );
 };
+
+/** True when that plan is tuned too: only then may the site say the deck has its own AI (`UNTUNED` in asc/index.ts). */
+export const hasTunedPlan = (deck: string): boolean => hasCustomPlan(deck) && !UNTUNED.includes(deck);
 
 /**
  * Owner rule: never test with a deck that has no custom AI, on either side. Everything that plays test games calls

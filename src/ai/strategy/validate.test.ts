@@ -2,7 +2,8 @@ import { expect } from 'vitest';
 import { describe, it } from '../../testGroup';
 import { CARD_DB } from '../../cards/data';
 import { ASC_DECKS, OPPONENT_DECKS, botDeck } from '../../opponents';
-import { DECK_STRATEGIES } from './decks';
+import { UNTUNED } from './asc';
+import { DECK_STRATEGIES, hasCustomPlan, hasTunedPlan } from './decks';
 import { GENERAL_STRATEGY } from './general';
 import type { DeckStrategy } from './types';
 import { deckProblems, generalProblems } from './validate';
@@ -21,6 +22,16 @@ describe('the strategies written so far', () => {
     for (const strategy of DECK_STRATEGIES) {
       expect(deckProblems(strategy, namesIn(strategy.deck))).toEqual([]);
     }
+  });
+});
+
+describe('the "Custom AI" badge', () => {
+  it('is left off exactly the decks listed as untuned, which are all real ones', () => {
+    for (const deck of UNTUNED) {
+      expect(hasCustomPlan(deck), deck).toBe(true);
+      expect(hasTunedPlan(deck), deck).toBe(false);
+    }
+    expect(hasTunedPlan('Mega Lucario')).toBe(true);
   });
 });
 

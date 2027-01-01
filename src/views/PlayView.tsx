@@ -5,7 +5,7 @@ import { deckProblem } from '../cards/deckRules';
 import { decksOf } from '../opponents/formats';
 import { useFormatStore } from '../store/formatStore';
 import { TRAINED } from '../ai/pilot/lead';
-import { hasCustomPlan } from '../ai/strategy/decks';
+import { hasTunedPlan } from '../ai/strategy/decks';
 import { UnfinishedGame } from '../ui/UnfinishedGame';
 import { FormatSwitch } from '../ui/FormatSwitch';
 import { CloseButton } from '../ui/CloseButton';
@@ -15,16 +15,16 @@ import { useNarrow } from '../ui/usePortrait';
 /** Which decks the left column offers the player: their saved ones, or the bot decks. */
 type DeckTab = 'mine' | 'bot';
 
-/** How the bot plays a deck, for its label; none for a deck it plays with the general strategy alone. */
+/** How the bot plays a deck, for its label; none for a deck without a tuned plan of its own. */
 const AI_LABELS = {
   advanced: {
     text: 'Advanced AI',
     title: 'The bot has learned this deck by playing thousands of games',
   },
-  custom: { text: 'Custom AI', title: 'The bot has a game plan written for this deck' },
+  custom: { text: 'Custom AI', title: 'The bot has a tuned game plan for this deck' },
 };
 const aiOf = (deck: string): keyof typeof AI_LABELS | undefined =>
-  Object.hasOwn(TRAINED, deck) ? 'advanced' : hasCustomPlan(deck) ? 'custom' : undefined;
+  Object.hasOwn(TRAINED, deck) ? 'advanced' : hasTunedPlan(deck) ? 'custom' : undefined;
 
 /** A selectable deck in one of the lists, with a button that shows its deck list. */
 function DeckTile({
@@ -104,7 +104,7 @@ export function PlayView() {
   /** The opponent list: decks with their own AI first, each group still by name. */
   const opponents = useMemo(
     () =>
-      [...botDecks].sort((a, b) => Number(hasCustomPlan(b.name)) - Number(hasCustomPlan(a.name))),
+      [...botDecks].sort((a, b) => Number(hasTunedPlan(b.name)) - Number(hasTunedPlan(a.name))),
     [botDecks],
   );
 

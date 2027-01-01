@@ -9,6 +9,9 @@ deck, with what they share in `common.ts`.
 decks. Such batches say nothing about win rates beyond hints: Gardevoir and Joltik Box lost the most, and Mega Absol Box lost all 6
 games against Raging Bolt Ogerpon.
 
+The site shows no "Custom AI" badge for a deck that isn't tuned (owner, 2027-01-01: it would be dishonest). `UNTUNED` in
+`src/ai/strategy/asc/index.ts` lists them: delete a deck's line once it is tuned.
+
 ## How each deck plays
 
 | Deck | Plan |

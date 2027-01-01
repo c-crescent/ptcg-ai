@@ -4,7 +4,7 @@ import { deckProblem } from '../cards/deckRules';
 import { SETTLED_DECKS, ASC_DECKS, type OpponentDeck } from '../opponents';
 import { formatOf, type Format } from '../opponents/formats';
 import { useFormatStore } from '../store/formatStore';
-import { hasCustomPlan } from '../ai/strategy/decks';
+import { hasCustomPlan, hasTunedPlan } from '../ai/strategy/decks';
 import {
   MATCH_CLOCK, SWISS_EVENTS, bestOfIn, champion, currentRound, deckBeside, displayName, isSwissRound, playerMatch, roundName, standing,
   type BestOf, type Match, type Tournament,
@@ -221,6 +221,8 @@ export function TournamentView() {
   const started = useGameStore((s) => isNextGame(t, s.unfinished.match?.decks.match));
   const cardFormat = useFormatStore((s) => s.format);
   const pool = POOLS[cardFormat];
+  /** Whether the field may be called decks with their own AI (owner, 2027-01-01: not before they are tuned). */
+  const tuned = pool.every((deck) => hasTunedPlan(deck.name));
   // (ASC is played with its ten decks only, by the player too.)
   const choices = useMemo(
     () => [
@@ -329,13 +331,13 @@ export function TournamentView() {
             {event ? (
               <>
                 {event.players > pool.length
-                  ? 'Every bot deck with its own AI is in the field at least once.'
-                  : 'The other players all bring different bot decks, each with its own AI.'}
+                  ? `Every bot deck${tuned ? ' with its own AI' : ''} is in the field at least once.`
+                  : `The other players all bring different bot decks${tuned ? ', each with its own AI' : ''}.`}
                 {event.cut > 0 && ` The top ${event.cut} play a best-of-3 knockout${clock ? `, ${MATCH_CLOCK[3] / 60_000} minutes per match` : ''}.`}
                 {clock && ' Your clock runs only while you have a decision to make. At zero you lose the match.'}
               </>
             ) : (
-              'Seven other decks are drawn at random from the decks with their own AI.'
+              `Seven other decks are drawn at random from the ${tuned ? 'decks with their own AI' : 'bot decks'}.`
             )}
           </p>
           <button type="button" className={button} disabled={!chosen || problem !== null} onClick={() => {

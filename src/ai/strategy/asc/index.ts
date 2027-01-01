@@ -23,3 +23,20 @@ export const ASC_STRATEGIES: DeckStrategy[] = [
   nsZoroark,
   ragingBoltOgerpon,
 ];
+
+/**
+ * The ASC decks whose bot isn't tuned yet: the site doesn't call them "Custom AI" (owner, 2027-01-01). Once a deck is tuned,
+ * delete its line here and it gets the badge.
+ */
+export const UNTUNED: string[] = [
+  'Charizard Pidgeot',
+  'Dragapult Dusknoir',
+  'Froslass Munkidori',
+  'Gardevoir',
+  'Gholdengo Lunatone',
+  'Grimmsnarl Froslass',
+  'Joltik Box',
+  'Mega Absol Box',
+  "N's Zoroark",
+  'Raging Bolt Ogerpon',
+];
