@@ -110,8 +110,9 @@ describe('the save', () => {
     });
   });
   it('reads a save from before the rivals came', () => {
-    const old = { ...newSave(), rivals: undefined, results: undefined };
-    expect(parseSave(old)).toEqual(newSave());
+    const save = newSave();
+    const old = { ...save, rivals: undefined, results: undefined };
+    expect(parseSave(old)).toEqual(save);
   });
 });
 
