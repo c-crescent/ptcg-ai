@@ -5,7 +5,8 @@ ten lists (players 0548, 1084, 0723, 2150, 1374, 1062, 2095, 0684, 2343 and 1941
 player uses one of the ten too, with no deck building. Lists: `src/opponents/decks/asc/`. Plans: `src/ai/strategy/asc/`, one file per
 deck, with what they share in `common.ts`.
 
-**The plans are not tuned.** They were written from the lists and fixed by reading games in batches of 4 to 6, always between two ASC
+**The plans are not tuned**, except Gholdengo Lunatone's ([its notes](gholdengo-lunatone.md)). Each deck is to get a self-taught pilot, trained
+against the other nine only (owner, 2027-01-01): [how](pilot-new-deck.md#an-asc-deck-start-here). They were written from the lists and fixed by reading games in batches of 4 to 6, always between two ASC
 decks. Such batches say nothing about win rates beyond hints: Gardevoir and Joltik Box lost the most, and Mega Absol Box lost all 6
 games against Raging Bolt Ogerpon.
 
@@ -20,7 +21,7 @@ The site shows no "Custom AI" badge for a deck that isn't tuned (owner, 2027-01-
 | Gardevoir | Psychic Energy goes to the discard pile, Psychic Embrace puts it on whoever takes the Knock Out; Frillish leads |
 | Grimmsnarl Froslass | Punk Up loads Marnie's Grimmsnarl ex; Froslass and Munkidori add the counters |
 | N's Zoroark | Trade draws, Night Joker copies |
-| Gholdengo Lunatone | Make It Rain with as much Energy as the Knock Out needs and no more |
+| Gholdengo Lunatone | Solrock and Lunatone first, then Make It Rain with as much Energy as the Knock Out needs and no more |
 | Froslass Munkidori | Munkidori attacks and moves counters; Mega Froslass ex second |
 | Mega Absol Box | Mega Absol ex first, Energy Switch only onto it; Munkidori while no Absol is in play |
 | Raging Bolt Ogerpon | Teal Dance and Professor Sada's Vitality, then Bellowing Thunder |

@@ -74,6 +74,8 @@ import {
   stepAside,
 } from './handAttack';
 import { oneShotNext, savedByHealing, threatNextTurn, threatTo } from './threat';
+import { burnsFuel, keepFuel } from './fuel';
+import { coinPivot } from './coinPivot';
 import { beforeTheEnd, scoopChoice, tryChoice, tryForPrizes } from './tryPlays';
 import { betterHome, idleEnergy, plainAttachment } from './idleEnergy';
 import { reachPay, reachPicks, searchReaches } from './searchReach';
@@ -3575,6 +3577,7 @@ function nextAbility(
         (!onlyActive || worksOnlyActive(ability)) &&
         mayUseAbility(state, me, rulesFor(plan), pokemon!) &&
         !drawsTooDeep(state, me, ability) &&
+        !burnsFuel(state, me, ability.name) &&
         !(
           gated &&
           abilityUnavailableReason(state, me, target, index) === null &&
@@ -4368,6 +4371,8 @@ export function greedyAction(state: GameState, me: PlayerId): Action {
       (held) => pickAction(held, me),
     ),
   );
+  const held = keepFuel(state, me, action, (kept) => pickAction(kept, me));
+  if (held !== action) return because('instead: the Energy stays in hand for the Knock Out (keepFuel)', held);
   const fed = feedActive(state, me, action);
   if (fed) return because('instead: the Grass that gives the Active its attack (feedActive)', fed);
   if (action.type === 'Attack' || action.type === 'EndTurn') {
@@ -4764,6 +4769,8 @@ function pickAction(state: GameState, me: PlayerId): Action {
     if (free) return because('a free find or evolution before the boost (freeBeforeBoost)', free);
     const charge = chargeFirst(state, me, toKnockOut);
     if (charge) return charge;
+    const swap = coinPivot(state, me);
+    if (swap) return because('Coin Bonus from two Actives (coinPivot)', swap);
     return because('Knock Out line (lineMove)', beforeLeaving(state, me, toKnockOut));
   }
   const hit = over || routed ? null : hitLine(state, me);
@@ -4960,6 +4967,9 @@ function pickAction(state: GameState, me: PlayerId): Action {
   // the searches still to play; the one before the attack leaves that out.
   const surf = surferBeforeErrand(state, me);
   if (surf) return because('Surfer while the hand is small, then Run Errand (surferBeforeErrand)', surf);
+  // (Not with the draw about to be shuffled away.)
+  const toOther = shuffleToCome(state, me, plan) || handToGo(state, me, plan) ? null : coinPivot(state, me);
+  if (toOther) return because('Coin Bonus from two Actives (coinPivot)', toOther);
   const ability = nextAbility(state, me, plan);
   // A board piece goes down before Trade draws: the Knock Out lines its discard is judged by then see it there
   // (zry-s0 game 15, turn 4: N's Zekrom still in hand, so no line, and Trade threw away the Energy's Janine).

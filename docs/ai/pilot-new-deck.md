@@ -20,6 +20,42 @@ old bot's on up to 12 guesses at the hidden cards, and overrules the old bot onl
 - Batches take all 4 cores: get the owner's go-ahead for the deck, and don't run two at once on one machine.
 - Ideas dropped on the way go in the "What was tried" table of `pilot.md`, with a `Kept` column.
 
+## An ASC deck: start here
+
+The ASC format's ten decks (`asc-decks.md`) go through the same steps with one script. Gholdengo Lunatone was the first and is the benchmark:
+its games, seeds and results by opponent are in `gholdengo-lunatone.md`. Compare your deck with it on the same numbers.
+
+1. **Pull `main`**, and `npm ci` in a fresh session.
+2. **Fix the plan first.** The pilot learns from the plan's games and keeps most of its moves. Ask whether the owner gave a game plan for
+   the deck, write it into `docs/ai/<deck>.md`, and compare the deck's plan file with it. Then read 4 to 8 games:
+   `PAR_DECK="$D" PAR_OPP="Raging Bolt Ogerpon" node scripts/tune-par.mjs 4 7100 4 <label>` writes each as text to `.tune/<label>-<n>.txt`,
+   and `node scripts/card-uses.mjs <label>` lists what every card was used on. Read games against two or three different opponents.
+   Fix what is clearly silly, then compare old and new on seed 640000, 468 games each
+   (about 2½ minutes), with `pilot-compare.py`. Small steps of this kind are often level; keep those that follow the owner's plan.
+3. **Commit and push the plan.** Don't change the plan, the shared bot or the deck list after that: the net is tied to them.
+   If a change alters how *other* decks play, tell the coordinator before pushing: other threads are measuring against those decks.
+4. **Train and test**, all in one:
+
+   ```bash
+   nohup node scripts/pilot-build.mjs "$D" <prefix> > /dev/null 2>&1 &      # follow .tune/pilot/<prefix>.log
+   ```
+
+   It plays steps 1 to 7 below, keeps what is there when it is started again, and stops with the reason when the net is no better than the
+   old bot or the quick test gains less than 3 points. `to=quick` stops before the final test. In a cloud session, stay in the turn while it
+   runs: what is left running after your reply is stopped.
+5. **Ship it** (below), write the results down, push.
+
+What differs from the steps below:
+
+- **Opponents are the other nine ASC decks only**, never a Delta Reign deck. The scripts see to it (`opponentsOf`).
+- **468 games a batch**, 52 an opponent: every opponent equally often, from both seats, going first and second.
+- **A pilot is one file.** `src/ai/pilot/asc/<Deck> (New).json` puts the deck on trial: its list, plan and place in the Play menu follow
+  from the name (`ascNets.ts`), with no list to edit, so ten threads don't collide. `<Deck>.json` makes it the deck's own bot.
+  To settle a trial the owner picked, rename the file. To drop it, delete the file.
+- **The badge:** a deck shows none until it is really tuned (owner: anything else is dishonest). Delete the deck's line from `UNTUNED` in
+  `src/ai/strategy/asc/index.ts` in the commit that ships its tuned bot, and not before.
+- Notes go in the deck's own `docs/ai/<deck>.md`, not in `pilot.md`.
+
 ## Choosing the deck
 
 Prefer decks low in `tournament-standings.md` whose turns hold many choices: Mega Lucario, Mega Rayquaza. Look out for:
@@ -132,7 +168,8 @@ batches. A single matchup has 27 games: too few to conclude from.
 
 About 1½ to 2 hours a deck as above. Not built yet, most useful first:
 
-1. **One script for steps 1 to 7** that stops when step 4 or 5 fails.
+1. **One script for steps 1 to 7** that stops when step 4 or 5 fails: built, `scripts/pilot-build.mjs "<Deck>" <prefix>`. For a Delta Reign
+   deck it stops before step 6, which is by hand.
 2. **Several cloud sessions at once**, one deck each (only when the owner asks: they share the usage). Each commits its own net and files.
 3. **Record both players** in step 1: a game teaches only the subject's deck now (`playPilot` in `src/ai/tune/pilotGames.ts`). About half the old bot's games
    over many decks.
@@ -154,4 +191,5 @@ cards, so it would need another reader.
 | `src/ai/pilot/pilot.ts` | Plays a chosen line move by move |
 | `src/ai/pilot/lead.ts` | Where it joins the bot: decks (`TRAINED`), settings, time limit |
 | `src/ai/tune/pilotGames.ts` | The training games, with every option explained (`PlayOptions`) |
-| `scripts/pilot-*` | Play, fit, pack, compare |
+| `src/ai/pilot/ascNets.ts` | The ASC decks' nets, found by their file names |
+| `scripts/pilot-*` | Play, fit, pack, compare; `pilot-build.mjs` does all the steps |

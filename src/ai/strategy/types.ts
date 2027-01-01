@@ -173,6 +173,11 @@ export type Condition =
   | { energyOn: CardSelector; of?: Side; type?: EnergyType; min?: number; max?: number }
   /** Damage on such a Pokemon in play, in HP. */
   | { damageOn: CardSelector; of?: Side; min?: number; max?: number }
+  /**
+   * What healing 30 from every Pokemon in play is worth (Picnic Basket): damage counters it takes off ours less those off
+   * theirs, and 5 more when one of ours then lives through their next attack.
+   */
+  | { healAllWorth: Range }
   /** The bot has an attack, usable now, that Knocks Out one of these. */
   | { canKnockOut: 'active' | 'bench' | 'any' }
   /** Boss's Orders would take 2 or more Prizes, or the game, with the attack ready now (see `gustTarget`). */
@@ -836,6 +841,8 @@ export interface DeckStrategy {
    * their own there.
    */
   tries?: string[];
+  /** The attack that throws Basic Energy from the hand for its damage (Make It Rain): see `fuel.ts`. */
+  fuelAttack?: string;
   /** Groups of the deck's cards by job, named as the instructions name them ("mainAttacker", "draw engine"). */
   roles?: Record<string, CardName[]>;
   lines?: Line[];

@@ -165,6 +165,7 @@ export const SUPPORTED = [
   'gustWouldKnockOut',
   'stadiumOwner',
   'damageOn',
+  'healAllWorth',
   'canAttack',
   'hitsFor',
   'salvatoreAttacksWith',
@@ -465,6 +466,19 @@ export function holds(
         matches(plan, when.damageOn, pokemon.card.id) &&
         within(pokemon.damageCounters * 10, { min: when.min ?? 10, max: when.max }),
     );
+  }
+  if ('healAllWorth' in when) {
+    const healed = (side: GameState['players'][PlayerId]) =>
+      [side.active, ...side.bench].reduce((sum, p) => sum + Math.min(3, p?.damageCounters ?? 0), 0);
+    const { active, bench } = state.players[me];
+    const saves = [active, ...bench].some((p) => {
+      if (!p?.damageCounters) return false;
+      const threat = threatTo(state, me, p);
+      const hp = remainingHp(p, state);
+      return threat >= hp && threat < hp + 10 * Math.min(3, p.damageCounters);
+    });
+    const worth = healed(state.players[me]) - healed(state.players[other(me)]) + (saves ? 5 : 0);
+    return within(worth, when.healAllWorth);
   }
   if ('stadiumOwner' in when) {
     const owner = state.stadium ? state.stadiumOwner : null;

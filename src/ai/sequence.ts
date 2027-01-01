@@ -24,7 +24,8 @@ import { canFetch, searchBreadth, stacksDeck } from './canFetch';
 
 /** "Once during your turn, if this Pokémon is in the Active Spot, you may use this Ability": moving it loses it. */
 export const worksOnlyActive = (ability: { effect: string }): boolean =>
-  /if this Pok[eé]mon is in the Active Spot, you may/i.test(ability.effect) &&
+  // (Or draws less off it: Coin Bonus.)
+  /if this Pok[eé]mon is in the Active Spot, (you may|draw 1 more)/i.test(ability.effect) &&
   // (Moving itself out of the way is what Teleporter is for.)
   !/shuffle it and all attached cards into your deck/i.test(ability.effect);
 

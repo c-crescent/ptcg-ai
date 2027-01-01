@@ -145,7 +145,15 @@ function coinPicks(
     counts.find((n) => damageWith(n) * factor >= left) ??
     counts.find((n) => damageWith(n) * factor * 2 >= left) ??
     Math.max(1, options.length - 2);
-  return counts.slice(0, Math.min(count, options.length));
+  // (Metal Energy last: it pays for the attack, and the deck has few.)
+  const metal = (index: number) => {
+    const option = options[index];
+    return option.kind === 'hand' && isBasicEnergyOfType(option.cardId, 'Metal') ? 1 : 0;
+  };
+  return options
+    .map((_, index) => index)
+    .sort((a, b) => metal(a) - metal(b) || a - b)
+    .slice(0, Math.min(count, options.length));
 }
 export const effects: EffectModule = {
   attacks: {

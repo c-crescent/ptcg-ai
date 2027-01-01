@@ -1,0 +1,105 @@
+import { expect } from 'vitest';
+import { BOT_CARDS, CARD_DB } from '../cards/data';
+import { applyAction } from '../engine/actions';
+import {
+  advanceTo,
+  mainState,
+  makeMon,
+  withActive,
+  withBench,
+  withHand,
+} from '../engine/testUtils';
+import type { GameState, PokemonInPlay } from '../engine/types';
+import { botDeck } from '../opponents';
+import { describe, it } from '../testGroup';
+import { actingPlayer, chooseAction } from './bot';
+import { coinPivot } from './coinPivot';
+import { holds } from './conditions';
+import { burnsFuel, keepFuel } from './fuel';
+import { strategyFor } from './strategy/decks';
+
+/** Gholdengo Lunatone's own rules (docs/ai/gholdengo-lunatone.md). */
+
+const DECK = 'Gholdengo Lunatone';
+const named = (name: string) => BOT_CARDS.find((card) => card.name === name)!.id;
+const mon = (name: string, overrides: Partial<PokemonInPlay> = {}) =>
+  makeMon(CARD_DB[named(name)], { turnPlayed: 0, ...overrides });
+const METAL = { energyCards: [named('Metal Energy')] };
+const fighting = (count: number) => Array<string>(count).fill('Fighting Energy');
+
+function game(active: PokemonInPlay, bench: PokemonInPlay[], hand: string[], foe: PokemonInPlay) {
+  let state = structuredClone(advanceTo(mainState('bot'), 5));
+  while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
+  state.deckNames = { bot: DECK, player: 'Raging Bolt Ogerpon' };
+  state = withActive(state, 'bot', active);
+  state = withBench(state, 'bot', bench);
+  state = withHand(state, 'bot', hand.map(named));
+  state = withActive(state, 'player', foe);
+  state = withBench(state, 'player', [mon('Hoothoot')]);
+  state.players.bot.deck = botDeck(DECK)!.cards.slice(0, 30);
+  return state;
+}
+
+const coin = (overrides: Partial<PokemonInPlay> = {}) =>
+  mon('Gholdengo ex', { ...METAL, ...overrides });
+const balloon = { tools: [named('Air Balloon')] };
+
+describe('Coin Bonus from two Actives', () => {
+  it('draws 4 cards: 2 in front, a free retreat, 2 in front again', () => {
+    const state = game(coin(balloon), [coin()], [], mon('Raging Bolt ex'));
+    let now: GameState = state;
+    for (let guard = 0; guard < 4; guard += 1) {
+      const action = chooseAction(now, actingPlayer(now));
+      if (action.type === 'Attack' || action.type === 'EndTurn') break;
+      now = applyAction(now, action);
+    }
+    expect(state.players.bot.deck.length - now.players.bot.deck.length).toBe(4);
+  });
+
+  it('stays when the retreat costs Energy, or the other one could not attack', () => {
+    expect(coinPivot(game(coin(), [coin()], [], mon('Raging Bolt ex')), 'bot')).toBeNull();
+    const bare = game(coin(balloon), [mon('Gholdengo ex')], [], mon('Raging Bolt ex'));
+    expect(coinPivot(bare, 'bot')).toBeNull();
+  });
+});
+
+describe('fuel for Make It Rain', () => {
+  // Raging Bolt ex has 240 HP: 5 Energy.
+  const board = (count: number) =>
+    game(coin(), [mon('Solrock'), mon('Lunatone')], fighting(count), mon('Raging Bolt ex'));
+
+  it("isn't thrown away with Lunar Cycle when the Knock Out needs it", () => {
+    expect(burnsFuel(board(5), 'bot', 'Lunar Cycle')).toBe(true);
+    expect(burnsFuel(board(6), 'bot', 'Lunar Cycle')).toBe(false);
+    expect(burnsFuel(board(3), 'bot', 'Lunar Cycle')).toBe(false);
+  });
+
+  it("isn't attached either", () => {
+    const onSolrock = {
+      type: 'AttachEnergy',
+      player: 'bot',
+      cardId: named('Fighting Energy'),
+      target: 0,
+    } as const;
+    const end = { type: 'EndTurn', player: 'bot' } as const;
+    expect(keepFuel(board(5), 'bot', onSolrock, () => end)).not.toBe(onSolrock);
+    expect(keepFuel(board(6), 'bot', onSolrock, () => end)).toBe(onSolrock);
+  });
+});
+
+describe('Picnic Basket', () => {
+  const worth = (mine: number[], theirs: number) => {
+    const state = game(
+      coin({ damageCounters: mine[0] }),
+      mine.slice(1).map((n) => mon('Solrock', { damageCounters: n })),
+      [],
+      mon('Raging Bolt ex', { damageCounters: theirs }),
+    );
+    return (min: number) =>
+      holds(state, 'bot', strategyFor(DECK)!, { healAllWorth: { min, max: min } });
+  };
+  it('counts what it heals on both sides', () => {
+    expect(worth([3, 5, 1], 0)(7)).toBe(true);
+    expect(worth([3, 5, 1], 9)(4)).toBe(true);
+  });
+});
