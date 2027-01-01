@@ -355,6 +355,8 @@ export function crispinStep(state: GameState, me: PlayerId): Action | null {
     return picks.includes(-1) ? null : { ...pick, picks };
   }
   if (attach?.type !== 'ResolveAttach') return null;
+  // (The line may bench the Pokémon first, when Crispin wasn't played for it: it isn't there to attach to.)
+  if (attach.target !== 'active' && !side.bench[attach.target]) return null;
   const wanted = asked && after(asked, pick)?.pendingAttach?.cards[attach.card];
   const card = pendingAttach!.cards.indexOf(wanted ?? '');
   return card < 0 ? null : { ...attach, card };

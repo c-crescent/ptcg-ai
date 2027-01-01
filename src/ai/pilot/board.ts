@@ -13,6 +13,8 @@ export interface Vocabulary {
   own: string[];
   foes: string[];
   stadiums: string[];
+  /** My deck's cards by id, where the pool has other cards of the same names (ASC decks). */
+  ids?: string[];
 }
 
 const ENERGY = [
@@ -32,8 +34,10 @@ const HP_STEPS = [30, 60, 90, 130, 200, 260];
 const typesOf = (cost: readonly string[]) => cost as Parameters<typeof shortfall>[1];
 
 /** The hardest attack each of these names can evolve into (its own counts too). */
-function goals(names: string[]): Map<string, ReturnType<typeof typesOf>> {
-  const cards = Object.values(CARD_DB).filter((card) => names.includes(card.name));
+function goals(names: string[], ids?: string[]): Map<string, ReturnType<typeof typesOf>> {
+  const cards = ids
+    ? ids.map((id) => CARD_DB[id])
+    : Object.values(CARD_DB).filter((card) => names.includes(card.name));
   const out = new Map<string, ReturnType<typeof typesOf>>();
   for (const name of names) {
     const line = new Set([name]);
@@ -80,7 +84,7 @@ export class Reader {
     vocabulary.own.forEach((name, i) => this.own.set(name, i));
     vocabulary.foes.forEach((name, i) => this.foes.set(name, i));
     vocabulary.stadiums.forEach((name, i) => this.stadiums.set(name, i));
-    this.goals = goals(vocabulary.own);
+    this.goals = goals(vocabulary.own, vocabulary.ids);
     const own = vocabulary.own.length;
     const foes = vocabulary.foes.length;
     let at = 0;

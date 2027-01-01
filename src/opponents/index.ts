@@ -1,5 +1,6 @@
 import { BOT_CARDS } from '../cards/data';
 import { readDeckList } from '../cards/decklist';
+import { ASC_TRIALS } from '../ai/pilot/ascNets';
 import { isTrial } from '../ai/strategy/decks';
 import type { CardDef } from '../engine/types';
 import aiProfilesJson from './ai-profiles.json';
@@ -81,8 +82,19 @@ const importDecks = (files: Record<string, string>, cards?: CardDef[]): Opponent
 /** The bot decks of the Delta Reign format. */
 export const OPPONENT_DECKS: OpponentDeck[] = importDecks(deckFiles);
 
-/** The bot decks of the ASC format. No name may also be a Delta Reign deck's: a deck's name finds its plan and its format. */
-export const ASC_DECKS: OpponentDeck[] = importDecks(ascDeckFiles, BOT_CARDS);
+/** The ASC format's ten decks. */
+export const SETTLED_ASC_DECKS: OpponentDeck[] = importDecks(ascDeckFiles, BOT_CARDS);
+
+/**
+ * The bot decks of the ASC format: the ten, and the copies that try out a pilot (pilot/ascNets.ts). No name may also be a
+ * Delta Reign deck's: a deck's name finds its plan and its format.
+ */
+export const ASC_DECKS: OpponentDeck[] = [
+  ...SETTLED_ASC_DECKS,
+  ...Object.entries(ASC_TRIALS).flatMap(([name, of]) =>
+    SETTLED_ASC_DECKS.filter((deck) => deck.name === of).map((deck) => ({ ...deck, id: name, name })),
+  ),
+].sort((a, b) => a.name.localeCompare(b.name));
 
 /** The bot deck of this name, in either format. */
 export const botDeck = (name: string): OpponentDeck | undefined =>

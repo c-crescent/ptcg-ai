@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 import { describe, it } from '../testGroup';
 import { ASC_ONLY_CARDS, BOT_CARDS, CARD_DB, CARD_LIST, isMainGameCard } from './data';
 import { deckListText, parseDeckList, readDeckList } from './decklist';
-import { ASC_DECKS, OPPONENT_DECKS } from '../opponents';
+import { ASC_DECKS, OPPONENT_DECKS, SETTLED_ASC_DECKS } from '../opponents';
 import { eachRow } from '../eachRow';
 
 const names = (text: string) => parseDeckList(text).map((id) => CARD_DB[id].name);
@@ -93,8 +93,8 @@ describe('deck list import', () => {
     ));
 
   it('imports the ten ASC decks card for card, and keeps their own cards out of the main game', () => {
-    expect(ASC_DECKS).toHaveLength(10);
-    for (const { name, deckList, cards } of ASC_DECKS) {
+    expect(SETTLED_ASC_DECKS).toHaveLength(10);
+    for (const { name, deckList, cards } of SETTLED_ASC_DECKS) {
       const result = readDeckList(deckList, BOT_CARDS);
       expect(result.unmatched, name).toEqual([]);
       expect(result.substitutions.filter((one) => one.guessed), name).toEqual([]);

@@ -1,3 +1,4 @@
+import { ASC_TRIALS } from '../../pilot/ascNets';
 import type { DeckStrategy } from '../types';
 import { charizardPidgeot } from './charizardPidgeot';
 import { dragapultDusknoir } from './dragapultDusknoir';
@@ -10,8 +11,7 @@ import { megaAbsolBox } from './megaAbsolBox';
 import { nsZoroark } from './nsZoroark';
 import { ragingBoltOgerpon } from './ragingBoltOgerpon';
 
-/** The plans of the ASC format's ten decks (`src/opponents/decks/asc/`). */
-export const ASC_STRATEGIES: DeckStrategy[] = [
+const PLANS: DeckStrategy[] = [
   charizardPidgeot,
   dragapultDusknoir,
   froslassMunkidori,
@@ -39,4 +39,14 @@ export const UNTUNED: string[] = [
   'Mega Absol Box',
   "N's Zoroark",
   'Raging Bolt Ogerpon',
+];
+
+/** The plans of the ASC format's ten decks (`src/opponents/decks/asc/`), and of their copies with a pilot on trial. */
+export const ASC_STRATEGIES: DeckStrategy[] = [
+  ...PLANS,
+  ...PLANS.flatMap((plan) =>
+    Object.keys(ASC_TRIALS)
+      .filter((name) => ASC_TRIALS[name] === plan.deck)
+      .map((name) => ({ ...plan, deck: name, trialOf: plan.deck })),
+  ),
 ];

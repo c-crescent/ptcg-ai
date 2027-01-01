@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { deckProblem } from '../cards/deckRules';
-import { SETTLED_DECKS, ASC_DECKS, type OpponentDeck } from '../opponents';
+import { SETTLED_DECKS, SETTLED_ASC_DECKS, type OpponentDeck } from '../opponents';
 import { formatOf, type Format } from '../opponents/formats';
 import { useFormatStore } from '../store/formatStore';
 import { hasCustomPlan, hasTunedPlan } from '../ai/strategy/decks';
@@ -19,7 +19,7 @@ import { MyMatches, Pairings, PlayerName, Standings, roundProgress, swissEnding,
 /** The opponents in every tournament: only decks with a game plan of their own (owner, 2026-12-24), none on trial (2026-12-31). */
 const poolOf = (decks: OpponentDeck[]) =>
   decks.filter((deck) => hasCustomPlan(deck.name)).map((deck) => ({ name: deck.name, cards: deck.cards }));
-const POOLS: Record<Format, ReturnType<typeof poolOf>> = { 'delta-reign': poolOf(SETTLED_DECKS), asc: poolOf(ASC_DECKS) };
+const POOLS: Record<Format, ReturnType<typeof poolOf>> = { 'delta-reign': poolOf(SETTLED_DECKS), asc: poolOf(SETTLED_ASC_DECKS) };
 
 /** The knockout's rounds with their number in the event; a round not reached yet has empty places. */
 const knockout = (t: Tournament): { round: number; slots: (Match | null)[] }[] =>
@@ -229,7 +229,7 @@ export function TournamentView() {
       ...(cardFormat === 'asc' ? [] : [...savedDecks])
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((d) => ({ key: `s:${d.id}`, name: d.name, cards: d.cards, group: 'My decks' })),
-      ...(cardFormat === 'asc' ? ASC_DECKS : SETTLED_DECKS).map((d) => ({ key: `b:${d.id}`, name: d.name, cards: d.cards, group: 'Bot decks' })),
+      ...(cardFormat === 'asc' ? SETTLED_ASC_DECKS : SETTLED_DECKS).map((d) => ({ key: `b:${d.id}`, name: d.name, cards: d.cards, group: 'Bot decks' })),
     ],
     [savedDecks, cardFormat],
   );

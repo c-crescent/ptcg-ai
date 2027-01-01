@@ -1,7 +1,7 @@
 import { applyAction, createInitialState, type Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId } from '../../engine/types';
-import { OPPONENT_DECKS, SETTLED_DECKS } from '../../opponents';
+import { botDeck, SETTLED_ASC_DECKS, SETTLED_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
 import { Reader, type Inputs, type Vocabulary } from '../pilot/board';
 import { expand } from '../pilot/expand';
@@ -10,20 +10,32 @@ import { withPilot } from '../pilot/lead';
 import { judgedMove, pilotMove } from '../pilot/pilot';
 import { deal, reveals, think, turnOver, type Mind } from '../pilot/search';
 import { asRollout } from '../rollout';
-import { hasCustomPlan, requireCustomPlans } from '../strategy/decks';
+import { DECK_STRATEGIES, hasCustomPlan, isAscDeck, requireCustomPlans } from '../strategy/decks';
 import { gameDecks, optionsFor, seating } from './gameReplay';
 
 /** Training games of the pilot (scripts/pilot-train.mjs): the subject's positions, and who won. */
 
-export const PLANNED = SETTLED_DECKS.map((d) => d.name).filter(hasCustomPlan);
+/** The settled decks with a plan in this deck's format: an ASC deck is only ever played against ASC decks. */
+const poolOf = (deck: string) =>
+  (isAscDeck(deck) ? SETTLED_ASC_DECKS : SETTLED_DECKS).filter((d) => hasCustomPlan(d.name));
+
+/** The decks this one learns from and is tested against: all the others of its format with a plan. */
+export function opponentsOf(deck: string): string[] {
+  const trialOf = DECK_STRATEGIES.find((s) => s.deck === deck)?.trialOf;
+  return poolOf(deck)
+    .map((d) => d.name)
+    .filter((d) => d !== deck && d !== trialOf);
+}
 
 export function vocabularyFor(deck: string): Vocabulary {
   const names = (cards: string[]) => [...new Set(cards.map((id) => CARD_DB[id].name))].sort();
-  const all = SETTLED_DECKS.filter((d) => hasCustomPlan(d.name)).flatMap((d) => d.cards);
+  const all = poolOf(deck).flatMap((d) => d.cards);
+  const mine = botDeck(deck)!.cards;
   return {
-    own: names(OPPONENT_DECKS.find((d) => d.name === deck)!.cards),
+    own: names(mine),
     foes: names(all.filter((id) => CARD_DB[id].hp !== undefined)),
     stadiums: names(all.filter((id) => CARD_DB[id].subtypes?.includes('Stadium'))),
+    ...(isAscDeck(deck) ? { ids: [...new Set(mine)].sort() } : {}),
   };
 }
 
@@ -95,6 +107,7 @@ export function playPilot(
   options: PlayOptions,
 ): Played {
   requireCustomPlans(deck, opp);
+  if (isAscDeck(deck) !== isAscDeck(opp)) throw new Error(`${deck} and ${opp} are decks of different formats`);
   const { seat, other, first } = seating(index);
   let reader = readers.get(deck);
   if (!reader)

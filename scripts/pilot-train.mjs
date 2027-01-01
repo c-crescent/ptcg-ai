@@ -1,6 +1,7 @@
 // Plays the pilot's games in worker threads (at most 500 a call), and writes its positions for scripts/pilot-fit.py.
 //   node scripts/pilot-train.mjs <label> [games=486] [seed=600000] [key=value ...]
 // net=<file> plays with that net (without it the committed bot plays, for the first net to learn from);
+// (without opps=: all the others of the deck's format, so an ASC deck meets the other nine)
 // pilot=1 plays the deck as live games do, with its shipped net; deck="Dragapult" opps="A,B" random=0.02 loose=0.01 worlds=2 width=8 nodes=300 single=1 jobs=4
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -27,8 +28,8 @@ if (!isMainThread) {
   const { deck = 'Dragapult', opps, jobs = 4, net, worth, ...numbers } = set;
   const options = { ...Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, Number(v)])), net, worth };
   const file = await bundleEntry('src/ai/tune/pilotGames.ts', 'build-pilot');
-  const { PLANNED, vocabularyFor } = await import(pathToFileURL(file).href);
-  const list = opps ? opps.split(',') : PLANNED.filter((d) => d !== deck && `${d} (New)` !== deck);
+  const { opponentsOf, vocabularyFor } = await import(pathToFileURL(file).href);
+  const list = opps ? opps.split(',') : opponentsOf(deck);
   const t0 = Date.now();
   const played = [];
   const rate = (gs) => ((100 * gs.filter((g) => g.won).length) / Math.max(1, gs.length)).toFixed(1);

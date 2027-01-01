@@ -6,16 +6,18 @@ import { onePlanEach, planFor } from '../plan';
 import { asRollout, inLiveGame, inRollout, outOfTime } from '../rollout';
 import { strategyFor } from '../strategy/decks';
 import { because, note, quiet } from '../why';
+import { ASC_NETS } from './ascNets';
 import { Reader } from './board';
 import type { Court } from './judge';
 import { Net, unpack, type PackedNet } from './net';
 import { judgedMove } from './pilot';
 
 /** The decks whose pilot has been trained (docs/ai/pilot.md), with its net: each a file of its own, loaded when needed. Without
- * its line here a deck plays by its plan alone, as before it had a pilot. */
+ * its line here a deck plays by its plan alone, as before it had a pilot. (The ASC format's decks need no line: ascNets.ts.) */
 export const TRAINED: Record<string, () => Promise<{ default: PackedNet }>> = {
   'Alakazam Dudunsparce': () => import('./alakazam.json'),
   Dragapult: () => import('./dragapult.json'),
+  ...ASC_NETS,
 };
 /** What one decision may take in a live game (ms); the rest of its time is the look-ahead's (`LOOKAHEAD_MS`). */
 const LIVE_MS = 2000;
