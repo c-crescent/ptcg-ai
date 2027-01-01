@@ -1,4 +1,4 @@
-# The self-taught pilot (Dragapult, 2026-12-31)
+# The self-taught pilot (Dragapult and Alakazam Dudunsparce)
 
 It plays its own deck, `Dragapult (New)`: the same cards and plan as `Dragapult`, next to it in the Play menu for testers to compare
 (owner, 2026-12-31). It stays out of tournaments and of runs over all decks (`trialOf`, `SETTLED_DECKS`) until one of the two is retired. The owner asked for a novel way to build a
@@ -19,6 +19,9 @@ Most of the bot is rules. The pilot has none about the deck: it knows the legal 
 
 About 5 lines a game are changed (of about 43 decisions). It never sees hidden cards. So it is *not* a bot from the ground up:
 setup, the opponent's questions and most moves are still the plan's. The pure pilot (`net=` without `worth=`) wins 23 %.
+
+Each net is a file of its own: the bot's worker loads the one it needs before its first answer (`loadPilot`), and without it the deck plays
+by its plan. Node (tests, self-play) loads them all at the start.
 
 In a live game a decision has 2 seconds at most (`LIVE_MS`), after which the plan's move stands. Where the pilot has nothing better, the
 reply look-ahead (`lookahead.md`) has its say as usual; a line of the pilot's isn't checked by it.
@@ -81,6 +84,36 @@ By opponent, both batches (48 to 56 games each, so any one row is rough):
 Mega Sharpedo is the one matchup that got worse, and the first to look into.
 
 It thinks for about 25 s a game (4 games at a time on 4 cores), the old bot for under 1 s.
+
+## The second deck: Alakazam Dudunsparce (2027-01-01)
+
+`Alakazam Dudunsparce (New)`, trained with `pilot-new-deck.md` as written, without the two batches of copying the old bot. About 40 minutes of
+training, one try, no setting changed. On fresh seeds (670000), full-strength opponents, without the reply look-ahead:
+**43.2 → 60.7 %, +17.5 ± 2.6 over 486 paired games**, level or better in every matchup. (Quick test, 144 games on the tuning seeds: +18.1 ± 5.0.)
+On held-out turns its choice of end gives up 3.9 points against the best one, the plan's 6.4.
+
+By opponent (24 to 28 games each, so any one row is very rough):
+
+| Opponent | Old | New | Paired difference |
+|---|---|---|---|
+| Basic Box | 64.3 % | 67.9 % | +3.6 ± 9.6 |
+| Crustle | 7.1 % | 10.7 % | +3.6 ± 3.6 |
+| Cynthia's Garchomp | 50.0 % | 57.1 % | +7.1 ± 12.5 |
+| Dhelmise | 28.6 % | 57.1 % | +28.6 ± 10.1 |
+| Dragapult | 46.4 % | 71.4 % | +25.0 ± 11.1 |
+| Ethan's Typhlosion | 53.6 % | 67.9 % | +14.3 ± 9.9 |
+| Festival Lead | 28.6 % | 46.4 % | +17.9 ± 10.4 |
+| Hydrapple Meganium | 60.7 % | 67.9 % | +7.1 ± 11.4 |
+| Mega Excadrill | 42.9 % | 71.4 % | +28.6 ± 8.7 |
+| Mega Lopunny | 35.7 % | 42.9 % | +7.1 ± 12.5 |
+| Mega Lucario | 64.3 % | 89.3 % | +25.0 ± 11.1 |
+| Mega Rayquaza | 46.4 % | 78.6 % | +32.1 ± 11.6 |
+| Mega Sharpedo | 25.0 % | 53.6 % | +28.6 ± 11.3 |
+| Mega Venusaur | 53.8 % | 69.2 % | +15.4 ± 12.0 |
+| N Zoroark | 50.0 % | 79.2 % | +29.2 ± 14.1 |
+| Rocket's Honchkrow | 33.3 % | 50.0 % | +16.7 ± 14.3 |
+| Slowking | 25.0 % | 41.7 % | +16.7 ± 11.5 |
+| Starmie Froslass | 62.5 % | 70.8 % | +8.3 ± 5.8 |
 
 ## What was tried
 

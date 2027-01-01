@@ -3,10 +3,8 @@
 The step-by-step process, written for an agent starting cold (2026-12-31). Read `pilot.md` first: how the pilot plays, how it learned,
 what was measured and what was tried and dropped.
 
-**Where it stands.** One deck has one: Dragapult, 46.5 → 57.5 % (+11.0 ± 1.8, 972 paired games). It has not been shown to work for a second
-deck. The recipe below keeps the steps that paid off for Dragapult and leaves out the rest, so as a whole it is new:
-steps marked *(untested)* differ from what was run. The commands of
-steps 1 to 5 were run once from end to end for Alakazam Dudunsparce with a handful of games: they work, which says nothing about the result.
+**Where it stands.** Two decks have one: Dragapult, 46.5 → 57.5 % (+11.0 ± 1.8, 972 paired games), and Alakazam Dudunsparce, 43.2 → 60.7 %
+(+17.5 ± 2.6, 486 games), trained with exactly the steps below in one try (2027-01-01).
 
 **In one paragraph.** The deck's plan (the "old bot") plays games. A first net (`w1`) learns from their results how likely a position is to
 win. A second net learns which end of a turn is best, by comparing the end the old bot chose with others it could have reached, each graded by playing
@@ -24,7 +22,7 @@ old bot's on up to 12 guesses at the hidden cards, and overrules the old bot onl
 
 ## Choosing the deck
 
-Prefer decks low in `tournament-standings.md` whose turns hold many choices: Alakazam Dudunsparce, Mega Lucario, Mega Rayquaza. Look out for:
+Prefer decks low in `tournament-standings.md` whose turns hold many choices: Mega Lucario, Mega Rayquaza. Look out for:
 
 | Deck | Why it needs care |
 |---|---|
@@ -42,7 +40,7 @@ Run batches in the background with a log; each prints a line every 48 games.
 ### 1. The old bot's games (about 17 minutes)
 
 ```bash
-D="Alakazam Dudunsparce"; P=ala
+D="Mega Lucario"; P=luc
 for i in 1 2 3 4 5 6; do node scripts/pilot-train.mjs ${P}_c$i 486 $((610000+i*1000)) deck="$D" quick=1 random=0.015 by=0; done
 node scripts/pilot-train.mjs ${P}_b1 486 601000 deck="$D" quick=1 lessons=12 random=0.01
 ```
@@ -60,8 +58,8 @@ python3 scripts/pilot-fit.py .tune/pilot/${P}_m1.json ${P}_b1
 ```
 
 - `w1` judges positions. Its held-out log-loss must be far below the constant's (Dragapult: 0.411 against 0.679).
-- `m1` only finds other turn ends to grade in step 3. *(Untested: Dragapult's finder, `n2`, had two more batches of the pilot copying the old bot,
-  about 22 minutes. If step 3's nets come out poor, this is the first suspect.)*
+- `m1` only finds other turn ends to grade in step 3. (Dragapult's finder had two more batches of copying the old bot, about 22 minutes.
+  Alakazam did without.)
 
 ### 3. Graded turns (about 13 minutes)
 
@@ -101,14 +99,12 @@ sorts out clear failures. Below about +3, stop and look at the net; above it, go
 2. Copy `src/opponents/decks/<Deck>.txt` to `<Deck> (New).txt` and run `npm run sync`.
 3. In the deck's plan file, export `{ ...plan, deck: '<Deck> (New)', trialOf: '<Deck>' }` and list it in `strategy/decks.ts`, as `dragapultNew`.
    `trialOf` keeps it out of tournaments, whole-game tests and runs over all decks.
-4. In `src/ai/pilot/lead.ts`, import the net and add it to `TRAINED` under the trial's name.
-5. In `pilot.test.ts`, check that the two lists are the same.
+4. In `src/ai/pilot/lead.ts`, add `() => import('./<deck>.json')` to `TRAINED` under the trial's name.
+5. In `pilot.test.ts`, add the deck to the check that the two lists are the same.
 
-From the second deck on, load nets only when needed: they are imported statically now, so each adds its 380 KB to the app and to the worker.
-`chooseAction` is synchronous, so the worker has to load the net before it answers the game's first request, and `botClient.ts`'s fallback on
-the page's own thread must work without it.
+The net is loaded only when its deck plays: `TRAINED` holds an `import()` for each. Nothing else is needed.
 
-### 7. Final test, 486 games on fresh seeds (about 55 minutes)
+### 7. Final test, 486 games on fresh seeds (30 to 55 minutes)
 
 ```bash
 node scripts/pilot-train.mjs ${P}_v0 486 670000 deck="$D"
@@ -133,7 +129,7 @@ batches. A single matchup has 27 games: too few to conclude from.
 
 ## Making it shorter
 
-About 2 hours a deck as above. Not built yet, most useful first:
+About 1½ to 2 hours a deck as above. Not built yet, most useful first:
 
 1. **One script for steps 1 to 7** that stops when step 4 or 5 fails.
 2. **Several cloud sessions at once**, one deck each (only when the owner asks: they share the usage). Each commits its own net and files.

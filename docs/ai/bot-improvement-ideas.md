@@ -8,7 +8,7 @@ ideas were cut down to what is still worth knowing; their full text is in git hi
 - **10. A better learned eval.** Now a logistic regression with 14 features (below). Try more games (10k games is a few
   minutes), features for which deck or matchup is played, outs to the key piece (needs a per-deck key piece), and a small
   tree model or 2-layer net, judged by held-out log-loss as now.
-  Done in another form for Dragapult only (2026-12-31): a net of its own, `pilot.md`.
+  Done in another form for Dragapult and Alakazam Dudunsparce (2026-12-31): a net of its own, `pilot.md`.
 - **9. A turn planner on top of the greedy rules** (after 10). Many logged fixes are about ordering within a turn:
   Crushing Hammer before the rest, play the hand out before Gladion's, keep the attachment for a retreat. `pickAction` is a
   chain of about 45 rules in a fixed order, many named after cards, in code every deck shares, so each new deck adds rules
