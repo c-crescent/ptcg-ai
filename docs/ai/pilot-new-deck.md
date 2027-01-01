@@ -97,10 +97,10 @@ sorts out clear failures. Below about +3, stop and look at the net; above it, go
 
 1. `python3 scripts/pilot-pack.py .tune/pilot/${P}_n.json src/ai/pilot/<deck>.json` (about 380 KB; one byte a weight).
 2. Copy `src/opponents/decks/<Deck>.txt` to `<Deck> (New).txt` and run `npm run sync`.
-3. In the deck's plan file, export `{ ...plan, deck: '<Deck> (New)', trialOf: '<Deck>' }` and list it in `strategy/decks.ts`, as `dragapultNew`.
+3. In the deck's plan file, export `{ ...plan, deck: '<Deck> (New)', trialOf: '<Deck>' }` and list it in `strategy/decks.ts`.
    `trialOf` keeps it out of tournaments, whole-game tests and runs over all decks.
 4. In `src/ai/pilot/lead.ts`, add `() => import('./<deck>.json')` to `TRAINED` under the trial's name.
-5. In `pilot.test.ts`, add the deck to the check that the two lists are the same.
+5. In `pilot.test.ts`, check that the two lists are the same and that the trial isn't in `SETTLED_DECKS`.
 
 The net is loaded only when its deck plays: `TRAINED` holds an `import()` for each. Nothing else is needed.
 
@@ -108,11 +108,11 @@ The net is loaded only when its deck plays: `TRAINED` holds an `import()` for ea
 
 ```bash
 node scripts/pilot-train.mjs ${P}_v0 486 670000 deck="$D"
-node scripts/pilot-train.mjs ${P}_v1 486 670000 deck="$D (New)"
+node scripts/pilot-train.mjs ${P}_v1 486 670000 deck="$D (New)" pilot=1
 python3 scripts/pilot-compare.py ${P}_v0 ${P}_v1
 ```
 
-No `quick`, no `net=`: this is the bot as shipped, against full-strength opponents. Never tune on these seeds, and quote only this result. The paired error is
+`pilot=1` turns the shipped net on: without it self-play plays the plan alone. No `quick`, no `net=`: this is the bot as shipped, against full-strength opponents. Never tune on these seeds, and quote only this result. The paired error is
 about ±2.5 points: +5 or more is clear, and for a result in between play a second batch at 680000. `pilot-compare.py old1,old2 new1,new2` joins
 batches. A single matchup has 27 games: too few to conclude from.
 
@@ -124,8 +124,9 @@ batches. A single matchup has 27 games: too few to conclude from.
 - Results by opponent and dropped ideas go in `pilot.md`, one line in the deck's own notes, the deck's name in `CLAUDE.md`.
 - Report honestly: the old bot still makes most of the moves (Dragapult: about 5 of 43 decisions changed), and the results are without the look-ahead and the
   2-second limit that live games have.
-- Testers compare the two decks. When the owner picks one, delete the other's `.txt`, plan and `ai-profiles.json` entry; if the new one
-  wins, rename it to the plain name, in `TRAINED` too.
+- Testers compare the two decks. When the owner picks the new one, rename it to the plain name in `TRAINED` and delete the trial's `.txt`, plan and
+  `ai-profiles.json` entry (`strategyFor` still finds the deck for games saved under the trial's name). The old bot stays as the plan. If the old one
+  wins, delete the line in `TRAINED` and the net too.
 
 ## Making it shorter
 

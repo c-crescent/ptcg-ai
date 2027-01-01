@@ -385,5 +385,5 @@ the Lillie's Determination it just fetched (game 1, turn 4). Better than before 
 
 ## The self-taught pilot (2026-12-31)
 
-A net trained on self-play looks for better lines than this plan's and overrules it where one is worth clearly more. It plays the
-deck `Dragapult (New)`, for testers to compare; this one is unchanged. How it works, the results and what was tried on the way, kept or not, are in [pilot.md](pilot.md).
+A net trained on self-play looks for better lines than this plan's and overrules it where one is worth clearly more. It is the
+deck's live bot since 2027-01-01; self-play plays this plan alone unless `selfTaughtPilot` is on. How it works, the results and what was tried on the way, kept or not, are in [pilot.md](pilot.md).

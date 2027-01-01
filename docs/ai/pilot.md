@@ -1,8 +1,14 @@
 # The self-taught pilot (Dragapult and Alakazam Dudunsparce)
 
-It plays its own deck, `Dragapult (New)`: the same cards and plan as `Dragapult`, next to it in the Play menu for testers to compare
-(owner, 2026-12-31). It stays out of tournaments and of runs over all decks (`trialOf`, `SETTLED_DECKS`) until one of the two is retired. The owner asked for a novel way to build a
-deck's behaviour that beats the old one's win rate by a real margin.
+The live bot of `Dragapult` and `Alakazam Dudunsparce` (owner, 2027-01-01; before that each was on trial as a deck of its own, `… (New)`,
+which is what the tables below call it). The owner asked for a novel way to build a deck's behaviour that beats the old one's win rate by a real margin.
+
+**Where it plays:** in live games and in the tournament's other matches. Self-play, tests and puzzles play the plan alone, for speed (a pilot
+thinks 13 to 25 s a game), unless the `selfTaughtPilot` switch is on, or `pilot=1` in `pilot-train.mjs`. So a win rate measured for these decks, or
+against them, is the plan's unless it says otherwise.
+
+**The old bot is kept:** it is the deck's plan, which the pilot needs anyway (the usual line). To go back, delete the deck's line in `TRAINED`
+(`pilot/lead.ts`). Nothing else changes.
 
 To give another deck one, follow [pilot-new-deck.md](pilot-new-deck.md).
 
@@ -20,7 +26,7 @@ Most of the bot is rules. The pilot has none about the deck: it knows the legal 
 About 5 lines a game are changed (of about 43 decisions). It never sees hidden cards. So it is *not* a bot from the ground up:
 setup, the opponent's questions and most moves are still the plan's. The pure pilot (`net=` without `worth=`) wins 23 %.
 
-Each net is a file of its own: the bot's worker loads the one it needs before its first answer (`loadPilot`), and without it the deck plays
+Each net is a file of its own: the bot's worker loads the ones it needs before its first answer (`loadPilot`), and without it the deck plays
 by its plan. Node (tests, self-play) loads them all at the start.
 
 In a live game a decision has 2 seconds at most (`LIVE_MS`), after which the plan's move stands. Where the pilot has nothing better, the
@@ -49,7 +55,7 @@ for training only. Another deck needs its own batches and net, and its name in `
 
 ## What was measured
 
-The bot as shipped (then behind a switch, now `Dragapult (New)`) against the old one, on seeds used neither for training nor for choosing the settings, with
+The bot as shipped (then behind a switch) against the old one, on seeds used neither for training nor for choosing the settings, with
 full-strength opponents. Without the reply look-ahead on either side, so the gain in live games is not known.
 
 | Seeds | Games | Old | New | Paired difference |

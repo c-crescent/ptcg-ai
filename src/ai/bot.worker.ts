@@ -1,5 +1,5 @@
 import { chooseAction } from './bot';
-import { loadPilot } from './pilot/lead';
+import { loadPilot, withPilot } from './pilot/lead';
 import { asLiveGame } from './rollout';
 import type { GameState, PlayerId } from '../engine/types';
 import { simulateGame, type OwedGame } from '../tournament/bracket';
@@ -17,7 +17,7 @@ interface BotRequest {
 
 /**
  * A game of the tournament's other matches (tournamentStore.ts), in a worker of their own running this same script. Played
- * without the look-ahead: only the result shows. Answered with the winner's id.
+ * without the look-ahead (only the result shows), but with the decks' pilots. Answered with the winner's id.
  */
 export interface OwedGameRequest {
   owed: OwedGame;
@@ -28,18 +28,29 @@ const scope = self as unknown as {
   postMessage: (value: unknown) => void;
 };
 
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** Answers once the nets of these decks are there, if they have any (pilot/lead.ts). */
+function whenLoaded(decks: (string | undefined)[], answer: () => void): void {
+  const loading = decks.map(loadPilot).filter((promise) => promise !== null);
+  if (!loading.length) return answer();
+  const loaded = Promise.all(loading).catch((error) =>
+    console.error("A deck's net did not load.", error),
+  );
+  // (Answered from a timer, not in the promise: an error there would not reach the page, see botClient.ts.)
+  void Promise.race([loaded, sleep(NET_MS)]).then(() => setTimeout(answer));
+}
+
 scope.onmessage = ({ data }) => {
   if ('owed' in data) {
-    scope.postMessage(simulateGame(data.owed.a, data.owed.b, data.owed.seed, data.owed.chooser));
+    const { a, b, seed, chooser } = data.owed;
+    whenLoaded([a.name, b.name], () =>
+      scope.postMessage(withPilot(() => simulateGame(a, b, seed, chooser))),
+    );
     return;
   }
-  const answer = () =>
-    scope.postMessage(asLiveGame(LOOKAHEAD_MS, () => chooseAction(data.state, data.me)));
-  const loading = loadPilot(data.state.deckNames?.[data.me]);
-  if (!loading) return answer();
-  const loaded = loading.catch((error) => console.error("The deck's net did not load.", error));
-  // (Answered from a timer, not in the promise: an error there would not reach the page, see botClient.ts.)
-  void Promise.race([loaded, new Promise((done) => setTimeout(done, NET_MS))]).then(() =>
-    setTimeout(answer),
+  const { state, me } = data;
+  whenLoaded([state.deckNames?.[me]], () =>
+    scope.postMessage(asLiveGame(LOOKAHEAD_MS, () => chooseAction(state, me))),
   );
 };

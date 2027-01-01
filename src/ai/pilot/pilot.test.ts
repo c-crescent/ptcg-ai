@@ -3,14 +3,15 @@ import { describe, it } from '../../testGroup';
 import { applyAction, createInitialState } from '../../engine/actions';
 import type { GameState } from '../../engine/types';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
-import { OPPONENT_DECKS, SETTLED_DECKS } from '../../opponents';
+import { OPPONENT_DECKS } from '../../opponents';
 import { asLiveGame } from '../rollout';
 import { gameDecks, optionsFor } from '../tune/gameReplay';
 import { expand } from './expand';
+import { loadPilot, TRAINED, withPilot } from './lead';
 import { deal } from './search';
 
 function begin(seed: number): GameState {
-  let state = createInitialState(seed, optionsFor(gameDecks('Dragapult (New)', 'Mega Lucario', 0)));
+  let state = createInitialState(seed, optionsFor(gameDecks('Dragapult', 'Mega Lucario', 0)));
   state = applyAction(state, {
     type: 'ChooseFirst',
     player: state.setup!.coinWinner,
@@ -44,11 +45,8 @@ describe('the self-taught pilot', () => {
     let changed = 0;
     while (state.phase !== 'game-over' && state.turnNumber <= 3) {
       const who = actingPlayer(state);
-      const action = chooseAction(state, who);
-      if (who === 'player') {
-        const plain = { ...state, deckNames: { ...state.deckNames, player: 'Dragapult' } };
-        if (JSON.stringify(chooseAction(plain, who)) !== JSON.stringify(action)) changed += 1;
-      }
+      const action = withPilot(() => chooseAction(state, who));
+      if (JSON.stringify(chooseAction(state, who)) !== JSON.stringify(action)) changed += 1;
       const next = applyAction(state, action);
       expect(next, JSON.stringify(action)).not.toBe(state);
       state = next;
@@ -58,16 +56,18 @@ describe('the self-taught pilot', () => {
 
   it('leaves the move to the plan when there is no time', () => {
     const state = begin(8000);
-    const plain = { ...state, deckNames: { ...state.deckNames, player: 'Dragapult' } };
     const now = (s: GameState) => asLiveGame(0, () => chooseAction(s, actingPlayer(s)));
-    expect(now(state)).toEqual(now(plain));
+    const unknown = { ...state, deckNames: { ...state.deckNames, player: 'Dragapult (New)' } };
+    expect(now(state)).toEqual(chooseAction(state, 'player'));
+    // (A game saved while the deck was on trial plays on as the deck it became.)
+    expect(now(unknown)).toEqual(now(state));
   });
 
-  it('is on trial: the same cards as the old deck, and not in tournaments', () => {
-    const cards = (name: string) => OPPONENT_DECKS.find((d) => d.name === name)!.cards;
-    for (const old of ['Alakazam Dudunsparce', 'Dragapult']) {
-      expect(cards(`${old} (New)`)).toEqual(cards(old));
-      expect(SETTLED_DECKS.some((d) => d.name === `${old} (New)`)).toBe(false);
+  it('has a net for decks that exist, loaded from the start outside the browser', () => {
+    for (const deck of ['Alakazam Dudunsparce', 'Dragapult']) {
+      expect(OPPONENT_DECKS.some((d) => d.name === deck)).toBe(true);
+      expect(loadPilot(deck)).toBeNull();
+      expect(Object.keys(TRAINED)).toContain(deck);
     }
   });
 });

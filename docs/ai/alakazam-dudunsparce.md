@@ -5,8 +5,8 @@ the plan `src/ai/strategy/alakazam.ts`, and the hand-size rules `src/ai/handAtta
 `tournament-standings.md`, and `tuning-method` (the skill) says how to test a change. "User's rule" marks what the owner asked
 for: don't change those without asking.
 
-**Alakazam Dudunsparce (New)** (2027-01-01, on trial) is this deck and plan led by a self-taught pilot: 43.2 → 60.7 % against the 18
-other decks (`pilot.md`). This one is unchanged.
+**The live bot** (2027-01-01) is this plan led by a self-taught pilot: 43.2 → 60.7 % against the 18 other decks (`pilot.md`). Self-play plays the
+plan alone unless `selfTaughtPilot` is on, so the win rates below are the plan's.
 
 ## Core loop
 

@@ -17,7 +17,7 @@ ideas were cut down to what is still worth knowing; their full text is in git hi
   margin, behind an `exp` switch. Partly built (2026-12-22): the reply look-ahead is such a veto at four points of the turn
   (`lookahead.md` says what it can and can't judge). Asking at every move measured nothing for Abilities, evolutions and
   retreats. A one-move version is in git history: `git show 9ce7283:src/ai/evalSearch.ts`.
-  Built for Dragapult (2026-12-31, `pilot.md`, off by default): whole lines found by a search and judged by a trained net.
+  Built for Dragapult (2026-12-31, `pilot.md`; its live bot since 2027-01-01): whole lines found by a search and judged by a trained net.
 - **8. The standings after each round of tuning.** `tournament-standings.md` has the full matchup matrix since 2026-12-24 (171
   matchups, 100 games each, roughly 80 minutes on 4 threads), with how to rerun it. Still open: one script that plays it and rewrites
   the tables (owner-run), and a comparison with the matrix before it, which shows when a shared-code fix for one deck costs another.
