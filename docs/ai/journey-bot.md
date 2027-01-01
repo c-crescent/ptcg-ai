@@ -61,6 +61,31 @@ Each game played twice, the change on one side and then the other (50% = no bett
 | Weights fitted to the games | 50.8% ± 3.3, twice the skipped attacks | no |
 | `LIVE` effort against `QUICK` | 50.0% ± 3.9 (36 games): test games can use `QUICK` | yes |
 
+## Archetypes and flow goals (2027-01-01, asked for by the owner)
+
+Could a deck do with less than a plan of its own? Two ideas, tried on all 7 decks:
+
+- **Archetype:** the deck only names its 3 or 4 attackers, best first, and who starts. Its type gives the numbers: `fast` 1.2, 1.15, 1 and
+  0.7 for everybody else, `evolution` 1.3, 1.1, 1 and 0.75. No `pieces`.
+- **Flow:** 2 or 3 goals one after another ("a full Bench", "one attacker ready", "the next one ready behind it"). Each was worth 0.25
+  (`fast`) or 0.35 (`evolution`) once reached and a share of it on the way, and counted as reached once a later one was.
+
+84 pairs of games a row against the plans in use (each seed played twice, with either deck using the change; 50% = no better). The
+first five rows are on the same seeds (210001), so their errors are not independent.
+
+| Change | Result | Kept |
+|---|---|---|
+| Archetype and flow instead of the plan | 45.8% ± 2.4 | no |
+| The plan with the flow goals on top | 44.0% ± 2.4; attacked in 69% of its turns against 73% | no: some attacks discard Energy, and that undid "attacker ready" |
+| ... only the goals about who is in play, none about being ready | 47.0% ± 2.4 | no |
+| ... half the worth, fading with the Prizes, one Energy short counts as ready, and no goal resting on a card with one copy | 47.6% ± 2.8 | no |
+| The archetype alone instead of the plan | 47.6% ± 1.9, then 50.6% ± 2.0 on new seeds (220001); 49.1% ± 1.4 together | no change to the bot: level, so it is enough for a new deck |
+
+The goals add nothing the bot doesn't already count: the best four attackers, with their evolutions and the Energy they lack
+(`attacker1` to `attacker4`), are the flow. These 7 decks all set up and hit. A deck that wins another way (stall, spread damage, an attack
+that grows with the discard pile or hand) was not among them, and there something new to measure may still pay. For a new deck that sets up
+and hits, naming the attackers in order and who starts is enough to begin with.
+
 ## Nemona (the boss)
 
 75% of 48 games against the other six decks, then 90% of the 42 in the table. Changes to the plan alone, 40 games with and without, on the same seeds:
