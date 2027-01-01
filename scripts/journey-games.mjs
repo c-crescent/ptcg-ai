@@ -30,6 +30,7 @@ if (!isMainThread) {
     publicDir: false,
     build: {
       ssr: 'src/journey/bot/selfPlay.ts',
+      target: 'node20',
       outDir: bundles,
       emptyOutDir: true,
       minify: false,

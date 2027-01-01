@@ -6,6 +6,7 @@ import { actingPlayer, chooseAction, runBotSetup } from '../bot';
 import { Reader, type Inputs, type Vocabulary } from '../pilot/board';
 import { expand } from '../pilot/expand';
 import { Net, type NetFile } from '../pilot/net';
+import { withPilot } from '../pilot/lead';
 import { judgedMove, pilotMove } from '../pilot/pilot';
 import { deal, reveals, think, turnOver, type Mind } from '../pilot/search';
 import { asRollout } from '../rollout';
@@ -53,6 +54,8 @@ export interface PlayOptions {
   asked?: boolean;
   /** The committed bot plays, and the net only finds the ends to compare its turns with. */
   watch?: boolean;
+  /** The subject plays as shipped in live games, with its own pilot (pilot/lead.ts): for the final test, without `net`. */
+  pilot?: boolean;
   /** Each game thinks with one of the nets. */
   single?: boolean;
 }
@@ -256,6 +259,7 @@ export function playPilot(
   const decide = (at: GameState, who: PlayerId): Action => {
     if (who !== seat)
       return options.quick ? asRollout(() => chooseAction(at, who)) : chooseAction(at, who);
+    if (options.pilot) return withPilot(() => chooseAction(at, who));
     if (options.random && at.phase === 'main' && at.turn === seat && rand() < options.random) {
       // (Not one that ends the turn: that is a big mistake, not a different turn.)
       const steps = expand(at, seat).filter((s) => s.action.type !== 'EndTurn');

@@ -2,7 +2,7 @@ import { alakazam } from './alakazam';
 import { basicBox } from './basicBox';
 import { crustle } from './crustle';
 import { dhelmise } from './dhelmise';
-import { dragapult, dragapultNew } from './dragapult';
+import { dragapult } from './dragapult';
 import { ethansTyphlosion } from './ethansTyphlosion';
 import { festivalLead } from './festivalLead';
 import { garchomp } from './garchomp';
@@ -35,7 +35,6 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   crustle,
   dhelmise,
   dragapult,
-  dragapultNew,
   festivalLead,
   ethansTyphlosion,
   {
@@ -56,11 +55,15 @@ export const DECK_STRATEGIES: DeckStrategy[] = [
   starmieFroslass,
 ];
 
+/** A game saved against a deck that was on trial then, such as `Dragapult (New)`: the deck it became. */
+const settledName = (deck: string): string => deck.replace(/ \(New\)$/, '');
+
 export const strategyFor = (deck: string): DeckStrategy | undefined =>
   // N's Zoroark plays its alternative plan (nZoroarkAlt.ts). Measured: +1.4 ± 1.4, not clearly better
   deck === nZoroarkAlt.deck && exp('zoroAltPlan')
     ? nZoroarkAlt
-    : DECK_STRATEGIES.find((strategy) => strategy.deck === deck);
+    : (DECK_STRATEGIES.find((strategy) => strategy.deck === deck) ??
+      DECK_STRATEGIES.find((strategy) => strategy.deck === settledName(deck)));
 
 /** True for a deck that tries out a new bot for another deck (`trialOf`): not in tournaments, nor in runs over all decks. */
 export const isTrial = (deck: string): boolean =>

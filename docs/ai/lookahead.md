@@ -1,6 +1,6 @@
 # The reply look-ahead (2026-12-22)
 
-`src/ai/lookahead.ts`: on in live games (owner, 2026-12-22), and behind the `replyLookahead` switch in self-play. The owner's goal: generic improvements through look-ahead,
+`src/ai/lookahead.ts`: on in live games (owner, 2026-12-22; not for the decks a pilot plays, `pilot.md`, 2027-01-01), and behind the `replyLookahead` switch in self-play. The owner's goal: generic improvements through look-ahead,
 judged on few games; a little slower in play is fine, too slow for testing is not.
 
 The first version asked good questions but cost about 40 s a game (a plain game takes 0.7 s), so it could only be read,

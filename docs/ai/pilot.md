@@ -1,8 +1,16 @@
-# The self-taught pilot (Dragapult, 2026-12-31)
+# The self-taught pilot (Dragapult and Alakazam Dudunsparce)
 
-It plays its own deck, `Dragapult (New)`: the same cards and plan as `Dragapult`, next to it in the Play menu for testers to compare
-(owner, 2026-12-31). It stays out of tournaments and of runs over all decks (`trialOf`, `SETTLED_DECKS`) until one of the two is retired. The owner asked for a novel way to build a
-deck's behaviour that beats the old one's win rate by a real margin.
+The live bot of `Dragapult` and `Alakazam Dudunsparce` (owner, 2027-01-01; before that each was on trial as a deck of its own, `… (New)`,
+which is what the tables below call it). The owner asked for a novel way to build a deck's behaviour that beats the old one's win rate by a real margin.
+
+**Where it plays:** in live games and in the tournament's other matches. Self-play, tests and puzzles play the plan alone, for speed (a pilot
+thinks 13 to 25 s a game), unless the `selfTaughtPilot` switch is on, or `pilot=1` in `pilot-train.mjs`. So a win rate measured for these decks, or
+against them, is the plan's unless it says otherwise.
+
+The Play menu labels these decks "Advanced AI" instead of "Custom AI".
+
+**The old bot is kept:** it is the deck's plan, which the pilot needs anyway (the usual line). To go back, delete the deck's line in `TRAINED`
+(`pilot/lead.ts`). Nothing else changes.
 
 To give another deck one, follow [pilot-new-deck.md](pilot-new-deck.md).
 
@@ -20,8 +28,12 @@ Most of the bot is rules. The pilot has none about the deck: it knows the legal 
 About 5 lines a game are changed (of about 43 decisions). It never sees hidden cards. So it is *not* a bot from the ground up:
 setup, the opponent's questions and most moves are still the plan's. The pure pilot (`net=` without `worth=`) wins 23 %.
 
-In a live game a decision has 2 seconds at most (`LIVE_MS`), after which the plan's move stands. Where the pilot has nothing better, the
-reply look-ahead (`lookahead.md`) has its say as usual; a line of the pilot's isn't checked by it.
+Each net is a file of its own: the bot's worker loads the ones it needs before its first answer (`loadPilot`), and without it the deck plays
+by its plan. Node (tests, self-play) loads them all at the start.
+
+In a live game a decision has 2 seconds at most (`LIVE_MS`), after which the plan's move stands. The reply look-ahead
+(`lookahead.md`) is off for a deck its pilot plays (owner, 2027-01-01: it added nothing to Alakazam's, see "What was tried"; not measured for
+Dragapult). It comes back where the net could not be loaded.
 
 ## How it learned
 
@@ -46,7 +58,7 @@ for training only. Another deck needs its own batches and net, and its name in `
 
 ## What was measured
 
-The bot as shipped (then behind a switch, now `Dragapult (New)`) against the old one, on seeds used neither for training nor for choosing the settings, with
+The bot as shipped (then behind a switch) against the old one, on seeds used neither for training nor for choosing the settings, with
 full-strength opponents. Without the reply look-ahead on either side, so the gain in live games is not known.
 
 | Seeds | Games | Old | New | Paired difference |
@@ -82,6 +94,36 @@ Mega Sharpedo is the one matchup that got worse, and the first to look into.
 
 It thinks for about 25 s a game (4 games at a time on 4 cores), the old bot for under 1 s.
 
+## The second deck: Alakazam Dudunsparce (2027-01-01)
+
+`Alakazam Dudunsparce (New)`, trained with `pilot-new-deck.md` as written, without the two batches of copying the old bot. About 40 minutes of
+training, one try, no setting changed. On fresh seeds (670000), full-strength opponents, without the reply look-ahead:
+**43.2 → 60.7 %, +17.5 ± 2.6 over 486 paired games**, level or better in every matchup. (Quick test, 144 games on the tuning seeds: +18.1 ± 5.0.)
+On held-out turns its choice of end gives up 3.9 points against the best one, the plan's 6.4.
+
+By opponent (24 to 28 games each, so any one row is very rough):
+
+| Opponent | Old | New | Paired difference |
+|---|---|---|---|
+| Basic Box | 64.3 % | 67.9 % | +3.6 ± 9.6 |
+| Crustle | 7.1 % | 10.7 % | +3.6 ± 3.6 |
+| Cynthia's Garchomp | 50.0 % | 57.1 % | +7.1 ± 12.5 |
+| Dhelmise | 28.6 % | 57.1 % | +28.6 ± 10.1 |
+| Dragapult | 46.4 % | 71.4 % | +25.0 ± 11.1 |
+| Ethan's Typhlosion | 53.6 % | 67.9 % | +14.3 ± 9.9 |
+| Festival Lead | 28.6 % | 46.4 % | +17.9 ± 10.4 |
+| Hydrapple Meganium | 60.7 % | 67.9 % | +7.1 ± 11.4 |
+| Mega Excadrill | 42.9 % | 71.4 % | +28.6 ± 8.7 |
+| Mega Lopunny | 35.7 % | 42.9 % | +7.1 ± 12.5 |
+| Mega Lucario | 64.3 % | 89.3 % | +25.0 ± 11.1 |
+| Mega Rayquaza | 46.4 % | 78.6 % | +32.1 ± 11.6 |
+| Mega Sharpedo | 25.0 % | 53.6 % | +28.6 ± 11.3 |
+| Mega Venusaur | 53.8 % | 69.2 % | +15.4 ± 12.0 |
+| N Zoroark | 50.0 % | 79.2 % | +29.2 ± 14.1 |
+| Rocket's Honchkrow | 33.3 % | 50.0 % | +16.7 ± 14.3 |
+| Slowking | 25.0 % | 41.7 % | +16.7 ± 11.5 |
+| Starmie Froslass | 62.5 % | 70.8 % | +8.3 ± 5.8 |
+
 ## What was tried
 
 | Idea | Result (Dragapult against the 18 others) | Kept |
@@ -95,4 +137,8 @@ It thinks for about 25 s a game (4 games at a time on 4 cores), the old bot for 
 | ... second net, 4 graded batches, one from the pilot's own games | +8.8 ± 2.5; against the first net -1.2 ± 2.3 | yes (more data, level) |
 | ... a line needs 1 point and 1.5 errors, not 2 points and 2 errors | +10.1 ± 2.5; against the row above +1.2 ± 2.2 | yes (level, changes more) |
 
-The last three rows are on the same seeds (660000), with `quick=1` opponents, on which the setting was chosen: the fresh-seed table above is the one to quote.
+Dropped for the pilots: the pilot with the reply look-ahead against the pilot without it (`Alakazam Dudunsparce (New)` on both sides, 400 games, seeds 690000 to 690399,
+2027-01-01, asked for by the owner): **50.0 ± 2.5 %**. Where the pilot had nothing better the look-ahead was still asked, but it changed a move in only 67 of the 400
+games (72 moves), so it has little left to gain there. One deck against itself; the plain bots still gain from it (`lookahead.md`).
+
+The last three rows of ideas are on the same seeds (660000), with `quick=1` opponents, on which the setting was chosen: the fresh-seed table above is the one to quote.

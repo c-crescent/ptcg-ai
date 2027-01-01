@@ -30,7 +30,7 @@ export async function bundleEntry(entry, dirName) {
     configFile: false,
     publicDir: false,
     logLevel: 'warn',
-    build: { ssr: entry, outDir: temp, emptyOutDir: true, minify: false },
+    build: { ssr: entry, target: 'node20', outDir: temp, emptyOutDir: true, minify: false },
   });
   rmSync(dir, { recursive: true, force: true });
   renameSync(temp, dir);

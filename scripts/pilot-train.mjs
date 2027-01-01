@@ -1,7 +1,7 @@
 // Plays the pilot's games in worker threads (at most 500 a call), and writes its positions for scripts/pilot-fit.py.
 //   node scripts/pilot-train.mjs <label> [games=486] [seed=600000] [key=value ...]
 // net=<file> plays with that net (without it the committed bot plays, for the first net to learn from);
-// deck="Dragapult" opps="A,B" random=0.02 loose=0.01 worlds=2 width=8 nodes=300 single=1 jobs=4
+// pilot=1 plays the deck as live games do, with its shipped net; deck="Dragapult" opps="A,B" random=0.02 loose=0.01 worlds=2 width=8 nodes=300 single=1 jobs=4
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
