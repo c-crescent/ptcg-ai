@@ -28,8 +28,9 @@ its games, seeds and results by opponent are in `gholdengo-lunatone.md`. Compare
 1. **Pull `main`**, and `npm ci` in a fresh session.
 2. **Fix the plan first.** The pilot learns from the plan's games and keeps most of its moves. Ask whether the owner gave a game plan for
    the deck, write it into `docs/ai/<deck>.md`, and compare the deck's plan file with it. Then read 4 to 8 games:
-   `PAR_DECK="$D" PAR_OPP="Raging Bolt Ogerpon" node scripts/tune-par.mjs 4 7100 4 <label>` writes each as text to `.tune/<label>-<n>.txt`,
-   and `node scripts/card-uses.mjs <label>` lists what every card was used on. Read games against two or three different opponents.
+   `PAR_DECK="$D" PAR_OPP="Raging Bolt Ogerpon" node scripts/tune-par.mjs 4 7100 4 <label>` plays them,
+   `DUMP=<label> DUMP_GAMES=0,1,2,3 npx vitest run src/ai/tune/dumpgames.test.ts` writes each as text to `.tune/<label>-<n>.txt`, and
+   `node scripts/card-uses.mjs <label>` lists what every card was used on. Read games against two or three different opponents.
    Fix what is clearly silly, then compare old and new on seed 640000, 468 games each
    (about 2½ minutes), with `pilot-compare.py`. Small steps of this kind are often level; keep those that follow the owner's plan.
 3. **Commit and push the plan.** Don't change the plan, the shared bot or the deck list after that: the net is tied to them.
