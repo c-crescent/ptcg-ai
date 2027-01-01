@@ -16,11 +16,23 @@ export const rivalOf = (id: string | undefined): Rival | undefined =>
 export const winsOver = (save: JourneySave, rival: Rival): number =>
   save.rivals[rival.id]?.wins ?? 0;
 
-/** A rival waits until the one before is beaten. Beaten ones can always be battled again. */
-export function unlocked(save: JourneySave, rival: Rival): boolean {
-  const before = RIVALS[RIVALS.indexOf(rival) - 1];
-  return !before || winsOver(save, before) > 0 || winsOver(save, rival) > 0;
-}
+/**
+ * The last rival still to beat before this one can be battled, or undefined when nobody is left. All the earlier ones count: a save
+ * from before the order changed (Katy was second) may have beaten a later one already. Beaten rivals can always be battled
+ * again.
+ */
+export const waitsFor = (save: JourneySave, rival: Rival): Rival | undefined =>
+  winsOver(save, rival) > 0
+    ? undefined
+    : RIVALS.slice(0, RIVALS.indexOf(rival))
+        .filter((one) => winsOver(save, one) === 0)
+        .at(-1);
+
+export const unlocked = (save: JourneySave, rival: Rival): boolean => !waitsFor(save, rival);
+
+/** The first rival not beaten yet, or undefined when the chapter is cleared. */
+export const nextRival = (save: JourneySave): Rival | undefined =>
+  RIVALS.find((rival) => winsOver(save, rival) === 0);
 
 /** What the next win against this rival pays. */
 export const winCoins = (save: JourneySave, rival: Rival): number =>

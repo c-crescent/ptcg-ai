@@ -7,9 +7,11 @@ import { BATTLE_DECKS } from './battleDecks';
 import {
   battleDeck,
   finishBattle,
+  nextRival,
   prizeCards,
   takePrize,
   unlocked,
+  waitsFor,
   whyNotPlayable,
 } from './chapter';
 import { PACK_PRICE, gainCards, openPack } from './packs';
@@ -117,8 +119,7 @@ describe('the save', () => {
 });
 
 describe('the chapter', () => {
-  const [youngster, katy] = RIVALS;
-  const nemona = RIVALS[4];
+  const [youngster, miriam, arven, katy, nemona] = RIVALS;
   const end = (save: JourneySave, rival: Rival, game: string, won: boolean, conceded = false) =>
     finishBattle(save, { game, rival: rival.id, won, conceded });
   it('pays once for a battle, and opens the next rival', () => {
@@ -132,16 +133,28 @@ describe('the chapter', () => {
     ]);
     const lost = end(save, youngster, 'a', false);
     expect(lost.coins - save.coins).toBe(25);
-    expect(unlocked(lost, katy)).toBe(false);
+    expect(unlocked(lost, miriam)).toBe(false);
     expect(end(lost, youngster, 'b', false, true).coins).toBe(lost.coins);
     const won = end({ ...lost, results: [] }, youngster, 'c', true);
     expect(won.coins - lost.coins).toBe(300);
-    expect(unlocked(won, katy)).toBe(true);
+    expect(unlocked(won, miriam)).toBe(true);
     expect(end(won, youngster, 'c', true)).toBe(won);
     const again = end({ ...won, results: [] }, youngster, 'd', true);
     expect(again.coins - won.coins).toBe(100);
     expect(again.results[0].choose).toBe(false);
     expect(end(save, nemona, 'e', true).coins - save.coins).toBe(500);
+  });
+  it('goes on with a save in which Katy was the second rival', () => {
+    expect(RIVALS.map((rival) => rival.name).join()).toBe('Youngster,Miriam,Arven,Katy,Nemona');
+    const beat = (save: JourneySave, rival: Rival) => end(save, rival, rival.id, true);
+    const open = (save: JourneySave) => RIVALS.filter((rival) => unlocked(save, rival));
+    const old = beat(beat(newSave(), youngster), katy);
+    expect(open(old)).toEqual([youngster, miriam, katy]);
+    expect(nextRival(old)).toBe(miriam);
+    expect(waitsFor(old, nemona)).toBe(arven);
+    const on = beat(beat(old, miriam), arven);
+    expect(nextRival(on)).toBe(nemona);
+    expect(unlocked(on, nemona)).toBe(true);
   });
   it("gives a card of the rival's deck for the first win, kept until it is chosen", () => {
     let save = end(newSave(), youngster, 'a', true);

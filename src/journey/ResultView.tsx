@@ -5,9 +5,8 @@ import { usePortrait } from '../ui/usePortrait';
 import { CardDialog } from './CollectionView';
 import { Portrait, type Battles } from './ChapterPanel';
 import type { JourneyTab } from './JourneyApp';
-import { battleDeck, chapterCleared, prizeCards, rivalOf, unlocked } from './chapter';
+import { battleDeck, chapterCleared, prizeCards, nextRival, rivalOf } from './chapter';
 import { useJourneyStore } from './journeyStore';
-import { RIVALS } from './rivals';
 
 /** The end of a battle: the coins, and for a first win a card of the rival's deck to choose. */
 export function ResultView({ go, battles }: { go: (tab: JourneyTab) => void; battles: Battles }) {
@@ -19,12 +18,12 @@ export function ResultView({ go, battles }: { go: (tab: JourneyTab) => void; bat
   const result = save.results[0];
   const rival = rivalOf(result.rival)!;
   const deck = battleDeck(save);
-  const next = RIVALS[RIVALS.indexOf(rival) + 1];
+  const next = nextRival(save);
   const news = !(result.won && result.choose)
     ? null
     : rival.boss && chapterCleared(save)
       ? 'You cleared Chapter 1!'
-      : next && unlocked(save, next)
+      : next
         ? `${next.name} is ready to battle you now.`
         : null;
   const again = deck && (

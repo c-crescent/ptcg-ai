@@ -34,7 +34,8 @@ about 15 points). All moves were legal and every game ended.
 | Arven | 29% | 57% | 100% | 14% | 100% | - | 14% | 52% |
 | Nemona | 86% | 100% | 100% | 86% | 86% | 86% | - | 90% |
 
-For the balance step: Katy, the second rival, plays like the fourth, and Miriam, the third, like the second.
+Katy was the second rival then and Miriam the third. By these numbers the order is now Youngster, Miriam, Arven, Katy, Nemona
+(owner, 2027-01-01).
 
 ## Misplays found by reading games, and their fix
 

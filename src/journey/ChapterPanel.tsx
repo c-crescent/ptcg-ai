@@ -4,7 +4,15 @@ import { cardImageUrl } from '../cards/images';
 import { rebuildGame } from '../store/savedGame';
 import { DeckListModal } from '../ui/DeckListModal';
 import type { JourneyTab } from './JourneyApp';
-import { battleDeck, rivalOf, unlocked, whyNotPlayable, winCoins, winsOver } from './chapter';
+import {
+  battleDeck,
+  nextRival,
+  rivalOf,
+  waitsFor,
+  whyNotPlayable,
+  winCoins,
+  winsOver,
+} from './chapter';
 import { useJourneyStore } from './journeyStore';
 import { RIVALS, type Rival } from './rivals';
 import { ConfirmDialog, Icon } from './parts';
@@ -31,7 +39,7 @@ export function ChapterPanel({ go, battles }: { go: (tab: JourneyTab) => void; b
     else battles.start(rival, deck);
   };
   // The one to beat now stands out; the others wait or can be battled again.
-  const next = RIVALS.find((rival) => unlocked(save, rival) && winsOver(save, rival) === 0);
+  const next = nextRival(save);
 
   return (
     <>
@@ -67,8 +75,9 @@ export function ChapterPanel({ go, battles }: { go: (tab: JourneyTab) => void; b
           )}
         </div>
         <ul className="divide-y divide-white/10">
-          {RIVALS.map((rival, i) => {
-            const open = unlocked(save, rival);
+          {RIVALS.map((rival) => {
+            const before = waitsFor(save, rival);
+            const open = !before;
             const wins = winsOver(save, rival);
             return (
               <li
@@ -97,7 +106,7 @@ export function ChapterPanel({ go, battles }: { go: (tab: JourneyTab) => void; b
                     ) : (
                       <>
                         <Icon name="lock" className="mr-1 inline h-4 w-4 align-[-3px]" />
-                        {`Beat ${RIVALS[i - 1].name} first`}
+                        {`Beat ${before.name} first`}
                       </>
                     )}
                     {open &&

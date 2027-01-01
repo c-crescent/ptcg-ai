@@ -54,30 +54,6 @@ export const RIVALS: readonly Rival[] = [
 16 Water Energy SVE 3`,
   ),
   rival(
-    'rival-katy',
-    'Katy',
-    'Spidops ex & Vivillon',
-    'SVI-177',
-    `
-3 Tarountula SVI 17
-2 Spidops ex SVI 19
-4 Scatterbug SVI 8
-3 Spewpa SVI 9
-3 Vivillon SVI 10
-3 Heracross SVI 2
-2 Tropius SVI 7
-2 Katy SVI 177
-4 Nemona SVI 180
-3 Youngster SVI 198
-3 Jacq SVI 175
-4 Nest Ball SVI 181
-3 Ultra Ball SVI 196
-2 Switch SVI 194
-2 Potion SVI 188
-1 Energy Retrieval SVI 171
-16 Grass Energy SVE 1`,
-  ),
-  rival(
     'rival-miriam',
     'Miriam',
     'Blissey & Florges',
@@ -126,6 +102,30 @@ export const RIVALS: readonly Rival[] = [
 2 Pokémon Catcher SVI 187
 2 Energy Retrieval SVI 171
 15 Darkness Energy SVE 7`,
+  ),
+  rival(
+    'rival-katy',
+    'Katy',
+    'Spidops ex & Vivillon',
+    'SVI-177',
+    `
+3 Tarountula SVI 17
+2 Spidops ex SVI 19
+4 Scatterbug SVI 8
+3 Spewpa SVI 9
+3 Vivillon SVI 10
+3 Heracross SVI 2
+2 Tropius SVI 7
+2 Katy SVI 177
+4 Nemona SVI 180
+3 Youngster SVI 198
+3 Jacq SVI 175
+4 Nest Ball SVI 181
+3 Ultra Ball SVI 196
+2 Switch SVI 194
+2 Potion SVI 188
+1 Energy Retrieval SVI 171
+16 Grass Energy SVE 1`,
   ),
   rival(
     'rival-nemona',
