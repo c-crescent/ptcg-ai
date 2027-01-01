@@ -1,3 +1,4 @@
+import { actingPlayer } from '../engine/acting';
 import {
   recoverCard,
   trimPicks,
@@ -357,18 +358,6 @@ const BOT_HOLDS_ABILITIES = new Set([
 
 /** Pokemon whose Ability is only worth it while they occupy a Bench space (the others work as they are played). */
 const HOLDS_A_SPACE = new Set(['Shaymin']);
-
-/** Who must act next: a player who has to choose a new Active Pokemon, otherwise whoever's turn it is. */
-export function actingPlayer(state: GameState): PlayerId {
-  if (state.pendingSearch) return state.pendingSearch.player;
-  if (state.pendingChoice) return state.pendingChoice.player;
-  if (state.pendingAttach) return state.pendingAttach.player;
-  if (state.pendingConfirm) return state.pendingConfirm.player;
-  if (state.phase === 'promotion' && state.pendingPromotions.length > 0) {
-    return state.pendingPromotions[0];
-  }
-  return state.turn;
-}
 
 /**
  * A searched card that isn't a Pokemon: a Trainer by what the situation calls for (one already in hand
@@ -6191,6 +6180,8 @@ export function chooseSetupAction(state: GameState, me: PlayerId): Action | null
   // right moment can all be told apart.
   return { type: 'ConfirmSetup', player: me };
 }
+
+export { actingPlayer };
 
 /** Run every setup step the bot can take right now (used when a game is created). */
 export function runBotSetup(
