@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CARD_DB } from '../cards/data';
 import { CloseButton } from './CloseButton';
+import { useDialogFocus } from './useDialogFocus';
 
 const GROUPS = [
   { supertype: 'Pokemon', title: 'Pokémon' },
@@ -11,19 +11,15 @@ const GROUPS = [
 
 /** A deck's cards with their counts, by kind: the opponent's list in a tournament. */
 export function DeckListModal({ name, cards, onClose }: { name: string; cards: readonly string[]; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const box = useDialogFocus<HTMLDivElement>(onClose);
   const counts = new Map<string, number>();
   for (const id of cards) counts.set(id, (counts.get(id) ?? 0) + 1);
   // (On the page itself: inside the board it would open under the hand and the prompts.)
   return createPortal(
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-3"
+      ref={box}
+      tabIndex={-1}
+      className="fixed inset-0 z-[130] flex outline-none items-center justify-center bg-black/70 p-3"
       onClick={(event) => event.target === event.currentTarget && onClose()}
       role="dialog"
       aria-modal="true"

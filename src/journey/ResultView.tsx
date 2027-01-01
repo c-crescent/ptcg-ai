@@ -4,12 +4,13 @@ import { CardTile } from '../ui/cardParts';
 import { usePortrait } from '../ui/usePortrait';
 import { CardDialog } from './CollectionView';
 import { Portrait, type Battles } from './ChapterPanel';
+import type { JourneyTab } from './JourneyApp';
 import { battleDeck, chapterCleared, prizeCards, rivalOf, unlocked } from './chapter';
 import { useJourneyStore } from './journeyStore';
 import { RIVALS } from './rivals';
 
 /** The end of a battle: the coins, and for a first win a card of the rival's deck to choose. */
-export function ResultView({ battles }: { battles: Battles }) {
+export function ResultView({ go, battles }: { go: (tab: JourneyTab) => void; battles: Battles }) {
   const save = useJourneyStore((s) => s.save)!;
   const closeResult = useJourneyStore((s) => s.closeResult);
   const phone = usePortrait();
@@ -26,6 +27,18 @@ export function ResultView({ battles }: { battles: Battles }) {
       : next && unlocked(save, next)
         ? `${next.name} is ready to battle you now.`
         : null;
+  const again = deck && (
+    <button
+      type="button"
+      onClick={() => {
+        closeResult();
+        battles.start(rival, deck);
+      }}
+      className={`${result.won ? 'ui-btn-secondary' : 'ui-btn-primary'} min-h-11`}
+    >
+      {result.won ? 'Battle again' : 'Try again'}
+    </button>
+  );
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <section className="ui-panel flex items-center gap-4 p-4">
@@ -45,7 +58,9 @@ export function ResultView({ battles }: { battles: Battles }) {
       {result.choose ? (
         <section className="ui-panel p-4">
           <h2 className="font-bold">Choose a card from {rival.name}&apos;s deck</h2>
-          <p className="text-sm text-slate-400">The number is how many you own.</p>
+          <p className="text-sm text-slate-400">
+            New cards are marked; the number is how many you own.
+          </p>
           <div
             className={`mt-3 grid gap-2 ${
               phone
@@ -60,7 +75,8 @@ export function ResultView({ battles }: { battles: Battles }) {
               >
                 <CardTile
                   card={CARD_DB[id]}
-                  badge={`×${save.owned[id] ?? 0}`}
+                  badge={save.owned[id] ? `×${save.owned[id]}` : 'New'}
+                  active={picked === id}
                   touch={phone}
                   onClick={() => setPicked(id)}
                 />
@@ -72,7 +88,7 @@ export function ResultView({ battles }: { battles: Battles }) {
               type="button"
               disabled={!picked}
               onClick={() => picked && closeResult(picked)}
-              className="ui-btn-primary min-h-10"
+              className="ui-btn-primary min-h-11"
             >
               {picked ? `Take ${CARD_DB[picked].name}` : 'Take a card'}
             </button>
@@ -80,7 +96,7 @@ export function ResultView({ battles }: { battles: Battles }) {
               <button
                 type="button"
                 onClick={() => setShown(picked)}
-                className="ui-btn-secondary min-h-10"
+                className="ui-btn-secondary min-h-11"
               >
                 Read the card
               </button>
@@ -89,19 +105,25 @@ export function ResultView({ battles }: { battles: Battles }) {
         </section>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => closeResult()} className="ui-btn-primary min-h-10">
-            Continue
+          {again && !result.won && again}
+          <button
+            type="button"
+            onClick={() => closeResult()}
+            className={`${result.won || !again ? 'ui-btn-primary' : 'ui-btn-secondary'} min-h-11`}
+          >
+            {result.won ? 'Continue' : 'Back to the rivals'}
           </button>
-          {deck && (
+          {again && result.won && again}
+          {!result.won && (
             <button
               type="button"
               onClick={() => {
                 closeResult();
-                battles.start(rival, deck);
+                go('decks');
               }}
-              className="ui-btn-secondary min-h-10"
+              className="ui-btn-secondary min-h-11"
             >
-              {result.won ? 'Battle again' : 'Try again'}
+              Change your deck
             </button>
           )}
         </div>

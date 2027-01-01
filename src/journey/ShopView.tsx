@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CARD_DB } from '../cards/data';
 import { cardImageUrl, preloadCardImage } from '../cards/images';
 import { PageHeader } from '../ui/PageHeader';
 import { CardDialog } from './CollectionView';
+import type { JourneyTab } from './JourneyApp';
 import { useJourneyStore } from './journeyStore';
 import { PACK_PRICE, PACK_SIZE, SPARE_COINS, type Gained } from './packs';
+import { ProgressBar } from './parts';
 import { SETS, SET_CARDS } from './pool';
 
 /** The shop, and the pack being opened. */
-export function ShopView() {
+export function ShopView({ go }: { go: (tab: JourneyTab) => void }) {
   const save = useJourneyStore((s) => s.save)!;
   const openPackOf = useJourneyStore((s) => s.openPackOf);
   const [opening, setOpening] = useState<{ key: number; gained: Gained[] } | null>(null);
@@ -41,41 +43,61 @@ export function ShopView() {
   return (
     <div className="space-y-4">
       <PageHeader name="Shop" title="Packs" detail={`A pack has ${PACK_SIZE} cards.`} />
-      <section className="ui-panel flex max-w-xl flex-wrap items-center gap-4 p-4">
-        <img
-          src={`${import.meta.env.BASE_URL}card-back.png`}
-          alt=""
-          className="w-20 rounded-md shadow-lg"
-        />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold">{set.name}</h2>
-          <p className="text-sm text-slate-300">
-            6 Common, 3 Uncommon and 1 Rare. One Rare in six is a Double Rare.
-          </p>
-          <p className="mt-1 text-sm text-slate-400">
-            You have {have} of its {set.size} cards
-            {held > 0 ? `, and ${held} unopened pack${held === 1 ? '' : 's'}` : ''}.
-          </p>
-          <button
-            type="button"
-            onClick={open}
-            disabled={!canOpen}
-            className="ui-btn-primary mt-3 min-h-10"
-          >
-            {label}
-          </button>
-          {!canOpen && (
-            <p className="mt-2 text-sm text-slate-400">
-              You need {PACK_PRICE - save.coins} more coins.
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section className="ui-panel flex items-center gap-4 p-4 sm:gap-6 sm:p-6">
+          <span className="relative mr-2 w-24 shrink-0 sm:w-36" aria-hidden>
+            {[2, 1, 0].map((depth) => (
+              <img
+                key={depth}
+                src={`${import.meta.env.BASE_URL}card-back.png`}
+                alt=""
+                className={`w-full rounded-md shadow-lg ${depth > 0 ? 'absolute inset-0' : 'relative'}`}
+                style={{ transform: `translate(${depth * 5}px, ${depth * -5}px)` }}
+              />
+            ))}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-bold sm:text-xl">{set.name}</h2>
+            <p className="text-sm text-slate-300">
+              6 Common, 3 Uncommon and 1 Rare. One Rare in six is a Double Rare.
             </p>
-          )}
-        </div>
-      </section>
-      <p className="max-w-xl text-sm text-slate-400">
-        You keep up to 4 copies of a card. Each spare copy pays coins: {SPARE_COINS.Common} for a
-        Common, {SPARE_COINS.Uncommon} for an Uncommon, {SPARE_COINS.Rare} for a Rare and{' '}
-        {SPARE_COINS['Double Rare']} for a Double Rare.
-      </p>
+            <p className="mb-2 mt-3 text-sm text-slate-400">
+              You have {have} of its {set.size} cards.
+            </p>
+            <ProgressBar value={have} max={set.size} label="Cards collected" />
+            <button
+              type="button"
+              onClick={canOpen ? open : () => go('home')}
+              className={`${canOpen ? 'ui-btn-primary' : 'ui-btn-secondary'} mt-4 min-h-11`}
+            >
+              {canOpen ? label : 'Battle for coins'}
+            </button>
+            <p className="mt-2 text-sm text-slate-400">
+              {held > 0
+                ? `${held} unopened pack${held === 1 ? '' : 's'}.`
+                : canOpen
+                  ? `You have ${save.coins.toLocaleString('en-US')} coins.`
+                  : `A pack costs ${PACK_PRICE} coins: you need ${PACK_PRICE - save.coins} more.`}
+            </p>
+          </div>
+        </section>
+        <section className="ui-panel p-4">
+          <h2 className="font-bold">Spare copies</h2>
+          <p className="text-sm text-slate-400">
+            You keep up to 4 copies of a card. Each one after that pays coins.
+          </p>
+          <dl className="mt-3 divide-y divide-white/10 text-sm">
+            {Object.entries(SPARE_COINS).map(([rarity, coins]) => (
+              <div key={rarity} className="flex justify-between py-1.5">
+                <dt className="text-slate-300">{rarity}</dt>
+                <dd className="font-bold tabular-nums text-amber-300">
+                  {coins} <span className="font-normal text-slate-400">coins</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
     </div>
   );
 }
@@ -95,6 +117,9 @@ function PackOpening({
   const owned = useJourneyStore((s) => s.save?.owned) ?? {};
   const [turned, setTurned] = useState<ReadonlySet<number>>(new Set());
   const [shown, setShown] = useState<string | null>(null);
+  // Cards turned all at once come one after the other; a single one turns at once.
+  const [together, setTogether] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
   const done = turned.size === gained.length;
   const fresh = gained.filter((one) => one.isNew).length;
   const coins = gained.reduce((sum, one) => sum + one.coins, 0);
@@ -122,13 +147,27 @@ function PackOpening({
                 onClick={() =>
                   up ? setShown(one.id) : setTurned((now) => new Set(now).add(index))
                 }
-                aria-label={up ? card.name : `Turn over card ${index + 1}`}
+                aria-label={
+                  up
+                    ? [
+                        card.name,
+                        card.rarity,
+                        ...(one.isNew ? ['new'] : []),
+                        ...(one.coins > 0 ? [`spare, ${one.coins} coins`] : []),
+                      ].join(', ')
+                    : `Turn over card ${index + 1}`
+                }
                 className={`block aspect-[5/7] w-full touch-manipulation rounded-md bg-slate-800 transition-transform hover:-translate-y-1 ${
                   up && card.rarity === 'Double Rare' ? 'ring-2 ring-amber-300' : ''
                 }`}
               >
                 {up ? (
-                  <CardPicture id={one.id} />
+                  <span
+                    className="anim-reveal block h-full w-full motion-reduce:animate-none"
+                    style={together ? { animationDelay: `${index * 60}ms` } : undefined}
+                  >
+                    <CardPicture id={one.id} />
+                  </span>
                 ) : (
                   <img
                     src={`${import.meta.env.BASE_URL}card-back.png`}
@@ -150,14 +189,18 @@ function PackOpening({
           );
         })}
       </div>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div
+        ref={bar}
+        tabIndex={-1}
+        className="sticky bottom-0 -mx-4 flex flex-wrap justify-center gap-2 border-t border-white/10 bg-surface p-3 outline-none sm:static sm:mx-0 sm:border-0 sm:bg-transparent"
+      >
         {done ? (
           <>
-            <button type="button" onClick={onDone} className="ui-btn-secondary min-h-10">
+            <button type="button" onClick={onDone} className="ui-btn-secondary min-h-11">
               Done
             </button>
             {again && (
-              <button type="button" onClick={again.open} className="ui-btn-primary min-h-10">
+              <button type="button" onClick={again.open} className="ui-btn-primary min-h-11">
                 {again.label}
               </button>
             )}
@@ -165,13 +208,20 @@ function PackOpening({
         ) : (
           <button
             type="button"
-            onClick={() => setTurned(new Set(gained.map((_, index) => index)))}
-            className="ui-btn-primary min-h-10"
+            onClick={() => {
+              setTogether(true);
+              setTurned(new Set(gained.map((_, index) => index)));
+              bar.current?.focus({ preventScroll: true }); // (This button goes away.)
+            }}
+            className="ui-btn-primary min-h-11"
           >
             Turn all over
           </button>
         )}
       </div>
+      <p role="status" className="sr-only">
+        {done ? `All turned over: ${fresh} new.` : ''}
+      </p>
       {shown && (
         <CardDialog
           card={CARD_DB[shown]}

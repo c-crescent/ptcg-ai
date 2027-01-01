@@ -23,6 +23,15 @@ export function BattleScreen({ onLeave }: { onLeave: () => void }) {
     if (view !== 'board') onLeave();
   }, [view, onLeave]);
 
+  // The browser's Back leaves the board, as the button does.
+  useEffect(() => {
+    const onAddress = () => {
+      if (window.location.hash !== '#battle') setView('play');
+    };
+    window.addEventListener('hashchange', onAddress);
+    return () => window.removeEventListener('hashchange', onAddress);
+  }, [setView]);
+
   return (
     <div className="relative flex h-dvh overflow-hidden">
       <button
@@ -30,7 +39,7 @@ export function BattleScreen({ onLeave }: { onLeave: () => void }) {
         onClick={() => setView('play')}
         aria-label="Back to the Journey"
         title="Back to the Journey. Your game is kept."
-        className="ui-icon-btn fixed left-2 top-1 z-50"
+        className="ui-icon-btn fixed left-2 top-1 z-50 touch-manipulation after:absolute after:-inset-1.5"
       >
         <svg
           viewBox="0 0 24 24"

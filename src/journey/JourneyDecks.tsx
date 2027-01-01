@@ -19,7 +19,7 @@ export function JourneyDecks() {
         readOnlyLabel: { group: 'As sold · read-only', tag: 'As sold · read-only' },
         owned,
       }}
-      height={{ wide: 'lg:h-[calc(100vh-6.5rem)]', portrait: 'h-[calc(100dvh-7.5rem)]' }}
+      height={{ wide: 'lg:h-[calc(100vh-7rem)]', portrait: 'h-[calc(100dvh-8rem)]' }}
     />
   );
 }
