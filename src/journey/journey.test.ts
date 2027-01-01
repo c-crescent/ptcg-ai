@@ -4,9 +4,18 @@ import { checkDeckRules } from '../cards/deckRules';
 import { readDeckList } from '../cards/decklist';
 import { describe, it } from '../testGroup';
 import { BATTLE_DECKS } from './battleDecks';
+import {
+  battleDeck,
+  finishBattle,
+  prizeCards,
+  takePrize,
+  unlocked,
+  whyNotPlayable,
+} from './chapter';
 import { PACK_PRICE, gainCards, openPack } from './packs';
 import { JOURNEY_POOL, PROMO_CARDS, SET_CARDS, journeyCard } from './pool';
-import { SAVE_KEY, backupFile, newSave, parseSave, readBackup } from './save';
+import { RIVALS, type Rival } from './rivals';
+import { type JourneySave, SAVE_KEY, backupFile, newSave, parseSave, readBackup } from './save';
 
 describe('Journey cards', () => {
   it('keeps the Journey-only cards out of the main game, its builder and its imports', () => {
@@ -74,15 +83,86 @@ describe('packs', () => {
 describe('the save', () => {
   it('comes back from a backup file, and other files are refused', () => {
     const save = { ...newSave(), coins: 340 };
-    expect(readBackup(backupFile(save))).toEqual(save);
+    expect(readBackup(backupFile({ save, game: null }))).toEqual({ save, game: null });
+    // A battle left unfinished comes along, and nothing else that looks like a game.
+    const decks = { player: [], bot: [], journey: 'rival-katy' };
+    const game = {
+      openedAt: 1,
+      turn: 3,
+      position: '',
+      decks,
+      replay: { id: 'a', seed: 1, options: {}, actions: [] },
+    };
+    expect(readBackup(backupFile({ save, game }))).toEqual({ save, game });
+    const other = { ...game, decks: { player: [], bot: [] } };
+    expect(readBackup(backupFile({ save, game: other }))).toEqual({ save, game: null });
     expect(readBackup('hello')).toMatch(/not a Journey backup/);
     expect(readBackup('{"kind":"other"}')).toMatch(/not a Journey backup/);
-    expect(readBackup(backupFile({ ...save, version: 2 as 1 }))).toMatch(/newer version/);
-    expect(readBackup(backupFile({ ...save, owned: 3 as never }))).toMatch(/damaged/);
+    expect(readBackup(backupFile({ save: { ...save, version: 2 as 1 }, game: null }))).toMatch(
+      /newer version/,
+    );
+    expect(readBackup(backupFile({ save: { ...save, owned: 3 as never }, game: null }))).toMatch(
+      /damaged/,
+    );
     expect(parseSave({ ...save, coins: -5, owned: { 'SVI-1': 99, nope: 2 } })).toMatchObject({
       coins: 0,
       owned: { 'SVI-1': 4 },
     });
+  });
+  it('reads a save from before the rivals came', () => {
+    const old = { ...newSave(), rivals: undefined, results: undefined };
+    expect(parseSave(old)).toEqual(newSave());
+  });
+});
+
+describe('the chapter', () => {
+  const [youngster, katy] = RIVALS;
+  const nemona = RIVALS[4];
+  const end = (save: JourneySave, rival: Rival, game: string, won: boolean, conceded = false) =>
+    finishBattle(save, { game, rival: rival.id, won, conceded });
+  it('pays once for a battle, and opens the next rival', () => {
+    const save = newSave();
+    expect(RIVALS.map((rival) => unlocked(save, rival))).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    const lost = end(save, youngster, 'a', false);
+    expect(lost.coins - save.coins).toBe(25);
+    expect(unlocked(lost, katy)).toBe(false);
+    expect(end(lost, youngster, 'b', false, true).coins).toBe(lost.coins);
+    const won = end({ ...lost, results: [] }, youngster, 'c', true);
+    expect(won.coins - lost.coins).toBe(300);
+    expect(unlocked(won, katy)).toBe(true);
+    expect(end(won, youngster, 'c', true)).toBe(won);
+    const again = end({ ...won, results: [] }, youngster, 'd', true);
+    expect(again.coins - won.coins).toBe(100);
+    expect(again.results[0].choose).toBe(false);
+    expect(end(save, nemona, 'e', true).coins - save.coins).toBe(500);
+  });
+  it("gives a card of the rival's deck for the first win, kept until it is chosen", () => {
+    let save = end(newSave(), youngster, 'a', true);
+    expect(takePrize(save, 'SVI-81')).toBe(save);
+    save = end(parseSave(JSON.parse(JSON.stringify(save)))!, youngster, 'b', false);
+    expect(save.results.map((one) => one.choose)).toEqual([true, false]);
+    const staraptor = 'SVI-150';
+    const taken = takePrize(save, staraptor);
+    expect(taken.owned[staraptor]).toBe((save.owned[staraptor] ?? 0) + 1);
+    expect(taken.results).toHaveLength(1);
+    expect(prizeCards(youngster).some((id) => id.startsWith('SVE'))).toBe(false);
+  });
+  it('lets only whole decks of owned cards into a battle', () => {
+    const save = newSave();
+    expect(save.decks.map((deck) => whyNotPlayable(save, deck))).toEqual([null, null]);
+    const borrowed = { id: 'x', name: 'x', cards: [...nemona.cards] };
+    expect(whyNotPlayable(save, borrowed)).toMatch(/missing/);
+    const short = { ...save.decks[0], cards: save.decks[0].cards.slice(1) };
+    expect(whyNotPlayable(save, short)).toMatch(/59/);
+    expect(battleDeck({ ...save, decks: [short, save.decks[1]], battleDeck: short.id })).toBe(
+      save.decks[1],
+    );
   });
 });
 

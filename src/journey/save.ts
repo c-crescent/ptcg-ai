@@ -1,6 +1,8 @@
+import { asSavedGame, type SavedGame } from '../store/savedGame';
 import { BATTLE_DECKS } from './battleDecks';
 import { gainCards, type Owned } from './packs';
 import { SETS, journeyCard } from './pool';
+import { RIVALS } from './rivals';
 
 /**
  * The Journey's save: one entry in the browser's storage, apart from everything the main game keeps, and the backup file
@@ -18,6 +20,15 @@ export interface JourneyDeck {
   cards: string[];
 }
 
+/** The end of a battle, shown until the player has read it, and for a first win taken a card. */
+export interface BattleResult {
+  rival: string;
+  won: boolean;
+  coins: number;
+  /** A card of the rival's deck is still to be chosen. */
+  choose: boolean;
+}
+
 export interface JourneySave {
   version: typeof VERSION;
   startedAt: string;
@@ -27,6 +38,14 @@ export interface JourneySave {
   /** Copies of each card, Basic Energy left out. */
   owned: Owned;
   decks: JourneyDeck[];
+  /** Battles won and lost against each rival, by id. */
+  rivals: Record<string, { wins: number; losses: number }>;
+  /** Results not put away yet, oldest first. */
+  results: BattleResult[];
+  /** The last game that was paid for. */
+  lastGame?: string;
+  /** The deck chosen last for a battle. */
+  battleDeck?: string;
 }
 
 /** A new Journey: both Battle Decks, ready to play and in the collection, and 5 packs. */
@@ -42,6 +61,8 @@ export function newSave(now: Date = new Date()): JourneySave {
     packs: { [SETS[0].code]: STARTING_PACKS },
     owned,
     decks: BATTLE_DECKS.map((deck) => ({ ...deck, cards: [...deck.cards] })),
+    rivals: {},
+    results: [],
   };
 }
 
@@ -73,6 +94,8 @@ export function parseSave(value: unknown): JourneySave | null {
         ]
       : [],
   );
+  const met = isRecord(value.rivals) ? value.rivals : {};
+  const results = Array.isArray(value.results) ? value.results : [];
   return {
     version: VERSION,
     startedAt: typeof value.startedAt === 'string' ? value.startedAt : new Date().toISOString(),
@@ -84,6 +107,29 @@ export function parseSave(value: unknown): JourneySave | null {
       ),
     ),
     decks,
+    // (Saves from before the rivals came have none of these.)
+    rivals: Object.fromEntries(
+      RIVALS.flatMap(({ id }) => {
+        const record = met[id];
+        return isRecord(record)
+          ? [[id, { wins: whole(record.wins, 99_999), losses: whole(record.losses, 99_999) }]]
+          : [];
+      }),
+    ),
+    results: results.flatMap((one): BattleResult[] =>
+      isRecord(one) && RIVALS.some(({ id }) => id === one.rival)
+        ? [
+            {
+              rival: one.rival as string,
+              won: one.won === true,
+              coins: whole(one.coins, 9_999),
+              choose: one.choose === true,
+            },
+          ]
+        : [],
+    ),
+    ...(typeof value.lastGame === 'string' ? { lastGame: value.lastGame } : {}),
+    ...(typeof value.battleDeck === 'string' ? { battleDeck: value.battleDeck } : {}),
   };
 }
 
@@ -124,11 +170,21 @@ export function setUnreadableAside(): void {
   }
 }
 
-export const backupFile = (save: JourneySave, now: Date = new Date()): string =>
-  JSON.stringify({ kind: FILE_KIND, savedAt: now.toISOString(), save }, null, 1);
+/** The save and the battle left unfinished, if there is one. */
+export interface Backup {
+  save: JourneySave;
+  game: SavedGame | null;
+}
 
-/** The save in a backup file, or what is wrong with the file. */
-export function readBackup(text: string): JourneySave | string {
+export const backupFile = ({ save, game }: Backup, now: Date = new Date()): string =>
+  JSON.stringify(
+    { kind: FILE_KIND, savedAt: now.toISOString(), save, ...(game ? { game } : {}) },
+    null,
+    1,
+  );
+
+/** What is in a backup file, or what is wrong with the file. */
+export function readBackup(text: string): Backup | string {
   let file: unknown;
   try {
     file = JSON.parse(text);
@@ -139,5 +195,8 @@ export function readBackup(text: string): JourneySave | string {
   if (isRecord(file.save) && typeof file.save.version === 'number' && file.save.version > VERSION) {
     return 'This backup was made by a newer version of the game. Reload the page and try again.';
   }
-  return parseSave(file.save) ?? 'This backup file is damaged.';
+  const save = parseSave(file.save);
+  if (!save) return 'This backup file is damaged.';
+  const game = asSavedGame(file.game);
+  return { save, game: RIVALS.some(({ id }) => id === game?.decks.journey) ? game : null };
 }

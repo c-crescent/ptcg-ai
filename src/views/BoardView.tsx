@@ -1661,6 +1661,7 @@ function GameEnd() {
   const finished = useTournamentStore((s) => s.finished);
   const simulating = useTournamentStore((s) => s.simulating);
   const inTournament = tournament !== null && finished !== null;
+  const inJourney = useGameStore((s) => s.battleDecks?.journey !== undefined);
   /** null: not shown; otherwise the delay it appears with. */
   const [shown, setShown] = useState<number | null>(null);
   const over = phase === 'game-over' && winner !== null && !tie;
@@ -1730,10 +1731,10 @@ function GameEnd() {
       {!replaying && !inTournament && (
         <button
           type="button"
-          onClick={playAgain}
+          onClick={inJourney ? () => setView('play') : playAgain}
           className="ui-btn-primary px-5 text-sm"
         >
-          Play again
+          {inJourney ? 'Continue' : 'Play again'}
         </button>
       )}
     </div>
@@ -2407,7 +2408,8 @@ function GameMenu() {
   const playing = useGameStore((s) => s.battleDecks !== null && s.replaySession === null && s.state.phase !== 'game-over');
   const dispatch = useGameStore((s) => s.dispatch);
   const [listOpen, setListOpen] = useState(false);
-  const inMatch = !replaying && decks?.match !== undefined;
+  // (A tournament game or a Journey battle: what it counts for is settled on another screen.)
+  const inMatch = !replaying && (decks?.match !== undefined || decks?.journey !== undefined);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -2502,7 +2504,7 @@ function GameMenu() {
               {animations ? '' : '✓'}
             </span>
           </button>
-          {!replaying && (
+          {!replaying && !decks?.journey && (
             <button
               type="button"
               role="menuitemcheckbox"

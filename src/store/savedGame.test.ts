@@ -43,7 +43,7 @@ function reload(): void {
     ...before.game,
     animations: false,
     state: createInitialState(1),
-    unfinished: { battle: readSavedGame('battle'), match: readSavedGame('match') },
+    unfinished: { battle: readSavedGame('battle'), match: readSavedGame('match'), journey: readSavedGame('journey') },
   });
 }
 

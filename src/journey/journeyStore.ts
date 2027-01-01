@@ -2,9 +2,18 @@ import { create } from 'zustand';
 import { MAX_COPIES } from '../cards/deckRules';
 import { CARD_DB } from '../cards/data';
 import type { CardDef } from '../engine/types';
+import {
+  clearSavedGame,
+  readSavedGame,
+  type SavedGame,
+  slotOfKey,
+  writeSavedGame,
+} from '../store/savedGame';
+import { finishBattle, takePrize } from './chapter';
 import { PACK_PRICE, type Gained, gainCards, openPack } from './packs';
 import { isBasicEnergyCard, journeyCard } from './pool';
 import {
+  type Backup,
   type JourneyDeck,
   type JourneySave,
   SAVE_KEY,
@@ -34,7 +43,16 @@ interface JourneyStore extends DeckDraft {
   /** The browser refused the last change: it is only in this tab. */
   notSaved: boolean;
   start: () => void;
-  restore: (save: JourneySave) => void;
+  restore: (backup: Backup) => void;
+  /** The battle left before its end, as it is stored. */
+  unfinished: SavedGame | null;
+  /** Look again what is stored: after the board was left. */
+  readUnfinished: () => void;
+  discardUnfinished: () => void;
+  chooseBattleDeck: (id: string) => void;
+  endBattle: (battle: Parameters<typeof finishBattle>[1]) => void;
+  /** Put the first result away, with the card chosen when it has one to choose. */
+  closeResult: (cardId?: string) => void;
   /** Take in what another tab stored. */
   reload: () => void;
   /** Open a pack of a set (a pack the player has, else one bought now): its cards, or null without either. */
@@ -81,6 +99,13 @@ export const useJourneyStore = create<JourneyStore>((set, get) => {
     const save = edit(before);
     set({ save, notSaved: !writeSave(save) });
   };
+  /** The unfinished battle belongs to the Journey it was played in. */
+  const putUnfinished = (game: SavedGame | null): void => {
+    const before = readSavedGame('journey');
+    if (before) clearSavedGame('journey', before.replay.seed);
+    if (game) writeSavedGame({ ...game, openedAt: Date.now() });
+    set({ unfinished: readSavedGame('journey') });
+  };
   const begin = (save: JourneySave): void =>
     set({ save, unreadable: false, notSaved: !writeSave(save), ...draftOf(save.decks[0]) });
   const edited = (current: DeckDraft, deck: string[]): Partial<DeckDraft> => ({
@@ -96,16 +121,29 @@ export const useJourneyStore = create<JourneyStore>((set, get) => {
 
     start: () => {
       if (get().unreadable) setUnreadableAside();
+      putUnfinished(null);
       begin(newSave());
     },
-    restore: (save) => {
+    restore: ({ save, game }) => {
       if (get().unreadable) setUnreadableAside();
+      putUnfinished(game);
       begin(save);
     },
     reload: () => {
       const { save, unreadable } = readSave();
       set({ save, unreadable, notSaved: false });
     },
+
+    unfinished: readSavedGame('journey'),
+    readUnfinished: () => set({ unfinished: readSavedGame('journey') }),
+    discardUnfinished: () => putUnfinished(null),
+    chooseBattleDeck: (id) => change((save) => ({ ...save, battleDeck: id })),
+    endBattle: (battle) => change((save) => finishBattle(save, battle)),
+    closeResult: (cardId) =>
+      change((save) => {
+        if (cardId) return takePrize(save, cardId);
+        return save.results[0]?.choose ? save : { ...save, results: save.results.slice(1) };
+      }),
 
     openPackOf: (setCode) => {
       let gained: Gained[] | null = null;
@@ -193,5 +231,7 @@ export const useJourneyStore = create<JourneyStore>((set, get) => {
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key === SAVE_KEY || event.key === null) useJourneyStore.getState().reload();
+    if (event.key === null || slotOfKey(event.key) === 'journey')
+      useJourneyStore.getState().readUnfinished();
   });
 }

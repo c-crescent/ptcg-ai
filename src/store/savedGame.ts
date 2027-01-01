@@ -7,8 +7,9 @@ import { applyAction, createInitialState } from '../engine/actions';
 import type { GameState, PlayerState, PokemonInPlay } from '../engine/types';
 import type { BattleDecks, Replay } from './gameStore';
 
-/** An ordinary battle and a tournament's match are kept apart, so playing one never costs the other. */
-export type GameSlot = 'battle' | 'match';
+/** An ordinary battle, a tournament's match and a Journey battle are kept apart, so playing one never costs another. */
+export type GameSlot = 'battle' | 'match' | 'journey';
+export const GAME_SLOTS: readonly GameSlot[] = ['battle', 'match', 'journey'];
 
 export interface SavedGame {
   /** When this tab started or resumed the game: of two tabs playing, the later one keeps the slot. */
@@ -21,11 +22,11 @@ export interface SavedGame {
   position: string;
 }
 
-const KEYS: Record<GameSlot, string> = { battle: 'ptcg.game.v1', match: 'ptcg.matchGame.v1' };
+const KEYS: Record<GameSlot, string> = { battle: 'ptcg.game.v1', match: 'ptcg.matchGame.v1', journey: 'ptcg.journeyGame.v1' };
 
-export const slotOf = (decks: BattleDecks): GameSlot => (decks.match ? 'match' : 'battle');
+export const slotOf = (decks: BattleDecks): GameSlot => (decks.journey ? 'journey' : decks.match ? 'match' : 'battle');
 
-export const slotOfKey = (key: string): GameSlot | undefined => (['battle', 'match'] as const).find((slot) => KEYS[slot] === key);
+export const slotOfKey = (key: string): GameSlot | undefined => GAME_SLOTS.find((slot) => KEYS[slot] === key);
 
 /**
  * The parts of a position that must come out the same when the game is rebuilt: the random numbers to come, whose
@@ -50,17 +51,22 @@ export function positionOf(state: GameState): string {
   return (hash >>> 0).toString(36);
 }
 
+/** The value, when it has the parts of a saved game. */
+export function asSavedGame(value: unknown): SavedGame | null {
+  const saved = value as SavedGame | null | undefined;
+  const whole =
+    saved &&
+    typeof saved.openedAt === 'number' &&
+    typeof saved.replay?.seed === 'number' &&
+    Array.isArray(saved.replay.actions) &&
+    Array.isArray(saved.decks?.player) &&
+    Array.isArray(saved.decks.bot);
+  return whole ? saved : null;
+}
+
 export function readSavedGame(slot: GameSlot): SavedGame | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEYS[slot]) ?? 'null') as SavedGame | null;
-    const whole =
-      saved &&
-      typeof saved.openedAt === 'number' &&
-      typeof saved.replay?.seed === 'number' &&
-      Array.isArray(saved.replay.actions) &&
-      Array.isArray(saved.decks?.player) &&
-      Array.isArray(saved.decks.bot);
-    return whole ? saved : null;
+    return asSavedGame(JSON.parse(localStorage.getItem(KEYS[slot]) ?? 'null'));
   } catch {
     return null; // storage blocked, or not a game
   }

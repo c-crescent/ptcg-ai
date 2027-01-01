@@ -13,6 +13,7 @@ import { MAX_COPIES } from '../cards/deckRules';
 import type { GameState, PlayerId } from '../engine/types';
 import { viewFrom, type ReplayTimeline } from '../ui/replaySession';
 import {
+  GAME_SLOTS,
   clearSavedGame,
   positionOf,
   readSavedGame,
@@ -60,6 +61,8 @@ export interface BattleDecks {
   /** The player's own deck's name: only the match history uses it (the log, replay and bot get `playerName`). */
   savedDeckName?: string;
   match?: MatchRef;
+  /** The Journey rival's id (src/journey/rivals.ts): set only for a battle of Journey Mode. */
+  journey?: string;
 }
 
 interface DeckSnapshot {
@@ -136,7 +139,7 @@ interface GameStore {
   /** `savedDeckName`: the name of the player's own deck, for the match history. */
   /** `firstChooser`: who chooses who goes first in place of the coin flip (the loser of a match's previous game). */
   /** `match`: the tournament game this is. The unfinished game of the same kind, if any, is given up. */
-  startBattle: (playerCards: string[], botCards: string[], botName?: string, playerName?: string, firstChooser?: PlayerId, savedDeckName?: string, match?: MatchRef) => void;
+  startBattle: (playerCards: string[], botCards: string[], botName?: string, playerName?: string, firstChooser?: PlayerId, savedDeckName?: string, match?: MatchRef, journey?: string) => void;
   /** Both players won at once: play a new game where the first Prize taken wins (rulebook p.21). */
   startTiebreaker: () => void;
   /** Start a new game with the same two decks (from the board's menu). */
@@ -232,10 +235,35 @@ function pushHistory(history: string[][], deck: string[]): string[][] {
 }
 
 /**
+ * Another player in the bot's seat, with a mind of its own for everything it is asked (Journey Mode's bot). Without one it
+ * is the main game's bot.
+ */
+export interface Opponent {
+  /** Its next step of the setup, or null when it has none to take. */
+  setup: (state: GameState) => Action | null;
+  /** Its next action: a move of its turn, an answer or a promotion. */
+  choose: (state: GameState) => Promise<Action>;
+}
+let opponent: Opponent | null = null;
+export const setOpponent = (player: Opponent | null): void => {
+  opponent = player;
+};
+
+/**
  * Let the bot make the choices it owes that need no pacing (its hidden setup). Its replacement Active
  * after a Knock Out is paced separately (resolveBotPromotions).
  */
 function settle(state: GameState): GameState {
+  if (opponent) {
+    let current = state;
+    for (let guard = 0; guard < 60 && current.phase === 'setup'; guard += 1) {
+      const action = opponent.setup(current);
+      const next = action ? apply(current, action) : current;
+      if (next === current) break;
+      current = next;
+    }
+    return current;
+  }
   if (state.phase === 'setup') return runBotSetup(state, 'bot', record);
   // A deck search or choice of the bot's own is answered at once (the pacing is between its actions).
   if (
@@ -280,7 +308,7 @@ function record(action: Action): void {
 function newGame(options: NewGameOptions = {}): GameState {
   const seed = newSeed();
   replay = { id: newId(), seed, options, actions: [] };
-  return runBotSetup(createInitialState(seed, options), 'bot', record);
+  return settle(createInitialState(seed, options));
 }
 
 /** An action applied to the game, recorded when the engine accepts it. */
@@ -357,12 +385,40 @@ export const useGameStore = create<GameStore>((set, get) => {
     await waitForAnimations();
   };
 
+  const opponentToMove = (state: GameState) =>
+    (state.phase === 'main' || state.phase === 'promotion') && actingPlayer(state) === 'bot';
+
+  /** Plays everything an `Opponent` has to do, until it is the player's turn to act. */
+  const runOpponent = async (player: Opponent) => {
+    set({ busy: true });
+    const generation = gameGeneration;
+    while (opponentToMove(get().state)) {
+      const { state } = get();
+      // (It thinks during the pause. An answer in the middle of an effect comes without one.)
+      const answer = player.choose(state);
+      const answering =
+        state.pendingSearch ?? state.pendingChoice ?? state.pendingAttach ?? state.pendingConfirm;
+      if (!answering) await botPause();
+      const action = await answer;
+      if (generation !== gameGeneration) return; // a new game started: it owns `busy` now
+      if (get().state !== state) continue; // it changed while the bot was choosing (a concession)
+      const next = playBotAction(state, action);
+      if (!next) break;
+      set({ state: next });
+    }
+    set({ busy: false });
+    const { state } = get();
+    if (!opponentToMove(state)) afterChange();
+  };
+
   const afterChange = () => {
     const { state, busy } = get();
     if (state.tie && state.phase === 'game-over') {
       get().startTiebreaker();
     } else if (busy) {
       return;
+    } else if (opponent) {
+      if (opponentToMove(state)) void runOpponent(opponent);
     } else if (
       state.phase === 'promotion' &&
       state.pendingPromotions.includes('bot') &&
@@ -414,7 +470,11 @@ export const useGameStore = create<GameStore>((set, get) => {
     decksNotSaved: false,
     dismissDecksNotSaved: () => set({ decksNotSaved: false }),
     battleDecks: null,
-    unfinished: { battle: readSavedGame('battle'), match: readSavedGame('match') },
+    unfinished: {
+      battle: readSavedGame('battle'),
+      match: readSavedGame('match'),
+      journey: readSavedGame('journey'),
+    },
     currentDeckId: null,
 
     setView: (view) => {
@@ -534,10 +594,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
-    startBattle: (playerCards, botCards, botName, playerName, firstChooser, savedDeckName, match) => {
+    startBattle: (playerCards, botCards, botName, playerName, firstChooser, savedDeckName, match, journey) => {
       gameGeneration += 1;
       resetAnimationQueue();
-      const slot: GameSlot = match ? 'match' : 'battle';
+      const slot: GameSlot = journey ? 'journey' : match ? 'match' : 'battle';
       const given = get().unfinished[slot];
       openSlot(slot);
       set({
@@ -546,10 +606,11 @@ export const useGameStore = create<GameStore>((set, get) => {
         state: newGame({
           playerDeck: playerCards,
           botDeck: botCards,
-          deckNames: { player: playerName, bot: botName },
+          // (The Journey's bot knows its game plan by the rival's id.)
+          deckNames: { player: playerName, bot: journey ?? botName },
           ...(firstChooser ? { firstChooser } : {}),
         }),
-        battleDecks: { player: playerCards, bot: botCards, botName, playerName, savedDeckName, ...(match ? { match } : {}) },
+        battleDecks: { player: playerCards, bot: botCards, botName, playerName, savedDeckName, ...(match ? { match } : {}), ...(journey ? { journey } : {}) },
         view: 'board',
         busy: false,
       });
@@ -593,7 +654,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     playAgain: () => {
       const decks = get().battleDecks;
       if (decks) {
-        get().startBattle(decks.player, decks.bot, decks.botName, decks.playerName, undefined, decks.savedDeckName);
+        get().startBattle(decks.player, decks.bot, decks.botName, decks.playerName, undefined, decks.savedDeckName, undefined, decks.journey);
       }
     },
 
@@ -606,7 +667,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         state: newGame({
           playerDeck: decks.player,
           botDeck: decks.bot,
-          deckNames: { player: decks.playerName, bot: decks.botName },
+          deckNames: { player: decks.playerName, bot: decks.journey ?? decks.botName },
           tiebreaker: true,
         }),
         busy: false,
@@ -818,7 +879,7 @@ useGameStore.subscribe((store, previous) => {
 // Another tab played on, finished or started a game: offer what is stored now.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    const slots = event.key === null ? (['battle', 'match'] as const) : [slotOfKey(event.key)];
+    const slots = event.key === null ? GAME_SLOTS : [slotOfKey(event.key)];
     for (const slot of slots) {
       if (!slot) continue;
       useGameStore.setState(({ unfinished }) => ({ unfinished: { ...unfinished, [slot]: readSavedGame(slot) } }));

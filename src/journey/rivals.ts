@@ -8,6 +8,8 @@ export interface Rival {
   /** What the deck is built around, as shown beside the name. */
   deck: string;
   boss?: boolean;
+  /** The Trainer card whose art is the portrait. */
+  portrait: string;
   cards: string[];
 }
 
@@ -15,12 +17,14 @@ const rival = (
   id: string,
   name: string,
   deck: string,
+  portrait: string,
   list: string,
   extra?: { boss: boolean },
 ): Rival => ({
   id,
   name,
   deck,
+  portrait,
   ...extra,
   cards: readDeckList(list, JOURNEY_POOL).cards,
 });
@@ -30,6 +34,7 @@ export const RIVALS: readonly Rival[] = [
     'rival-youngster',
     'Youngster',
     'Oinkologne & Staraptor',
+    'SVI-198',
     `
 4 Lechonk SVI 155
 3 Oinkologne SVI 157
@@ -52,6 +57,7 @@ export const RIVALS: readonly Rival[] = [
     'rival-katy',
     'Katy',
     'Spidops ex & Vivillon',
+    'SVI-177',
     `
 3 Tarountula SVI 17
 2 Spidops ex SVI 19
@@ -75,6 +81,7 @@ export const RIVALS: readonly Rival[] = [
     'rival-miriam',
     'Miriam',
     'Blissey & Florges',
+    'SVI-179',
     `
 3 Chansey SVI 144
 3 Blissey SVI 145
@@ -99,6 +106,7 @@ export const RIVALS: readonly Rival[] = [
     'rival-arven',
     'Arven',
     'Mabosstiff & Toxicroak ex',
+    'SVI-166',
     `
 4 Maschiff SVI 135
 3 Mabosstiff SVI 137
@@ -123,6 +131,7 @@ export const RIVALS: readonly Rival[] = [
     'rival-nemona',
     'Nemona',
     'Miraidon ex & Pawmot',
+    'SVI-180',
     `
 3 Miraidon ex SVI 81
 1 Miraidon SVI 80

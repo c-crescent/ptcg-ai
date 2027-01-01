@@ -1,16 +1,23 @@
 import { useRef, useState } from 'react';
+import { readSavedGame } from '../store/savedGame';
 import { PageHeader } from '../ui/PageHeader';
+import { ChapterPanel, type Battles } from './ChapterPanel';
 import type { JourneyTab } from './JourneyApp';
+import { ResultView } from './ResultView';
+import { chapterCleared } from './chapter';
 import { useJourneyStore } from './journeyStore';
 import { SETS, SET_CARDS } from './pool';
 import { backupFile, readBackup } from './save';
 
-/** The chapter so far, and the backup of the save. */
-export function HomeView({ go }: { go: (tab: JourneyTab) => void }) {
+/** The chapter: its rivals, the result of the last battle, what there is to open and build, and the backup of the save. */
+export function HomeView({ go, battles }: { go: (tab: JourneyTab) => void; battles: Battles }) {
   const save = useJourneyStore((s) => s.save)!;
   const set = SETS[0];
   const held = save.packs[set.code] ?? 0;
   const have = SET_CARDS[set.code].filter((card) => save.owned[card.id]).length;
+  if (save.results.length > 0) {
+    return <ResultView key={`${save.lastGame}-${save.results.length}`} battles={battles} />;
+  }
   const rows: [string, string, JourneyTab, string][] = [
     [
       `${held} unopened pack${held === 1 ? '' : 's'}`,
@@ -32,12 +39,17 @@ export function HomeView({ go }: { go: (tab: JourneyTab) => void }) {
     ],
   ];
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="max-w-3xl space-y-4">
       <PageHeader
         name="Chapter 1"
         title={set.name}
-        detail="The rivals aren't here yet. Until they are, open packs and build decks."
+        detail={
+          chapterCleared(save)
+            ? 'You cleared this chapter. Chapter 2 is not here yet, but you can battle every rival again.'
+            : 'Beat the four rivals, then Nemona.'
+        }
       />
+      <ChapterPanel go={go} battles={battles} />
       <div className="ui-panel divide-y divide-white/10">
         {rows.map(([title, detail, tab, label]) => (
           <div key={tab} className="flex items-center justify-between gap-3 p-4">
@@ -63,18 +75,20 @@ export function RestoreButton({ hasSave }: { hasSave: boolean }) {
   const [message, setMessage] = useState<{ text: string; good: boolean } | null>(null);
   const read = async (file: File) => {
     const text = await file.text().catch(() => '');
-    const save = readBackup(text);
-    if (typeof save === 'string') {
-      setMessage({ text: save, good: false });
+    const backup = readBackup(text);
+    if (typeof backup === 'string') {
+      setMessage({ text: backup, good: false });
       return;
     }
     if (
       hasSave &&
-      !window.confirm('Replace your collection, coins and decks with the ones in this backup?')
+      !window.confirm(
+        'Replace your collection, coins, decks and progress with the ones in this backup?',
+      )
     ) {
       return;
     }
-    restore(save);
+    restore(backup);
     setMessage({ text: 'Your Journey is restored.', good: true });
   };
   return (
@@ -114,7 +128,11 @@ function BackupPanel() {
   const save = useJourneyStore((s) => s.save)!;
   const start = useJourneyStore((s) => s.start);
   const download = () => {
-    const url = URL.createObjectURL(new Blob([backupFile(save)], { type: 'application/json' }));
+    const url = URL.createObjectURL(
+      new Blob([backupFile({ save, game: readSavedGame('journey') })], {
+        type: 'application/json',
+      }),
+    );
     const a = document.createElement('a');
     a.href = url;
     a.download = `ptcg-journey-${new Date().toISOString().slice(0, 10)}.json`;
@@ -138,7 +156,7 @@ function BackupPanel() {
           onClick={() => {
             if (
               window.confirm(
-                'Start over? Your collection, coins and decks are deleted. This cannot be undone.',
+                'Start over? Your collection, coins, decks and progress are deleted. This cannot be undone.',
               )
             )
               start();
