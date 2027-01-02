@@ -12,6 +12,11 @@ export interface Court {
   worth: Net;
   /** Plays both sides on from a line, and gives the line the others have to beat. */
   policy: (state: GameState, who: PlayerId) => Action;
+  /**
+   * The moves of the usual line, where they are not the policy's: the plan as it really plays. (The policy is its quick
+   * version, which doesn't look for a Knock Out through two searches: lines beat that one that lose to the real play.)
+   */
+  usual?: (state: GameState, me: PlayerId) => Action;
   /** Lines judged besides the usual one. */
   lines: number;
   /** Guesses at the hidden cards a line is played on from, at most. */
@@ -44,6 +49,8 @@ function known(state: GameState, me: PlayerId, line: Iterable<Action>, actor: Mi
 
 export interface Verdict {
   moves: Action[];
+  /** The line it was compared with: the usual one. */
+  instead: Action[];
   /** The line is the usual one. */
   usual: boolean;
   /** What it is worth more than the usual one, and the standard error of that. */
@@ -63,7 +70,7 @@ export function judge(state: GameState, me: PlayerId, court: Court): Verdict {
     (function* () {
       let at = state;
       for (let i = 0; i < 100; i += 1) {
-        const move = policy(at, me);
+        const move = (court.usual ?? policy)(at, me);
         yield move;
         at = applyAction(at, move);
       }
@@ -73,6 +80,7 @@ export function judge(state: GameState, me: PlayerId, court: Court): Verdict {
   const lines: Action[][] = [usual.moves];
   const verdict = (pick: number, gain = 0, error = 0, played = 0): Verdict => ({
     moves: lines[pick],
+    instead: usual.moves,
     usual: pick === 0,
     gain,
     error,

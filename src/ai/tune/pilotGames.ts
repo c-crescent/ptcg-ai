@@ -3,10 +3,12 @@ import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId } from '../../engine/types';
 import { botDeck, SETTLED_ASC_DECKS, SETTLED_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
+import { wastesFuel } from '../fuel';
 import { Reader, type Inputs, type Vocabulary } from '../pilot/board';
 import { expand } from '../pilot/expand';
 import { Net, type NetFile } from '../pilot/net';
 import { withPilot } from '../pilot/lead';
+import type { Verdict } from '../pilot/judge';
 import { judgedMove, pilotMove } from '../pilot/pilot';
 import { deal, reveals, think, turnOver, type Mind } from '../pilot/search';
 import { asRollout } from '../rollout';
@@ -68,6 +70,8 @@ export interface PlayOptions {
   watch?: boolean;
   /** The subject plays as shipped in live games, with its own pilot (pilot/lead.ts): for the final test, without `net`. */
   pilot?: boolean;
+  /** Each line that beat the usual one is checked: both are played to the end of the game on this many guesses. */
+  audit?: number;
   /** Each game thinks with one of the nets. */
   single?: boolean;
 }
@@ -84,6 +88,15 @@ interface Sample {
   aside?: 1;
 }
 
+/** A line that beat the usual one, what the net said it gains, and what it gained played to the end of the game. */
+export interface Checked {
+  turn: number;
+  moves: string[];
+  instead: string[];
+  claimed: number;
+  gains: number[];
+}
+
 export interface Played {
   index: number;
   opp: string;
@@ -93,6 +106,7 @@ export interface Played {
   ms: number;
   size: number;
   samples: Sample[];
+  checks?: Checked[];
   verdicts?: { asked: number; judged: number; changed: number; gain: number; played: number };
 }
 
@@ -107,7 +121,8 @@ export function playPilot(
   options: PlayOptions,
 ): Played {
   requireCustomPlans(deck, opp);
-  if (isAscDeck(deck) !== isAscDeck(opp)) throw new Error(`${deck} and ${opp} are decks of different formats`);
+  if (isAscDeck(deck) !== isAscDeck(opp))
+    throw new Error(`${deck} and ${opp} are decks of different formats`);
   const { seat, other, first } = seating(index);
   let reader = readers.get(deck);
   if (!reader)
@@ -140,6 +155,7 @@ export function playPilot(
     nodes: options.nodes ?? 800,
     only,
     answer: chooseAction,
+    skips: wastesFuel,
     actor: actingPlayer,
   };
   let wild = false;
@@ -262,12 +278,48 @@ export function playPilot(
       mind,
       worth,
       policy: (at: GameState, who: PlayerId) => asRollout(() => chooseAction(at, who)),
+      // (As in play, pilot/lead.ts. With quick=1 the subject's own play is the quick one.)
+      ...(isAscDeck(deck) && !options.quick
+        ? { usual: (at: GameState, who: PlayerId) => chooseAction(at, who) }
+        : {}),
       lines: options.lines ?? 4,
       deals: options.deals ?? 12,
       turns: options.ahead ?? 1,
       margin: options.margin ?? 0.01,
       sure: options.sure ?? 2,
     };
+  const checks: Checked[] = [];
+  const check = (at: GameState, { moves, instead, gain }: Verdict): Checked => {
+    const finish = (world: number, line: Action[]) => {
+      let now = deal(at, seat, (base + index * 977 + at.turnNumber * 31 + world * 15485863) >>> 0);
+      for (const move of line) now = applyAction(now, move);
+      for (let i = 0; i < 3000 && now.phase !== 'game-over'; i += 1) {
+        const from = now;
+        now = applyAction(
+          from,
+          asRollout(() => chooseAction(from, actingPlayer(from))),
+        );
+        if (now === from) break;
+      }
+      return now.winner === seat ? 1 : 0;
+    };
+    return {
+      turn: at.turnNumber,
+      moves: moves.map(told),
+      instead: instead.map(told),
+      claimed: gain,
+      gains: Array.from(
+        { length: options.audit! },
+        (_, w) => finish(w, moves) - finish(w, instead),
+      ),
+    };
+  };
+  const told = (action: Action) => {
+    const a = action as Action & { cardId?: string; target?: unknown };
+    return [a.type, a.cardId && CARD_DB[a.cardId].name, a.target]
+      .filter((v) => v !== undefined && v !== '')
+      .join(' ');
+  };
   const verdicts = { asked: 0, judged: 0, changed: 0, gain: 0, played: 0 };
   const decide = (at: GameState, who: PlayerId): Action => {
     if (who !== seat)
@@ -289,6 +341,7 @@ export function playPilot(
           verdicts.changed += v.usual ? 0 : 1;
           verdicts.gain += v.gain;
           verdicts.played += v.played;
+          if (options.audit && !v.usual) checks.push(check(at, v));
         }) ?? (options.quick ? asRollout(() => chooseAction(at, who)) : chooseAction(at, who))
       );
     const loose = options.loose ?? 0;
@@ -356,5 +409,6 @@ export function playPilot(
     size: reader.size,
     samples,
     ...(court ? { verdicts } : {}),
+    ...(checks.length ? { checks } : {}),
   };
 }

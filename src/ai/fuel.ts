@@ -2,6 +2,7 @@ import { CARD_DB } from '../cards/data';
 import { applyAction, type Action } from '../engine/actions';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import type { GameState, PlayerId } from '../engine/types';
+import { holds } from './conditions';
 import { bestLine } from './koPlan';
 import { planFor } from './plan';
 
@@ -42,5 +43,27 @@ export function keepFuel(
   return (
     bestLine(state, me)!.steps[0] ??
     again({ ...state, turnFlags: { ...state.turnFlags, energyAttached: true } })
+  );
+}
+
+/**
+ * A line of the self-taught pilot that attaches fuel to a Pokemon the plan's own rules don't give it to. Its net likes Energy in
+ * play: of the 481 lines that replaced the plan's in 72 games, the 141 that added a Fighting Energy claimed 5.2 points each and
+ * lost 4.8 ± 1.4 when both were played to the end of the game, the other 340 won 5.2 ± 1.2 (docs/ai/gholdengo-lunatone.md).
+ */
+export function wastesFuel(state: GameState, me: PlayerId, action: Action): boolean {
+  if (action.type !== 'AttachEnergy' || !CARD_DB[action.cardId].subtypes?.includes('Basic'))
+    return false;
+  const plan = planFor(state, me);
+  if (!plan?.fuelAttack) return false;
+  const { name } = CARD_DB[action.cardId];
+  const side = state.players[me];
+  const onto = action.target === 'active' ? side.active : side.bench[action.target];
+  return !plan.attach?.some(
+    (rule) =>
+      rule.card === name &&
+      !!onto &&
+      [rule.to].flat().includes(onto.card.name) &&
+      holds(state, me, plan, rule.when),
   );
 }

@@ -3,7 +3,7 @@
 The step-by-step process, written for an agent starting cold (2026-12-31). Read `pilot.md` first: how the pilot plays, how it learned,
 what was measured and what was tried and dropped.
 
-**Where it stands.** Two decks have one: Dragapult, 46.5 → 57.5 % (+11.0 ± 1.8, 972 paired games), and Alakazam Dudunsparce, 43.2 → 60.7 %
+**Where it stands.** Three decks have one: Gholdengo Lunatone (ASC), 70.7 → 82.1 % (+11.3 ± 2.3, 468 games); Dragapult, 46.5 → 57.5 % (+11.0 ± 1.8, 972 paired games), and Alakazam Dudunsparce, 43.2 → 60.7 %
 (+17.5 ± 2.6, 486 games), trained with exactly the steps below in one try (2027-01-01).
 
 **In one paragraph.** The deck's plan (the "old bot") plays games. A first net (`w1`) learns from their results how likely a position is to
@@ -41,9 +41,10 @@ its games, seeds and results by opponent are in `gholdengo-lunatone.md`. Compare
    nohup node scripts/pilot-build.mjs "$D" <prefix> > /dev/null 2>&1 &      # follow .tune/pilot/<prefix>.log
    ```
 
-   It plays steps 1 to 7 below, keeps what is there when it is started again, plays up to three graded batches until the net is clearly better than
-   the old bot, and stops with the reason when it isn't or when the quick test gains less than 3 points. `to=quick` stops before the final test. In a cloud session, stay in the turn while it
-   runs: what is left running after your reply is stopped.
+   It plays steps 1 to 8 below, keeps what is there when it is started again, plays up to three graded batches until the net is clearly better than
+   the old bot, and stops with the reason when it isn't, when the quick test gains less than 3 points, or when a kind of move clearly loses (step 6).
+   `to=checks` stops before the final test. In a cloud session, stay in the turn while it runs: what is left running after your reply
+   is stopped.
 5. **Ship it** (below), write the results down, push.
 
 What differs from the steps below:
@@ -52,7 +53,11 @@ What differs from the steps below:
 - **468 games a batch**, 52 an opponent: every opponent equally often, from both seats, going first and second.
 - **A pilot is one file.** `src/ai/pilot/asc/<Deck> (New).json` puts the deck on trial: its list, plan and place in the Play menu follow
   from the name (`ascNets.ts`), with no list to edit, so ten threads don't collide. `<Deck>.json` makes it the deck's own bot.
-  To settle a trial the owner picked, rename the file. To drop it, delete the file.
+  When the final test is clear (+5 points or more), rename it in the same commit: the owner's format has ten decks, not eleven, and a file is easy
+  to take back (as for Gholdengo Lunatone). In between, leave it on trial and ask. To drop it, delete the file.
+- **Lines have to beat the real plan**, not its quick version (`usual` in `pilot/lead.ts`; the two Delta Reign decks still use the quick one).
+- **Final tests:** 670000 first. If you change something because of that result, test again on 680000, then 690000: never twice on one seed.
+  The script plays only the first; the others are step 8's commands.
 - **The badge:** a deck shows none until it is really tuned (owner: anything else is dishonest). Delete the deck's line from `UNTUNED` in
   `src/ai/strategy/asc/index.ts` in the commit that ships its tuned bot, and not before.
 - Notes go in the deck's own `docs/ai/<deck>.md`, not in `pilot.md`.
@@ -111,7 +116,7 @@ The old bot plays (`watch=1`). For each turn, 6 other ends are played on through
 ### 4. The net that plays (about 8 minutes)
 
 ```bash
-python3 scripts/pilot-fit.py .tune/pilot/${P}_n.json $C ${P}_b1 ${P}_d1 --result 0.3 --grade 1 --h1 64 --l2 0.3
+python3 scripts/pilot-fit.py .tune/pilot/${P}_n1.json $C ${P}_b1 ${P}_d1 --result 0.3 --grade 1 --h1 64 --l2 0.3
 ```
 
 Read `worth lost … points a turn (the player …)` in the held-out line. The net must lose clearly less than the player, which is the old bot (Dragapult:
@@ -121,18 +126,37 @@ Read `worth lost … points a turn (the player …)` in the held-out line. The n
 ### 5. Quick test, 144 games (about 15 minutes)
 
 ```bash
-node scripts/pilot-train.mjs ${P}_q0 144 660000 deck="$D" quick=1
-node scripts/pilot-train.mjs ${P}_q1 144 660000 deck="$D" quick=1 net=.tune/pilot/${P}_n.json worth=.tune/pilot/${P}_n.json \
-  ahead=0 worlds=1 nodes=300 width=6 margin=0.01 sure=1.5
+AS="net=.tune/pilot/${P}_n1.json worth=.tune/pilot/${P}_n1.json ahead=0 worlds=1 nodes=300 width=6 margin=0.01 sure=1.5"
+node scripts/pilot-train.mjs ${P}_q0 144 660000 deck="$D"
+node scripts/pilot-train.mjs ${P}_q1 144 660000 deck="$D" $AS
 python3 scripts/pilot-compare.py ${P}_q0 ${P}_q1
 ```
 
 The same net goes in as `net` and `worth`, and `ahead=0`: the reply is already in the net. The error is about ±4.5 points at this size, so it only
 sorts out clear failures. Below about +3, stop and look at the net; above it, go on. Tune only on these seeds (660000+).
 
-### 6. Ship it as a trial deck
+**Not with `quick=1`**: that makes the deck's own plan quick too, and a pilot can beat the quick plan and lose to the real one. Gholdengo
+Lunatone's was +7.6 ± 4.7 that way and −3.0 ± 2.6 in the final test.
 
-1. `python3 scripts/pilot-pack.py .tune/pilot/${P}_n.json src/ai/pilot/<deck>.json` (about 380 KB; one byte a weight).
+### 6. Which of its changes gain? 72 games (about 20 minutes)
+
+```bash
+node scripts/pilot-train.mjs ${P}_a1 72 661000 deck="$D" $AS audit=4
+python3 scripts/pilot-checks.py ${P}_a1
+```
+
+Every line the pilot played instead of the plan's is played to the end of the game, and so is the plan's. The table says by kind of move what
+the net claimed and what it really gained. **A net can be wrong about one kind of move again and again**, and the search finds exactly those:
+a third of Gholdengo's changes added a Fighting Energy, each claimed 5.2 points and lost 4.8 ± 1.4. Look for rows of 20 lines or more that lose
+by more than 2.5 errors (the script names them); a few smaller rows lose by chance. Then:
+
+- Leave that kind of move out of the lines, as narrowly as the reason allows: `skips` in `pilot/search.ts`, as `wastesFuel` in `fuel.ts` does.
+  The net needs no new training.
+- If you can't say why the move is bad, don't block it: play another graded batch instead.
+
+### 7. Ship it as a trial deck
+
+1. `python3 scripts/pilot-pack.py .tune/pilot/${P}_n1.json src/ai/pilot/<deck>.json` (about 380 KB; one byte a weight).
 2. Copy `src/opponents/decks/<Deck>.txt` to `<Deck> (New).txt` and run `npm run sync`.
 3. In the deck's plan file, export `{ ...plan, deck: '<Deck> (New)', trialOf: '<Deck>' }` and list it in `strategy/decks.ts`.
    `trialOf` keeps it out of tournaments, whole-game tests and runs over all decks.
@@ -141,7 +165,7 @@ sorts out clear failures. Below about +3, stop and look at the net; above it, go
 
 The net is loaded only when its deck plays: `TRAINED` holds an `import()` for each. Nothing else is needed.
 
-### 7. Final test, 486 games on fresh seeds (30 to 55 minutes)
+### 8. Final test, 486 games on fresh seeds (30 to 55 minutes)
 
 ```bash
 node scripts/pilot-train.mjs ${P}_v0 486 670000 deck="$D"
@@ -153,7 +177,7 @@ python3 scripts/pilot-compare.py ${P}_v0 ${P}_v1
 about ±2.5 points: +5 or more is clear, and for a result in between play a second batch at 680000. `pilot-compare.py old1,old2 new1,new2` joins
 batches. A single matchup has 27 games: too few to conclude from.
 
-### 8. Finish
+### 9. Finish
 
 - `npm run check` and `npm run build`.
 - Play it in the browser as the opponent: no errors, and no move over about 3.5 s (`LIVE_MS` caps the pilot at 2 s, `BOT_TIMEOUT_MS` is 10 s).
@@ -167,10 +191,10 @@ batches. A single matchup has 27 games: too few to conclude from.
 
 ## Making it shorter
 
-About 1½ to 2 hours a deck as above. Not built yet, most useful first:
+About 1½ to 2 hours a deck as above (ASC: about 2½, with two graded batches, step 6 and the final test). Not built yet, most useful first:
 
-1. **One script for steps 1 to 7** that stops when step 4 or 5 fails: built, `scripts/pilot-build.mjs "<Deck>" <prefix>`. For a Delta Reign
-   deck it stops before step 6, which is by hand.
+1. **One script for steps 1 to 8** that stops when step 4, 5 or 6 fails: built, `scripts/pilot-build.mjs "<Deck>" <prefix>`. For a Delta Reign
+   deck it stops before step 7, which is by hand.
 2. **Several cloud sessions at once**, one deck each (only when the owner asks: they share the usage). Each commits its own net and files.
 3. **Record both players** in step 1: a game teaches only the subject's deck now (`playPilot` in `src/ai/tune/pilotGames.ts`). About half the old bot's games
    over many decks.

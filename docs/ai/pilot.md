@@ -12,6 +12,8 @@ The Play menu labels these decks "Advanced AI" instead of "Custom AI".
 **The old bot is kept:** it is the deck's plan, which the pilot needs anyway (the usual line). To go back, delete the deck's line in `TRAINED`
 (`pilot/lead.ts`). Nothing else changes.
 
+Gholdengo Lunatone (ASC format) has one too since 2027-01-02: [its notes](gholdengo-lunatone.md).
+
 To give another deck one, follow [pilot-new-deck.md](pilot-new-deck.md).
 
 ## How it plays

@@ -24,6 +24,8 @@ Active Gholdengo ex draws 2, goes back, and the next one draws 2 as well: 4 card
   and isn't easier to Knock Out. Turo's Scenario isn't used for it, only to save a damaged Pokémon (`tries`).
 - `src/ai/fuel.ts` (`fuelAttack` in the plan): Lunar Cycle and the turn's Energy don't take the Energy that a Knock Out with Make It Rain
   needs this turn.
+- Fighting Energy is attached only to Solrock, and only while no Gholdengo ex is in play. This is our rule, not the owner's: the plan above
+  names only Legacy Energy to attach.
 
 ## Misplays fixed (read from games)
 
@@ -53,6 +55,37 @@ Active Gholdengo ex draws 2, goes back, and the next one draws 2 as well: 4 card
 
 N's Zoroark is the worst matchup (36.5 %).
 
-## The pilot
+## The pilot (2027-01-02): 70.7 → 82.1 %
 
-In training (2027-01-01).
+A self-taught pilot (`pilot.md`), the deck's live bot: `src/ai/pilot/asc/Gholdengo Lunatone.json`. To go back to the plan alone, delete that
+file and put the deck back in `UNTUNED`. **Compare the other nine decks with this table**: 468 paired games (52 an opponent), seed 680000, full-strength
+opponents that play their plans, without the look-ahead.
+
+| Opponent | Plan | Pilot | Paired difference |
+|---|---|---|---|
+| Charizard Pidgeot | 55.8 % | 65.4 % | +9.6 ± 7.9 |
+| Dragapult Dusknoir | 65.4 % | 73.1 % | +7.7 ± 8.2 |
+| Froslass Munkidori | 96.2 % | 92.3 % | −3.8 ± 4.7 |
+| Gardevoir | 90.4 % | 98.1 % | +7.7 ± 3.7 |
+| Grimmsnarl Froslass | 61.5 % | 78.8 % | +17.3 ± 8.1 |
+| Joltik Box | 55.8 % | 86.5 % | +30.8 ± 8.0 |
+| Mega Absol Box | 78.8 % | 94.2 % | +15.4 ± 5.1 |
+| N's Zoroark | 53.8 % | 67.3 % | +13.5 ± 8.3 |
+| Raging Bolt Ogerpon | 78.8 % | 82.7 % | +3.8 ± 6.7 |
+| **All** | **70.7 %** | **82.1 %** | **+11.3 ± 2.3** |
+
+Training: the seeds and settings of `scripts/pilot-build.mjs`, with two graded batches (after one, its choice of turn end gave up 4.7 points
+against the plan's 5.1; after two, 3.9 against 6.9). It thinks about 24 s a game; in the browser its slowest move took 2.1 s.
+
+**What went wrong first.** Two mistakes, both now avoided by the script and [the steps](pilot-new-deck.md):
+
+- It was compared with the plan's quick version, which skips the long Knock Out searches, in the quick test and in each decision. It beat
+  that one and lost to the real plan. An ASC pilot's lines now have to beat the real plan (`usual` in `pilot/judge.ts`).
+- Its net overrates Energy in play. 481 lines it chose over the plan's in 72 games were played to the end of the game: the 141 that added a
+  Fighting Energy claimed +5.2 points and lost 4.8 ± 1.4, the other 340 won 5.2 ± 1.2. `wastesFuel` (`fuel.ts`) leaves such lines out.
+
+| Idea | Result | Kept |
+|---|---|---|
+| Pilot as trained, compared with the quick plan | 468 games, seed 670000: 72.2 → 69.2 %, −3.0 ± 2.6 | no |
+| ... lines have to beat the real plan | 144 games, seed 660000: +4.2 ± 4.5 | yes |
+| ... and no fuel attached where the plan wouldn't | 468 games, seed 680000: **+11.3 ± 2.3** | yes |

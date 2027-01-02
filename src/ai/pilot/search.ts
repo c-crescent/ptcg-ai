@@ -24,6 +24,8 @@ export interface Mind {
   answer: (state: GameState, who: PlayerId) => Action;
   /** Think on the cards as they really lie (after the fact, for lessons: never in play). */
   open?: boolean;
+  /** Moves left out of the lines: what its net is known to get wrong. */
+  skips?: (state: GameState, me: PlayerId, action: Action) => boolean;
   /** Is given every turn end that is found, with its worth. */
   collect?: (inputs: Inputs, value: number, end: GameState) => void;
   /** Who decides now. */
@@ -145,6 +147,7 @@ export function think(state: GameState, me: PlayerId, mind: Mind, stop = Infinit
     const seen = new Set<string>();
     const visit = (from: Node | null, base: GameState, into: Node[]) => {
       for (const { action, next: reached } of expand(base, me, !from?.ended)) {
+        if (mind.skips?.(base, me, action)) continue;
         nodes += 1;
         let next = reached;
         let root = from?.root ?? -1;

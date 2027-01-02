@@ -33,7 +33,6 @@ export const UNTUNED: string[] = [
   'Dragapult Dusknoir',
   'Froslass Munkidori',
   'Gardevoir',
-  'Gholdengo Lunatone',
   'Grimmsnarl Froslass',
   'Joltik Box',
   'Mega Absol Box',

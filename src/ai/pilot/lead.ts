@@ -5,6 +5,7 @@ import { exp } from '../exp';
 import { onePlanEach, planFor } from '../plan';
 import { asRollout, inLiveGame, inRollout, outOfTime } from '../rollout';
 import { strategyFor } from '../strategy/decks';
+import { wastesFuel } from '../fuel';
 import { because, note, quiet } from '../why';
 import { ASC_NETS } from './ascNets';
 import { Reader } from './board';
@@ -29,11 +30,12 @@ export function loadPilot(name: string | undefined): Promise<void> | null {
   const deck = name === undefined ? undefined : strategyFor(name)?.deck;
   if (deck === undefined || courts.has(deck) || !Object.hasOwn(TRAINED, deck)) return null;
   return TRAINED[deck]().then(({ default: packed }) => {
-    courts.set(deck, courtOf(packed));
+    courts.set(deck, courtOf(packed, Object.hasOwn(ASC_NETS, deck)));
   });
 }
 
-function courtOf(packed: PackedNet): Court {
+/** `real`: lines have to beat the plan as it plays, not its quick version (not measured for the two Delta Reign decks). */
+function courtOf(packed: PackedNet, real: boolean): Court {
   const net = new Net(unpack(packed));
   const policy: Court['policy'] = (state, who) =>
     asRollout(() => onePlanEach(() => greedyAction(state, who)));
@@ -45,11 +47,13 @@ function courtOf(packed: PackedNet): Court {
       width: 6,
       nodes: 300,
       answer: policy,
+      skips: wastesFuel,
       // (Looked up when called: bot.ts imports this file, so it may not be loaded yet.)
       actor: (state) => actingPlayer(state),
     },
     worth: net,
     policy,
+    ...(real ? { usual: (state, who) => onePlanEach(() => greedyAction(state, who)) } : {}),
     lines: 4,
     deals: 12,
     turns: 0,

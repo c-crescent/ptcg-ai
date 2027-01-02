@@ -5,10 +5,11 @@ ten lists (players 0548, 1084, 0723, 2150, 1374, 1062, 2095, 0684, 2343 and 1941
 player uses one of the ten too, with no deck building. Lists: `src/opponents/decks/asc/`. Plans: `src/ai/strategy/asc/`, one file per
 deck, with what they share in `common.ts`.
 
-**The plans are not tuned**, except Gholdengo Lunatone's ([its notes](gholdengo-lunatone.md)). Each deck is to get a self-taught pilot, trained
-against the other nine only (owner, 2027-01-01): [how](pilot-new-deck.md#an-asc-deck-start-here). They were written from the lists and fixed by reading games in batches of 4 to 6, always between two ASC
-decks. Such batches say nothing about win rates beyond hints: Gardevoir and Joltik Box lost the most, and Mega Absol Box lost all 6
-games against Raging Bolt Ogerpon.
+**Gholdengo Lunatone is tuned** and has a self-taught pilot ([its notes](gholdengo-lunatone.md)). **The other nine are not.** They are to get
+one too, trained against ASC decks only (owner, 2027-01-01): [how](pilot-new-deck.md#an-asc-deck-start-here).
+
+The plans were written from the lists and fixed by reading games in batches of 4 to 6, always between two ASC decks. Such batches say nothing
+about win rates beyond hints: Gardevoir and Joltik Box lost the most, and Mega Absol Box lost all 6 games against Raging Bolt Ogerpon.
 
 The site shows no "Custom AI" badge for a deck that isn't tuned (owner, 2027-01-01: it would be dishonest). `UNTUNED` in
 `src/ai/strategy/asc/index.ts` lists them: delete a deck's line once it is tuned.

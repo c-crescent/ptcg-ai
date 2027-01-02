@@ -32,7 +32,8 @@ export const gholdengoLunatone: DeckStrategy = {
   attach: [
     { card: 'Metal Energy', to: [GHOLD, 'Gimmighoul'], upTo: 1 },
     { card: 'Legacy Energy', to: GHOLD, upTo: 1, note: '"Save Legacy energy to attach to an attack"' },
-    // "Solrock and Lunatone as early attackers": once Gholdengo ex is there, the Energy is worth 50 damage in hand.
+    // "Solrock and Lunatone as early attackers". Not once Gholdengo ex is there: the Energy is then worth 50 damage in hand
+    // (our own rule, not the owner's).
     { card: 'Fighting Energy', to: 'Solrock', upTo: 1, when: noneInPlay(GHOLD), reserves: false },
     { card: 'Air Balloon', to: GHOLD, spot: 'active', upTo: 1, note: 'see coinPivot.ts' },
     { card: 'Air Balloon', to: GHOLD, upTo: 1 },

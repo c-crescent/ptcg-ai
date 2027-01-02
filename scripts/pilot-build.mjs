@@ -1,17 +1,17 @@
 // Trains and tests a self-taught pilot for one deck: the steps of docs/ai/pilot-new-deck.md in order, stopping where a step
 // says not to go on. Run again after a stop or a lost session: batches and nets that are there are kept.
-//   node scripts/pilot-build.mjs "<Deck>" <prefix> [to=final]      (to: games, nets, graded, net, quick, final)
+//   node scripts/pilot-build.mjs "<Deck>" <prefix> [to=final]      (to: games, nets, graded, net, quick, checks, final)
 // Everything goes to .tune/pilot/<prefix>_*; the report to .tune/pilot/<prefix>.log too. The final test needs the deck on trial:
-// an ASC deck gets its trial file here, another deck stops before it (step 6 of the docs is by hand).
+// an ASC deck gets its trial file here, another deck stops before it (step 7 of the docs is by hand).
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deckPlans, requirePlans } from './planned-decks.mjs';
 
-const STEPS = ['games', 'nets', 'graded', 'net', 'quick', 'final'];
+const STEPS = ['games', 'nets', 'graded', 'net', 'quick', 'checks', 'final'];
 const [deck, prefix, ...rest] = process.argv.slice(2);
 const to = rest.find((r) => r.startsWith('to='))?.slice(3) ?? 'final';
 if (!deck || !/^\w+$/.test(prefix ?? '') || !STEPS.includes(to))
-  throw new Error('usage: node scripts/pilot-build.mjs "<Deck>" <prefix> [to=games|nets|graded|net|quick|final]');
+  throw new Error('usage: node scripts/pilot-build.mjs "<Deck>" <prefix> [to=games|nets|graded|net|quick|checks|final]');
 await requirePlans(deck);
 const asc = (await deckPlans()).isAscDeck(deck);
 /** Every opponent equally often, from both seats, going first and second: 13 rounds of 9 opponents, or nearly 7 of 18. */
@@ -83,15 +83,23 @@ for (let i = 1; ; i += 1) {
   await grade(i + 1, net);
 }
 
+/** The pilot as it plays once shipped, for batches played before it is. (Not `quick`: lines have to beat the plan as it really plays.) */
+const asShipped = () => [`net=${file(net)}`, `worth=${file(net)}`, 'ahead=0', 'worlds=1', 'nodes=300', 'width=6', 'margin=0.01', 'sure=1.5'];
 before('quick');
-await games('q0', 144, 660000, 'quick=1');
-await games('q1', 144, 660000, 'quick=1', `net=${file(net)}`, `worth=${file(net)}`, 'ahead=0', 'worlds=1', 'nodes=300', 'width=6', 'margin=0.01', 'sure=1.5');
+await games('q0', 144, 660000);
+await games('q1', 144, 660000, ...asShipped());
 const quick = await run('python3', ['scripts/pilot-compare.py', `${prefix}_q0`, `${prefix}_q1`]);
 const gain = Number(quick.match(/^all .*%\s+([+-][\d.]+) ±/m)[1]);
 if (gain < 3) stop(`only ${gain} points in the quick test: step 5 of the docs`);
 
+before('checks');
+await games('a1', 72, 661000, ...asShipped(), 'audit=4');
+await run('python3', ['scripts/pilot-checks.py', `${prefix}_a1`]).catch(() =>
+  stop('a kind of move clearly loses: leave it out of the lines (step 6 of the docs), then delete the q1 and a1 files and go on'),
+);
+
 before('final');
-if (!asc) stop('put the deck on trial by hand (step 6), then play the final test (step 7)');
+if (!asc) stop('put the deck on trial by hand (step 7), then play the final test (step 8)');
 const packed = `src/ai/pilot/asc/${deck} (New).json`;
 if (existsSync(`src/ai/pilot/asc/${deck}.json`)) stop(`${deck} has a pilot already`);
 if (!existsSync(packed)) await run('python3', ['scripts/pilot-pack.py', file(net), packed]);

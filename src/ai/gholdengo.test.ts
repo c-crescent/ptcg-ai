@@ -15,7 +15,7 @@ import { describe, it } from '../testGroup';
 import { actingPlayer, chooseAction } from './bot';
 import { coinPivot } from './coinPivot';
 import { holds } from './conditions';
-import { burnsFuel, keepFuel } from './fuel';
+import { burnsFuel, keepFuel, wastesFuel } from './fuel';
 import { strategyFor } from './strategy/decks';
 
 /** Gholdengo Lunatone's own rules (docs/ai/gholdengo-lunatone.md). */
@@ -84,6 +84,22 @@ describe('fuel for Make It Rain', () => {
     const end = { type: 'EndTurn', player: 'bot' } as const;
     expect(keepFuel(board(5), 'bot', onSolrock, () => end)).not.toBe(onSolrock);
     expect(keepFuel(board(6), 'bot', onSolrock, () => end)).toBe(onSolrock);
+  });
+});
+
+describe('lines of the pilot', () => {
+  it('attach fuel only where the plan does', () => {
+    const onto = (bench: PokemonInPlay, energy = 'Fighting Energy') =>
+      wastesFuel(game(mon('Solrock'), [bench], [energy], mon('Raging Bolt ex')), 'bot', {
+        type: 'AttachEnergy',
+        player: 'bot',
+        cardId: named(energy),
+        target: 0,
+      });
+    expect(onto(mon('Lunatone'))).toBe(true);
+    expect(onto(mon('Solrock'))).toBe(false);
+    expect(onto(mon('Gholdengo ex'))).toBe(true);
+    expect(onto(mon('Gholdengo ex'), 'Metal Energy')).toBe(false);
   });
 });
 
