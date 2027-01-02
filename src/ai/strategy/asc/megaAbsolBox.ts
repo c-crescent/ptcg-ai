@@ -3,11 +3,32 @@ import { findLatias, heldBack, inPlay, lacking, noneInPlay, latiasFrees } from '
 
 const ABSOL = 'Mega Absol ex';
 const KANG = 'Mega Kangaskhan ex';
+const TURBO = 'Technical Machine: Turbo Energize';
 /** A Knock Out on a Mega wouldn't end the game. */
 const megaSafe: Condition = { prizesLeft: { min: 4 }, of: 'opponent' };
 
+/** Turbo Energize in hand, its Energy still to come, and an Absol two short: the turn's Energy pays for its attack. */
+const turboReady: Condition = {
+  all: [
+    { openingTurn: false },
+    { count: TURBO, in: 'hand' },
+    { count: 'Darkness Energy', in: 'deck', min: 2 },
+    { benchShort: ABSOL, min: 2 },
+  ],
+};
+const CARRIERS = [
+  KANG,
+  'Munkidori',
+  'Yveltal',
+  'Pecharunt ex',
+  'Psyduck',
+  'Fezandipiti ex',
+  'Latias ex',
+  'Bloodmoon Ursaluna ex',
+];
+
 /** ASC format. Mega Absol ex sets up its own 6 counters with Munkidori, or hits for 200 and takes a card. */
-export const megaAbsolBox: DeckStrategy = {
+const base: DeckStrategy = {
   deck: 'Mega Absol Box',
   plan: 'Kangaskhan draws and Mega Absol ex attacks; Munkidori makes the 6 counters Terminal Period needs; Penny saves Megas.',
   goFirst: true,
@@ -47,6 +68,22 @@ export const megaAbsolBox: DeckStrategy = {
   noEnergy: ['Latias ex', 'Psyduck'],
   attach: [
     {
+      card: 'Mist Energy',
+      to: CARRIERS,
+      spot: 'active',
+      upTo: 1,
+      when: turboReady,
+      reserves: false,
+    },
+    {
+      card: 'Darkness Energy',
+      to: CARRIERS,
+      spot: 'active',
+      upTo: 1,
+      when: turboReady,
+      reserves: false,
+    },
+    {
       card: 'Darkness Energy',
       to: 'Munkidori',
       upTo: 1,
@@ -64,12 +101,28 @@ export const megaAbsolBox: DeckStrategy = {
     },
     { card: 'Eri', use: 'fallback' },
     {
+      // Terminal Period counts as an attack though it does nothing without 6 counters: the bot passed 6 turns with Lillie's
+      // Determination in hand and an Absol one Energy short of Claw of Darkness.
+      card: ["Lillie's Determination", 'Iono'],
+      use: 'prefer',
+      when: { all: [{ settingUp: false }, { not: { hitsFor: { min: 90 } } }] },
+    },
+    {
       card: 'Lively Stadium',
       use: 'only',
       when: { any: [{ stadiumOwner: 'opponent' }, inPlay([ABSOL, KANG])] },
     },
   ],
   priorities: {
+    promote: [
+      {
+        card: ['Yveltal', 'Munkidori', 'Psyduck'],
+        when: {
+          all: [{ prizesLeft: { max: 3 }, of: 'opponent' }, { not: { energyOn: ABSOL, min: 2 } }],
+        },
+        note: 'a Mega in front would be their last Prizes',
+      },
+    ],
     setupActive: [
       { card: KANG },
       { card: ABSOL },
@@ -94,11 +147,14 @@ export const megaAbsolBox: DeckStrategy = {
       {
         card: 'Technical Machine: Turbo Energize',
         from: ['Arven'],
-        when: { all: [{ turn: { max: 3 } }, { settingUp: true }] },
+        when: {
+          all: [{ turn: { max: 3 } }, { settingUp: true }, { count: TURBO, in: 'hand', max: 0 }],
+        },
       },
       { card: 'Bravery Charm', from: ['Arven'] },
     ],
     keep: [
+      { card: TURBO, when: { benchShort: ABSOL, min: 2 } },
       { card: 'Penny', when: inPlay([ABSOL, KANG]) },
       { card: 'Darkness Energy', when: { count: 'Darkness Energy', in: 'hand', max: 2 } },
       { card: 'Counter Catcher' },
@@ -112,5 +168,14 @@ export const megaAbsolBox: DeckStrategy = {
       { card: 'Technical Machine: Turbo Energize', when: { turn: { min: 4 } } },
     ],
     target: [{ card: { ex: true } }],
+  },
+};
+
+export const megaAbsolBox: DeckStrategy = {
+  ...base,
+  // With 3 Prizes left to them, Kangaskhan isn't brought up to draw where they can Knock it Out.
+  later: {
+    when: { prizesLeft: { max: 3 }, of: 'opponent' },
+    plan: { ...base, drawerDespiteThreat: false },
   },
 };
