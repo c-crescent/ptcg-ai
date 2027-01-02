@@ -41,8 +41,8 @@ its games, seeds and results by opponent are in `gholdengo-lunatone.md`. Compare
    nohup node scripts/pilot-build.mjs "$D" <prefix> > /dev/null 2>&1 &      # follow .tune/pilot/<prefix>.log
    ```
 
-   It plays steps 1 to 7 below, keeps what is there when it is started again, and stops with the reason when the net is no better than the
-   old bot or the quick test gains less than 3 points. `to=quick` stops before the final test. In a cloud session, stay in the turn while it
+   It plays steps 1 to 7 below, keeps what is there when it is started again, plays up to three graded batches until the net is clearly better than
+   the old bot, and stops with the reason when it isn't or when the quick test gains less than 3 points. `to=quick` stops before the final test. In a cloud session, stay in the turn while it
    runs: what is left running after your reply is stopped.
 5. **Ship it** (below), write the results down, push.
 
