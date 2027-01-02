@@ -17,6 +17,34 @@ const unloaded: Condition = {
   },
 };
 
+/** A bare Joltik stands in front on a turn it can attack: any Energy on it is worth four from the deck. */
+const joltikFirst: Condition = {
+  all: [
+    { openingTurn: false },
+    unloaded,
+    { count: 'Joltik', in: 'active' },
+    { canAttack: false },
+    { count: ['Grass Energy', 'Lightning Energy'], in: 'deck', min: 2 },
+  ],
+};
+
+/** A benched Joltik could attack if the Active got out of its way, and no Latias ex does that. */
+const joltikStuck: Condition = {
+  all: [
+    unloaded,
+    { count: 'Joltik', in: 'bench' },
+    { count: 'Joltik', in: 'active', max: 0 },
+    noneInPlay('Latias ex'),
+  ],
+};
+
+/** Flip the Script is the deck's only draw: three cards after every Knock Out. */
+const flipNow: Condition = {
+  all: [{ knockedOutLastTurn: true }, { benchHasRoom: true }, lacking('Fezandipiti ex')],
+};
+
+const noEnergyInHand: Condition = { count: { kind: 'Energy' }, in: 'hand', max: 0 };
+
 /** ASC format. Jolting Charge puts four Energy down on turn 1 or 2, and the Lightning Pokémon ex attack from there. */
 export const joltikBox: DeckStrategy = {
   deck: 'Joltik Box',
@@ -37,12 +65,11 @@ export const joltikBox: DeckStrategy = {
     main: [MIRAIDON, HANDS, PIKA],
     secondary: ['Galvantula', 'Iron Leaves ex', "Lillie's Clefairy ex", 'Bloodmoon Ursaluna ex'],
   },
-  earlyLead: { card: 'Joltik', turns: 3, maxRetreat: 1, bench: true, needsEnergy: true },
+  earlyLead: { card: 'Joltik', turns: 20, maxRetreat: 1, bench: true, needsEnergy: true },
   lead: {
     card: 'Joltik',
     when: {
       all: [
-        { turn: { max: 3 } },
         unloaded,
         { count: 'Joltik', in: 'active' },
         { not: { energyOn: 'Joltik' } },
@@ -54,6 +81,8 @@ export const joltikBox: DeckStrategy = {
   energyForKnockOut: true,
   benchForKnockOut: { cards: [MIRAIDON, PIKA, HANDS] },
   tries: ['Prime Catcher'],
+  flipWithAnyHand: true,
+  holdBenchEvolution: [{ card: 'Galvantula', when: unloaded, active: true }],
   benchOnly: heldBack([
     {
       card: 'Latias ex',
@@ -77,6 +106,15 @@ export const joltikBox: DeckStrategy = {
   ]),
   noEnergy: ['Latias ex', 'Mew ex'],
   attach: [
+    ...['Psychic Energy', 'Grass Energy', 'Lightning Energy', 'Metal Energy'].map((card) => ({
+      card,
+      to: 'Joltik',
+      spot: 'active' as const,
+      upTo: 1,
+      when: joltikFirst,
+      reserves: false,
+    })),
+    { card: 'Air Balloon', to: LIGHTNING, spot: 'active', upTo: 1, when: joltikStuck },
     { card: 'Light Ball', to: PIKA, upTo: 1 },
     { card: 'Bravery Charm', to: LIGHTNING, upTo: 1 },
     { card: 'Metal Energy', to: PIKA, upTo: 1, reserves: false },
@@ -115,6 +153,9 @@ export const joltikBox: DeckStrategy = {
         first: true,
         when: { all: [{ turn: { max: 2 } }, unloaded, lacking('Joltik')] },
       },
+      { card: 'Fezandipiti ex', first: true, when: flipNow },
+      { card: 'Earthen Vessel', from: ['Arven'], first: true, when: noEnergyInHand },
+      { card: 'Air Balloon', from: ['Arven'], first: true, when: joltikStuck },
       { card: MIRAIDON, first: true, when: lacking(MIRAIDON) },
       { card: HANDS, when: lacking(HANDS) },
       { card: PIKA, when: lacking(PIKA) },
