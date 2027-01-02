@@ -45,6 +45,8 @@ export const grimmsnarlFroslass: DeckStrategy = {
       use: 'only',
       when: { all: [{ benchHasRoom: true }, { not: { stadium: 'Spikemuth Gym' } }] },
     },
+    // (Boss's Orders twice and Super Rod stayed in hand for three turns instead of paying for it: seed 7101, turns 6 to 10.)
+    { card: 'Secret Box', use: 'prefer', when: { settingUp: true } },
     {
       card: 'Arven',
       use: 'prefer',

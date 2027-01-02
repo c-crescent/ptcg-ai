@@ -273,6 +273,7 @@ import {
   type AbilityKind,
 } from './sequence';
 import { drawsOnly } from './abilityKind';
+import { punkUpAttach, punkUpWants } from './punkUp';
 import type { DeckStrategy } from './strategy/types';
 
 // (Brilliant Blender and Larry's Skill throw cards away: the bot has no plan for them yet.)
@@ -994,7 +995,8 @@ export function chooseSearchAction(
       player: me,
       picks: reaching,
     } as Action);
-  const { max, min } = searchLimits(state, search);
+  const { max: most, min } = searchLimits(state, search);
+  const max = search.source === 'Punk Up' ? Math.min(most, punkUpWants(state, me)) : most;
   // The deck's last card (Gladion's Final Battle) is the only one left in the hand: a find would stop it being played.
   const lastCard = planFor(state, me)?.lastCard;
   const hand = state.players[me].hand;
@@ -1461,7 +1463,8 @@ export function chooseAttachAction(state: GameState, me: PlayerId): Action | nul
     const side = state.players[me];
     const fits = (pokemon: PokemonInPlay | null | undefined) =>
       !!pokemon && heldTargetFits(held, pokemon) && !(held.benchOnly && pokemon === side.active);
-    // (Punk Up, for Marnie's Pokémon only: toward an attack first, so it isn't all on one that has enough.)
+    if (held.source === 'Punk Up') return punkUpAttach(state, me, index);
+    // (For some Pokémon only: toward an attack first, so it isn't all on one that has enough.)
     const planned = plan && held.targetPrefix ? attachTarget(state, me, held.cards[index]) : null;
     if (planned !== null && fits(planned === 'active' ? side.active : side.bench[planned]))
       return { type: 'ResolveAttach', player: me, card: index, target: planned };
