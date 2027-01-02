@@ -144,6 +144,7 @@ import { exp } from './exp';
 import { handWinsNextTurn } from './keepHand';
 import { evolveToSurvive, spendsAttacker, strikeAfterDraw, strikeFind, strikeStep } from './strike';
 import { readyBeforeDraw } from './readyBeforeDraw';
+import { candyBrings } from './candy';
 import { cardToBurn, deadSource, isDeadCard } from './fodder';
 import { dancesLeft, grassForDances } from './dance';
 import { itemLockLooms } from './knowledge';
@@ -3016,6 +3017,7 @@ function usableNow(state: GameState, me: PlayerId, plan: DeckStrategy, id: strin
   )
     return true;
   if (card.evolvesFrom) {
+    if (candyBrings(state, me, plan, id)) return true;
     return ['active' as const, ...player.bench.map((_, index) => index)].some(
       (target) => canEvolve(state, me, id, target) && mayEvolve(state, me, plan, id, target),
     );
