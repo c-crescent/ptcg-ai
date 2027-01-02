@@ -274,7 +274,15 @@ describe('Energy attached by an Ability when a Pokémon is played, evolves or mo
     asked = evolve("Marnie's Morgrem", "Marnie's Grimmsnarl ex", 'Punk Up', {
       deck: deckOf(...Array(6).fill(energy('Darkness'))),
     });
-    done = settle(yes(asked));
+    // (Picked here: the bot takes only what it needs, see ai/punkUp.ts.)
+    const punk = yes(asked);
+    const darkness = punk.players.player.deck.flatMap((id, i) =>
+      id === energy('Darkness') ? [i] : [],
+    );
+    const take = (n: number) =>
+      applyAction(punk, { type: 'ResolveSearch', player: 'player', picks: darkness.slice(0, n) });
+    expect(take(6)).toBe(punk);
+    done = settle(take(5));
     expect(done.players.player.active!.energyCards).toHaveLength(5);
     expect(done.players.player.bench[0].energyCards).toHaveLength(0);
 

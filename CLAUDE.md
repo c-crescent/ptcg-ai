@@ -105,6 +105,7 @@ Agents do the rest: adding switches, keeping their comments accurate, reading re
 - `docs/ai/journey-bot.md`: the Journey's own bot: how it plays, misplays fixed, what was tried.
 - `docs/ai/asc-decks.md`: the ASC format's ten decks: their plans, misplays fixed, how to test them. Only Gholdengo Lunatone is tuned.
 - `docs/ai/gholdengo-lunatone.md`: the first tuned ASC deck, the benchmark for the others.
+- `docs/ai/grimmsnarl-froslass.md`: the ASC deck Grimmsnarl Froslass: misplays fixed, what was tried. Not tuned.
 - `docs/ai/ns-zoroark-asc.md`: the ASC deck N's Zoroark: misplays fixed, what was tried.
 - `docs/effects-cookbook.md`: how to add an effect with the existing pieces.
 - `docs/missing-effects-checklist.md`: the cards still without code, by group (generated; none left as of 2026-12-22).
