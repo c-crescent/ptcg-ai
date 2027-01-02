@@ -18,7 +18,8 @@ export const froslassMunkidori: DeckStrategy = {
   ],
   attackers: { main: ['Munkidori'], secondary: [MEGA, 'Ting-Lu'] },
   tries: ['Counter Catcher', 'Technical Machine: Devolution'],
-  earlyLead: { card: 'Budew', turns: 4, maxRetreat: 1, bench: true, whenIdle: true },
+  // (Only for a free retreat: the deck has 8 Energy, and each Munkidori needs one for its Ability.)
+  earlyLead: { card: 'Budew', turns: 4, maxRetreat: 0, bench: true, whenIdle: true },
   setUpAtMost: { Froslass: 3 },
   benchOnly: heldBack([
     { card: 'Shaymin', when: { benchSnipers: true } },
@@ -35,6 +36,14 @@ export const froslassMunkidori: DeckStrategy = {
   attach: [
     { card: ['Darkness Energy', 'Luminous Energy', 'Prism Energy'], to: 'Munkidori', upTo: 1 },
     { card: 'Bravery Charm', to: 'Munkidori', upTo: 1 },
+    {
+      card: 'Air Balloon',
+      to: ['Snorunt', 'Munkidori', "Ethan's Sudowoodo"],
+      spot: 'active',
+      upTo: 1,
+      when: { all: [inPlay('Budew'), { turn: { max: 4 } }] },
+      note: 'Frees the retreat into Budew',
+    },
     { card: 'Air Balloon', to: 'Munkidori', spot: 'active', upTo: 1 },
   ],
   uses: [
