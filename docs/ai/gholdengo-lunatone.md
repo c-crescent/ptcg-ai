@@ -106,3 +106,16 @@ and the plan's move where the pilot overruled it. Most silly moves were the pilo
 
 Looked at and left: Poké Pad on turn 6 (it looked for Buneary, and nothing told it that it wasn't there); the Knock Out on Tatsugiri with a badly
 damaged Gholdengo ex (it couldn't retreat, and had Energy for 200 damage at most); 200 damage on Charizard ex on turn 10 (nothing could be Knocked Out).
+
+Measured on main of that day (five other decks' plans had changed since the table above), without the look-ahead. The fixes are kept because the moves were
+plainly wrong, not because they win more games against bots:
+
+| Idea | Result | Kept |
+|---|---|---|
+| The pilot with all of these fixes against the one the owner played | 234 games, seed 690000: 86.3 → 84.2 %, −2.1 ± 2.3 | yes: level, and the misplays are gone |
+| The plan's two fixes alone | 468 games, seed 640000: 71.3 → 70.4 %, −0.9 ± 1.6 | yes: level |
+| ... with spare Fighting Energy still going on a Benched Solrock | −1.3 ± 1.3 against the row above | no |
+| ... without Legacy Energy first | +0.4 ± 0.3 against the plan's two fixes | no: the owner's plan saves it for an attack |
+
+Joltik Box went down both times (−9.6 ± 6.9 plan alone, −16.7 ± 7.8 with the pilot). Neither half of the plan's fixes explains it; Mega Absol Box and
+N's Zoroark went up as much (+16.7 and +12.5). Probably chance at 24 games a row, and the first place to look if it comes back.
