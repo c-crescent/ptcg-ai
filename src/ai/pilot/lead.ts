@@ -5,13 +5,13 @@ import { exp } from '../exp';
 import { onePlanEach, planFor } from '../plan';
 import { asRollout, inLiveGame, inRollout, outOfTime } from '../rollout';
 import { strategyFor } from '../strategy/decks';
-import { wastesFuel } from '../fuel';
 import { because, note, quiet } from '../why';
 import { ASC_NETS } from './ascNets';
 import { Reader } from './board';
 import type { Court } from './judge';
 import { Net, unpack, type PackedNet } from './net';
 import { judgedMove } from './pilot';
+import { offPlan } from './rules';
 
 /** The decks whose pilot has been trained (docs/ai/pilot.md), with its net: each a file of its own, loaded when needed. Without
  * its line here a deck plays by its plan alone, as before it had a pilot. (The ASC format's decks need no line: ascNets.ts.) */
@@ -34,7 +34,7 @@ export function loadPilot(name: string | undefined): Promise<void> | null {
   });
 }
 
-/** `real`: lines have to beat the plan as it plays, not its quick version (not measured for the two Delta Reign decks). */
+/** `real` (the ASC decks): lines keep to the plan's rules (rules.ts) and have to beat the plan as it plays, not its quick version (not measured for the two Delta Reign decks). */
 function courtOf(packed: PackedNet, real: boolean): Court {
   const net = new Net(unpack(packed));
   const policy: Court['policy'] = (state, who) =>
@@ -47,7 +47,7 @@ function courtOf(packed: PackedNet, real: boolean): Court {
       width: 6,
       nodes: 300,
       answer: policy,
-      skips: wastesFuel,
+      ...(real ? { skips: offPlan(policy) } : {}),
       // (Looked up when called: bot.ts imports this file, so it may not be loaded yet.)
       actor: (state) => actingPlayer(state),
     },

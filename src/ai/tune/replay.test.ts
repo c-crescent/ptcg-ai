@@ -2,8 +2,9 @@ import { it } from 'vitest';
 import { applyAction, createInitialState, type Action } from '../../engine/actions';
 import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId, PokemonInPlay } from '../../engine/types';
-import { actingPlayer, chooseAction } from '../bot';
+import { actingPlayer, chooseAction, greedyAction } from '../bot';
 import { asLiveGame } from '../rollout';
+import { keepWhy, takeWhy } from '../why';
 import { env } from './env';
 
 /**
@@ -52,9 +53,31 @@ it.skipIf(!env.REPLAY_JSON)('replay', () => {
   const turn = Number(env.REPLAY_TURN ?? Infinity);
   let state = createInitialState(replay.seed, replay.options);
   let applied = 0;
+  const asked: string[] = [];
+  const ask = env.REPLAY_ASK === '1';
+  keepWhy(ask);
   for (const action of replay.actions) {
     if (state.turnNumber >= turn && state.phase === 'main') break;
     const next = applyAction(state, action);
+    // (--why: what the current bot makes of every decision of the bot's seat, next to the move that was made.)
+    if (ask && actingPlayer(state) === 'bot') {
+      const at = state;
+      if (at.phase === 'main' && at.turn === 'bot' && asked.at(-1) !== `T${at.turnNumber}`) {
+        if (!asked.includes(`T${at.turnNumber}`)) asked.push('', board(at), `T${at.turnNumber}`);
+      }
+      takeWhy();
+      const now = asLiveGame(Infinity, () => chooseAction(at, 'bot'));
+      const why = takeWhy();
+      const plan = at.phase === 'setup' ? now : greedyAction(at, 'bot');
+      takeWhy();
+      const tell = describe(now);
+      asked.push(
+        `  ${describe(action)}   hand=[${next.players.bot.hand.map(name).join(', ')}]`,
+        ...(tell === describe(action) ? [] : [`      NOW: ${tell}`]),
+        ...(describe(plan) === tell ? [] : [`      PLAN: ${describe(plan)}`]),
+        `      why: ${(why ?? '').slice(0, 300)}`,
+      );
+    }
     if (next === state) {
       console.log(
         `REPLAY diverged at action ${applied}: ${describe(action)} was rejected (the engine has changed).`,
@@ -64,7 +87,9 @@ it.skipIf(!env.REPLAY_JSON)('replay', () => {
     state = next;
     applied += 1;
   }
+  keepWhy(false);
   const out: string[] = [
+    ...asked,
     `${applied} of ${replay.actions.length} actions replayed`,
     '',
     board(state),
@@ -77,14 +102,28 @@ it.skipIf(!env.REPLAY_JSON)('replay', () => {
     const who = state.turn;
     out.push('', `the current bot playing ${who}'s turn:`);
     const until = state.turnNumber + Number(env.REPLAY_TURNS ?? 1);
-    for (let step = 0; step < 400 && state.turnNumber < until && state.phase !== 'game-over'; step += 1) {
-      if (step > 0 && state.phase === 'main' && out[out.length - 1]?.startsWith('  ' + state.turn) === false && /Promote|Attack|ResolveConfirm/.test(out[out.length - 1] ?? '') === false) { /* noop */ }
+    for (
+      let step = 0;
+      step < 400 && state.turnNumber < until && state.phase !== 'game-over';
+      step += 1
+    ) {
+      if (
+        step > 0 &&
+        state.phase === 'main' &&
+        out[out.length - 1]?.startsWith('  ' + state.turn) === false &&
+        /Promote|Attack|ResolveConfirm/.test(out[out.length - 1] ?? '') === false
+      ) {
+        /* noop */
+      }
       const acting = actingPlayer(state);
       // (As in the game it was exported from, but with no time limit.)
       const action = asLiveGame(Infinity, () => chooseAction(state, acting));
       const next = applyAction(state, action);
-      if (next.turnNumber !== state.turnNumber) out.push(`  --- turn ${next.turnNumber} ---`, board(next));
-      out.push(`  ${acting}: ${describe(action)}${next === state ? '  (rejected)' : ''}${env.HANDS ? '   hand=[' + next.players[acting].hand.map(name).join(', ') + ']' : ''}`);
+      if (next.turnNumber !== state.turnNumber)
+        out.push(`  --- turn ${next.turnNumber} ---`, board(next));
+      out.push(
+        `  ${acting}: ${describe(action)}${next === state ? '  (rejected)' : ''}${env.HANDS ? '   hand=[' + next.players[acting].hand.map(name).join(', ') + ']' : ''}`,
+      );
       if (next === state) break;
       state = next;
     }

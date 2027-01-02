@@ -89,3 +89,20 @@ against the plan's 5.1; after two, 3.9 against 6.9). It thinks about 24 s a game
 | Pilot as trained, compared with the quick plan | 468 games, seed 670000: 72.2 → 69.2 %, −3.0 ± 2.6 | no |
 | ... lines have to beat the real plan | 144 games, seed 660000: +4.2 ± 4.5 | yes |
 | ... and no fuel attached where the plan wouldn't | 468 games, seed 680000: **+11.3 ± 2.3** | yes |
+
+## The owner's game against it (2027-01-02)
+
+The owner beat the live bot with Charizard Pidgeot and sent the log. `node scripts/replay.mjs <log> --why` lists every decision with its reason,
+and the plan's move where the pilot overruled it. Most silly moves were the pilot's: its lines didn't have to keep to the plan's rules.
+
+| Turn | Move | Whose | Now |
+|---|---|---|---|
+| 2 | A second Lunatone on the Bench, which was then full | pilot | its lines keep to `benchOnly` (`offPlan`, `pilot/rules.ts`) |
+| 2 | Superior Energy Retrieval for one Fighting Energy, discarding Fezandipiti ex and Picnic Basket | pilot | its lines keep to `uses` |
+| 6 | Fighting Energy on a Benched Gimmighoul | plan | `keepFuel` (`fuel.ts`) |
+| 8 | Boss's Orders on Chi-Yu for 70 damage, no Knock Out | pilot | only when the plan sees a Knock Out with it |
+| 8 | Poké Pad that the plan would take nothing from | pilot | such a search is left out |
+| 10 | Metal Energy attached with Legacy Energy in hand: 50 damage less, and 2 Prizes for the Knock Out instead of 1 | plan | Legacy Energy goes on the attacking Gholdengo ex first |
+
+Looked at and left: Poké Pad on turn 6 (it looked for Buneary, and nothing told it that it wasn't there); the Knock Out on Tatsugiri with a badly
+damaged Gholdengo ex (it couldn't retreat, and had Energy for 200 damage at most); 200 damage on Charizard ex on turn 10 (nothing could be Knocked Out).

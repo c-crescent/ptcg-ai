@@ -3,13 +3,13 @@ import { CARD_DB } from '../../cards/data';
 import type { GameState, PlayerId } from '../../engine/types';
 import { botDeck, SETTLED_ASC_DECKS, SETTLED_DECKS } from '../../opponents';
 import { actingPlayer, chooseAction, runBotSetup } from '../bot';
-import { wastesFuel } from '../fuel';
 import { Reader, type Inputs, type Vocabulary } from '../pilot/board';
 import { expand } from '../pilot/expand';
 import { Net, type NetFile } from '../pilot/net';
 import { withPilot } from '../pilot/lead';
 import type { Verdict } from '../pilot/judge';
 import { judgedMove, pilotMove } from '../pilot/pilot';
+import { offPlan } from '../pilot/rules';
 import { deal, reveals, think, turnOver, type Mind } from '../pilot/search';
 import { asRollout } from '../rollout';
 import { DECK_STRATEGIES, hasCustomPlan, isAscDeck, requireCustomPlans } from '../strategy/decks';
@@ -155,7 +155,9 @@ export function playPilot(
     nodes: options.nodes ?? 800,
     only,
     answer: chooseAction,
-    skips: wastesFuel,
+    ...(isAscDeck(deck)
+      ? { skips: offPlan((at, who) => asRollout(() => chooseAction(at, who))) }
+      : {}),
     actor: actingPlayer,
   };
   let wild = false;

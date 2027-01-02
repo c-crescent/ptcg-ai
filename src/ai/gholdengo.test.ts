@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { BOT_CARDS, CARD_DB } from '../cards/data';
-import { applyAction } from '../engine/actions';
+import { applyAction, type Action } from '../engine/actions';
 import {
   advanceTo,
   mainState,
@@ -16,6 +16,7 @@ import { actingPlayer, chooseAction } from './bot';
 import { coinPivot } from './coinPivot';
 import { holds } from './conditions';
 import { burnsFuel, keepFuel, wastesFuel } from './fuel';
+import { offPlan } from './pilot/rules';
 import { strategyFor } from './strategy/decks';
 
 /** Gholdengo Lunatone's own rules (docs/ai/gholdengo-lunatone.md). */
@@ -75,15 +76,22 @@ describe('fuel for Make It Rain', () => {
   });
 
   it("isn't attached either", () => {
-    const onSolrock = {
+    const withMetal = (count: number) =>
+      game(
+        coin(),
+        [mon('Gimmighoul')],
+        [...fighting(count), 'Metal Energy'],
+        mon('Raging Bolt ex'),
+      );
+    const metal = {
       type: 'AttachEnergy',
       player: 'bot',
-      cardId: named('Fighting Energy'),
+      cardId: named('Metal Energy'),
       target: 0,
     } as const;
     const end = { type: 'EndTurn', player: 'bot' } as const;
-    expect(keepFuel(board(5), 'bot', onSolrock, () => end)).not.toBe(onSolrock);
-    expect(keepFuel(board(6), 'bot', onSolrock, () => end)).toBe(onSolrock);
+    expect(keepFuel(withMetal(4), 'bot', metal, () => end)).not.toBe(metal);
+    expect(keepFuel(withMetal(5), 'bot', metal, () => end)).toBe(metal);
   });
 });
 
@@ -100,6 +108,59 @@ describe('lines of the pilot', () => {
     expect(onto(mon('Solrock'))).toBe(false);
     expect(onto(mon('Gholdengo ex'))).toBe(true);
     expect(onto(mon('Gholdengo ex'), 'Metal Energy')).toBe(false);
+  });
+});
+
+/** What the owner's won game of 2027-01-02 showed. */
+describe("the plan's rules", () => {
+  const end = { type: 'EndTurn', player: 'bot' } as const;
+  const attach = (energy: string, target: 'active' | number) =>
+    ({ type: 'AttachEnergy', player: 'bot', cardId: named(energy), target }) as const;
+
+  it('put Legacy Energy on the attacking Gholdengo ex before a Metal Energy', () => {
+    const state = game(
+      mon('Gholdengo ex'),
+      [],
+      ['Metal Energy', 'Legacy Energy'],
+      mon('Raging Bolt ex'),
+    );
+    expect(keepFuel(state, 'bot', attach('Metal Energy', 'active'), () => end)).toMatchObject({
+      cardId: named('Legacy Energy'),
+      target: 'active',
+    });
+  });
+
+  it('keep Fighting Energy off a Benched Gimmighoul', () => {
+    const state = game(coin(), [mon('Gimmighoul')], fighting(1), mon('Raging Bolt ex'));
+    expect(keepFuel(state, 'bot', attach('Fighting Energy', 0), () => end)).toBe(end);
+  });
+
+  it("hold for the pilot's lines too", () => {
+    const skips = offPlan(chooseAction);
+    const hand = [
+      'Lunatone',
+      'Superior Energy Retrieval',
+      "Boss's Orders",
+      'Metal Energy',
+      'Nest Ball',
+    ];
+    const state = game(
+      mon('Solrock'),
+      [mon('Lunatone'), mon('Gimmighoul')],
+      hand,
+      mon('Raging Bolt ex'),
+    );
+    state.players.bot.discard = [named('Fighting Energy')];
+    const skipped = (action: Action) => skips(state, 'bot', action, applyAction(state, action));
+    const play = (card: string) =>
+      skipped({ type: 'UseTrainer', player: 'bot', cardId: named(card) });
+    // A second Lunatone, one Energy back for two cards, and Boss's Orders with no Knock Out.
+    expect(skipped({ type: 'PlayBasicToBench', player: 'bot', cardId: named('Lunatone') })).toBe(
+      true,
+    );
+    expect(play('Superior Energy Retrieval')).toBe(true);
+    expect(play("Boss's Orders")).toBe(true);
+    expect(play('Nest Ball')).toBe(false);
   });
 });
 

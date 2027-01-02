@@ -1,5 +1,5 @@
 import { CARD_DB } from '../cards/data';
-import { applyAction, type Action } from '../engine/actions';
+import { applyAction, canAttachEnergy, type Action } from '../engine/actions';
 import { isBasicEnergyOfType } from '../engine/helpers';
 import type { GameState, PlayerId } from '../engine/types';
 import { holds } from './conditions';
@@ -38,11 +38,37 @@ export function keepFuel(
 ): Action {
   if (action.type !== 'AttachEnergy' || !CARD_DB[action.cardId].subtypes?.includes('Basic'))
     return action;
-  if (!planFor(state, me)?.fuelAttack || !worse(state, applyAction(state, action), me))
-    return action;
+  if (!planFor(state, me)?.fuelAttack) return action;
+  const lasting = state.players[me].hand.find((id) => lastingFor(state, me, action, id));
+  if (lasting) return { ...action, cardId: lasting };
+  // (Nor onto a Benched Pokemon the plan doesn't give it to: a Fighting Energy went on a Gimmighoul. Owner's game, turn 6.)
+  if (action.target !== 'active' && wastesFuel(state, me, action)) return again(attached(state));
+  if (!worse(state, applyAction(state, action), me)) return action;
+  return bestLine(state, me)!.steps[0] ?? again(attached(state));
+}
+
+const attached = (state: GameState): GameState => ({
+  ...state,
+  turnFlags: { ...state.turnFlags, energyAttached: true },
+});
+
+/**
+ * Legacy Energy in hand that pays for the Active's attack as well as the Basic one chosen: that one is 50 damage in hand,
+ * Legacy Energy nothing, and it costs them a Prize when the Pokemon falls. (Owner's game of 2027-01-02, turn 10: Metal
+ * went on, and the Gholdengo ex fell for 2 Prizes with the Legacy Energy in hand.)
+ */
+function lastingFor(
+  state: GameState,
+  me: PlayerId,
+  action: Action & { type: 'AttachEnergy' },
+  id: string,
+): boolean {
+  if (action.target !== 'active' || CARD_DB[id].name !== 'Legacy Energy') return false;
+  const { active } = state.players[me];
+  const { fuelAttack } = planFor(state, me)!;
   return (
-    bestLine(state, me)!.steps[0] ??
-    again({ ...state, turnFlags: { ...state.turnFlags, energyAttached: true } })
+    !!active?.card.attacks?.some((attack) => attack.name === fuelAttack) &&
+    canAttachEnergy(state, me, id, 'active')
   );
 }
 
@@ -58,6 +84,7 @@ export function wastesFuel(state: GameState, me: PlayerId, action: Action): bool
   if (!plan?.fuelAttack) return false;
   const { name } = CARD_DB[action.cardId];
   const side = state.players[me];
+  if (side.hand.some((id) => lastingFor(state, me, action, id))) return true;
   const onto = action.target === 'active' ? side.active : side.bench[action.target];
   return !plan.attach?.some(
     (rule) =>
