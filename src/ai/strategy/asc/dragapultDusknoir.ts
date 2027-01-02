@@ -23,7 +23,7 @@ export const dragapultDusknoir: DeckStrategy = {
     attack: 'Phantom Dive',
     draws: ['Recon Directive'],
     keepOne: 'Drakloak',
-    evolveOnlyToAttack: true,
+    // (No `evolveOnlyToAttack`, unlike the Delta Reign deck: a Dragapult ex held for later was shuffled away with Lillie's.)
     evolveWhenSniped: true,
     spread: 6,
     overSecondary: true,
@@ -31,7 +31,8 @@ export const dragapultDusknoir: DeckStrategy = {
   earlyLead: {
     card: 'Budew',
     turns: 2,
-    maxRetreat: 1,
+    // Only on a free retreat: with 7 Energy in the deck, a Luminous or Neo Upper Energy went to bring up Budew.
+    maxRetreat: 0,
     whenIdle: true,
     bench: true,
     untilKeyReady: true,
