@@ -20,25 +20,23 @@ export const punkUpWants = (state: GameState, me: PlayerId): number => {
   return [active, ...bench].reduce((sum, pokemon) => sum + (pokemon ? short(pokemon) : 0), 0);
 };
 
-/** The next held Energy: the furthest evolved first, then the one closest to paid; null once all have enough. */
-export function punkUpTarget(state: GameState, me: PlayerId): Slot | null {
+/**
+ * The next held Energy: the furthest evolved that is short of Energy first, then the one closest to paid. With more taken
+ * than they need (a search line, a random move in training), the rest still has to go on one of them.
+ */
+export function punkUpAttach(state: GameState, me: PlayerId, card: number): Action {
   const { active, bench } = state.players[me];
-  const spots: { pokemon: PokemonInPlay; slot: Slot }[] = [
-    ...(active ? [{ pokemon: active, slot: 'active' as const }] : []),
-    ...bench.map((pokemon, slot) => ({ pokemon, slot })),
-  ].filter(({ pokemon }) => short(pokemon) > 0);
+  const spots: { pokemon: PokemonInPlay; target: Slot }[] = [
+    ...(active ? [{ pokemon: active, target: 'active' as const }] : []),
+    ...bench.map((pokemon, target) => ({ pokemon, target })),
+  ].filter(({ pokemon }) => STAGES.includes(pokemon.card.name));
   spots.sort(
     (a, b) =>
+      Number(short(b.pokemon) > 0) - Number(short(a.pokemon) > 0) ||
       STAGES.indexOf(a.pokemon.card.name) - STAGES.indexOf(b.pokemon.card.name) ||
       short(a.pokemon) - short(b.pokemon),
   );
-  return spots[0]?.slot ?? null;
-}
-
-/** Places one Energy held by Punk Up, or stops. */
-export function punkUpAttach(state: GameState, me: PlayerId, card: number): Action {
-  const target = punkUpTarget(state, me);
-  return target === null
-    ? { type: 'FinishAttach', player: me }
-    : { type: 'ResolveAttach', player: me, card, target };
+  return spots.length > 0
+    ? { type: 'ResolveAttach', player: me, card, target: spots[0].target }
+    : { type: 'FinishAttach', player: me };
 }

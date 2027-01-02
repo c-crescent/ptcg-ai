@@ -19,7 +19,7 @@ const mon = (name: string) => makeMon(CARD_DB[named(name)], { turnPlayed: 0 });
 const GRIMM = "Marnie's Grimmsnarl ex";
 
 /** Energy on each of the bot's Pokémon after Grimmsnarl ex evolves from the Active Morgrem. */
-function afterPunkUp(bench: PokemonInPlay[]): number[] {
+function afterPunkUp(bench: PokemonInPlay[], take?: number): number[] {
   let state: GameState = structuredClone(advanceTo(mainState('bot'), 5));
   while (state.turn !== 'bot') state = advanceTo(state, state.turnNumber + 1);
   state.deckNames = { bot: 'Grimmsnarl Froslass', player: 'Raging Bolt Ogerpon' };
@@ -31,7 +31,15 @@ function afterPunkUp(bench: PokemonInPlay[]): number[] {
   for (let guard = 0; guard < 20; guard += 1) {
     const done = state.players.bot.active!.card.name === GRIMM;
     if (done && !state.pendingConfirm && !state.pendingSearch && !state.pendingAttach) break;
-    const next = applyAction(state, chooseAction(state, actingPlayer(state)));
+    const search = state.pendingSearch;
+    const darkness = state.players.bot.deck.flatMap((id, index) =>
+      CARD_DB[id].name === 'Darkness Energy' ? [index] : [],
+    );
+    const action =
+      search && take
+        ? { type: 'ResolveSearch' as const, player: 'bot' as const, picks: darkness.slice(0, take) }
+        : chooseAction(state, actingPlayer(state));
+    const next = applyAction(state, action);
     expect(next).not.toBe(state);
     state = next;
   }
@@ -45,5 +53,8 @@ describe('Punk Up', () => {
   });
   it("loads the next Marnie's Pokémon, also with a Munkidori that wants Energy", () => {
     expect(afterPunkUp([mon('Munkidori'), mon("Marnie's Impidimp")])).toEqual([2, 0, 2]);
+  });
+  it('places all of them when more were taken than needed', () => {
+    expect(afterPunkUp([mon('Munkidori')], 5)).toEqual([5, 0]);
   });
 });
