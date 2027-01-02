@@ -3,6 +3,7 @@ import { ABILITY_NAMES, CARD_DB } from '../cards/data';
 import { applyAction, canEvolve, canPlayTrainer, other, type Action } from '../engine/actions';
 import { searchChoices } from '../engine/search';
 import type { GameState, PlayerId } from '../engine/types';
+import { candyBrings } from './candy';
 import { bestLine, type Line } from './koPlan';
 import { holds, matches } from './conditions';
 import { attackerRank, hasEnergyToAttack, planFor } from './plan';
@@ -185,8 +186,10 @@ function dead(state: GameState, me: PlayerId, cardId: string): boolean {
   if (card.supertype === 'Energy') return state.turnFlags.energyAttached;
   if (card.supertype === 'Pokemon') {
     if (!card.evolvesFrom) return side.bench.length >= side.benchLimit;
-    return ![side.active, ...side.bench].some(
-      (p) => !!p && p.card.name === card.evolvesFrom && p.turnPlayed < state.turnNumber,
+    return (
+      ![side.active, ...side.bench].some(
+        (p) => !!p && p.card.name === card.evolvesFrom && p.turnPlayed < state.turnNumber,
+      ) && !candyBrings(state, me, planFor(state, me), cardId)
     );
   }
   return false;

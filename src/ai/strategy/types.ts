@@ -704,6 +704,11 @@ export interface DeckStrategy {
   findersForKnockOut?: CardName[];
   /** The Knock Out search also plays Rare Candy with a Stage 2 card in hand. */
   candyForKnockOut?: boolean;
+  /**
+   * A Stage 2 card that Rare Candy in hand brings down this turn counts as one to play now, so Ultra Ball and the like go for
+   * it instead of waiting (`candyBrings` in candy.ts).
+   */
+  searchesForCandy?: boolean;
   /** An Active worth all their remaining Prizes, about to be Knocked Out, retreats unless its attack wins. */
   /** On unless set to false (`withDefaults` in plan.ts). */
   retreatLastPrizes?: boolean;
